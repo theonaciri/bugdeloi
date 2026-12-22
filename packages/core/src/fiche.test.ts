@@ -6,6 +6,7 @@ import {
   controler,
   decouper,
   lireFormulaire,
+  nomVariable,
   relever,
   rendre,
 } from './fiche.ts'
@@ -180,7 +181,7 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   expect(content).toContain('-- AideÀQualifier')
 
   // L'agent déclare lui-même l'entrée, avec ses variantes : elle n'est écrite qu'une fois.
-  for (const nom of ['appréciation_lecture_1', 'appreciation_lecture_1']) {
+  const declarer = (nom: string) => {
     const sienne = {
       ...form,
       entrees: [...juste.entrees, { nom, type: 'LectureDuDélai', sens: 'Lecture retenue du dernier jour.' }],
@@ -195,12 +196,36 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
       ],
       regles: form.regles.map((r) => ({ ...r, si: r.si.replace('appréciation_lecture_1', nom) })),
     }
+    return sienne
+  }
+  for (const nom of ['appréciation_lecture_1', 'appreciation_lecture_1', 'appréciation__lecture 1']) {
+    const sienne = declarer(nom)
     expect(codes(sienne)).toEqual([])
     const texte = rendre(source, lireFormulaire(sienne), options).content
     expect(texte.match(/^ {2}entrée appr[ée]ciation_lecture_1 contenu/gm)).toHaveLength(1)
-    expect(texte).toContain(`entrée ${nom} contenu optionnel de TravR5213_51LectureDuDélai`)
+    expect(texte).toContain(`entrée ${nomVariable(nom)} contenu optionnel de TravR5213_51LectureDuDélai`)
     expect(texte).not.toContain('Lecture1Choix1')
   }
+
+  // Son type doit couvrir chaque lecture : ni booléen, ni fait daté, ni énumération incomplète, ni doublon.
+  const base = declarer('appréciation_lecture_1')
+  const lecture = base.entrees.at(-1)
+  for (const type of ['booléen', 'fait_date', 'liste LectureDuDélai'])
+    expect(codes({ ...base, entrees: [...juste.entrees, { ...lecture, type }] })).toContain('TYPE_INVALIDE')
+  const trois = [
+    ...(form.ambiguites[0]?.lectures ?? []),
+    { lecture: 'Autre', exemple: 'Cas', resultat: 'nul' },
+  ]
+  expect(codes({ ...base, ambiguites: [{ ...form.ambiguites[0], lectures: trois }] })).toContain(
+    'TYPE_INVALIDE',
+  )
+  const double = { ...lecture, nom: 'appreciation_lecture_1' }
+  expect(codes({ ...base, entrees: [...base.entrees, double] })).toContain('NOM_DOUBLE')
+
+  // Une ambiguïté porte sur un segment existant, un seul.
+  for (const segment of ['A1.1 et A2', 'A1.1.2'])
+    expect(codes({ ...form, ambiguites: [{ ...form.ambiguites[0], segment }] })).toEqual(['SEGMENT_INCONNU'])
+  expect(codes({ ...form, ambiguites: [{ ...form.ambiguites[0], segment: 'A1.1 (mesure M1)' }] })).toEqual([])
 })
 
 test('une citation de segment un peu bavarde est comprise ; une mesure seule est expliquée', () => {

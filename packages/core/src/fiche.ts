@@ -190,7 +190,7 @@ function listeDe(value: unknown): unknown[] {
 const textes = (value: unknown) => listeDe(value).map(texteDe).filter(Boolean)
 /** Segments cités : « A1.1 (mesure M1) » ou « A2 et A3 » désignent des segments. Une mesure seule reste à corriger. */
 function segmentsCites(value: unknown): string[] {
-  const lus = textes(value).flatMap((t) => t.match(/\bA\d+(?:\.\d+)?\b/g) ?? [t])
+  const lus = textes(value).flatMap((t) => t.match(/\bA\d+(?:\.\d+)*\b/g) ?? [t])
   const segments = lus.filter((id) => !/^M\d+$/.test(id))
   return [...new Set(segments.length ? segments : lus)]
 }
@@ -270,7 +270,8 @@ export function lireFormulaire(input: unknown): FicheForm {
     ambiguites: l.ambiguites.map((v) => {
       const a = objet(v)
       return {
-        segment: segmentsCites(a.segment)[0] ?? '',
+        // Deux segments cités ensemble restent tels quels : le contrôle demande alors lequel porte le doute.
+        segment: segmentsCites(a.segment).join(' et '),
         question: texteDe(a.question),
         lectures: listeDe(a.lectures).map((w) => {
           const r = objet(w)
@@ -622,9 +623,26 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   }
 
   for (const a of form.ambiguites) {
-    if (!texteSegment.has(a.segment))
-      refuse('SEGMENT_INCONNU', `Ambiguïté : segment « ${a.segment} » inconnu.`)
     const numero = form.ambiguites.indexOf(a) + 1
+    if (!texteSegment.has(a.segment))
+      refuse(
+        'SEGMENT_INCONNU',
+        `Ambiguïté ${numero} : « ${a.segment} » n'est pas un segment. Donne un seul identifiant, celui de la phrase qui se lit de deux façons.`,
+      )
+    const nomLecture = `appréciation_lecture_${numero}`
+    const siennes = [...form.entrees, ...form.resultats].filter((c) => estLecture(c.nom, numero))
+    if (siennes.length > 1 || form.resultats.some((c) => siennes.includes(c)))
+      refuse('NOM_DOUBLE', `« ${nomLecture} » est une seule entrée, jamais un résultat : garde-la une fois.`)
+    else if (siennes[0]) {
+      const type = lireType(siennes[0].type, connus)
+      const choix = form.enumerations.find((e) => nomType(e.nom) === type?.base)?.variantes ?? []
+      const distincts = new Set(choix.map((v) => nomType(v.nom)).filter(Boolean)).size
+      if (type?.liste || distincts !== a.lectures.length || choix.some((v) => v.type))
+        refuse(
+          'TYPE_INVALIDE',
+          `« ${nomLecture} » : son type est une énumération avec une variante simple par lecture (${a.lectures.length} ici). Le plus simple : retire cette entrée, le serveur la crée.`,
+        )
+    }
     if (!regles.some((r) => new RegExp(`lecture[ _]${numero}(?!\\d)`, 'i').test(r)))
       refuse(
         'LECTURE_SANS_EFFET',
@@ -649,9 +667,12 @@ export interface FicheRendue {
   interface: string | null
 }
 
+/** Même normalisation que le nom écrit dans la fiche : accents, espaces et séparateurs répétés ne comptent pas. */
+const estLecture = (nom: string, numero: number) => cle(nomVariable(nom)) === `appreciation_lecture_${numero}`
+
 /** Entrée qui reçoit la lecture choisie. Quand l'agent l'a déclarée avec ses propres variantes, le serveur la garde. */
 function entreeLecture(form: FicheForm, i: number): { nom: string; declaree: boolean } {
-  const sienne = form.entrees.find((e) => cle(e.nom) === `appreciation_lecture_${i + 1}`)
+  const sienne = form.entrees.find((e) => estLecture(e.nom, i + 1))
   return sienne
     ? { nom: nomVariable(sienne.nom), declaree: true }
     : { nom: `appréciation_lecture_${i + 1}`, declaree: false }
