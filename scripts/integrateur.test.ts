@@ -12,9 +12,9 @@ import {
   messageCommit,
   parcours,
   placeDuDepot,
-  prioriteReprise,
   remettreAuDepart,
   requeteFusions,
+  siteAJour,
   type Train,
   viseLaFiche,
 } from './integrateur.ts'
@@ -221,9 +221,14 @@ test('une reprise ne remplace que le fichier exact dont elle est partie, sans pe
   expect(depassee({ motif: 'm' }, publie, nouveau)).toBe(true)
 })
 
-test('une reprise écartée de nouveau dans l’heure passe après le travail urgent', () => {
-  const maintenant = Date.parse('2026-12-22T12:00:00Z')
-  expect(prioriteReprise('2026-12-22T11:30:00Z', maintenant)).toBe(1)
-  expect(prioriteReprise('2026-12-22T10:30:00Z', maintenant)).toBe(30)
-  expect(prioriteReprise(undefined, maintenant)).toBe(30)
+test('une reprise dépassée attend que le site serve la version de main', () => {
+  const version = mkdtempSync(join(tmpdir(), 'bdl-site-'))
+  try {
+    writeFileSync(join(version, 'article'), 'version 1\r\n')
+    expect(siteAJour('article', 'version 1\n', version)).toBe(true)
+    expect(siteAJour('article', 'version 2\n', version)).toBe(false)
+    expect(siteAJour('absent', 'version 1\n', version)).toBe(false)
+  } finally {
+    rmSync(version, { recursive: true, force: true })
+  }
 })

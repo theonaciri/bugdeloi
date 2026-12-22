@@ -496,6 +496,13 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
     si: 'mention est D31258ConformiteAD312105 ou absente',
     alors: 'D312_58Autre',
   })
+  // Une variante exacte reste une variante, même si un champ s'écrit pareil en minuscules.
+  const jumeaux = lireFormulaire({
+    entrees: [{ nom: 'tempsplein', type: 'booléen', sens: 'Travail à temps plein.' }],
+    enumerations: [{ nom: 'Temps', variantes: [{ nom: 'TempsPlein' }, { nom: 'TempsPartiel' }] }],
+    regles: [{ segments: ['A1'], si: 'temps est TempsPlein et tempsplein est vrai', alors: 'rien' }],
+  })
+  expect(jumeaux.regles[0]?.si).toBe('temps est TempsPlein et tempsplein est vrai')
   // Deux champs qui ne diffèrent que par un accent restent distincts ; un nom approché entre les deux ne change pas.
   const champ = (nom: string) => ({ nom, type: 'date', sens: 'Date reçue du dossier.' })
   const proches = lireFormulaire({

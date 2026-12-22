@@ -356,7 +356,8 @@ function aligner(form: FicheForm): FicheForm {
   // mot (« assuré ») reste de la prose.
   const serre = (t: string) => cle(t).replace(/_/g, '')
   const variantesParCle = new Map<string, string | null>()
-  for (const propre of new Set(form.enumerations.flatMap((e) => e.variantes.map((v) => nomType(v.nom))))) {
+  const variantesExactes = new Set(form.enumerations.flatMap((e) => e.variantes.map((v) => nomType(v.nom))))
+  for (const propre of variantesExactes) {
     const k = serre(propre)
     variantesParCle.set(k, variantesParCle.has(k) ? null : propre)
   }
@@ -369,7 +370,7 @@ function aligner(form: FicheForm): FicheForm {
         () => propre,
       )
     return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)*/gu, (mot) => {
-      if (exacts.has(mot) || !compose.test(mot)) return mot
+      if (exacts.has(mot) || variantesExactes.has(mot) || !compose.test(mot)) return mot
       return parCle.get(cle(mot)) ?? (/^\p{Lu}/u.test(mot) ? variantesParCle.get(serre(mot)) : null) ?? mot
     })
   }

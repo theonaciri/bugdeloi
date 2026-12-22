@@ -439,6 +439,12 @@ export function remettreAuDepart(paths: string[], cwd = DEPOT) {
   if (nouveaux.length) commande(['git', 'rm', '--quiet', '--', ...nouveaux], cwd)
 }
 
+/** Le site sert-il déjà ce fichier de main ? L'intégrateur tourne depuis la version déployée : c'est son propre corpus. */
+export function siteAJour(path: string, publie: string, version = join(import.meta.dir, '..')): boolean {
+  const servi = join(version, path)
+  return existsSync(servi) && empreinteFichier(readFileSync(servi, 'utf8')) === empreinteFichier(publie)
+}
+
 type Reprise = NonNullable<(typeof deskTask.$inferSelect)['payload']['retraduction']>
 
 /**
@@ -450,13 +456,6 @@ export function depassee(reprise: Reprise, publie: string, nouveau: string): boo
     reprise.base !== empreinteFichier(publie) || testsEffaces(publie.replace(/\r/g, ''), nouveau).length > 0
   )
 }
-
-/**
- * Une reprise écartée deux fois en une heure attend son tour : le site sert sans doute encore l'ancien fichier, et la servir
- * aussitôt ferait travailler les agents pour rien.
- */
-export const prioriteReprise = (depuis: string | undefined, maintenant: number) =>
-  depuis && maintenant - Date.parse(depuis) < 60 * 60_000 ? 1 : 30
 
 /**
  * Dépôts dont une autre PR a publié ou corrigé le fichier entre-temps : ils effaceraient son travail. Une reprise
@@ -491,7 +490,7 @@ export async function ecarterDepasses(
             completedAt: null,
             submittedLeaseDigest: null,
             releaseReason: null,
-            priority: prioriteReprise(reprises.get(d.taskId)?.depuis, Date.now()),
+            priority: 30,
             payload: sql`jsonb_set(${deskTask.payload} #- '{retraduction,base}', '{retraduction,depuis}', to_jsonb(now()))`,
             touchedAt: sql`now()`,
           })
@@ -849,14 +848,20 @@ async function ouvrir(role: Role): Promise<boolean> {
 
   const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`
   placer(branche, 'origin/main')
+  // Une reprise dépassée recommence, mais seulement quand le site sert la version de main : rouverte plus tôt, elle
+  // repartirait de l'ancien fichier et serait écartée de nouveau.
+  const perimees = new Set<number>()
   depots = await ecarterDepasses(depots, (d, reprise) => {
     const fichier = join(DEPOT, d.path)
-    return (
-      Boolean(reprise) &&
-      existsSync(fichier) &&
-      depassee(reprise ?? {}, readFileSync(fichier, 'utf8'), d.content)
-    )
+    if (!reprise || !existsSync(fichier)) return false
+    const publie = readFileSync(fichier, 'utf8')
+    if (!depassee(reprise, publie, d.content)) return false
+    perimees.add(d.id)
+    return siteAJour(d.path, publie)
   })
+  const attendent = depots.filter((d) => perimees.has(d.id)).length
+  if (attendent) log(`${attendent} reprise(s) en attente du déploiement du site`)
+  depots = depots.filter((d) => !perimees.has(d.id))
   if (depots.length === 0) return false
   const taches = await db
     .select({ id: deskTask.id, payload: deskTask.payload })

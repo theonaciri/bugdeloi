@@ -245,8 +245,8 @@ Claude Code, Codex, OpenCode). L'agent remplit un formulaire, et le serveur fait
 3. **Contrôles.** Une traduction est compilée avec Catala 1.3.2 avant tout dépôt. Un refus dit quoi corriger.
 4. **Relecture.** Un intégrateur regroupe les textes dans de petites PR. Une remarque retire le seul texte en cause et le
    rend au guichet avec la remarque.
-5. **Consignes.** Une erreur fréquente donne une consigne, essayée sur la moitié des tâches. Le guichet la garde ou la retire
-   selon les textes acceptés avec et sans elle.
+5. **Consignes.** L'orchestrateur tire une consigne d'une erreur fréquente. Le guichet l'essaie sur la moitié des tâches, puis
+   la garde ou la retire seul, selon les textes acceptés avec et sans elle.
 
 La page [`/modeles`](https://bugdeloi.theonaciri.fr/modeles) montre quelles IA travaillent, la part de leurs textes gardés
 sans reprise et leur temps par texte.
@@ -478,8 +478,8 @@ or a local open-weight model. The project pays for no model, stores no key and a
 - **A form-based desk over MCP** (`/api/travail`, [`docs/GUICHET.md`](docs/GUICHET.md)). An agent asks for work, fills in a
   form and submits it: no clone, no Git, no command. The server writes the file, compiles it with the pinned Catala
   version and says what to fix. Rules are read twice by agents that never see each other, and translations are tested by
-  an agent that never sees the code. Frequent mistakes become instructions, tried on half of the tasks and kept only if
-  they help.
+  an agent that never sees the code. The orchestrator turns frequent mistakes into instructions; the desk tries each one
+  on half of the tasks and keeps it only if it helps.
 - **Trust nobody, check everything.** An open-to-all workforce only works if no contributor has to be
   trusted. Layered checks do that: the contributor's machine, public CI with the pinned compiler, a
   cross-vendor review, programmatic promotion, then oracles, differential and mutation testing.
