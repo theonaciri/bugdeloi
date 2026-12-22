@@ -301,6 +301,7 @@ function texteTache(
     '  réponse de l’article : vrai, faux, un montant, une date. Une condition non remplie donne « faux » ou 0 €, pas « hors champ » ;',
     '  donnée manquante : un fait nécessaire est inconnu, et le résultat changerait selon sa valeur ;',
     '  à qualifier : tous les faits utiles sont connus, mais le résultat dépend de la lecture non choisie du texte.',
+    '  Un fait qui n’a pas eu lieu est un fait connu, jamais une donnée manquante. La condition qui en dépend est « faux » ; la date ou le délai qu’il aurait fait courir est « hors champ ».',
     '- LECTURE DES RÈGLES, écrite aussi dans la fiche :',
     ...PRIORITES.map((p) => `  ${p}`),
     `  ${LISTES_RECUES}`,
@@ -403,7 +404,7 @@ const GRILLE = [
 
 /** Évite de renvoyer toute la fiche : moins long à écrire, et rien ne se perd en la recopiant. */
 const MODIFICATIONS =
-  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les listes sont celles de la fiche : segments, mesures, entrees, resultats, enumerations, structures, regles, exemples, ambiguites, confirmations. Les numéros sont ceux écrits devant chaque ligne, à partir de 1. Un élément remplacé s’écrit en entier, avec tous ses champs. Un élément ajouté n’a pas de numéro. Tout le reste est gardé tel quel. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
+  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les listes sont celles de la fiche : segments, mesures, entrees, resultats, enumerations, structures, regles, exemples, ambiguites, confirmations. Les numéros sont ceux écrits devant chaque ligne, à partir de 1. Un élément remplacé s’écrit en entier, avec tous ses champs. Un élément ajouté n’a pas de numéro. Tout le reste est gardé tel quel : si tu ajoutes une ambiguïté, remplace aussi les règles et les exemples qui supposaient une seule lecture. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
 
 const FICHE_ANCIENNE_A_CORRIGER =
   'Rends le formulaire complet, pas seulement tes changements. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel.'
