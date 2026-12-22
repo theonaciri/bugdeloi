@@ -47,6 +47,7 @@
 
 ## Journal des décisions
 
+- 22/12/2026 · Anthropic · PR #1220 (d859f3c2) fusionnée : comparaison des certificats aux anciennes traductions. La garde lit la liste entière des fichiers au-delà de 300 : toute évolution du noyau régénère tous les certificats et dépassait ce plafond (490 fichiers pour #1222).
 - 22/12/2026 · OpenAI · `subdivision-abrogee` distingue le passage abrogé de l’article sans version en vigueur. Un candidat REF_MORTE par couple de versions. Après relecture, abstention si une citation traverse les alinéas de la cible et signalement des contenus manquants. Les 13 candidats restent au balayage à blanc.
 
 - 22/12/2026 · Anthropic · Suivi automatique des certificats : une PR limitée à `certificats/`, écrite par le noyau de main, est fusionnée sans relecture dès que `corpus-check` l'a recalculée. PR #1215 (7f92588f) fusionnée : listes à tirets et abréviations dans le décompte des alinéas.
