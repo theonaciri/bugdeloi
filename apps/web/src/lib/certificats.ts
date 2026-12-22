@@ -45,6 +45,61 @@ export interface BilanNoyau {
   presque: { legiarti: string; num: string; motif: string; detail: string }[]
 }
 
+/** Comment les articles certifiés se répartissent selon ce que le solveur a établi. */
+export function repartition(
+  fiches: Pick<FicheCertificat, 'nature'>[],
+): Record<FicheCertificat['nature'], number> {
+  const n = { règles: 0, propriétés: 0, transcription: 0 }
+  for (const f of fiches) n[f.nature]++
+  return n
+}
+
+/** Part à deux chiffres significatifs : un taux très faible ne doit pas être arrondi vers le haut. */
+export function part(nombre: number, total: number): string | null {
+  if (total <= 0) return null
+  return new Intl.NumberFormat('fr-FR', { style: 'percent', maximumSignificantDigits: 2 }).format(
+    nombre / total,
+  )
+}
+
+/** Défaut trouvé après fusion dans un certificat publié (docs/noyau-defauts.json). */
+export interface Defaut {
+  date: string
+  legiarti: string
+  constat: string
+  /** Numéro de la PR qui corrige. */
+  correctif: number
+  /** Test qui empêche le retour du défaut. */
+  test: string
+}
+
+const texte = (v: unknown) => typeof v === 'string' && v.trim() !== ''
+const CHAMPS: Record<keyof Defaut, (v: unknown) => boolean> = {
+  date: (v) => {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+    const jour = new Date(`${v}T00:00:00Z`)
+    return !Number.isNaN(jour.getTime()) && jour.toISOString().startsWith(v)
+  },
+  legiarti: (v) => typeof v === 'string' && /^LEGIARTI\d{12}$/.test(v),
+  constat: texte,
+  correctif: (v) => Number.isInteger(v) && (v as number) > 0,
+  test: texte,
+}
+
+/** Refuse tout écart au schéma : un fichier mal écrit ne doit pas s'afficher comme « 0 relevé ». */
+export function lireDefauts(json: unknown): Defaut[] {
+  if (!Array.isArray(json)) throw new Error('noyau-defauts : une liste est attendue')
+  return json.map((d, i) => {
+    const e = (d ?? {}) as Record<string, unknown>
+    const faux = [
+      ...Object.entries(CHAMPS).flatMap(([champ, valide]) => (valide(e[champ]) ? [] : [champ])),
+      ...Object.keys(e).filter((champ) => !(champ in CHAMPS)),
+    ]
+    if (faux.length) throw new Error(`noyau-defauts, entrée ${i + 1} : ${faux.join(', ')}`)
+    return e as unknown as Defaut
+  })
+}
+
 export const MOTIFS: Record<string, string> = {
   phrase_non_reconnue: 'Une phrase n’a pas encore de forme dans la grammaire',
   note_a_lire: 'LEGI joint une note, qui peut changer l’application du texte',

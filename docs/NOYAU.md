@@ -101,7 +101,9 @@ systemctl --user list-timers bugdeloi-noyau.timer
 4. Ajouter à `noyau.test.ts` des phrases voisines qui doivent rester **refusées**.
 5. Régénérer. Tous les certificats existants doivent rester identiques, empreinte du noyau mise à part.
 
-Un défaut trouvé après coup devient un test avant d'être corrigé. Une forme qu'on ne sait pas justifier reste dehors : le noyau
+Un défaut trouvé après coup devient un test avant d'être corrigé. S'il touche un certificat déjà publié sur `main`, il est aussi
+noté dans [`noyau-defauts.json`](noyau-defauts.json) (`date`, `legiarti`, `constat`, `correctif` : numéro de PR, `test`), que
+`/certificats` affiche. Les défauts trouvés en relecture avant fusion n'y vont pas. Une forme qu'on ne sait pas justifier reste dehors : le noyau
 s'abstient, et le taux de reconnaissance baisse. Ce taux n'est jamais une raison d'assouplir un contrôle.
 
 ## Contre-exemples historiques

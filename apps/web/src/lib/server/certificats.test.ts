@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { createSql, schema } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { enCasDe, garantie, mesure } from '#lib/certificats.ts'
+import { enCasDe, garantie, lireDefauts, mesure, part, repartition } from '#lib/certificats.ts'
 import { certificatDe, certificats, jourFrance } from './certificats.ts'
 
 const joignable = await testDatabaseReachable()
@@ -29,6 +29,38 @@ test('la fiche n’affirme que ce que les preuves couvrent', () => {
 
 test('le jour applicable est celui de la France, pas celui de l’horloge universelle', () => {
   expect(jourFrance(new Date('2026-12-22T23:30:00Z'))).toBe('2026-12-23')
+})
+
+test('les mesures se comptent sur les certificats, sans arrondir un taux faible vers le haut', () => {
+  expect(repartition([{ nature: 'règles' }, { nature: 'transcription' }, { nature: 'règles' }])).toEqual({
+    règles: 2,
+    propriétés: 0,
+    transcription: 1,
+  })
+  expect(part(30, 37_860)?.replace(/\s/g, ' ')).toBe('0,079 %')
+  expect(part(0, 0)).toBeNull()
+})
+
+test('le registre des défauts échappés suit son schéma', () => {
+  const fichier = resolve(import.meta.dir, '../../../../../docs/noyau-defauts.json')
+  expect(() => lireDefauts(JSON.parse(readFileSync(fichier, 'utf8')))).not.toThrow()
+  const bon = {
+    date: '2026-12-22',
+    legiarti: 'LEGIARTI000006748668',
+    constat: 'Essai.',
+    correctif: 1,
+    test: 'noyau.test.ts',
+  }
+  expect(lireDefauts([bon])).toEqual([bon])
+  for (const faux of [
+    { date: '2026-02-30' },
+    { legiarti: 'x' },
+    { constat: ' ' },
+    { correctif: '1' },
+    { autre: 1 },
+  ])
+    expect(() => lireDefauts([{ ...bon, ...faux }])).toThrow()
+  expect(() => lireDefauts({})).toThrow()
 })
 
 describe.skipIf(!joignable)('certificats publiés', () => {
@@ -81,6 +113,8 @@ describe.skipIf(!joignable)('certificats publiés', () => {
       // La base de test ne contient aucun de ces articles.
       const tout = await certificats(db)
       expect(tout?.fiches.length).toBeGreaterThan(0)
+      // Le registre est trouvé et lu : `null` voudrait dire absent ou illisible.
+      expect(tout?.defauts).toBeArray()
       expect(tout?.fiches.every((f) => f.perime !== null && f.resumes.length > 0)).toBe(true)
       const un = await certificatDe(db, 'LEGIARTI000006748668')
       expect(un?.fiche.num).toBe('R221-3')
