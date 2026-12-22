@@ -1,0 +1,713 @@
+#### Article D441-3|LEGIARTI000006737001
+
+L'employeur inscrit sur le registre, dans les quarante-huit heures non compris les dimanches et jours fériés, les accidents du travail de son personnel n'entraînant ni arrêt de travail, ni soins médicaux donnant lieu à une prise en charge par les organismes de sécurité sociale. Il est indiqué sur le registre le nom de la victime, la date, le lieu et les circonstances de l'accident, la nature et le siège des lésions assortis du visa du donneur de soins ainsi que les autres éléments devant figurer sur la déclaration d'accident du travail. La victime signe le registre en face des indications portées par l'employeur. Le médecin du travail peut consulter le registre.
+
+Interface `RegistreAccidentsTravail@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration structure RegistreAccidentsTravailMoment:
+  donnée date_du_moment contenu date
+  donnée heure_du_moment contenu optionnel de entier
+
+déclaration énumération RegistreAccidentsTravailInscription:
+  -- Inscrit contenu RegistreAccidentsTravailMoment
+  -- NonInscrit
+  -- DateInconnue
+
+déclaration énumération RegistreAccidentsTravailÉtatDuDélai:
+  -- DansLeDélai
+  -- HorsDélai
+  -- DélaiEnCours
+  -- ÀQualifier
+  -- NonApplicable
+
+déclaration champ d'application RegistreAccidentsTravail:
+  entrée date_d_application contenu date
+  entrée moment_de_l_accident contenu RegistreAccidentsTravailMoment
+  entrée inscription contenu RegistreAccidentsTravailInscription
+  entrée date_d_observation contenu date
+  entrée jours_exclus contenu liste de date
+  entrée appréciation_le_jour_de_l_accident_est_compté contenu booléen
+  entrée appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées contenu booléen
+  entrée arrêt_de_travail contenu booléen
+  entrée soins_médicaux_donnant_lieu_à_prise_en_charge contenu booléen
+  résultat registre_requis contenu booléen
+  résultat date_limite_d_inscription contenu date
+  résultat état_du_délai contenu RegistreAccidentsTravailÉtatDuDélai
+  interne premier_jour_0 contenu date
+  interne premier_jour_1 contenu date
+  interne premier_jour_2 contenu date
+  interne premier_jour_3 contenu date
+  interne premier_jour_4 contenu date
+  interne premier_jour_5 contenu date
+  interne second_jour_0 contenu date
+  interne second_jour_1 contenu date
+  interne second_jour_2 contenu date
+  interne second_jour_3 contenu date
+  interne second_jour_4 contenu date
+  interne second_jour_5 contenu date
+  interne date_inscription contenu date
+  interne heure_accident_connue contenu booléen
+  interne heure_accident contenu entier
+  interne heure_inscription_connue contenu booléen
+  interne heure_inscription contenu entier
+  interne état_si_inscrit contenu RegistreAccidentsTravailÉtatDuDélai
+  interne état_si_non_inscrit contenu RegistreAccidentsTravailÉtatDuDélai
+
+champ d'application RegistreAccidentsTravail:
+  # Article D441-3, LEGIARTI000006737001 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D441-3, A1 : Le registre ne vise que les accidents sans arrêt de travail et sans soins médicaux pris en charge.
+  définition registre_requis égal à non arrêt_de_travail et non soins_médicaux_donnant_lieu_à_prise_en_charge
+
+  # Article D441-3, A1 : Premier jour décompté : le jour de l'accident s'il est compté (appréciation), sinon le lendemain ; les jours exclus (dimanches, jours fériés reçus en donnée) sont sautés, jusqu'à cinq jours exclus consécutifs.
+  définition premier_jour_0 égal à
+    si appréciation_le_jour_de_l_accident_est_compté alors moment_de_l_accident.date_du_moment
+    sinon Date.ajout_arrondi_inférieur de moment_de_l_accident.date_du_moment, 1 jour
+
+  # Article D441-3, A1 : Saut d'un jour exclu, étape 1.
+  définition premier_jour_1 égal à
+    si (existe x parmi jours_exclus tel que x = premier_jour_0) alors Date.ajout_arrondi_inférieur de premier_jour_0, 1 jour
+    sinon premier_jour_0
+
+  # Article D441-3, A1 : Saut d'un jour exclu, étape 2.
+  définition premier_jour_2 égal à
+    si (existe x parmi jours_exclus tel que x = premier_jour_1) alors Date.ajout_arrondi_inférieur de premier_jour_1, 1 jour
+    sinon premier_jour_1
+
+  # Article D441-3, A1 : Saut d'un jour exclu, étape 3.
+  définition premier_jour_3 égal à
+    si (existe x parmi jours_exclus tel que x = premier_jour_2) alors Date.ajout_arrondi_inférieur de premier_jour_2, 1 jour
+    sinon premier_jour_2
+
+  # Article D441-3, A1 : Saut d'un jour exclu, étape 4.
+  définition premier_jour_4 égal à
+    si (existe x parmi jours_exclus tel que x = premier_jour_3) alors Date.ajout_arrondi_inférieur de premier_jour_3, 1 jour
+    sinon premier_jour_3
+
+  # Article D441-3, A1 : Saut d'un jour exclu, étape 5.
+  définition premier_jour_5 égal à
+    si (existe x parmi jours_exclus tel que x = premier_jour_4) alors Date.ajout_arrondi_inférieur de premier_jour_4, 1 jour
+    sinon premier_jour_4
+
+  # Article D441-3, A1 : Second jour décompté : le jour suivant le premier, les jours exclus étant sautés ; quarante-huit heures valent deux jours décomptés.
+  définition second_jour_0 égal à Date.ajout_arrondi_inférieur de premier_jour_5, 1 jour
+
+  # Article D441-3, A1 : Saut d'un jour exclu, second jour, étape 1.
+  définition second_jour_1 égal à
+    si (existe x parmi jours_exclus tel que x = second_jour_0) alors Date.ajout_arrondi_inférieur de second_jour_0, 1 jour
+    sinon second_jour_0
+
+  # Article D441-3, A1 : Saut d'un jour exclu, second jour, étape 2.
+  définition second_jour_2 égal à
+    si (existe x parmi jours_exclus tel que x = second_jour_1) alors Date.ajout_arrondi_inférieur de second_jour_1, 1 jour
+    sinon second_jour_1
+
+  # Article D441-3, A1 : Saut d'un jour exclu, second jour, étape 3.
+  définition second_jour_3 égal à
+    si (existe x parmi jours_exclus tel que x = second_jour_2) alors Date.ajout_arrondi_inférieur de second_jour_2, 1 jour
+    sinon second_jour_2
+
+  # Article D441-3, A1 : Saut d'un jour exclu, second jour, étape 4.
+  définition second_jour_4 égal à
+    si (existe x parmi jours_exclus tel que x = second_jour_3) alors Date.ajout_arrondi_inférieur de second_jour_3, 1 jour
+    sinon second_jour_3
+
+  # Article D441-3, A1 : Saut d'un jour exclu, second jour, étape 5.
+  définition second_jour_5 égal à
+    si (existe x parmi jours_exclus tel que x = second_jour_4) alors Date.ajout_arrondi_inférieur de second_jour_4, 1 jour
+    sinon second_jour_4
+
+  # Article D441-3, A1 : Le dernier jour utile est le second jour décompté.
+  définition date_limite_d_inscription égal à second_jour_5
+
+  # Article D441-3, A1 : Date d'inscription extraite de l'entrée ; valeur neutre quand elle n'a pas de date, jamais utilisée alors.
+  définition date_inscription égal à
+    selon inscription sous forme
+    -- Inscrit contenu m : m.date_du_moment
+    # Article D441-3, A1 : Date d'inscription extraite de l'entrée ; valeur neutre quand elle n'a pas de date, jamais utilisée alors.
+    -- n'importe quel : |1900-01-01|
+
+  # Article D441-3, A1 : Heure de l'accident, si elle est connue ; sinon le résultat reste à qualifier le jour limite.
+  définition heure_accident_connue égal à
+    selon moment_de_l_accident.heure_du_moment sous forme
+    -- Présent contenu h : vrai
+    -- Absent : faux
+
+  # Article D441-3, A1 : Valeur de l'heure de l'accident, utilisée seulement si elle est connue.
+  définition heure_accident égal à
+    selon moment_de_l_accident.heure_du_moment sous forme
+    -- Présent contenu h : h
+    # Article D441-3, A1 : Valeur de l'heure de l'accident, utilisée seulement si elle est connue.
+    -- Absent : 0
+
+  # Article D441-3, A1 : Heure d'inscription connue ou non.
+  définition heure_inscription_connue égal à
+    selon inscription sous forme
+    -- Inscrit contenu m : (selon m.heure_du_moment sous forme -- Présent contenu h : vrai -- Absent : faux)
+    -- n'importe quel : faux
+
+  # Article D441-3, A1 : Valeur de l'heure d'inscription, utilisée seulement si elle est connue.
+  définition heure_inscription égal à
+    selon inscription sous forme
+    -- Inscrit contenu m : (selon m.heure_du_moment sous forme -- Présent contenu h : h -- Absent : 0)
+    # Article D441-3, A1 : Valeur de l'heure d'inscription, utilisée seulement si elle est connue.
+    -- n'importe quel : 0
+
+  # Article D441-3, A1 : Inscription datée : après la date limite hors délai, avant dans le délai. Le jour limite : si le jour de l'accident est compté, le jour entier est dans le délai ; sinon quarante-huit heures s'achèvent à l'heure de l'accident et les heures décident ; sans …
+  définition état_si_inscrit égal à
+    si date_inscription > date_limite_d_inscription alors HorsDélai
+    sinon (si date_inscription < date_limite_d_inscription alors DansLeDélai
+    sinon (si appréciation_le_jour_de_l_accident_est_compté alors DansLeDélai
+    sinon (si heure_accident_connue et heure_inscription_connue alors (si heure_inscription <= heure_accident alors DansLeDélai sinon HorsDélai)
+    sinon ÀQualifier)))
+
+  # Article D441-3, A1 : Sans inscription, le délai court jusqu'à la date limite incluse, puis il est dépassé.
+  définition état_si_non_inscrit égal à
+    si date_d_observation > date_limite_d_inscription alors HorsDélai sinon DélaiEnCours
+
+  # Article D441-3, A1 : Hors portée, non applicable ; sinon selon l'inscription : inscrite, non faite, ou faite sans date établie (à qualifier).
+  définition état_du_délai égal à
+    si non registre_requis alors NonApplicable
+    sinon (selon inscription sous forme
+    -- Inscrit contenu m : état_si_inscrit
+    -- NonInscrit : état_si_non_inscrit
+    -- DateInconnue : ÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailInscriptionLaVeille:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailInscriptionLaVeille:
+  # Cas d'essai synthétique (Article D441-3) : Accident lundi 2 mars, jour non compté : limite le 4 mars ; inscription le 3 : dans le délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-03| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DansLeDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailJourLimiteSansHeures:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailJourLimiteSansHeures:
+  # Cas d'essai synthétique (Article D441-3) : Inscription le jour limite sans heures connues : ni dans ni hors délai, à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (ÀQualifier))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailQuaranteHuitHeuresPile:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailQuaranteHuitHeuresPile:
+  # Cas d'essai synthétique (Article D441-3) : Accident le 2 mars à 14 h, inscription le 4 mars à 14 h : exactement 48 heures, dans le délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 14 }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 14 }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DansLeDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailQuaranteNeufHeures:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailQuaranteNeufHeures:
+  # Cas d'essai synthétique (Article D441-3) : Accident le 2 mars à 14 h, inscription le 4 mars à 15 h : 49 heures, hors délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 14 }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 15 }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (HorsDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailQuaranteSeptHeures:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailQuaranteSeptHeures:
+  # Cas d'essai synthétique (Article D441-3) : Accident à 14 h le 2 mars, inscription à 13 h le 4 mars : 47 heures, dans le délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 14 }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 13 }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DansLeDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailLendemainDeLaLimite:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article D441-3) : Inscription le 5 mars alors que la limite est le 4 : hors délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-05| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (HorsDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailJourComptéInscriptionLimite:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailJourComptéInscriptionLimite:
+  # Cas d'essai synthétique (Article D441-3) : Jour de l'accident compté : limite le 3 mars ; inscription le 3 : dans le délai, quel que soit l'heure.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-03| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à vrai
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DansLeDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-03|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailJourComptéInscriptionTardive:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailJourComptéInscriptionTardive:
+  # Cas d'essai synthétique (Article D441-3) : Jour de l'accident compté : limite le 3 ; inscription le 4 : hors délai alors que l'autre lecture donne dans le délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à vrai
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (HorsDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-03|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailVendrediSansExclusion:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailVendrediSansExclusion:
+  # Cas d'essai synthétique (Article D441-3) : Accident vendredi 6 mars, jour non compté, aucun jour exclu reçu : limite le dimanche 8.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-06| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-07|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DélaiEnCours))
+  assertion (cas.date_limite_d_inscription = (|2026-03-08|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailVendrediDimancheExclu:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailVendrediDimancheExclu:
+  # Cas d'essai synthétique (Article D441-3) : Même accident, dimanche 8 exclu : la limite passe au lundi 9 ; inscription le 8 (avant la limite) dans le délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-06| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-08| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à [|2026-03-08|]
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DansLeDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-09|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailJoursExclusConsécutifs:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailJoursExclusConsécutifs:
+  # Cas d'essai synthétique (Article D441-3) : Accident jeudi 5 mars, vendredi 6 à dimanche 8 exclus : premier jour décompté le 9, second le 10 ; limite le 10.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-05| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à [|2026-03-06|; |2026-03-07|; |2026-03-08|]
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DélaiEnCours))
+  assertion (cas.date_limite_d_inscription = (|2026-03-10|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailNonInscritAprèsLaLimite:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailNonInscritAprèsLaLimite:
+  # Cas d'essai synthétique (Article D441-3) : Pas d'inscription, observation le lendemain de la limite : hors délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-05|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (HorsDélai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailNonInscritAuJourLimite:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailNonInscritAuJourLimite:
+  # Cas d'essai synthétique (Article D441-3) : Pas d'inscription, observation le jour limite : le délai court encore.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-04|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DélaiEnCours))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailInscriptionSansDate:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailInscriptionSansDate:
+  # Cas d'essai synthétique (Article D441-3) : Inscription faite sans date établie : à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à DateInconnue
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (ÀQualifier))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailArrêtDeTravail:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailArrêtDeTravail:
+  # Cas d'essai synthétique (Article D441-3) : Un arrêt de travail sort l'accident du registre : non applicable.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à vrai
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (faux))
+  assertion (cas.état_du_délai = (NonApplicable))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailSoinsPrisEnCharge:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailSoinsPrisEnCharge:
+  # Cas d'essai synthétique (Article D441-3) : Des soins donnant lieu à prise en charge sortent aussi l'accident du registre.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à vrai
+  assertion (cas.registre_requis = (faux))
+  assertion (cas.état_du_délai = (NonApplicable))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleInscriptionAvantLaLimite:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleInscriptionAvantLaLimite:
+  # Cas d'essai synthétique (Article D441-3) : Accident le lundi 02/03/2026, jour non compté, aucun jour exclu : limite le 04/03 ; inscription le 03/03, avant la limite : dans le délai ; ni arrêt ni soins : registre requis.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-03| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+  assertion (cas.état_du_délai = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleInscriptionApresLaLimite:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleInscriptionApresLaLimite:
+  # Cas d'essai synthétique (Article D441-3) : Même accident, jour non compté : limite le 04/03 ; inscription le 05/03, après la limite : hors délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-05| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+  assertion (cas.état_du_délai = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleJourDeLAccidentCompte:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleJourDeLAccidentCompte:
+  # Cas d'essai synthétique (Article D441-3) : Lecture B : le jour de l'accident compte, limite le 03/03/2026 ; inscription le 04/03 hors délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à vrai
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-03|))
+  assertion (cas.état_du_délai = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleDimancheExcluProlonge:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleDimancheExcluProlonge:
+  # Cas d'essai synthétique (Article D441-3) : Accident le vendredi 06/03/2026, jour non compté : limite le dimanche 08/03 sans exclusion ; avec le 08/03 dans les jours exclus, la limite passe au 09/03 ; non inscrit à la date d'observation 10/03 : hors délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-06| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à [|2026-03-08|]
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-09|))
+  assertion (cas.état_du_délai = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleSansJourExclu:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleSansJourExclu:
+  # Cas d'essai synthétique (Article D441-3) : Même accident du vendredi 06/03/2026 sans jour exclu : limite le 08/03 ; non inscrit à la date d'observation 10/03 : hors délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-06| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-08|))
+  assertion (cas.état_du_délai = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleDelaiEnCours:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleDelaiEnCours:
+  # Cas d'essai synthétique (Article D441-3) : Accident le 02/03/2026, limite le 04/03 ; non inscrit à la date d'observation du 03/03, veille de la limite : le délai court encore.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-03|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+  assertion (cas.état_du_délai = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleNonInscritApresLimite:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleNonInscritApresLimite:
+  # Cas d'essai synthétique (Article D441-3) : Accident le 02/03/2026, limite le 04/03 ; non inscrit à la date d'observation du 05/03 : hors délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-05|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+  assertion (cas.état_du_délai = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleQuaranteHuitHeuresExactes:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleQuaranteHuitHeuresExactes:
+  # Cas d'essai synthétique (Article D441-3) : Accident le 02/03/2026 à 14 h, inscription le 04/03 à 14 h : exactement quarante-huit heures, dans le délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 14 }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 14 }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleQuaranteNeufHeures:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleQuaranteNeufHeures:
+  # Cas d'essai synthétique (Article D441-3) : Accident le 02/03/2026 à 14 h, inscription le 04/03 à 15 h : quarante-neuf heures, hors délai bien que le jour soit dans la limite.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 14 }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 15 }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.état_du_délai = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleJourLimiteSansHeures:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleJourLimiteSansHeures:
+  # Cas d'essai synthétique (Article D441-3) : Inscription le jour limite 04/03/2026, heures non établies : à qualifier, jamais dans le délai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à Inscrit contenu RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Absent }
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (vrai))
+  assertion (cas.date_limite_d_inscription = (|2026-03-04|))
+  assertion (cas.état_du_délai = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleArretDeTravailHorsChamp:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleArretDeTravailHorsChamp:
+  # Cas d'essai synthétique (Article D441-3) : L'accident a entraîné un arrêt de travail : le registre n'est pas requis, le délai ne s'applique pas.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à vrai
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à faux
+  assertion (cas.registre_requis = (faux))
+  assertion (cas.état_du_délai = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestRegistreAccidentsTravailAveugleSoinsPrisEnChargeHorsChamp:
+  cas champ d'application RegistreAccidentsTravail
+
+champ d'application TestRegistreAccidentsTravailAveugleSoinsPrisEnChargeHorsChamp:
+  # Cas d'essai synthétique (Article D441-3) : L'accident a entraîné des soins médicaux pris en charge : le registre n'est pas requis, le délai ne s'applique pas.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.moment_de_l_accident égal à RegistreAccidentsTravailMoment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent }
+  définition cas.inscription égal à NonInscrit
+  définition cas.date_d_observation égal à |2026-03-10|
+  définition cas.jours_exclus égal à []
+  définition cas.appréciation_le_jour_de_l_accident_est_compté égal à faux
+  définition cas.appréciation_les_heures_des_jours_exclus_ne_sont_pas_comptées égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.soins_médicaux_donnant_lieu_à_prise_en_charge égal à vrai
+  assertion (cas.registre_requis = (faux))
+  assertion (cas.état_du_délai = (NonApplicable))
+
+```
