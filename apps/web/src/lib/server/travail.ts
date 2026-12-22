@@ -334,7 +334,7 @@ function texteTache(
       'CORRECTION : une fiche existe déjà, et la relecture lui reproche ceci (à vérifier contre le texte) :',
       correction.remarque,
       '',
-      'Pars de la fiche ci-dessous. Corrige ce que la remarque montre, et rien d’autre.',
+      'Pars de la fiche ci-dessous. Corrige ce que la remarque montre, et rien d’autre. Un numéro de ligne cité par la remarque vise le fichier publié, pas les numéros de cette fiche.',
       (correction.form.lecture ?? 1) < LECTURE ? FICHE_ANCIENNE_A_CORRIGER : MODIFICATIONS,
       `N’ajoute ni choix, ni convention, ni règle tirée d’un autre texte. ${SILENCE} Fusionne les règles qui se répètent. Une fiche courte et juste vaut mieux qu’une fiche longue.`,
       'FICHE À CORRIGER :',
@@ -404,7 +404,7 @@ const GRILLE = [
 
 /** Évite de renvoyer toute la fiche : moins long à écrire, et rien ne se perd en la recopiant. */
 const MODIFICATIONS =
-  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les listes sont celles de la fiche : segments, mesures, entrees, resultats, enumerations, structures, regles, exemples, ambiguites, confirmations. Les numéros sont ceux écrits devant chaque ligne, à partir de 1. Un élément remplacé s’écrit en entier, avec tous ses champs. Un élément ajouté n’a pas de numéro. Tout le reste est gardé tel quel : si tu ajoutes une ambiguïté, remplace aussi les règles et les exemples qui supposaient une seule lecture. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
+  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les listes sont celles de la fiche : segments, mesures, entrees, resultats, enumerations, structures, regles, exemples, ambiguites, confirmations. Les numéros sont ceux écrits devant chaque ligne, à partir de 1 : ils valent pour toute la fiche, même coupée en parties. Un élément remplacé s’écrit en entier, avec tous ses champs. Un élément ajouté n’a pas de numéro et se place à la fin : une ambiguïté ajoutée à une fiche qui en a une devient « appréciation_lecture_2 ». Tout le reste est gardé tel quel : si tu ajoutes une ambiguïté, remplace aussi les règles et les exemples qui supposaient une seule lecture. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
 
 const FICHE_ANCIENNE_A_CORRIGER =
   'Rends le formulaire complet, pas seulement tes changements. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel.'
