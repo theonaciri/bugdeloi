@@ -455,7 +455,8 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   const changes = depots.filter((d) => {
     if (!train.fichiers.includes(d.path)) return false
     const lu = commande(['git', 'show', `${train.head}:${d.path}`], DEPOT, true)
-    return !lu.ok || lu.sortie !== d.content.trim()
+    // Git réécrit les fins de ligne : elles ne sont pas un changement de contenu.
+    return !lu.ok || lu.sortie !== d.content.replace(/\r/g, '').trim()
   })
   return {
     ...train,
