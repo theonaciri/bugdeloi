@@ -56,9 +56,10 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
   const suite = lignes.slice(debut, fin < 0 ? undefined : fin)
   // Dans quelques articles, « a) » contient des « 1° » : la fin de ce bloc n'est alors pas celle que le rang laisse croire.
   if (forme === LETTRE && /^1 ?°/.test(lignes[fin] ?? '')) return null
+  if (forme === LETTRE && /^[a-z]\) ?\d+ ?°/.test(lignes[debut] ?? '')) return null
   if (suite.slice(1).some(etranger)) return null
   // Un titre placé au milieu d'une ligne rend la fin du bloc incertaine.
-  return suite.some((l) => /[;:.] (?:[IVX]+(?: \p{L}+)? ?\.? ?- |\d+° |\d+\. |[a-z]\) )/u.test(l))
+  return suite.some((l) => /[;:.)] (?:[IVX]+(?: \p{L}+)? ?\.? ?- |\d+° |\d+\. |[a-z]\) )/u.test(l))
     ? null
     : suite
 }
@@ -67,8 +68,12 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
 const TIRET = /^(?:[-–—•*]|o ) ?/
 const numerotee = (l: string) => TIRET.test(l) || NUMERO.possible.test(l) || LETTRE.possible.test(l)
 /** Un alinéa finit par une ponctuation. Sinon LEGI a coupé une phrase, et compter les lignes ne compte plus les alinéas. */
-const acheve = (l: string) =>
-  /[.;:](?: ?["»)])?$/.test(l) && !/(?<!\p{L})(?:art|al|p|n|[LRDA]|cf|M|MM|etc)\.$/iu.test(l)
+const ABREGE = /(?<!\p{L})(?:art|al|chap|tit|sect|p|n|[LRDA]|cf|M|MM|etc)\.$/iu
+const acheve = (l: string) => {
+  // Le guillemet ou la parenthèse de fin ne doit pas cacher une abréviation : « (cf.) ».
+  const nue = l.replace(/[\s"»)\]]+$/, '')
+  return /[.;:]$/.test(nue) && !ABREGE.test(nue)
+}
 const sansTitre = (l: string) => l.replace(ROMAIN.sur, '').replace(NUMERO.sur, '').replace(LETTRE.sur, '')
 
 export type Cible = { ok: true; lignes: string[] } | { ok: false; raison: string }
@@ -119,7 +124,7 @@ export function localiser(renvoi: string, alineas: string[]): Cible {
   if (!contenu) return { ok: false, raison: 'subdivision vide' }
   // « (Abrogé) », « Paragraphe abrogé », « (Dispositions abrogées) », « (Sans objet) » : le passage n'a plus de contenu.
   if (
-    /^[([ ]*(?:\p{L}+ ){0,3}(?:abrog|supprim|périm|disjoint|annul|sans objet|transféré|dispositions? (?:codifi|transfér|périm|devenu))/iu.test(
+    /^[([ ]*(?:\p{L}+ ){0,3}(?:abrog|supprim|périm|disjoint|annul|sans objet|transféré|(?:dispositions? )?(?:codifi|transfér|périm|devenu))/iu.test(
       contenu,
     ) ||
     (contenu.length < 80 && /abrog|sans objet/i.test(contenu))

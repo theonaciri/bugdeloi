@@ -71,7 +71,7 @@ describe('falsifications', () => {
     writeFileSync(join(d, 'bilan.json'), lire(d, 'bilan.json').replace('1900-01-01', '2026-11-31'))
     expect((await verifier(d)).erreurs.some((e) => e.includes('impossible'))).toBe(true)
     writeFileSync(join(d, `textes/${court}.json`), JSON.stringify({ ...epingle, legiarti: court }))
-    expect(verifier(d)).rejects.toThrow(court)
+    await expect(verifier(d)).rejects.toThrow(court)
   }, 60_000)
 
   test('un lien symbolique est refusé', async () => {
@@ -141,8 +141,12 @@ describe('falsifications', () => {
     ).toEqual({ id: 'x' })
     expect(appels).toBe(3)
     const page = async () => new Response('<html>502</html>')
-    expect(appelerSite('http://essai', 'get_article', {}, page, async () => {})).rejects.toThrow('illisible')
+    await expect(appelerSite('http://essai', 'get_article', {}, page, async () => {})).rejects.toThrow(
+      'illisible',
+    )
     const mort = async () => new Response('', { status: 503 })
-    expect(appelerSite('http://essai', 'get_article', {}, mort, async () => {})).rejects.toThrow('HTTP 503')
+    await expect(appelerSite('http://essai', 'get_article', {}, mort, async () => {})).rejects.toThrow(
+      'HTTP 503',
+    )
   })
 })
