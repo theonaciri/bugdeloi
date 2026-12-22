@@ -4,7 +4,7 @@ import { CODES, normalizeLegalText } from '@bugdeloi/core/legi'
 import { articleInForce, type Db, legalArticle } from '@bugdeloi/db'
 import { type Certificat, perime } from '@bugdeloi/noyau/certificat'
 import { and, inArray } from 'drizzle-orm'
-import { type BilanNoyau, type FicheCertificat, resumer } from '#lib/certificats.ts'
+import { type BilanNoyau, type Defaut, type FicheCertificat, lireDefauts, resumer } from '#lib/certificats.ts'
 import { deployment } from './deployment.ts'
 
 const DOSSIER = [resolve(process.cwd(), 'certificats'), resolve(process.cwd(), '../../certificats')].find(
@@ -26,6 +26,19 @@ function charger() {
     bilan: JSON.parse(lire('bilan.json')) as BilanNoyau,
   }
   return memoire
+}
+
+const DEFAUTS = ['docs/noyau-defauts.json', '../../docs/noyau-defauts.json']
+  .map((f) => resolve(process.cwd(), f))
+  .find((f) => existsSync(f))
+/** `null` : registre absent ou illisible, à ne pas confondre avec un registre vide. */
+export function defautsEchappes(fichier = DEFAUTS): Defaut[] | null {
+  try {
+    return fichier ? lireDefauts(JSON.parse(readFileSync(fichier, 'utf8'))) : null
+  } catch (error) {
+    console.error('[certificats] registre des défauts illisible', error)
+    return null
+  }
 }
 
 const nomDuCode = (id: string) => Object.values(CODES).find((c) => c.id === id)?.title ?? id
@@ -102,11 +115,18 @@ const controle = (): Controle => ({
 export async function certificats(
   database: Db,
   date = jourFrance(),
-): Promise<({ fiches: FicheCertificat[]; bilan: BilanNoyau } & Controle) | null> {
+): Promise<({ fiches: FicheCertificat[]; bilan: BilanNoyau; defauts: Defaut[] | null } & Controle) | null> {
   const tout = charger()
   // Une hypothèse n'est jamais listée parmi les articles certifiés, même si toutes ses preuves tiennent.
   const publies = [...(tout?.certificats.values() ?? [])].filter((c) => c.statut === 'certifié')
-  return tout && { fiches: await presenterTous(database, publies, date), bilan: tout.bilan, ...controle() }
+  return (
+    tout && {
+      fiches: await presenterTous(database, publies, date),
+      bilan: tout.bilan,
+      defauts: defautsEchappes(),
+      ...controle(),
+    }
+  )
 }
 
 export async function certificatDe(
