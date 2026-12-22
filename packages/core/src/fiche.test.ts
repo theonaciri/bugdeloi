@@ -495,6 +495,15 @@ test('une correction ne cite que ce qui change', () => {
   expect(refus({ retirer: { règle: [1] } })).toContain("n'est pas une liste")
   expect(refus({ changer: {} })).toContain('« changer » est inconnu')
   expect(refus({})).toContain('ne change rien')
+  // Une opération mal formée fait refuser l'ensemble, même à côté d'une opération valide.
+  const ajout = { ajouter: { exemples: [base.exemples[0]] } }
+  expect(refus({ ...ajout, remplacer: { regles: [regle] } })).toContain('associe un numéro')
+  expect(refus({ ...ajout, retirer: { regles: 1 } })).toContain('est un tableau')
+  expect(refus({ remplacer: { regles: { 1: regle } }, ajouter: { exemples: base.exemples[0] } })).toContain(
+    'est un tableau',
+  )
+  expect(refus({ ...ajout, retirer: [1] })).toContain('modifications.retirer est un objet')
+  expect(refus([regle])).toContain('modifications est un objet')
   for (const mauvais of [true, [1], '01', '1.0', 1.5, null])
     expect(refus({ retirer: { exemples: [mauvais] } })).toContain("n'a pas d'élément")
   expect(refus({ remplacer: { regles: { 1: regle } }, retirer: { regles: [1] } })).toContain(

@@ -246,7 +246,7 @@ function texteTache(
   source: ArticleSource,
   consignes: Consigne[],
   arbitrage: { lectures: FicheForm[]; ecarts: string[] } | null,
-  correction: { form: FicheForm; remarque: string } | null = null,
+  correction: { id: number; form: FicheForm; remarque: string } | null = null,
 ): string {
   const segments = decouper(source.html)
   const mesures = relever(segments)
@@ -324,7 +324,7 @@ function texteTache(
       (correction.form.lecture ?? 1) < LECTURE ? FICHE_ANCIENNE_A_CORRIGER : MODIFICATIONS,
       'N’ajoute ni choix, ni convention, ni règle tirée d’un autre texte : quand l’article se tait, le résultat est « à qualifier ». Fusionne les règles qui se répètent. Une fiche courte et juste vaut mieux qu’une fiche longue.',
       'FICHE À CORRIGER :',
-      numeroter(correction.form),
+      ...partiesDe(correction.id, correction.form).map((p) => p.texte),
     )
   }
   return lignes.filter((l, i) => l !== '' || lignes[i - 1] !== '').join('\n')
@@ -384,10 +384,10 @@ const GRILLE = [
 
 /** Évite de renvoyer toute la fiche : moins long à écrire, et rien ne se perd en la recopiant. */
 const MODIFICATIONS =
-  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les numéros sont ceux de la fiche ci-dessous. Un élément remplacé s’écrit en entier. Tout le reste est gardé tel quel. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
+  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les numéros sont ceux de la fiche ci-dessous. Un élément remplacé s’écrit en entier. Tout le reste est gardé tel quel. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
 
 const FICHE_ANCIENNE_A_CORRIGER =
-  'Rends le formulaire complet, pas seulement tes changements : cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel.'
+  'Rends le formulaire complet, pas seulement tes changements. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel.'
 
 const FICHE_ANCIENNE =
   'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire, pas seulement tes changements. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
@@ -483,7 +483,7 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
     )
     .orderBy(desc(workSubmission.id))
     .limit(1)
-  return d ? { form: d.form as FicheForm, remarque: (d.note ?? '').slice(0, 4000) } : null
+  return d ? { id: d.id, form: d.form as FicheForm, remarque: (d.note ?? '').slice(0, 4000) } : null
 }
 
 /**
@@ -494,7 +494,8 @@ const TAILLE_PARTIE = 8_000
 function partiesDe(depotId: number, form: FicheForm): { code: string; texte: string }[] {
   const parties = enParties(numeroter(form), TAILLE_PARTIE)
   return parties.map((texte, i) => {
-    const code = sha256Hex(`partie:${depotId}:${i}`).slice(0, 6)
+    // Le code dépend du texte : une partie modifiée depuis ne peut pas passer pour lue.
+    const code = sha256Hex(`partie:${depotId}:${i}:${texte}`).slice(0, 6)
     return { code, texte: `${texte}\nCODE DE LA PARTIE ${i + 1} SUR ${parties.length} : ${code}` }
   })
 }
@@ -845,6 +846,8 @@ export type Verdict =
   | { etat: 'accepte'; suite: 'retenue' | 'seconde_lecture' | 'arbitrage' | 'critique'; identite: Identite }
   | { etat: 'refuse'; erreurs: Erreur[]; restant: number }
   | { etat: 'confronter'; texte: string }
+  /** Partie de la fiche redemandée par l'agent : ce n'est ni un dépôt ni un refus. */
+  | { etat: 'partie'; texte: string }
   | { etat: 'deja_accepte'; identite: Identite }
   | { etat: 'abandonne'; identite: Identite }
   | { etat: 'texte_change'; identite: Identite }
@@ -1054,6 +1057,21 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
     const { row, identite, source } = ouvert
     if (row.role !== 'analyst') return { etat: 'bail_clos' }
     const candidate = await aCritiquer(tx, row.id, source.sha256)
+    const refusee = candidate ? null : await aCorriger(tx, row.id, source.sha256)
+    const voulue = (formulaire as { lire_partie?: unknown } | null)?.lire_partie
+    const recue = candidate ? { id: candidate.depot.id, form: candidate.form } : refusee
+    if (recue && voulue !== undefined) {
+      const parties = partiesDe(recue.id, recue.form)
+      const partie = parties[Number(voulue) - 1]
+      return partie
+        ? { etat: 'partie', texte: partie.texte }
+        : refuser(tx, row, identite, [
+            {
+              code: 'PARTIE_INCONNUE',
+              message: `"lire_partie" est un numéro de 1 à ${parties.length}.`,
+            },
+          ])
+    }
     const critiques = candidate ? lireCritiques(formulaire) : null
     if (candidate && !critiques)
       return refuser(tx, row, identite, [
@@ -1114,7 +1132,6 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       })
     }
     const segments = decouper(source.html)
-    const refusee = candidate ? null : await aCorriger(tx, row.id, source.sha256)
     const base = candidate?.form ?? refusee?.form
     // Des changements isolés laisseraient les autres comparaisons perdues, sous une version de lecture à jour.
     if (base && demande !== undefined && (base.lecture ?? 1) < LECTURE)

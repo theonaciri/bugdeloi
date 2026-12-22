@@ -429,6 +429,14 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     )
     const correcteur = await appeler('prendre_travail', { modele: 'gemini-4-neon' })
     expect(correcteur.t).toContain('FICHE À CORRIGER')
+    const partie = await appeler('deposer_travail', { bail: correcteur.bail, formulaire: { lire_partie: 1 } })
+    expect(partie.t).toContain('demande 2 mai')
+    expect(partie.t).toContain('CODE DE LA PARTIE 1 SUR 1')
+    const absente = await appeler('deposer_travail', {
+      bail: correcteur.bail,
+      formulaire: { lire_partie: 9 },
+    })
+    expect(absente.t).toContain('de 1 à 1')
     await appeler('deposer_travail', {
       bail: correcteur.bail,
       formulaire: { modifications: { retirer: { exemples: [form().exemples.length + 1] } } },
@@ -529,6 +537,15 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       codes.push(...approuver(r.t).codes_lus)
     }
     expect(new Set(codes).size).toBe(3)
+    // Une partie se redemande seule, et son ancien code ne vaut plus si son texte a changé.
+    const seconde = await appeler('deposer_travail', { bail: critique.bail, formulaire: { lire_partie: 2 } })
+    expect(approuver(seconde.t).codes_lus).toEqual([codes[1]])
+    await allonger(Array.from({ length: 30 }, (_, i) => `${i} ${(i < 12 ? 'x' : 'y').repeat(900)}`))
+    const modifiee = await appeler('deposer_travail', {
+      bail: critique.bail,
+      formulaire: { critiques: [], codes_lus: codes },
+    })
+    expect(modifiee.t).toContain('yyy')
     await allonger([])
     // Une fiche lue avant la correction des comparaisons doit être renvoyée en entier.
     const marquer = (lecture: number | null) =>

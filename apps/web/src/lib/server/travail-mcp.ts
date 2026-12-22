@@ -61,6 +61,11 @@ const tools = [
               type: 'object',
               description: 'Changements d’une fiche existante : remplacer, retirer, ajouter.',
             },
+            lire_partie: {
+              type: 'integer',
+              description:
+                'Seul dans le formulaire : redemande une partie de la fiche que ton outil a coupée.',
+            },
             codes_lus: {
               type: 'array',
               items: { type: 'string' },
@@ -155,12 +160,12 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           'Ton dépôt précédent est encore en compilation. Attends sa réponse, puis continue.',
           true,
         )
-      if (verdict.etat === 'confronter') return texte(verdict.texte)
+      if (verdict.etat === 'confronter' || verdict.etat === 'partie') return texte(verdict.texte)
       if (verdict.etat === 'refuse') {
         const points = verdict.erreurs.slice(0, 25).map((e, i) => `${i + 1}. ${e.message}`)
         const reste = verdict.erreurs.length - points.length
         return texte(
-          `À CORRIGER (${verdict.erreurs.length} point${verdict.erreurs.length > 1 ? 's' : ''}) :\n${points.join('\n')}${reste > 0 ? `\n… et ${reste} autres.` : ''}\n\nCorrige tout, puis rappelle deposer_travail avec le même bail et le formulaire COMPLET. Essais restants : ${verdict.restant}.`,
+          `À CORRIGER (${verdict.erreurs.length} point${verdict.erreurs.length > 1 ? 's' : ''}) :\n${points.join('\n')}${reste > 0 ? `\n… et ${reste} autres.` : ''}\n\nCorrige tout, puis rappelle deposer_travail avec le même bail et le formulaire COMPLET, ou toutes tes modifications si tu corriges une fiche. Essais restants : ${verdict.restant}.`,
         )
       }
       apres()

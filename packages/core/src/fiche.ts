@@ -262,6 +262,25 @@ export function modifier(base: FicheForm, modifications: unknown): { form: unkno
   const erreurs: Erreur[] = []
   const refuse = (message: string) => erreurs.push({ code: 'MODIFICATION_INVALIDE', message })
   const permises = LISTES.join(', ')
+  // Une opération mal formée serait lue comme vide : l'agent croirait sa correction appliquée.
+  const estObjet = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v)
+  if (!estObjet(modifications))
+    refuse('modifications est un objet : {"remplacer": {…}, "retirer": {…}, "ajouter": {…}}.')
+  for (const operation of ['remplacer', 'retirer', 'ajouter'] as const) {
+    const valeur = demande[operation]
+    if (valeur === undefined) continue
+    if (!estObjet(valeur)) {
+      refuse(`modifications.${operation} est un objet dont les clés sont des listes de la fiche.`)
+      continue
+    }
+    for (const [liste, contenu] of Object.entries(objet(valeur)))
+      if (operation === 'remplacer' ? !estObjet(contenu) : !Array.isArray(contenu))
+        refuse(
+          operation === 'remplacer'
+            ? `modifications.remplacer.${liste} associe un numéro à son nouvel élément : {"3": {…}}.`
+            : `modifications.${operation}.${liste} est un tableau : [${operation === 'retirer' ? '3, 5' : '{…}'}].`,
+        )
+  }
   for (const cleInconnue of Object.keys(demande).filter(
     (k) => !['remplacer', 'retirer', 'ajouter'].includes(k),
   ))
