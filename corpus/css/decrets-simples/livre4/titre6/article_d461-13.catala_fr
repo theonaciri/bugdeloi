@@ -1,0 +1,325 @@
+#### Article D461-13|LEGIARTI000006737072
+
+Le droit aux indemnités en capital et aux rentes prévues par le présent livre dans le cas d'incapacité permanente ou de mort n'est ouvert que si la durée totale de l'emploi, en une ou plusieurs périodes, dans une ou plusieurs exploitations, à des travaux susceptibles de provoquer l'une des maladies mentionnées à l'article D. 461-5 est au moins égale à cinq ans lorsque le tableau ne fixe pas de durée d'exposition. Pour les durées inférieures d'exposition au risque, ou si le malade fait constater son affection au-delà du délai de prise en charge prévu par les tableaux nos 25, 30, 44 et 44 bis, le droit aux indemnités en capital et aux rentes est également ouvert dans les conditions prévues par le présent livre après avis du médecin-conseil.
+
+Interface `DroitIndemnitesMaladieProfessionnelle@v1`. Version applicable à compter du 1999-09-02, sans date de fin connue.
+
+```catala
+déclaration énumération VoieOuvertureDroit:
+  -- OuvertureParDureeDeCinqAns
+  -- OuvertureApresAvisMedecinConseil
+  -- OuvertureNonRetenue
+  -- ConditionDeCinqAnsNonApplicable
+
+déclaration champ d'application DroitIndemnitesMaladieProfessionnelle:
+  entrée date_d_application contenu date
+  entrée duree_totale_emploi contenu durée
+  entrée duree_exposition_fixee_par_le_tableau contenu optionnel de durée
+  entrée affection_constatee_apres_delai_prise_en_charge contenu booléen
+  entrée appréciation_avis_medecin_conseil contenu booléen
+  résultat voie_ouverture contenu VoieOuvertureDroit
+
+champ d'application DroitIndemnitesMaladieProfessionnelle:
+  # Article D461-13, LEGIARTI000006737072 : début de validité de la version.
+  assertion date_d_application >= |1999-09-02|
+
+  # Article D461-13, A1, A2 : Si le tableau fixe une durée d'exposition, la condition des cinq ans ne s'applique pas ; sinon le droit est ouvert par une durée d'emploi d'au moins cinq ans ; pour une durée inférieure (ou une affection constatée hors délai), il l'est après avis …
+  définition voie_ouverture égal à
+    selon duree_exposition_fixee_par_le_tableau sous forme
+    -- Absent : (si duree_totale_emploi >= 5 an alors OuvertureParDureeDeCinqAns sinon (si appréciation_avis_medecin_conseil alors OuvertureApresAvisMedecinConseil sinon OuvertureNonRetenue))
+    -- n'importe quel : ConditionDeCinqAnsNonApplicable
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleCinqAnsExactement:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleCinqAnsExactement:
+  # Cas d'essai synthétique (Article D461-13) : Cinq ans d'emploi, tableau sans durée : seuil atteint, ouverture par la durée.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 5 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureParDureeDeCinqAns))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnellePlusDeCinqAns:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnellePlusDeCinqAns:
+  # Cas d'essai synthétique (Article D461-13) : Six ans d'emploi : seuil dépassé, ouverture par la durée.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 6 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureParDureeDeCinqAns))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleMoinsDeCinqAnsSansAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleMoinsDeCinqAnsSansAvis:
+  # Cas d'essai synthétique (Article D461-13) : Quatre ans, pas d'avis favorable : ouverture non retenue.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 4 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureNonRetenue))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleMoinsDeCinqAnsAvecAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleMoinsDeCinqAnsAvecAvis:
+  # Cas d'essai synthétique (Article D461-13) : Quatre ans, avis favorable du médecin-conseil : ouverture après avis.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 4 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à vrai
+  assertion (cas.voie_ouverture = (OuvertureApresAvisMedecinConseil))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleSoixanteMois:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleSoixanteMois:
+  # Cas d'essai synthétique (Article D461-13) : Soixante mois valent cinq ans : seuil atteint.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 60 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureParDureeDeCinqAns))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleCinquanteNeufMois:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleCinquanteNeufMois:
+  # Cas d'essai synthétique (Article D461-13) : Cinquante-neuf mois, un mois avant le seuil, sans avis : non retenue.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 59 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureNonRetenue))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAffectionHorsDelaiAvecAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAffectionHorsDelaiAvecAvis:
+  # Cas d'essai synthétique (Article D461-13) : Un an d'emploi et affection constatée au-delà du délai de prise en charge : ouverture après avis favorable.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 1 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à vrai
+  définition cas.appréciation_avis_medecin_conseil égal à vrai
+  assertion (cas.voie_ouverture = (OuvertureApresAvisMedecinConseil))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAffectionHorsDelaiSansAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAffectionHorsDelaiSansAvis:
+  # Cas d'essai synthétique (Article D461-13) : Un an d'emploi, affection hors délai, avis non favorable : non retenue.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 1 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à vrai
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureNonRetenue))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAffectionHorsDelaiEtSixAns:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAffectionHorsDelaiEtSixAns:
+  # Cas d'essai synthétique (Article D461-13) : Six ans d'emploi : le seuil suffit, l'affection hors délai ne change rien.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 6 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à vrai
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureParDureeDeCinqAns))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleTableauFixeUneDuree:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleTableauFixeUneDuree:
+  # Cas d'essai synthétique (Article D461-13) : Le tableau fixe une durée d'exposition (10 ans) : la condition des cinq ans n'est pas applicable, même avec douze ans d'emploi.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 12 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Présent contenu 10 an
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (ConditionDeCinqAnsNonApplicable))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleTableauFixeUneDureeCourteEmploi:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleTableauFixeUneDureeCourteEmploi:
+  # Cas d'essai synthétique (Article D461-13) : Le tableau fixe une durée : non applicable aussi quand l'emploi dure un an.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 1 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Présent contenu 10 an
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à vrai
+  assertion (cas.voie_ouverture = (ConditionDeCinqAnsNonApplicable))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleExactementSoixanteMois:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleExactementSoixanteMois:
+  # Cas d'essai synthétique (Article D461-13) : Soixante mois d'emploi, tableau sans durée fixée : au moins égale à cinq ans, ouverture par la durée.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 60 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureParDureeDeCinqAns))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleCinqAnsExprimésEnAnnées:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleCinqAnsExprimésEnAnnées:
+  # Cas d'essai synthétique (Article D461-13) : Cinq ans exprimés en années : égal au seuil, ouverture par la durée.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 5 an
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureParDureeDeCinqAns))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleSoixanteEtUnMois:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleSoixanteEtUnMois:
+  # Cas d'essai synthétique (Article D461-13) : Soixante et un mois, au-dessus du seuil : ouverture par la durée, même sans avis favorable.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 61 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureParDureeDeCinqAns))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleCinquanteNeufMoisSansAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleCinquanteNeufMoisSansAvis:
+  # Cas d'essai synthétique (Article D461-13) : Cinquante-neuf mois, juste sous le seuil, sans avis favorable : ouverture non retenue.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 59 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureNonRetenue))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleCinquanteNeufMoisAvecAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleCinquanteNeufMoisAvecAvis:
+  # Cas d'essai synthétique (Article D461-13) : Durée inférieure d'exposition avec avis favorable du médecin-conseil : ouverture après avis.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 59 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à vrai
+  assertion (cas.voie_ouverture = (OuvertureApresAvisMedecinConseil))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleCourteDuréeAvecAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleCourteDuréeAvecAvis:
+  # Cas d'essai synthétique (Article D461-13) : Douze mois d'emploi, avis favorable : ouverture après avis du médecin-conseil.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 12 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à vrai
+  assertion (cas.voie_ouverture = (OuvertureApresAvisMedecinConseil))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleAffectionHorsDélaiAvecAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleAffectionHorsDélaiAvecAvis:
+  # Cas d'essai synthétique (Article D461-13) : Affection constatée au-delà du délai de prise en charge, durée inférieure, avis favorable : ouverture après avis.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 24 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à vrai
+  définition cas.appréciation_avis_medecin_conseil égal à vrai
+  assertion (cas.voie_ouverture = (OuvertureApresAvisMedecinConseil))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleAffectionHorsDélaiSansAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleAffectionHorsDélaiSansAvis:
+  # Cas d'essai synthétique (Article D461-13) : Affection constatée hors délai, durée inférieure, sans avis favorable : non retenue.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 24 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à vrai
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureNonRetenue))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleDuréeNulleSansAvis:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleDuréeNulleSansAvis:
+  # Cas d'essai synthétique (Article D461-13) : Aucune durée d'emploi et aucun avis favorable : non retenue.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 0 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Absent
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (OuvertureNonRetenue))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleTableauFixantUneDurée:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleTableauFixantUneDurée:
+  # Cas d'essai synthétique (Article D461-13) : Le tableau fixe lui-même une durée d'exposition : la condition des cinq ans ne s'applique pas, même avec 120 mois d'emploi.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 120 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Présent contenu 36 mois
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à faux
+  assertion (cas.voie_ouverture = (ConditionDeCinqAnsNonApplicable))
+
+#[test]
+déclaration champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleTableauFixantUneDuréeCourte:
+  cas champ d'application DroitIndemnitesMaladieProfessionnelle
+
+champ d'application TestDroitIndemnitesMaladieProfessionnelleAveugleTableauFixantUneDuréeCourte:
+  # Cas d'essai synthétique (Article D461-13) : Le tableau fixe une durée et l'emploi est plus court que cinq ans : la condition des cinq ans reste non applicable.
+  définition cas.date_d_application égal à |1999-09-02|
+  définition cas.duree_totale_emploi égal à 12 mois
+  définition cas.duree_exposition_fixee_par_le_tableau égal à Présent contenu 6 mois
+  définition cas.affection_constatee_apres_delai_prise_en_charge égal à faux
+  définition cas.appréciation_avis_medecin_conseil égal à vrai
+  assertion (cas.voie_ouverture = (ConditionDeCinqAnsNonApplicable))
+
+```
