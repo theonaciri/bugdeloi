@@ -78,7 +78,8 @@ dans le corpus, sont réécrites de la même façon.
 est trouvé après, l'orchestrateur rouvre la tâche `translate-…` (`completed_at` vide, `priority` 30) et y écrit
 `payload.retraduction = {"motif": "…"}`. Si le défaut vient de la fiche, il met `priority` à -2 et ouvre la révision
 `analyst-…-vN` : la traduction repart quand la nouvelle fiche est en ligne. L'intégrateur ne remplace un fichier de main que
-pour ces tâches.
+pour ces tâches. La reprise part de la version intégrée et de ce motif, et garde tous ses tests. Si l'article a été
+traduit hors du guichet, l'agent reçoit les tests du fichier publié et doit les rendre sous les mêmes noms.
 
 ## Intégration
 

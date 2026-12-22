@@ -345,7 +345,7 @@ export const DEBUT_AVEUGLES =
   "Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface."
 
 /** Un arbitre ou un correcteur garde chaque test déjà écrit, au besoin corrigé : aucun ne disparaît en silence. */
-export function testsPerdus(form: TraductionForm, attendus: TestForm[]): Erreur[] {
+export function testsPerdus(form: TraductionForm, attendus: Pick<TestForm, 'nom' | 'sens'>[]): Erreur[] {
   const presents = new Set(form.tests.map((t) => nomType(t.nom)))
   return attendus
     .filter((t) => !presents.has(nomType(t.nom)))

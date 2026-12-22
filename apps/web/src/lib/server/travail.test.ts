@@ -24,6 +24,7 @@ import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
 import {
   accesCritique,
   DEPOTS_PAR_SESSION,
+  envoi,
   examinerTraductions,
   libererCritiques,
   lireIdentite,
@@ -42,6 +43,8 @@ import {
   ficheFusionnee,
   nomDejaPris,
   resumer,
+  testsPublies,
+  traductionPubliee,
 } from './travail-traduction.ts'
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
@@ -59,13 +62,41 @@ test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   expect(lireIdentite({ session: id.session }).session).toBe(id.session)
 })
 
-test('une longue fiche se demande par parties, sans rien perdre', () => {
-  const fiche = Array.from({ length: 900 }, (_, i) => `ligne ${i} ${'x'.repeat(80)}`).join('\n')
+test('une ancienne fiche se lit par parties, sans rien perdre, même sur une seule ligne', () => {
+  // La ligne 9 de LEGIARTI000027037614.md fait 110 192 caractères.
+  const fiche = `# Titre\n\n${'é'.repeat(110_192)}\n\n${Array.from({ length: 300 }, (_, i) => `ligne ${i}`).join('\n')}\n`
   const parties = partiesAnciennes(fiche)
-  expect(parties).toHaveLength(3)
-  expect(parties.every((p) => p.length <= 40_000)).toBe(true)
-  expect(parties.join('\n')).toBe(fiche)
+  expect(parties.every((p) => p.length <= 8_000)).toBe(true)
+  expect(parties.join('')).toBe(fiche)
   expect(partiesAnciennes('courte')).toEqual(['courte'])
+})
+
+test('une réponse reste assez courte pour l’outil de l’agent, et dit comment lire la suite', () => {
+  const parties = Array.from({ length: 7 }, (_, i) => ({ texte: `P${i + 1} ${'x'.repeat(8_000)}` }))
+  const lues: string[] = []
+  let debut = 0
+  for (let tour = 0; tour < 10; tour++) {
+    const texte = envoi(parties, debut)
+    expect(texte.length).toBeLessThan(25_000)
+    expect(texte).toStartWith(`[PARTIES ${debut + 1} À `)
+    lues.push(...(texte.match(/P\d/g) ?? []))
+    const suite = /"lire_partie": (\d+)/.exec(texte)?.[1]
+    if (!suite) break
+    debut = Number(suite) - 1
+  }
+  expect(lues).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'])
+  expect(envoi([{ texte: 'courte' }])).toBe('courte')
+})
+
+test('les tests d’une traduction publiée hors du guichet se retrouvent sous leur nom court', () => {
+  const tests = testsPublies(
+    traductionPubliee(
+      'cmf/partie-reglementaire/livre3/titre1/chapitre3/section3/sous-section1/article_r313-15.catala_fr',
+    ),
+  )
+  expect(tests.map((t) => t.nom)).toContain('MentionManquante')
+  expect(tests.every((t) => t.code.includes('assertion'))).toBe(true)
+  expect(testsPublies(traductionPubliee('ct/absent.catala_fr'))).toEqual([])
 })
 
 test('un examen en échec attend la fin des autres', async () => {
@@ -693,7 +724,9 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(new Set(codes).size).toBe(3)
     // Une partie se redemande seule, et son ancien code ne vaut plus si son texte a changé.
     const seconde = await appeler('deposer_travail', { bail: critique.bail, formulaire: { lire_partie: 2 } })
-    expect(approuver(seconde.t).codes_lus).toEqual([codes[1]])
+    expect(approuver(seconde.t).codes_lus.slice(0, 2)).toEqual(codes.slice(1))
+    expect(approuver(seconde.t).codes_lus).not.toContain(codes[0])
+    expect(seconde.t).toContain('C’est la fin de la fiche')
     await allonger(Array.from({ length: 30 }, (_, i) => `${i} ${(i < 12 ? 'x' : 'y').repeat(900)}`))
     const modifiee = await appeler('deposer_travail', {
       bail: critique.bail,
@@ -1243,6 +1276,32 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
       expect(depots[2]?.path).toBe('corpus/ct/article_l9-9.catala_fr')
       expect(depots[2]?.content).toContain(`#### Article L9-9|${spec.legiarti}`)
+      expect(testsPublies(depots[2]?.content ?? '').map((t) => t.nom)).toContain('CasAveugle')
+
+      // Refusée, corrigée, intégrée, puis rouverte : la reprise part de la version publiée et du nouveau défaut.
+      const rouvrir = (retraduction: { motif?: string }) =>
+        ecrire(async (tx) => {
+          const [a, b, c] = depots
+          if (!a || !b || !c) throw new Error('Dépôts absents')
+          await tx
+            .update(workSubmission)
+            .set({ status: 'refusee', note: 'ANCIENNE REMARQUE' })
+            .where(eq(workSubmission.id, a.id))
+          await tx.update(workSubmission).set({ status: 'integree' }).where(eq(workSubmission.id, c.id))
+          const [t] = await tx.select().from(deskTask).where(eq(deskTask.id, tache))
+          if (!t) throw new Error('Tâche absente')
+          await tx
+            .update(deskTask)
+            .set({ completedAt: null, priority: 30, payload: { ...t.payload, retraduction } })
+            .where(eq(deskTask.id, tache))
+        })
+      await rouvrir({ motif: 'NOUVEAU DÉFAUT' })
+      const quatre = await appeler('prendre_travail', { modele: 'd', role })
+      expect(quatre.t).toContain('NOUVEAU DÉFAUT')
+      expect(quatre.t).not.toContain('ANCIENNE REMARQUE')
+      expect(quatre.t).toContain('cas aveugle')
+      const sansTest = await appeler('deposer_travail', { bail: quatre.bail, formulaire: code })
+      expect(sansTest.t).toContain('Le test « cas aveugle »')
     } finally {
       process.env.BUGDELOI_SANDBOX_URL = avant
       if (avant === undefined) delete process.env.BUGDELOI_SANDBOX_URL
