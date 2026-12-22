@@ -277,7 +277,7 @@ function texteTache(
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
     '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',
     `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,
-    '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{lecture, exemple, resultat}]. Écris ensuite une règle par lecture : « si appréciation_lecture_1 est … », et une règle « à qualifier » si aucune n’est choisie.',
+    '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{nom, lecture, exemple, resultat}]. « nom » est court et sans espace (« JourInclus »). Écris ensuite une règle par lecture, avec ce nom exact : « si appréciation_lecture_1 est JourInclus », et une règle « à qualifier » si aucune n’est choisie.',
     '- ÉTATS d’un résultat :',
     '  hors champ : l’article ne parle pas de cette situation ou de cette personne ;',
     '  réponse de l’article : vrai, faux, un montant, une date. Une condition non remplie donne « faux » ou 0 €, pas « hors champ » ;',
@@ -1025,6 +1025,18 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
     if (candidate && critiques?.length === 0 && (candidate.form.lecture ?? 1) < LECTURE)
       return refuser(tx, row, identite, [{ code: 'FICHE_ANCIENNE', message: FICHE_ANCIENNE }])
     if (candidate && critiques?.length === 0) {
+      // La fiche a pu être rédigée avant un nouveau contrôle : sans défaut trouvé, elle doit encore tous les passer.
+      const parts = decouper(source.html)
+      const restes = controler(candidate.form, parts, relever(parts))
+      if (restes.length > 0)
+        return refuser(tx, row, identite, [
+          {
+            code: 'FICHE_A_COMPLETER',
+            message:
+              'Le serveur trouve encore les défauts suivants dans cette fiche. Décris-les dans "critiques" et renvoie tout le formulaire corrigé.',
+          },
+          ...restes,
+        ])
       const { id: _id, createdAt: _date, prNumber: _pr, train: _train, ...reste } = candidate.depot
       // L'auteur reste l'auteur ; la session du critique est comptée pour son relais.
       return retenir(tx, row, identite, {

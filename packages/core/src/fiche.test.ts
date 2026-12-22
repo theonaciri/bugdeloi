@@ -155,17 +155,28 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
       ...juste.regles,
       {
         segments: ['A1.1'],
-        si: 'appréciation_lecture_1 est « jour exclu »',
+        si: 'appréciation_lecture_1 est JourExclu',
         alors: 'recevable est faux le dernier jour',
       },
+      { segments: ['A1.1'], si: 'appréciation_lecture_1 est JourInclus', alors: 'recevable est vrai' },
     ],
     ambiguites: [
       {
         segment: 'A1.1',
         question: 'Le délai inclut-il le dernier jour ?',
         lectures: [
-          { lecture: 'Jour inclus', exemple: 'Demande le 1er mai', resultat: 'recevable' },
-          { lecture: 'Jour exclu', exemple: 'Demande le 1er mai', resultat: 'irrecevable' },
+          {
+            nom: 'jour inclus',
+            lecture: 'Le dernier jour compte',
+            exemple: 'Demande le 1er mai',
+            resultat: 'recevable',
+          },
+          {
+            nom: 'JourExclu',
+            lecture: 'Le dernier jour ne compte pas',
+            exemple: 'Demande le 1er mai',
+            resultat: 'irrecevable',
+          },
         ],
       },
     ],
@@ -179,6 +190,16 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   ).toEqual([])
   expect(content).toContain('entrée appréciation_lecture_1 contenu optionnel de TravR5213_51Lecture1')
   expect(content).toContain('-- AideÀQualifier')
+  // Les règles et la déclaration emploient les mêmes noms de lecture.
+  expect(content).toContain('  -- JourInclus\n  -- JourExclu\n')
+  const lectures = form.ambiguites[0]?.lectures ?? []
+  const avecLectures = (l: unknown[]) =>
+    codes({ ...form, ambiguites: [{ ...form.ambiguites[0], lectures: l }] })
+  expect(avecLectures(lectures.map((l) => ({ ...l, nom: undefined })))).toEqual(['LECTURE_SANS_NOM'])
+  expect(avecLectures(lectures.map((l) => ({ ...l, nom: 'JourExclu' })))).toContain('NOM_DOUBLE')
+  expect(avecLectures(lectures.map((l, i) => (i ? l : { ...l, nom: 'DernierJour' })))).toEqual([
+    'LECTURE_SANS_EFFET',
+  ])
 
   // L'agent déclare lui-même l'entrée, avec ses variantes : elle n'est écrite qu'une fois.
   const declarer = (nom: string) => {
@@ -223,7 +244,7 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   expect(codes({ ...base, entrees: [...base.entrees, double] })).toContain('NOM_DOUBLE')
 
   // Un type de l'agent ne prend jamais le nom d'un type que le serveur écrit ; ses variantes reçoivent un suffixe.
-  const garde = (nom: string, variante = 'JourInclus') => ({
+  const garde = (nom: string, variante = 'Guichet') => ({
     ...form,
     entrees: [...juste.entrees, { nom: 'mode', type: nom, sens: 'Mode de dépôt de la demande.' }],
     enumerations: [{ nom, variantes: [{ nom: variante }, { nom: 'Autre' }] }],
@@ -331,6 +352,32 @@ test('un mot réservé de Catala ne devient pas un nom que les règles ignorent'
   expect(codes(ligne('maximum'))).toEqual(['NOM_RESERVE'])
   expect(codes(ligne('voix pour', 'voix_pour'))).toEqual(['NOM_DOUBLE'])
   expect(codes(ligne('voix_pour', 'voix_contre'))).toEqual([])
+})
+
+test('la date d’application est toujours connue ; un taux s’essaie en pourcentage ou en fraction', () => {
+  const avec = (si: string) => ({
+    ...juste,
+    regles: [...juste.regles, { segments: ['A2'], si, alors: 'aide vaut 0' }],
+  })
+  expect(codes(avec('date_d_application est inconnue'))).toEqual(['DATE_TOUJOURS_CONNUE'])
+  expect(codes(avec('date_d_application est antérieure à 2021, notification inconnue'))).toEqual([])
+
+  const texte = '<p>La prime est due si le taux dépasse 105 %.</p>'
+  const parts = decouper(texte)
+  const essai = (donnees: string) =>
+    controler(
+      lireFormulaire({
+        ...juste,
+        segments: [{ id: 'A1', classe: 'calculable', raison: 'Fixe le seuil de la prime.' }],
+        mesures: [{ id: 'M1', usage: 'taux', explication: 'Seuil de déclenchement de la prime.' }],
+        exemples: [{ cas: 'limite', mesures: ['M1'], donnees, resultat: 'faux' }],
+      }),
+      parts,
+      relever(parts),
+    ).map((e) => e.code)
+  for (const donnees of ['taux de 105 %', 'taux = 1,05'])
+    expect(essai(donnees)).not.toContain('BORNE_INEXACTE')
+  expect(essai('taux = 1,06')).toContain('BORNE_INEXACTE')
 })
 
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {
