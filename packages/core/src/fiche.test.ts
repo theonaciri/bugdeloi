@@ -460,6 +460,18 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
   expect(controler(lu, segments, mesures)).toEqual([])
   // La liste des variantes suit : l'agent suivant ne lit pas deux noms pour une même valeur.
   expect(lu.enumerations[0]?.variantes.map((v) => v.nom)).toEqual(['EnActivité', 'Retraité'])
+  // La règle écrit le nom autrement que la liste : la fiche publiée doit porter le nom déclaré. Dot l'a relevé sur D312-58.
+  const variantes = lireFormulaire({
+    ...juste,
+    enumerations: [{ nom: 'Mention', variantes: [{ nom: 'D31258ConformiteAD312105' }, { nom: 'Absente' }] }],
+    regles: [
+      { segments: ['A1'], si: 'mention est D312_58ConformiteAD312105 ou absente', alors: 'D312_58Autre' },
+    ],
+  })
+  expect(variantes.regles[0]).toMatchObject({
+    si: 'mention est D31258ConformiteAD312105 ou absente',
+    alors: 'D312_58Autre',
+  })
   // Deux champs qui ne diffèrent que par un accent restent distincts ; un nom approché entre les deux ne change pas.
   const champ = (nom: string) => ({ nom, type: 'date', sens: 'Date reçue du dossier.' })
   const proches = lireFormulaire({

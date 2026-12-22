@@ -350,6 +350,15 @@ function aligner(form: FicheForm): FicheForm {
     const k = cle(nom)
     parCle.set(k, parCle.has(k) ? null : nom)
   }
+  // Même chose pour les variantes : « D312_58Conforme » dans une règle désigne « D31258Conforme » de la déclaration. Un seul
+  // mot (« assuré ») reste de la prose.
+  const serre = (t: string) => cle(t).replace(/_/g, '')
+  const variantesParCle = new Map<string, string | null>()
+  for (const propre of new Set(form.enumerations.flatMap((e) => e.variantes.map((v) => nomType(v.nom))))) {
+    const k = serre(propre)
+    variantesParCle.set(k, variantesParCle.has(k) ? null : propre)
+  }
+  const compose = /[\p{L}\p{N}]_[\p{L}\p{N}]|[\p{Ll}\p{N}]\p{Lu}/u
   const texte = (t: string) => {
     let suite = t
     for (const { brut, propre } of remplacements)
@@ -357,9 +366,10 @@ function aligner(form: FicheForm): FicheForm {
         new RegExp(`(?<![\\p{L}\\p{N}_])${echapper(brut)}(?![\\p{L}\\p{N}_])`, 'gu'),
         () => propre,
       )
-    return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+/gu, (mot) =>
-      exacts.has(mot) ? mot : (parCle.get(cle(mot)) ?? mot),
-    )
+    return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)*/gu, (mot) => {
+      if (exacts.has(mot) || !compose.test(mot)) return mot
+      return parCle.get(cle(mot)) ?? (/^\p{Lu}/u.test(mot) ? variantesParCle.get(serre(mot)) : null) ?? mot
+    })
   }
   const renommer = (c: Champ) => ({ ...c, nom: nomChamp(c.nom) })
   return {
