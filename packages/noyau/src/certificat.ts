@@ -32,6 +32,7 @@ export interface Dependance {
   renvoi: string
   note: boolean
   num: string
+  code: string
   legiarti: string
   text_sha256: string
   date_debut: string
@@ -92,7 +93,7 @@ const LIMITES: Record<Primitive['genre'], string[]> = {
   élection: [
     'L’éligibilité des candidats, le secret du vote et la validité des bulletins sont des données fournies.',
     'L’âge est comparé par la date de naissance, au jour près.',
-    'La règle de départage est prouvée. Le programme du scrutin est un gabarit contrôlé par des essais, pas par une preuve.',
+    'Les propriétés de la règle de départage sont prouvées. La sélection écrite en Catala est contrôlée par des essais, pas par une preuve.',
   ],
   sans_calcul: [],
 }
@@ -199,6 +200,7 @@ export async function certifier(
       renvoi: mots,
       note: t.note,
       num: t.num,
+      code: t.code,
       legiarti: t.legiarti,
       text_sha256: t.text_sha256,
       date_debut: t.date_debut,
@@ -289,17 +291,29 @@ export async function certifier(
   }
 }
 
+/** Version en vigueur à la date demandée, telle que LEGI la donne. */
+export interface VersionActuelle {
+  legiarti: string
+  code: string
+  num: string
+  text_sha256: string
+  note: boolean
+}
+
 /**
- * Un certificat vaut-il encore, au vu des versions en vigueur ? `actuels` donne l'empreinte de chaque LEGIARTI à la date
- * demandée, ou rien si la version n'est plus en vigueur.
+ * Pourquoi un certificat ne vaut plus, ou `null`. `enVigueur` contient toutes les versions en vigueur des numéros cités :
+ * une seconde version applicable, ou une note apparue sans que le texte change, périme autant qu'un texte modifié.
  */
-export function perime(c: Certificat, actuels: ReadonlyMap<string, string>, date: string): string | null {
+export function perime(c: Certificat, enVigueur: readonly VersionActuelle[], date: string): string | null {
   if (date < c.validite.debut || (c.validite.fin && date >= c.validite.fin))
-    return `Hors de la période certifiée (${c.validite.debut} à ${c.validite.fin ?? 'sans fin connue'})`
-  for (const x of [c.article, ...c.dependances]) {
-    const h = actuels.get(x.legiarti)
-    if (h === undefined) return `${x.num} (${x.legiarti}) n'est plus la version en vigueur`
-    if (h !== x.text_sha256) return `Le texte de ${x.num} (${x.legiarti}) a changé`
+    return `hors de la période certifiée (${c.validite.debut} à ${c.validite.fin ?? 'sans fin connue'})`
+  for (const x of [{ ...c.article, note: false }, ...c.dependances]) {
+    const versions = enVigueur.filter((l) => l.code === x.code && l.num === x.num)
+    const l = versions.find((y) => y.legiarti === x.legiarti)
+    if (!l) return `${x.num} (${x.legiarti}) n'est plus la version en vigueur`
+    if (versions.length > 1) return `${x.num} a plusieurs versions en vigueur`
+    if (l.text_sha256 !== x.text_sha256) return `le texte de ${x.num} (${x.legiarti}) a changé`
+    if (l.note !== x.note) return `la note de LEGI sur ${x.num} (${x.legiarti}) a changé`
   }
   return null
 }

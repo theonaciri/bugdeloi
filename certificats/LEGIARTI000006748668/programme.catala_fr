@@ -31,6 +31,7 @@ déclaration champ d'application Noyau000006748668:
   entrée élection_fonction_à_pourvoir_dépouillement_complet contenu booléen
   interne élection_fonction_à_pourvoir_majorité_absolue contenu liste de Candidat
   interne élection_fonction_à_pourvoir_en_tête contenu liste de Candidat
+  interne élection_fonction_à_pourvoir_voix_réparties contenu entier
   interne élection_fonction_à_pourvoir_naissance_manquante contenu booléen
   interne élection_fonction_à_pourvoir_élus contenu liste de Candidat
   résultat élection_fonction_à_pourvoir contenu RésultatDuTour
@@ -46,6 +47,9 @@ champ d'application Noyau000006748668:
   assertion (pour tout c parmi élection_fonction_à_pourvoir_candidats on a
     (nombre de (liste de autre parmi élection_fonction_à_pourvoir_candidats tel que autre.rang = c.rang)) = 1)
   assertion (somme entier de (transforme chaque c parmi élection_fonction_à_pourvoir_candidats en c.voix)) <= élection_fonction_à_pourvoir_suffrages_exprimés
+
+  définition élection_fonction_à_pourvoir_voix_réparties égal à
+    somme entier de (transforme chaque c parmi élection_fonction_à_pourvoir_candidats en c.voix)
 
   # Plus de la moitié des suffrages exprimés.
   définition élection_fonction_à_pourvoir_majorité_absolue égal à
@@ -71,7 +75,8 @@ champ d'application Noyau000006748668:
          -- Absent : faux))) = 0
 
   définition élection_fonction_à_pourvoir égal à
-    si non élection_fonction_à_pourvoir_dépouillement_complet alors DépouillementIncomplet
+    # Des suffrages exprimés sans candidat pourraient changer le résultat.
+    si non élection_fonction_à_pourvoir_dépouillement_complet ou élection_fonction_à_pourvoir_voix_réparties != élection_fonction_à_pourvoir_suffrages_exprimés alors DépouillementIncomplet
     sinon si élection_fonction_à_pourvoir_tour < 1 ou élection_fonction_à_pourvoir_tour > 3 alors TourNonPrévu
     sinon si élection_fonction_à_pourvoir_tour <= 2 alors
       (si (nombre de élection_fonction_à_pourvoir_majorité_absolue) = 1 alors
@@ -133,6 +138,19 @@ déclaration champ d'application EssaiNoyau4:
   appel champ d'application Noyau000006748668
 
 champ d'application EssaiNoyau4:
+  # Cas d'essai synthétique : cinq candidats, trois ex æquo en tête, le plus âgé au milieu.
+  définition appel.date_d_application égal à |2004-10-13|
+  définition appel.élection_fonction_à_pourvoir_tour égal à 3
+  définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 34
+  définition appel.élection_fonction_à_pourvoir_dépouillement_complet égal à vrai
+  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 7 -- voix: 3 -- naissance: Présent contenu |1930-01-01| }; Candidat { -- rang: 4 -- voix: 10 -- naissance: Présent contenu |1966-01-02| }; Candidat { -- rang: 9 -- voix: 10 -- naissance: Présent contenu |1950-12-02| }; Candidat { -- rang: 2 -- voix: 10 -- naissance: Présent contenu |1960-05-05| }; Candidat { -- rang: 5 -- voix: 1 -- naissance: Présent contenu |1940-01-01| }]
+  assertion appel.élection_fonction_à_pourvoir = Élu contenu 9
+
+#[test]
+déclaration champ d'application EssaiNoyau5:
+  appel champ d'application Noyau000006748668
+
+champ d'application EssaiNoyau5:
   # Cas d'essai synthétique : mêmes voix, nés le même jour : le texte ne départage pas.
   définition appel.date_d_application égal à |2004-10-13|
   définition appel.élection_fonction_à_pourvoir_tour égal à 3
@@ -142,10 +160,23 @@ champ d'application EssaiNoyau4:
   assertion appel.élection_fonction_à_pourvoir = MêmeNaissance
 
 #[test]
-déclaration champ d'application EssaiNoyau5:
+déclaration champ d'application EssaiNoyau6:
   appel champ d'application Noyau000006748668
 
-champ d'application EssaiNoyau5:
+champ d'application EssaiNoyau6:
+  # Cas d'essai synthétique : trois ex æquo, les deux plus âgés nés le même jour.
+  définition appel.date_d_application égal à |2004-10-13|
+  définition appel.élection_fonction_à_pourvoir_tour égal à 3
+  définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 30
+  définition appel.élection_fonction_à_pourvoir_dépouillement_complet égal à vrai
+  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 10 -- naissance: Présent contenu |1960-01-02| }; Candidat { -- rang: 2 -- voix: 10 -- naissance: Présent contenu |1966-01-02| }; Candidat { -- rang: 3 -- voix: 10 -- naissance: Présent contenu |1960-01-02| }]
+  assertion appel.élection_fonction_à_pourvoir = MêmeNaissance
+
+#[test]
+déclaration champ d'application EssaiNoyau7:
+  appel champ d'application Noyau000006748668
+
+champ d'application EssaiNoyau7:
   # Cas d'essai synthétique : ex æquo dont une naissance est inconnue.
   définition appel.date_d_application égal à |2004-10-13|
   définition appel.élection_fonction_à_pourvoir_tour égal à 3
@@ -155,24 +186,24 @@ champ d'application EssaiNoyau5:
   assertion appel.élection_fonction_à_pourvoir = NaissanceÀÉtablir
 
 #[test]
-déclaration champ d'application EssaiNoyau6:
+déclaration champ d'application EssaiNoyau8:
   appel champ d'application Noyau000006748668
 
-champ d'application EssaiNoyau6:
+champ d'application EssaiNoyau8:
   # Cas d'essai synthétique : la moitié exacte des suffrages n’est pas la majorité absolue.
   définition appel.date_d_application égal à |2004-10-13|
   définition appel.élection_fonction_à_pourvoir_tour égal à 1
   définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 20
   définition appel.élection_fonction_à_pourvoir_dépouillement_complet égal à vrai
-  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 10 -- naissance: Présent contenu |1950-01-01| }; Candidat { -- rang: 2 -- voix: 9 -- naissance: Présent contenu |1970-12-02| }]
+  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 10 -- naissance: Présent contenu |1950-01-01| }; Candidat { -- rang: 2 -- voix: 9 -- naissance: Présent contenu |1970-12-02| }; Candidat { -- rang: 3 -- voix: 1 -- naissance: Présent contenu |1970-12-02| }]
   assertion appel.élection_fonction_à_pourvoir = PasDÉlu
 
 #[test]
-déclaration champ d'application EssaiNoyau7:
+déclaration champ d'application EssaiNoyau9:
   appel champ d'application Noyau000006748668
 
-champ d'application EssaiNoyau7:
-  # Cas d'essai synthétique : une voix de plus que la moitié.
+champ d'application EssaiNoyau9:
+  # Cas d'essai synthétique : une voix de plus que la moitié, contre un candidat plus âgé.
   définition appel.date_d_application égal à |2004-10-13|
   définition appel.élection_fonction_à_pourvoir_tour égal à 2
   définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 20
@@ -181,40 +212,53 @@ champ d'application EssaiNoyau7:
   assertion appel.élection_fonction_à_pourvoir = Élu contenu 1
 
 #[test]
-déclaration champ d'application EssaiNoyau8:
+déclaration champ d'application EssaiNoyau10:
   appel champ d'application Noyau000006748668
 
-champ d'application EssaiNoyau8:
+champ d'application EssaiNoyau10:
   # Cas d'essai synthétique : l’âge ne compte pas quand les voix départagent.
+  définition appel.date_d_application égal à |2004-10-13|
+  définition appel.élection_fonction_à_pourvoir_tour égal à 3
+  définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 17
+  définition appel.élection_fonction_à_pourvoir_dépouillement_complet égal à vrai
+  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 8 -- naissance: Présent contenu |1950-01-01| }; Candidat { -- rang: 2 -- voix: 9 -- naissance: Absent }]
+  assertion appel.élection_fonction_à_pourvoir = Élu contenu 2
+
+#[test]
+déclaration champ d'application EssaiNoyau11:
+  appel champ d'application Noyau000006748668
+
+champ d'application EssaiNoyau11:
+  # Cas d'essai synthétique : vingt suffrages exprimés, dix-neuf sans candidat (revue de #1214).
   définition appel.date_d_application égal à |2004-10-13|
   définition appel.élection_fonction_à_pourvoir_tour égal à 3
   définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 20
   définition appel.élection_fonction_à_pourvoir_dépouillement_complet égal à vrai
-  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 9 -- naissance: Présent contenu |1950-01-01| }; Candidat { -- rang: 2 -- voix: 8 -- naissance: Absent }]
-  assertion appel.élection_fonction_à_pourvoir = Élu contenu 1
+  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 1 -- naissance: Présent contenu |1950-01-01| }]
+  assertion appel.élection_fonction_à_pourvoir = DépouillementIncomplet
 
 #[test]
-déclaration champ d'application EssaiNoyau9:
+déclaration champ d'application EssaiNoyau12:
   appel champ d'application Noyau000006748668
 
-champ d'application EssaiNoyau9:
+champ d'application EssaiNoyau12:
   # Cas d'essai synthétique : dépouillement incomplet.
   définition appel.date_d_application égal à |2004-10-13|
   définition appel.élection_fonction_à_pourvoir_tour égal à 1
   définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 20
   définition appel.élection_fonction_à_pourvoir_dépouillement_complet égal à faux
-  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 15 -- naissance: Présent contenu |1950-01-01| }]
+  définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 20 -- naissance: Présent contenu |1950-01-01| }]
   assertion appel.élection_fonction_à_pourvoir = DépouillementIncomplet
 
 #[test]
-déclaration champ d'application EssaiNoyau10:
+déclaration champ d'application EssaiNoyau13:
   appel champ d'application Noyau000006748668
 
-champ d'application EssaiNoyau10:
+champ d'application EssaiNoyau13:
   # Cas d'essai synthétique : quatrième tour.
   définition appel.date_d_application égal à |2004-10-13|
   définition appel.élection_fonction_à_pourvoir_tour égal à 4
-  définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 20
+  définition appel.élection_fonction_à_pourvoir_suffrages_exprimés égal à 15
   définition appel.élection_fonction_à_pourvoir_dépouillement_complet égal à vrai
   définition appel.élection_fonction_à_pourvoir_candidats égal à [Candidat { -- rang: 1 -- voix: 15 -- naissance: Présent contenu |1950-01-01| }]
   assertion appel.élection_fonction_à_pourvoir = TourNonPrévu

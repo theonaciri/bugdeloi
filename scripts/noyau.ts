@@ -110,6 +110,12 @@ export async function verifier(dossier = DOSSIER): Promise<{ erreurs: string[]; 
   for (const id of textes.keys())
     if (!utiles.has(id)) erreurs.push(`textes/${id}.json : aucun certificat ne l'utilise`)
   const bilan = lireBilan(dossier)
+  const parMotif = Map.groupBy(bilan.presque, (p) => p.motif)
+  if (
+    new Set(bilan.presque.map((p) => p.legiarti)).size !== bilan.presque.length ||
+    [...parMotif].some(([m, l]) => bilan.abstentions[m] !== l.length)
+  )
+    erreurs.push('bilan.json : les articles presque reconnus ne correspondent pas aux totaux')
   const total = Object.values(bilan.abstentions).reduce((a, b) => a + b, bilan.certifies)
   if (
     bilan.certifies !== ids.length ||
@@ -352,7 +358,13 @@ if (import.meta.main) {
     console.log(`${ids.length} textes comparés à LEGI, ${mauvais} écart(s).`)
     if (mauvais) process.exit(1)
   } else if (commande === 'etat') {
-    const actuels = new Map((await enVigueur(date)).map((l) => [l.id, l.text_sha256]))
+    const actuels = (await enVigueur(date)).map((l) => ({
+      legiarti: l.id,
+      code: l.text_id,
+      num: l.num,
+      text_sha256: l.text_sha256,
+      note: normalizeLegalText(l.note ?? '') !== '',
+    }))
     const ids = readdirSync(DOSSIER).filter((f) => f.startsWith('LEGIARTI'))
     const perimes = ids.flatMap((id) => {
       const c = JSON.parse(readFileSync(join(DOSSIER, id, 'certificat.json'), 'utf8')) as Certificat

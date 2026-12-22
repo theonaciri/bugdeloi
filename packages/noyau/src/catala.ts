@@ -167,6 +167,7 @@ function election(
     sorties: `  résultat ${nom} contenu RésultatDuTour`,
     internes: `  interne ${nom}_majorité_absolue contenu liste de Candidat
   interne ${nom}_en_tête contenu liste de Candidat
+  interne ${nom}_voix_réparties contenu entier
   interne ${nom}_naissance_manquante contenu booléen
   interne ${nom}_élus contenu liste de Candidat`,
     regles: `  # Cohérence des entrées.
@@ -174,6 +175,9 @@ function election(
   assertion (pour tout c parmi ${nom}_candidats on a
     (nombre de (liste de autre parmi ${nom}_candidats tel que autre.rang = c.rang)) = 1)
   assertion (somme entier de (transforme chaque c parmi ${nom}_candidats en c.voix)) <= ${nom}_suffrages_exprimés
+
+  définition ${nom}_voix_réparties égal à
+    somme entier de (transforme chaque c parmi ${nom}_candidats en c.voix)
 
   # Plus de la moitié des suffrages exprimés.
   définition ${nom}_majorité_absolue égal à
@@ -199,7 +203,8 @@ function election(
          -- Absent : faux))) = 0
 
   définition ${nom} égal à
-    si non ${nom}_dépouillement_complet alors DépouillementIncomplet
+    # Des suffrages exprimés sans candidat pourraient changer le résultat.
+    si non ${nom}_dépouillement_complet ou ${nom}_voix_réparties != ${nom}_suffrages_exprimés alors DépouillementIncomplet
     sinon si ${nom}_tour < 1 ou ${nom}_tour > ${toursAbsolus + 1} alors TourNonPrévu
     sinon si ${nom}_tour <= ${toursAbsolus} alors
       (si (nombre de ${nom}_majorité_absolue) = 1 alors
@@ -223,7 +228,7 @@ export interface EssaiElection {
   complet: boolean
   attendu: string
 }
-/** Cas du scrutin. Les deux premiers sont ceux de la relecture de #1204, où deux candidats étaient élus au même poste. */
+/** Cas du scrutin. Les trois premiers sont ceux de la relecture de #1204, où deux candidats étaient élus au même poste. */
 export const ESSAIS_ELECTION: EssaiElection[] = [
   {
     titre: '#1204 : mêmes voix et 60 ans révolus chacun, nés le 2 janvier et le 2 décembre 1966',
@@ -260,6 +265,20 @@ export const ESSAIS_ELECTION: EssaiElection[] = [
     attendu: 'PasDÉlu',
   },
   {
+    titre: 'cinq candidats, trois ex æquo en tête, le plus âgé au milieu',
+    tour: 3,
+    exprimes: 34,
+    complet: true,
+    candidats: [
+      { rang: 7, voix: 3, naissance: '1930-01-01' },
+      { rang: 4, voix: 10, naissance: '1966-01-02' },
+      { rang: 9, voix: 10, naissance: '1950-12-02' },
+      { rang: 2, voix: 10, naissance: '1960-05-05' },
+      { rang: 5, voix: 1, naissance: '1940-01-01' },
+    ],
+    attendu: 'Élu contenu 9',
+  },
+  {
     titre: 'mêmes voix, nés le même jour : le texte ne départage pas',
     tour: 3,
     exprimes: 20,
@@ -267,6 +286,18 @@ export const ESSAIS_ELECTION: EssaiElection[] = [
     candidats: [
       { rang: 1, voix: 10, naissance: '1966-01-02' },
       { rang: 2, voix: 10, naissance: '1966-01-02' },
+    ],
+    attendu: 'MêmeNaissance',
+  },
+  {
+    titre: 'trois ex æquo, les deux plus âgés nés le même jour',
+    tour: 3,
+    exprimes: 30,
+    complet: true,
+    candidats: [
+      { rang: 1, voix: 10, naissance: '1960-01-02' },
+      { rang: 2, voix: 10, naissance: '1966-01-02' },
+      { rang: 3, voix: 10, naissance: '1960-01-02' },
     ],
     attendu: 'MêmeNaissance',
   },
@@ -289,11 +320,12 @@ export const ESSAIS_ELECTION: EssaiElection[] = [
     candidats: [
       { rang: 1, voix: 10, naissance: '1950-01-01' },
       { rang: 2, voix: 9, naissance: '1970-12-02' },
+      { rang: 3, voix: 1, naissance: '1970-12-02' },
     ],
     attendu: 'PasDÉlu',
   },
   {
-    titre: 'une voix de plus que la moitié',
+    titre: 'une voix de plus que la moitié, contre un candidat plus âgé',
     tour: 2,
     exprimes: 20,
     complet: true,
@@ -306,26 +338,34 @@ export const ESSAIS_ELECTION: EssaiElection[] = [
   {
     titre: 'l’âge ne compte pas quand les voix départagent',
     tour: 3,
-    exprimes: 20,
+    exprimes: 17,
     complet: true,
     candidats: [
-      { rang: 1, voix: 9, naissance: '1950-01-01' },
-      { rang: 2, voix: 8, naissance: null },
+      { rang: 1, voix: 8, naissance: '1950-01-01' },
+      { rang: 2, voix: 9, naissance: null },
     ],
-    attendu: 'Élu contenu 1',
+    attendu: 'Élu contenu 2',
+  },
+  {
+    titre: 'vingt suffrages exprimés, dix-neuf sans candidat (revue de #1214)',
+    tour: 3,
+    exprimes: 20,
+    complet: true,
+    candidats: [{ rang: 1, voix: 1, naissance: '1950-01-01' }],
+    attendu: 'DépouillementIncomplet',
   },
   {
     titre: 'dépouillement incomplet',
     tour: 1,
     exprimes: 20,
     complet: false,
-    candidats: [{ rang: 1, voix: 15, naissance: '1950-01-01' }],
+    candidats: [{ rang: 1, voix: 20, naissance: '1950-01-01' }],
     attendu: 'DépouillementIncomplet',
   },
   {
     titre: 'quatrième tour',
     tour: 4,
-    exprimes: 20,
+    exprimes: 15,
     complet: true,
     candidats: [{ rang: 1, voix: 15, naissance: '1950-01-01' }],
     attendu: 'TourNonPrévu',

@@ -304,13 +304,24 @@ describe('certificat', () => {
       validite: { debut: '2022-01-01', fin: '2028-01-01' },
     })
     expect(r.programme).toContain('égal à 120 €')
-    const actuels = new Map([article, loi].map((t) => [t.legiarti, t.text_sha256]))
+    const actuels = [article, loi].map(({ legiarti, code, num, text_sha256, note }) => ({
+      legiarti,
+      code,
+      num,
+      text_sha256,
+      note,
+    }))
+    const [a, l] = actuels
+    if (!a || !l) throw new Error('versions absentes')
     const c: Certificat = r.certificat
     expect(perime(c, actuels, '2026-12-22')).toBeNull()
-    expect(perime(c, actuels, '2021-06-01')).toContain('Hors de la période')
-    expect(perime(c, new Map([...actuels, [loi.legiarti, 'autre']]), '2026-12-22')).toContain('a changé')
-    expect(perime(c, new Map([[article.legiarti, article.text_sha256]]), '2026-12-22')).toContain(
-      "n'est plus la version",
+    expect(perime(c, actuels, '2021-06-01')).toContain('hors de la période')
+    expect(perime(c, [a, { ...l, text_sha256: 'autre' }], '2026-12-22')).toContain('le texte de L213-1')
+    expect(perime(c, [a], '2026-12-22')).toContain("n'est plus la version")
+    // Une note ou une seconde version applicable, sans que le texte change.
+    expect(perime(c, [{ ...a, note: true }, l], '2026-12-22')).toContain('la note')
+    expect(perime(c, [...actuels, { ...l, legiarti: 'LEGIARTI000000000009' }], '2026-12-22')).toContain(
+      'plusieurs versions',
     )
   })
 
