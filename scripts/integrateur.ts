@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { and, asc, eq, inArray, sql } from '../packages/db/node_modules/drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
@@ -172,6 +172,7 @@ type NoeudPr = {
   number: number
   state: 'OPEN' | 'CLOSED' | 'MERGED'
   headRefOid: string
+  mergedAt: string | null
   headRefName: string
   baseRefName: string
   isCrossRepository: boolean
@@ -208,7 +209,7 @@ type NoeudPr = {
   }>
 }
 
-const CHAMPS = `number state headRefOid headRefName baseRefName isCrossRepository createdAt
+const CHAMPS = `number state headRefOid mergedAt headRefName baseRefName isCrossRepository createdAt
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
     ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path changeType}}
@@ -470,8 +471,11 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   }
 }
 
-/** Fiches réellement fusionnées : intégrées. Les autres, absentes de la PR, repartent en attente. */
-async function consignerFusion(branche: string, numero: number, fichiers: string[]) {
+/**
+ * Fiches réellement fusionnées : intégrées, à la date de la fusion et non du constat. Les autres, absentes de la PR,
+ * repartent en attente.
+ */
+async function consignerFusion(branche: string, numero: number, fichiers: string[], fusion: Date) {
   const depots = await depotsDuTrain(branche)
   const [dedans, dehors] = [true, false].map((v) =>
     depots.filter((d) => fichiers.includes(d.path) === v).map((d) => d.id),
@@ -480,7 +484,7 @@ async function consignerFusion(branche: string, numero: number, fichiers: string
     if (dedans.length)
       await tx
         .update(workSubmission)
-        .set({ status: 'integree', prNumber: numero })
+        .set({ status: 'integree', prNumber: numero, integratedAt: fusion })
         .where(inArray(workSubmission.id, dedans))
     if (dehors.length)
       await tx
@@ -530,7 +534,7 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
     ],
     RACINE,
   )
-  await consignerFusion(branche, train.number, train.fichiers)
+  await consignerFusion(branche, train.number, train.fichiers, new Date())
   log(`train #${train.number} fusionné`)
   const motif =
     attendue === 'fusionner'
@@ -629,6 +633,53 @@ export function controlerDepot(paths: string[]): Map<string, string> {
   return enErreur
 }
 
+/** Requête GraphQL qui lit la date de fusion de plusieurs PR d'un coup. Les numéros viennent de la base : des entiers. */
+export const requeteFusions = (numeros: number[]) =>
+  `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${numeros
+    .map((n) => `p${Math.trunc(n)}:pullRequest(number:${Math.trunc(n)}){mergedAt}`)
+    .join(' ')}}}`
+
+/** Date de fusion des textes intégrés avant qu'elle soit relevée, lue sur GitHub. Sans effet une fois tout rempli. */
+async function daterFusions() {
+  const lignes = await db
+    .selectDistinct({ numero: workSubmission.prNumber })
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.status, 'integree'),
+        isNull(workSubmission.integratedAt),
+        isNotNull(workSubmission.prNumber),
+      ),
+    )
+    .limit(50)
+  const numeros = lignes.flatMap((l) => l.numero ?? [])
+  if (!numeros.length) return
+  const [owner, name] = REPO.split('/') as [string, string]
+  const { repository } = graphql<{ repository: Record<string, { mergedAt: string | null } | null> }>(
+    requeteFusions(numeros),
+    { owner, name },
+  )
+  for (const numero of numeros) {
+    const date = repository[`p${numero}`]?.mergedAt
+    if (!date) {
+      log(`PR #${numero} : textes intégrés sans date de fusion sur GitHub`)
+      continue
+    }
+    if (dryRun) continue
+    await db
+      .update(workSubmission)
+      .set({ integratedAt: new Date(date) })
+      .where(
+        and(
+          eq(workSubmission.prNumber, numero),
+          eq(workSubmission.status, 'integree'),
+          isNull(workSubmission.integratedAt),
+        ),
+      )
+  }
+  log(`${numeros.length} date(s) de fusion relues sur GitHub`)
+}
+
 /** Remet la base d'accord avec GitHub après une fusion, une fermeture ou un passage interrompu. */
 async function reconcilier(branche: string, pr: NoeudPr | undefined) {
   if (pr?.state === 'OPEN') return
@@ -638,6 +689,7 @@ async function reconcilier(branche: string, pr: NoeudPr | undefined) {
       branche,
       pr.number,
       pr.files.nodes.map((f) => f.path),
+      pr.mergedAt ? new Date(pr.mergedAt) : new Date(),
     )
     return log(`${branche} : fusion constatée`)
   }
@@ -863,6 +915,13 @@ async function passage() {
       console.error(`[intégrateur] ${branche} :`, error instanceof Error ? error.message : error)
       process.exitCode = 1
     }
+  }
+  try {
+    await daterFusions()
+  } catch (error) {
+    // Une date manquante n'arrête pas les départs. Le passage suivant la redemande.
+    console.error('[intégrateur] dates de fusion :', error instanceof Error ? error.message : error)
+    process.exitCode = 1
   }
   git('fetch', '--quiet', 'origin')
   for (const role of ['analyst', 'translate', 'analyst', 'translate'] as const) {

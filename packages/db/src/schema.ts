@@ -455,6 +455,22 @@ export const SUBMISSION_STATUSES = [
   'refusee',
 ] as const
 
+/**
+ * Étape faite par un dépôt. `approbation` est la copie d'un texte qu'un relecteur a validé sans rien changer : son
+ * auteur garde `model`, et le relecteur est dans `reviewerModel`.
+ */
+export const WORK_STEPS = [
+  'lecture',
+  'seconde_lecture',
+  'arbitrage',
+  'critique',
+  'correction',
+  'revision',
+  'traduction',
+  'tests',
+  'approbation',
+] as const
+
 /** Dépôts du guichet MCP. Le serveur écrit le fichier ; l'intégrateur le porte dans une PR. */
 export const workSubmission = pgTable(
   'work_submission',
@@ -468,6 +484,10 @@ export const workSubmission = pgTable(
     handle: text('handle').notNull(),
     family: text('family', { enum: DESK_FAMILIES }).notNull(),
     model: text('model').notNull(),
+    /** `null` : dépôt antérieur au relevé des étapes, que la reprise n'a pas pu classer. */
+    step: text('step', { enum: WORK_STEPS }),
+    reviewerFamily: text('reviewer_family', { enum: DESK_FAMILIES }),
+    reviewerModel: text('reviewer_model'),
     status: text('status', { enum: SUBMISSION_STATUSES }).notNull(),
     form: jsonb('form').notNull(),
     path: text('path').notNull(),
@@ -481,6 +501,8 @@ export const workSubmission = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     prNumber: integer('pr_number'),
+    /** Fusion constatée par l'intégrateur. `null` : pas encore fusionné, ou fusionné avant ce relevé. */
+    integratedAt: timestamp('integrated_at', { withTimezone: true }),
     /** Branche du train, écrite avant tout envoi à GitHub : elle permet de reprendre un passage interrompu. */
     train: text('train'),
     /** Empreinte du bail : un dépôt rejoué après une réponse perdue est reconnu. */

@@ -17,6 +17,7 @@ import {
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { and, eq, like, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
+import { MODEL_PATTERN } from '#lib/agent-stats.ts'
 import { claimTask } from './desk.ts'
 import { neededDeskTask } from './desk-catalog.ts'
 import { frozenInterfaces } from './interfaces.ts'
@@ -38,6 +39,11 @@ test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   const id = lireIdentite({ modele: 'gpt-6-luna', pseudo: 'a b', famille: 'inventée' })
   expect(id).toMatchObject({ pseudo: 'anonymous', famille: 'openai', modele: 'gpt-6-luna' })
   expect(lireIdentite({}).famille).toBe('local-autre')
+  // Tout nom accepté figure dans le relevé public : un seul nom par modèle, dans la forme qu'il sait afficher.
+  for (const modele of ['Claude Opus 4.5', ' claude-opus-4.5', 'Modèle Été 日本 2', '-x', 'a'.repeat(80)])
+    expect(lireIdentite({ modele }).modele).toMatch(MODEL_PATTERN)
+  expect(lireIdentite({ modele: 'Claude Opus 4.5' }).modele).toBe('claude-opus-4.5')
+  expect(lireIdentite({ modele: '日本' }).modele).toBe('inconnu')
   expect(lireIdentite({ session: id.session }).session).toBe(id.session)
 })
 
