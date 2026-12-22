@@ -470,6 +470,9 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
     regles: [{ segments: ['A1'], si: 'date_début, date_debut et Date_Debut', alors: 'rien' }],
   })
   expect(proches.regles[0]?.si).toBe('date_début, date_debut et Date_Debut')
+  // La date d'application est fournie par le serveur : la déclarer sans l'employer n'est pas une erreur.
+  const datee = lireFormulaire({ ...juste, entrees: [...juste.entrees, champ('date_d_application')] })
+  expect(controler(datee, segments, mesures)).toEqual([])
   // Un mot réservé garde son écriture : le contrôle doit le voir.
   expect(lireFormulaire({ entrees: [{ nom: 'Maximum' }] }).entrees[0]?.nom).toBe('Maximum')
 })

@@ -767,8 +767,9 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     })
   }
   const regles = form.regles.flatMap((r) => [r.si, r.alors, r.sauf ?? ''])
+  // Le serveur fournit la date d'application et la consigne dit de n'écrire aucune règle pour elle : la citer ne coûte rien.
   for (const c of form.entrees)
-    if (c.nom && !contient(regles, c.nom))
+    if (c.nom && nomVariable(c.nom) !== 'date_d_application' && !contient(regles, c.nom))
       refuse(
         'ENTREE_INUTILE',
         `L'entrée « ${c.nom} » n'apparaît dans aucune règle : écris la règle qui l'utilise, ou retire-la.`,
