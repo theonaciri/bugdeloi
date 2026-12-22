@@ -33,8 +33,8 @@ test('format court : découpage, identifiants, classes et tuples stricts', () =>
 })
 test('un correctif exige la révision du brouillon et repasse tous les contrôles', () => {
   const r = analyserCourt(s, { segments: [['A1', 'hors_perimetre', 'court']] })
-  if (!r.form || !r.revision) throw Error('brouillon absent')
-  const base = { form: r.form, revision: r.revision }
+  if (!r.brouillon || !r.revision) throw Error('brouillon absent')
+  const base = { ...r.brouillon, revision: r.revision }
   const modifications = {
     remplacer: { segments: { 1: { id: 'A1', classe: 'hors_perimetre', raison: segment[2] } } },
   }
@@ -103,24 +103,109 @@ test('une lecture recopiée avec un mauvais type est retirée si les règles nom
   expect(lire(['Trois', 'Quatre', 'Cinq'], ['Trois', 'Quatre'])?.entrees).toHaveLength(1)
 })
 
+const fiche = (change: object = {}) => ({
+  segments: [['A1', 'calculable', 'Désigne qui assure le secrétariat.']],
+  champ: [[['A1'], 'commission_visee', 'La commission est celle de cet article.']],
+  entrees: [
+    ['demande', 'booléen', 'Le secrétariat est demandé.'],
+    ['refus', 'booléen', 'La commission refuse.'],
+  ],
+  resultats: [['secretariat_du', 'booléen', 'La commission doit assurer le secrétariat.']],
+  regles: [[['A1'], 'demande est vrai et refus est faux', 'secretariat_du = vrai']],
+  exemples: [
+    ['courant', [], 'commission visée, demande faite, aucun refus', 'secretariat_du = vrai'],
+    ['inconnu', [], 'commission visée, demande inconnue', 'secretariat_du : donnée manquante'],
+    ['hors_champ', [], 'une autre commission', 'secretariat_du : hors champ'],
+  ],
+  ...change,
+})
+const codes = (change: object) => analyserCourt(s, fiche(change)).erreurs.map((e) => e.code)
+
 test('le serveur écrit les règles hors champ et donnée manquante depuis champ', () => {
-  const form = analyserCourt(s, {
-    segments: [['A1', 'calculable', 'Désigne qui assure le secrétariat.']],
-    champ: [[['A1'], 'commission_visee', 'La commission est celle de cet article.']],
-    entrees: [['demande', 'booléen', 'Le secrétariat est demandé.']],
-    resultats: [
-      ['secretariat_du', 'booléen', 'La commission doit assurer le secrétariat.'],
-      ['delai_du', 'booléen', 'Un délai est dû.'],
-    ],
-    regles: [[['A1'], 'demande est vrai', 'secretariat_du = vrai']],
-  }).form
-  expect(form?.entrees.map((e) => e.nom)).toEqual(['commission_visee', 'demande'])
+  const { form, erreurs } = analyserCourt(s, fiche())
+  expect(erreurs).toEqual([])
+  expect(form?.entrees.map((e) => e.nom)).toEqual(['commission_visee', 'demande', 'refus'])
   expect(form?.regles).toHaveLength(3)
   expect(form?.regles[0]).toMatchObject({ segments: ['A1'], si: 'commission_visee est faux' })
-  expect(form?.regles[0]?.alors).toStartWith('hors champ pour secretariat_du, delai_du')
+  expect(form?.regles[0]?.alors).toStartWith('hors champ pour secretariat_du')
   expect(form?.regles[2]?.alors).toStartWith('donnée manquante')
-  // Un fait de champ déjà déclaré n'est pas doublé ; un champ mal formé est refusé.
-  const deja = { segments: [segment], entrees: [['c', 'booléen', 'x']], resultats: [['r', 'booléen', 'y']] }
-  expect(analyserCourt(s, { ...deja, champ: [[['A1'], 'c', 'x']] }).form?.entrees).toHaveLength(1)
-  expect(analyserCourt(s, { ...deja, champ: [['A1', 'c', 'x']] }).erreurs[0]?.code).toBe('FORMAT_COURT')
+})
+
+test('les règles du serveur ne cachent ni un résultat ni un alinéa oublié', () => {
+  expect(codes({ regles: [] })).toContain('RESULTAT_SANS_REGLE')
+  expect(codes({ resultats: [...fiche().resultats, ['delai_du', 'booléen', 'Un délai est dû.']] })).toEqual([
+    'RESULTAT_SANS_REGLE',
+  ])
+  const deux = '<p>Le secrétariat est assuré par la commission.</p><p>Elle répond à chaque demande.</p>'
+  const texte = normalizeLegalText(deux)
+  const long = { ...s, html: deux, text: texte, sha256: sha256Hex(texte) }
+  const envoi = fiche({
+    segments: [...fiche().segments, ['A2', 'calculable', 'Impose une réponse à chaque demande.']],
+    champ: [[['A1', 'A2'], 'commission_visee', 'La commission est celle de cet article.']],
+  })
+  expect(analyserCourt(long, envoi).erreurs.map((e) => e.code)).toContain('SEGMENT_SANS_REGLE')
+})
+
+test('un fait de champ est nettoyé, booléen, unique et cite son segment', () => {
+  const injecte = ['La commission.', '## Titre', '```catala', '[x](y)', ' suite'.repeat(400)].join('\n')
+  const { form } = analyserCourt(s, fiche({ champ: [[['A1', 'A1'], 'Commission visée', injecte]] }))
+  expect(form?.entrees[0]?.nom).toBe('commission_visée')
+  expect(form?.regles[0]?.segments).toEqual(['A1'])
+  const publie = JSON.stringify(form)
+  for (const interdit of ['##', '```', '\\n', '[x]']) expect(publie).not.toContain(interdit)
+  expect(form?.entrees[0]?.sens.length).toBeLessThanOrEqual(1200)
+  const fait = (nom: string, segments = ['A1']) => [segments, nom, 'Condition pour que l’article s’applique.']
+  expect(codes({ champ: [fait('demande')] })).toEqual([])
+  for (const champ of [
+    [fait('secretariat_du')],
+    [fait('date_d_application')],
+    [fait('visee'), fait('visee')],
+    [fait('visee', [])],
+    [['A1', 'visee', 'x']],
+  ])
+    expect(codes({ champ })).toContain('FORMAT_COURT')
+  const typee = [['montant', 'argent', 'Une somme due.'], ...fiche().entrees]
+  expect(codes({ entrees: typee, champ: [fait('montant')] })).toContain('FORMAT_COURT')
+})
+
+test('une correction vise les lignes du modèle et garde champ', () => {
+  const premier = analyserCourt(s, fiche({ resultats: [] }))
+  if (!premier.brouillon || !premier.revision) throw Error('brouillon absent')
+  // Le brouillon garde l'ordre envoyé : ni fait ni règle du serveur ne décale les numéros.
+  expect(premier.brouillon.form.entrees.map((e) => e.nom)).toEqual(['demande', 'refus'])
+  const base = { ...premier.brouillon, revision: premier.revision }
+  const [nom, type, sens] = fiche().resultats[0] as string[]
+  const corriger = (envoi: object) => analyserCourt(s, { revision: premier.revision, ...envoi }, base)
+  const ajouter = { resultats: [{ nom, type, sens }] }
+  const corrige = corriger({
+    modifications: {
+      ajouter,
+      retirer: { entrees: [2] },
+      remplacer: {
+        regles: { 1: { segments: ['A1'], si: 'demande est vrai', alors: 'secretariat_du = vrai' } },
+      },
+    },
+  })
+  expect(corrige.erreurs).toEqual([])
+  expect(corrige.form?.entrees.map((e) => e.nom)).toEqual(['commission_visee', 'demande'])
+  expect(corrige.form?.regles.map((r) => r.si.slice(0, 16))).toEqual([
+    'commission_visee',
+    'demande est vrai',
+    'une donnée incon',
+  ])
+  const change = corriger({ modifications: { ajouter }, champ: [[['A1'], 'autre', 'Une autre condition.']] })
+  expect(change.form?.entrees[0]?.nom).toBe('autre')
+})
+
+test('les libellés de cas au pluriel, accordés ou après un repère sont lus', () => {
+  const lire = (cas: string) =>
+    analyserCourt(s, { segments: [segment], exemples: [[cas, [], 'données', 'résultat']] }).form?.exemples[0]
+      ?.cas
+  expect(['Donnée inconnue', 'Cas limites', 'Hors champs', 'A1 : limite'].map(lire)).toEqual([
+    'inconnu',
+    'limite',
+    'hors_champ',
+    'limite',
+  ])
+  expect(lire('?')).toBeUndefined()
 })

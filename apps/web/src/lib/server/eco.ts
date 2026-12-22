@@ -7,10 +7,12 @@ import {
   type Erreur,
   type FicheForm,
   lireFormulaire,
+  type Mesure,
   modifier,
   nomType,
   nomVariable,
   relever,
+  type Segment,
   USAGES,
 } from '@bugdeloi/core/fiche'
 import { sha256Hex } from '@bugdeloi/core/legi'
@@ -73,14 +75,18 @@ const colonnes = {
 }
 const objet = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 /**
- * « Limite temporelle : … » se lit « limite ». Un libellé qui n'en nomme aucun est un cas courant : les exemples exigés
- * (inconnu, hors champ, limite) restent contrôlés. Un libellé qui en nomme deux est refusé.
+ * « Limite temporelle : … » se lit « limite », « A1 : cas limite » aussi. Un libellé qui n'en nomme aucun est un cas courant :
+ * les exemples exigés (inconnu, hors champ, limite) restent contrôlés. Un libellé qui en nomme deux est refusé.
  */
 const lireCas = (cas: unknown) => {
-  if (typeof cas !== 'string') return cas
+  if (typeof cas !== 'string' || cas.trim() === '?') return cas
+  const lire = (texte: string) => {
+    const mots = `_${texte.toLowerCase().replace(/[^a-zà-ÿ]+/g, '_')}_`
+    return CAS.filter((c) => new RegExp(`_${c.replace('_', 's?_')}(?:e|s|es)?_`).test(mots))
+  }
   // Après les deux-points vient la description : « Cas limite : … du mois courant » est un cas limite.
-  const mots = `_${(cas.split(':')[0] ?? '').toLowerCase().replace(/[^a-zà-ÿ]+/g, '_')}_`
-  const lus = CAS.filter((c) => mots.includes(`_${c}_`))
+  const debut = lire(cas.split(':')[0] ?? '')
+  const lus = debut.length ? debut : lire(cas)
   return lus.length > 1 ? cas : (lus[0] ?? 'courant')
 }
 /** Une ligne en objet nommé dit la même chose qu'en tableau. Une clé inconnue reste refusée. */
@@ -92,40 +98,51 @@ function enTableau(row: unknown, k: string, keys: string[]): unknown {
   if (k === 'regles' && r.length === 4 && r[3] == null) return r.slice(0, 3)
   return k === 'exemples' ? [lireCas(r[0]), ...r.slice(1)] : r
 }
-const LECTURE_SERVEUR = /^appr[ée]ciation_lecture_\d+$/
 /**
  * Le serveur crée l'entrée de chaque lecture. Quand le modèle l'a recopiée avec un mauvais type, elle est retirée avec son
  * énumération, à condition que les règles nomment déjà chaque lecture : sinon elles perdraient leur sens.
  */
-function sansLecturesRecopiees(form: FicheForm): FicheForm | null {
-  const enTrop = form.entrees.filter((e) => LECTURE_SERVEUR.test(e.nom))
+function sansLectureRecopiee(form: FicheForm, numero: number): FicheForm | null {
+  const nom = new RegExp(`^appr[ée]ciation_lecture_${numero}$`)
+  const enTrop = form.entrees.find((e) => nom.test(e.nom))
   const regles = form.regles.map((r) => `${r.si} ${r.alors} ${r.sauf ?? ''}`).join('\n')
-  const noms = form.ambiguites.flatMap((a) => a.lectures.map((l) => l.nom))
-  if (!enTrop.length || !noms.length || !noms.every((n) => n && regles.includes(n))) return null
-  const entrees = form.entrees.filter((e) => !enTrop.includes(e))
-  const ailleurs = JSON.stringify([entrees, form.resultats, form.structures])
-  const enumerations = form.enumerations.filter(
-    (x) => !enTrop.some((e) => nomType(e.type) === nomType(x.nom)) || ailleurs.includes(`"${x.nom}"`),
-  )
-  return { ...form, entrees, enumerations }
+  const lectures = form.ambiguites[numero - 1]?.lectures ?? []
+  if (!enTrop || !lectures.length || !lectures.every((l) => l.nom && regles.includes(l.nom))) return null
+  const entrees = form.entrees.filter((e) => e !== enTrop)
+  const type = nomType(enTrop.type)
+  const reste = form.enumerations.filter((x) => nomType(x.nom) !== type)
+  // « liste de X », un champ de structure ou une variante peuvent encore employer ce type.
+  const types = [
+    ...entrees,
+    ...form.resultats,
+    ...form.structures.flatMap((x) => x.champs),
+    ...reste.flatMap((x) => x.variantes),
+  ].map((c) => nomType(c.type ?? ''))
+  return { ...form, entrees, enumerations: types.some((t) => t.endsWith(type)) ? form.enumerations : reste }
 }
-/** Faits de champ en entrées, règles « hors champ » en tête et « donnée manquante » à la fin. */
-function appliquerChamp(
-  form: FicheForm,
-  champ: { segments: string[]; nom: string; sens: string }[],
-): FicheForm {
-  const resultats = form.resultats.map((r) => r.nom).join(', ')
-  if (!champ.length || !resultats) return form
+export type Champ = { segments: string[]; nom: string; sens: string }
+/** Mêmes nettoyages que le reste du formulaire : ce texte finit dans la fiche publiée. */
+const lireChamp = (brut: unknown): Champ[] =>
+  lireFormulaire({
+    regles: (Array.isArray(brut) ? brut : []).map((c) => ({
+      segments: c.segments,
+      si: c.nom,
+      alors: c.sens,
+    })),
+  }).regles.map((r) => ({ segments: r.segments, nom: nomVariable(r.si), sens: r.alors }))
+
+const avecFaits = (form: FicheForm, champ: Champ[]) => {
   const declares = new Set(form.entrees.map((e) => nomVariable(e.nom)))
+  const faits = champ.filter((c) => !declares.has(c.nom))
+  return [...faits.map((c) => ({ nom: c.nom, type: 'booléen', sens: c.sens })), ...form.entrees]
+}
+/** Fiche complète : faits de champ en entrées, règles « hors champ » en tête et « donnée manquante » à la fin. */
+function appliquerChamp(form: FicheForm, champ: Champ[]): FicheForm {
+  const resultats = form.resultats.map((r) => r.nom).join(', ')
   const actifs = form.segments.filter((s) => s.classe !== 'hors_perimetre').map((s) => s.id)
-  return {
+  return lireFormulaire({
     ...form,
-    entrees: [
-      ...champ
-        .filter((c) => !declares.has(nomVariable(c.nom)))
-        .map((c) => ({ nom: c.nom, type: 'booléen', sens: c.sens })),
-      ...form.entrees,
-    ],
+    entrees: avecFaits(form, champ),
     regles: [
       ...champ.map((c) => ({
         segments: c.segments,
@@ -139,9 +156,33 @@ function appliquerChamp(
         alors: `donnée manquante, séparément pour chacun de : ${resultats}. Un résultat que les faits connus suffisent à fixer garde sa réponse`,
       },
     ],
-  }
+  })
 }
-export type Brouillon = { revision: string; form: FicheForm }
+/**
+ * Contrôle de ce que le modèle a écrit. Les règles du serveur citent tous les segments et tous les résultats : elles
+ * cacheraient un alinéa oublié. Un fait de champ ne couvre donc un segment que s'il ne vise que lui, et aucun résultat.
+ */
+function controlerChamp(form: FicheForm, champ: Champ[], segments: Segment[], mesures: Mesure[]): Erreur[] {
+  const premiere = form.regles[0]?.segments ?? []
+  return controler(
+    {
+      ...form,
+      entrees: avecFaits(form, champ),
+      regles: [
+        ...form.regles,
+        ...champ.map((c) => ({
+          segments: c.segments.length === 1 ? c.segments : premiere,
+          si: `${c.nom} est faux`,
+          alors: 'hors champ',
+        })),
+      ],
+    },
+    segments,
+    mesures,
+  )
+}
+/** Ce que le modèle a écrit, dans son ordre : ses corrections citent ces numéros. */
+export type Brouillon = { revision: string; form: FicheForm; champ: Champ[] }
 export function analyserCourt(source: ArticleSource, input: unknown, base?: Brouillon) {
   const erreurs: Erreur[] = []
   function invalide(message: string) {
@@ -152,16 +193,18 @@ export function analyserCourt(source: ArticleSource, input: unknown, base?: Brou
   else if (base) {
     if (
       input.revision !== base.revision ||
-      Object.keys(input).some((k) => !['revision', 'modifications'].includes(k))
+      Object.keys(input).some((k) => !['revision', 'modifications', 'champ'].includes(k))
     )
       invalide('Révision ou modification invalide.')
     else {
-      const change = modifier(base.form, input.modifications)
+      const change = modifier(base.form, input.modifications ?? {})
       erreurs.push(...change.erreurs)
-      Object.assign(data, change.form)
+      Object.assign(data, change.form, { champ: base.champ })
     }
-  } else
-    for (const [cle, rows] of Object.entries(input)) {
+    if (input.champ !== undefined) lireLignes({ champ: input.champ })
+  } else lireLignes(input)
+  function lireLignes(envoi: Record<string, unknown>) {
+    for (const [cle, rows] of Object.entries(envoi)) {
       const k = cle === 'ambiguities' ? 'ambiguites' : cle
       if (!Array.isArray(rows) || rows.length > 2000) {
         invalide(`${k} : tableau attendu, 2000 éléments maximum.`)
@@ -193,34 +236,50 @@ export function analyserCourt(source: ArticleSource, input: unknown, base?: Brou
         return Object.fromEntries(r.map((v, j) => [keys[j], v]))
       })
     }
+  }
   if (erreurs.length) return { erreurs }
-  const champ = (data.champ ?? []) as { segments: string[]; nom: string; sens: string }[]
+  const champ = lireChamp(data.champ)
   delete data.champ
-  let form = appliquerChamp(lireFormulaire(data), champ)
+  const brouillon = { form: lireFormulaire(data), champ }
   const segments = decouper(source.html)
   const mesures = relever(segments)
-  if (!base) {
-    // Une mesure absente du texte n'explique rien : elle est ignorée, partout.
-    const connue = (id: string) => mesures.some((m) => m.id === id)
-    form = {
-      ...form,
-      mesures: form.mesures.filter((m) => connue(m.id)),
-      exemples: form.exemples.map((e) => ({ ...e, mesures: e.mesures.filter(connue) })),
-    }
+  // Une mesure absente du texte n'explique rien : elle est ignorée, partout.
+  const connue = (id: string) => mesures.some((m) => m.id === id)
+  let form: FicheForm = {
+    ...brouillon.form,
+    mesures: brouillon.form.mesures.filter((m) => connue(m.id)),
+    exemples: brouillon.form.exemples.map((e) => ({ ...e, mesures: e.mesures.filter(connue) })),
   }
   for (const rows of [form.segments, form.mesures]) {
     if (new Set(rows.map((r) => r.id)).size !== rows.length) invalide('Identifiant dupliqué.')
   }
-  let defauts = controler(form, segments, mesures)
-  if (!base && defauts.some((e) => e.message.startsWith('« appréciation_lecture_'))) {
-    const allege = sansLecturesRecopiees(form)
-    const restes = allege && controler(allege, segments, mesures)
+  for (const [i, c] of champ.entries()) {
+    const deja = form.entrees.find((e) => nomVariable(e.nom) === c.nom)
+    if (!c.nom || c.nom === 'date_d_application' || form.resultats.some((r) => nomVariable(r.nom) === c.nom))
+      invalide(`champ n°${i + 1} : donne un nom de fait, distinct des résultats et de la date d’application.`)
+    else if (champ.findIndex((x) => x.nom === c.nom) !== i)
+      invalide(`champ n°${i + 1} : « ${c.nom} » est donné deux fois.`)
+    else if (deja && !/^(?:optionnel de )?bool/i.test(deja.type))
+      invalide(`champ n°${i + 1} : « ${c.nom} » est un fait vrai ou faux, pas « ${deja.type} ».`)
+    if (!c.segments.length) invalide(`champ n°${i + 1} : cite les segments qui posent cette condition.`)
+  }
+  const verifier = (f: FicheForm) =>
+    champ.length ? controlerChamp(f, champ, segments, mesures) : controler(f, segments, mesures)
+  let defauts = verifier(form)
+  for (const numero of form.ambiguites.map((_, n) => n + 1)) {
+    if (!defauts.some((e) => e.message.startsWith(`« appréciation_lecture_${numero} »`))) continue
+    const allege = sansLectureRecopiee(form, numero)
+    const restes = allege && verifier(allege)
     if (allege && restes && restes.length < defauts.length) {
       form = allege
       defauts = restes
     }
   }
+  if (champ.length && !defauts.length && !erreurs.length) {
+    form = appliquerChamp(form, champ)
+    defauts = controler(form, segments, mesures)
+  }
   erreurs.push(...defauts)
-  const revision = sha256Hex(JSON.stringify([source.legiarti, source.sha256, form]))
-  return { form, erreurs, revision }
+  const revision = sha256Hex(JSON.stringify([source.legiarti, source.sha256, brouillon]))
+  return { form, erreurs, revision, brouillon }
 }

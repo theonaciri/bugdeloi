@@ -51,15 +51,20 @@ for (const id of ids) {
       const evaluer = (data: unknown) => {
         if (format === 'court') return analyserCourt(s, data)
         const form = lireFormulaire(data)
-        return { form, erreurs: controler(form, segments, relever(segments)), revision: undefined }
+        return {
+          form,
+          erreurs: controler(form, segments, relever(segments)),
+          revision: undefined,
+          brouillon: undefined,
+        }
       }
       const premier = evaluer(brut.json)
       const correction = premier.erreurs.length
         ? await lecture(resolve(dossier, `${id}.correction.json`))
         : undefined
       const final = correction
-        ? premier.revision && premier.form
-          ? analyserCourt(s, correction.json, { revision: premier.revision, form: premier.form })
+        ? premier.revision && premier.brouillon
+          ? analyserCourt(s, correction.json, { revision: premier.revision, ...premier.brouillon })
           : evaluer(correction.json)
         : premier
       const erreurs = final.erreurs.map((e) => e.code)

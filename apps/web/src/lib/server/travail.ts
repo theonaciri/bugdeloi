@@ -91,7 +91,7 @@ import {
   type Tx,
 } from './desk.ts'
 import { alreadyTranslatedTask, currentDeskTask, notaText, taskLabel } from './desk-catalog.ts'
-import { analyserCourt, court } from './eco.ts'
+import { analyserCourt, type Brouillon, court } from './eco.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import { computeWorkStats, workStats } from './model-stats.ts'
 import {
@@ -1480,13 +1480,23 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
 }
 
 function correctionCourte(essai: NonNullable<DeskLeaseContext['essaiCourt']>) {
+  const { form, champ } = (essai.brouillon ?? {}) as Partial<Brouillon>
   const consigne = essai.revision
-    ? `Renvoie uniquement {"revision":"${essai.revision}","modifications":{"remplacer":{"segments":{"1":{"id":"A1","classe":"…","raison":"…"}}}}}. Numéros dès 1. Éléments en objets nommés (segments: id/classe/raison, mesures: id/usage/explication, champs: nom/type/sens, regles: segments/si/alors/sauf, exemples: cas/mesures/donnees/resultat). ajouter prend des listes d’objets, retirer des listes de numéros.`
+    ? `Renvoie uniquement {"revision":"${essai.revision}","modifications":{"remplacer":{"segments":{"1":{"id":"A1","classe":"…","raison":"…"}}}}}. Numéros dès 1. Éléments en objets nommés (segments: id/classe/raison, mesures: id/usage/explication, champs: nom/type/sens, regles: segments/si/alors/sauf, exemples: cas/mesures/donnees/resultat). ajouter prend des listes d’objets, retirer des listes de numéros. Pour changer champ, ajoute "champ" en entier à côté de "modifications". Les règles « hors champ » et « donnée manquante » restent écrites par le serveur.`
     : 'Renvoie le formulaire court complet.'
   return [
     'Une seule correction avec le même bail dans formulaire.court.',
     ...essai.erreurs.map((e) => e.message),
     consigne,
+    // Sans ces numéros, une correction viserait la mauvaise ligne.
+    ...(form
+      ? [
+          'TON FORMULAIRE, numéroté :',
+          `champ : ${JSON.stringify((champ ?? []).map((c) => [c.segments, c.nom, c.sens]))}`,
+          // PostgreSQL ne garde pas l'ordre des clés : relu, le même brouillon redonne le même texte.
+          numeroter(lireFormulaire(form)),
+        ]
+      : []),
   ].join('\n')
 }
 
@@ -1584,14 +1594,17 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
     const deja = await lectures(tx, row.id, source.sha256)
     let compacte: FicheForm | undefined
     if (contexte?.court && !base && !row.payload.revision && !deja.length) {
-      const corps = (formulaire as { court?: unknown } | null)?.court
+      // Enveloppe « court » oubliée : la réponse est lue telle quelle.
+      const corps = (formulaire as { court?: unknown } | null)?.court ?? formulaire
       const empreinte = sha256Hex(JSON.stringify(corps ?? null))
       const precedent = contexte.essaiCourt
       if (precedent?.empreinte === empreinte) return { etat: 'partie', texte: correctionCourte(precedent) }
       const essai = analyserCourt(
         source,
         corps,
-        precedent?.revision ? { revision: precedent.revision, form: precedent.form as FicheForm } : undefined,
+        precedent?.revision
+          ? { ...(precedent.brouillon as Omit<Brouillon, 'revision'>), revision: precedent.revision }
+          : undefined,
       )
       if (!essai.form || essai.erreurs.length) {
         if (!precedent)
@@ -1617,8 +1630,8 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         const trace = {
           empreinte,
           erreurs: essai.erreurs.slice(0, 20).map((e) => ({ ...e, message: e.message.slice(0, 400) })),
-          ...(essai.form && JSON.stringify(essai.form).length <= 64000
-            ? { form: essai.form, revision: essai.revision }
+          ...(essai.brouillon && JSON.stringify(essai.brouillon).length <= 64000
+            ? { brouillon: essai.brouillon, revision: essai.revision }
             : {}),
         }
         const verdict = await refuser(

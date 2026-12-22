@@ -357,7 +357,7 @@ export type DeskLeaseContext = {
   essaiCourt?: {
     empreinte: string
     revision?: string
-    form?: unknown
+    brouillon?: unknown
     erreurs: { code: string; message: string }[]
   }
 
