@@ -46,6 +46,7 @@
 
 ## Journal des décisions
 
+- 22/12/2026 · Anthropic · PR #1094 fusionnée (8ce503e7) : la lecture déclarée par l'agent n'est plus écrite deux fois. Relevé du même jour : 9 fiches calculables acceptées sur 50 passages en PR. Les refus viennent surtout de règles sans ordre de priorité et d'une donnée inconnue lue comme une absence. Chaque fiche dit maintenant comment ses règles se lisent ensemble.
 - 22/12/2026 · Anthropic · PR #1091 fusionnée (56f86fb6) : une traduction bloquée par sa fiche ouvre la réécriture de cette fiche, puis repart d'une tâche neuve sous la nouvelle version. Une fiche réécrite peut conclure que l'article ne calcule rien.
 - 21/12/2026 · Anthropic · PR #1088 fusionnée (7cf09d6a) : fiches et traductions refusées deux fois réservées aux modèles forts, état « complète » de chaque liste reçue. Premier train de traductions (#1087) : 5 acceptées sur 11 dès leur passage en PR ; les refus visent surtout l'ancienne fiche d'analyse, d'où la réécriture automatique en v2.
 

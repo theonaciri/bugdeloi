@@ -265,6 +265,40 @@ test('une citation de segment un peu bavarde est comprise ; une mesure seule est
   expect(refus.map((e) => e.message).join()).toContain('M1 est une mesure')
 })
 
+test('la fiche dit comment ses règles se lisent ensemble, sans masquer un conflit de l’article', () => {
+  const { content } = rendre(source, lireFormulaire(juste), options)
+  const regles = content.split('## Règles')[1]?.split('\n## ')[0] ?? ''
+  // L'ordre est écrit ici en clair : l'inverser dans la convention doit faire échouer ce test.
+  const ordre = [
+    '- Une donnée inconnue peut avoir',
+    '« Sinon » demande une condition établie fausse',
+    '- Un hors champ établi l’emporte sur toutes les autres règles',
+    '- Une réponse est certaine quand elle reste la même',
+    'Elle l’emporte alors sur « donnée manquante » et sur « à qualifier »',
+    'Une exclusion inconnue qui changerait la réponse l’empêche d’être certaine',
+    '- Sans réponse certaine : si l’issue dépend d’un fait inconnu, le résultat est « donnée manquante »',
+    'il est « à qualifier »',
+    '- Deux règles qui donnent deux réponses différentes',
+    'aucune ne l’emporte',
+  ].map((t) => regles.indexOf(t))
+  expect(ordre).not.toContain(-1)
+  expect(ordre).toEqual([...ordre].sort((a, b) => a - b))
+  expect(
+    rendre(
+      source,
+      lireFormulaire({
+        ...juste,
+        regles: [],
+        entrees: [],
+        resultats: [],
+        exemples: [],
+        segments: juste.segments.map((s) => ({ ...s, classe: 'hors_perimetre' })),
+      }),
+      options,
+    ).content,
+  ).not.toContain('Lecture des règles')
+})
+
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {
   const revision = { version: 2, motif: 'La v1 confondait date inconnue et date erronée' }
   const { path, content, interface: id } = rendre(source, lireFormulaire(juste), { ...options, revision })

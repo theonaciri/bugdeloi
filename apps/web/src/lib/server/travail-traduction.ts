@@ -8,7 +8,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ArticleSource, Erreur, Mesure, Segment } from '@bugdeloi/core/fiche'
+import { type ArticleSource, type Erreur, type Mesure, type Segment, TEMOINS } from '@bugdeloi/core/fiche'
 import { sha256Hex } from '@bugdeloi/core/legi'
 import {
   assembler,
@@ -350,7 +350,9 @@ export function texteTraduction(
           '- internes : tes variables de calcul, nom en minuscules et type Catala.',
           '- regles : segments, sens (ce que le texte impose) et code. Le code commence par « définition nom égal à » ; ni déclaration, ni « champ d’application », ni assertion.',
           '  Définis chaque résultat une seule fois, dans tous les cas. Une exception du texte s’écrit « exception définition nom sous condition … conséquence égal à … ».',
-          '  Une donnée inconnue ne vaut jamais « non » : son résultat est la variante « donnée manquante » ou « à qualifier » de l’interface.',
+          '  Suis la « Lecture des règles » de l’analyse quand elle est écrite : hors champ établi, puis réponse certaine, puis « donnée manquante », puis « à qualifier ». Écris un test pour chaque témoin qui a un équivalent dans cet article :',
+          ...TEMOINS.map((t) => `  - ${t}`),
+          '  Une donnée inconnue ne vaut jamais « non ». Si sa valeur peut changer l’issue, rends la variante « donnée manquante » de l’interface. Sinon, garde la réponse certaine.',
           ...REGLES_TESTS,
           '- Si l’interface ne permet pas d’écrire ce que dit le texte, appelle rendre_travail et dis précisément ce qui manque.',
         ]
