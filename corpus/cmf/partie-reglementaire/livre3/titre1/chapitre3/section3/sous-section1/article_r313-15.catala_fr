@@ -4,8 +4,6 @@ La notification prévue à l'article L. 313-28 peut être faite par tout moyen. 
 
 Interface `MonnaieFinancierR313_15@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
-L'appelant fournit si la notification porte sur une créance cédée ou nantie et, pour chacune des six mentions, si elle est présente, absente au sens d'un fait établi faux, ou inconnue. `règle_applicable` indique si l'article s'applique ; `notification_complète` n'est établie que dans ce champ, une mention établie fausse la rendant incomplète même si une autre est inconnue.
-
 ```catala
 déclaration énumération MonnaieFinancierR313_15État:
   -- Établi contenu booléen
@@ -24,63 +22,52 @@ déclaration champ d'application MonnaieFinancierR313_15:
   entrée mention_personne_à_l_ordre_du_règlement contenu optionnel de booléen
   résultat règle_applicable contenu MonnaieFinancierR313_15État
   résultat notification_complète contenu MonnaieFinancierR313_15État
-  interne toutes_les_mentions_sont_presentes_vrai contenu booléen
-  interne une_mention_est_presente_faux contenu booléen
-  interne une_mention_est_absente contenu booléen
+  interne une_mention_fausse contenu booléen
+  interne une_mention_inconnue contenu booléen
 
 champ d'application MonnaieFinancierR313_15:
-  # LEGIARTI000006684117, version applicable du 2005-08-25 : la version ne vaut qu'à compter de cette date.
+  # Article R313-15, LEGIARTI000006684117 : début de validité de la version.
   assertion date_d_application >= |2005-08-25|
 
-  # LEGIARTI000006684117, alinéa 1 : notification au débiteur d'une créance cédée ou nantie, en application des articles L. 313-23 à L. 313-35.
+  # Article R313-15, A2 : La règle s'applique à la notification au débiteur d'une créance cédée ou nantie ; hors de ce cadre elle ne s'applique pas ; si le fait est inconnu, l'applicabilité est inconnue.
   définition règle_applicable égal à
     selon notification_porte_sur_une_créance_cédée_ou_nantie sous forme
-    -- Présent contenu portée : si portée alors Établi contenu vrai sinon Établi contenu faux
+    -- Présent contenu b : (si b alors Établi contenu vrai sinon Établi contenu faux)
     -- Absent : Inconnu
 
-  # LEGIARTI000006684117, alinéa 1, 1° à 3° : les six mentions obligatoires sont toutes présentes.
-  définition toutes_les_mentions_sont_presentes_vrai égal à
-    (mention_nom_du_cédant_ou_du_nantisseur = Présent contenu vrai) et
-    (mention_désignation_de_la_créance_cédée_ou_nantie = Présent contenu vrai) et
-    (mention_cessation_des_paiements = Présent contenu vrai) et
-    (mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements = Présent contenu vrai) et
-    (mention_mode_de_règlement = Présent contenu vrai) et
-    (mention_personne_à_l_ordre_du_règlement = Présent contenu vrai)
+  # Article R313-15, A3, A5, A7, A8, A9 : Une mention connue absente rend la notification incomplète, même si d'autres mentions sont inconnues.
+  définition une_mention_fausse égal à
+    (selon mention_nom_du_cédant_ou_du_nantisseur sous forme -- Présent contenu x : non x -- Absent : faux)
+    ou (selon mention_désignation_de_la_créance_cédée_ou_nantie sous forme -- Présent contenu x : non x -- Absent : faux)
+    ou (selon mention_cessation_des_paiements sous forme -- Présent contenu x : non x -- Absent : faux)
+    ou (selon mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements sous forme -- Présent contenu x : non x -- Absent : faux)
+    ou (selon mention_mode_de_règlement sous forme -- Présent contenu x : non x -- Absent : faux)
+    ou (selon mention_personne_à_l_ordre_du_règlement sous forme -- Présent contenu x : non x -- Absent : faux)
 
-  # LEGIARTI000006684117, alinéa 1, 1° à 3° : au moins une des six mentions obligatoires est établie absente.
-  définition une_mention_est_presente_faux égal à
-    (mention_nom_du_cédant_ou_du_nantisseur = Présent contenu faux) ou
-    (mention_désignation_de_la_créance_cédée_ou_nantie = Présent contenu faux) ou
-    (mention_cessation_des_paiements = Présent contenu faux) ou
-    (mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements = Présent contenu faux) ou
-    (mention_mode_de_règlement = Présent contenu faux) ou
-    (mention_personne_à_l_ordre_du_règlement = Présent contenu faux)
+  # Article R313-15, A3, A5, A7, A8, A9 : Une mention non reçue est inconnue, jamais comptée comme absente ni établie.
+  définition une_mention_inconnue égal à
+    (selon mention_nom_du_cédant_ou_du_nantisseur sous forme -- Présent contenu x : faux -- Absent : vrai)
+    ou (selon mention_désignation_de_la_créance_cédée_ou_nantie sous forme -- Présent contenu x : faux -- Absent : vrai)
+    ou (selon mention_cessation_des_paiements sous forme -- Présent contenu x : faux -- Absent : vrai)
+    ou (selon mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements sous forme -- Présent contenu x : faux -- Absent : vrai)
+    ou (selon mention_mode_de_règlement sous forme -- Présent contenu x : faux -- Absent : vrai)
+    ou (selon mention_personne_à_l_ordre_du_règlement sous forme -- Présent contenu x : faux -- Absent : vrai)
 
-  # LEGIARTI000006684117, alinéa 1, 1° à 3° : au moins une des six mentions obligatoires n'est pas reçue.
-  définition une_mention_est_absente égal à
-    (mention_nom_du_cédant_ou_du_nantisseur = Absent) ou
-    (mention_désignation_de_la_créance_cédée_ou_nantie = Absent) ou
-    (mention_cessation_des_paiements = Absent) ou
-    (mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements = Absent) ou
-    (mention_mode_de_règlement = Absent) ou
-    (mention_personne_à_l_ordre_du_règlement = Absent)
-
-  # LEGIARTI000006684117, alinéa 1, 1° à 3° : la notification comporte les mentions obligatoires dans le champ ; hors champ NonApplicable, champ inconnu Inconnu, mention inconnue sans mention fausse Inconnu.
+  # Article R313-15, A2, A3, A5, A8 : Dans le champ, la notification est complète si les six mentions sont présentes, incomplète si l'une est connue absente, inconnue sinon ; hors champ, non applicable.
   définition notification_complète égal à
     selon règle_applicable sous forme
-    -- Établi contenu applicable : si non applicable alors NonApplicable sinon si toutes_les_mentions_sont_presentes_vrai alors Établi contenu vrai sinon si une_mention_est_presente_faux alors Établi contenu faux sinon si une_mention_est_absente alors Inconnu sinon Inconnu
-    -- NonApplicable : NonApplicable
-    -- ÀQualifier : ÀQualifier
-    -- Inconnu : Inconnu
+    -- Établi contenu b : (si non b alors NonApplicable sinon (si une_mention_fausse alors Établi contenu faux sinon (si une_mention_inconnue alors Inconnu sinon Établi contenu vrai)))
+    -- n'importe quel : Inconnu
+```
 
+```catala
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_15Complet:
   cas champ d'application MonnaieFinancierR313_15
 
 champ d'application TestMonnaieFinancierR313_15Complet:
-  # LEGIARTI000006684117, version applicable du 2005-08-25 : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-15) : Six mentions présentes : notification complète.
   définition cas.date_d_application égal à |2005-08-25|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification dans le champ et les six mentions présentes, donc notification complète.
   définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
   définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
   définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
@@ -88,17 +75,16 @@ champ d'application TestMonnaieFinancierR313_15Complet:
   définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
   définition cas.mention_mode_de_règlement égal à Présent contenu vrai
   définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
-  assertion cas.règle_applicable = Établi contenu vrai
-  assertion cas.notification_complète = Établi contenu vrai
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu vrai))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_15MentionManquante:
   cas champ d'application MonnaieFinancierR313_15
 
 champ d'application TestMonnaieFinancierR313_15MentionManquante:
-  # LEGIARTI000006684117, version applicable du 2005-08-25 : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-15) : Mode de règlement connu absent alors que le bénéficiaire est indiqué : incomplète.
   définition cas.date_d_application égal à |2005-08-25|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mode de règlement établi absent alors que la personne à l'ordre du règlement est indiquée, donc notification incomplète.
   définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
   définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
   définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
@@ -106,17 +92,16 @@ champ d'application TestMonnaieFinancierR313_15MentionManquante:
   définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
   définition cas.mention_mode_de_règlement égal à Présent contenu faux
   définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
-  assertion cas.règle_applicable = Établi contenu vrai
-  assertion cas.notification_complète = Établi contenu faux
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_15MentionInconnue:
   cas champ d'application MonnaieFinancierR313_15
 
 champ d'application TestMonnaieFinancierR313_15MentionInconnue:
-  # LEGIARTI000006684117, version applicable du 2005-08-25 : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-15) : Désignation non reçue, aucune mention connue absente : complétude inconnue.
   définition cas.date_d_application égal à |2005-08-25|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; désignation de la créance non reçue et aucune mention établie fausse, donc complétude inconnue.
   définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
   définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
   définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
@@ -124,17 +109,16 @@ champ d'application TestMonnaieFinancierR313_15MentionInconnue:
   définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
   définition cas.mention_mode_de_règlement égal à Présent contenu vrai
   définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
-  assertion cas.règle_applicable = Établi contenu vrai
-  assertion cas.notification_complète = Inconnu
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Inconnu))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_15HorsChamp:
   cas champ d'application MonnaieFinancierR313_15
 
 champ d'application TestMonnaieFinancierR313_15HorsChamp:
-  # LEGIARTI000006684117, version applicable du 2005-08-25 : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-15) : Notification ne portant pas sur une créance cédée ou nantie : règle inapplicable, complétude non applicable.
   définition cas.date_d_application égal à |2005-08-25|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; notification ne portant pas sur une créance cédée ou nantie dans le champ, donc règle inapplicable et complétude non applicable.
   définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu faux
   définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Absent
   définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
@@ -142,17 +126,16 @@ champ d'application TestMonnaieFinancierR313_15HorsChamp:
   définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
   définition cas.mention_mode_de_règlement égal à Absent
   définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
-  assertion cas.règle_applicable = Établi contenu faux
-  assertion cas.notification_complète = NonApplicable
+  assertion (cas.règle_applicable = (Établi contenu faux))
+  assertion (cas.notification_complète = (NonApplicable))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_15PorteeInconnue:
   cas champ d'application MonnaieFinancierR313_15
 
 champ d'application TestMonnaieFinancierR313_15PorteeInconnue:
-  # LEGIARTI000006684117, version applicable du 2005-08-25 : le cas s'applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-15) : Champ non reçu malgré six mentions présentes : tout inconnu.
   définition cas.date_d_application égal à |2005-08-25|
-  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; champ de la notification non reçu alors même que les six mentions sont présentes, donc règles inconnues.
   définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Absent
   définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
   définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
@@ -160,6 +143,335 @@ champ d'application TestMonnaieFinancierR313_15PorteeInconnue:
   définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
   définition cas.mention_mode_de_règlement égal à Présent contenu vrai
   définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
-  assertion cas.règle_applicable = Inconnu
-  assertion cas.notification_complète = Inconnu
+  assertion (cas.règle_applicable = (Inconnu))
+  assertion (cas.notification_complète = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15SeulNomDuCédantFaux:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15SeulNomDuCédantFaux:
+  # Cas d'essai synthétique (Article R313-15) : Nom du cédant connu absent, les autres mentions inconnues : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu faux
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15SeuleDésignationFausse:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15SeuleDésignationFausse:
+  # Cas d'essai synthétique (Article R313-15) : Désignation connue absente, les autres mentions inconnues : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Absent
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu faux
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15SeuleCessationFausse:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15SeuleCessationFausse:
+  # Cas d'essai synthétique (Article R313-15) : Demande de cesser les paiements connue absente, les autres inconnues : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Absent
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Présent contenu faux
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15SeulePersonneDeCessationFausse:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15SeulePersonneDeCessationFausse:
+  # Cas d'essai synthétique (Article R313-15) : Personne à l'ordre de laquelle cesser les paiements connue absente, les autres inconnues : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Absent
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu faux
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15SeulModeDeRèglementFaux:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15SeulModeDeRèglementFaux:
+  # Cas d'essai synthétique (Article R313-15) : Mode de règlement connu absent, les autres inconnues : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Absent
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Présent contenu faux
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15SeulBénéficiaireDuRèglementFaux:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15SeulBénéficiaireDuRèglementFaux:
+  # Cas d'essai synthétique (Article R313-15) : Personne à l'ordre de laquelle le règlement est effectué connue absente, les autres inconnues : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Absent
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu faux
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AbsenteEtInconnue:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AbsenteEtInconnue:
+  # Cas d'essai synthétique (Article R313-15) : Une mention fausse l'emporte sur une inconnue : incomplète, pas inconnue.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Présent contenu faux
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleToutesMentionsPrésentes:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleToutesMentionsPrésentes:
+  # Cas d'essai synthétique (Article R313-15) : Les six mentions sont établies pour une créance cédée ou nantie : notification complète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_cessation_des_paiements égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleNomDuCédantManquant:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleNomDuCédantManquant:
+  # Cas d'essai synthétique (Article R313-15) : 1° : le nom du cédant est connu absent, les autres présentes : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu faux
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_cessation_des_paiements égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleDésignationManquante:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleDésignationManquante:
+  # Cas d'essai synthétique (Article R313-15) : 2° : la désignation de la créance est connue absente, les autres présentes : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu faux
+  définition cas.mention_cessation_des_paiements égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleCessationDesPaiementsManquante:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleCessationDesPaiementsManquante:
+  # Cas d'essai synthétique (Article R313-15) : 2° : la demande de cesser les paiements est connue absente, les autres présentes : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_cessation_des_paiements égal à Présent contenu faux
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveuglePersonneDeCessationManquante:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveuglePersonneDeCessationManquante:
+  # Cas d'essai synthétique (Article R313-15) : 2° : la personne à l'ordre de laquelle cesser les paiements (« à... ») est connue absente, les autres présentes : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_cessation_des_paiements égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu faux
+  définition cas.mention_mode_de_règlement égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleModeDeRèglementManquant:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleModeDeRèglementManquant:
+  # Cas d'essai synthétique (Article R313-15) : 3° : le mode de règlement est connu absent, les autres présentes : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_cessation_des_paiements égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement égal à Présent contenu faux
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu vrai
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleBénéficiaireDuRèglementManquant:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleBénéficiaireDuRèglementManquant:
+  # Cas d'essai synthétique (Article R313-15) : 3° : la personne à l'ordre de laquelle régler est connue absente, les autres présentes : incomplète.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_cessation_des_paiements égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Présent contenu faux
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleFauxMalgréAutresInconnues:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleFauxMalgréAutresInconnues:
+  # Cas d'essai synthétique (Article R313-15) : Une mention connue absente suffit à rendre la notification incomplète, même si les cinq autres sont inconnues (Absent).
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Absent
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Présent contenu faux
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleMentionInconnueAutresPrésentes:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleMentionInconnueAutresPrésentes:
+  # Cas d'essai synthétique (Article R313-15) : Une mention non reçue, les cinq autres établies : ni complète ni incomplète, donnée inconnue.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_cessation_des_paiements égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement égal à Présent contenu vrai
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleAucuneMentionReçue:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleAucuneMentionReçue:
+  # Cas d'essai synthétique (Article R313-15) : Dans le champ mais aucune mention reçue : inconnu.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu vrai
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Absent
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu vrai))
+  assertion (cas.notification_complète = (Inconnu))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleHorsChamp:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleHorsChamp:
+  # Cas d'essai synthétique (Article R313-15) : La notification ne porte pas sur une créance cédée ou nantie : l'article ne s'applique pas, même avec mentions absentes.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Présent contenu faux
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu faux
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Établi contenu faux))
+  assertion (cas.notification_complète = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_15AveugleApplicabilitéInconnue:
+  cas champ d'application MonnaieFinancierR313_15
+
+champ d'application TestMonnaieFinancierR313_15AveugleApplicabilitéInconnue:
+  # Cas d'essai synthétique (Article R313-15) : Le fait déclencheur n'est pas reçu : règle et complétude inconnues.
+  définition cas.date_d_application égal à |2005-08-25|
+  définition cas.notification_porte_sur_une_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_nom_du_cédant_ou_du_nantisseur égal à Présent contenu vrai
+  définition cas.mention_désignation_de_la_créance_cédée_ou_nantie égal à Absent
+  définition cas.mention_cessation_des_paiements égal à Absent
+  définition cas.mention_personne_à_l_ordre_de_laquelle_cesser_les_paiements égal à Absent
+  définition cas.mention_mode_de_règlement égal à Absent
+  définition cas.mention_personne_à_l_ordre_du_règlement égal à Absent
+  assertion (cas.règle_applicable = (Inconnu))
+  assertion (cas.notification_complète = (Inconnu))
+
 ```
