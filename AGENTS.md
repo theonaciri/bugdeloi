@@ -127,7 +127,8 @@ Le noyau ([docs/NOYAU.md](docs/NOYAU.md)) engendre un programme depuis une gramm
 règles. Son certificat est **indépendant des niveaux** : il ne donne ni ne retire N0 à N4, et ne dit rien des anciennes fiches.
 On écrit « certifié par le noyau, dans son périmètre », jamais « article prouvé ». La correspondance proposée par un agent reste
 une **hypothèse**, même quand toutes ses preuves tiennent. Personne n'écrit un fichier de `certificats/` à la main : la CI
-recalcule tout et refuse le moindre écart.
+recalcule tout et refuse le moindre écart. Une PR qui ne touche que `certificats/` est donc fusionnée sans relecture, par
+`scripts/noyau-auto.ts`, dès que `corpus-check` est vert.
 
 ### 4.2 Ce qui n'est jamais un marqueur
 

@@ -132,7 +132,7 @@ export const VERIFICATION_PATHS = [
   'apps/web/src/lib/server/c03-verifications*.ts',
   'scripts/review-*',
   'scripts/check-*',
-  'scripts/noyau.ts',
+  'scripts/noyau*.ts',
   'scripts/audit-*',
   'scripts/corpus-sheet.ts',
   'scripts/*-corpus.ts',
@@ -317,6 +317,18 @@ export function corpusOnly(pull: PullState): boolean {
   )
 }
 
+/**
+ * PR de certificats seuls : tous ses fichiers, anciens chemins compris, sont sous `certificats/`. Le contrôle exigé
+ * `corpus-check` les recalcule avec le noyau de la base et compare leurs textes à LEGI : aucun avis n'y ajouterait rien.
+ */
+export function certificatsOnly(pull: PullState): boolean {
+  const dedans = (path: string) => path.startsWith('certificats/')
+  return (
+    pull.files.length > 0 &&
+    pull.files.every((f) => dedans(f.path) && (f.previousPath === undefined || dedans(f.previousPath)))
+  )
+}
+
 /** Commande qui obtient une approbation ou clôt des remarques sans que la revue le décide. */
 const OVERRIDE = /^\s*@coderabbit(?:ai)?\s+(?:approve|resolve)\b/im
 
@@ -345,6 +357,10 @@ export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
   if (!policy.corpusReview && corpusOnly(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
     return { state: 'success', reason: 'PR du corpus : vérifiée et fusionnée à la main, sans revue exigée.' }
+  }
+  if (certificatsOnly(pull)) {
+    if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
+    return { state: 'success', reason: 'Certificats seuls : recalculés par corpus-check, sans revue exigée.' }
   }
   if (!requiresCodeRabbit(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La revue indépendante vise main.')

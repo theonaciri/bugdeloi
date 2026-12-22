@@ -1,6 +1,7 @@
 import {
   apply as applyWith,
   autoMergeable,
+  certificatsOnly,
   collect,
   corpusOnly,
   evaluate as evaluateWith,
@@ -1078,6 +1079,29 @@ describe('règles en vigueur depuis le 14/12/2026', () => {
       changedFiles: 2,
     })
     expect(evaluateWith(mixed, POLICY).state).toBe('pending')
+  })
+
+  test('des certificats seuls passent sans revue ; mêlés à autre chose, jamais', () => {
+    const certificat = { path: 'certificats/LEGIARTI000032807208/certificat.json', status: 'modified' }
+    const seuls = corpus({
+      files: [certificat, { path: 'certificats/bilan.json', status: 'modified' }],
+      changedFiles: 2,
+    })
+    expect(certificatsOnly(seuls)).toBe(true)
+    expect(evaluateWith(seuls, POLICY).state).toBe('success')
+    expect(evaluateWith({ ...seuls, base: 'autre' }, POLICY).state).toBe('pending')
+    expect(evaluateWith({ ...seuls, truncated: true }, POLICY).state).toBe('failure')
+    for (const files of [
+      [certificat, { path: 'packages/noyau/src/grammaire.ts', status: 'modified' }],
+      [certificat, { path: '.github/workflows/corpus-check.yml', status: 'modified' }],
+      [certificat, { path: 'docs/NOYAU.md', status: 'modified' }],
+      [{ ...certificat, status: 'renamed', previousPath: 'scripts/noyau.ts' }],
+      [{ path: 'certificats.ts', status: 'added' }],
+    ]) {
+      const pr = corpus({ files, changedFiles: files.length })
+      expect(certificatsOnly(pr)).toBe(false)
+      expect(evaluateWith(pr, POLICY).state).toBe('pending')
+    }
   })
 
   test('une PR de contrôle attend la revue « garde-fous approuvés », pas CodeRabbit', () => {
