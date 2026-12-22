@@ -16,6 +16,10 @@ import { join } from 'node:path'
 const REPO = 'theonaciri/bugdeloi'
 const BRANCHE = 'noyau/auto'
 const EXIGES = ['verify', 'corpus-check', 'coderabbit-gate']
+/** GitHub Actions : un contrôle du même nom posé par une autre application ne compte pas. */
+const ACTIONS_APP_ID = 15368
+/** Statut par lequel ce programme signe son commit. La garde n'exempte de revue que ce commit (`review-gate.ts`). */
+const SIGNATURE = 'bugdeloi/noyau-auto'
 /** Au-delà, une perte de certificats ressemble à une base incomplète plus qu'à une réforme : rien n'est publié. */
 const PERTE_MAX = 0.2
 
@@ -28,6 +32,9 @@ export interface PrOuverte {
   fork: boolean
   conflit: boolean
   filsOuverts: number
+  /** Une revue demande des changements. */
+  refusee: boolean
+  base: string
   controles: Record<string, 'success' | 'failure' | 'pending'>
 }
 export type Decision =
@@ -37,14 +44,15 @@ export type Decision =
   | { action: 'attendre'; raison: string }
   | { action: 'examiner'; raison: string }
 
-/** Que faire de la PR ouverte ? `envoye` : dernier commit envoyé par ce programme. */
-export function decider(pr: PrOuverte | null, envoye: string | null): Decision {
+/** Que faire de la PR ouverte ? `envoyes` : derniers commits envoyés par ce programme. */
+export function decider(pr: PrOuverte | null, envoyes: readonly string[]): Decision {
   if (!pr) return { action: 'generer' }
-  if (pr.fork || pr.head !== envoye)
+  if (pr.fork || pr.base !== 'main' || !envoyes.includes(pr.head))
     return { action: 'examiner', raison: 'le commit de la PR ne vient pas de ce programme' }
   if (pr.tronquee) return { action: 'examiner', raison: 'PR lue en partie' }
   if (!pr.fichiers.length || pr.fichiers.some((f) => !f.startsWith('certificats/')))
     return { action: 'examiner', raison: 'la PR touche autre chose que certificats/' }
+  if (pr.refusee) return { action: 'examiner', raison: 'une revue demande des changements' }
   if (pr.filsOuverts) return { action: 'examiner', raison: `${pr.filsOuverts} remarque(s) sans réponse` }
   // Main a avancé sous la PR : les certificats se recalculent, ils ne se fusionnent pas à la main.
   if (pr.conflit) return { action: 'refaire', raison: 'conflit avec main' }
@@ -93,7 +101,6 @@ const certifies = () =>
     : 0
 
 function actualiser() {
-  mkdirSync(ETAT, { recursive: true })
   if (!existsSync(CLONE)) lancer(['git', 'clone', '-q', `https://github.com/${REPO}.git`, CLONE], ETAT)
   lancer(['git', 'fetch', '-q', '--prune', 'origin'])
   lancer(['git', 'checkout', '-q', '--force', '-B', BRANCHE, 'origin/main'])
@@ -101,92 +108,99 @@ function actualiser() {
   lancer(['bun', 'install', '--frozen-lockfile'])
 }
 
-interface Reponse {
-  data: {
-    repository: {
-      pullRequests: {
-        nodes: {
-          number: number
-          headRefOid: string
-          isCrossRepository: boolean
-          mergeable: string
-          files: { totalCount: number; nodes: { path: string }[] }
-          reviewThreads: { totalCount: number; nodes: { isResolved: boolean }[] }
-          commits: {
-            nodes: {
-              commit: {
-                statusCheckRollup: {
-                  contexts: {
-                    pageInfo: { hasNextPage: boolean }
-                    nodes: { name?: string; conclusion?: string | null; context?: string; state?: string }[]
-                  }
-                } | null
-              }
-            }[]
-          }
-        }[]
-      }
-    }
-  }
+/**
+ * Le pire état l'emporte : `verify` tourne deux fois, un succès ne cache pas un échec. Un contrôle fini autrement que par un
+ * succès (annulé, sauté) est un échec : l'attendre serait sans fin.
+ */
+export function pire(etats: string[]): 'success' | 'failure' | 'pending' {
+  if (etats.some((e) => !['success', 'pending'].includes(e))) return 'failure'
+  return etats.length > 0 && etats.every((e) => e === 'success') ? 'success' : 'pending'
 }
 
-/** Le pire état l'emporte : `verify` tourne deux fois, un succès ne cache pas un échec. */
-export function pire(etats: string[]): 'success' | 'failure' | 'pending' {
-  if (etats.some((e) => /^(?:FAILURE|ERROR|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE)$/.test(e)))
-    return 'failure'
-  return etats.length > 0 && etats.every((e) => e === 'SUCCESS') ? 'success' : 'pending'
-}
+const api = <T>(chemin: string): T[] =>
+  (
+    JSON.parse(lancer(['gh', 'api', '--paginate', '--slurp', `repos/${REPO}/${chemin}`], ETAT)) as (T | T[])[]
+  ).flat() as T[]
 
 function lirePr(): PrOuverte | null {
-  const [owner, name] = REPO.split('/')
-  const requete = `query($o:String!,$n:String!,$b:String!){repository(owner:$o,name:$n){pullRequests(headRefName:$b,states:OPEN,first:2){nodes{
-    number headRefOid isCrossRepository mergeable
-    files(first:100){totalCount nodes{path}}
-    reviewThreads(first:50){totalCount nodes{isResolved}}
-    commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){pageInfo{hasNextPage}
-      nodes{... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}}`
-  const r = JSON.parse(
-    lancer([
-      'gh',
-      'api',
-      'graphql',
-      '-f',
-      `query=${requete}`,
-      '-f',
-      `o=${owner}`,
-      '-f',
-      `n=${name}`,
-      '-f',
-      `b=${BRANCHE}`,
-    ]),
-  ) as Reponse
-  const [pr, autre] = r.data.repository.pullRequests.nodes
+  const [proprietaire] = REPO.split('/')
+  const ouvertes = api<{
+    number: number
+    head: { sha: string; repo: { full_name: string } | null }
+    base: { ref: string }
+  }>(`pulls?state=open&head=${proprietaire}:${BRANCHE}`)
+  const [pr, autre] = ouvertes
   if (!pr) return null
-  const contextes = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts
-  const controles: PrOuverte['controles'] = {}
-  for (const nom of EXIGES)
+  const sha = pr.head.sha
+  const detail = api<{ mergeable: boolean | null; changed_files: number }>(`pulls/${pr.number}`)[0]
+  const fichiers = api<{ filename: string; previous_filename?: string }>(
+    `pulls/${pr.number}/files?per_page=100`,
+  )
+  const passages = api<{
+    check_runs: { name: string; status: string; conclusion: string | null; app: { id: number } }[]
+  }>(`commits/${sha}/check-runs?per_page=100`).flatMap((p) => p.check_runs)
+  const statuts = api<{
+    context: string
+    state: string
+    created_at: string
+    creator: { login: string } | null
+  }>(`commits/${sha}/statuses?per_page=100`)
+  const garde = statuts
+    .filter((s) => s.context === 'coderabbit-gate' && s.creator?.login === 'github-actions[bot]')
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  const controles: PrOuverte['controles'] = { 'coderabbit-gate': pire(garde ? [garde.state] : []) }
+  for (const nom of ['verify', 'corpus-check'])
     controles[nom] = pire(
-      (contextes?.nodes ?? [])
-        .filter((c) => (c.name ?? c.context) === nom)
-        .map((c) => c.conclusion ?? c.state ?? 'PENDING'),
+      passages
+        .filter((c) => c.name === nom && c.app.id === ACTIONS_APP_ID)
+        .map((c) => (c.status === 'completed' ? (c.conclusion ?? 'inconnu') : 'pending')),
     )
+  const requete = `query{repository(owner:"${proprietaire}",name:"${REPO.split('/')[1]}"){pullRequest(number:${pr.number}){reviewThreads(first:100){totalCount nodes{isResolved}}}}}`
+  const fils = (
+    JSON.parse(lancer(['gh', 'api', 'graphql', '-f', `query=${requete}`], ETAT)) as {
+      data: {
+        repository: {
+          pullRequest: { reviewThreads: { totalCount: number; nodes: { isResolved: boolean }[] } }
+        }
+      }
+    }
+  ).data.repository.pullRequest.reviewThreads
   return {
     number: pr.number,
-    head: pr.headRefOid,
-    fork: pr.isCrossRepository,
-    conflit: pr.mergeable === 'CONFLICTING',
-    fichiers: pr.files.nodes.map((f) => f.path),
+    head: sha,
+    base: pr.base.ref,
+    fork: pr.head.repo?.full_name !== REPO,
+    conflit: detail?.mergeable === false,
+    fichiers: fichiers.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]),
     tronquee:
-      Boolean(autre) ||
-      pr.files.totalCount > pr.files.nodes.length ||
-      pr.reviewThreads.totalCount > pr.reviewThreads.nodes.length ||
-      Boolean(contextes?.pageInfo.hasNextPage),
-    filsOuverts: pr.reviewThreads.nodes.filter((t) => !t.isResolved).length,
+      Boolean(autre) || fichiers.length !== detail?.changed_files || fils.totalCount > fils.nodes.length,
+    refusee: api<{ state: string }>(`pulls/${pr.number}/reviews?per_page=100`).some(
+      (x) => x.state === 'CHANGES_REQUESTED',
+    ),
+    filsOuverts: fils.nodes.filter((t) => !t.isResolved).length,
     controles,
   }
 }
 
-function publier(dryRun: boolean) {
+const envoyes = () => (existsSync(ENVOYE) ? readFileSync(ENVOYE, 'utf8').split('\n').filter(Boolean) : [])
+/** Repose la signature si une coupure l'a empêchée : sans elle, la garde attendrait une revue pour toujours. */
+const signer = (sha: string) =>
+  lancer(
+    [
+      'gh',
+      'api',
+      `repos/${REPO}/statuses/${sha}`,
+      '-f',
+      'state=success',
+      '-f',
+      `context=${SIGNATURE}`,
+      '-f',
+      'description=Certificats engendrés par le noyau de main',
+    ],
+    ETAT,
+  )
+
+function publier(dryRun: boolean, ouverte: PrOuverte | null) {
   const avant = certifies()
   lancer(['bun', 'scripts/noyau.ts', 'generer'])
   const changes = lancer(['git', 'status', '--porcelain', '-uall', '--', 'certificats'])
@@ -195,10 +209,28 @@ function publier(dryRun: boolean) {
     .map((l) => l.slice(3))
   const { publier: oui, erreur } = aPublier(changes, avant, certifies())
   if (erreur) throw new Error(erreur)
-  if (!oui) return dire(`rien à publier : ${avant} certificats à jour`)
+  if (!oui) {
+    // Main a déjà ces certificats : la PR en conflit n'a plus d'objet, et la garder ferait tourner chaque passage pour rien.
+    if (ouverte && !dryRun)
+      lancer([
+        'gh',
+        'pr',
+        'close',
+        String(ouverte.number),
+        '--repo',
+        REPO,
+        '--comment',
+        'Main contient déjà ces certificats.',
+      ])
+    return dire(
+      `rien à publier : ${avant} certificats à jour${ouverte ? `, PR #${ouverte.number} close` : ''}`,
+    )
+  }
   lancer(['bun', 'scripts/noyau.ts', 'verifier'])
-  const ids = [...new Set(changes.flatMap((c) => /^certificats\/(LEGIARTI\d{12})\//.exec(c)?.[1] ?? []))]
-  const resume = `${ids.length} certificat(s) ajouté(s), retiré(s) ou régénéré(s) ; ${certifies()} au total, ${avant} avant.`
+  const ids = [
+    ...new Set(changes.flatMap((c) => /^certificats\/(?:textes\/)?(LEGIARTI\d{12})/.exec(c)?.[1] ?? [])),
+  ]
+  const resume = `${ids.length} article(s) ajouté(s), retiré(s) ou régénéré(s) ; ${certifies()} au total, ${avant} avant.`
   if (dryRun) return dire(`publierait : ${resume}`)
   lancer(['git', 'add', '--', 'certificats'])
   lancer([
@@ -210,9 +242,11 @@ function publier(dryRun: boolean) {
   ])
   const sha = lancer(['git', 'rev-parse', 'HEAD']).trim()
   // Noté avant l'envoi : une coupure entre les deux laisse une PR que le prochain passage reconnaît.
-  writeFileSync(ENVOYE, sha)
+  // L'ancien reste admis : si l'envoi échoue, la PR porte encore son commit.
+  writeFileSync(ENVOYE, [sha, ...envoyes()].slice(0, 5).join('\n'))
   lancer(['git', 'push', '-q', '--force', 'origin', BRANCHE])
-  if (!lirePr())
+  signer(sha)
+  if (!ouverte)
     lancer([
       'gh',
       'pr',
@@ -236,33 +270,33 @@ function publier(dryRun: boolean) {
 
 if (import.meta.main) {
   const dryRun = process.argv.includes('--dry-run')
-  actualiser()
+  mkdirSync(ETAT, { recursive: true })
   const pr = lirePr()
-  const d = decider(pr, existsSync(ENVOYE) ? readFileSync(ENVOYE, 'utf8').trim() : null)
+  const d = decider(pr, envoyes())
   dire(`${pr ? `PR #${pr.number}` : 'aucune PR'} : ${d.action}${'raison' in d ? `, ${d.raison}` : ''}`)
-  if (d.action === 'generer' || d.action === 'refaire') publier(dryRun)
-  else if (d.action === 'fusionner' && pr && !dryRun) {
-    lancer([
-      'gh',
-      'pr',
-      'comment',
-      String(pr.number),
-      '--repo',
-      REPO,
-      '--body',
-      `Décision : fusion autorisée au SHA ${pr.head}. Motif : fichiers engendrés par le noyau de main, contrôles exigés verts.`,
-    ])
-    lancer([
-      'gh',
-      'pr',
-      'merge',
-      String(pr.number),
-      '--repo',
-      REPO,
-      '--squash',
-      '--match-head-commit',
-      pr.head,
-    ])
+  if (d.action === 'generer' || d.action === 'refaire') {
+    actualiser()
+    publier(dryRun, pr)
+  } else if (d.action === 'attendre' && pr && !dryRun) {
+    if (pr.controles['coderabbit-gate'] !== 'success') signer(pr.head)
+  } else if (d.action === 'fusionner' && pr && !dryRun) {
+    lancer(
+      [
+        'gh',
+        'pr',
+        'comment',
+        String(pr.number),
+        '--repo',
+        REPO,
+        '--body',
+        `Décision : fusion autorisée au SHA ${pr.head}. Motif : fichiers engendrés par le noyau de main, contrôles exigés verts.`,
+      ],
+      ETAT,
+    )
+    lancer(
+      ['gh', 'pr', 'merge', String(pr.number), '--repo', REPO, '--squash', '--match-head-commit', pr.head],
+      ETAT,
+    )
     dire(`PR #${pr.number} fusionnée`)
   } else if (d.action === 'examiner') process.exit(1)
 }

@@ -70,11 +70,13 @@ interface Bilan {
 }
 const lireBilan = (dossier: string) => JSON.parse(readFileSync(join(dossier, 'bilan.json'), 'utf8')) as Bilan
 
-/** Rien que des fichiers et des dossiers ordinaires : un lien ferait lire autre chose que ce qui est publié. */
+/** Rien que des fichiers et des dossiers ordinaires, non exécutables : un lien ferait lire autre chose que ce qui est publié. */
 function liens(dossier: string): string[] {
-  return readdirSync(dossier, { recursive: true, withFileTypes: true })
-    .filter((f) => !f.isFile() && !f.isDirectory())
-    .map((f) => `${join(f.parentPath, f.name)} : lien ou fichier spécial refusé`)
+  return readdirSync(dossier, { recursive: true, withFileTypes: true }).flatMap((f) => {
+    const chemin = join(f.parentPath, f.name)
+    if (!f.isFile() && !f.isDirectory()) return [`${chemin} : lien ou fichier spécial refusé`]
+    return f.isFile() && lstatSync(chemin).mode & 0o111 ? [`${chemin} : fichier exécutable refusé`] : []
+  })
 }
 
 /** Recalcule chaque certificat et compare octet par octet. Un fichier en trop est une erreur : personne ne l'a produit. */
