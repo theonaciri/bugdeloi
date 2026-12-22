@@ -1,0 +1,553 @@
+#### Article D731-3|LEGIARTI000006738935
+
+Toute personne physique qui a signé un contrat visant à lui offrir un avantage individuel de prévoyance ayant un caractère d'épargne peut demander à l'interrompre et, le cas échéant, à recouvrer les sommes versées dès lors que celles-ci l'ont été pendant au moins deux années. Une pénalité peut être rattachée à la valeur de réduction et à la valeur de rachat ; elle ne peut excéder un taux fixé par arrêté du ministre chargé de la sécurité sociale. Dès la signature du contrat, l'institution de prévoyance mentionnée à l'article R. 731-2 (5°) informe le contractant de ces dispositions et lui communique au moins une fois par an le montant de la valeur de réduction et de la valeur de rachat du contrat ; celles-ci sont déterminées en fonction des provisions mathématiques constituées. Sauf dans le cas de circonstances exceptionnelles constaté par décret, la valeur de réduction ou la valeur de rachat du contrat est versée au contractant dans un délai de deux mois courant à partir de sa demande. Les intérêts de retard au taux légal courent de plein droit à compter de l'expiration de ce délai.
+
+Interface `InterruptionEpargnePrevoyanceD7313@v1`. Version applicable à compter du 1988-05-08, sans date de fin connue.
+
+```catala
+déclaration énumération InterruptionEpargnePrevoyanceD7313DecompteDesDeuxAnnees:
+  -- AnneesDeDateÀDate
+  -- VingtQuatreMoisGlissants
+
+déclaration énumération InterruptionEpargnePrevoyanceD7313DecompteDUneEcheance:
+  -- JourDeLaDemandeExclu
+  -- JourDeLaDemandeInclus
+
+déclaration énumération InterruptionEpargnePrevoyanceD7313PlafondDePenalite:
+  -- AucunePenalite
+  -- PlafondRespecte
+  -- PlafondDepasse
+  -- TauxAQualifier
+
+déclaration énumération InterruptionEpargnePrevoyanceD7313EcheanceDeVersement:
+  -- EcheanceFixe contenu date
+  -- DelaiEcartéCirconstancesExceptionnelles
+
+déclaration champ d'application InterruptionEpargnePrevoyanceD7313:
+  entrée date_d_application contenu date
+  entrée date_du_premier_versement contenu date
+  entrée date_de_la_demande_d_interruption contenu date
+  entrée penalite_appliquee contenu booléen
+  entrée taux_de_penalite_applique contenu optionnel de décimal
+  entrée taux_maximal_de_penalite_fixe_par_arrete contenu optionnel de décimal
+  entrée circonstances_exceptionnelles_constatees_par_decret contenu booléen
+  entrée decompte_des_deux_annees contenu InterruptionEpargnePrevoyanceD7313DecompteDesDeuxAnnees
+  entrée decompte_d_une_echeance contenu InterruptionEpargnePrevoyanceD7313DecompteDUneEcheance
+  résultat interruption_autorisee contenu booléen
+  résultat plafond_de_penalite contenu InterruptionEpargnePrevoyanceD7313PlafondDePenalite
+  résultat echeance_de_versement contenu InterruptionEpargnePrevoyanceD7313EcheanceDeVersement
+  interne fin_deux_ans_date_a_date contenu date
+  interne anniversaire_arrondi contenu booléen
+  interne fin_deux_ans contenu date
+  interne terme_jour_exclu contenu date
+
+champ d'application InterruptionEpargnePrevoyanceD7313:
+  # Article D731-3, LEGIARTI000006738935 : début de validité de la version.
+  assertion date_d_application >= |1988-05-08|
+
+  # Article D731-3, A1 : L'interruption est permise quand les sommes ont été versées pendant au moins deux années : la demande est à la date du deuxième anniversaire du premier versement ou après. Lecture années de date à date : un anniversaire inexistant (29 février) tombe le …
+  définition fin_deux_ans_date_a_date égal à Date.ajout_arrondi_inférieur de date_du_premier_versement, 2 an
+
+  définition anniversaire_arrondi égal à non ((Date.soustraction_arrondi_inférieur de fin_deux_ans_date_a_date, 2 an) = date_du_premier_versement)
+
+  définition fin_deux_ans égal à
+    selon decompte_des_deux_annees sous forme
+    # Article D731-3, A1 : L'interruption est permise quand les sommes ont été versées pendant au moins deux années : la demande est à la date du deuxième anniversaire du premier versement ou après. Lecture années de date à date : un anniversaire inexistant (29 février) tombe le …
+    -- AnneesDeDateÀDate : (si anniversaire_arrondi alors fin_deux_ans_date_a_date + 1 jour sinon fin_deux_ans_date_a_date)
+    -- VingtQuatreMoisGlissants : Date.ajout_arrondi_inférieur de date_du_premier_versement, 24 mois
+
+  définition interruption_autorisee égal à date_de_la_demande_d_interruption >= fin_deux_ans
+
+  # Article D731-3, A2 : La pénalité ne peut excéder le taux fixé par arrêté ; sans pénalité, rien à plafonner ; taux ou plafond inconnu : à qualifier.
+  définition plafond_de_penalite égal à
+    si non penalite_appliquee alors AucunePenalite
+    sinon (selon taux_de_penalite_applique sous forme
+      -- Présent contenu t :
+        (selon taux_maximal_de_penalite_fixe_par_arrete sous forme
+          -- Présent contenu m : (si t <= m alors PlafondRespecte sinon PlafondDepasse)
+          -- Absent : TauxAQualifier)
+      -- Absent : TauxAQualifier)
+
+  # Article D731-3, A4.1 : La valeur est versée dans un délai de deux mois courant à partir de la demande, sauf circonstances exceptionnelles constatées par décret. Jour de la demande exclu : terme deux mois plus tard ; inclus : terme la veille.
+  définition terme_jour_exclu égal à Date.ajout_arrondi_inférieur de date_de_la_demande_d_interruption, 2 mois
+
+  définition echeance_de_versement égal à
+    si circonstances_exceptionnelles_constatees_par_decret alors DelaiEcartéCirconstancesExceptionnelles
+    sinon (selon decompte_d_une_echeance sous forme
+      -- JourDeLaDemandeExclu : EcheanceFixe contenu terme_jour_exclu
+      # Article D731-3, A4.1 : La valeur est versée dans un délai de deux mois courant à partir de la demande, sauf circonstances exceptionnelles constatées par décret. Jour de la demande exclu : terme deux mois plus tard ; inclus : terme la veille.
+      -- JourDeLaDemandeInclus : EcheanceFixe contenu (terme_jour_exclu - 1 jour))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313DeuxAnsExacts:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313DeuxAnsExacts:
+  # Cas d'essai synthétique (Article D731-3) : Premier versement le 15 janvier 2023, demande le 15 janvier 2025 : deux années complètes, interruption permise.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-15|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (vrai))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313VeilleDesDeuxAns:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313VeilleDesDeuxAns:
+  # Cas d'essai synthétique (Article D731-3) : Demande le 14 janvier 2025, un jour avant les deux ans : interruption non permise.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-14|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (faux))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313LendemainDesDeuxAns:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313LendemainDesDeuxAns:
+  # Cas d'essai synthétique (Article D731-3) : Demande le 16 janvier 2025, après les deux ans : permise.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-16|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à VingtQuatreMoisGlissants
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (vrai))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313VingtQuatreMoisVeille:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313VingtQuatreMoisVeille:
+  # Cas d'essai synthétique (Article D731-3) : Lecture vingt-quatre mois glissants, demande la veille des vingt-quatre mois : non permise.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-14|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à VingtQuatreMoisGlissants
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (faux))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313VingtNeufFévrierMoisGlissants:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313VingtNeufFévrierMoisGlissants:
+  # Cas d'essai synthétique (Article D731-3) : Premier versement le 29 février 2024 : vingt-quatre mois glissants, terme le 28 février 2026, demande ce jour : permise.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2024-02-29|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-02-28|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à VingtQuatreMoisGlissants
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (vrai))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AucunePénalité:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AucunePénalité:
+  # Cas d'essai synthétique (Article D731-3) : Aucune pénalité rattachée aux valeurs : rien à plafonner.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-15|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,10
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (AucunePenalite))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313TauxSousLePlafond:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313TauxSousLePlafond:
+  # Cas d'essai synthétique (Article D731-3) : Taux de 5 % pour un plafond de 10 % : plafond respecté.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-15|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Présent contenu 0,05
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,10
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (PlafondRespecte))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313TauxÉgalAuPlafond:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313TauxÉgalAuPlafond:
+  # Cas d'essai synthétique (Article D731-3) : Taux de 10 % pour un plafond de 10 % : la pénalité ne peut excéder le taux, égal permis, plafond respecté.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-15|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Présent contenu 0,10
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,10
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (PlafondRespecte))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313TauxAuDessusDuPlafond:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313TauxAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article D731-3) : Taux de 11 % pour un plafond de 10 % : plafond dépassé.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-15|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Présent contenu 0,11
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,10
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (PlafondDepasse))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313ArrêtéInconnu:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313ArrêtéInconnu:
+  # Cas d'essai synthétique (Article D731-3) : Taux plafond de l'arrêté inconnu : le respect du plafond ne peut pas être tranché, à qualifier.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-15|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Présent contenu 0,05
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (TauxAQualifier))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313TauxDePénalitéInconnu:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313TauxDePénalitéInconnu:
+  # Cas d'essai synthétique (Article D731-3) : Pénalité appliquée mais taux non connu : à qualifier.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2025-01-15|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,10
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (TauxAQualifier))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313DélaiJourExclu:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313DélaiJourExclu:
+  # Cas d'essai synthétique (Article D731-3) : Demande le 15 mars 2026, jour exclu : terme deux mois plus tard, le 15 mai 2026.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-15|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.echeance_de_versement = (EcheanceFixe contenu |2026-05-15|))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313DélaiJourInclus:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313DélaiJourInclus:
+  # Cas d'essai synthétique (Article D731-3) : Demande le 15 mars 2026, jour inclus : terme le 14 mai 2026.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-15|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeInclus
+  assertion (cas.echeance_de_versement = (EcheanceFixe contenu |2026-05-14|))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313DélaiFinDeMois:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313DélaiFinDeMois:
+  # Cas d'essai synthétique (Article D731-3) : Demande le 31 janvier 2026, jour inclus : terme le 30 mars 2026 (jour exclu : le 31 mars 2026).
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-01-31|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeInclus
+  assertion (cas.echeance_de_versement = (EcheanceFixe contenu |2026-03-30|))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313CirconstancesExceptionnelles:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313CirconstancesExceptionnelles:
+  # Cas d'essai synthétique (Article D731-3) : Circonstances exceptionnelles constatées par décret : le délai de deux mois est écarté.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-15|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à vrai
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.echeance_de_versement = (DelaiEcartéCirconstancesExceptionnelles))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleCasCourant:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleCasCourant:
+  # Cas d'essai synthétique (Article D731-3) : Premier versement le 15 janvier 2023, demande le 10 mars 2026 : plus de deux années, interruption autorisée ; pénalité de 3 % sous le plafond de 5 % ; échéance deux mois après la demande, jour exclu : 10 mai 2026.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Présent contenu 0,03
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,05
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (vrai))
+  assertion (cas.plafond_de_penalite = (PlafondRespecte))
+  assertion (cas.echeance_de_versement = (EcheanceFixe contenu |2026-05-10|))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleVeilleDesDeuxAns:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleVeilleDesDeuxAns:
+  # Cas d'essai synthétique (Article D731-3) : Premier versement le 10 mars 2024, demande le 9 mars 2026 : un jour avant les deux années, interruption non autorisée ; pas de pénalité.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2024-03-10|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-09|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (faux))
+  assertion (cas.plafond_de_penalite = (AucunePenalite))
+  assertion (cas.echeance_de_versement = (EcheanceFixe contenu |2026-05-09|))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleJourDesDeuxAns:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleJourDesDeuxAns:
+  # Cas d'essai synthétique (Article D731-3) : Premier versement le 10 mars 2024, demande le 10 mars 2026 : deux années accomplies (au moins deux ans), interruption autorisée.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2024-03-10|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (vrai))
+  assertion (cas.plafond_de_penalite = (AucunePenalite))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleLendemainDesDeuxAns:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleLendemainDesDeuxAns:
+  # Cas d'essai synthétique (Article D731-3) : Premier versement le 10 mars 2024, demande le 11 mars 2026 : au-delà de deux années, autorisée.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2024-03-10|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-11|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (vrai))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleVingtQuatreMoisVeille:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleVingtQuatreMoisVeille:
+  # Cas d'essai synthétique (Article D731-3) : Lecture des vingt-quatre mois glissants : premier versement le 10 mars 2024, demande le 9 mars 2026 : moins de vingt-quatre mois, non autorisée.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2024-03-10|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-09|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à VingtQuatreMoisGlissants
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (faux))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleVingtQuatreMoisJour:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleVingtQuatreMoisJour:
+  # Cas d'essai synthétique (Article D731-3) : Lecture des vingt-quatre mois glissants : premier versement le 10 mars 2024, demande le 10 mars 2026 : vingt-quatre mois accomplis, autorisée.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2024-03-10|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à VingtQuatreMoisGlissants
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (vrai))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleJourDeLaDemandeInclus:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleJourDeLaDemandeInclus:
+  # Cas d'essai synthétique (Article D731-3) : Demande le 10 mars 2026, jour de la demande compté dans le délai : le délai de deux mois expire un jour plus tôt, le 9 mai 2026.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeInclus
+  assertion (cas.echeance_de_versement = (EcheanceFixe contenu |2026-05-09|))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleCirconstancesExceptionnelles:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleCirconstancesExceptionnelles:
+  # Cas d'essai synthétique (Article D731-3) : Circonstances exceptionnelles constatées par décret : le délai de deux mois est écarté, pas d'échéance fixe ; la condition des deux années reste évaluée séparément.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à faux
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à vrai
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.interruption_autorisee = (vrai))
+  assertion (cas.echeance_de_versement = (DelaiEcartéCirconstancesExceptionnelles))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveuglePenaliteAuPlafond:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveuglePenaliteAuPlafond:
+  # Cas d'essai synthétique (Article D731-3) : Pénalité de 5 % pour un plafond de 5 % : elle ne peut excéder le taux, l'égalité respecte le plafond.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Présent contenu 0,05
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,05
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (PlafondRespecte))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveuglePenaliteAuDessusDuPlafond:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveuglePenaliteAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article D731-3) : Pénalité de 5,01 % pour un plafond de 5 % : le plafond est dépassé.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Présent contenu 0,0501
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,05
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (PlafondDepasse))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveuglePenaliteSansTaux:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveuglePenaliteSansTaux:
+  # Cas d'essai synthétique (Article D731-3) : Pénalité appliquée mais taux non reçu : le respect du plafond ne peut être décidé, taux à qualifier.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Absent
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Présent contenu 0,05
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (TauxAQualifier))
+
+#[test]
+déclaration champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleArreteInconnu:
+  cas champ d'application InterruptionEpargnePrevoyanceD7313
+
+champ d'application TestInterruptionEpargnePrevoyanceD7313AveugleArreteInconnu:
+  # Cas d'essai synthétique (Article D731-3) : Pénalité appliquée de 3 % mais taux maximal de l'arrêté non reçu : plafond non décidable, taux à qualifier.
+  définition cas.date_d_application égal à |1988-05-08|
+  définition cas.date_du_premier_versement égal à |2023-01-15|
+  définition cas.date_de_la_demande_d_interruption égal à |2026-03-10|
+  définition cas.penalite_appliquee égal à vrai
+  définition cas.taux_de_penalite_applique égal à Présent contenu 0,03
+  définition cas.taux_maximal_de_penalite_fixe_par_arrete égal à Absent
+  définition cas.circonstances_exceptionnelles_constatees_par_decret égal à faux
+  définition cas.decompte_des_deux_annees égal à AnneesDeDateÀDate
+  définition cas.decompte_d_une_echeance égal à JourDeLaDemandeExclu
+  assertion (cas.plafond_de_penalite = (TauxAQualifier))
+
+```
