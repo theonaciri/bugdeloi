@@ -59,8 +59,11 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
   if (forme === LETTRE && /^[a-z]\) ?\d+ ?°/.test(lignes[debut] ?? '')) return null
   if (suite.slice(1).some(etranger)) return null
   // Un titre placé au milieu d'une ligne rend la fin du bloc incertaine.
-  return suite.some((l) =>
-    /[;:.)] ?(?:[IVX]+(?: \p{L}+)? ?\.? ?- |\d+ ?°|\d+\. |[a-z]\) )|, ?\d+ ?°\)/u.test(l),
+  // « 1° Un, 2° Deux. » : un numéro que rien n'annonce (« au 2° », « des 1° et 2° ») est un titre.
+  return suite.some(
+    (l) =>
+      /[;:.)] ?(?:[IVX]+(?: \p{L}+)? ?(?:\.|- )|\d+\. |[a-z]\) )/u.test(l) ||
+      /\S.*(?<!(?:^|[ '])(?:au|aux|du|des|le|les|et|ou|à) )(?<!\d)\d+ ?°/u.test(l),
   )
     ? null
     : suite

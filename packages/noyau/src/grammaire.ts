@@ -162,10 +162,12 @@ const LISTE_FAITS = new RegExp(
 const CONNUS_FAITS = new Set(lexiqueFaits as string[])
 /** Verbes conjugués de cette liste. Chacun doit dépendre d'un « qui », « que »… : sinon la phrase a une autre règle principale. */
 const CONJUGUES = new Set('a est soit comporte emploie exerce fournit justifient remplit tient'.split(' '))
+/** « dont l'effectif est », « lorsque la dette est » : au plus trois mots entre le subordonnant et son verbe. */
+const PORTEE = 4
 const SUBORDONNANTS = new Set(['qui', 'que', 'qu', 'dont', 'où', 'lorsque', 'lesquels'])
 /** Noms qui sont aussi des verbes (« la fraude menace… ») : ils ne comptent comme noms qu'après un de ces mots. */
 const AMBIGUS = new Set(
-  'fait demande offre compte mesure forme menace recherche annonce adresse charge contrôle fraude support écrit souscrit'.split(
+  'fait demande demeure offre compte mesure forme menace recherche annonce adresse contrôle fraude support écrit souscrit pratique commerce date mise part titre'.split(
     ' ',
   ),
 )
@@ -210,17 +212,20 @@ function faits(texte: string, decalage: number): Designation {
   if (!/^[\p{L} ',§-]+$/u.test(reste))
     throw refus('designation_conditionnelle', 'contient un signe ou un nombre non lu')
   const mots = [...reste.toLowerCase().matchAll(/(§+)|([\p{L}-]+)('?)/gu)]
-  let conjugues = 0
-  let subordonnants = 0
+  // Rang du dernier « qui » ou « que » qu'aucun verbe n'a encore pris.
+  let libre: number | null = null
   mots.forEach(([, renvoi, mot = '', apostrophe], i) => {
     if (renvoi) return
     // Une lettre seule est un article élidé, ou une subdivision que rien n'a lue.
     if (!CONNUS_FAITS.has(mot) || (/^[a-z]$/.test(mot) && !apostrophe && !/^[ay]$/.test(mot)))
       throw refus('mot_hors_lexique', `contient « ${mot} »`)
-    if (SUBORDONNANTS.has(mot)) subordonnants++
-    if (CONJUGUES.has(mot) || (AMBIGUS.has(mot) && !DETERMINANTS.has(mots[i - 1]?.[2] ?? ''))) conjugues++
-    if (conjugues > subordonnants)
+    const avant = mots[i - 1]?.[2] ?? ''
+    // « ainsi que », « autres que » relient des noms : ils n'introduisent aucun verbe.
+    if (SUBORDONNANTS.has(mot) && !/^(?:ainsi|autres?|plus|moins|même)$/.test(avant)) libre = i
+    if (!CONJUGUES.has(mot) && !(AMBIGUS.has(mot) && !DETERMINANTS.has(avant))) return
+    if (libre === null || i - libre > PORTEE)
       throw refus('phrase_non_reconnue', `a peut-être une autre règle, par « ${mot} »`)
+    libre = null
   })
   // « Le fait de F est interdit et est puni… » : une seconde règle, coupée au milieu.
   if (/(?:^|[ '])(?:et|ou|ni|mais|qui|que|ne|sinon|il|elle)$/u.test(reste.replace(/,$/, '')))
