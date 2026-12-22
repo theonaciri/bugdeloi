@@ -4,8 +4,6 @@ Si la créance cédée comporte une part représentant une fraction du coût des
 
 Interface `MonnaieFinancierR313_17_2@v1`. Version applicable à compter du 2006-01-08, sans date de fin connue.
 
-L'appelant fournit les mentions de l'article R. 313-17-1, la présence d'une part du coût des investissements, la nature du transfert, la lecture du déclencheur et les deux mentions supplémentaires. `Établi` donne la réponse tranchée par l'article, `ÀQualifier` signale une lecture ouverte du déclencheur et `Inconnu` un fait non reçu ; la notification peut être établie lorsque les mentions de base et les mentions déjà présentes suffisent, même si l'applicabilité reste ouverte.
-
 ```catala
 déclaration énumération MonnaieFinancierR313_17_2MentionSupplémentaire:
   -- ArticleDuContratFixantLaPart
@@ -41,310 +39,731 @@ déclaration champ d'application MonnaieFinancierR313_17_2:
   résultat règle_de_la_mention_supplémentaire_applicable contenu MonnaieFinancierR313_17_2État
   résultat mentions_supplémentaires_manquantes contenu MonnaieFinancierR313_17_2ÉtatDesMentionsManquantes
   résultat notification_complète contenu MonnaieFinancierR313_17_2État
-  interne règle_établie_vraie contenu booléen
-  interne règle_établie_fausse contenu booléen
+  interne part_fausse contenu booléen
+  interne part_vraie contenu booléen
+  interne est_cession contenu booléen
+  interne est_nantissement contenu booléen
+  interne lecture_seule contenu booléen
+  interne lecture_large contenu booléen
+  interne base_fausse contenu booléen
+  interne base_vraie contenu booléen
+  interne article_absent contenu booléen
+  interne montant_absent contenu booléen
+  interne mention_inconnue contenu booléen
+  interne mention_connue_absente contenu booléen
+  interne mentions_établies contenu booléen
+  interne règle_vraie contenu booléen
+  interne règle_fausse contenu booléen
+  interne règle_à_qualifier contenu booléen
 
 champ d'application MonnaieFinancierR313_17_2:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : la version ne vaut qu’à compter de cette date.
+  # Article R313-17-2, LEGIARTI000006684153 : début de validité de la version.
   assertion date_d_application >= |2006-01-08|
 
-  # LEGIARTI000006684153, alinéa unique : si la créance cédée comporte une part représentant une fraction du coût des investissements, la notification comporte la mention supplémentaire.
+  # Article R313-17-2, A1 : Faits reçus sur la part et le transfert.
+  définition part_fausse égal à
+    selon créance_comportant_une_part_du_coût_des_investissements sous forme
+    -- Présent contenu x : non x
+    -- Absent : faux
+
+  définition part_vraie égal à
+    selon créance_comportant_une_part_du_coût_des_investissements sous forme
+    -- Présent contenu x : x
+    -- Absent : faux
+
+  définition est_cession égal à
+    selon transfert sous forme
+    -- Cession : vrai
+    -- n'importe quel : faux
+
+  définition est_nantissement égal à
+    selon transfert sous forme
+    -- Nantissement : vrai
+    -- n'importe quel : faux
+
+  définition lecture_seule égal à
+    selon appréciation_lecture_du_déclencheur sous forme
+    -- Présent contenu l : (selon l sous forme -- CréanceCédéeSeule : vrai -- CréanceCédéeOuNantie : faux)
+    -- Absent : faux
+
+  définition lecture_large égal à
+    selon appréciation_lecture_du_déclencheur sous forme
+    -- Présent contenu l : (selon l sous forme -- CréanceCédéeSeule : faux -- CréanceCédéeOuNantie : vrai)
+    -- Absent : faux
+
+  # Article R313-17-2, A1 : La mention supplémentaire est requise si la créance cédée comporte une part ; un nantissement n'active la règle que sous la lecture large, la lecture stricte l'écarte ; sans lecture choisie, un nantissement avec part établie est à qualifier ; un fait …
   définition règle_de_la_mention_supplémentaire_applicable égal à
-    si créance_comportant_une_part_du_coût_des_investissements = Présent contenu faux alors Établi contenu faux
-    sinon si ((transfert = Nantissement) et (appréciation_lecture_du_déclencheur = Présent contenu CréanceCédéeSeule)) alors Établi contenu faux
-    sinon si ((créance_comportant_une_part_du_coût_des_investissements = Présent contenu vrai) et (transfert = Cession)) alors Établi contenu vrai
-    sinon si ((créance_comportant_une_part_du_coût_des_investissements = Présent contenu vrai) et (transfert = Nantissement) et (appréciation_lecture_du_déclencheur = Présent contenu CréanceCédéeOuNantie)) alors Établi contenu vrai
-    sinon si créance_comportant_une_part_du_coût_des_investissements = Présent contenu vrai alors ÉtatÀQualifier
+    si part_fausse alors Établi contenu faux
+    sinon si est_nantissement et lecture_seule alors Établi contenu faux
+    sinon si part_vraie alors
+      (si est_cession alors Établi contenu vrai
+       sinon si est_nantissement et lecture_large alors Établi contenu vrai
+       sinon ÉtatÀQualifier)
     sinon ÉtatInconnu
 
-  définition règle_établie_vraie égal à règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  définition règle_établie_fausse égal à règle_de_la_mention_supplémentaire_applicable = Établi contenu faux
+  définition règle_vraie égal à
+    selon règle_de_la_mention_supplémentaire_applicable sous forme
+    -- Établi contenu x : x
+    -- n'importe quel : faux
 
-  # LEGIARTI000006684153, alinéa unique : outre les mentions de l’article R. 313-17-1, la mention obligatoire indique l’article du contrat fixant la part et le montant cédé.
+  définition règle_fausse égal à
+    selon règle_de_la_mention_supplémentaire_applicable sous forme
+    -- Établi contenu x : non x
+    -- n'importe quel : faux
+
+  définition règle_à_qualifier égal à
+    selon règle_de_la_mention_supplémentaire_applicable sous forme
+    -- ÉtatÀQualifier : vrai
+    -- n'importe quel : faux
+
+  # Article R313-17-2, A1, A2 : Faits reçus sur les mentions : connue absente, non reçue, ou établie. Une mention non reçue n'est jamais comptée comme absente.
+  définition article_absent égal à
+    selon mention_de_l_article_du_contrat_fixant_la_part sous forme
+    -- Présent contenu x : non x
+    -- Absent : faux
+
+  définition montant_absent égal à
+    selon mention_du_montant_cédé sous forme
+    -- Présent contenu x : non x
+    -- Absent : faux
+
+  définition mention_inconnue égal à
+    (selon mention_de_l_article_du_contrat_fixant_la_part sous forme -- Présent contenu x : faux -- Absent : vrai)
+    ou (selon mention_du_montant_cédé sous forme -- Présent contenu x : faux -- Absent : vrai)
+
+  définition mention_connue_absente égal à article_absent ou montant_absent
+
+  définition mentions_établies égal à
+    (selon mention_de_l_article_du_contrat_fixant_la_part sous forme -- Présent contenu x : x -- Absent : faux)
+    et (selon mention_du_montant_cédé sous forme -- Présent contenu x : x -- Absent : faux)
+
+  définition base_fausse égal à
+    # Article R313-17-2, A1, A2 : Faits reçus sur les mentions : connue absente, non reçue, ou établie. Une mention non reçue n'est jamais comptée comme absente.
+    selon mentions_de_l_article_R313_17_1_complètes sous forme
+    -- Présent contenu x : non x
+    -- Absent : faux
+
+  définition base_vraie égal à
+    # Article R313-17-2, A1, A2 : Faits reçus sur les mentions : connue absente, non reçue, ou établie. Une mention non reçue n'est jamais comptée comme absente.
+    selon mentions_de_l_article_R313_17_1_complètes sous forme
+    -- Présent contenu x : x
+    -- Absent : faux
+
+  # Article R313-17-2, A1, A2 : Quand la règle s'applique, la liste recense chaque mention connue absente ; elle est inconnue seulement si aucune n'est connue absente et qu'une n'est pas reçue ; la liste des défauts connus n'atteste pas l'exhaustivité quand une autre mention n'est pas …
   définition mentions_supplémentaires_manquantes égal à
-    si règle_établie_fausse alors ListeDesMentionsManquantes contenu []
-    sinon si règle_de_la_mention_supplémentaire_applicable = ÉtatÀQualifier alors ListeÀQualifier
-    sinon si règle_de_la_mention_supplémentaire_applicable = ÉtatInconnu alors ListeInconnue
-    sinon si ((mention_de_l_article_du_contrat_fixant_la_part = Absent) ou (mention_du_montant_cédé = Absent)) alors ListeInconnue
-    sinon si ((mention_de_l_article_du_contrat_fixant_la_part = Présent contenu faux) et (mention_du_montant_cédé = Présent contenu faux)) alors ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart; MontantCédé]
-    sinon si mention_de_l_article_du_contrat_fixant_la_part = Présent contenu faux alors ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart]
-    sinon si mention_du_montant_cédé = Présent contenu faux alors ListeDesMentionsManquantes contenu [MontantCédé]
-    sinon ListeDesMentionsManquantes contenu []
+    si règle_fausse alors ListeDesMentionsManquantes contenu []
+    sinon si règle_vraie alors
+      (si article_absent et montant_absent alors ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart; MontantCédé]
+       sinon si article_absent alors ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart]
+       sinon si montant_absent alors ListeDesMentionsManquantes contenu [MontantCédé]
+       sinon si mention_inconnue alors ListeInconnue
+       sinon ListeDesMentionsManquantes contenu [])
+    sinon si règle_à_qualifier alors ListeÀQualifier
+    sinon ListeInconnue
 
-  # LEGIARTI000006684153, alinéa unique : la notification mentionnée à l’article R. 313-17-1 comporte en outre la mention supplémentaire quand la créance cédée comporte la part.
+  # Article R313-17-2, A1, A2 : Incomplète si les mentions de R313-17-1 sont fausses ou si, la règle s'appliquant, une mention supplémentaire est connue absente ; complète si les mentions de base sont établies et la règle écartée ou les deux mentions établies ; à qualifier si la règle …
   définition notification_complète égal à
-    si ((mentions_de_l_article_R313_17_1_complètes = Présent contenu faux) ou (règle_établie_vraie et ((mention_de_l_article_du_contrat_fixant_la_part = Présent contenu faux) ou (mention_du_montant_cédé = Présent contenu faux)))) alors Établi contenu faux
-    sinon si ((mentions_de_l_article_R313_17_1_complètes = Présent contenu vrai) et (règle_établie_fausse ou ((mention_de_l_article_du_contrat_fixant_la_part = Présent contenu vrai) et (mention_du_montant_cédé = Présent contenu vrai)))) alors Établi contenu vrai
-    sinon si ((mentions_de_l_article_R313_17_1_complètes = Absent) ou (règle_de_la_mention_supplémentaire_applicable = ÉtatInconnu) ou (règle_établie_vraie et ((mention_de_l_article_du_contrat_fixant_la_part = Absent) ou (mention_du_montant_cédé = Absent)))) alors ÉtatInconnu
-    sinon ÉtatÀQualifier
+    si base_fausse alors Établi contenu faux
+    sinon si règle_vraie et mention_connue_absente alors Établi contenu faux
+    sinon si base_vraie et (règle_fausse ou mentions_établies) alors Établi contenu vrai
+    sinon si base_vraie et règle_à_qualifier et mention_connue_absente alors ÉtatÀQualifier
+    sinon ÉtatInconnu
+```
 
+```catala
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2CessionComplete:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2CessionComplete:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Cession avec part, mentions de base et deux mentions supplémentaires établies : règle vraie, rien ne manque, complète.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
   définition cas.mention_du_montant_cédé égal à Présent contenu vrai
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu []
-  assertion cas.notification_complète = Établi contenu vrai
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2CessionDeuxMentionsManquantes:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2CessionDeuxMentionsManquantes:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Les deux mentions supplémentaires sont connues absentes : la liste les recense toutes deux, incomplète.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeOuNantie
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
   définition cas.mention_du_montant_cédé égal à Présent contenu faux
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart; MontantCédé]
-  assertion cas.notification_complète = Établi contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart; MontantCédé]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2CessionMontantSeulManquant:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2CessionMontantSeulManquant:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Montant connu absent, article du contrat présent : la liste porte le seul montant, incomplète.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Absent
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
   définition cas.mention_du_montant_cédé égal à Présent contenu faux
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu [MontantCédé]
-  assertion cas.notification_complète = Établi contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [MontantCédé]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2SansPart:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2SansPart:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Créance sans part : aucune mention supplémentaire requise, la notification de base suffit.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu faux
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
   définition cas.mention_du_montant_cédé égal à Présent contenu faux
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu faux
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu []
-  assertion cas.notification_complète = Établi contenu vrai
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu faux))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementLectureSeule:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2NantissementLectureSeule:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement sous la lecture stricte de « cédée » : la règle ne s'applique pas.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Nantissement
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
   définition cas.mention_du_montant_cédé égal à Présent contenu faux
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu faux
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu []
-  assertion cas.notification_complète = Établi contenu vrai
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu faux))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementLectureOuNantie:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2NantissementLectureOuNantie:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement sous la lecture large : la règle s'applique, le montant manque.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Nantissement
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeOuNantie
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
   définition cas.mention_du_montant_cédé égal à Présent contenu faux
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu [MontantCédé]
-  assertion cas.notification_complète = Établi contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [MontantCédé]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementLectureAbsente:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2NantissementLectureAbsente:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement, part établie, aucune lecture choisie, une mention connue absente : les lectures diffèrent, à qualifier.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Nantissement
   définition cas.appréciation_lecture_du_déclencheur égal à Absent
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
   définition cas.mention_du_montant_cédé égal à Présent contenu vrai
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = ÉtatÀQualifier
-  assertion cas.mentions_supplémentaires_manquantes = ListeÀQualifier
-  assertion cas.notification_complète = ÉtatÀQualifier
+  assertion (cas.notification_complète = (ÉtatÀQualifier))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeÀQualifier))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatÀQualifier))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2TransfertAQualifier:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2TransfertAQualifier:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Nature du transfert à qualifier, part établie, une mention connue absente : à qualifier.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à ÀQualifier
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeOuNantie
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
   définition cas.mention_du_montant_cédé égal à Présent contenu vrai
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = ÉtatÀQualifier
-  assertion cas.mentions_supplémentaires_manquantes = ListeÀQualifier
-  assertion cas.notification_complète = ÉtatÀQualifier
+  assertion (cas.notification_complète = (ÉtatÀQualifier))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeÀQualifier))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatÀQualifier))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2PartInconnueCession:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2PartInconnueCession:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Part non reçue : règle et liste inconnues ; les deux mentions supplémentaires étant établies, la notification est complète dans tous les cas.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Absent
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
   définition cas.mention_du_montant_cédé égal à Présent contenu vrai
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = ÉtatInconnu
-  assertion cas.mentions_supplémentaires_manquantes = ListeInconnue
-  assertion cas.notification_complète = Établi contenu vrai
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeInconnue))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatInconnu))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2PartInconnueNantissementSeule:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2PartInconnueNantissementSeule:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement sous lecture stricte : la règle est écartée même si la part est inconnue.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Absent
   définition cas.transfert égal à Nantissement
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
   définition cas.mention_du_montant_cédé égal à Présent contenu faux
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu faux
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu []
-  assertion cas.notification_complète = Établi contenu vrai
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu faux))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2MentionsDeBaseIncompletes:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2MentionsDeBaseIncompletes:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Mentions de R313-17-1 connues incomplètes : incomplète, quelle que soit la suite.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu faux
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeOuNantie
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
   définition cas.mention_du_montant_cédé égal à Présent contenu vrai
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu []
-  assertion cas.notification_complète = Établi contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2MentionsDeBaseAbsentes:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2MentionsDeBaseAbsentes:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Complétude de R313-17-1 non reçue, règle écartée : un fait manque, inconnu.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Absent
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu faux
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
   définition cas.mention_du_montant_cédé égal à Présent contenu faux
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu faux
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu []
-  assertion cas.notification_complète = ÉtatInconnu
+  assertion (cas.notification_complète = (ÉtatInconnu))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu faux))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2MentionArticleAbsente:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2MentionArticleAbsente:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Mention de l'article non reçue, montant connu absent : la liste recense le défaut connu (MontantCédé) comme le prévoit la fiche ; elle n'atteste pas l'exhaustivité puisque l'article n'est pas reçu. Résultat corrigé par rapport à la v1 (ListeInconnue). Incomplète.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Absent
   définition cas.mention_du_montant_cédé égal à Présent contenu faux
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  assertion cas.mentions_supplémentaires_manquantes = ListeInconnue
-  assertion cas.notification_complète = Établi contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [MontantCédé]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2MentionMontantAbsente:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2MentionMontantAbsente:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Montant non reçu, article présent, aucune mention connue absente : liste et complétude inconnues.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
   définition cas.mention_du_montant_cédé égal à Absent
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  assertion cas.mentions_supplémentaires_manquantes = ListeInconnue
-  assertion cas.notification_complète = ÉtatInconnu
+  assertion (cas.notification_complète = (ÉtatInconnu))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeInconnue))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
 
 #[test]
 déclaration champ d'application TestMonnaieFinancierR313_17_2ArticleSeulManquant:
   cas champ d'application MonnaieFinancierR313_17_2
 
 champ d'application TestMonnaieFinancierR313_17_2ArticleSeulManquant:
-  # LEGIARTI000006684153, version applicable du 2006-01-08 : le cas s’applique dès le premier jour.
+  # Cas d'essai synthétique (Article R313-17-2) : Article du contrat connu absent, montant présent : la liste porte l'article seul, incomplète.
   définition cas.date_d_application égal à |2006-01-08|
-  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
   définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
   définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
   définition cas.transfert égal à Cession
   définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
   définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
   définition cas.mention_du_montant_cédé égal à Présent contenu vrai
-  assertion cas.règle_de_la_mention_supplémentaire_applicable = Établi contenu vrai
-  assertion cas.mentions_supplémentaires_manquantes = ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart]
-  assertion cas.notification_complète = Établi contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementSansLectureMentionsInconnues:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2NantissementSansLectureMentionsInconnues:
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement, part établie, aucune lecture, mentions de base complètes, deux mentions supplémentaires non reçues : la règle est à qualifier mais aucune mention n'est connue absente, donc un fait manque : la complétude est inconnue, non à qualifier.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Nantissement
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Absent
+  définition cas.mention_du_montant_cédé égal à Absent
+  assertion (cas.notification_complète = (ÉtatInconnu))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeÀQualifier))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatÀQualifier))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementSansLectureMentionsEtablies:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2NantissementSansLectureMentionsEtablies:
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement sans lecture choisie mais les deux mentions établies : complète sous les deux lectures.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Nantissement
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu vrai
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeÀQualifier))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatÀQualifier))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2CessionToutesMentions:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2CessionToutesMentions:
+  # Cas d'essai synthétique (Article R313-17-2) : Cession avec part, R313-17-1 complètes, article et montant présents : règle applicable, rien ne manque, notification complète.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu vrai
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2CessionMontantManquant:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2CessionMontantManquant:
+  # Cas d'essai synthétique (Article R313-17-2) : Montant cédé connu absent, article présent : la liste nomme le montant, notification incomplète.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [MontantCédé]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2CessionArticleManquant:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2CessionArticleManquant:
+  # Cas d'essai synthétique (Article R313-17-2) : Article du contrat connu absent, montant présent : la liste nomme l'article, notification incomplète.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
+  définition cas.mention_du_montant_cédé égal à Présent contenu vrai
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2AveugleCessionDeuxMentionsManquantes:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2AveugleCessionDeuxMentionsManquantes:
+  # Cas d'essai synthétique (Article R313-17-2) : Les deux mentions supplémentaires sont connues absentes : la liste les recense toutes deux.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
+  définition cas.mention_du_montant_cédé égal à Présent contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart; MontantCédé]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2ArticleAbsentMontantInconnu:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2ArticleAbsentMontantInconnu:
+  # Cas d'essai synthétique (Article R313-17-2) : Article connu absent, montant non reçu : la liste des défauts connus recense l'article ; la notification est incomplète quoi qu'il en soit du montant.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
+  définition cas.mention_du_montant_cédé égal à Absent
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [ArticleDuContratFixantLaPart]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2CessionMontantInconnuArticlePrésent:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2CessionMontantInconnuArticlePrésent:
+  # Cas d'essai synthétique (Article R313-17-2) : Aucune mention connue absente, le montant n'est pas reçu : liste inconnue, notification inconnue.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Absent
+  assertion (cas.notification_complète = (ÉtatInconnu))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeInconnue))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2SansPartDeCoût:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2SansPartDeCoût:
+  # Cas d'essai synthétique (Article R313-17-2) : La créance ne comporte pas de part : aucune mention supplémentaire requise, même absentes.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu faux
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu faux
+  définition cas.mention_du_montant_cédé égal à Présent contenu faux
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2R313171IncomplètesSansPart:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2R313171IncomplètesSansPart:
+  # Cas d'essai synthétique (Article R313-17-2) : Les mentions de R313-17-1 sont connues incomplètes : notification incomplète même hors règle supplémentaire.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu faux
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu faux
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Absent
+  définition cas.mention_du_montant_cédé égal à Absent
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2R313171IncomplètesAvecMentions:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2R313171IncomplètesAvecMentions:
+  # Cas d'essai synthétique (Article R313-17-2) : Même avec les deux mentions supplémentaires présentes, des mentions de base connues absentes rendent la notification incomplète.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu faux
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu vrai
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2R313171Inconnues:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2R313171Inconnues:
+  # Cas d'essai synthétique (Article R313-17-2) : La complétude de R313-17-1 n'est pas reçue, mentions supplémentaires présentes : inconnu.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Absent
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu vrai
+  assertion (cas.notification_complète = (ÉtatInconnu))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2PartInconnue:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2PartInconnue:
+  # Cas d'essai synthétique (Article R313-17-2) : Part non reçue, cession, mentions de base et les deux mentions supplémentaires établies : règle et liste inconnues, mais la notification est complète sous toute hypothèse sur la part (l'analyse : complète quand les deux mentions sont établies, quel que soit l'état de la règle).
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Absent
+  définition cas.transfert égal à Cession
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu vrai
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeInconnue))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatInconnu))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementLectureStricte:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2NantissementLectureStricte:
+  # Cas d'essai synthétique (Article R313-17-2) : Sous CréanceCédéeSeule, un nantissement n'active pas la mention supplémentaire : montant absent sans effet.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Nantissement
+  définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeSeule
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu faux
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementLectureLarge:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2NantissementLectureLarge:
+  # Cas d'essai synthétique (Article R313-17-2) : Sous CréanceCédéeOuNantie, le nantissement active la règle : le montant absent rend la notification incomplète.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Nantissement
+  définition cas.appréciation_lecture_du_déclencheur égal à Présent contenu CréanceCédéeOuNantie
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu faux
+  assertion (cas.notification_complète = (Établi contenu faux))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu [MontantCédé]))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu vrai))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementSansLectureMentionAbsente:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2NantissementSansLectureMentionAbsente:
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement avec part sans lecture choisie, montant connu absent : les deux lectures divergent, à qualifier.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Nantissement
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu faux
+  assertion (cas.notification_complète = (ÉtatÀQualifier))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeÀQualifier))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatÀQualifier))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementSansLectureDeuxMentionsNonReçues:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2NantissementSansLectureDeuxMentionsNonReçues:
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement avec part, sans lecture, les deux mentions supplémentaires non reçues : aucune connue absente, un fait manque : notification inconnue, règle à qualifier.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à Nantissement
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Absent
+  définition cas.mention_du_montant_cédé égal à Absent
+  assertion (cas.notification_complète = (ÉtatInconnu))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeÀQualifier))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatÀQualifier))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementPartInconnueSansLecture:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2NantissementPartInconnueSansLecture:
+  # Cas d'essai synthétique (Article R313-17-2) : Part non reçue et nantissement sans lecture : le fait manquant l'emporte sur la lecture ouverte. Le montant est connu absent, mais la règle peut ne pas s'appliquer : complétude inconnue.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Absent
+  définition cas.transfert égal à Nantissement
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu faux
+  assertion (cas.notification_complète = (ÉtatInconnu))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeInconnue))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatInconnu))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2NantissementSansPart:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2NantissementSansPart:
+  # Cas d'essai synthétique (Article R313-17-2) : Nantissement sans part, sans lecture : aucune lecture n'active la règle, établie fausse.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu faux
+  définition cas.transfert égal à Nantissement
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Absent
+  définition cas.mention_du_montant_cédé égal à Absent
+  assertion (cas.notification_complète = (Établi contenu vrai))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeDesMentionsManquantes contenu []))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (Établi contenu faux))
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_17_2TransfertÀQualifier:
+  cas champ d'application MonnaieFinancierR313_17_2
+
+champ d'application TestMonnaieFinancierR313_17_2TransfertÀQualifier:
+  # Cas d'essai synthétique (Article R313-17-2) : Nature du transfert à qualifier, part établie, montant absent : à qualifier.
+  définition cas.date_d_application égal à |2006-01-08|
+  définition cas.mentions_de_l_article_R313_17_1_complètes égal à Présent contenu vrai
+  définition cas.créance_comportant_une_part_du_coût_des_investissements égal à Présent contenu vrai
+  définition cas.transfert égal à ÀQualifier
+  définition cas.appréciation_lecture_du_déclencheur égal à Absent
+  définition cas.mention_de_l_article_du_contrat_fixant_la_part égal à Présent contenu vrai
+  définition cas.mention_du_montant_cédé égal à Présent contenu faux
+  assertion (cas.notification_complète = (ÉtatÀQualifier))
+  assertion (cas.mentions_supplémentaires_manquantes = (ListeÀQualifier))
+  assertion (cas.règle_de_la_mention_supplémentaire_applicable = (ÉtatÀQualifier))
+
 ```
