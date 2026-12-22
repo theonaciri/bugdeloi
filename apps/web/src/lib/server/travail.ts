@@ -281,7 +281,7 @@ function texteTache(
     '  hors champ : l’article ne parle pas de cette situation ou de cette personne ;',
     '  réponse de l’article : vrai, faux, un montant, une date. Une condition non remplie donne « faux » ou 0 €, pas « hors champ » ;',
     '  donnée manquante : un fait nécessaire est inconnu, et le résultat changerait selon sa valeur ;',
-    '  à qualifier : tous les faits sont connus, mais le texte admet deux lectures.',
+    '  à qualifier : tous les faits utiles sont connus, mais le résultat dépend de la lecture non choisie du texte.',
     '- LECTURE DES RÈGLES, écrite aussi dans la fiche :',
     ...PRIORITES.map((p) => `  ${p}`),
     '  Témoins :',
