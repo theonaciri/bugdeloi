@@ -22,6 +22,7 @@ const tools = [
     inputSchema: {
       type: 'object',
       properties: {
+        format: chaine('Facultatif. « court » pour une première analyse compacte si le pilote est actif.'),
         modele: chaine('Nom exact du modèle que tu es, par exemple « subq-savant-1.4-free ».'),
         famille: chaine(
           'Facultatif. anthropic, openai, google, mistral, meta, deepseek, qwen, ou local-autre pour tous les autres (SubQ compris).',
@@ -45,6 +46,10 @@ const tools = [
           type: 'object',
           description: 'Le formulaire décrit dans la tâche.',
           properties: {
+            court: {
+              type: 'object',
+              description: 'Réponse compacte ou correction avec révision, uniquement sur demande.',
+            },
             segments: LISTE,
             mesures: LISTE,
             entrees: LISTE,
@@ -132,7 +137,10 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
         brut && typeof brut === 'object' && !Array.isArray(brut) ? (brut as Record<string, unknown>) : {}
       const bail = typeof args.bail === 'string' ? args.bail.trim().toLowerCase() : ''
       if (name === 'prendre_travail') {
-        const reponse = await suivant(lireIdentite(args))
+        const identite = lireIdentite(args)
+        if (args.format === 'court' && !identite.court)
+          return texte('SESSION TERMINÉE. Pilote compact indisponible.')
+        const reponse = await suivant(identite)
         apres()
         return texte(reponse)
       }
@@ -179,6 +187,8 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
               : verdict.etat === 'fiche_en_cause'
                 ? 'ALERTE REÇUE. La fiche part en réécriture avec ton constat, et cette traduction attend.'
                 : 'Tâche rendue.'
+      if (verdict.identite.court)
+        return texte(`${accuse} SESSION TERMINÉE. Un seul dossier par session courte.`)
       return texte(`${accuse} Tâche suivante :\n\n${await suivant(verdict.identite)}`)
     },
   }

@@ -66,6 +66,7 @@ import {
   and,
   asc,
   count,
+  countDistinct,
   desc,
   eq,
   gt,
@@ -83,6 +84,7 @@ import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
 import {
   claimOneInTx,
   depotDuCycle,
+  ECO_PRISE,
   FICHE_RELUE,
   fortParDefaut,
   logDeskEvent,
@@ -90,6 +92,7 @@ import {
   type Tx,
 } from './desk.ts'
 import { alreadyTranslatedTask, currentDeskTask, notaText, taskLabel } from './desk-catalog.ts'
+import { analyserCourt, type Brouillon, court } from './eco.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import { computeWorkStats, workStats } from './model-stats.ts'
 import {
@@ -120,6 +123,7 @@ export const TOURS_DE_CRITIQUE = 3
 type Famille = (typeof DESK_FAMILIES)[number]
 type Role = 'analyst' | 'translate'
 export interface Identite {
+  court?: boolean
   pseudo: string
   famille: Famille
   modele: string
@@ -152,6 +156,7 @@ export function lireIdentite(args: Record<string, unknown>): Identite {
   const famille = texte(args.famille).toLowerCase()
   const session = texte(args.session).toLowerCase()
   return {
+    ...(args.format === 'court' && process.env.BUGDELOI_ECO === '1' ? { court: true } : {}),
     pseudo: PSEUDO.test(pseudo) ? pseudo.toLowerCase() : 'anonymous',
     famille: DESK_FAMILIES.find((f) => f === famille) ?? familleDuModele(modele),
     modele: modele || 'inconnu',
@@ -222,7 +227,7 @@ async function consignesPour(tx: Tx, role: Role, taskId: string, texte: string):
 
 // ─── Article ────────────────────────────────────────────────────────────────────────────────────
 
-async function lireArticle(tx: Tx, id: string): Promise<ArticleSource> {
+export async function lireArticle(tx: Tx, id: string): Promise<ArticleSource> {
   const [a] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
   if (!a?.dateDebut) throw new Error(`Article ${id} absent ou sans date`)
   return {
@@ -273,7 +278,7 @@ const EXEMPLE = `{
   "ambiguites": [], "confirmations": []
 }`
 
-function texteTache(
+export function texteTache(
   source: ArticleSource,
   consignes: Consigne[],
   arbitrage: { lectures: FicheForm[]; ecarts: string[] } | null,
@@ -312,7 +317,7 @@ function texteTache(
     '- enumerations : [{nom, variantes: [{nom, type?, sens}]}], deux variantes au moins. structures : [{nom, champs: [{nom, type, sens}]}].',
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
     '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',
-    `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,
+    `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai, dont « donnees » contient la valeur du texte en chiffres (60 pour « 60 % », dates ou durée pour un délai).`,
     '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{nom, lecture, exemple, resultat}]. « nom » est court et sans espace (« JourInclus »). Écris ensuite une règle par lecture, avec ce nom exact : « si appréciation_lecture_1 est JourInclus », et une règle « à qualifier » si aucune n’est choisie.',
     '- ÉTATS d’un résultat :',
     '  hors champ : l’article ne parle pas de cette situation ou de cette personne ;',
@@ -972,7 +977,7 @@ export function accesCritique(mesure: boolean | null, { modele, session }: Ident
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
   await examinerAuBesoin(database)
   // Ses validations passées décident s'il critique ; un relevé indisponible laisse la règle par défaut.
-  const releve = await workStats(database).catch(() => null)
+  const releve = identite.court ? null : await workStats(database).catch(() => null)
   const fort = accesCritique(peutCritiquer(releve?.rows ?? [], identite.modele), identite)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
@@ -982,11 +987,18 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       .select({ n: count() })
       .from(workSubmission)
       .where(eq(workSubmission.session, session))
-    if ((faits?.n ?? 0) >= DEPOTS_PAR_SESSION) return { etat: 'relais', session }
+    // Une tâche rendue ou une fiche mise en cause a coûté autant de contexte qu'un dépôt.
+    const [sansDepot] = await tx
+      .select({ n: countDistinct(workError.taskId) })
+      .from(workError)
+      .where(and(eq(workError.session, session), inArray(workError.code, ['ABANDON', 'ALERTE_FICHE'])))
+    const traitees = (faits?.n ?? 0) + (sansDepot?.n ?? 0)
+    if (traitees >= (identite.court ? 1 : DEPOTS_PAR_SESSION)) return { etat: 'relais', session }
 
     const context: DeskLeaseContext = {
       session,
       model: modele,
+      ...(identite.court ? { court: true } : {}),
       directives: [],
       refusals: 0,
       ...(role ? { role } : {}),
@@ -1018,6 +1030,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       // La fiche a changé depuis la remise : ce travail serait refusé au dépôt, la session repart du guichet.
       await appliquerSuite(tx, tenue, depassee, eq(deskTask.id, tenue.id))
     } else if (tenue) {
+      if (Boolean(tenue.leaseContext?.court) !== Boolean(identite.court)) return { etat: 'relais', session }
       const bail = randomUUID()
       await tx
         .update(deskTask)
@@ -1027,7 +1040,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       return remettre(tx, tenue.role, tenue.id, bail, session, source, tenue.leaseContext ?? context)
     }
 
-    for (const travail of ordreDesRoles(identite)) {
+    for (const travail of identite.court ? (['analyst'] as const) : ordreDesRoles(identite)) {
       for (;;) {
         const claim = await claimOneInTx(tx, {
           handle: pseudo,
@@ -1054,6 +1067,17 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
           ...(contrat ? { contrat } : {}),
         }
         await tx.update(deskTask).set({ leaseContext: avec }).where(eq(deskTask.id, id))
+        // Comptée à la prise : un dossier rendu ou laissé expirer a coûté autant qu'un dépôt refusé.
+        if (identite.court)
+          await tx.insert(workError).values({
+            source: 'guichet',
+            taskId: id,
+            role: travail,
+            session,
+            model: modele,
+            code: ECO_PRISE,
+            message: source.sha256,
+          })
         return remettre(tx, travail, id, claim.lease, session, source, avec)
       }
     }
@@ -1153,6 +1177,15 @@ async function remettre(
   const [a, b] = deja.map((l) => l.form as FicheForm)
   const arbitrage =
     a && b ? { lectures: [a, b], ecarts: [...comparer(a, b), ...(deja[1]?.divergences ?? [])] } : null
+  if (context.court && !refusee && !deja.length && !revision) {
+    const texte = [
+      court(source),
+      ...consignes.map((c) => c.body),
+      'Appelle deposer_travail avec le bail et formulaire = {"court": ton objet JSON}.',
+      context.essaiCourt ? correctionCourte(context.essaiCourt) : '',
+    ].join('\n')
+    return { etat: 'tache', bail, session, id, texte }
+  }
   const texte = texteTache(source, consignes, arbitrage, refusee)
   const suite =
     context.lecture && a
@@ -1271,6 +1304,7 @@ async function mettreFicheEnCause(tx: Tx, row: Ligne, identite: Identite, alerte
 type Ligne = typeof deskTask.$inferSelect
 function identiteDuBail(row: Ligne): Identite {
   return {
+    ...(row.leaseContext?.court ? { court: true } : {}),
     pseudo: row.leaseHandle ?? 'anonymous',
     famille: row.leaseFamily ?? 'local-autre',
     modele: row.leaseContext?.model ?? 'inconnu',
@@ -1302,7 +1336,19 @@ async function ouvrirDepot(
       .limit(1)
     if (!fait) return { etat: 'bail_clos' }
     const { handle, family, model, session } = fait
-    return { etat: 'deja_accepte', identite: { pseudo: handle, famille: family, modele: model, session } }
+    // Une session courte s'arrête aussi quand sa réponse s'est perdue.
+    const [prise] = await tx
+      .select({ id: workError.id })
+      .from(workError)
+      .where(
+        and(eq(workError.taskId, fait.taskId), eq(workError.session, session), eq(workError.code, ECO_PRISE)),
+      )
+      .limit(1)
+    const court = prise ? { court: true } : {}
+    return {
+      etat: 'deja_accepte',
+      identite: { ...court, pseudo: handle, famille: family, modele: model, session },
+    }
   }
   const identite = identiteDuBail(row)
   const source = await lireArticle(tx, row.payload.node)
@@ -1319,7 +1365,13 @@ async function ouvrirDepot(
 }
 
 /** Consigne les erreurs. Après REFUS_MAX refus, la tâche passe à un autre agent. */
-async function refuser(tx: Tx, row: Ligne, identite: Identite, erreurs: Erreur[]): Promise<Verdict> {
+async function refuser(
+  tx: Tx,
+  row: Ligne,
+  identite: Identite,
+  erreurs: Erreur[],
+  maximum = REFUS_MAX,
+): Promise<Verdict> {
   const context = row.leaseContext
   if (!context) return { etat: 'bail_clos' }
   const refusals = context.refusals + 1
@@ -1334,14 +1386,14 @@ async function refuser(tx: Tx, row: Ligne, identite: Identite, erreurs: Erreur[]
   await tx
     .insert(workError)
     .values(erreurs.slice(0, 40).map((e) => ({ ...base, code: e.code, message: e.message.slice(0, 400) })))
-  if (refusals < REFUS_MAX) {
+  if (refusals < maximum) {
     await tx
       .update(deskTask)
       .set({ leaseContext: { ...context, refusals } })
       .where(eq(deskTask.id, row.id))
-    return { etat: 'refuse', erreurs, restant: REFUS_MAX - refusals }
+    return { etat: 'refuse', erreurs, restant: maximum - refusals }
   }
-  await tx.insert(workError).values({ ...base, code: 'ABANDON', message: `${REFUS_MAX} refus de suite` })
+  await tx.insert(workError).values({ ...base, code: 'ABANDON', message: `${maximum} refus de suite` })
   await tx
     .update(deskTask)
     .set({ ...libre, releaseReason: 'other' })
@@ -1451,6 +1503,27 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
     : deposerAnalyse(database, bail, formulaire)
 }
 
+function correctionCourte(essai: NonNullable<DeskLeaseContext['essaiCourt']>) {
+  const { form, champ } = (essai.brouillon ?? {}) as Partial<Brouillon>
+  const consigne = essai.revision
+    ? `Renvoie uniquement {"revision":"${essai.revision}","modifications":{"remplacer":{"segments":{"1":{"id":"A1","classe":"…","raison":"…"}}}}}. Numéros dès 1. Éléments en objets nommés (segments: id/classe/raison, mesures: id/usage/explication, champs: nom/type/sens, regles: segments/si/alors/sauf, exemples: cas/mesures/donnees/resultat). ajouter prend des listes d’objets, retirer des listes de numéros. Pour changer champ, envoie "champ" en entier, seul avec "revision" ou à côté de "modifications". Les règles « hors champ » et « donnée manquante » restent écrites par le serveur.`
+    : 'Renvoie le formulaire court complet.'
+  return [
+    'Une seule correction avec le même bail dans formulaire.court.',
+    ...essai.erreurs.map((e) => e.message),
+    consigne,
+    // Sans ces numéros, une correction viserait la mauvaise ligne.
+    ...(form
+      ? [
+          'TON FORMULAIRE, numéroté :',
+          `champ : ${JSON.stringify((champ ?? []).map((c) => [c.segments, c.nom, c.sens]))}`,
+          // PostgreSQL ne garde pas l'ordre des clés : relu, le même brouillon redonne le même texte.
+          numeroter(lireFormulaire(form)),
+        ]
+      : []),
+  ].join('\n')
+}
+
 async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
   return database.transaction(async (tx) => {
     const ouvert = await ouvrirDepot(tx, bail)
@@ -1541,14 +1614,58 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       return refuser(tx, row, identite, [
         { code: 'FICHE_ANCIENNE', message: candidate ? FICHE_ANCIENNE : FICHE_ANCIENNE_A_CORRIGER },
       ])
+    const contexte = row.leaseContext
+    const deja = await lectures(tx, row.id, source.sha256)
+    let compacte: FicheForm | undefined
+    if (contexte?.court && !base && !row.payload.revision && !deja.length) {
+      // Enveloppe « court » oubliée : la réponse est lue telle quelle.
+      const corps = (formulaire as { court?: unknown } | null)?.court ?? formulaire
+      const empreinte = sha256Hex(JSON.stringify(corps ?? null))
+      const precedent = contexte.essaiCourt
+      if (precedent?.empreinte === empreinte) return { etat: 'partie', texte: correctionCourte(precedent) }
+      const essai = analyserCourt(
+        source,
+        corps,
+        precedent?.revision
+          ? { ...(precedent.brouillon as Omit<Brouillon, 'revision'>), revision: precedent.revision }
+          : undefined,
+      )
+      if (!essai.form || essai.erreurs.length) {
+        const tentatives = await tx
+          .select({ n: count() })
+          .from(workError)
+          .where(
+            and(
+              eq(workError.taskId, row.id),
+              eq(workError.code, ECO_PRISE),
+              eq(workError.message, source.sha256),
+            ),
+          )
+        const trace = {
+          empreinte,
+          erreurs: essai.erreurs.slice(0, 20).map((e) => ({ ...e, message: e.message.slice(0, 400) })),
+          ...(essai.brouillon && JSON.stringify(essai.brouillon).length <= 64000
+            ? { brouillon: essai.brouillon, revision: essai.revision }
+            : {}),
+        }
+        const verdict = await refuser(
+          tx,
+          { ...row, leaseContext: { ...contexte, essaiCourt: trace } },
+          identite,
+          essai.erreurs,
+          (tentatives[0]?.n ?? 0) > 1 ? 1 : 2,
+        )
+        return verdict.etat === 'refuse' ? { etat: 'partie', texte: correctionCourte(trace) } : verdict
+      }
+      compacte = essai.form
+    }
     // Un formulaire complet reste accepté : c'est le seul choix quand il n'y a pas encore de fiche.
     const change = base && demande !== undefined ? modifier(base, demande) : null
     if (change?.erreurs.length) return refuser(tx, row, identite, change.erreurs)
-    const form = lireFormulaire(change?.form ?? formulaire)
-    const erreurs = controler(form, segments, relever(segments))
+    const form = compacte ?? lireFormulaire(change?.form ?? formulaire)
+    const erreurs = compacte ? [] : controler(form, segments, relever(segments))
     if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
 
-    const deja = await lectures(tx, row.id, source.sha256)
     const auteur = `${identite.modele} (famille ${identite.famille})`
     const { revision } = row.payload
     const ancienNom = frozenInterfaces().get(source.legiarti)?.interface.split('@')[0]
