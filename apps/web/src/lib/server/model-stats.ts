@@ -92,10 +92,10 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
       const [total] = await lire(sql`
         with article as (
           select node, min(created_at) as debut, bool_or(status = 'integree') as integre,
-            max(integrated_at) as fusion, count(*) filter (where pr_number is not null) as passages
+            max(integrated_at) as fusion, bool_or(status = 'integree' and integrated_at is null) as sans_date, count(*) filter (where pr_number is not null) as passages
           from work_submission group by node
         )
-        select count(*) as articles, count(*) filter (where integre) as integres,
+        select count(*) as articles, count(*) filter (where sans_date) as sans_date, count(*) filter (where integre) as integres,
           count(*) filter (where fusion > now() - interval '24 hours') as jour,
           avg(passages) filter (where integre) as passages,
           percentile_cont(0.5) within group (order by extract(epoch from fusion - debut)) filter (where fusion is not null)
@@ -135,6 +135,8 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         where d.status <> 'retiree'
         group by d.id order by d.id`)
 
+      // Avec des dates en moins, le compte du jour serait trop bas : il n'est pas affiché.
+      const complet = entier(total?.sans_date) === 0
       const rows: ModelRow[] = [...textes, ...validations]
         // Le nom est déclaré par l'agent : il n'est affiché que s'il a la forme d'un nom de modèle.
         .filter((r) => MODEL_PATTERN.test(String(r.model)))
@@ -158,10 +160,10 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         models: new Set(rows.map((r) => `${r.family}/${r.model}`)).size,
         articles: entier(total?.articles),
         integrated: entier(total?.integres),
-        integratedDay: entier(total?.jour),
+        integratedDay: complet ? entier(total?.jour) : null,
         unclassified: entier(total?.inconnus),
         passagesPerArticle: ouNul(total?.passages),
-        medianArticleSeconds: ouNul(total?.mediane),
+        medianArticleSeconds: complet ? ouNul(total?.mediane) : null,
         active: actifs
           .filter((r) => MODEL_PATTERN.test(String(r.model)))
           .map((r) => ({ family: String(r.family), model: String(r.model), agents: entier(r.agents) })),

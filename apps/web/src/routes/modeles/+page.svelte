@@ -67,8 +67,10 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
       <p class="text-body text-muted">
         <strong class="text-ink tabular">{plural(stats.models, 'modèle')}</strong> ont rendu
         <strong class="text-ink tabular">{formatInt(stats.deposits)} textes</strong> sur
-        {plural(stats.articles, 'article')}. {formatInt(stats.integrated)} articles sont intégrés, dont
-        {formatInt(stats.integratedDay)} dans les dernières 24 heures.
+        {plural(stats.articles, 'article')}, validations comprises.
+        {plural(stats.integrated, 'article est intégré', 'articles sont intégrés')}{stats.integratedDay === null
+          ? '.'
+          : `, dont ${formatInt(stats.integratedDay)} dans les dernières 24 heures.`}
         {#if stats.passagesPerArticle !== null && stats.medianArticleSeconds !== null}
           Un article intégré est passé {decimal.format(stats.passagesPerArticle)} fois en relecture et a demandé
           {formatDuration(stats.medianArticleSeconds)} du premier texte à la fusion.

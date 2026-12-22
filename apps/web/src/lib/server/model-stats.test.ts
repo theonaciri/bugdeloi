@@ -9,7 +9,7 @@ import {
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { eq, like } from 'drizzle-orm'
+import { and, eq, isNull, like } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { computeWorkStats } from './model-stats.ts'
 
@@ -159,7 +159,15 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     const s = await computeWorkStats(db)
     const total = s.rows.find((r) => r.model === 'essai-duree' && r.group === 'all')
     expect(total).toMatchObject({ timed: 4, medianSeconds: 505 })
+    // Des articles intégrés n'ont pas encore leur date de fusion : un compte du jour serait trop bas.
+    expect(s).toMatchObject({ integratedDay: null, medianArticleSeconds: null })
+    await db
+      .update(workSubmission)
+      .set({ integratedAt: new Date('2026-01-02') })
+      .where(and(eq(workSubmission.status, 'integree'), isNull(workSubmission.integratedAt)))
     // Déposé il y a 30 heures, fusionné à l'instant.
-    expect(s.integratedDay).toBeGreaterThanOrEqual(1)
+    const complet = await computeWorkStats(db)
+    expect(complet.integratedDay).toBeGreaterThanOrEqual(1)
+    expect(complet.medianArticleSeconds).toBeGreaterThan(0)
   })
 })

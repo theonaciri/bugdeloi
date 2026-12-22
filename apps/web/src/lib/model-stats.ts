@@ -72,13 +72,13 @@ export interface WorkStats {
   models: number
   articles: number
   integrated: number
-  /** Articles dont la fusion a été constatée dans les dernières 24 heures. */
-  integratedDay: number
+  /** Articles fusionnés dans les dernières 24 heures. `null` tant que des dates de fusion manquent. */
+  integratedDay: number | null
   /** Dépôts sans étape connue, absents des lignes par modèle. */
   unclassified: number
   /** Passages en relecture par article intégré, en moyenne. */
   passagesPerArticle: number | null
-  /** Du premier dépôt à la fusion constatée, médiane en secondes. */
+  /** Du premier dépôt à la fusion, médiane en secondes. `null` tant que des dates de fusion manquent. */
   medianArticleSeconds: number | null
   active: ActiveRow[]
   rows: ModelRow[]

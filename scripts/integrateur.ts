@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { and, asc, eq, inArray, sql } from '../packages/db/node_modules/drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
@@ -633,6 +633,53 @@ export function controlerDepot(paths: string[]): Map<string, string> {
   return enErreur
 }
 
+/** Requête GraphQL qui lit la date de fusion de plusieurs PR d'un coup. Les numéros viennent de la base : des entiers. */
+export const requeteFusions = (numeros: number[]) =>
+  `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${numeros
+    .map((n) => `p${Math.trunc(n)}:pullRequest(number:${Math.trunc(n)}){mergedAt}`)
+    .join(' ')}}}`
+
+/** Date de fusion des textes intégrés avant qu'elle soit relevée, lue sur GitHub. Sans effet une fois tout rempli. */
+async function daterFusions() {
+  const lignes = await db
+    .selectDistinct({ numero: workSubmission.prNumber })
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.status, 'integree'),
+        isNull(workSubmission.integratedAt),
+        isNotNull(workSubmission.prNumber),
+      ),
+    )
+    .limit(50)
+  const numeros = lignes.flatMap((l) => l.numero ?? [])
+  if (!numeros.length) return
+  const [owner, name] = REPO.split('/') as [string, string]
+  const { repository } = graphql<{ repository: Record<string, { mergedAt: string | null } | null> }>(
+    requeteFusions(numeros),
+    { owner, name },
+  )
+  for (const numero of numeros) {
+    const date = repository[`p${numero}`]?.mergedAt
+    if (!date) {
+      log(`PR #${numero} : textes intégrés sans date de fusion sur GitHub`)
+      continue
+    }
+    if (dryRun) continue
+    await db
+      .update(workSubmission)
+      .set({ integratedAt: new Date(date) })
+      .where(
+        and(
+          eq(workSubmission.prNumber, numero),
+          eq(workSubmission.status, 'integree'),
+          isNull(workSubmission.integratedAt),
+        ),
+      )
+  }
+  log(`${numeros.length} date(s) de fusion relues sur GitHub`)
+}
+
 /** Remet la base d'accord avec GitHub après une fusion, une fermeture ou un passage interrompu. */
 async function reconcilier(branche: string, pr: NoeudPr | undefined) {
   if (pr?.state === 'OPEN') return
@@ -868,6 +915,13 @@ async function passage() {
       console.error(`[intégrateur] ${branche} :`, error instanceof Error ? error.message : error)
       process.exitCode = 1
     }
+  }
+  try {
+    await daterFusions()
+  } catch (error) {
+    // Une date manquante n'arrête pas les départs. Le passage suivant la redemande.
+    console.error('[intégrateur] dates de fusion :', error instanceof Error ? error.message : error)
+    process.exitCode = 1
   }
   git('fetch', '--quiet', 'origin')
   for (const role of ['analyst', 'translate', 'analyst', 'translate'] as const) {

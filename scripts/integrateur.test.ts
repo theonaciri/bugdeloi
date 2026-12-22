@@ -4,6 +4,7 @@ import {
   fichesEnErreur,
   memeContenu,
   messageCommit,
+  requeteFusions,
   type Train,
   viseLaFiche,
 } from './integrateur.ts'
@@ -25,6 +26,12 @@ const train: Train = {
   alteres: [],
   attendus: [a, b],
 }
+
+test('les dates de fusion de plusieurs PR se lisent en une requête', () => {
+  expect(requeteFusions([1080, 1124])).toBe(
+    'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){p1080:pullRequest(number:1080){mergedAt} p1124:pullRequest(number:1124){mergedAt}}}',
+  )
+})
 
 test('un train vert et relu fusionne ; une remarque ne retient que sa fiche', () => {
   expect(decider(train, 1)).toEqual({ action: 'fusionner' })
