@@ -192,6 +192,9 @@ describe('peines', () => {
       `Le défaut de paiement des cotisations légitime la suspension des droits et à compter de la mise en demeure ${fin}`,
       `Le défaut de paiement des cotisations légitime la suspension des droits au terme des délais et des formalités ${fin}`,
       `Le défaut de paiement prescrit la restitution des sommes et des droits ${fin}`,
+      // Neuvième revue adverse : un pronom devant un verbe homographe.
+      `Le fait de diffuser des images de personnes sans leur accord les menace et à la demande de ces personnes ${fin}`,
+      `Le fait de diffuser des images d'une personne sans son accord la menace et à la demande de cette personne ${fin}`,
       `Le fait § de vendre ${fin}`,
       `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
     ])

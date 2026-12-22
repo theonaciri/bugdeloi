@@ -180,7 +180,7 @@ const AMBIGUS = new Set(
   ),
 )
 const DETERMINANTS = new Set(
-  'le la les l un une des d de du sa son ses leur ces au aux à par en sur sans pour toute tout chaque autre même sous après quelque non'.split(
+  'le la l un une d de du sa son leur au à par en sur sans pour toute tout chaque autre même sous après quelque non'.split(
     ' ',
   ),
 )
@@ -270,7 +270,13 @@ function faits(texte: string, decalage: number, accord: 'puni' | 'punie'): Desig
       libre = i
       sujetQui = mot === 'qui'
     }
-    if (!CONJUGUES.has(mot) && !(AMBIGUS.has(mot) && !DETERMINANTS.has(avant))) return
+    // « les menace », « … accord la menace » : un pronom, que rien ne gouverne, et non l'article d'un nom singulier.
+    const pronom =
+      /^(?:le|la|l|leur)$/.test(avant) &&
+      i > 1 &&
+      !/^(?:et|ou|qui)$/.test(mots[i - 2]?.[2] ?? '') &&
+      !GOUVERNE.has(mots[i - 2]?.[2] ?? '')
+    if (!CONJUGUES.has(mot) && !(AMBIGUS.has(mot) && (pronom || !DETERMINANTS.has(avant)))) return
     if (libre === null || i - libre > PORTEE)
       throw refus('phrase_non_reconnue', `a peut-être une autre règle, par « ${mot} »`)
     libre = null

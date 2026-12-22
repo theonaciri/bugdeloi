@@ -1,0 +1,238 @@
+import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { sha256Hex } from '../packages/core/src/legi.ts'
+import type { Certificat } from '../packages/noyau/src/certificat.ts'
+import type { Unite } from '../packages/noyau/src/ir.ts'
+import {
+  comparer,
+  comparerConstantes,
+  constantes,
+  type Fiche,
+  produire,
+  sansTests,
+  section,
+} from './noyau-comparer.ts'
+
+// Textes fictifs : aucun n'est du droit.
+const ID = 'LEGIARTI000000000001'
+const TEXTE = 'Le montant fictif est fixé à 120 euros.'
+const certificat = (valeur: number, unite: Unite) =>
+  ({
+    article: {
+      legiarti: ID,
+      num: 'D0',
+      date_debut: '2016-07-01',
+      date_fin: null,
+      code: 'LEGITEXT000006069565',
+      text_sha256: sha256Hex(TEXTE),
+    },
+    representation: { primitives: [{ genre: 'valeur_fixée', mesure: { valeur, unite } }] },
+  }) as unknown as Certificat
+const traduction = (corps: string, texte = TEXTE) => [
+  {
+    chemin: 'corpus/x.catala_fr',
+    contenu: `#### Article D0|${ID}
+
+${texte}
+
+Interface \`X@v1\`.
+
+\`\`\`catala
+# 999 € en commentaire
+champ d'application X:
+  assertion date_d_application >= |2016-07-01|
+  ${corps}
+
+#[test]
+déclaration champ d'application TestX:
+  cas champ d'application X
+
+champ d'application TestX:
+  assertion cas.montant = 777 €
+\`\`\`
+
+#### Article D1|LEGIARTI000000000002
+
+\`\`\`catala
+champ d'application Y:
+  définition z égal à 555 €
+\`\`\`
+`,
+  },
+]
+const juger = (corps: string, valeur = 12_000, unite: Unite = 'centime') =>
+  comparer(certificat(valeur, unite), [], traduction(corps))
+
+describe('constantes', () => {
+  test('lit les unités de Catala, pas les dates ni les noms', () => {
+    expect(
+      constantes(
+        'assertion date_d_application >= |2016-07-01| et x_D213_1 et 3 000 € et 120,50 € et 5 % et 15 jour et 6 mois et 60',
+        ['2016-07-01'],
+      ),
+    ).toEqual([
+      { valeur: 300_000, unite: 'centime' },
+      { valeur: 12_050, unite: 'centime' },
+      { valeur: 50_000, unite: 'millionième' },
+      { valeur: 15, unite: 'jour' },
+      { valeur: 6, unite: 'mois' },
+      { valeur: 60, unite: 'entier' },
+    ])
+  })
+  test('ignore les essais, les commentaires et les autres articles', () => {
+    const s = section(traduction('définition montant égal à 120 €')[0]?.contenu ?? '', ID)
+    expect(constantes(sansTests(s?.code ?? ''), ['2016-07-01'])).toEqual([
+      { valeur: 12_000, unite: 'centime' },
+    ])
+  })
+  test('un nombre nu n’établit pas une durée', () => {
+    const r = comparerConstantes([{ valeur: 5, unite: 'an' }], [{ valeur: 60, unite: 'entier' }])
+    expect(r.unite_non_etablie).toEqual([{ valeur: 5, unite: 'an' }])
+    expect(r.en_plus).toEqual([{ valeur: 60, unite: 'entier' }])
+  })
+})
+
+describe('verdicts', () => {
+  test('valeurs identiques', () => {
+    expect(juger('définition montant égal à 120,00 €')?.verdict).toBe('valeurs_identiques')
+  })
+  test('valeur absente', () => {
+    const r = juger('définition montant égal à 130 €')
+    expect(r?.verdict).toBe('valeur_absente_de_l_ancienne')
+    expect(r?.en_plus_dans_l_ancienne).toEqual([{ valeur: 13_000, unite: 'centime' }])
+  })
+  test('constante en plus', () => {
+    expect(juger('définition montant égal à 120 € + 3 €')?.verdict).toBe('constante_en_plus_dans_l_ancienne')
+  })
+  test('tout littéral de plus compte, 0 et 1 compris', () => {
+    for (const ajout of ['0,01 €', '1 jour', '0 €', '0', '1'])
+      expect(juger(`définition montant égal à 120 € + ${ajout}`)?.verdict).toBe(
+        'constante_en_plus_dans_l_ancienne',
+      )
+  })
+  test('une branche à zéro n’est pas un accord', () => {
+    const r = juger('définition montant égal à si admissible alors 120 € sinon 0 €')
+    expect(r?.verdict).toBe('constante_en_plus_dans_l_ancienne')
+    expect(r?.en_plus_dans_l_ancienne).toEqual([{ valeur: 0, unite: 'centime' }])
+  })
+  test('un sous-titre ne termine pas la section, quel que soit son rang', () => {
+    for (const titre of ['## Exception', '### Exception', '##### Exception']) {
+      const t = traduction('définition montant égal à 120 €')
+      const contenu = (t[0]?.contenu ?? '').replace(
+        '#### Article D1|',
+        `${titre}\n\n\`\`\`catala\nchamp d'application X:\n  définition plafond égal à 35 €\n\`\`\`\n\n#### Article D1|`,
+      )
+      const r = comparer(certificat(12_000, 'centime'), [], [{ chemin: 'x', contenu }])
+      expect(r?.en_plus_dans_l_ancienne).toEqual([{ valeur: 3500, unite: 'centime' }])
+    }
+  })
+  test('seule la borne de version écarte une date ; un fichier inclus n’est pas un accord', () => {
+    const r = juger('définition montant égal à si d < |2020-01-01| alors 120 € sinon 120 €')
+    expect(r?.en_plus_dans_l_ancienne).toEqual([{ valeur: 20200101, unite: 'date' }])
+    const t = traduction('définition montant égal à 120 €')[0]?.contenu ?? ''
+    const inclus = [{ chemin: 'x', contenu: `> Inclusion: autre.catala_fr\n\n${t}` }]
+    expect(comparer(certificat(12_000, 'centime'), [], inclus)?.verdict).toBe('non_comparable')
+  })
+  test('aucune conversion n’arrondit', () => {
+    for (const [code, valeur] of [
+      ['0,0500001', 50_000],
+      ['12,00001 %', 120_000],
+    ] as const) {
+      const r = juger(`définition taux égal à ${code}`, valeur, 'millionième')
+      expect(r?.verdict).toBe('non_comparable')
+      expect(r?.raison).toContain(code)
+    }
+    expect(juger('définition taux égal à 5,00000000 %', 50_000, 'millionième')?.verdict).toBe(
+      'valeurs_identiques',
+    )
+  })
+  test('un montant négatif n’est pas le montant, une soustraction reste lue', () => {
+    expect(juger('définition montant égal à -120 €')?.verdict).toBe('non_comparable')
+    expect(juger('définition montant égal à -(120 €)')?.verdict).toBe('non_comparable')
+    expect(juger('définition montant égal à x - 120 €')?.verdict).toBe('valeurs_identiques')
+  })
+  test('un nombre nu n’établit pas un décompte', () => {
+    expect(juger('définition nombre égal à 2', 2, 'unité')?.verdict).toBe('non_comparable')
+  })
+  test('unité non établie : non comparable', () => {
+    expect(juger('définition âge égal à 55', 55, 'an')?.verdict).toBe('non_comparable')
+  })
+  test('autre texte : non comparable', () => {
+    const r = comparer(certificat(12_000, 'centime'), [], traduction('x', 'Un autre texte.'))
+    expect(r?.verdict).toBe('non_comparable')
+  })
+  test('fiche seule, dans sa dernière version', () => {
+    const fiche = (version: number, empreinte: string): Fiche => ({
+      chemin: `v${version}`,
+      legiarti: ID,
+      version,
+      contenu: `Empreinte normalisée SHA-256 \`${empreinte}\``,
+    })
+    const r = comparer(
+      certificat(1, 'an'),
+      [fiche(1, '0'.repeat(64)), fiche(2, sha256Hex(TEXTE))],
+      traduction('x').slice(1),
+    )
+    expect(r?.verdict).toBe('fiche_seule')
+    expect(r?.fiche).toMatchObject({ chemin: 'v2', empreinte: 'identique' })
+  })
+  test('rien d’ancien : pas de ligne', () => {
+    expect(comparer(certificat(1, 'an'), [], [])).toBeNull()
+  })
+})
+
+// Le fichier publié n'est pas exigé à jour ici : le suivi automatique change les certificats sans le régénérer.
+test('sortie déterministe, sur un dépôt minimal', () => {
+  const racine = mkdtempSync(join(tmpdir(), 'comparer-'))
+  try {
+    const ecrire = (chemin: string, contenu: string) => {
+      mkdirSync(dirname(join(racine, chemin)), { recursive: true })
+      writeFileSync(join(racine, chemin), contenu)
+    }
+    ecrire(`certificats/${ID}/certificat.json`, JSON.stringify(certificat(12_000, 'centime')))
+    ecrire('corpus/code/x.catala_fr', traduction('définition montant égal à 120 €')[0]?.contenu ?? '')
+    const sortie = produire(racine)
+    expect(produire(racine)).toBe(sortie)
+    const lu = JSON.parse(sortie)
+    expect(lu.verdicts).toEqual({ valeurs_identiques: 1 })
+    expect(lu.articles[0].certificat_sha256).toBe(sha256Hex(JSON.stringify(certificat(12_000, 'centime'))))
+  } finally {
+    rmSync(racine, { recursive: true, force: true })
+  }
+})
+
+test('aucun chiffre n’échappe à la lecture', () => {
+  const lire = (code: string) => constantes(code, ['2016-07-01']).map((c) => c.valeur)
+  // La borne de version est une assertion sur `date_d_application`, pas un nom qui lui ressemble.
+  expect(lire('assertion date_d_application >= |2016-07-01|')).toEqual([])
+  expect(lire('si première_date_d_application >= |2016-07-01| alors 120 €')).toEqual([20160701, 12000])
+  expect(lire('si date_d_application >= |2016-07-01| alors 120 €')).toEqual([20160701, 12000])
+  expect(lire('(120 €,35 €)')).toEqual([12000, 3500])
+  expect(lire('[120 €;35 €]')).toEqual([12000, 3500])
+  // Un nombre collé à des lettres n'est ni un nom ni un littéral connu : on ne conclut pas.
+  expect(lire('montant égal à 120 € + 35k')).toContain(null)
+  expect(lire('article_12 égal à 120 €')).toEqual([12000])
+})
+
+test('un bloc en retrait après un essai garde ses constantes', () => {
+  const code = [
+    '  montant perdu 7 €',
+    '#[test]',
+    "déclaration champ d'application TestX:",
+    "  cas champ d'application X",
+    '',
+    "champ d'application TestX:",
+    '  assertion cas.montant = 120 €',
+    '',
+    "  champ d'application X:",
+    '    définition plafond égal à 35 €',
+    '  #[test]',
+    "  déclaration champ d'application TestY:",
+    "    cas champ d'application X",
+    "  champ d'application TestY:",
+    '    assertion cas.montant = 99 €',
+  ].join('\n')
+  expect(constantes(sansTests(code)).map((c) => c.valeur)).toEqual([700, 3500])
+})

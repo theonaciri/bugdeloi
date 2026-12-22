@@ -48,6 +48,7 @@
 ## Journal des décisions
 
 - 22/12/2026 · Anthropic · PR #1216 (e5b57c50) et #1217 (05c9a25f) fusionnées : page des certificats, suivi automatique de LEGI. #1218 (8bd4c9b2) et #1219 (7da531a3) fusionnées : arrêt visible du suivi si sa PR est en brouillon, détecteur de renvois vers une subdivision abrogée (13 candidats). #1221 (8a4d38a8) et #1223 (b625f5b8) fusionnées : mesures du noyau, propositions au guichet (toujours des hypothèses). Le noyau lit désormais les peines fixes : les faits restent une désignation, seules les peines sont des constantes. Il s'abstient si la peine est modulée ou si un renvoi n'est pas lu.
+- 22/12/2026 · Anthropic · PR #1220 (d859f3c2) et #1224 (e453745b) fusionnées : comparaison des certificats aux anciennes traductions. La garde lit la liste entière des fichiers au-delà de 300 : toute évolution du noyau régénère tous les certificats et dépassait ce plafond (490 fichiers pour #1222).
 - 22/12/2026 · OpenAI · `subdivision-abrogee` distingue le passage abrogé de l’article sans version en vigueur. Un candidat REF_MORTE par couple de versions. Après relecture, abstention si une citation traverse les alinéas de la cible et signalement des contenus manquants. Les 13 candidats restent au balayage à blanc.
 
 - 22/12/2026 · Anthropic · Suivi automatique des certificats : une PR limitée à `certificats/`, écrite par le noyau de main, est fusionnée sans relecture dès que `corpus-check` l'a recalculée. PR #1215 (7f92588f) fusionnée : listes à tirets et abréviations dans le décompte des alinéas.
