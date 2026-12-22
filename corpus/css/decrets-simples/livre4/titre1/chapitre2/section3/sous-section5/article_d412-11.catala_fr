@@ -1,0 +1,161 @@
+#### Article D412-11|LEGIARTI000006736883
+
+La charge des prestations et indemnités afférentes à la période d'incapacité temporaire postérieure à la date à partir de laquelle la victime perd la qualité de pupille de la protection judiciaire de la jeunesse incombe à la caisse primaire d'assurance maladie dans la circonscription de laquelle est situé l'établissement auquel la victime est ou était en dernier lieu confiée. Il en est de même des prestations et indemnités prévues respectivement aux articles L. 432-5 à L. 432-10, lorsqu'elles sont attribuées postérieurement au départ du pupille. Les prestations et indemnités mentionnées aux alinéas précédents sont servies à la victime, pour le compte de la caisse primaire d'assurance maladie qui en a la charge, par la caisse primaire dont relève la victime ou par la caisse primaire dans la circonscription de laquelle sont donnés les soins. La charge des prestations et indemnités dues en cas d'incapacité permanente ou de décès incombe à la caisse primaire mentionnée au premier alinéa du présent article.
+
+Interface `ChargeEtServicePrestationsPupille@v1`. Version applicable à compter du 1990-02-22, sans date de fin connue.
+
+L’appelant fournit les dates de perte de la qualité de pupille et de la prestation, la nature de celle-ci et, lorsque le choix est établi, la caisse qui la sert. Les sorties indiquent si la charge incombe à la caisse de l’établissement de dernier lieu, si un service par une caisse distincte est prévu, et, le cas échéant, cette caisse.
+
+```catala
+déclaration énumération NaturePrestationPupille:
+  -- IncapacitéTemporaire
+  -- PrestationsDesArticlesL432_5AL432_10
+  -- IncapacitéPermanenteOuDécès
+  -- AutrePrestation
+
+déclaration énumération CaisseServicePupille:
+  -- CaisseDontReleveLaVictime
+  -- CaisseDesSoins
+
+déclaration champ d'application ChargeEtServicePrestationsPupille:
+  entrée date_d_application contenu date
+  entrée date_perte_de_la_qualité_de_pupille contenu date
+  entrée date_de_la_prestation contenu date
+  entrée nature_de_la_prestation contenu NaturePrestationPupille
+  entrée appréciation_caisse_qui_sert_les_prestations contenu optionnel de CaisseServicePupille
+  résultat charge_par_la_caisse_de_l_établissement_de_dernier_lieu contenu booléen
+  résultat service_par_une_caisse_distincte_prévu contenu booléen
+  résultat caisse_servant_les_prestations contenu optionnel de CaisseServicePupille
+  interne prestation_postérieure_à_la_perte contenu booléen
+
+champ d'application ChargeEtServicePrestationsPupille:
+  # LEGIARTI000006736883, version applicable du 1990-02-22 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1990-02-22|
+
+  # CSS, article D412-11, alinéa 1 : période d’incapacité temporaire postérieure à la date à partir de laquelle la victime perd la qualité de pupille ; comparaison stricte.
+  définition prestation_postérieure_à_la_perte égal à date_de_la_prestation > date_perte_de_la_qualité_de_pupille
+
+  définition charge_par_la_caisse_de_l_établissement_de_dernier_lieu égal à
+    selon nature_de_la_prestation sous forme
+    # CSS, article D412-11, alinéa 1 : incapacité temporaire postérieure à la perte de la qualité de pupille.
+    -- IncapacitéTemporaire : prestation_postérieure_à_la_perte
+    # CSS, article D412-11, alinéa 2 : prestations prévues aux articles L. 432-5 à L. 432-10 attribuées postérieurement au départ du pupille ; l’interface ne fournit pas de date de départ distincte de la date de perte de la qualité.
+    -- PrestationsDesArticlesL432_5AL432_10 : prestation_postérieure_à_la_perte
+    # CSS, article D412-11, alinéa 4 : charge des prestations dues en cas d’incapacité permanente ou de décès à la caisse mentionnée au premier alinéa, sans condition de date dans le texte.
+    -- IncapacitéPermanenteOuDécès : vrai
+    # CSS, article D412-11 : les autres prestations ne relèvent ni de l’alinéa 1, ni de l’alinéa 2, ni de l’alinéa 4.
+    -- AutrePrestation : faux
+
+  définition service_par_une_caisse_distincte_prévu égal à
+    selon nature_de_la_prestation sous forme
+    # CSS, article D412-11, alinéa 3 : prestations mentionnées à l’alinéa 1 servies pour le compte de la caisse qui en a la charge par une autre caisse.
+    -- IncapacitéTemporaire : prestation_postérieure_à_la_perte
+    # CSS, article D412-11, alinéa 3 : prestations mentionnées à l’alinéa 2 servies pour le compte de la caisse qui en a la charge par une autre caisse.
+    -- PrestationsDesArticlesL432_5AL432_10 : prestation_postérieure_à_la_perte
+    # CSS, article D412-11, alinéa 3 : l’alinéa 4, postérieur à l’alinéa 3, n’est pas visé par le service pour le compte de la caisse qui en a la charge.
+    -- IncapacitéPermanenteOuDécès : faux
+    # CSS, article D412-11, alinéa 3 : les autres prestations ne sont pas mentionnées aux alinéas précédents.
+    -- AutrePrestation : faux
+
+  # CSS, article D412-11, alinéa 3 : service par la caisse dont relève la victime ou par la caisse dans la circonscription de laquelle sont donnés les soins, selon l’appréciation reçue.
+  définition caisse_servant_les_prestations sous condition service_par_une_caisse_distincte_prévu conséquence égal à appréciation_caisse_qui_sert_les_prestations
+
+  # CSS, article D412-11, alinéa 3 : hors du champ du service prévu par cet alinéa, aucune caisse distincte ne sert la prestation.
+  définition caisse_servant_les_prestations sous condition non service_par_une_caisse_distincte_prévu conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestIncapaciteTemporaireApresPerte:
+  cas champ d'application ChargeEtServicePrestationsPupille
+
+champ d'application TestIncapaciteTemporaireApresPerte:
+  # LEGIARTI000006736883, version applicable du 1990-02-22 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1990-02-22|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation du lendemain de la perte, servie par la caisse dont relève la victime.
+  définition cas.date_perte_de_la_qualité_de_pupille égal à |2000-01-10|
+  définition cas.date_de_la_prestation égal à |2000-01-11|
+  définition cas.nature_de_la_prestation égal à IncapacitéTemporaire
+  définition cas.appréciation_caisse_qui_sert_les_prestations égal à Présent contenu CaisseDontReleveLaVictime
+  assertion cas.charge_par_la_caisse_de_l_établissement_de_dernier_lieu = vrai
+  assertion cas.service_par_une_caisse_distincte_prévu = vrai
+  assertion cas.caisse_servant_les_prestations = Présent contenu CaisseDontReleveLaVictime
+
+#[test]
+déclaration champ d'application TestIncapaciteTemporaireDateDePerte:
+  cas champ d'application ChargeEtServicePrestationsPupille
+
+champ d'application TestIncapaciteTemporaireDateDePerte:
+  # LEGIARTI000006736883, version applicable du 1990-02-22 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1990-02-22|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation à la date de perte, donc non postérieure.
+  définition cas.date_perte_de_la_qualité_de_pupille égal à |2000-01-10|
+  définition cas.date_de_la_prestation égal à |2000-01-10|
+  définition cas.nature_de_la_prestation égal à IncapacitéTemporaire
+  définition cas.appréciation_caisse_qui_sert_les_prestations égal à Présent contenu CaisseDesSoins
+  assertion cas.charge_par_la_caisse_de_l_établissement_de_dernier_lieu = faux
+  assertion cas.service_par_une_caisse_distincte_prévu = faux
+  assertion cas.caisse_servant_les_prestations = Absent
+
+#[test]
+déclaration champ d'application TestPrestationsL432ApresPerte:
+  cas champ d'application ChargeEtServicePrestationsPupille
+
+champ d'application TestPrestationsL432ApresPerte:
+  # LEGIARTI000006736883, version applicable du 1990-02-22 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1990-02-22|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation du lendemain de la perte, servie par la caisse des soins.
+  définition cas.date_perte_de_la_qualité_de_pupille égal à |2001-05-02|
+  définition cas.date_de_la_prestation égal à |2001-05-03|
+  définition cas.nature_de_la_prestation égal à PrestationsDesArticlesL432_5AL432_10
+  définition cas.appréciation_caisse_qui_sert_les_prestations égal à Présent contenu CaisseDesSoins
+  assertion cas.charge_par_la_caisse_de_l_établissement_de_dernier_lieu = vrai
+  assertion cas.service_par_une_caisse_distincte_prévu = vrai
+  assertion cas.caisse_servant_les_prestations = Présent contenu CaisseDesSoins
+
+#[test]
+déclaration champ d'application TestIncapacitePermanenteOuDeces:
+  cas champ d'application ChargeEtServicePrestationsPupille
+
+champ d'application TestIncapacitePermanenteOuDeces:
+  # LEGIARTI000006736883, version applicable du 1990-02-22 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1990-02-22|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation avant la perte, sans condition de date à l’alinéa 4, et hors champ du service de l’alinéa 3.
+  définition cas.date_perte_de_la_qualité_de_pupille égal à |2002-06-15|
+  définition cas.date_de_la_prestation égal à |2002-06-14|
+  définition cas.nature_de_la_prestation égal à IncapacitéPermanenteOuDécès
+  définition cas.appréciation_caisse_qui_sert_les_prestations égal à Présent contenu CaisseDontReleveLaVictime
+  assertion cas.charge_par_la_caisse_de_l_établissement_de_dernier_lieu = vrai
+  assertion cas.service_par_une_caisse_distincte_prévu = faux
+  assertion cas.caisse_servant_les_prestations = Absent
+
+#[test]
+déclaration champ d'application TestAutrePrestation:
+  cas champ d'application ChargeEtServicePrestationsPupille
+
+champ d'application TestAutrePrestation:
+  # LEGIARTI000006736883, version applicable du 1990-02-22 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1990-02-22|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation après la perte mais hors des natures des alinéas 1, 2 et 4.
+  définition cas.date_perte_de_la_qualité_de_pupille égal à |2003-01-01|
+  définition cas.date_de_la_prestation égal à |2003-01-02|
+  définition cas.nature_de_la_prestation égal à AutrePrestation
+  définition cas.appréciation_caisse_qui_sert_les_prestations égal à Présent contenu CaisseDesSoins
+  assertion cas.charge_par_la_caisse_de_l_établissement_de_dernier_lieu = faux
+  assertion cas.service_par_une_caisse_distincte_prévu = faux
+  assertion cas.caisse_servant_les_prestations = Absent
+
+#[test]
+déclaration champ d'application TestServiceSansAppreciation:
+  cas champ d'application ChargeEtServicePrestationsPupille
+
+champ d'application TestServiceSansAppreciation:
+  # LEGIARTI000006736883, version applicable du 1990-02-22 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1990-02-22|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation du lendemain de la perte, sans appréciation de la caisse qui sert.
+  définition cas.date_perte_de_la_qualité_de_pupille égal à |2004-03-10|
+  définition cas.date_de_la_prestation égal à |2004-03-11|
+  définition cas.nature_de_la_prestation égal à IncapacitéTemporaire
+  définition cas.appréciation_caisse_qui_sert_les_prestations égal à Absent
+  assertion cas.charge_par_la_caisse_de_l_établissement_de_dernier_lieu = vrai
+  assertion cas.service_par_une_caisse_distincte_prévu = vrai
+  assertion cas.caisse_servant_les_prestations = Absent
+```

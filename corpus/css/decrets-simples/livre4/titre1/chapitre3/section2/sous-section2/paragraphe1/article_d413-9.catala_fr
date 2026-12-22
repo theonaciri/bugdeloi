@@ -1,0 +1,346 @@
+#### Article D413-9|LEGIARTI000006736868
+
+L'autorisation d'assumer directement le service des prestations qui avait été donnée sur le fondement de la réglementation applicable avant le 13 mai 1960 peut être retirée par le ministre chargé de la sécurité sociale sur avis motivé de la caisse primaire intéressée, notamment si les rapports de contrôle font apparaître que le risque n'est pas géré de façon satisfaisante ou que l'effort de prévention est insuffisant ou que les renseignements statistiques et comptables ne sont pas fournis de façon régulière aux caisses de sécurité sociale. L'autorisation peut être également retirée si l'employeur cesse de justifier de la caution solidaire prévue à l'article D. 413-2. L'employeur ou le comité d'entreprise peut à tout moment, par une déclaration adressée à la caisse primaire, qui la transmet au ministre chargé de la sécurité sociale, renoncer à l'application des modalités particulières prévues au présent paragraphe pour être soumis au régime général de sécurité sociale. Le retrait de l'autorisation ou la renonciation prend effet à compter du premier jour du mois suivant la notification ministérielle faite à l'entreprise du retrait d'autorisation, ou la notification de la renonciation faite par l'employeur à la caisse intéressée. Le comité d'entreprise continue à assurer le service des prestations pour les accidents survenus antérieurement à la date d'effet du retrait d'autorisation ou de la renonciation. Le ministre chargé de la sécurité sociale, en prononçant le retrait, peut décider la substitution de la caisse primaire d'assurance maladie intéressée au comité d'entreprise, sans préjudice du recours de ladite caisse contre l'employeur et contre la caution pour obtenir le remboursement des sommes payées. Le ministre chargé de la sécurité sociale détermine, le cas échéant, la caisse primaire à laquelle est dévolu le fonds de réserve mentionné à l'article D. 413-4.
+
+Interface `RetraitAutorisationServiceDirect@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit l'avis motivé, les appréciations de contrôle, la justification de la caution, l'auteur de la renonciation et les dates de notification connues, ou `Absent`. `motif_de_retrait_retenu` ne porte que sur les motifs énumérés fournis par l'interface, l'énumération légale étant introduite par « notamment » ; pour le seul motif de défaut de caution, `avis_motivé_exigé_pour_le_motif_de_caution` tranche la lecture de l'avis requis. Le recours contre l'employeur et la caution ainsi que la dévolution du fonds de réserve n'ont pas de sortie dans l'interface figée.
+
+```catala
+déclaration énumération RetraitAutorisationServiceDirectRenonciation:
+  -- Aucune
+  -- Employeur
+  -- ComitéDEntreprise
+
+déclaration champ d'application RetraitAutorisationServiceDirect:
+  entrée date_d_application contenu date
+  entrée avis_motivé_de_la_caisse_primaire contenu booléen
+  entrée appréciation_gestion_du_risque_satisfaisante contenu booléen
+  entrée appréciation_effort_de_prévention_suffisant contenu booléen
+  entrée renseignements_statistiques_et_comptables_fournis_régulièrement contenu booléen
+  entrée caution_justifiée_selon_d413_2 contenu booléen
+  entrée avis_motivé_exigé_pour_le_motif_de_caution contenu booléen
+  entrée auteur_de_la_renonciation contenu RetraitAutorisationServiceDirectRenonciation
+  entrée date_notification_du_retrait contenu optionnel de date
+  entrée date_notification_de_la_renonciation contenu optionnel de date
+  entrée substitution_de_la_caisse_décidée_par_le_ministre contenu booléen
+  résultat motif_de_retrait_retenu contenu booléen
+  résultat date_d_effet_du_retrait contenu optionnel de date
+  résultat date_d_effet_de_la_renonciation contenu optionnel de date
+  résultat comité_assure_les_accidents_antérieurs contenu booléen
+  résultat caisse_substituée_au_comité contenu booléen
+  interne notification_du_retrait_connue contenu booléen
+  interne renonciation_avec_date_d_effet contenu booléen
+
+champ d'application RetraitAutorisationServiceDirect:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D413-9, alinéa 4 : la date d’effet du retrait suppose une notification ministérielle connue.
+  définition notification_du_retrait_connue égal à
+    selon date_notification_du_retrait sous forme
+    -- Présent contenu n_retrait : vrai
+    -- Absent : faux
+
+  # CSS, article D413-9, alinéas 3 et 4 : la date d’effet de la renonciation suppose une renonciation et sa notification connue.
+  définition renonciation_avec_date_d_effet égal à
+    selon date_notification_de_la_renonciation sous forme
+    -- Présent contenu n_renonciation : auteur_de_la_renonciation != Aucune
+    -- Absent : faux
+
+  # CSS, article D413-9, alinéa 1 : retrait sur avis motivé, notamment si le risque n’est pas géré de façon satisfaisante, si l’effort de prévention est insuffisant ou si les renseignements statistiques et comptables ne sont pas fournis de façon régulière.
+  # CSS, article D413-9, alinéa 2 : retrait également si l’employeur cesse de justifier de la caution solidaire prévue à l’article D. 413-2 ; lorsque l’avis n’est pas exigé pour ce motif, le défaut de caution seul suffit.
+  définition motif_de_retrait_retenu égal à
+    (avis_motivé_de_la_caisse_primaire et
+      (non appréciation_gestion_du_risque_satisfaisante ou
+        non appréciation_effort_de_prévention_suffisant ou
+        non renseignements_statistiques_et_comptables_fournis_régulièrement))
+    ou (non caution_justifiée_selon_d413_2 et
+      (non avis_motivé_exigé_pour_le_motif_de_caution ou avis_motivé_de_la_caisse_primaire))
+
+  # CSS, article D413-9, alinéa 4 : le retrait prend effet au premier jour du mois suivant la notification ministérielle faite à l’entreprise.
+  définition date_d_effet_du_retrait égal à
+    selon date_notification_du_retrait sous forme
+    # CSS, article D413-9, alinéa 4 : premier jour du mois suivant la notification du retrait, janvier de l’année suivante en décembre.
+    -- Présent contenu n_retrait : Présent contenu (si (Date.accès_mois de n_retrait) = 12 alors Date.depuis_année_mois_jour de ((Date.accès_année de n_retrait) + 1), 1, 1 sinon Date.depuis_année_mois_jour de (Date.accès_année de n_retrait), ((Date.accès_mois de n_retrait) + 1), 1)
+    -- Absent : Absent
+
+  # CSS, article D413-9, alinéa 4 : la renonciation prend effet au premier jour du mois suivant la notification de la renonciation à la caisse.
+  définition date_d_effet_de_la_renonciation égal à
+    selon date_notification_de_la_renonciation sous forme
+    # CSS, article D413-9, alinéa 4 : sans renonciation, aucune date d’effet de renonciation ; sinon premier jour du mois suivant, janvier de l’année suivante en décembre.
+    -- Présent contenu n_renonciation : (si auteur_de_la_renonciation = Aucune alors Absent sinon Présent contenu (si (Date.accès_mois de n_renonciation) = 12 alors Date.depuis_année_mois_jour de ((Date.accès_année de n_renonciation) + 1), 1, 1 sinon Date.depuis_année_mois_jour de (Date.accès_année de n_renonciation), ((Date.accès_mois de n_renonciation) + 1), 1))
+    -- Absent : Absent
+
+  # CSS, article D413-9, alinéa 5 : le comité d’entreprise continue d’assurer les prestations pour les accidents survenus antérieurement à la date d’effet du retrait ou de la renonciation.
+  définition comité_assure_les_accidents_antérieurs égal à
+    notification_du_retrait_connue ou renonciation_avec_date_d_effet
+
+  # CSS, article D413-9, alinéa 6 : en prononçant le retrait, le ministre peut décider la substitution de la caisse primaire au comité d’entreprise.
+  définition caisse_substituée_au_comité égal à
+    substitution_de_la_caisse_décidée_par_le_ministre et motif_de_retrait_retenu et notification_du_retrait_connue
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectRisqueNonSatisfaisant:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectRisqueNonSatisfaisant:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; risque non satisfaisant seul avec avis motivé, notification le 15/03/1986, effet le 01/04/1986, substitution non décidée.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à vrai
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à faux
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à vrai
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Présent contenu |1986-03-15|
+  définition cas.date_notification_de_la_renonciation égal à Absent
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à faux
+  assertion cas.motif_de_retrait_retenu = vrai
+  assertion cas.date_d_effet_du_retrait = Présent contenu |1986-04-01|
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = vrai
+  assertion cas.caisse_substituée_au_comité = faux
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectEffortDePreventionInsuffisant:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectEffortDePreventionInsuffisant:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; effort insuffisant seul avec avis motivé, motif vrai mais aucune notification connue, donc aucune date d’effet ni substitution.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à vrai
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à faux
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à vrai
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Absent
+  définition cas.date_notification_de_la_renonciation égal à Absent
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à vrai
+  assertion cas.motif_de_retrait_retenu = vrai
+  assertion cas.date_d_effet_du_retrait = Absent
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = faux
+  assertion cas.caisse_substituée_au_comité = faux
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectRenseignementsNonReguliers:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectRenseignementsNonReguliers:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; renseignements non réguliers seuls avec avis motivé, notification le 15/03/1986, effet le 01/04/1986.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à vrai
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à faux
+  définition cas.caution_justifiée_selon_d413_2 égal à vrai
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Présent contenu |1986-03-15|
+  définition cas.date_notification_de_la_renonciation égal à Absent
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à faux
+  assertion cas.motif_de_retrait_retenu = vrai
+  assertion cas.date_d_effet_du_retrait = Présent contenu |1986-04-01|
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = vrai
+  assertion cas.caisse_substituée_au_comité = faux
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectAucunMotif:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectAucunMotif:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; risque satisfaisant, effort suffisant, renseignements réguliers et caution justifiée, donc aucun motif retenu malgré une substitution décidée.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à vrai
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à vrai
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Absent
+  définition cas.date_notification_de_la_renonciation égal à Absent
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à vrai
+  assertion cas.motif_de_retrait_retenu = faux
+  assertion cas.date_d_effet_du_retrait = Absent
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = faux
+  assertion cas.caisse_substituée_au_comité = faux
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectPrincipalSansAvis:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectPrincipalSansAvis:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; risque non satisfaisant et caution justifiée, mais avis motivé absent, donc motif principal non retenu.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à faux
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à faux
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à vrai
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Absent
+  définition cas.date_notification_de_la_renonciation égal à Absent
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à faux
+  assertion cas.motif_de_retrait_retenu = faux
+  assertion cas.date_d_effet_du_retrait = Absent
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = faux
+  assertion cas.caisse_substituée_au_comité = faux
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectCautionSeuleSansAvisNonExige:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectCautionSeuleSansAvisNonExige:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; défaut de caution seul, avis absent mais non exigé pour ce motif, notification le 15/03/1986, effet le 01/04/1986, substitution décidée.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à faux
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à faux
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à faux
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Présent contenu |1986-03-15|
+  définition cas.date_notification_de_la_renonciation égal à Absent
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à vrai
+  assertion cas.motif_de_retrait_retenu = vrai
+  assertion cas.date_d_effet_du_retrait = Présent contenu |1986-04-01|
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = vrai
+  assertion cas.caisse_substituée_au_comité = vrai
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectCautionSeuleSansAvisExige:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectCautionSeuleSansAvisExige:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; défaut de caution seul, avis absent et exigé pour ce motif, donc motif non retenu.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à faux
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à faux
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Absent
+  définition cas.date_notification_de_la_renonciation égal à Absent
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à faux
+  assertion cas.motif_de_retrait_retenu = faux
+  assertion cas.date_d_effet_du_retrait = Absent
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = faux
+  assertion cas.caisse_substituée_au_comité = faux
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectCautionSeuleAvecAvisExige:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectCautionSeuleAvecAvisExige:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; défaut de caution seul avec avis présent et exigé, notification le 20/12/1986, effet le 01/01/1987, substitution décidée.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à vrai
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à faux
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Présent contenu |1986-12-20|
+  définition cas.date_notification_de_la_renonciation égal à Absent
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à vrai
+  assertion cas.motif_de_retrait_retenu = vrai
+  assertion cas.date_d_effet_du_retrait = Présent contenu |1987-01-01|
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = vrai
+  assertion cas.caisse_substituée_au_comité = vrai
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectRenonciationEmployeur:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectRenonciationEmployeur:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun motif de retrait, renonciation de l’employeur notifiée le 20/05/1986, effet le 01/06/1986.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à vrai
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à vrai
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Employeur
+  définition cas.date_notification_du_retrait égal à Absent
+  définition cas.date_notification_de_la_renonciation égal à Présent contenu |1986-05-20|
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à faux
+  assertion cas.motif_de_retrait_retenu = faux
+  assertion cas.date_d_effet_du_retrait = Absent
+  assertion cas.date_d_effet_de_la_renonciation = Présent contenu |1986-06-01|
+  assertion cas.comité_assure_les_accidents_antérieurs = vrai
+  assertion cas.caisse_substituée_au_comité = faux
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectRenonciationComiteEntreprise:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectRenonciationComiteEntreprise:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun motif de retrait, renonciation du comité d’entreprise notifiée le 31/12/1986, effet le 01/01/1987.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à vrai
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à vrai
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à ComitéDEntreprise
+  définition cas.date_notification_du_retrait égal à Absent
+  définition cas.date_notification_de_la_renonciation égal à Présent contenu |1986-12-31|
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à faux
+  assertion cas.motif_de_retrait_retenu = faux
+  assertion cas.date_d_effet_du_retrait = Absent
+  assertion cas.date_d_effet_de_la_renonciation = Présent contenu |1987-01-01|
+  assertion cas.comité_assure_les_accidents_antérieurs = vrai
+  assertion cas.caisse_substituée_au_comité = faux
+
+#[test]
+déclaration champ d'application TestRetraitAutorisationServiceDirectAucuneRenonciationAvecDate:
+  cas champ d'application RetraitAutorisationServiceDirect
+
+champ d'application TestRetraitAutorisationServiceDirectAucuneRenonciationAvecDate:
+  # LEGIARTI000006736868, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune renonciation malgré une date de notification fournie, donc aucune date d’effet de renonciation.
+  définition cas.avis_motivé_de_la_caisse_primaire égal à vrai
+  définition cas.appréciation_gestion_du_risque_satisfaisante égal à vrai
+  définition cas.appréciation_effort_de_prévention_suffisant égal à vrai
+  définition cas.renseignements_statistiques_et_comptables_fournis_régulièrement égal à vrai
+  définition cas.caution_justifiée_selon_d413_2 égal à vrai
+  définition cas.avis_motivé_exigé_pour_le_motif_de_caution égal à vrai
+  définition cas.auteur_de_la_renonciation égal à Aucune
+  définition cas.date_notification_du_retrait égal à Absent
+  définition cas.date_notification_de_la_renonciation égal à Présent contenu |1986-05-20|
+  définition cas.substitution_de_la_caisse_décidée_par_le_ministre égal à faux
+  assertion cas.motif_de_retrait_retenu = faux
+  assertion cas.date_d_effet_du_retrait = Absent
+  assertion cas.date_d_effet_de_la_renonciation = Absent
+  assertion cas.comité_assure_les_accidents_antérieurs = faux
+  assertion cas.caisse_substituée_au_comité = faux
+```

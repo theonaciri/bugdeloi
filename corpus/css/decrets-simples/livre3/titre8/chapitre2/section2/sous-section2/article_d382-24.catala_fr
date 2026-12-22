@@ -1,0 +1,161 @@
+#### Article D382-24|LEGIARTI000006736693
+
+L'affiliation au régime particulier prend effet à la date d'effet de l'option telle qu'elle est fixée à l'article D. 382-23. Le droit aux prestations prévues par ledit régime est ouvert dès cette date. Il est subordonné à la justification du paiement des cotisations personnelles exigibles à la date à laquelle les soins sont dispensés.
+
+Interface `MonnaieSocialD382_24@v1`. Version applicable à compter du 2006-11-01, sans date de fin connue.
+
+L'appelant fournit les dates d'effet et d'expiration éventuelle de l'option, la date des soins et le paiement des cotisations personnelles exigibles à cette date. Après l'expiration de l'option, ou lorsque l'expiration n'est pas connue, l'affiliation et le droit aux prestations restent à qualifier, car l'article ne dit pas que l'affiliation cesse à l'expiration.
+
+```catala
+déclaration énumération MonnaieSocialD382_24PériodeDeLOption:
+  -- AvantLOption
+  -- DansLOption
+  -- AprèsLOption
+  -- ÀQualifier
+
+déclaration énumération MonnaieSocialD382_24Affiliation:
+  -- Affilié
+  -- NonAffilié
+  -- ÀQualifier
+
+déclaration énumération MonnaieSocialD382_24DroitAuxPrestations:
+  -- Ouvert
+  -- NonOuvert
+  -- ÀQualifier
+
+déclaration champ d'application MonnaieSocialD382_24:
+  entrée date_d_application contenu date
+  entrée date_d_effet_de_l_option contenu date
+  entrée date_d_expiration_de_l_option contenu optionnel de date
+  entrée date_des_soins contenu date
+  entrée cotisations_personnelles_exigibles_payées contenu booléen
+  résultat période_de_l_option_à_la_date_des_soins contenu MonnaieSocialD382_24PériodeDeLOption
+  résultat affiliation_au_régime_particulier contenu MonnaieSocialD382_24Affiliation
+  résultat droit_aux_prestations_ouvert contenu MonnaieSocialD382_24DroitAuxPrestations
+  interne expiration_coherente contenu booléen
+
+champ d'application MonnaieSocialD382_24:
+  # LEGIARTI000006736693, version applicable du 2006-11-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-11-01|
+
+  # Cohérence des entrées : une expiration antérieure à la date d'effet de l'option est incohérente.
+  définition expiration_coherente égal à
+    selon date_d_expiration_de_l_option sous forme
+    -- Présent contenu expiration : expiration >= date_d_effet_de_l_option
+    -- Absent : vrai
+  assertion expiration_coherente = vrai
+
+  # LEGIARTI000006736693, première phrase : l'affiliation au régime particulier prend effet à la date d'effet de l'option fixée à l'article D. 382-23, et la période court jusqu'à l'expiration de l'option.
+  définition période_de_l_option_à_la_date_des_soins égal à
+    selon date_d_expiration_de_l_option sous forme
+    -- Présent contenu expiration : si date_des_soins < date_d_effet_de_l_option alors AvantLOption sinon si date_des_soins <= expiration alors DansLOption sinon AprèsLOption
+    -- Absent : si date_des_soins < date_d_effet_de_l_option alors AvantLOption sinon MonnaieSocialD382_24PériodeDeLOption.ÀQualifier
+
+  # LEGIARTI000006736693, première phrase : l'affiliation au régime particulier prend effet à la date d'effet de l'option ; après l'expiration, l'article ne dit pas que l'affiliation cesse.
+  définition affiliation_au_régime_particulier égal à
+    selon date_d_expiration_de_l_option sous forme
+    -- Présent contenu expiration : si date_des_soins < date_d_effet_de_l_option alors NonAffilié sinon si date_des_soins <= expiration alors Affilié sinon MonnaieSocialD382_24Affiliation.ÀQualifier
+    -- Absent : si date_des_soins < date_d_effet_de_l_option alors NonAffilié sinon MonnaieSocialD382_24Affiliation.ÀQualifier
+
+  # LEGIARTI000006736693, deuxième et troisième phrases : le droit aux prestations est ouvert dès la date d'effet de l'option, subordonné à la justification du paiement des cotisations personnelles exigibles à la date des soins.
+  définition droit_aux_prestations_ouvert égal à
+    selon date_d_expiration_de_l_option sous forme
+    -- Présent contenu expiration : si date_des_soins < date_d_effet_de_l_option alors NonOuvert sinon si date_des_soins > expiration alors MonnaieSocialD382_24DroitAuxPrestations.ÀQualifier sinon si cotisations_personnelles_exigibles_payées alors Ouvert sinon NonOuvert
+    -- Absent : si date_des_soins < date_d_effet_de_l_option alors NonOuvert sinon MonnaieSocialD382_24DroitAuxPrestations.ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_24AvantLOption:
+  cas champ d'application MonnaieSocialD382_24
+
+champ d'application TestMonnaieSocialD382_24AvantLOption:
+  # LEGIARTI000006736693, version applicable du 2006-11-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soins le 2023-01-14, avant l'effet le 2023-01-15.
+  définition cas.date_d_effet_de_l_option égal à |2023-01-15|
+  définition cas.date_d_expiration_de_l_option égal à Présent contenu |2025-01-15|
+  définition cas.date_des_soins égal à |2023-01-14|
+  définition cas.cotisations_personnelles_exigibles_payées égal à vrai
+  assertion cas.période_de_l_option_à_la_date_des_soins = AvantLOption
+  assertion cas.affiliation_au_régime_particulier = NonAffilié
+  assertion cas.droit_aux_prestations_ouvert = NonOuvert
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_24DansLOptionPayee:
+  cas champ d'application MonnaieSocialD382_24
+
+champ d'application TestMonnaieSocialD382_24DansLOptionPayee:
+  # LEGIARTI000006736693, version applicable du 2006-11-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soins le jour même de la date d'effet, cotisations exigibles payées.
+  définition cas.date_d_effet_de_l_option égal à |2023-01-15|
+  définition cas.date_d_expiration_de_l_option égal à Présent contenu |2025-01-15|
+  définition cas.date_des_soins égal à |2023-01-15|
+  définition cas.cotisations_personnelles_exigibles_payées égal à vrai
+  assertion cas.période_de_l_option_à_la_date_des_soins = DansLOption
+  assertion cas.affiliation_au_régime_particulier = Affilié
+  assertion cas.droit_aux_prestations_ouvert = Ouvert
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_24ExpirationIncluse:
+  cas champ d'application MonnaieSocialD382_24
+
+champ d'application TestMonnaieSocialD382_24ExpirationIncluse:
+  # LEGIARTI000006736693, version applicable du 2006-11-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soins le jour même de l'expiration, cotisations exigibles payées.
+  définition cas.date_d_effet_de_l_option égal à |2023-01-15|
+  définition cas.date_d_expiration_de_l_option égal à Présent contenu |2025-01-15|
+  définition cas.date_des_soins égal à |2025-01-15|
+  définition cas.cotisations_personnelles_exigibles_payées égal à vrai
+  assertion cas.période_de_l_option_à_la_date_des_soins = DansLOption
+  assertion cas.affiliation_au_régime_particulier = Affilié
+  assertion cas.droit_aux_prestations_ouvert = Ouvert
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_24DansLOptionNonPayee:
+  cas champ d'application MonnaieSocialD382_24
+
+champ d'application TestMonnaieSocialD382_24DansLOptionNonPayee:
+  # LEGIARTI000006736693, version applicable du 2006-11-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; soins dans la période, cotisations exigibles non payées.
+  définition cas.date_d_effet_de_l_option égal à |2023-01-15|
+  définition cas.date_d_expiration_de_l_option égal à Présent contenu |2025-01-15|
+  définition cas.date_des_soins égal à |2024-06-01|
+  définition cas.cotisations_personnelles_exigibles_payées égal à faux
+  assertion cas.période_de_l_option_à_la_date_des_soins = DansLOption
+  assertion cas.affiliation_au_régime_particulier = Affilié
+  assertion cas.droit_aux_prestations_ouvert = NonOuvert
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_24ApresLOption:
+  cas champ d'application MonnaieSocialD382_24
+
+champ d'application TestMonnaieSocialD382_24ApresLOption:
+  # LEGIARTI000006736693, version applicable du 2006-11-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : cas de réserve de la fiche ; effet le 2023-01-15, expiration le 2025-01-15, soins le 2026-01-15, cotisations payées.
+  définition cas.date_d_effet_de_l_option égal à |2023-01-15|
+  définition cas.date_d_expiration_de_l_option égal à Présent contenu |2025-01-15|
+  définition cas.date_des_soins égal à |2026-01-15|
+  définition cas.cotisations_personnelles_exigibles_payées égal à vrai
+  assertion cas.période_de_l_option_à_la_date_des_soins = AprèsLOption
+  assertion cas.affiliation_au_régime_particulier = MonnaieSocialD382_24Affiliation.ÀQualifier
+  assertion cas.droit_aux_prestations_ouvert = MonnaieSocialD382_24DroitAuxPrestations.ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_24ExpirationInconnue:
+  cas champ d'application MonnaieSocialD382_24
+
+champ d'application TestMonnaieSocialD382_24ExpirationInconnue:
+  # LEGIARTI000006736693, version applicable du 2006-11-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration inconnue, soins après la date d'effet, cotisations payées.
+  définition cas.date_d_effet_de_l_option égal à |2023-01-15|
+  définition cas.date_d_expiration_de_l_option égal à Absent
+  définition cas.date_des_soins égal à |2024-01-01|
+  définition cas.cotisations_personnelles_exigibles_payées égal à vrai
+  assertion cas.période_de_l_option_à_la_date_des_soins = MonnaieSocialD382_24PériodeDeLOption.ÀQualifier
+  assertion cas.affiliation_au_régime_particulier = MonnaieSocialD382_24Affiliation.ÀQualifier
+  assertion cas.droit_aux_prestations_ouvert = MonnaieSocialD382_24DroitAuxPrestations.ÀQualifier
+```

@@ -1,0 +1,177 @@
+#### Article D412-81|LEGIARTI000006736832
+
+Le salaire servant de base au calcul des cotisations est égal au double du salaire annuel minimum prévu à l'article L. 434-16. Un arrêté du ministre chargé de la sécurité sociale peut fixer des cotisations forfaitaires. Le salaire servant de base au calcul des indemnités et des rentes est égal au double dudit salaire minimum tel qu'il est en vigueur soit à la date de l'arrêt de travail résultant de l'accident, de la rechute ou de l'aggravation, soit, s'il n'y a pas eu d'arrêt de travail, à la date de constatation de l'incapacité permanente.
+
+Interface `AssietteAccidentsDuTravailMembresBénévoles@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit les salaires annuels minima en vigueur aux dates pertinentes ; les sorties sont le double pour les cotisations et, pour les indemnités et rentes, la date et le minimum retenus ou le motif d’absence de calcul. La faculté de fixer des cotisations forfaitaires par arrêté, prévue par la deuxième phrase, n’a pas d’entrée dans l’interface figée et n’est donc pas modélisée.
+
+```catala
+déclaration structure AssietteAccidentsDuTravailMembresBénévolesIndemnités:
+  donnée date_retenue contenu date
+  donnée salaire_annuel_minimum contenu argent
+  donnée salaire_de_base contenu argent
+
+déclaration énumération AssietteAccidentsDuTravailMembresBénévolesIssue:
+  -- HorsChamp
+  -- DateDeRattachementInconnue
+  -- MinimumInconnu
+  -- Calculée contenu AssietteAccidentsDuTravailMembresBénévolesIndemnités
+
+déclaration champ d'application AssietteAccidentsDuTravailMembresBénévoles:
+  entrée date_d_application contenu date
+  entrée date_de_rattachement_de_l_assiette_des_cotisations contenu date
+  entrée salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations contenu argent
+  entrée accident_du_travail_en_cause contenu booléen
+  entrée arrêt_de_travail contenu booléen
+  entrée date_de_l_arrêt_de_travail contenu optionnel de date
+  entrée date_de_constatation_de_l_incapacité_permanente contenu optionnel de date
+  entrée salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail contenu optionnel de argent
+  entrée salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente contenu optionnel de argent
+  résultat salaire_de_base_des_cotisations contenu argent
+  résultat salaire_de_base_des_indemnités_et_rentes contenu AssietteAccidentsDuTravailMembresBénévolesIssue
+  interne date_retenue_pour_indemnites contenu optionnel de date
+  interne salaire_minimum_retenu_pour_indemnites contenu optionnel de argent
+  interne issue_pour_indemnites contenu AssietteAccidentsDuTravailMembresBénévolesIssue
+
+champ d'application AssietteAccidentsDuTravailMembresBénévoles:
+  # LEGIARTI000006736832, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+  # CSS, article D412-81, première phrase : le salaire servant de base au calcul des cotisations est égal au double du salaire annuel minimum prévu à l’article L. 434-16.
+  définition salaire_de_base_des_cotisations égal à salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations * 2,0
+  # CSS, article D412-81, troisième phrase : ledit salaire minimum tel qu’il est en vigueur soit à la date de l’arrêt de travail résultant de l’accident, de la rechute ou de l’aggravation, soit, s’il n’y a pas eu d’arrêt de travail, à la date de constatation de l’incapacité permanente.
+  définition date_retenue_pour_indemnites égal à si arrêt_de_travail alors date_de_l_arrêt_de_travail sinon date_de_constatation_de_l_incapacité_permanente
+  # CSS, article D412-81, troisième phrase : le minimum en vigueur à la date de l’arrêt de travail, ou à défaut d’arrêt, à la date de constatation de l’incapacité permanente.
+  définition salaire_minimum_retenu_pour_indemnites égal à si arrêt_de_travail alors salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail sinon salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente
+  # CSS, article D412-81, troisième phrase : le salaire servant de base au calcul des indemnités et des rentes est égal au double dudit salaire minimum à la date retenue.
+  définition issue_pour_indemnites égal à
+    selon date_retenue_pour_indemnites sous forme
+    -- Présent contenu jour_retenu :
+      # CSS, article D412-81, troisième phrase : le double dudit salaire minimum à la date retenue.
+      (selon salaire_minimum_retenu_pour_indemnites sous forme
+      -- Présent contenu minimum_retenu : Calculée contenu AssietteAccidentsDuTravailMembresBénévolesIndemnités { -- date_retenue: jour_retenu -- salaire_annuel_minimum: minimum_retenu -- salaire_de_base: minimum_retenu * 2,0 }
+      -- Absent : MinimumInconnu)
+    -- Absent : DateDeRattachementInconnue
+  # CSS, article D412-81, troisième phrase : la date retenue est celle de l’arrêt résultant de l’accident, de la rechute ou de l’aggravation.
+  définition salaire_de_base_des_indemnités_et_rentes égal à si non accident_du_travail_en_cause alors HorsChamp sinon issue_pour_indemnites
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailMembresBénévolesArretDeTravail:
+  cas champ d'application AssietteAccidentsDuTravailMembresBénévoles
+
+champ d'application TestAssietteAccidentsDuTravailMembresBénévolesArretDeTravail:
+  # LEGIARTI000006736832, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement des cotisations le 2021-01-04, minimum de 10 000 €.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |2021-01-04|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 10 000 €
+  # Cas d’essai synthétique : accident et arrêt de travail présents.
+  définition cas.accident_du_travail_en_cause égal à vrai
+  définition cas.arrêt_de_travail égal à vrai
+  # Cas d’essai synthétique : arrêt le 2021-02-10, date de constatation différente le 2020-05-20.
+  définition cas.date_de_l_arrêt_de_travail égal à Présent contenu |2021-02-10|
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |2020-05-20|
+  # Cas d’essai synthétique : minimum à la date d’arrêt de 9 000 €, minimum à la date de constatation de 7 000 €.
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Présent contenu 9 000 €
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Présent contenu 7 000 €
+  # Cas d’essai synthétique : double de 10 000 € = 20 000 €.
+  assertion cas.salaire_de_base_des_cotisations = 20 000 €
+  # Cas d’essai synthétique : date d’arrêt retenue, minimum de 9 000 €, double = 18 000 €.
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = Calculée contenu AssietteAccidentsDuTravailMembresBénévolesIndemnités { -- date_retenue: |2021-02-10| -- salaire_annuel_minimum: 9 000 € -- salaire_de_base: 18 000 € }
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailMembresBénévolesIncapacitePermanente:
+  cas champ d'application AssietteAccidentsDuTravailMembresBénévoles
+
+champ d'application TestAssietteAccidentsDuTravailMembresBénévolesIncapacitePermanente:
+  # LEGIARTI000006736832, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement des cotisations le 2022-03-07, minimum de 11 000 €.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |2022-03-07|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 11 000 €
+  # Cas d’essai synthétique : accident présent, aucun arrêt de travail.
+  définition cas.accident_du_travail_en_cause égal à vrai
+  définition cas.arrêt_de_travail égal à faux
+  # Cas d’essai synthétique : pas de date d’arrêt, incapacité constatée le 2022-04-18.
+  définition cas.date_de_l_arrêt_de_travail égal à Absent
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |2022-04-18|
+  # Cas d’essai synthétique : pas de minimum d’arrêt, minimum à la constatation de 8 500 €.
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Absent
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Présent contenu 8 500 €
+  # Cas d’essai synthétique : double de 11 000 € = 22 000 €.
+  assertion cas.salaire_de_base_des_cotisations = 22 000 €
+  # Cas d’essai synthétique : date de constatation retenue, minimum de 8 500 €, double = 17 000 €.
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = Calculée contenu AssietteAccidentsDuTravailMembresBénévolesIndemnités { -- date_retenue: |2022-04-18| -- salaire_annuel_minimum: 8 500 € -- salaire_de_base: 17 000 € }
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailMembresBénévolesHorsChamp:
+  cas champ d'application AssietteAccidentsDuTravailMembresBénévoles
+
+champ d'application TestAssietteAccidentsDuTravailMembresBénévolesHorsChamp:
+  # LEGIARTI000006736832, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement des cotisations le 2020-01-06, minimum de 10 000 €.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |2020-01-06|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 10 000 €
+  # Cas d’essai synthétique : aucun accident du travail en cause, aucun arrêt de travail.
+  définition cas.accident_du_travail_en_cause égal à faux
+  définition cas.arrêt_de_travail égal à faux
+  # Cas d’essai synthétique : ni date d’arrêt ni date de constatation.
+  définition cas.date_de_l_arrêt_de_travail égal à Absent
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Absent
+  # Cas d’essai synthétique : ni minimum d’arrêt ni minimum de constatation.
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Absent
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Absent
+  # Cas d’essai synthétique : double de 10 000 € = 20 000 €.
+  assertion cas.salaire_de_base_des_cotisations = 20 000 €
+  # Cas d’essai synthétique : aucun accident du travail en cause.
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = HorsChamp
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailMembresBénévolesDateDeRattachementInconnue:
+  cas champ d'application AssietteAccidentsDuTravailMembresBénévoles
+
+champ d'application TestAssietteAccidentsDuTravailMembresBénévolesDateDeRattachementInconnue:
+  # LEGIARTI000006736832, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement des cotisations le 2020-01-06, minimum de 10 000 €.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |2020-01-06|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 10 000 €
+  # Cas d’essai synthétique : accident et arrêt de travail présents.
+  définition cas.accident_du_travail_en_cause égal à vrai
+  définition cas.arrêt_de_travail égal à vrai
+  # Cas d’essai synthétique : date d’arrêt absente, date de constatation présente le 2019-09-30 mais non retenue.
+  définition cas.date_de_l_arrêt_de_travail égal à Absent
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |2019-09-30|
+  # Cas d’essai synthétique : minimum d’arrêt de 9 000 €, minimum de constatation de 8 000 €.
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Présent contenu 9 000 €
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Présent contenu 8 000 €
+  # Cas d’essai synthétique : double de 10 000 € = 20 000 €.
+  assertion cas.salaire_de_base_des_cotisations = 20 000 €
+  # Cas d’essai synthétique : la date d’arrêt retenue est absente.
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = DateDeRattachementInconnue
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailMembresBénévolesMinimumInconnu:
+  cas champ d'application AssietteAccidentsDuTravailMembresBénévoles
+
+champ d'application TestAssietteAccidentsDuTravailMembresBénévolesMinimumInconnu:
+  # LEGIARTI000006736832, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; rattachement des cotisations le 2022-03-07, minimum de 11 000 €.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |2022-03-07|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 11 000 €
+  # Cas d’essai synthétique : accident présent, aucun arrêt de travail.
+  définition cas.accident_du_travail_en_cause égal à vrai
+  définition cas.arrêt_de_travail égal à faux
+  # Cas d’essai synthétique : pas de date d’arrêt, incapacité constatée le 2022-04-18.
+  définition cas.date_de_l_arrêt_de_travail égal à Absent
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |2022-04-18|
+  # Cas d’essai synthétique : ni minimum d’arrêt ni minimum à la date de constatation.
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Absent
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Absent
+  # Cas d’essai synthétique : double de 11 000 € = 22 000 €.
+  assertion cas.salaire_de_base_des_cotisations = 22 000 €
+  # Cas d’essai synthétique : le minimum à la date de constatation retenue est absent.
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = MinimumInconnu
+```

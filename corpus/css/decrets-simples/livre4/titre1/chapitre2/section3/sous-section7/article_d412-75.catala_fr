@@ -1,0 +1,224 @@
+#### Article D412-75|LEGIARTI000006736824
+
+Le salaire servant de base au calcul des rentes dues en cas de décès ou pour une incapacité permanente supérieure ou égale au seuil fixé à l'article L. 434-16 est égal au salaire minimum prévu à l'article précité. Le montant retenu est celui en vigueur soit à la date de l'arrêt de travail résultant de l'accident, de la rechute ou de l'aggravation, soit, en l'absence d'arrêt de travail, à la date de la constatation de l'incapacité permanente.
+
+Interface `MonnaieSocialD412_75@v1`. Version applicable à compter du 2005-02-27, sans date de fin connue.
+
+L’appelant fournit la nature de la rente due, l’arrêt de travail et la constatation de l’incapacité permanente, ainsi que le salaire minimum en vigueur à chacune de ces dates. La sortie retient la date et le salaire de base correspondants pour un décès ou une incapacité permanente au seuil ou au-delà, et signale les cas sans salaire fixé par le texte ou sans date déterminable.
+
+```catala
+déclaration énumération MonnaieSocialD412_75Événement:
+  -- SurvenuLe contenu date
+  -- NonSurvenu
+  -- DateInconnue
+
+déclaration énumération MonnaieSocialD412_75Date:
+  -- DateConnue contenu date
+  -- ÀQualifier
+  -- NonApplicable
+
+déclaration énumération MonnaieSocialD412_75Base:
+  -- BaseConnue contenu argent
+  -- ÀQualifier
+  -- NonApplicable
+
+déclaration énumération MonnaieSocialD412_75Rente:
+  -- Décès
+  -- IncapacitéPermanenteAuSeuilOuAuDelà
+  -- IncapacitéPermanenteSousLeSeuil
+
+déclaration champ d'application MonnaieSocialD412_75:
+  entrée date_d_application contenu date
+  entrée nature_de_la_rente_due contenu MonnaieSocialD412_75Rente
+  entrée arrêt_de_travail contenu MonnaieSocialD412_75Événement
+  entrée constatation_de_l_incapacité_permanente contenu MonnaieSocialD412_75Événement
+  entrée salaire_minimum_à_la_date_de_l_arrêt contenu argent
+  entrée salaire_minimum_à_la_date_de_la_constatation contenu argent
+  résultat date_retenue contenu MonnaieSocialD412_75Date
+  résultat salaire_de_base_des_rentes contenu MonnaieSocialD412_75Base
+
+champ d'application MonnaieSocialD412_75:
+  # LEGIARTI000006736824, version applicable du 2005-02-27 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-02-27|
+  # CSS, article D412-75, première et seconde phrases : une incapacité permanente sous le seuil n’ouvre pas le salaire de base prévu ici ; pour un décès ou une incapacité au seuil ou au-delà, l’arrêt de travail prime, et la constatation de l’incapacité permanente ne fournit la date qu’en l’absence d’arrêt et pour une incapacité permanente.
+  définition date_retenue égal à
+    selon nature_de_la_rente_due sous forme
+    -- IncapacitéPermanenteSousLeSeuil : MonnaieSocialD412_75Date.NonApplicable
+    -- Décès :
+      (selon arrêt_de_travail sous forme
+       -- SurvenuLe contenu date_arrêt : MonnaieSocialD412_75Date.DateConnue contenu date_arrêt
+       -- NonSurvenu : MonnaieSocialD412_75Date.ÀQualifier
+       -- DateInconnue : MonnaieSocialD412_75Date.ÀQualifier)
+    -- IncapacitéPermanenteAuSeuilOuAuDelà :
+      (selon arrêt_de_travail sous forme
+       -- SurvenuLe contenu date_arrêt : MonnaieSocialD412_75Date.DateConnue contenu date_arrêt
+       -- NonSurvenu :
+         (selon constatation_de_l_incapacité_permanente sous forme
+          -- SurvenuLe contenu date_constatation : MonnaieSocialD412_75Date.DateConnue contenu date_constatation
+          -- NonSurvenu : MonnaieSocialD412_75Date.ÀQualifier
+          -- DateInconnue : MonnaieSocialD412_75Date.ÀQualifier)
+       -- DateInconnue : MonnaieSocialD412_75Date.ÀQualifier)
+
+  # CSS, article D412-75, première et seconde phrases : le salaire de base est le salaire minimum en vigueur à la date retenue selon la règle précédente.
+  définition salaire_de_base_des_rentes égal à
+    selon nature_de_la_rente_due sous forme
+    -- IncapacitéPermanenteSousLeSeuil : MonnaieSocialD412_75Base.NonApplicable
+    -- Décès :
+      (selon arrêt_de_travail sous forme
+       -- SurvenuLe contenu date_arrêt : MonnaieSocialD412_75Base.BaseConnue contenu salaire_minimum_à_la_date_de_l_arrêt
+       -- NonSurvenu : MonnaieSocialD412_75Base.ÀQualifier
+       -- DateInconnue : MonnaieSocialD412_75Base.ÀQualifier)
+    -- IncapacitéPermanenteAuSeuilOuAuDelà :
+      (selon arrêt_de_travail sous forme
+       -- SurvenuLe contenu date_arrêt : MonnaieSocialD412_75Base.BaseConnue contenu salaire_minimum_à_la_date_de_l_arrêt
+       -- NonSurvenu :
+         (selon constatation_de_l_incapacité_permanente sous forme
+          -- SurvenuLe contenu date_constatation : MonnaieSocialD412_75Base.BaseConnue contenu salaire_minimum_à_la_date_de_la_constatation
+          -- NonSurvenu : MonnaieSocialD412_75Base.ÀQualifier
+          -- DateInconnue : MonnaieSocialD412_75Base.ÀQualifier)
+       -- DateInconnue : MonnaieSocialD412_75Base.ÀQualifier)
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75ArretSurvenu:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75ArretSurvenu:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à IncapacitéPermanenteAuSeuilOuAuDelà
+  définition cas.arrêt_de_travail égal à SurvenuLe contenu |2011-04-05|
+  définition cas.constatation_de_l_incapacité_permanente égal à SurvenuLe contenu |2011-06-07|
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 200,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 300,00 €
+  assertion cas.date_retenue = DateConnue contenu |2011-04-05|
+  assertion cas.salaire_de_base_des_rentes = BaseConnue contenu 1 200,00 €
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75ConstatationSansArret:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75ConstatationSansArret:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à IncapacitéPermanenteAuSeuilOuAuDelà
+  définition cas.arrêt_de_travail égal à NonSurvenu
+  définition cas.constatation_de_l_incapacité_permanente égal à SurvenuLe contenu |2012-05-06|
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 200,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 450,00 €
+  assertion cas.date_retenue = DateConnue contenu |2012-05-06|
+  assertion cas.salaire_de_base_des_rentes = BaseConnue contenu 1 450,00 €
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75ArretDateInconnue:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75ArretDateInconnue:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à IncapacitéPermanenteAuSeuilOuAuDelà
+  définition cas.arrêt_de_travail égal à DateInconnue
+  définition cas.constatation_de_l_incapacité_permanente égal à SurvenuLe contenu |2013-03-04|
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 200,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 500,00 €
+  assertion cas.date_retenue = MonnaieSocialD412_75Date.ÀQualifier
+  assertion cas.salaire_de_base_des_rentes = MonnaieSocialD412_75Base.ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75ConstatationDateInconnue:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75ConstatationDateInconnue:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à IncapacitéPermanenteAuSeuilOuAuDelà
+  définition cas.arrêt_de_travail égal à NonSurvenu
+  définition cas.constatation_de_l_incapacité_permanente égal à DateInconnue
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 200,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 500,00 €
+  assertion cas.date_retenue = MonnaieSocialD412_75Date.ÀQualifier
+  assertion cas.salaire_de_base_des_rentes = MonnaieSocialD412_75Base.ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75ConstatationNonSurvenue:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75ConstatationNonSurvenue:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à IncapacitéPermanenteAuSeuilOuAuDelà
+  définition cas.arrêt_de_travail égal à NonSurvenu
+  définition cas.constatation_de_l_incapacité_permanente égal à NonSurvenu
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 200,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 500,00 €
+  assertion cas.date_retenue = MonnaieSocialD412_75Date.ÀQualifier
+  assertion cas.salaire_de_base_des_rentes = MonnaieSocialD412_75Base.ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75DecesArretSurvenu:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75DecesArretSurvenu:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à Décès
+  définition cas.arrêt_de_travail égal à SurvenuLe contenu |2014-07-08|
+  définition cas.constatation_de_l_incapacité_permanente égal à NonSurvenu
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 600,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 700,00 €
+  assertion cas.date_retenue = DateConnue contenu |2014-07-08|
+  assertion cas.salaire_de_base_des_rentes = BaseConnue contenu 1 600,00 €
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75DecesSansArret:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75DecesSansArret:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à Décès
+  définition cas.arrêt_de_travail égal à NonSurvenu
+  définition cas.constatation_de_l_incapacité_permanente égal à SurvenuLe contenu |2015-09-10|
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 600,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 800,00 €
+  assertion cas.date_retenue = MonnaieSocialD412_75Date.ÀQualifier
+  assertion cas.salaire_de_base_des_rentes = MonnaieSocialD412_75Base.ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75DecesArretDateInconnue:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75DecesArretDateInconnue:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à Décès
+  définition cas.arrêt_de_travail égal à DateInconnue
+  définition cas.constatation_de_l_incapacité_permanente égal à SurvenuLe contenu |2016-11-12|
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 600,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 900,00 €
+  assertion cas.date_retenue = MonnaieSocialD412_75Date.ÀQualifier
+  assertion cas.salaire_de_base_des_rentes = MonnaieSocialD412_75Base.ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_75SousLeSeuil:
+  cas champ d'application MonnaieSocialD412_75
+
+champ d'application TestMonnaieSocialD412_75SousLeSeuil:
+  # LEGIARTI000006736824, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.nature_de_la_rente_due égal à IncapacitéPermanenteSousLeSeuil
+  définition cas.arrêt_de_travail égal à DateInconnue
+  définition cas.constatation_de_l_incapacité_permanente égal à DateInconnue
+  définition cas.salaire_minimum_à_la_date_de_l_arrêt égal à 1 600,00 €
+  définition cas.salaire_minimum_à_la_date_de_la_constatation égal à 1 900,00 €
+  assertion cas.date_retenue = MonnaieSocialD412_75Date.NonApplicable
+  assertion cas.salaire_de_base_des_rentes = MonnaieSocialD412_75Base.NonApplicable
+```

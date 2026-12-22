@@ -1,0 +1,586 @@
+#### Article D382-23|LEGIARTI000006736692
+
+L'option pour le régime particulier doit être formulée pour une durée de deux ans. Pour continuer à bénéficier du régime au-delà de cette période, une nouvelle demande doit être formée auprès de la caisse d'assurance vieillesse, invalidité et maladie des cultes trois mois avant l'expiration de ladite période.
+
+Interface `MonnaieSocialD382_23@v1`. Version applicable à compter du 2006-11-01, sans date de fin connue.
+
+L’appelant fournit la date d’effet de l’option, la nouvelle demande et les appréciations nécessaires aux lectures ambiguës du délai et des anniversaires. Les sorties donnent l’expiration de l’option, la limite de dépôt trois mois avant cette expiration et l’état de la nouvelle demande.
+
+```catala
+déclaration énumération MonnaieSocialD382_23Événement:
+  -- SurvenuLe contenu date
+  -- NonSurvenu
+  -- DateInconnue
+
+déclaration énumération MonnaieSocialD382_23Demande:
+  -- Recevable
+  -- Tardive
+  -- TropTôt
+  -- EnAttente
+  -- ÀQualifier
+  -- Inconnue
+
+déclaration énumération MonnaieSocialD382_23LectureDuDélai:
+  -- DélaiMinimal
+  -- ExactementTroisMois
+
+déclaration énumération MonnaieSocialD382_23ConventionDesTroisMois:
+  -- DernierJourDuMois
+  -- JourExcédentaireReporté
+
+déclaration champ d'application MonnaieSocialD382_23:
+  entrée date_d_application contenu date
+  entrée date_d_effet_de_l_option contenu date
+  entrée nouvelle_demande contenu MonnaieSocialD382_23Événement
+  entrée date_d_observation contenu date
+  entrée appréciation_borne_du_dépôt_à_trois_mois contenu optionnel de booléen
+  entrée appréciation_lecture_du_délai_de_dépôt contenu optionnel de MonnaieSocialD382_23LectureDuDélai
+  # TODO juridique : quand le 29 février n'existe pas dans l'année d'échéance, le texte ne tranche pas entre le 28 février et le 1er mars.
+  entrée appréciation_anniversaire_du_29_février contenu optionnel de date
+  # TODO juridique : quand le quantième de l'expiration n'existe pas trois mois avant (expiration le 31 mai), le texte ne tranche pas entre le dernier jour de février et le report au 2 ou 3 mars.
+  entrée appréciation_convention_des_trois_mois contenu optionnel de MonnaieSocialD382_23ConventionDesTroisMois
+  résultat date_d_expiration_de_l_option contenu optionnel de date
+  résultat date_limite_de_dépôt contenu optionnel de date
+  résultat état_de_la_nouvelle_demande contenu MonnaieSocialD382_23Demande
+  interne mois_de_l_effet contenu entier
+  interne jour_de_l_effet contenu entier
+  interne est_29_fevrier contenu booléen
+  interne expiration_deux_ans contenu date
+  interne anniversaire_present contenu booléen
+  interne anniversaire_date_contenu contenu date
+  interne expiration_optionnelle contenu optionnel de date
+  interne expiration_presente contenu booléen
+  interne date_expiration_pour_calcul contenu date
+  interne annee_d_expiration contenu entier
+  interne mois_d_expiration contenu entier
+  interne jour_d_expiration contenu entier
+  interne mois_cible contenu entier
+  interne annee_cible contenu entier
+  interne premier_jour_cible contenu date
+  interne premier_jour_mois_suivant_cible contenu date
+  interne nombre_jours_mois_cible contenu entier
+  interne jour_cible_existe contenu booléen
+  interne convention_absente contenu booléen
+  interne convention_dernier_jour contenu booléen
+  interne date_limite_dernier_jour contenu date
+  interne date_limite_jour_excedentaire contenu date
+  interne date_limite_calculee contenu date
+  interne limite_presente contenu booléen
+  interne borne_absente contenu booléen
+  interne borne_incluse contenu booléen
+  interne lecture_absente contenu booléen
+  interne lecture_delai_minimal contenu booléen
+  interne demande_non_survenue contenu booléen
+  interne demande_date_inconnue contenu booléen
+  interne date_de_depot_pour_calcul contenu date
+  interne etat_si_delai_minimal contenu MonnaieSocialD382_23Demande
+  interne etat_si_exactement_trois_mois contenu MonnaieSocialD382_23Demande
+
+champ d'application MonnaieSocialD382_23:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-11-01|
+
+  # LEGIARTI000006736692, première phrase : l’option court à compter de sa date d’effet.
+  définition mois_de_l_effet égal à Date.accès_mois de date_d_effet_de_l_option
+
+  # LEGIARTI000006736692, première phrase : l’option court de quantième à quantième à compter de sa date d’effet.
+  définition jour_de_l_effet égal à (entier de ((date_d_effet_de_l_option - (Date.depuis_année_mois_jour de (Date.accès_année de date_d_effet_de_l_option), (Date.accès_mois de date_d_effet_de_l_option), 1)) / 1 jour)) + 1
+
+  # LEGIARTI000006736692, première phrase : quand l’effet tombe un 29 février, l’anniversaire deux ans plus tard n’existe pas en année non bissextile.
+  définition est_29_fevrier égal à (mois_de_l_effet = 2) et (jour_de_l_effet = 29)
+
+  # LEGIARTI000006736692, première phrase : l’option doit être formulée pour une durée de deux ans.
+  définition expiration_deux_ans égal à Date.ajout_arrondi_inférieur de date_d_effet_de_l_option, 2 an
+
+  définition anniversaire_present égal à
+    selon appréciation_anniversaire_du_29_février sous forme
+    -- Présent contenu date_retenue : vrai
+    -- Absent : faux
+
+  définition anniversaire_date_contenu égal à
+    selon appréciation_anniversaire_du_29_février sous forme
+    -- Présent contenu date_retenue : date_retenue
+    -- Absent : expiration_deux_ans
+
+  # LEGIARTI000006736692, première phrase : l’option est formulée pour une durée de deux ans ; sans date d’anniversaire retenue en cas de 29 février, l’expiration reste absente.
+  définition expiration_optionnelle égal à
+    si est_29_fevrier et anniversaire_present alors Présent contenu anniversaire_date_contenu
+    sinon si est_29_fevrier alors Absent
+    sinon Présent contenu expiration_deux_ans
+
+  # LEGIARTI000006736692, première phrase : l’option pour une durée de deux ans, selon la date d’anniversaire retenue le cas échéant.
+  définition date_d_expiration_de_l_option égal à expiration_optionnelle
+
+  définition expiration_presente égal à
+    selon expiration_optionnelle sous forme
+    -- Présent contenu date_exp : vrai
+    -- Absent : faux
+
+  définition date_expiration_pour_calcul égal à
+    selon expiration_optionnelle sous forme
+    -- Présent contenu date_exp : date_exp
+    -- Absent : expiration_deux_ans
+
+  définition annee_d_expiration égal à Date.accès_année de date_expiration_pour_calcul
+
+  définition mois_d_expiration égal à Date.accès_mois de date_expiration_pour_calcul
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration, de quantième à quantième.
+  définition jour_d_expiration égal à (entier de ((date_expiration_pour_calcul - (Date.depuis_année_mois_jour de (Date.accès_année de date_expiration_pour_calcul), (Date.accès_mois de date_expiration_pour_calcul), 1)) / 1 jour)) + 1
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration.
+  définition mois_cible égal à si mois_d_expiration > 3 alors mois_d_expiration - 3 sinon mois_d_expiration + 9
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration.
+  définition annee_cible égal à si mois_d_expiration > 3 alors annee_d_expiration sinon annee_d_expiration - 1
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration.
+  définition premier_jour_cible égal à Date.depuis_année_mois_jour de annee_cible, mois_cible, 1
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration.
+  définition premier_jour_mois_suivant_cible égal à si mois_cible = 12 alors Date.depuis_année_mois_jour de (annee_cible + 1), 1, 1 sinon Date.depuis_année_mois_jour de annee_cible, (mois_cible + 1), 1
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration.
+  définition nombre_jours_mois_cible égal à entier de ((premier_jour_mois_suivant_cible - premier_jour_cible) / 1 jour)
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration, de quantième à quantième.
+  définition jour_cible_existe égal à jour_d_expiration <= nombre_jours_mois_cible
+
+  définition convention_absente égal à
+    selon appréciation_convention_des_trois_mois sous forme
+    -- Présent contenu convention_recue : faux
+    -- Absent : vrai
+
+  définition convention_dernier_jour égal à
+    selon appréciation_convention_des_trois_mois sous forme
+    -- Présent contenu convention_recue : convention_recue = DernierJourDuMois
+    -- Absent : faux
+
+  # LEGIARTI000006736692, seconde phrase : trois mois avant l’expiration, le quantième se rabat au dernier jour du mois cible selon la convention reçue.
+  définition date_limite_dernier_jour égal à Date.depuis_année_mois_jour de annee_cible, mois_cible, nombre_jours_mois_cible
+
+  définition date_limite_jour_excedentaire égal à
+    # LEGIARTI000006736692, seconde phrase : trois mois avant l’expiration, quantième à quantième.
+    si jour_cible_existe ou (mois_cible = 12) alors premier_jour_cible
+    # LEGIARTI000006736692, seconde phrase : trois mois avant l’expiration, le quantième excédentaire se reporte au mois suivant.
+    sinon Date.depuis_année_mois_jour de annee_cible, (mois_cible + 1), (jour_d_expiration - nombre_jours_mois_cible)
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration, de quantième à quantième, sous la convention reçue quand le quantième n’existe pas.
+  définition date_limite_calculee égal à
+    si non expiration_presente alors premier_jour_cible
+    sinon si jour_cible_existe alors Date.depuis_année_mois_jour de annee_cible, mois_cible, jour_d_expiration
+    sinon si convention_absente alors premier_jour_cible
+    sinon si convention_dernier_jour alors date_limite_dernier_jour
+    sinon date_limite_jour_excedentaire
+
+  définition limite_presente égal à expiration_presente et (jour_cible_existe ou (non convention_absente))
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration ; sans convention quand le quantième n’existe pas, la limite reste absente.
+  définition date_limite_de_dépôt égal à si limite_presente alors Présent contenu date_limite_calculee sinon Absent
+
+  définition borne_absente égal à
+    selon appréciation_borne_du_dépôt_à_trois_mois sous forme
+    -- Présent contenu borne_recue : faux
+    -- Absent : vrai
+
+  définition borne_incluse égal à
+    selon appréciation_borne_du_dépôt_à_trois_mois sous forme
+    -- Présent contenu borne_recue : borne_recue
+    -- Absent : faux
+
+  définition lecture_absente égal à
+    selon appréciation_lecture_du_délai_de_dépôt sous forme
+    -- Présent contenu lecture_recue : faux
+    -- Absent : vrai
+
+  définition lecture_delai_minimal égal à
+    selon appréciation_lecture_du_délai_de_dépôt sous forme
+    -- Présent contenu lecture_recue : lecture_recue = DélaiMinimal
+    -- Absent : faux
+
+  définition demande_non_survenue égal à
+    selon nouvelle_demande sous forme
+    -- SurvenuLe contenu date_de_depot : faux
+    -- NonSurvenu : vrai
+    -- DateInconnue : faux
+
+  définition demande_date_inconnue égal à
+    selon nouvelle_demande sous forme
+    -- SurvenuLe contenu date_de_depot : faux
+    -- NonSurvenu : faux
+    -- DateInconnue : vrai
+
+  définition date_de_depot_pour_calcul égal à
+    selon nouvelle_demande sous forme
+    -- SurvenuLe contenu date_de_depot : date_de_depot
+    -- NonSurvenu : premier_jour_cible
+    -- DateInconnue : premier_jour_cible
+
+  # LEGIARTI000006736692, seconde phrase : en lecture de délai minimal, une demande au plus tard à la limite selon la borne reçue est recevable, après elle est tardive ; sans demande, l’attente dure tant que la limite n’est pas passée.
+  définition etat_si_delai_minimal égal à
+    si demande_date_inconnue alors Inconnue
+    sinon si non limite_presente alors ÀQualifier
+    sinon si demande_non_survenue alors (si date_d_observation > date_limite_calculee alors Tardive sinon EnAttente)
+    sinon si date_de_depot_pour_calcul > date_limite_calculee alors Tardive
+    sinon si (date_de_depot_pour_calcul = date_limite_calculee) et borne_absente alors ÀQualifier
+    sinon si (date_de_depot_pour_calcul = date_limite_calculee) et borne_incluse alors Recevable
+    sinon si date_de_depot_pour_calcul = date_limite_calculee alors Tardive
+    sinon Recevable
+
+  # LEGIARTI000006736692, seconde phrase : en lecture d’exactement trois mois, seule la limite est recevable, avant elle est trop tôt et après elle est tardive ; sans demande, l’attente dure tant que la limite n’est pas passée.
+  définition etat_si_exactement_trois_mois égal à
+    si demande_date_inconnue alors Inconnue
+    sinon si non limite_presente alors ÀQualifier
+    sinon si demande_non_survenue alors (si date_d_observation > date_limite_calculee alors Tardive sinon EnAttente)
+    sinon si date_de_depot_pour_calcul > date_limite_calculee alors Tardive
+    sinon si date_de_depot_pour_calcul = date_limite_calculee alors Recevable
+    sinon TropTôt
+
+  # LEGIARTI000006736692, seconde phrase : la nouvelle demande est formée trois mois avant l’expiration ; sans lecture reçue, l’état n’est retenu que si les deux lectures concordent.
+  définition état_de_la_nouvelle_demande égal à
+    si lecture_absente alors (si etat_si_delai_minimal = etat_si_exactement_trois_mois alors etat_si_delai_minimal sinon ÀQualifier)
+    sinon si lecture_delai_minimal alors etat_si_delai_minimal
+    sinon etat_si_exactement_trois_mois
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas01:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas01:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; effet le 2020-01-15, expiration le 2022-01-15, limite le 2021-10-15, dépôt à la limite en délai minimal avec borne incluse : recevable.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-15|
+  définition cas.date_d_observation égal à |2021-10-15|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Recevable
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas02:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas02:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt à la limite en délai minimal avec borne excluse : tardive.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-15|
+  définition cas.date_d_observation égal à |2021-10-15|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Tardive
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas03:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas03:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt à la limite en délai minimal sans borne reçue : à qualifier.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-15|
+  définition cas.date_d_observation égal à |2021-10-15|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Absent
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas04:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas04:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt avant la limite en délai minimal sans borne reçue : recevable.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-14|
+  définition cas.date_d_observation égal à |2021-10-14|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Absent
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Recevable
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas05:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas05:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt après la limite en délai minimal : tardive.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-16|
+  définition cas.date_d_observation égal à |2021-10-16|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Tardive
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas06:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas06:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt avant la limite en lecture d’exactement trois mois : trop tôt.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-14|
+  définition cas.date_d_observation égal à |2021-10-14|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu ExactementTroisMois
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = TropTôt
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas07:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas07:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt à la limite en lecture d’exactement trois mois : recevable.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-15|
+  définition cas.date_d_observation égal à |2021-10-15|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu ExactementTroisMois
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Recevable
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas08:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas08:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt après la limite en lecture d’exactement trois mois : tardive.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-16|
+  définition cas.date_d_observation égal à |2021-10-16|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu ExactementTroisMois
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Tardive
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas09:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas09:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt avant la limite sans lecture reçue : à qualifier.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-14|
+  définition cas.date_d_observation égal à |2021-10-14|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas10:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas10:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, dépôt après la limite sans lecture reçue : tardive dans les deux lectures.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-10-16|
+  définition cas.date_d_observation égal à |2021-10-16|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Tardive
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas11:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas11:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, aucune demande à la limite : en attente.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à NonSurvenu
+  définition cas.date_d_observation égal à |2021-10-15|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Absent
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = EnAttente
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas12:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas12:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, aucune demande après la limite : tardive.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à NonSurvenu
+  définition cas.date_d_observation égal à |2021-10-16|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu ExactementTroisMois
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Tardive
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas13:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas13:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; expiration le 2022-01-15, limite le 2021-10-15, date de demande inconnue : inconnue.
+  définition cas.date_d_effet_de_l_option égal à |2020-01-15|
+  définition cas.nouvelle_demande égal à DateInconnue
+  définition cas.date_d_observation égal à |2021-10-15|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu ExactementTroisMois
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-01-15|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-10-15|
+  assertion cas.état_de_la_nouvelle_demande = Inconnue
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas14:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas14:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; effet un 29 février sans anniversaire reçu, expiration et limite absentes : à qualifier.
+  définition cas.date_d_effet_de_l_option égal à |2020-02-29|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2022-02-28|
+  définition cas.date_d_observation égal à |2022-02-28|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Absent
+  assertion cas.date_limite_de_dépôt = Absent
+  assertion cas.état_de_la_nouvelle_demande = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas15:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas15:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; effet un 29 février, anniversaire reçu le 2022-03-01, limite le 2021-12-01, dépôt à la limite : recevable.
+  définition cas.date_d_effet_de_l_option égal à |2020-02-29|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2021-12-01|
+  définition cas.date_d_observation égal à |2021-12-01|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu |2022-03-01|
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-03-01|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2021-12-01|
+  assertion cas.état_de_la_nouvelle_demande = Recevable
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas16:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas16:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; effet le 2020-05-31, expiration le 2022-05-31, limite au dernier jour de février 2022 selon la convention reçue : recevable à la limite.
+  définition cas.date_d_effet_de_l_option égal à |2020-05-31|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2022-02-28|
+  définition cas.date_d_observation égal à |2022-02-28|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Présent contenu DernierJourDuMois
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-05-31|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2022-02-28|
+  assertion cas.état_de_la_nouvelle_demande = Recevable
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas17:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas17:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; effet le 2020-05-31, expiration le 2022-05-31, limite reportée au 2022-03-03 selon la convention reçue : recevable à la limite.
+  définition cas.date_d_effet_de_l_option égal à |2020-05-31|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2022-03-03|
+  définition cas.date_d_observation égal à |2022-03-03|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Présent contenu JourExcédentaireReporté
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-05-31|
+  assertion cas.date_limite_de_dépôt = Présent contenu |2022-03-03|
+  assertion cas.état_de_la_nouvelle_demande = Recevable
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD382_23Cas18:
+  cas champ d'application MonnaieSocialD382_23
+
+champ d'application TestMonnaieSocialD382_23Cas18:
+  # LEGIARTI000006736692, version applicable du 2006-11-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; effet le 2020-05-31, expiration le 2022-05-31, quantième inexistant en février sans convention reçue, limite absente : à qualifier.
+  définition cas.date_d_effet_de_l_option égal à |2020-05-31|
+  définition cas.nouvelle_demande égal à SurvenuLe contenu |2022-02-28|
+  définition cas.date_d_observation égal à |2022-02-28|
+  définition cas.appréciation_borne_du_dépôt_à_trois_mois égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_délai_de_dépôt égal à Présent contenu DélaiMinimal
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.appréciation_convention_des_trois_mois égal à Absent
+  assertion cas.date_d_expiration_de_l_option = Présent contenu |2022-05-31|
+  assertion cas.date_limite_de_dépôt = Absent
+  assertion cas.état_de_la_nouvelle_demande = ÀQualifier
+```
