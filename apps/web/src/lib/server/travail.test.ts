@@ -19,8 +19,8 @@ import { and, eq, like, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
 import { claimTask } from './desk.ts'
-import { neededDeskTask } from './desk-catalog.ts'
-import { frozenInterfaces } from './interfaces.ts'
+import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
+import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
 import {
   DEPOTS_PAR_SESSION,
   examinerTraductions,
@@ -32,7 +32,14 @@ import {
   sansCritique,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
-import { contratDe, fauteDuTesteur, ficheFusionnee, nomDejaPris, resumer } from './travail-traduction.ts'
+import {
+  contratDe,
+  declarationPrise,
+  fauteDuTesteur,
+  ficheFusionnee,
+  nomDejaPris,
+  resumer,
+} from './travail-traduction.ts'
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
 setDefaultTimeout(30_000)
@@ -825,6 +832,64 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, v1))
         await tx.delete(articleStatus).where(eq(articleStatus.articleId, id))
         for (const t of [v1, v2, v3, revisionId]) await tx.delete(deskTask).where(eq(deskTask.id, t))
+      })
+    }
+  })
+
+  test('un article publié avec un défaut est retraduit quand sa nouvelle fiche arrive', async () => {
+    const publie = [...compiledCorpusArticles().values()].find((c) => c.interface && c.file.startsWith('ct/'))
+    if (!publie) throw new Error('Aucun article publié')
+    const node = publie.legiarti
+    // Ses propres noms ne sont pas une collision ; ceux d'un autre article le restent.
+    expect(declarationPrise(publie.signature)).not.toBeNull()
+    expect(declarationPrise(publie.signature, node)).toBeNull()
+
+    const [v1, v2] = [`translate-${node}-v1`, `translate-${node}-v2`]
+    const lire = async (tache: string) =>
+      (await db.select().from(deskTask).where(eq(deskTask.id, tache)))[0] ?? null
+    const dejaFaite = async () =>
+      (
+        await db
+          .select()
+          .from(deskTask)
+          .where(and(like(deskTask.id, `translate-${node}%`), alreadyTranslatedTask))
+      ).length
+    try {
+      await ecrire(async (tx) => {
+        const [modele] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
+        if (modele) await tx.insert(legalArticle).values({ ...modele, id: node, num: 'L1-3' })
+        await tx.insert(articleStatus).values({ articleId: node, level: 'N2' })
+        await tx.insert(deskTask).values({
+          id: v1,
+          role: 'translate',
+          priority: -2,
+          payload: {
+            node,
+            legal_units: [],
+            interface: 'Essai@v1',
+            context_pack: { objective: '', code_title: '', article_number: 'L1-3' },
+            blind_to: [],
+            allowed_paths: [publie.file],
+          },
+        })
+      })
+      expect(await dejaFaite()).toBe(1)
+      await examinerTraductions(db, {
+        spec: () => ({ interface: 'Essai@v2' }),
+        obstacle: () => null,
+        calcule: () => true,
+      })
+      expect(await lire(v1)).toBeNull()
+      expect(await lire(v2)).toMatchObject({
+        priority: 0,
+        payload: { retraduction: {}, interface: 'Essai@v2' },
+      })
+      expect(await dejaFaite()).toBe(0)
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(deskTask).where(like(deskTask.id, `translate-${node}%`))
+        await tx.delete(articleStatus).where(eq(articleStatus.articleId, node))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, node))
       })
     }
   })

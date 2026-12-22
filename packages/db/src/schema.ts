@@ -398,6 +398,8 @@ export type DeskTaskPayload = {
   allowed_paths: string[]
   /** Tâche `analyst` qui remplace une fiche fusionnée : version à écrire et défaut à corriger. */
   revision?: { version: number; motif: string }
+  /** Tâche `translate` dont l'article est déjà publié : la nouvelle traduction remplace l'ancienne. */
+  retraduction?: { motif?: string }
 }
 
 /** Une ligne par tâche et au plus un bail actif. Le client seul reçoit l'identifiant brut du bail. */

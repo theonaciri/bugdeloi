@@ -303,7 +303,14 @@ export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
         robot: /^coderabbit/i.test(t.comments.nodes[0]?.author?.login ?? ''),
       })),
     fichiers: pr.files.nodes.map((f) => f.path),
-    alteres: pr.files.nodes.filter((f) => f.changeType !== 'ADDED').map((f) => f.path),
+    // Une traduction reprise remplace le fichier publié ; son contenu est ensuite comparé à celui de la base.
+    alteres: pr.files.nodes
+      .filter(
+        (f) =>
+          f.changeType !== 'ADDED' &&
+          !(f.changeType === 'MODIFIED' && f.path.endsWith('.catala_fr') && attendus.includes(f.path)),
+      )
+      .map((f) => f.path),
     attendus,
   }
 }
@@ -408,7 +415,13 @@ function retirerDeLaBranche(train: Train, paths: string[], motif: string) {
   if (presents.length === train.fichiers.length) return fermer(train, motif)
   if (presents.length === 0) return
   placer(train.branch, `origin/${train.branch}`)
-  git('rm', '--quiet', '--', ...presents)
+  // Un fichier déjà publié revient à sa version de main : le retirer supprimerait l'ancienne traduction.
+  const publies = presents.filter(
+    (p) => commande(['git', 'cat-file', '-e', `origin/main:${p}`], DEPOT, true).ok,
+  )
+  const nouveaux = presents.filter((p) => !publies.includes(p))
+  if (publies.length) git('checkout', '--quiet', 'origin/main', '--', ...publies)
+  if (nouveaux.length) git('rm', '--quiet', '--', ...nouveaux)
   const titre = `Retirer ${presents.length} fiche(s) du train`
   git(
     'commit',
@@ -445,7 +458,16 @@ function relecturesValables(train: Train): string[] {
     if (relu === train.head) return true
     commande(['git', 'fetch', '--quiet', 'origin', relu], DEPOT, true)
     const diff = commande(['git', 'diff', '--name-only', '--diff-filter=d', relu, train.head], DEPOT, true)
-    return diff.ok && diff.sortie === ''
+    // Un fichier revenu à sa version de main est un retrait, comme un fichier supprimé.
+    return (
+      diff.ok &&
+      diff.sortie
+        .split('\n')
+        .filter(Boolean)
+        .every(
+          (f) => commande(['git', 'diff', '--quiet', 'origin/main', train.head, '--', f], DEPOT, true).ok,
+        )
+    )
   })
 }
 

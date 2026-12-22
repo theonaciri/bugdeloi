@@ -79,7 +79,6 @@ import { alreadyTranslatedTask, notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import { computeWorkStats, workStats } from './model-stats.ts'
 import {
-  chargerDeclarations,
   compiler,
   contratDe,
   declarationPrise,
@@ -626,7 +625,14 @@ async function appliquerSuite(tx: Tx, t: Ouverte, suite: Suite, condition: SQL |
             ...change,
             id,
             priority: suite.priority,
-            payload: { ...t.payload, interface: suite.interface_ },
+            payload: {
+              ...t.payload,
+              interface: suite.interface_,
+              // Article déjà publié : la nouvelle traduction remplace l'ancienne au lieu d'être jugée inutile.
+              ...(compiledCorpusArticles().has(t.payload.node)
+                ? { retraduction: t.payload.retraduction ?? {} }
+                : {}),
+            },
           },
     )
     .where(condition)
@@ -647,7 +653,14 @@ export async function examinerTraductions(database: Db, fiches: Fiches = enLigne
     .select({ id: deskTask.id, payload: deskTask.payload, priority: deskTask.priority })
     .from(deskTask)
     // Un article déjà traduit ailleurs retrouverait ses propres noms dans le corpus et passerait pour une collision.
-    .where(and(eq(deskTask.role, 'translate'), isNull(deskTask.completedAt), not(alreadyTranslatedTask)))
+    // Une traduction publiée puis mise en cause attend sa nouvelle fiche : elle reste suivie.
+    .where(
+      and(
+        eq(deskTask.role, 'translate'),
+        isNull(deskTask.completedAt),
+        or(not(alreadyTranslatedTask), eq(deskTask.priority, PAUSE.attendFiche)),
+      ),
+    )
   const revisions = await database
     .select({ id: deskTask.id })
     .from(deskTask)
@@ -772,7 +785,7 @@ async function examinerAuBesoin(database: Db): Promise<void> {
 function obstacle(legiarti: string): string | null {
   const contrat = contratDe(legiarti)
   if (!contrat) return 'La fiche précédente ne déclare pas son interface en Catala'
-  const pris = nomDejaPris(contrat.declaration)
+  const pris = nomDejaPris(contrat.declaration, legiarti)
   return pris ? `Le nom « ${pris} » existe déjà dans le corpus : l'interface change de noms` : null
 }
 
@@ -914,6 +927,7 @@ async function remettre(
       segments,
       relever(segments),
       consignes.map((c) => c.body),
+      tache?.payload.retraduction?.motif,
       etape,
     )
     return { etat: 'tache', bail, session, id, texte }
@@ -1283,10 +1297,10 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         // Une v2 garde le nom de l'interface qu'elle remplace, sauf s'il est pris par du code du corpus.
         pris: (nom) =>
           revision && nom === ancienNom
-            ? chargerDeclarations().has(`champ d'application ${nom}`)
+            ? declarationPrise(`déclaration champ d'application ${nom}:`, source.legiarti) !== null
             : nomPris(nom),
         // L'interface qu'une v2 remplace n'a pas de code : seuls les noms du corpus compilé comptent.
-        collision: (texte) => declarationPrise(texte) !== null,
+        collision: (texte) => declarationPrise(texte, source.legiarti) !== null,
         ...(revision ? { revision } : {}),
         provenance: `Fiche rédigée par formulaire au guichet BugDeLoi : ${auteurs}. Contrôles mécaniques passés ; relecture indépendante en attente. L'interface est figée à la fusion.`,
       })
