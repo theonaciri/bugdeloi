@@ -201,6 +201,24 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
     'LECTURE_SANS_EFFET',
   ])
 
+  // Un nom que le serveur écrit déjà déplacerait une variante sans que les règles le sachent.
+  for (const nom of ['AideHorsChamp', 'FaitLe'])
+    expect(avecLectures(lectures.map((l, i) => (i ? l : { ...l, nom })))).toContain('NOM_DOUBLE')
+  // Citer les noms ne suffit pas : chaque lecture choisie doit mener à un résultat.
+  const lire = (...si: string[]) =>
+    codes({
+      ...form,
+      regles: [
+        ...juste.regles,
+        ...si.map((s) => ({ segments: ['A1.1'], si: s, alors: 'recevable est vrai' })),
+      ],
+    })
+  expect(lire('appréciation_lecture_1 est inconnue : à qualifier (JourInclus ou JourExclu)')).toEqual([
+    'LECTURE_SANS_EFFET',
+  ])
+  expect(lire('appréciation_lecture_1 est JourInclus')).toEqual(['LECTURE_SANS_EFFET'])
+  expect(lire('appréciation_lecture_1 = « JourInclus » ou « JourExclu »')).toEqual([])
+
   // L'agent déclare lui-même l'entrée, avec ses variantes : elle n'est écrite qu'une fois.
   const declarer = (nom: string) => {
     const sienne = {
@@ -240,6 +258,10 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   expect(codes({ ...base, ambiguites: [{ ...form.ambiguites[0], lectures: trois }] })).toContain(
     'TYPE_INVALIDE',
   )
+  const discordantes = lectures.map((l, i) => ({ ...l, nom: ['DernierJour', 'AutreJour'][i] }))
+  expect(codes({ ...base, ambiguites: [{ ...form.ambiguites[0], lectures: discordantes }] })).toEqual([
+    'LECTURE_SANS_NOM',
+  ])
   const double = { ...lecture, nom: 'appreciation_lecture_1' }
   expect(codes({ ...base, entrees: [...base.entrees, double] })).toContain('NOM_DOUBLE')
 
@@ -359,7 +381,17 @@ test('la date d’application est toujours connue ; un taux s’essaie en pource
     ...juste,
     regles: [...juste.regles, { segments: ['A2'], si, alors: 'aide vaut 0' }],
   })
-  expect(codes(avec('date_d_application est inconnue'))).toEqual(['DATE_TOUJOURS_CONNUE'])
+  for (const si of [
+    'date_d_application est inconnue',
+    'date_d_application=Absent',
+    'date_d_application non renseignée',
+  ])
+    expect(codes(avec(si))).toEqual(['DATE_TOUJOURS_CONNUE'])
+  for (const si of [
+    'date_d_application ≥ notification inconnue',
+    'date_d_application connue et notification inconnue',
+  ])
+    expect(codes(avec(si))).toEqual([])
   expect(codes(avec('date_d_application est antérieure à 2021, notification inconnue'))).toEqual([])
 
   const texte = '<p>La prime est due si le taux dépasse 105 %.</p>'
