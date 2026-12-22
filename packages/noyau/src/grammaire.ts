@@ -175,7 +175,7 @@ const ouvre = (mot: string, avant: string, apres: string, ensuite: string): bool
   (mot === 'que' && ((apres === 'ce' && ensuite === 'soit') || (avant === 'sans' && apres === 'celle-ci')))
 /** Noms qui sont aussi des verbes (« la fraude menace… ») : ils ne comptent comme noms qu'après un de ces mots. */
 const AMBIGUS = new Set(
-  'fait demande demeure offre compte mesure forme menace recherche annonce adresse contrôle fraude support écrit souscrit pratique commerce date mise part titre'.split(
+  'fait demande demeure offre compte mesure forme menace recherche annonce adresse contrôle fraude support écrit souscrit pratique commerce date mise part titre fausse'.split(
     ' ',
   ),
 )
@@ -278,6 +278,13 @@ function faits(texte: string, decalage: number, accord: 'puni' | 'punie'): Desig
   if (libre !== null) throw refus('phrase_non_reconnue', 'a une proposition sans verbe reconnu')
   if (!/^(?:la |toute |l'inobservation )/i.test(texte) !== (accord === 'puni'))
     throw refus('phrase_non_reconnue', 'ne s’accorde pas avec la peine')
+  // « … fausse la concurrence et, en cas de fraude, est puni » : le même sujet a deux verbes, et rien d'autre qu'un complément ne
+  // suit « et ». Une énumération ne reprend jamais par une virgule ni par ces mots.
+  const suspendu =
+    /(?<!\p{L})(?:et|ou|mais),|(?<!\p{L})(?:et|ou|mais) (?:(?:à|de|pour) (?:ce|cet|cette)|au titre|par|en|dans|sans|sur|avec|après|avant|sous|hors|lorsque|moyennant|conformément|préalablement|directement|effectivement|explicitement)(?!\p{L})/iu.exec(
+      reste,
+    )
+  if (suspendu) throw refus('phrase_non_reconnue', `a peut-être un second verbe, après « ${suspendu[0]} »`)
   // « Le fait de F est interdit et est puni… » : une seconde règle, coupée au milieu.
   if (/(?:^|[ '])(?:et|ou|ni|mais|qui|que|ne|sinon|il|elle)$/u.test(reste.replace(/,$/, '')))
     throw refus('phrase_non_reconnue', 'n’est pas une description complète')

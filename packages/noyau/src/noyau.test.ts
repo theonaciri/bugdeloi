@@ -182,6 +182,12 @@ describe('peines', () => {
       `Le non-respect des conditions de vente fausse la concurrence et en cas de refus de vendre, le professionnel ${fin}`,
       `Le non-respect des conditions fausse la concurrence et en cas de fraude dans l'activité qu'il exerce le professionnel ${fin}`,
       `Le non-respect des conditions prévues à l'article L. 1 fausse la concurrence et en application de l'article L. 2 le professionnel ${fin}`,
+      // Septième revue adverse : un seul sujet, deux verbes.
+      `Le fait de fournir des renseignements inexacts fausse la concurrence et, en cas de fraude, ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et en cas de fraude ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et à ce titre ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et de ce fait ${fin}`,
+      `Le fait de vendre à perte ou, sans autorisation, ${fin}`,
       `Le fait § de vendre ${fin}`,
       `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
     ])
