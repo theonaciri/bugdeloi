@@ -215,3 +215,24 @@ test('aucun chiffre n’échappe à la lecture', () => {
   expect(lire('montant égal à 120 € + 35k')).toContain(null)
   expect(lire('article_12 égal à 120 €')).toEqual([12000])
 })
+
+test('un bloc en retrait après un essai garde ses constantes', () => {
+  const code = [
+    '  montant perdu 7 €',
+    '#[test]',
+    "déclaration champ d'application TestX:",
+    "  cas champ d'application X",
+    '',
+    "champ d'application TestX:",
+    '  assertion cas.montant = 120 €',
+    '',
+    "  champ d'application X:",
+    '    définition plafond égal à 35 €',
+    '  #[test]',
+    "  déclaration champ d'application TestY:",
+    "    cas champ d'application X",
+    "  champ d'application TestY:",
+    '    assertion cas.montant = 99 €',
+  ].join('\n')
+  expect(constantes(sansTests(code)).map((c) => c.valeur)).toEqual([700, 3500])
+})

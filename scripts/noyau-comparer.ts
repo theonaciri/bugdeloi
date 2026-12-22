@@ -117,16 +117,17 @@ export function section(fichier: string, legiarti: string): { prose: string; cod
 
 /** Retire les commentaires et les champs d'application `#[test]`, déclaration et corps. */
 export function sansTests(code: string): string {
-  // Un bloc commence à chaque ligne sans retrait qui n'est pas un commentaire.
+  // Un bloc commence à son mot-clé, quel que soit le retrait, ou à toute ligne sans retrait.
   const blocs: { test: boolean; lignes: string[] }[] = []
   let test = false
   for (const brute of code.split('\n')) {
-    if (brute.startsWith('#[test]')) test = true
+    if (/^\s*#\[test\]/.test(brute)) test = true
     const ligne = brute.replace(/#.*$/, '')
-    if (/^\S/.test(ligne)) {
+    if (/^(?:\S|\s+(?:déclaration|champ d'application)(?![\p{L}\p{N}_]))/u.test(ligne)) {
       blocs.push({ test, lignes: [ligne] })
       test = false
-    } else blocs.at(-1)?.lignes.push(ligne)
+    } else if (blocs.length) blocs.at(-1)?.lignes.push(ligne)
+    else blocs.push({ test: false, lignes: [ligne] })
   }
   const nom = (l: string) => /champ d'application ([\p{L}\p{N}_]+)/u.exec(l)?.[1]
   const essais = new Set(blocs.filter((b) => b.test).map((b) => nom(b.lignes[0] as string)))
