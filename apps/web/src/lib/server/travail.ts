@@ -72,6 +72,7 @@ import {
   compiler,
   contratDe,
   declarationPrise,
+  derniereFiche,
   erreurDe,
   fauteDuTesteur,
   ficheFusionnee,
@@ -493,8 +494,14 @@ type Ouverte = Pick<Ligne, 'id' | 'payload' | 'priority'>
 interface Fiches {
   spec: (legiarti: string) => { interface: string } | undefined
   obstacle: (legiarti: string) => string | null
+  /** La dernière fiche annonce un calcul, que son interface soit lisible ou non. */
+  calcule: (legiarti: string) => boolean
 }
-const enLigne: Fiches = { spec: (legiarti) => frozenInterfaces().get(legiarti), obstacle }
+const enLigne: Fiches = {
+  spec: (legiarti) => frozenInterfaces().get(legiarti),
+  obstacle,
+  calcule: (legiarti) => ['calculable', 'mixte'].includes(derniereFiche(legiarti)?.category ?? ''),
+}
 
 interface Suite {
   priority: number
@@ -505,6 +512,8 @@ interface Suite {
 /** Ce que la fiche en ligne impose à une traduction ouverte. `null` : rien à changer. */
 function suiteSelonFiche(t: Ouverte, fiches: Fiches): Suite | null {
   const spec = fiches.spec(t.payload.node)
+  if (!spec && fiches.calcule(t.payload.node))
+    return { priority: PAUSE.obstacle, motif: "L'interface de la fiche précédente est illisible" }
   // La fiche la plus récente classe l'article hors périmètre : il n'y a plus rien à traduire.
   if (!spec) return t.priority === PAUSE.sansObjet ? null : { priority: PAUSE.sansObjet }
   const nouvelle = spec.interface !== t.payload.interface
@@ -551,9 +560,12 @@ async function appliquerSuite(tx: Tx, t: Ouverte, suite: Suite, condition: SQL |
 }
 
 const LOT = 20
+/** L'intégrateur peut mettre une traduction en attente après l'examen : il est donc refait, sans redémarrage. */
+const EXAMEN_MS = 10 * 60_000
 let examen: Promise<void> | null = null
+let prochainExamen = 0
 /**
- * Hors de toute prise, une fois par version en ligne : met en pause les traductions que leur fiche empêche, ouvre la
+ * Hors de toute prise, au démarrage puis toutes les dix minutes : met en pause les traductions que leur fiche empêche, ouvre la
  * réécriture de cette fiche, et relance celles qu'une nouvelle version a débloquées. Les fichiers sont lus avant ;
  * chaque lot est une transaction courte qui ne touche qu'aux tâches libres, encore dans l'état lu.
  */
@@ -583,10 +595,12 @@ export async function examinerTraductions(database: Db, fiches: Fiches = enLigne
     }, readWrite)
 }
 
-function examinerUneFois(database: Db): Promise<void> {
-  examen ??= examinerTraductions(database).catch((error) => {
+function examinerAuBesoin(database: Db): Promise<void> {
+  if (examen && Date.now() < prochainExamen) return examen
+  prochainExamen = Date.now() + EXAMEN_MS
+  examen = examinerTraductions(database).catch((error) => {
     // Le prochain appel réessaie ; la prise contrôle de toute façon chaque fiche.
-    examen = null
+    prochainExamen = 0
     console.error('[guichet MCP] examen des traductions', error)
   })
   return examen
@@ -601,7 +615,7 @@ function obstacle(legiarti: string): string | null {
 }
 
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
-  await examinerUneFois(database)
+  await examinerAuBesoin(database)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
   nomPris('')
@@ -632,7 +646,14 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       )
       .limit(1)
       .for('update')
-    if (tenue) {
+    const depassee =
+      tenue?.role === 'translate'
+        ? suiteSelonFiche({ id: tenue.id, payload: tenue.payload, priority: 0 }, enLigne)
+        : null
+    if (tenue && depassee) {
+      // La fiche a changé depuis la remise : ce travail serait refusé au dépôt, la session repart du guichet.
+      await appliquerSuite(tx, tenue, depassee, eq(deskTask.id, tenue.id))
+    } else if (tenue) {
       const bail = randomUUID()
       await tx
         .update(deskTask)

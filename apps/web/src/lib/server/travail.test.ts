@@ -470,9 +470,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     const [article] = await db.select().from(legalArticle).where(eq(legalArticle.id, id))
     const lire = async (tache: string) =>
       (await db.select().from(deskTask).where(eq(deskTask.id, tache)))[0] ?? null
-    const fiches = (interface_: string | null, motif: string | null = null) => ({
+    const fiches = (interface_: string | null, motif: string | null = null, calcule = false) => ({
       spec: () => (interface_ ? { interface: interface_ } : undefined),
       obstacle: () => motif,
+      calcule: () => calcule,
     })
     try {
       await ecrire(async (tx) => {
@@ -539,6 +540,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       await examinerTraductions(db, fiches(null))
       expect((await lire(v2))?.priority).toBe(-3)
       expect(await lire(`${taskId}-v3`)).toBeNull()
+
+      // Fiche calculable dont l'interface est illisible : elle se réécrit, l'article n'est pas « sans calcul ».
+      await examinerTraductions(db, fiches(null, null, true))
+      expect((await lire(v2))?.priority).toBe(-1)
 
       // Une tâche en main n'est jamais modifiée.
       await ecrire((tx) =>
@@ -702,6 +707,29 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       const [apres] = await db.select().from(deskTask).where(eq(deskTask.id, v2))
       expect(apres?.payload.interface).toBe(spec.interface)
       expect(apres?.leaseDigest).not.toBeNull()
+
+      // Bail encore actif quand la fiche change : la même session repart d'une tâche neuve, sous un autre bail.
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({
+            id: v1,
+            payload: {
+              ...(apres?.payload as NonNullable<typeof apres>['payload']),
+              interface: spec.interface.replace('@v2', '@v1'),
+            },
+          })
+          .where(eq(deskTask.id, v2)),
+      )
+      const encore = await appeler('prendre_travail', {
+        session: prise.session,
+        modele: 'gpt-6.3-astra',
+        role: 'traduire',
+      })
+      expect(encore.t).toContain('INTERFACE FIGÉE')
+      expect(encore.t).not.toContain('Remarque ancienne')
+      expect(encore.bail).not.toBe(prise.bail)
+      expect(await db.select().from(deskTask).where(eq(deskTask.id, v1))).toEqual([])
     } finally {
       await ecrire(async (tx) => {
         await tx.delete(workSubmission).where(eq(workSubmission.node, node))
