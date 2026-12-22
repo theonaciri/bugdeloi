@@ -444,6 +444,12 @@ function relecturesValables(train: Train): string[] {
   })
 }
 
+/** Git réécrit CRLF en LF : seule cette fin de ligne est ignorée. Un retour chariot isolé reste un caractère du texte. */
+export function memeContenu(depose: string, enPr: string): boolean {
+  const normaliser = (t: string) => t.replace(/\r\n/g, '\n').trim()
+  return normaliser(depose) === normaliser(enPr)
+}
+
 /** État complet d'un train : PR relue sur GitHub, fiches attendues en base, relectures encore valables. */
 async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   const depots = await depotsDuTrain(branche)
@@ -455,8 +461,7 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   const changes = depots.filter((d) => {
     if (!train.fichiers.includes(d.path)) return false
     const lu = commande(['git', 'show', `${train.head}:${d.path}`], DEPOT, true)
-    // Git réécrit les fins de ligne : elles ne sont pas un changement de contenu.
-    return !lu.ok || lu.sortie !== d.content.replace(/\r/g, '').trim()
+    return !lu.ok || !memeContenu(d.content, lu.sortie)
   })
   return {
     ...train,
