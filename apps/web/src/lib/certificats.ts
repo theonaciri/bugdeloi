@@ -68,6 +68,7 @@ const UNITES: Record<string, string> = {
   heure: 'heure',
   point: 'point',
   unité: '',
+  classe: 'classe',
 }
 export function mesure(m: { valeur: number; unite: string }): string {
   const nombre = (x: number) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 4 }).format(x)
@@ -83,6 +84,15 @@ export function resumer(p: Primitive): string | null {
       return `${p.objet.texte} : ${mesure(p.mesure)}.`
     case 'limite':
       return `${p.objet.texte} : ${p.sens === 'maximum' ? 'au plus' : 'au moins'} ${mesure(p.mesure)}.`
+    case 'peine': {
+      const peines = [
+        p.emprisonnement && `${mesure(p.emprisonnement)} d’emprisonnement`,
+        p.amende && `${mesure(p.amende)} d’amende`,
+        p.classe &&
+          `amende des contraventions de ${p.classe.valeur}${p.classe.valeur === 1 ? 're' : 'e'} classe`,
+      ]
+      return `${p.faits.texte} : ${peines.filter(Boolean).join(' et ')}.`
+    }
     case 'délai':
       return `${p.acte.texte} : dans les ${mesure(p.mesure)}, départ : ${p.depart.texte}${p.exception ? `, ou ${mesure(p.exception.mesure)} ${enCasDe(p.exception.circonstance.texte)}` : ''}.`
     case 'autorisation':

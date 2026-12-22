@@ -67,6 +67,93 @@ describe('nombres', () => {
   })
 })
 
+describe('peines', () => {
+  const FAIT = "Le fait de ne pas remettre le document prévu à l'article L. 1"
+  const lire = (t: string) => {
+    const r = reconnaitre(t)
+    if (!r.ok) return r.motif
+    const [p] = r.representation.primitives
+    if (p?.genre !== 'peine') return p?.genre
+    const m = (x: { valeur: number; unite: string } | null) => (x ? `${x.valeur} ${x.unite}` : '-')
+    return [m(p.emprisonnement), m(p.amende), m(p.classe), ...p.faits.renvois.map((x) => x.num)].join(' | ')
+  }
+  test('chaque écriture admise donne la peine du texte', () => {
+    const cas: [string, string][] = [
+      [`${FAIT} est puni d'une amende de 3 750 euros.`, '- | 375000 centime | - | L1'],
+      [`${FAIT}, est puni de 15 000 € d'amende.`, '- | 1500000 centime | - | L1'],
+      [
+        `${FAIT} est puni d'un emprisonnement d'un an et d'une amende de 3 750 euros.`,
+        '1 an | 375000 centime | - | L1',
+      ],
+      [
+        "La violation des interdictions prévues au II de l'article L. 2 est punie d'une peine d'emprisonnement de deux ans et d'une amende de 300 000 euros.",
+        '2 an | 30000000 centime | - | L2',
+      ],
+      [
+        `${FAIT} est puni de six mois d'emprisonnement et de 6 000 euros d'amende.`,
+        '6 mois | 600000 centime | - | L1',
+      ],
+      [
+        `${FAIT} est puni de l'amende prévue pour les contraventions de la quatrième classe.`,
+        '- | - | 4 classe | L1',
+      ],
+      [
+        `${FAIT} est puni de la peine d'amende prévue pour les contraventions de la 5 e classe.`,
+        '- | - | 5 classe | L1',
+      ],
+      [
+        "Le fait de méconnaître les dispositions des articles R. 1, R. 2-3 et D. 4 bis, sauf urgence, est puni d'une amende de 10 euros.",
+        '- | 1000 centime | - | R1 | R2-3 | D4bis',
+      ],
+    ]
+    for (const [t, attendu] of cas) expect([t, lire(t)]).toEqual([t, attendu])
+  })
+  test('une conséquence cachée, une peine modulée ou un renvoi non lu sont refusés', () => {
+    const fin = "est puni d'une amende de 10 euros."
+    for (const t of [
+      // La peine ne finit pas la phrase.
+      `${FAIT} est puni d'une amende de 10 euros, prononcée autant de fois qu'il y a de salariés concernés.`,
+      `${FAIT} est puni d'une amende de 10 euros par salarié.`,
+      `${FAIT} est puni d'une amende de 10 euros. En cas de récidive, l'amende est doublée.`,
+      `${FAIT} est puni d'une amende de 10 euros ou d'un emprisonnement d'un an.`,
+      `${FAIT} est puni d'une amende pouvant atteindre 10 euros.`,
+      `${FAIT} est puni d'un emprisonnement de dix jours et d'une amende de 10 euros.`,
+      `${FAIT} est puni de l'amende prévue pour les contraventions de la sixième classe.`,
+      `${FAIT} n'${fin}`,
+      `${FAIT} peut être puni d'une amende de 10 euros.`,
+      // Une seconde règle est glissée dans la description.
+      `${FAIT} est interdit et ${fin}`,
+      `${FAIT} est puni d'un blâme et ${fin}`,
+      `Le fait de nuire, sans préjudice des peines encourues, ${fin}`,
+      `Le fait de nuire en récidive ${fin}`,
+      `En cas de récidive, le contrevenant ${fin}`,
+      // Un renvoi échappe à la lecture.
+      `Le fait de méconnaître les dispositions des articles L. 1 à L. 4 ${fin}`,
+      `Le fait de méconnaître les articles L. 1, L. 2 et L. 3 à L. 5 ${fin}`,
+      `Le fait de méconnaître les dispositions des 1° et 2° de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître les dispositions des I et II de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître le cinquième et le sixième alinéa de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître les dispositions des a et b de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître les dispositions de l'article L. 1 du code du travail ${fin}`,
+      `Le fait de méconnaître les dispositions des articles L. 1 et L. 2 du code du travail ${fin}`,
+      `Le fait de méconnaître l'article précédent ${fin}`,
+      `Le fait de méconnaître l'article L. 1-A ${fin}`,
+      `Le fait de méconnaître un décret ${fin}`,
+      `Le fait de méconnaître la loi ${fin}`,
+      `Le fait § de nuire ${fin}`,
+      `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
+    ])
+      expect([t, typeof lire(t) === 'string' && !lire(t)?.includes('|')]).toEqual([t, true])
+  })
+  test('la classe se relit, et une classe faussée est attrapée', () => {
+    const texte = "Le fait de nuire est puni de l'amende prévue pour les contraventions de la 5e classe."
+    const [p] = primitives(texte)
+    if (p?.genre !== 'peine' || !p.classe) throw new Error('classe non lue')
+    expect(relue(p.classe, texte)).toBe(true)
+    expect(relue({ ...p.classe, valeur: 4 }, texte)).toBe(false)
+  })
+})
+
 describe('grammaire', () => {
   test('une phrase dont un seul morceau n’est pas compris est refusée', () => {
     const refus: [string, string][] = [

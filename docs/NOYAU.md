@@ -44,10 +44,14 @@ point 5 ne s'applique pas. Avec au moins une règle, il porte `"règles"`.
 La règle de départage d'une élection est prouvée sur deux ou trois candidats quelconques, donc pour une liste de toute longueur. Son
 programme Catala est un gabarit : des essais le contrôlent, aucune preuve ne le relie à la règle.
 
+Une peine (« Le fait de … est puni de … ») est une transcription. Les faits restent mot pour mot, conditions comprises, et leurs
+renvois sont résolus. Seuls l'emprisonnement, l'amende ou la classe de contravention sont lus, et la phrase doit finir avec eux.
+
 ## Ce qu'il ne garantit pas
 
 - **Le sens des mots.** « Le montant mentionné à l'article L. 213-1 » reste une désignation : le certificat dit que ce montant
   vaut 120 €, pas à qui il s'applique.
+- **Les faits punis.** Le certificat ne dit ni s'ils sont réunis, ni ce qu'un autre texte ajoute (récidive, personnes morales).
 - **La justesse d'une forme.** Le lien entre une phrase et sa primitive tient à une forme écrite une fois, relue une fois et
   testée. C'est la partie la plus sensible du noyau, et la seule où une erreur de lecture du droit peut entrer.
 - **Ce que l'article ne dit pas** : jurisprudence, usages, prorogation d'un délai au jour ouvrable. Le champ `perimetre` du

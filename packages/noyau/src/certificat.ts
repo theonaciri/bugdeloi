@@ -84,6 +84,10 @@ const LIMITES: Record<Primitive['genre'], string[]> = {
   limite: [
     'La limite vaut pour la grandeur que le texte désigne. Sa mesure dans un cas réel est une donnée fournie.',
   ],
+  peine: [
+    'Les faits sont ceux que le texte décrit, conditions comprises. Le certificat ne dit pas s’ils sont réunis.',
+    'Les peines sont celles que cette phrase prévoit. La récidive, les personnes morales, les peines complémentaires et les autres textes ne sont pas lus.',
+  ],
   délai: [
     'Le délai est compté en jours de calendrier. La prorogation au premier jour ouvrable, que ce texte ne prévoit pas, n’est pas modélisée.',
     'La réponse décrit la situation à la date d’observation. Elle ne dit pas la conséquence d’un dépassement.',
@@ -105,9 +109,11 @@ function mesures(primitives: Primitive[]): Mesure[] {
   return primitives.flatMap((p) =>
     p.genre === 'délai'
       ? [p.mesure, ...(p.exception ? [p.exception.mesure] : [])]
-      : 'mesure' in p
-        ? [p.mesure]
-        : [],
+      : p.genre === 'peine'
+        ? [p.emprisonnement, p.amende, p.classe].filter((m) => m !== null)
+        : 'mesure' in p
+          ? [p.mesure]
+          : [],
   )
 }
 
@@ -192,7 +198,7 @@ export async function certifier(
         detail: `« ${mots} » ne mène à aucune version applicable`,
       }
     if (!integre(t)) throw new Error(`${t.legiarti} : texte différent de son empreinte LEGI`)
-    const lieu = localiser(mots, t.alineas)
+    const lieu = localiser(r.liste ? `visé à l'article ${mots}` : mots, t.alineas)
     if (!lieu.ok)
       return {
         ok: false,

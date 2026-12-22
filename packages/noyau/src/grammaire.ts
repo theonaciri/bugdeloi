@@ -10,13 +10,14 @@ import type {
   Designation,
   Mesure,
   Passage,
+  Peine,
   Primitive,
   Reconnaissance,
   Renvoi,
   Unite,
 } from './ir.ts'
 import lexique from './lexique.json'
-import { lireMesure } from './nombres.ts'
+import { lireClasse, lireMesure } from './nombres.ts'
 
 class Refus extends Error {
   constructor(
@@ -140,6 +141,67 @@ function grandeur(texte: string, decalage: number, mesure: Mesure): Designation 
   return designation(texte, decalage, /^(?:la )?limite d'âge/i)
 }
 
+// ─── Faits punis ────────────────────────────────────────────────────────────────────────────────
+
+const CHEMIN = String.raw`(?:(?:à la|au|à l'|à|du|de la|de l'|de) ${SUBDIVISION} ){0,4}`
+/** « des dispositions du premier alinéa de l'article L. 1 » : le mot qui précède le chemin ouvre le renvoi. */
+const RENVOI_FAITS = new RegExp(
+  String.raw`(?<!\p{L})(?!alinéas? |phrases? )\p{Ll}{2,} ${CHEMIN}(?:de |à |par )?l'article (${NUM})(?![\p{L}\d-])`,
+  'gu',
+)
+/** « aux articles L. 1, L. 2 et L. 3 ». Une plage (« L. 1 à L. 3 ») laisse un nombre non lu, donc un refus. */
+const LISTE_FAITS = new RegExp(
+  String.raw`(?<!\p{L})(?:aux|des|les) articles (${NUM}(?:, ${NUM})*(?: et | ou )${NUM})(?![\p{L}\d-])`,
+  'gu',
+)
+/**
+ * Ce qui ajouterait une conséquence ou laisserait un renvoi non lu dans la description des faits. Les conditions, elles, y ont
+ * leur place : elles font partie des faits et restent écrites en toutes lettres.
+ */
+const HORS_FAITS =
+  /(?<!\p{L})(?:punie?s?|passibles?|peines?|amendes?|sanction\p{L}*|préjudice|outre|récidive|doublée?s?|portée?s?|emprisonnement|contraventions?|articles?|alinéas?|phrases?|paragraphes?|sous-paragraphes?|sections?|sous-sections?|chapitres?|titres? \p{Lu}|livres?|parties? (?:législative|réglementaire)|décrets?|arrêtés?|annexes?|lois?|ordonnances?|codes?|directives?|règlements? (?:européens?|délégués?)|traités?)(?!\p{L})/iu
+
+/** Description des faits, gardée mot pour mot. Seuls ses renvois sont lus ; un seul qui échappe, et le noyau s'abstient. */
+function faits(texte: string, decalage: number): Designation {
+  const refus = (motif: Abstention, pourquoi: string) => new Refus(motif, `« ${texte} » ${pourquoi}`)
+  if (texte.includes('§')) throw refus('designation_conditionnelle', 'contient un renvoi non lu')
+  const renvois: Renvoi[] = []
+  const ajouter = (num: string, debut: number, fin: number, liste: boolean) =>
+    renvois.push({
+      num: num.replace(/[ .*]/g, ''),
+      code: null,
+      passage: { debut: decalage + debut, fin: decalage + fin },
+      ...(liste ? { liste: true as const } : {}),
+    })
+  // Les remplacements gardent la longueur : les positions restent celles du texte.
+  const reste = texte
+    .replace(LISTE_FAITS, (tout, suite: string, position: number) => {
+      const debut = position + tout.length - suite.length
+      for (const m of suite.matchAll(new RegExp(NUM, 'gu')))
+        ajouter(m[0], debut + m.index, debut + m.index + m[0].length, true)
+      return '§'.repeat(tout.length)
+    })
+    .replace(RENVOI_FAITS, (tout, num: string, position: number) => {
+      ajouter(num, position, position + tout.length, false)
+      return '§'.repeat(tout.length)
+    })
+  // « l'article L. 1 de la convention » : le renvoi lu n'est peut-être pas celui du code.
+  if (
+    /§ (?:du|de la|de l'|des|de ce|dudit|de cette) ?/u.test(reste) ||
+    /(?:alinéa|°|[IVX]|(?<!\p{L})[a-z]) §/u.test(reste)
+  )
+    throw refus('renvoi_non_lu', 'contient un renvoi dont la portée est incertaine')
+  if (!/^[\p{L} ',§-]+$/u.test(reste))
+    throw refus('designation_conditionnelle', 'contient un signe ou un nombre non lu')
+  const mot = HORS_FAITS.exec(reste)
+  if (mot) throw refus('designation_conditionnelle', `contient « ${mot[0]} »`)
+  // « Le fait de F est interdit et est puni… » : une seconde règle, coupée au milieu.
+  if (/(?:^|[ '])(?:et|ou|ni|mais|qui|que|ne|sinon|il|elle)$/u.test(reste.replace(/,$/, '')))
+    throw refus('phrase_non_reconnue', 'n’est pas une description complète')
+  renvois.sort((a, b) => a.passage.debut - b.passage.debut)
+  return { texte, passage: { debut: decalage, fin: decalage + texte.length }, renvois }
+}
+
 // ─── Formes ─────────────────────────────────────────────────────────────────────────────────────
 
 interface Phrase {
@@ -168,7 +230,42 @@ const N_JOURS = String.raw`[\p{L}\d][\p{L}\d -]*? jours`
 /** « jours » seuls : les jours ouvrés, ouvrables ou francs se comptent autrement et ne sont pas pris en charge. */
 const SUITE = String.raw`(?<mode>qui suivent|suivant|à compter de)`
 
+const DUREE = String.raw`(?:d'(?=un an)|de )(?<duree>[\p{L}\d][\p{L}\d -]*? (?:mois|ans?))`
+const EUROS = String.raw`(?<amende>\d[\d ]*(?: €| euros))`
+/** Écritures d'une peine. La phrase finit avec elle : « prononcée autant de fois que… » n'est pas lu. */
+const PEINES = [
+  String.raw`(?:d'une amende de ${EUROS}|de ${EUROS.replace('<amende>', '<amende2>')} d'amende)`,
+  String.raw`(?:d'un |d'une peine d')emprisonnement ${DUREE} et d'une amende de ${EUROS}`,
+  String.raw`(?:d'une peine )?${DUREE} d'emprisonnement et (?:d'une amende de ${EUROS}|de ${EUROS.replace('<amende>', '<amende2>')} d'amende)`,
+  String.raw`de (?:l'amende|la peine d'amende) prévue pour les contraventions de (?:la )?(?<classe>[\p{L}\d]+(?: e)? classe)`,
+]
+const FAITS = String.raw`(?:Le fait,? (?:de |d'|pour )|(?:La|Toute) violation |(?:La|Toute) méconnaissance |L'inobservation |Toute infraction |Le non-respect |Le défaut )`
+
 const FORMES: Forme[] = [
+  ...PEINES.map(
+    (peine): Forme => ({
+      nom: 'peine',
+      motif: new RegExp(String.raw`^(?<faits>${FAITS}.+?),? est punie? ${peine}\.$`, 'u'),
+      lire: (g, ou, passage) => {
+        const lue = (cle: string, lire: typeof lireMesure, unites: Unite[]): Mesure | null => {
+          if (g[cle] === undefined) return null
+          const m = lire(g[cle], ou(cle))
+          if (!m || !unites.includes(m.unite))
+            throw new Refus('phrase_non_reconnue', `peine non lue : « ${g[cle]} »`)
+          return m
+        }
+        const p: Peine = {
+          genre: 'peine',
+          passage,
+          faits: faits(g.faits ?? '', ou('faits')),
+          emprisonnement: lue('duree', lireMesure, ['mois', 'an']),
+          amende: lue('amende', lireMesure, ['centime']) ?? lue('amende2', lireMesure, ['centime']),
+          classe: lue('classe', lireClasse, ['classe']),
+        }
+        return [p]
+      },
+    }),
+  ),
   {
     nom: 'valeur_fixée',
     motif:
@@ -384,11 +481,20 @@ export function reconnaitre(texte: string): Reconnaissance {
   // Aucun renvoi ne se perd : chaque article nommé dans le texte est rattaché à une primitive, donc résolu et épinglé.
   const lus = renvois(primitives)
   for (const m of texte.matchAll(/articles? /giu))
-    if (!lus.some((r) => r.passage.debut <= m.index && m.index < r.passage.fin))
+    if (
+      !lus.some(
+        (r) =>
+          (r.passage.debut <= m.index && m.index < r.passage.fin) ||
+          // Une liste commence juste après « articles » ; ses autres numéros ont été lus avec le premier.
+          (r.liste && r.passage.debut === m.index + m[0].length),
+      )
+    )
       return { ok: false, motif: 'renvoi_non_lu', detail: texte.slice(m.index, m.index + 60) }
   // Deux contraintes sur la même grandeur : leur compatibilité n'est pas étudiée, donc le noyau s'abstient. C'est peut-être
   // une anomalie du texte. Deux contraintes sur la même subdivision d'un article comptent comme la même grandeur ; si le
   // chemin ne permet pas de les distinguer avec certitude, elles comptent aussi.
+  if (primitives.filter((x) => x.genre === 'peine').length > 1)
+    return { ok: false, motif: 'contraintes_multiples', detail: 'Deux peines dans le même article' }
   const reglees: { nom: string; renvois: { cible: string; chemin: string }[] }[] = []
   for (const x of primitives) {
     if (x.genre !== 'valeur_fixée' && x.genre !== 'limite') continue

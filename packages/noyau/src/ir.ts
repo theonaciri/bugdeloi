@@ -10,7 +10,8 @@ export interface Passage {
   fin: number
 }
 
-export type Unite = 'centime' | 'millionième' | 'jour' | 'mois' | 'an' | 'heure' | 'point' | 'unité'
+export type Unite =
+  'centime' | 'millionième' | 'jour' | 'mois' | 'an' | 'heure' | 'point' | 'unité' | 'classe'
 
 /** Constante lue par le serveur. `valeur` est toujours un entier, dans l'unité indiquée : aucun arrondi. */
 export interface Mesure {
@@ -24,6 +25,8 @@ export interface Renvoi {
   num: string
   code: string | null
   passage: Passage
+  /** Numéro lu dans une liste (« des articles L. 1 et L. 2 ») : l'article entier est visé. */
+  liste?: true
 }
 
 /**
@@ -54,6 +57,19 @@ export interface Limite extends Base {
   objet: Designation
   sens: 'maximum' | 'minimum'
   mesure: Mesure
+}
+
+/**
+ * « Le fait de F est puni de P ». `faits` garde tous les mots de la description, conditions comprises : le noyau ne les
+ * interprète pas et ne dit jamais s'ils sont réunis. Seules les peines sont lues.
+ */
+export interface Peine extends Base {
+  genre: 'peine'
+  faits: Designation
+  emprisonnement: Mesure | null
+  amende: Mesure | null
+  /** Classe de la contravention, quand le texte renvoie à son amende sans la chiffrer. */
+  classe: Mesure | null
 }
 
 /** « Dans les N jours qui suivent E, A est fait », réductible par une circonstance. Un délai par destinataire. */
@@ -91,7 +107,7 @@ export interface SansCalcul extends Base {
   motif: string
 }
 
-export type Primitive = ValeurFixee | Limite | Delai | Autorisation | Election | SansCalcul
+export type Primitive = ValeurFixee | Limite | Peine | Delai | Autorisation | Election | SansCalcul
 
 /** D'où vient le lien entre le texte et la primitive. Seule une forme de la grammaire peut mener à un certificat. */
 export type Origine = { type: 'grammaire'; formes: string[] } | { type: 'proposition'; auteur: string }
