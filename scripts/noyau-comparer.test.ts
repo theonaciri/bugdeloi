@@ -69,7 +69,7 @@ describe('constantes', () => {
   test('lit les unités de Catala, pas les dates ni les noms', () => {
     expect(
       constantes(
-        'date_d_application >= |2016-07-01| et x_D213_1 et 3 000 € et 120,50 € et 5 % et 15 jour et 6 mois et 60',
+        'assertion date_d_application >= |2016-07-01| et x_D213_1 et 3 000 € et 120,50 € et 5 % et 15 jour et 6 mois et 60',
         ['2016-07-01'],
       ),
     ).toEqual([
@@ -201,4 +201,17 @@ test('sortie déterministe, sur un dépôt minimal', () => {
   } finally {
     rmSync(racine, { recursive: true, force: true })
   }
+})
+
+test('aucun chiffre n’échappe à la lecture', () => {
+  const lire = (code: string) => constantes(code, ['2016-07-01']).map((c) => c.valeur)
+  // La borne de version est une assertion sur `date_d_application`, pas un nom qui lui ressemble.
+  expect(lire('assertion date_d_application >= |2016-07-01|')).toEqual([])
+  expect(lire('si première_date_d_application >= |2016-07-01| alors 120 €')).toEqual([20160701, 12000])
+  expect(lire('si date_d_application >= |2016-07-01| alors 120 €')).toEqual([20160701, 12000])
+  expect(lire('(120 €,35 €)')).toEqual([12000, 3500])
+  expect(lire('[120 €;35 €]')).toEqual([12000, 3500])
+  // Un nombre collé à des lettres n'est ni un nom ni un littéral connu : on ne conclut pas.
+  expect(lire('montant égal à 120 € + 35k')).toContain(null)
+  expect(lire('article_12 égal à 120 €')).toEqual([12000])
 })

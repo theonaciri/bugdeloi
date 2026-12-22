@@ -36,7 +36,7 @@ export type Litteral = Constante | { valeur: null; unite: Constante['unite']; ec
 
 const MOTIF_NOMBRE = String.raw`\d{1,3}(?: \d{3})+(?:[,.]\d+)?|\d+(?:[,.]\d+)?`
 const LITTERAL = new RegExp(
-  String.raw`(?<![\p{L}\p{N}_,.])(${MOTIF_NOMBRE})(?![\p{L}\p{N}_])(?: ?(€|%)| (jour|mois|an)(?![\p{L}\p{N}_]))?`,
+  String.raw`(?<![\p{L}\p{N}_])(${MOTIF_NOMBRE})(?![\p{L}\p{N}_])(?: ?(€|%)| (jour|mois|an)(?![\p{L}\p{N}_]))?`,
   'gu',
 )
 /** Un « - » placé là où aucune valeur ne le précède est un signe, pas une soustraction. */
@@ -51,8 +51,8 @@ function exact(nombre: string, rang: number): number | null {
   return Number.isSafeInteger(x) ? x : null
 }
 
-/** La borne de version d'une traduction : `date_d_application >= |date du certificat|`. */
-const BORNE = /date_d_application\s*(?:>=|<=|<|>)\s*\|(\d{4}-\d{2}-\d{2})\|/g
+/** La borne de version d'une traduction : `assertion date_d_application >= |date du certificat|`. */
+const BORNE = /(?<![\p{L}\p{N}_])assertion\s+date_d_application\s*(?:>=|<=|<|>)\s*\|(\d{4}-\d{2}-\d{2})\|/gu
 
 /**
  * Constantes écrites dans du Catala sans commentaires. Seule la borne de version, à une date du certificat (`versions`), est
@@ -81,7 +81,12 @@ export function constantes(code: string, versions: string[] = []): Litteral[] {
     const valeur = SIGNE_MOINS.test(sans.slice(0, m.index)) ? null : exact(nombre, rang)
     return valeur === null ? { valeur, unite, ecrit } : { valeur, unite }
   })
-  return [...dates, ...nombres]
+  // Tout chiffre appartient à un nombre lu ou à un nom. Un seul qui échappe interdit de conclure à un accord.
+  const reste = sans.replace(LITTERAL, ' ').replace(/[\p{L}_][\p{L}\p{N}_]*/gu, ' ')
+  const perdus = (reste.match(/\S*\p{N}\S*/gu) ?? []).map(
+    (ecrit): Litteral => ({ valeur: null, unite: 'entier', ecrit }),
+  )
+  return [...dates, ...nombres, ...perdus]
 }
 
 /**
