@@ -1,0 +1,294 @@
+#### Article R174-5|LEGIARTI000006747922
+
+Le forfait journalier institué à l'article L. 174-4 est déterminé compte tenu du coût journalier moyen d'hébergement. Son montant qui ne peut excéder la moitié de ce coût est fixé par arrêté des ministres chargés de la sécurité sociale, de la santé, de l'agriculture, de l'économie, des finances et du budget.
+
+Interface `CssR174_5@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération CssR174_5IssuePlafondForfaitJournalier:
+  -- PlafondForfaitJournalierDéterminé contenu décimal
+  -- PlafondForfaitJournalierHorsChamp
+  -- PlafondForfaitJournalierDonnéeManquante
+
+déclaration énumération CssR174_5IssueMontantRespecteLePlafond:
+  -- MontantRespecteLePlafondDéterminé contenu booléen
+  -- MontantRespecteLePlafondHorsChamp
+  -- MontantRespecteLePlafondDonnéeManquante
+
+déclaration champ d'application CssR174_5:
+  entrée date_d_application contenu date
+  entrée coût_journalier_moyen_hébergement contenu optionnel de argent
+  entrée montant_fixé_par_arrêté contenu optionnel de argent
+  résultat plafond_forfait_journalier contenu CssR174_5IssuePlafondForfaitJournalier
+  résultat montant_respecte_le_plafond contenu CssR174_5IssueMontantRespecteLePlafond
+
+champ d'application CssR174_5:
+  # Article R174-5, LEGIARTI000006747922 : début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+
+  # Article R174-5, A1.1, A1.2 : Le plafond du forfait journalier est la moitié exacte du coût journalier moyen d'hébergement, sans arrondi.
+  définition plafond_forfait_journalier égal à
+    selon coût_journalier_moyen_hébergement sous forme
+    -- Présent contenu c : PlafondForfaitJournalierDéterminé contenu ((c / 1 €) * 0,5)
+    -- Absent : PlafondForfaitJournalierDonnéeManquante
+
+  # Article R174-5, A1.2 : Le montant fixé par arrêté ne peut excéder la moitié du coût : le double du montant est au plus le coût exact ; l'égalité est permise.
+  définition montant_respecte_le_plafond égal à
+    selon coût_journalier_moyen_hébergement sous forme
+    -- Présent contenu c : (selon montant_fixé_par_arrêté sous forme
+      -- Présent contenu m : MontantRespecteLePlafondDéterminé contenu (m + m <= c)
+      -- Absent : MontantRespecteLePlafondDonnéeManquante)
+    -- Absent : MontantRespecteLePlafondDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_5MontantSousLaMoitié:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5MontantSousLaMoitié:
+  # Cas d'essai synthétique (Article R174-5) : Coût 100 €, montant 40 € : plafond 50, montant respecté.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 40 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 50,0))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5MontantÉgalÀLaMoitié:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5MontantÉgalÀLaMoitié:
+  # Cas d'essai synthétique (Article R174-5) : Montant exactement la moitié : ne peut excéder permet l'égalité.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 50 €
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5MontantUnCentimeAuDessus:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5MontantUnCentimeAuDessus:
+  # Cas d'essai synthétique (Article R174-5) : Montant 50,01 € pour un coût de 100 € : 100,02 > 100, plafond dépassé.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 50,01 €
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5MontantUnCentimeEnDessous:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5MontantUnCentimeEnDessous:
+  # Cas d'essai synthétique (Article R174-5) : Montant 49,99 € pour un coût de 100 € : 99,98 ≤ 100, plafond respecté.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 49,99 €
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5MontantAuDessus:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5MontantAuDessus:
+  # Cas d'essai synthétique (Article R174-5) : Coût 100 €, montant 60 € : plafond dépassé.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 60 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 50,0))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5PlafondSansArrondi:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5PlafondSansArrondi:
+  # Cas d'essai synthétique (Article R174-5) : Coût 100,01 € : plafond exact 50,005, non arrondi ; montant 50,01 € : 100,02 > 100,01, dépassé.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100,01 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 50,01 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 50,005))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5MontantInconnu:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5MontantInconnu:
+  # Cas d'essai synthétique (Article R174-5) : Montant non reçu : le plafond est connu, le respect est une donnée manquante.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Absent
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 50,0))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5CoûtInconnu:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5CoûtInconnu:
+  # Cas d'essai synthétique (Article R174-5) : Coût non reçu : ni plafond ni respect ne se calculent.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Absent
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 40 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDonnéeManquante))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_5AveugleMontantSousLePlafond:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleMontantSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5) : Cout 100 euros, plafond 50 euros ; montant de 40 euros : il n'excede pas la moitie du cout.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 40 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 50,0))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleMontantAuDessusDuPlafond:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleMontantAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R174-5) : Cout 100 euros, montant 60 euros : il excede la moitie, plafond non respecte.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 60 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 50,0))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleMontantEgalAuPlafond:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleMontantEgalAuPlafond:
+  # Cas d'essai synthétique (Article R174-5) : Cout 100 euros, montant exactement 50 euros : ne peut exceder permet l'egalite, plafond respecte.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 50 €
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleMontantJusteSousLePlafond:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleMontantJusteSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5) : Cout 100 euros, montant 49,99 euros : juste en dessous de la moitie, respecte.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 49,99 €
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleMontantJusteAuDessusDuPlafond:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleMontantJusteAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R174-5) : Cout 100 euros, montant 50,01 euros : un centime au dessus de la moitie, non respecte.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 50,01 €
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveuglePlafondEntreDeuxCentimes:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveuglePlafondEntreDeuxCentimes:
+  # Cas d'essai synthétique (Article R174-5) : Cout 100,01 euros : plafond exact 50,005 euros, non arrondi ; montant 50,01 euros : le double 100,02 depasse 100,01, non respecte (un plafond arrondi aurait dit egal).
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100,01 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 50,01 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 50,005))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleCoutImpairMontantSousLePlafond:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleCoutImpairMontantSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5) : Cout 100,01 euros, montant 50 euros : le double 100 est sous 100,01, respecte.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100,01 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 50 €
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleMontantInconnu:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleMontantInconnu:
+  # Cas d'essai synthétique (Article R174-5) : Cout 100 euros connu, montant non recu : le plafond est 50 euros, le respect du plafond est en donnee manquante.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 100 €
+  définition cas.montant_fixé_par_arrêté égal à Absent
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 50,0))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleCoutInconnu:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleCoutInconnu:
+  # Cas d'essai synthétique (Article R174-5) : Cout non recu, montant 40 euros : ni plafond ni respect ne peuvent etre determines.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Absent
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 40 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDonnéeManquante))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleToutInconnu:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleToutInconnu:
+  # Cas d'essai synthétique (Article R174-5) : Aucune donnee recue : donnee manquante pour les deux resultats.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Absent
+  définition cas.montant_fixé_par_arrêté égal à Absent
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDonnéeManquante))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleCoutNulMontantNul:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleCoutNulMontantNul:
+  # Cas d'essai synthétique (Article R174-5) : Cout 0 euro : plafond 0 ; montant 0 euro : le double 0 n'excede pas 0, respecte.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 0 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 0 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 0,0))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleCoutNulMontantUnCentime:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleCoutNulMontantUnCentime:
+  # Cas d'essai synthétique (Article R174-5) : Cout 0 euro, montant 0,01 euro : depasse le plafond nul, non respecte.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 0 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 0,01 €
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5AveugleCoutUnCentime:
+  cas champ d'application CssR174_5
+
+champ d'application TestCssR174_5AveugleCoutUnCentime:
+  # Cas d'essai synthétique (Article R174-5) : Cout 0,01 euro : plafond exact 0,005 euro, jamais releve par arrondi.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.coût_journalier_moyen_hébergement égal à Présent contenu 0,01 €
+  définition cas.montant_fixé_par_arrêté égal à Présent contenu 0,01 €
+  assertion (cas.plafond_forfait_journalier = (PlafondForfaitJournalierDéterminé contenu 0,005))
+  assertion (cas.montant_respecte_le_plafond = (MontantRespecteLePlafondDéterminé contenu faux))
+
+```
