@@ -678,6 +678,19 @@ export interface FicheRendue {
   interface: string | null
 }
 
+/**
+ * Comment lire les règles ensemble. Sans cette convention, chaque règle devait répéter le hors champ et chaque inconnu,
+ * et la relecture trouvait deux issues pour un même cas. Elle ne départage jamais deux réponses de l'article : deux
+ * alinéas qui se contredisent restent un conflit visible (AGENTS.md §7).
+ */
+export const PRIORITES = [
+  'Une règle s’applique seulement si les faits de son « si » sont connus et remplis, et si son « sauf » est établi comme non rempli. « Sinon » veut dire : faits connus, condition non remplie.',
+  'Un hors champ établi l’emporte sur toutes les autres règles, pour les résultats qu’il nomme.',
+  'Ensuite, la réponse d’une règle qui s’applique l’emporte sur « donnée manquante » et sur « à qualifier ».',
+  'Sans réponse, un fait inconnu dont dépend l’issue donne « donnée manquante ». Si tous les faits utiles sont connus et que le texte ne tranche pas, le résultat est « à qualifier ».',
+  'Deux règles qui donnent deux réponses différentes dans le même cas se contredisent : c’est un conflit à signaler, aucune ne l’emporte.',
+] as const
+
 /** Même normalisation que le nom écrit dans la fiche : accents, espaces et séparateurs répétés ne comptent pas. */
 const estLecture = (nom: string, numero: number) => cle(nomVariable(nom)) === `appreciation_lecture_${numero}`
 
@@ -821,7 +834,7 @@ export function rendre(
   }
 
   if (actif) {
-    out.push('## Règles', '')
+    out.push('## Règles', '', 'Lecture des règles :', '', ...PRIORITES.map((p) => `- ${p}`), '')
     for (const [i, r] of form.regles.entries())
       out.push(
         `${i + 1}. (${r.segments.join(', ')}) Si ${r.si.replace(/^si\s+/i, '')}, alors ${phrase(r.alors.replace(/^alors\s+/i, ''))}${r.sauf ? ` Sauf : ${phrase(r.sauf)}` : ''}`,

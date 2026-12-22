@@ -7,6 +7,7 @@ import {
   decouper,
   lireFormulaire,
   nomVariable,
+  PRIORITES,
   relever,
   rendre,
 } from './fiche.ts'
@@ -263,6 +264,27 @@ test('une citation de segment un peu bavarde est comprise ; une mesure seule est
   const segments = decouper(source.html)
   const refus = controler(lireFormulaire(seule), segments, relever(segments))
   expect(refus.map((e) => e.message).join()).toContain('M1 est une mesure')
+})
+
+test('la fiche dit comment ses règles se lisent ensemble, sans masquer un conflit de l’article', () => {
+  const { content } = rendre(source, lireFormulaire(juste), options)
+  const regles = content.split('## Règles')[1]?.split('\n## ')[0] ?? ''
+  for (const p of PRIORITES) expect(regles).toContain(`- ${p}`)
+  expect(regles).toContain('aucune ne l’emporte')
+  expect(
+    rendre(
+      source,
+      lireFormulaire({
+        ...juste,
+        regles: [],
+        entrees: [],
+        resultats: [],
+        exemples: [],
+        segments: juste.segments.map((s) => ({ ...s, classe: 'hors_perimetre' })),
+      }),
+      options,
+    ).content,
+  ).not.toContain('Lecture des règles')
 })
 
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {

@@ -350,6 +350,7 @@ export function texteTraduction(
           '- internes : tes variables de calcul, nom en minuscules et type Catala.',
           '- regles : segments, sens (ce que le texte impose) et code. Le code commence par « définition nom égal à » ; ni déclaration, ni « champ d’application », ni assertion.',
           '  Définis chaque résultat une seule fois, dans tous les cas. Une exception du texte s’écrit « exception définition nom sous condition … conséquence égal à … ».',
+          '  Suis la « Lecture des règles » de l’analyse quand elle est écrite : hors champ établi, puis réponse certaine, puis « donnée manquante », puis « à qualifier ». Deux réponses différentes du texte restent un conflit : ne les départage pas.',
           '  Une donnée inconnue ne vaut jamais « non » : son résultat est la variante « donnée manquante » ou « à qualifier » de l’interface.',
           ...REGLES_TESTS,
           '- Si l’interface ne permet pas d’écrire ce que dit le texte, appelle rendre_travail et dis précisément ce qui manque.',
