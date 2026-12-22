@@ -335,7 +335,7 @@ function texteTache(
       '',
       'Pars de la fiche ci-dessous. Corrige ce que la remarque montre, et rien d’autre.',
       (correction.form.lecture ?? 1) < LECTURE ? FICHE_ANCIENNE_A_CORRIGER : MODIFICATIONS,
-      'N’ajoute ni choix, ni convention, ni règle tirée d’un autre texte : quand l’article se tait, le résultat est « à qualifier ». Fusionne les règles qui se répètent. Une fiche courte et juste vaut mieux qu’une fiche longue.',
+      `N’ajoute ni choix, ni convention, ni règle tirée d’un autre texte. ${SILENCE} Fusionne les règles qui se répètent. Une fiche courte et juste vaut mieux qu’une fiche longue.`,
       'FICHE À CORRIGER :',
       ...partiesDe(correction.id, correction.form).map((p) => p.texte),
     )
@@ -381,6 +381,10 @@ function texteRevision(revision: { version: number; motif: string }, ancienne: s
   ].join('\n')
 }
 
+/** Que rendre quand le texte se tait. Deux consignes disaient « à qualifier » là où le lexique dit « hors champ ». */
+const SILENCE =
+  'Si l’article ne parle pas du cas, le résultat est « hors champ ». S’il règle le cas mais permet deux calculs, déclare une ambiguïté et écris une règle par lecture : le résultat est « à qualifier » tant qu’aucune n’est choisie.'
+
 /** Questions tirées des défauts que la relecture des PR relève le plus souvent. */
 const GRILLE = [
   'Une réponse ferme (vrai, faux, 0 €, une date) change-t-elle pour au moins une valeur possible d’une entrée inconnue, exclusions comprises ? Essaie chaque entrée absente, une par une, et chaque fait à date inconnue. Si aucune valeur ne la change, elle est juste.',
@@ -393,7 +397,7 @@ const GRILLE = [
   'Un choix reçu en entrée est-il vérifié contre les options que le texte permet ?',
   'Les données de deux personnes, organismes ou contrats sont-elles mélangées ?',
   'Un article cité, un ancien code ou un régime transitoire est-il supposé connu ?',
-  'La fiche ajoute-t-elle un choix, une convention d’arrondi, un partage ou une règle que ce texte ne dit pas ? Retire-les : le résultat est alors « à qualifier ».',
+  `La fiche ajoute-t-elle un choix, une convention d’arrondi, un partage ou une règle que ce texte ne dit pas ? Retire-les. ${SILENCE}`,
   'Un douzième, une moitié ou un pourcentage sort-il en argent, donc arrondi ? Un montant théorique se rend en décimal, sans arrondi.',
 ]
 
