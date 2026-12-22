@@ -998,6 +998,22 @@ async function attendre(tx: Tx, depot: NouveauDepot, priority: number) {
     .where(eq(deskTask.id, depot.taskId))
 }
 
+/**
+ * Une fiche sur deux va droit à la relecture. Relevé du 22/12/2026 : au premier passage en PR, 1 fiche acceptée sur 18
+ * après un modèle fort et 2 sur 40 après un petit. La critique d'avant ne changeait donc presque rien, alors qu'une
+ * correction d'après remarque réussit une fois sur deux. L'autre moitié sert de témoin.
+ */
+export function sansCritique(taskId: string): boolean {
+  return Number.parseInt(sha256Hex(`direct:${taskId}`).slice(0, 2), 16) % 2 === 0
+}
+
+/** Première version d'une fiche : droit à la relecture, ou devant un critique d'une autre session. */
+function proposer(tx: Tx, row: Ligne, identite: Identite, depot: NouveauDepot): Promise<Verdict> {
+  return sansCritique(row.id)
+    ? retenir(tx, row, identite, depot)
+    : soumettreAuCritique(tx, row, identite, depot, 0)
+}
+
 /** Fiche rédigée : elle passe devant un critique d'une autre session. */
 async function soumettreAuCritique(
   tx: Tx,
@@ -1196,25 +1212,17 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         1,
       )
 
-    // L'ancienne fiche tient lieu de première lecture : la révision passe directement devant un critique.
-    if (revision)
-      return soumettreAuCritique(
-        tx,
-        row,
-        identite,
-        depot(form, `version ${revision.version} par ${auteur}`),
-        0,
-      )
+    // L'ancienne fiche tient lieu de première lecture : la révision est proposée sans seconde lecture.
+    if (revision) return proposer(tx, row, identite, depot(form, `version ${revision.version} par ${auteur}`))
 
     const [premiere, seconde] = deja
     if (premiere && seconde) {
       const ecarts = comparer(premiere.form as FicheForm, seconde.form as FicheForm)
-      return soumettreAuCritique(
+      return proposer(
         tx,
         row,
         identite,
         depot(form, `arbitrage de deux lectures par ${auteur}`, [...ecarts, ...seconde.divergences]),
-        0,
       )
     }
     const arbitrage = { etat: 'accepte', suite: 'arbitrage', identite } as const
@@ -1245,7 +1253,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       const auteurs = `deux lectures concordantes, ${premiere.model} (famille ${premiere.family}) et ${auteur}`
       return form.segments.every((s) => s.classe === 'hors_perimetre')
         ? retenir(tx, row, identite, depot(form, auteurs))
-        : soumettreAuCritique(tx, row, identite, depot(form, auteurs), 0)
+        : proposer(tx, row, identite, depot(form, auteurs))
     }
     // Sans aucune règle ni phrase écartée sur confirmation, une seconde lecture n'apprendrait rien.
     if (form.segments.every((s) => s.classe === 'hors_perimetre') && form.confirmations.length === 0)

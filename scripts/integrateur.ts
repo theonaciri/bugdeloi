@@ -23,11 +23,14 @@ import { createDb, deskTask, workError, workSubmission } from '../packages/db/sr
 export const REPO = 'theonaciri/bugdeloi'
 const BRANCHE = 'train/'
 export const REGLAGES = {
-  /** Fichiers par train : une relecture attentive reste possible. */
-  taille: { analyst: 40, translate: 20 },
+  /**
+   * Fichiers par train. La relecture dure une minute et ne dépasse jamais 14 remarques, quelle que soit la taille : le
+   * 22/12/2026, 16 traductions jugées sans défaut dans un lot de 25 en ont montré 9 défectueuses par lots de 4.
+   */
+  taille: { analyst: 4, translate: 4 },
   /** Un train part à moitié plein, ou quand le plus ancien dépôt attend depuis `attenteMs`. */
   attenteMs: 10 * 60_000,
-  trainsOuverts: 4,
+  trainsOuverts: 8,
   trainsBloques: 3,
   relectureMs: 2 * 60 * 60_000,
 }
@@ -775,7 +778,7 @@ function corpsPr(
   }
   return `${depots.length} fiches N1 écrites par formulaire au guichet, dont ${calculables} avec une interface à relire en priorité.
 
-Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Les articles qui posent une règle ont reçu deux lectures indépendantes, puis un critique chargé de trouver des contre-exemples.
+Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Les articles qui posent une règle ont reçu deux lectures indépendantes, puis, pour une fiche sur deux, un critique chargé de trouver des contre-exemples.
 
 **Relecture.** Une remarque posée sur une fiche la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres fiches ne l'attendent pas. Une bonne remarque cite le segment et donne un cas concret où la fiche conclut à tort.
 

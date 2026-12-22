@@ -27,6 +27,7 @@ import {
   prendreTravail,
   REFUS_MAX,
   recoitEssai,
+  sansCritique,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
 import { contratDe, fauteDuTesteur, ficheFusionnee, nomDejaPris, resumer } from './travail-traduction.ts'
@@ -379,6 +380,45 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, revisionId))
         await tx.delete(event).where(eq(event.subject, revisionId))
         await tx.delete(deskTask).where(eq(deskTask.id, revisionId))
+      })
+      await vider()
+    }
+  })
+
+  test('une fiche sur deux va droit à la relecture', async () => {
+    const direct = 'LEGIARTI999100000002'
+    expect([sansCritique(taskId), sansCritique(`analyst-${direct}`)]).toEqual([false, true])
+    const tirages = Array.from({ length: 400 }, (_, i) => sansCritique(`analyst-LEGIARTI${i}`)).filter(
+      Boolean,
+    )
+    expect(tirages.length).toBeGreaterThan(160)
+    expect(tirages.length).toBeLessThan(240)
+    await vider()
+    const subject = `analyst-${direct}`
+    await ecrire(async (tx) => {
+      const [article] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
+      if (article) await tx.insert(legalArticle).values({ ...article, id: direct, num: 'L1-2' })
+    })
+    try {
+      // Le premier article est tenu par un autre agent : les suivants reçoivent celui-ci.
+      await appeler('prendre_travail', { modele: 'x', role: 'analyser' })
+      const un = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+      expect(un.t).toContain("l'article L1-2")
+      await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+      const deux = await appeler('prendre_travail', { modele: 'b', role: 'analyser' })
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
+      const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, subject))
+      expect(depots.map((d) => [d.status, d.reviewRound]).sort()).toEqual([
+        ['ecartee', 0],
+        ['retenue', 0],
+      ])
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(eq(workSubmission.taskId, subject))
+        await tx.delete(event).where(eq(event.subject, subject))
+        await tx.delete(deskTask).where(eq(deskTask.id, subject))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, direct))
       })
       await vider()
     }

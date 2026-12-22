@@ -45,8 +45,9 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    manquante et, si le texte admet deux lectures, le cas à qualifier.
 4. Il demande une seconde lecture aveugle pour tout article qui pose une règle. Le second agent compare ensuite ses
    résultats à ceux de la première lecture. Un écart ou une contradiction part en arbitrage.
-5. Il soumet ensuite la fiche à un critique d'une autre session, qui cherche des contre-exemples avec une grille de
-   questions tirées des relectures et corrige ce qu'il trouve. Un second critique repasse après une correction.
+5. Il envoie une fiche sur deux droit à la relecture, par lots de 4. L'autre moitié passe d'abord devant un critique
+   d'une autre session, qui cherche des contre-exemples avec une grille de questions tirées des relectures et corrige ce
+   qu'il trouve. Un second critique repasse après une correction.
    Critique et correcteur n'envoient que leurs changements, par numéro d'élément. Sans défaut trouvé, le critique rend
    le code écrit après chaque partie de la fiche : son outil n'en a donc coupé aucune.
 6. Il réserve la critique aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen), ainsi que
