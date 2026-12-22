@@ -774,6 +774,51 @@ interface Written {
 const written =
   'author{login} body createdAt userContentEdits(first:20){pageInfo{hasNextPage} nodes{diff deletedAt}}'
 
+interface GitTree {
+  truncated: boolean
+  tree: { path: string; mode: string; type: string; sha: string }[]
+}
+/** Au-delà, l'API de comparaison ne donne pas tous les fichiers. */
+const COMPARE_LIMIT = 300
+
+/**
+ * Fichiers qui diffèrent entre deux commits, lus dans leurs arbres Git, donc par contenu et sans plafond. Seuls les dossiers
+ * différents sont ouverts. Un renommage y est une suppression et un ajout : les deux chemins sont contrôlés. Une réponse
+ * tronquée est relue dossier par dossier ; si elle l'est encore, l'erreur remonte et la PR n'est pas jugée.
+ */
+export async function treeChanges(
+  base: string,
+  head: string,
+  read: (sha: string, recursive: boolean) => Promise<GitTree>,
+): Promise<PullState['files']> {
+  const files: PullState['files'] = []
+  const walk = async (a: string | null, b: string | null, prefix: string, whole: boolean) => {
+    const empty: GitTree = { truncated: false, tree: [] }
+    const load = (recursive: boolean) =>
+      Promise.all([a, b].map((sha) => (sha ? read(sha, recursive) : Promise.resolve(empty))))
+    let recursive = whole
+    let sides = await load(recursive)
+    if (recursive && sides.some((t) => t.truncated)) {
+      recursive = false
+      sides = await load(false)
+    }
+    if (sides.some((t) => t.truncated)) throw new Error(`Arbre Git tronqué : ${prefix || '/'}`)
+    const [before, after] = sides.map((t) => new Map(t.tree.map((e) => [e.path, e])))
+    for (const path of new Set([...(before?.keys() ?? []), ...(after?.keys() ?? [])])) {
+      const [x, y] = [before?.get(path), after?.get(path)]
+      if (x && y && x.sha === y.sha && x.mode === y.mode && x.type === y.type) continue
+      const [tx, ty] = [x?.type === 'tree', y?.type === 'tree']
+      if (!recursive && (tx || ty))
+        await walk(tx ? (x?.sha ?? null) : null, ty ? (y?.sha ?? null) : null, `${prefix}${path}/`, true)
+      const [fx, fy] = [!!x && !tx, !!y && !ty]
+      if (fx || fy)
+        files.push({ path: prefix + path, status: fx && fy ? 'modified' : fy ? 'added' : 'removed' })
+    }
+  }
+  await walk(base, head, '', false)
+  return files
+}
+
 /** Ce que l'on sait d'une PR avant d'en avoir tout lu. */
 type Glimpse = Pick<Judged, 'id' | 'head' | 'autoMergeBy'>
 
@@ -806,10 +851,21 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
   seen({ id: pr.id, head: pr.headRefOid, autoMergeBy })
   // Les fichiers du commit jugé lui-même, par comparaison entre SHA : lus par numéro de PR, ils pourraient être
   // ceux d'un commit poussé entre-temps. L'API REST donne aussi l'ancien chemin d'un renommage. Elle s'arrête
-  // à 300 fichiers : au-delà, le nombre ne concorde plus et la PR est refusée.
-  const compared = await api<{ files?: { filename: string; previous_filename?: string; status: string }[] }>(
-    `/repos/${repository}/compare/${pr.baseRefOid}...${pr.headRefOid}`,
-  )
+  // à 300 fichiers : au-delà, les arbres Git des mêmes commits donnent la liste entière.
+  const compared = await api<{
+    merge_base_commit: { sha: string }
+    files?: { filename: string; previous_filename?: string; status: string }[]
+  }>(`/repos/${repository}/compare/${pr.baseRefOid}...${pr.headRefOid}`)
+  const large = pr.changedFiles > COMPARE_LIMIT
+  const files: PullState['files'] = large
+    ? await treeChanges(compared.merge_base_commit.sha, pr.headRefOid, (sha, recursive) =>
+        api<GitTree>(`/repos/${repository}/git/trees/${sha}${recursive ? '?recursive=1' : ''}`),
+      )
+    : (compared.files ?? []).map((f) => ({
+        path: f.filename,
+        previousPath: f.previous_filename,
+        status: f.status,
+      }))
   const reviews = await all<Written & { state: string; submittedAt: string; commit: { oid: string } | null }>(
     number,
     'reviews()',
@@ -901,12 +957,9 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
       : undefined,
     headDate: pr.commits.nodes.at(-1)?.commit.committedDate ?? new Date().toISOString(),
     autoMergeBy,
-    files: (compared.files ?? []).map((f) => ({
-      path: f.filename,
-      previousPath: f.previous_filename,
-      status: f.status,
-    })),
-    changedFiles: pr.changedFiles,
+    files,
+    // Un renommage compte pour un fichier chez GitHub et pour deux dans les arbres. Une liste trop courte reste un refus.
+    changedFiles: large ? Math.max(pr.changedFiles, files.length) : pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
       peerFamily:
         r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0

@@ -13,7 +13,9 @@ réactiver plus tard. Les règles actives sont la constante `POLICY` de [la gard
 - Une PR qui modifie les garde-fous attend toujours la revue administrateur « garde-fous approuvés »
   sur son SHA de tête, qui remplace l'approbation de CodeRabbit.
 - La garde ne demande plus aucune revue à CodeRabbit : la minuterie locale devient sans effet.
-- Les refus restent : brouillon, PR trop grande ou illisible, remarque de CodeRabbit close par un
+- Au-delà de 300 fichiers, l'API de comparaison est incomplète : la garde lit alors la liste entière dans les arbres Git
+  des deux commits.
+- Les refus restent : brouillon, liste de fichiers incomplète ou illisible, remarque de CodeRabbit close par un
   autre compte, commentaire supprimé.
 
 Pour réactiver CodeRabbit, remettre `POLICY` à `PREVIOUS_POLICY` par une PR système. Les sections
