@@ -46,6 +46,7 @@ const duree = (s: ModelSummary) => (s.medianSeconds === null ? 'non mesuré' : f
 const agents = $derived(stats ? stats.active.reduce((n, a) => n + a.agents, 0) : 0)
 const meilleur = $derived(stats ? summarize(stats.rows, 'all').find((s) => !s.small) : undefined)
 const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
+const parFiche = (n: number, fiches: number) => (fiches ? decimal.format(n / fiches) : 'aucune intégrée')
 const rang = (n: number) => (n === 1 ? '1er passage' : n >= 4 ? '4e passage et suivants' : `${n}e passage`)
 const taux = (kept: number, count: number) =>
   count ? `${formatInt(kept)} sur ${formatInt(count)} (${formatShare(kept, count)})` : 'aucun texte jugé'
@@ -208,7 +209,53 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
     </div>
   </section>
 
-  <section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="erreurs-title">
+  {#if stats.costs.length > 0}
+    <section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="cout-title">
+      <div class="container-wide space-y-6">
+        <div class="space-y-3">
+          <h2 id="cout-title" class="text-title text-ink">Combien de travail pour une fiche intégrée ?</h2>
+          <p class="text-body text-muted">
+            Tout le travail fait sur un article est compté, quel que soit le modèle : classement, textes, critiques,
+            corrections et refus. Chaque ligne regroupe les articles dont ce modèle a écrit le premier texte. Un autre
+            modèle a souvent terminé la fiche.
+          </p>
+        </div>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex : un tableau qui défile doit pouvoir se parcourir au clavier. -->
+        <div class="table-scroll" role="region" aria-labelledby="cout-title" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Fiche commencée par</th>
+                <th scope="col">Dépôts par fiche intégrée</th>
+                <th scope="col">Relectures finales par fiche intégrée</th>
+                <th scope="col">Refus par fiche intégrée</th>
+                <th scope="col">Articles intégrés</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each stats.costs as c (`${c.family}/${c.model}`)}
+                <tr>
+                  <th scope="row">
+                    <span class="mono">{c.model}</span>
+                    <span class="note">{familyName(c.family)}</span>
+                  </th>
+                  <td class="tabular">
+                    <span class="font-bold text-ink">{parFiche(c.deposits, c.integrated)}</span>
+                    {#if c.articles < MIN_JUDGED}<span class="note">trop peu pour conclure</span>{/if}
+                  </td>
+                  <td class="tabular">{parFiche(c.reviews, c.integrated)}</td>
+                  <td class="tabular">{parFiche(c.refusals, c.integrated)}</td>
+                  <td class="tabular">{formatInt(c.integrated)} sur {formatInt(c.articles)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  {/if}
+
+  <section class="border-b border-line bg-bg py-12 sm:py-16" aria-labelledby="erreurs-title">
     <div class="container-wide space-y-8">
       <div class="space-y-3">
         <h2 id="erreurs-title" class="text-title text-ink">Les erreurs les plus fréquentes, et les consignes qui les visent</h2>
@@ -253,7 +300,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
   </section>
 {/if}
 
-<section class="border-b border-line bg-bg py-12 sm:py-16" aria-labelledby="anciens-title">
+<section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="anciens-title">
   <div class="container-wide space-y-6">
     <div class="space-y-3">
       <h2 id="anciens-title" class="text-title text-ink">Avant le guichet : les contributions par PR</h2>
@@ -289,7 +336,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
   </div>
 </section>
 
-<section id="methode" class="scroll-mt-20 bg-surface py-12 sm:py-16" aria-labelledby="methode-title">
+<section id="methode" class="scroll-mt-20 bg-bg py-12 sm:py-16" aria-labelledby="methode-title">
   <div class="container-wide">
     <div class="prose-page text-body text-muted">
       <h2 id="methode-title" class="text-title text-ink">Méthode et limites</h2>
@@ -305,6 +352,11 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
         <li>
           Les petits modèles classent les passages d’un article. Ce classement n’est pas compté ici : un modèle plus fort
           écrit ensuite la fiche, et un modèle d’une autre famille cherche ses défauts.
+        </li>
+        <li>
+          Le travail par fiche intégrée porte sur les articles dont la fiche pose une règle et a été jugée au moins une fois
+          par la relecture finale. Le travail fait sur ceux qui ne sont pas encore intégrés est compté aussi. Un dépôt ne
+          dit pas combien il a consommé : le guichet ne connaît ni les jetons ni les prix.
         </li>
         <li>Un texte encore en attente n’est compté ni comme gardé ni comme repris.</li>
         <li>

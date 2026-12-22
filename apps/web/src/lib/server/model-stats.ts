@@ -5,7 +5,7 @@
 import type { Db } from '@bugdeloi/db'
 import { sql } from 'drizzle-orm'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
-import type { DirectiveRow, ErrorRow, ModelRow, PassageRow, WorkStats } from '#lib/model-stats.ts'
+import type { CostRow, DirectiveRow, ErrorRow, ModelRow, PassageRow, WorkStats } from '#lib/model-stats.ts'
 
 /**
  * Un texte déposé, son auteur et son sort. Le même contenu recopié par une validation reste un seul texte : son sort
@@ -119,6 +119,24 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         select least(rang, 4) as rang, count(*) filter (where status = 'integree') as acceptes,
           count(*) filter (where status in ('integree', 'refusee')) as total
         from passage group by 1 order by 1`)
+      // Le coût suit l'article, pas l'auteur du texte final : sinon les brouillons d'un modèle sont à sa charge, et la
+      // réussite va à celui qui les a terminés.
+      const couts = await lire(sql`
+        with fiche as (
+          select node, count(*) as depots,
+            (array_agg(family order by id) filter (where step is distinct from 'tri'))[1] as family,
+            (array_agg(model order by id) filter (where step is distinct from 'tri'))[1] as model,
+            count(distinct pr_number) filter (where status in ('integree', 'refusee')) as relectures,
+            count(distinct pr_number) filter (where status = 'refusee') as refus,
+            bool_or(status = 'integree') as integre
+          from work_submission where role = 'analyst'
+          group by node
+          having bool_or(jsonb_array_length(coalesce(form->'regles', '[]')) > 0)
+            and bool_or(status in ('integree', 'refusee') and pr_number is not null)
+        )
+        select family, model, count(*) as articles, count(*) filter (where integre) as integres,
+          sum(depots) as depots, sum(relectures) as relectures, sum(refus) as refus
+        from fiche group by 1, 2 order by 3 desc, 2`)
       const erreurs = await lire(sql`
         select code, count(*) as n, count(distinct model) as modeles
         from work_error where ts > now() - interval '7 days' and code not in ('ABANDON', 'ECO_PRISE')
@@ -186,6 +204,19 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
             total: entier(r.total),
           }),
         ),
+        costs: couts
+          .filter((r) => MODEL_PATTERN.test(String(r.model)))
+          .map(
+            (r): CostRow => ({
+              family: String(r.family),
+              model: String(r.model),
+              articles: entier(r.articles),
+              integrated: entier(r.integres),
+              deposits: entier(r.depots),
+              reviews: entier(r.relectures),
+              refusals: entier(r.refus),
+            }),
+          ),
         errors: erreurs.map(
           (r): ErrorRow => ({ code: String(r.code), count: entier(r.n), models: entier(r.modeles) }),
         ),

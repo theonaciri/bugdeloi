@@ -140,7 +140,13 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: 
         pasRenoncee(session),
       ),
     )
-    .orderBy(desc(deskTask.priority), asc(deskTask.touchedAt), asc(deskTask.id))
+    // Une fiche écrite passe devant une fiche à reprendre : finir avant de commencer.
+    .orderBy(
+      desc(sql`${deskTask.priority} = ${PRIORITE_CRITIQUE}`),
+      desc(deskTask.priority),
+      asc(deskTask.touchedAt),
+      asc(deskTask.id),
+    )
     .limit(1)
     .for('update', { skipLocked: true })
   return row
