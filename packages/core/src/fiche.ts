@@ -1139,7 +1139,7 @@ export function rendre(
   out.push('## Classement des alinéas', '')
   const appreciations = form.entrees
     .map((e) => nomVariable(e.nom))
-    .filter((n) => n.startsWith('appréciation_'))
+    .filter((n) => n.startsWith('appréciation_') && !form.ambiguites.some((_, i) => estLecture(n, i + 1)))
   if (actif && appreciations.length)
     out.push(
       `Les appréciations suivantes sont reçues en entrée : ${appreciations.map((n) => `\`${n}\``).join(', ')}.`,

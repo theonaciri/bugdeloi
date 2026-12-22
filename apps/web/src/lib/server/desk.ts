@@ -141,6 +141,35 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: 
   return row
 }
 
+/** Une fiche v1 peut être intégrée avant que sa première traduction existe dans desk_task. */
+export async function nouvelleTraductionRelue(tx: Tx) {
+  const fiches = await tx
+    .select({ node: workSubmission.node, path: workSubmission.path, hash: workSubmission.textSha256 })
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.role, 'analyst'),
+        eq(workSubmission.status, 'integree'),
+        sql`not exists (select 1 from ${deskTask} where ${deskTask.role} = 'translate' and ${deskTask.payload}->>'node' = ${workSubmission.node})`,
+      ),
+    )
+  const specs = frozenInterfaces()
+  const ids = fiches.flatMap((f) => {
+    const spec = specs.get(f.node)
+    return spec?.analysisFile && spec.analysisFile === f.path && spec.hash === f.hash ? [f.node] : []
+  })
+  if (!ids.length) return undefined
+  const [article] = await tx
+    .select(taskArticle)
+    .from(legalArticle)
+    .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
+    .where(and(inArray(legalArticle.id, ids), newDeskTaskFilter('translate')))
+    .orderBy(legalArticle.id)
+    .limit(1)
+    .for('update', { of: legalArticle, skipLocked: true })
+  return article
+}
+
 async function reserveInTx(
   tx: Tx,
   { handle, role, family, context, fort }: Assignment,
@@ -148,34 +177,36 @@ async function reserveInTx(
   const urgent = context
     ? await urgentTask(tx, role, context.session, fort ?? fortParDefaut(context.model))
     : undefined
-  const [available] = urgent
-    ? [urgent]
-    : await tx
-        .select({ id: deskTask.id })
-        .from(deskTask)
-        .where(
-          and(
-            eq(deskTask.role, role),
-            eq(deskTask.priority, 0),
-            currentDeskTask,
-            neededDeskTask,
-            context ? pasRenoncee(context.session) : undefined,
-            isNull(deskTask.completedAt),
-            or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
-            // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,
-            // sans la cacher pour toujours. Les autres pseudos la reçoivent sans attendre.
-            or(
-              isNull(deskTask.releaseReason),
-              isNull(deskTask.touchedAt),
-              isNull(deskTask.leaseHandle),
-              ne(deskTask.leaseHandle, handle.toLowerCase()),
-              lte(deskTask.touchedAt, sql`${time} - ${RETRY_PAUSE}`),
+  let relue = !urgent && context && role === 'translate' ? await nouvelleTraductionRelue(tx) : undefined
+  const [available] =
+    urgent || relue
+      ? [urgent]
+      : await tx
+          .select({ id: deskTask.id })
+          .from(deskTask)
+          .where(
+            and(
+              eq(deskTask.role, role),
+              eq(deskTask.priority, 0),
+              currentDeskTask,
+              neededDeskTask,
+              context ? pasRenoncee(context.session) : undefined,
+              isNull(deskTask.completedAt),
+              or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
+              // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,
+              // sans la cacher pour toujours. Les autres pseudos la reçoivent sans attendre.
+              or(
+                isNull(deskTask.releaseReason),
+                isNull(deskTask.touchedAt),
+                isNull(deskTask.leaseHandle),
+                ne(deskTask.leaseHandle, handle.toLowerCase()),
+                lte(deskTask.touchedAt, sql`${time} - ${RETRY_PAUSE}`),
+              ),
             ),
-          ),
-        )
-        .orderBy(...returnedTaskOrder)
-        .limit(1)
-        .for('update', { skipLocked: true })
+          )
+          .orderBy(...returnedTaskOrder)
+          .limit(1)
+          .for('update', { skipLocked: true })
   const lease = randomUUID()
   const reservation = {
     leaseDigest: sha256Hex(lease),
@@ -231,14 +262,17 @@ async function reserveInTx(
   if (role !== 'analyst' && role !== 'translate' && role !== 'oracle') return null
 
   for (;;) {
-    const [article] = await tx
-      .select(taskArticle)
-      .from(legalArticle)
-      .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
-      .where(newDeskTaskFilter(role))
-      .orderBy(legalArticle.id)
-      .limit(1)
-      .for('update', { of: legalArticle, skipLocked: true })
+    const [article] = relue
+      ? [relue]
+      : await tx
+          .select(taskArticle)
+          .from(legalArticle)
+          .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
+          .where(newDeskTaskFilter(role))
+          .orderBy(legalArticle.id)
+          .limit(1)
+          .for('update', { of: legalArticle, skipLocked: true })
+    relue = undefined
     if (!article) return null
 
     const spec = role === 'translate' ? frozenInterfaces().get(article.id) : undefined

@@ -19,7 +19,7 @@ import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
-import { claimTask } from './desk.ts'
+import { claimTask, nouvelleTraductionRelue } from './desk.ts'
 import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
 import {
@@ -1048,6 +1048,50 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     }
   })
 
+  test('une fiche v1 intégrée est prioritaire avant même la création de la traduction', async () => {
+    const spec = [...frozenInterfaces().values()].find((s) => s.analysisFile && s.interface.endsWith('@v1'))
+    if (!spec?.analysisFile) throw new Error('Aucune fiche v1')
+    const node = spec.legiarti
+    const path = spec.analysisFile
+    await ecrire(async (tx) => {
+      await tx.insert(legalArticle).values({
+        id: node,
+        textId: CODES.CT.id,
+        sectionId: section,
+        num: 'L9-8',
+        etat: 'VIGUEUR',
+        type: 'AUTONOME',
+        dateDebut: '2020-01-01',
+        contentText: 'Disposition fictive.',
+        textSha256: spec.hash,
+      })
+      const taskId = `analyst-${node}`
+      await tx.insert(workSubmission).values({
+        taskId,
+        role: 'analyst',
+        node,
+        textSha256: spec.hash,
+        session: 'fiche',
+        handle: 'a',
+        family: 'openai',
+        model: 'x',
+        status: 'integree',
+        form: {},
+        path: `${path}.v2`,
+        content: 'x',
+        startedAt: new Date(),
+      })
+      expect(await nouvelleTraductionRelue(tx)).toBeUndefined()
+      await tx.update(workSubmission).set({ path }).where(eq(workSubmission.taskId, taskId))
+      expect((await nouvelleTraductionRelue(tx))?.id).toBe(node)
+      await tx.insert(articleStatus).values({ articleId: node, level: 'N2' })
+      expect(await nouvelleTraductionRelue(tx)).toBeUndefined()
+      await tx.delete(articleStatus).where(eq(articleStatus.articleId, node))
+      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await tx.delete(legalArticle).where(eq(legalArticle.id, node))
+    })
+  })
+
   test('une traduction inscrite après l’examen ouvre aussi la réécriture de sa fiche', async () => {
     const spec = [...frozenInterfaces().values()].find((s) => s.analysisFile && !contratDe(s.legiarti))
     if (!spec) return
@@ -1224,6 +1268,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       return (
         c &&
         c.declaration.resultats.length === 1 &&
+        c.declaration.entrees.some((e) => e.nom !== 'date_d_application') &&
+        c.declaration.entrees.reduce((total, e) => total + e.nom.length + 36, 0) <= 260 &&
         !nomDejaPris(c.declaration) &&
         c.declaration.entrees.every((e) => e.type.startsWith('optionnel') || e.nom === 'date_d_application')
       )
