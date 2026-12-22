@@ -23,11 +23,15 @@ import { createDb, deskTask, workError, workSubmission } from '../packages/db/sr
 export const REPO = 'theonaciri/bugdeloi'
 const BRANCHE = 'train/'
 export const REGLAGES = {
-  /** Fichiers par train : une relecture attentive reste possible. */
-  taille: { analyst: 40, translate: 20 },
+  /**
+   * Fichiers par train. La relecture dure une à deux minutes, quelle que soit la taille : sur 134 relevées du 16 au
+   * 22/12/2026, aucune n'a duré plus. Ce jour-là, 19 traductions jugées sans défaut dans deux lots de 25 et 21 sont
+   * revenues par lots de 4 au plus : 12 ont reçu une remarque.
+   */
+  taille: { analyst: 4, translate: 4 },
   /** Un train part à moitié plein, ou quand le plus ancien dépôt attend depuis `attenteMs`. */
   attenteMs: 10 * 60_000,
-  trainsOuverts: 4,
+  trainsOuverts: 8,
   trainsBloques: 3,
   relectureMs: 2 * 60 * 60_000,
 }
@@ -803,6 +807,22 @@ ${depots.map(ligne).join('\n')}
 `
 }
 
+/** Ce qu'une fiche a vraiment traversé avant sa PR, d'après l'étape de son dernier dépôt. */
+export function parcours(d: {
+  step: string | null
+  reviewerModel: string | null
+  divergences: string[]
+}): string {
+  const points = d.divergences.length ? `, ${d.divergences.length} point(s) discuté(s)` : ''
+  if (d.step === 'approbation')
+    return `validée sans changement par un critique${d.reviewerModel ? ` (${d.reviewerModel})` : ''}${points}`
+  if (d.step === 'critique') return `**non confirmée** : le dernier critique a encore corrigé${points}`
+  if (d.step === 'arbitrage') return `deux lectures, puis arbitrage${points}. **Jamais critiquée**`
+  if (d.step === 'seconde_lecture') return `deux lectures concordantes${points}. **Jamais critiquée**`
+  if (d.step === 'lecture') return 'une seule lecture, article sans règle'
+  return `parcours inconnu${points}`
+}
+
 function corpsPr(
   depots: {
     node: string
@@ -812,26 +832,23 @@ function corpsPr(
     content: string
     divergences: string[]
     reviewRound: number
+    step: string | null
+    reviewerModel: string | null
   }[],
   calculables: number,
 ): string {
   const ligne = (d: (typeof depots)[number]) => {
     const titre = /^# Article (.+)$/m.exec(d.content)?.[1] ?? d.node
-    const lecture =
-      d.reviewRound >= 3
-        ? '**non confirmée** : le dernier critique a encore corrigé'
-        : d.divergences.length
-          ? `confirmée après ${d.divergences.length} point(s) discuté(s)`
-          : 'confirmée'
+    const lecture = parcours(d)
     return `| ${titre} | \`${d.node}\` | ${/```catala/.test(d.content) ? 'avec interface' : 'hors périmètre'} | ${lecture} | ${d.model} |`
   }
   return `${depots.length} fiches N1 écrites par formulaire au guichet, dont ${calculables} avec une interface à relire en priorité.
 
-Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Les articles qui posent une règle ont reçu deux lectures indépendantes, puis un critique chargé de trouver des contre-exemples.
+Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Le tableau dit, fiche par fiche, qui l'a relue avant cette PR.
 
 **Relecture.** Une remarque posée sur une fiche la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres fiches ne l'attendent pas. Une bonne remarque cite le segment et donne un cas concret où la fiche conclut à tort.
 
-| Article | Identifiant | Type | Lecture | Modèle final |
+| Article | Identifiant | Type | Avant cette PR | Auteur du texte |
 | --- | --- | --- | --- | --- |
 ${depots.map(ligne).join('\n')}
 `

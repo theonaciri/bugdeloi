@@ -28,6 +28,7 @@ import {
   prendreTravail,
   REFUS_MAX,
   recoitEssai,
+  sansCritique,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
 import { contratDe, fauteDuTesteur, ficheFusionnee, nomDejaPris, resumer } from './travail-traduction.ts'
@@ -338,10 +339,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(tache?.priority).toBe(0)
   })
 
-  test('une révision reçoit le défaut, écrit la v2 et passe directement devant un critique', async () => {
+  test('une révision reçoit le défaut, écrit la nouvelle version et passe directement devant un critique', async () => {
     await vider()
     const [article] = await db.select().from(legalArticle).where(eq(legalArticle.id, id))
-    const revisionId = `${taskId}-v2`
+    const revisionId = `${taskId}-v3`
     try {
       await ecrire((tx) =>
         tx.insert(deskTask).values({
@@ -363,8 +364,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
             interface: null,
             context_pack: { objective: '', code_title: '', article_number: 'L1-1' },
             blind_to: [],
-            allowed_paths: [`analyses/${id}.v2.md`],
-            revision: { version: 2, motif: 'La v1 confondait date inconnue et date erronée.' },
+            allowed_paths: [`analyses/${id}.v3.md`],
+            revision: { version: 3, motif: 'La v1 confondait date inconnue et date erronée.' },
           },
         }),
       )
@@ -372,19 +373,60 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(un.t).toContain('RÉVISION')
       expect(un.t).toContain('date inconnue et date erronée')
       await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+      // Une révision répond à un défaut : elle passe devant un critique même quand le tirage l'en dispenserait.
+      expect(sansCritique(revisionId)).toBe(true)
       const deux = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(deux.t).toContain('FICHE À CRITIQUER')
       await appeler('deposer_travail', { bail: deux.bail, formulaire: approuver(deux.t) })
       const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, revisionId))
       const finale = depots.find((d) => d.status === 'retenue')
-      expect(finale?.path).toBe(`corpus/analyses/${id}.v2.md`)
-      expect(finale?.content).toContain('@v2`')
-      expect(finale?.content).toContain('## Motif de la v2')
+      expect(finale?.path).toBe(`corpus/analyses/${id}.v3.md`)
+      expect(finale?.content).toContain('@v3`')
+      expect(finale?.content).toContain('## Motif de la v3')
     } finally {
       await ecrire(async (tx) => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, revisionId))
         await tx.delete(event).where(eq(event.subject, revisionId))
         await tx.delete(deskTask).where(eq(deskTask.id, revisionId))
+      })
+      await vider()
+    }
+  })
+
+  test('une fiche sur deux va droit à la relecture', async () => {
+    const direct = 'LEGIARTI999100000002'
+    expect([sansCritique(taskId), sansCritique(`analyst-${direct}`)]).toEqual([false, true])
+    const tirages = Array.from({ length: 400 }, (_, i) => sansCritique(`analyst-LEGIARTI${i}`)).filter(
+      Boolean,
+    )
+    expect(tirages.length).toBeGreaterThan(160)
+    expect(tirages.length).toBeLessThan(240)
+    await vider()
+    const subject = `analyst-${direct}`
+    await ecrire(async (tx) => {
+      const [article] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
+      if (article) await tx.insert(legalArticle).values({ ...article, id: direct, num: 'L1-2' })
+    })
+    try {
+      // Le premier article est tenu par un autre agent : les suivants reçoivent celui-ci.
+      await appeler('prendre_travail', { modele: 'x', role: 'analyser' })
+      const un = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+      expect(un.t).toContain("l'article L1-2")
+      await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+      const deux = await appeler('prendre_travail', { modele: 'b', role: 'analyser' })
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
+      const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, subject))
+      expect(depots.map((d) => [d.status, d.reviewRound]).sort()).toEqual([
+        ['ecartee', 0],
+        ['retenue', 0],
+      ])
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(eq(workSubmission.taskId, subject))
+        await tx.delete(event).where(eq(event.subject, subject))
+        await tx.delete(deskTask).where(eq(deskTask.id, subject))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, direct))
       })
       await vider()
     }

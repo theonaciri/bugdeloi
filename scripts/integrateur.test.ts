@@ -4,6 +4,7 @@ import {
   fichesEnErreur,
   memeContenu,
   messageCommit,
+  parcours,
   requeteFusions,
   type Train,
   viseLaFiche,
@@ -102,4 +103,17 @@ test('une fin de ligne réécrite par Git n’est pas une modification ; le rest
   expect(memeContenu('A\rB', 'A\rB')).toBe(true)
   expect(memeContenu('A\rB', 'AB')).toBe(false)
   expect(memeContenu('aide de 100 €', 'aide de 200 €')).toBe(false)
+})
+
+test('la PR dit ce que chaque fiche a vraiment traversé', () => {
+  const d = (step: string | null, reviewerModel: string | null = null, divergences: string[] = []) =>
+    parcours({ step, reviewerModel, divergences })
+  expect(d('approbation', 'gemini-4-neon', ['x'])).toBe(
+    'validée sans changement par un critique (gemini-4-neon), 1 point(s) discuté(s)',
+  )
+  expect(d('critique')).toContain('non confirmée')
+  expect(d('arbitrage')).toContain('Jamais critiquée')
+  expect(d('seconde_lecture')).toContain('Jamais critiquée')
+  expect(d('lecture')).toContain('sans règle')
+  expect(d(null)).toBe('parcours inconnu')
 })
