@@ -1,5 +1,6 @@
 import {
   type ArticleSource,
+  CAS,
   CLASSES,
   controler,
   decouper,
@@ -34,10 +35,10 @@ export function court(source: ArticleSource) {
     }),
     `segments : [id,classe,raison précise], classe parmi ${CLASSES.join(', ')}. Une obligation ou condition est calculable. Une appréciation non définie devient une entrée appréciation_…. Organisation sans effet : hors_perimetre.`,
     `mesures : [id,usage,explication], usage parmi ${USAGES.join(', ')}. Si tout est hors_perimetre, arrête ici. Sinon ajoute :`,
-    'entrees et resultats : tableaux [nom,type,sens] par champ, noms en minuscules_avec_soulignes, types booléen, entier, date, fait_date, argent, durée, décimal. Date de version fournie. Précise unités, périodes et périmètre.',
+    'entrees et resultats : tableaux [nom,type,sens] par champ, noms en minuscules_avec_soulignes, type parmi booléen, entier, date, fait_date, argent, durée, décimal, ou le nom exact d’une de tes enumerations ou structures. Date de version fournie. Précise unités, périodes et périmètre.',
     'regles : tableau de [[ids segments],si,alors,sauf facultatif]. Cite chaque entrée dans si, chaque résultat dans alors et couvre chaque segment actif. Traite exceptions, dates, inconnues et hors champ. Inconnu ≠ faux. Une issue certaine reste acquise. N’invente aucune règle.',
     'exemples : tableau de [cas,[ids mesures],donnees,resultat]. Au moins un courant, un inconnu, un hors_champ et un limite à chaque seuil ou délai, dont les données contiennent la valeur du texte en chiffres (10 pour « 10 % », dates ou durée pour un délai). Données et résultat en phrases précises.',
-    'Si nécessaire, ambiguites : [{segment,question,lectures:[{nom,lecture,exemple,resultat}]}], règle par lecture via appréciation_lecture_1 et à qualifier sans choix. enumerations : [{nom,variantes:[{nom,sens}]}], structures : [{nom,champs:[{nom,type,sens}]}]. confirmations uniquement sur demande.',
+    'Si le texte permet deux lectures qui changent un résultat, ambiguites : [{segment,question,lectures:[{nom,lecture,exemple,resultat}]}]. Pour l’ambiguïté numéro 1, écris alors dans regles une règle par lecture (« si appréciation_lecture_1 est NomDeLaLecture ») et une règle « à qualifier » si aucune n’est choisie. Sans ces règles, ne déclare pas d’ambiguïté. enumerations : [{nom,variantes:[{nom,sens}]}], structures : [{nom,champs:[{nom,type,sens}]}]. confirmations uniquement sur demande.',
   ].join('\n')
 }
 const colonnes = {
@@ -49,6 +50,22 @@ const colonnes = {
   exemples: ['cas', 'mesures', 'donnees', 'resultat'],
 }
 const objet = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+/** « Limite temporelle : … » se lit « limite ». Un libellé qui nomme deux cas, ou aucun, reste refusé. */
+const lireCas = (cas: unknown) => {
+  if (typeof cas !== 'string') return cas
+  const mots = `_${cas.toLowerCase().replace(/[^a-zà-ÿ]+/g, '_')}_`
+  const lus = CAS.filter((c) => mots.includes(`_${c}_`))
+  return lus.length === 1 ? lus[0] : cas
+}
+/** Une ligne en objet nommé dit la même chose qu'en tableau. Une clé inconnue reste refusée. */
+function enTableau(row: unknown, k: string, keys: string[]): unknown {
+  let r = row
+  if (objet(row) && Object.keys(row).every((c) => keys.includes(c))) r = keys.map((c) => row[c])
+  if (!Array.isArray(r)) return r
+  // Un « sauf » facultatif absent peut être représenté par null.
+  if (k === 'regles' && r.length === 4 && r[3] == null) return r.slice(0, 3)
+  return k === 'exemples' ? [lireCas(r[0]), ...r.slice(1)] : r
+}
 export type Brouillon = { revision: string; form: FicheForm }
 export function analyserCourt(source: ArticleSource, input: unknown, base?: Brouillon) {
   const erreurs: Erreur[] = []
@@ -69,7 +86,8 @@ export function analyserCourt(source: ArticleSource, input: unknown, base?: Brou
       Object.assign(data, change.form)
     }
   } else
-    for (const [k, rows] of Object.entries(input)) {
+    for (const [cle, rows] of Object.entries(input)) {
+      const k = cle === 'ambiguities' ? 'ambiguites' : cle
       if (!Array.isArray(rows) || rows.length > 2000) {
         invalide(`${k} : tableau attendu, 2000 éléments maximum.`)
         continue
@@ -84,9 +102,7 @@ export function analyserCourt(source: ArticleSource, input: unknown, base?: Brou
       }
       const keys = colonnes[k as keyof typeof colonnes]
       data[k] = rows.map((row, i) => {
-        // Un « sauf » facultatif absent peut être représenté par null.
-        const r =
-          k === 'regles' && Array.isArray(row) && row.length === 4 && row[3] === null ? row.slice(0, 3) : row
+        const r = enTableau(row, k, keys)
         if (
           !Array.isArray(r) ||
           (r.length !== keys.length && !(k === 'regles' && r.length === 3)) ||

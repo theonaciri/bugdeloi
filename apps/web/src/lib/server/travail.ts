@@ -315,7 +315,7 @@ export function texteTache(
     '- enumerations : [{nom, variantes: [{nom, type?, sens}]}], deux variantes au moins. structures : [{nom, champs: [{nom, type, sens}]}].',
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
     '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',
-    `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,
+    `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai, dont « donnees » contient la valeur du texte en chiffres (60 pour « 60 % », dates ou durée pour un délai).`,
     '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{nom, lecture, exemple, resultat}]. « nom » est court et sans espace (« JourInclus »). Écris ensuite une règle par lecture, avec ce nom exact : « si appréciation_lecture_1 est JourInclus », et une règle « à qualifier » si aucune n’est choisie.',
     '- ÉTATS d’un résultat :',
     '  hors champ : l’article ne parle pas de cette situation ou de cette personne ;',

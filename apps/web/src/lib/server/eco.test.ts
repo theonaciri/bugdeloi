@@ -58,3 +58,17 @@ test('null ne remplace que le sauf facultatif', () => {
   expect(codes('condition', null)).toEqual(codes('condition', ''))
   expect(codes(null, null)).toContain('FORMAT_COURT')
 })
+
+test('une ligne en objet nommé et un cas commenté se lisent comme le tableau', () => {
+  const lire = (exemple: unknown) =>
+    analyserCourt(s, { segments: [segment], exemples: [exemple] }).form?.exemples[0]
+  const attendu = lire(['limite', [], 'données précises', 'résultat précis'])
+  expect(attendu?.cas).toBe('limite')
+  const nomme = { mesures: [], donnees: 'données précises', resultat: 'résultat précis' }
+  expect(lire({ ...nomme, cas: 'A2 - Limite temporelle : au jour près' })).toEqual(attendu)
+  expect(lire({ ...nomme, cas: 'Hors champ' })?.cas).toBe('hors_champ')
+  // Deux cas à la fois, une clé inconnue ou manquante : le modèle doit choisir.
+  expect(lire({ ...nomme, cas: 'limite/courant' })?.cas).not.toBe('limite')
+  expect(lire({ ...nomme, cas: 'limite', avis: 'x' })).toBeUndefined()
+  expect(lire({ cas: 'limite' })).toBeUndefined()
+})
