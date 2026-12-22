@@ -5,8 +5,8 @@ import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
-const REPOSITORY_URL = 'https://github.com/theonaciri/bugdeloi/blob/main'
 const releve = $derived(data.releve)
+const depot = $derived(`https://github.com/theonaciri/bugdeloi/blob/${data.releve?.revision ?? 'main'}`)
 const perimes = $derived(releve ? releve.fiches.filter((f) => f.perime).length : 0)
 const abstentions = $derived(
   releve ? Object.entries(releve.bilan.abstentions).sort((a, b) => b[1] - a[1]) : [],
@@ -134,7 +134,7 @@ const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif ===
       </ul>
       <p>
         Chacun peut tout recalculer :
-        <a href={`${REPOSITORY_URL}/docs/NOYAU.md`} rel="external noopener">méthode, garanties et commandes</a>.
+        <a href={`${depot}/docs/NOYAU.md`} rel="external noopener">méthode, garanties et commandes</a>.
       </p>
     </div>
   </div>
@@ -156,7 +156,7 @@ const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif ===
     border-bottom: 1px solid var(--line);
   }
   .liste p {
-    max-width: 72ch;
+    max-width: 54ch;
   }
   @media (min-width: 64rem) {
     .liste {

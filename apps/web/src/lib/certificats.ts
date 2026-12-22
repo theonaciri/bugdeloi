@@ -16,7 +16,7 @@ export interface FicheCertificat {
   validite: { debut: string; fin: string | null }
   dependances: { num: string; legiarti: string }[]
   /**
-   * Ce que les preuves couvrent. `règles` : le programme lui-même. `propriétés` : la règle de départage d'une élection, dont
+   * Ce que les preuves couvrent. `règles` : les règles dont le programme est engendré, contre le sens fixé pour chaque primitive. `propriétés` : la règle de départage d'une élection, dont
    * le programme n'est contrôlé que par des essais. `transcription` : aucune règle, donc aucune preuve.
    */
   nature: 'règles' | 'propriétés' | 'transcription'
