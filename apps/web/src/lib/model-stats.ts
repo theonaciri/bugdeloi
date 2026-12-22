@@ -136,6 +136,7 @@ export const ERROR_LABELS: Record<string, string> = {
   BORNE_SANS_EXEMPLE: 'Seuil sans exemple à sa valeur exacte',
   BORNE_INEXACTE: 'Exemple qui ne donne pas la valeur exacte du seuil',
   LECTURE_SANS_EFFET: 'Double lecture du texte sans résultat pour chacune',
+  LECTURE_SANS_AMBIGUITE: 'Double lecture du texte employée sans être déclarée',
   LECTURE_SANS_NOM: 'Double lecture du texte sans nom',
   LECTURE_INCOMPLETE: 'Fiche validée sans avoir été reçue en entier',
   SEGMENT_INCONNU: 'Passage du texte cité par erreur',

@@ -300,7 +300,7 @@ function texteTache(
     '  hors champ : l’article ne parle pas de cette situation ou de cette personne ;',
     '  réponse de l’article : vrai, faux, un montant, une date. Une condition non remplie donne « faux » ou 0 €, pas « hors champ » ;',
     '  donnée manquante : un fait nécessaire est inconnu, et le résultat changerait selon sa valeur ;',
-    '  à qualifier : tous les faits utiles sont connus, mais le résultat dépend de la lecture non choisie du texte.',
+    '  à qualifier : tous les faits utiles sont connus, mais le résultat dépend de la lecture non choisie du texte, ou le texte vise le cas sans donner la réponse.',
     '  Un fait qui n’a pas eu lieu est un fait connu, jamais une donnée manquante. La condition qui en dépend est « faux » ; la date ou le délai qu’il aurait fait courir est « hors champ ».',
     '- LECTURE DES RÈGLES, écrite aussi dans la fiche :',
     ...PRIORITES.map((p) => `  ${p}`),
@@ -384,7 +384,7 @@ function texteRevision(revision: { version: number; motif: string }, ancienne: s
 
 /** Que rendre quand le texte se tait. Deux consignes disaient « à qualifier » là où le lexique dit « hors champ ». */
 const SILENCE =
-  'Si l’article ne parle pas du cas, le résultat est « hors champ ». S’il règle le cas mais permet deux calculs, déclare une ambiguïté et écris une règle par lecture : le résultat est « à qualifier » tant qu’aucune n’est choisie.'
+  'Si l’article ne parle pas du cas, le résultat est « hors champ ». S’il règle le cas mais permet deux calculs, déclare une ambiguïté et écris une règle par lecture : le résultat est « à qualifier » tant qu’aucune n’est choisie. S’il vise le cas sans donner de réponse, rends « à qualifier » et dis ce que le texte ne fixe pas.'
 
 /** Questions tirées des défauts que la relecture des PR relève le plus souvent. */
 const GRILLE = [

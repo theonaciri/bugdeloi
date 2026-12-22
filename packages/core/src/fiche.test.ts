@@ -186,6 +186,8 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   }
   expect(codes(form)).toEqual([])
   expect(codes({ ...form, regles: juste.regles })).toEqual(['LECTURE_SANS_EFFET'])
+  // L'inverse : une règle ne s'appuie pas sur une lecture que la fiche ne déclare pas.
+  expect(codes({ ...form, ambiguites: [] })).toEqual(['LECTURE_SANS_AMBIGUITE'])
   const { path, content } = rendre(source, lireFormulaire(form), options)
   expect(content).toContain('-- FaitNonRenseigné')
   expect(

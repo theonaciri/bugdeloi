@@ -936,6 +936,19 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
         `Ambiguïté sur ${a.segment} : donne au moins deux lectures, chacune avec un exemple, et des résultats différents. Si les résultats sont les mêmes, retire-la.`,
       )
   }
+  // L'inverse : une règle qui s'appuie sur une lecture que la fiche ne déclare pas. Le lecteur n'en verrait pas la question.
+  const inconnues = [
+    ...new Set(
+      regles
+        .flatMap((r) => [...r.matchAll(/appr[ée]ciation[ _]lecture[ _](\d+)/giu)].map((m) => Number(m[1])))
+        .filter((n) => n < 1 || n > form.ambiguites.length),
+    ),
+  ]
+  if (inconnues.length)
+    refuse(
+      'LECTURE_SANS_AMBIGUITE',
+      `Une règle emploie ${inconnues.map((n) => `« appréciation_lecture_${n} »`).join(', ')}, mais aucune ambiguïté ne porte ce numéro. Ajoute-la dans « ambiguites », avec son segment, sa question et ses lectures.`,
+    )
   return erreurs
 }
 
