@@ -176,6 +176,12 @@ describe('peines', () => {
       `Le non-respect des conditions de vente fausse la concurrence et le professionnel ${fin}`,
       `Le défaut de déclaration fausse la concurrence, et le professionnel ${fin}`,
       `Le fait d'avoir vendu fausse la concurrence et le professionnel ${fin}`,
+      // Sixième revue adverse : un complément sépare « et » du second sujet.
+      `Le fait de fournir des renseignements inexacts fausse la concurrence et en cas de fraude le professionnel ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et dans ce cas le professionnel ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et en cas de refus de vendre, le professionnel ${fin}`,
+      `Le non-respect des conditions fausse la concurrence et en cas de fraude dans l'activité qu'il exerce le professionnel ${fin}`,
+      `Le non-respect des conditions prévues à l'article L. 1 fausse la concurrence et en application de l'article L. 2 le professionnel ${fin}`,
       `Le fait § de vendre ${fin}`,
       `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
     ])

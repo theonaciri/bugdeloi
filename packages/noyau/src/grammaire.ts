@@ -186,14 +186,24 @@ const DETERMINANTS = new Set(
 )
 
 /**
- * Un second sujet : « … fausse la concurrence et le professionnel est puni ». Il s'accorde avec le participe, donc c'est un nom
- * singulier, masculin devant « puni », qui suit « et », « ou », « mais » ou une virgule. Le contrôle ne dépend d'aucune liste de verbes.
+ * Un second sujet : « … fausse la concurrence et, en cas de fraude, le professionnel est puni ». Il s'accorde avec le participe,
+ * donc il est singulier, masculin devant « puni ». Et rien ne le gouverne : un nom qui suit une préposition, un infinitif ou un
+ * participe est un complément. Tout groupe singulier que ces mots n'introduisent pas est donc refusé, où qu'il soit et quel que
+ * soit le verbe.
  */
-const SECOND_SUJET = {
-  puni: /(?:,| et| ou| mais| que),? (?:l'|(?:le|un|son|leur|ce(?! soit)|cet|celui|celui-ci|tout|chaque|chacun|aucun|il)(?!\p{L}))/giu,
-  punie:
-    /(?:,| et| ou| mais| que),? (?:l'|(?:la|une|sa|son|leur|cette|celle|celle-ci|toute|chaque|chacune|aucune|elle)(?!\p{L}))/giu,
+const SUJET_POSSIBLE = {
+  puni: new Set('le l un son leur ce cet celui celui-ci tout chaque chacun aucun il'.split(' ')),
+  punie: new Set('la l une sa son leur cette celle celle-ci toute chaque chacune aucune elle'.split(' ')),
 }
+const GOUVERNE = new Set(
+  `pour à d de dans par sur sous avant après avec hors en sans moyennant
+  accepter accorder adresser afficher communiquer comptabiliser demander diffuser distribuer dresser délivrer déposer effectuer
+  employer engager exercer exiger facturer fournir informer justifier mentionner méconnaître négocier obtenir percevoir porter
+  promouvoir présenter prêter publier recevoir refuser rembourser remettre rendre respecter restituer rompre réclamer saisir
+  souscrire supporter transmettre utiliser vendre établir
+  assurant comportant définissant exerçant exploitant imposant méconnaissant ordonnant permettant produisant présentant
+  réglementant`.split(/\s+/),
+)
 /**
  * « Le fait pour le prêteur ou le bailleur… » : tant que l'on énumère les personnes, aucune règle n'a pu commencer. Un mot qui
  * ressemble à un infinitif ferme ce préambule, même si c'est un nom.
@@ -238,15 +248,27 @@ function faits(texte: string, decalage: number, accord: 'puni' | 'punie'): Desig
   const mots = [...reste.toLowerCase().matchAll(/(§+)|([\p{L}-]+)('?)/gu)]
   // Rang du dernier « qui » ou « que » qu'aucun verbe n'a encore pris.
   let libre: number | null = null
-  mots.forEach(([, renvoi, mot = '', apostrophe], i) => {
+  let sujetQui = false
+  mots.forEach((m, i) => {
+    const [, renvoi, mot = '', apostrophe] = m
     if (renvoi) return
     // Une lettre seule est un article élidé, ou une subdivision que rien n'a lue.
     if (!CONNUS_FAITS.has(mot) || (/^[a-z]$/.test(mot) && !apostrophe && !/^[ay]$/.test(mot)))
       throw refus('mot_hors_lexique', `contient « ${mot} »`)
     const avant = mots[i - 1]?.[2] ?? ''
+    const precedent = mots[i - 1]
+    const virgule = !!precedent && reste.slice(precedent.index, m.index).includes(',')
+    // « dont l'effectif est », « que ce soit » : le sujet d'une proposition ouverte, dont le verbe est exigé plus bas.
+    const ouverte = (libre !== null && libre === i - 1) || (mot === 'ce' && avant === 'que')
+    // « qui fournit un service » : le complément d'un verbe dont le sujet est « qui ».
+    const objet = sujetQui && CONJUGUES.has(avant)
+    if (i > 0 && SUJET_POSSIBLE[accord].has(mot) && !ouverte && (virgule || (!objet && !GOUVERNE.has(avant))))
+      if (!(virgule || avant === 'ou' || avant === 'et') || !preambule(reste.slice(0, m.index)))
+        throw refus('phrase_non_reconnue', `a peut-être un second sujet, « ${mot} »`)
     if (ouvre(mot, avant, mots[i + 1]?.[2] ?? '', mots[i + 2]?.[2] ?? '')) {
       if (libre !== null) throw refus('phrase_non_reconnue', 'a une proposition sans verbe reconnu')
       libre = i
+      sujetQui = mot === 'qui'
     }
     if (!CONJUGUES.has(mot) && !(AMBIGUS.has(mot) && !DETERMINANTS.has(avant))) return
     if (libre === null || i - libre > PORTEE)
@@ -256,9 +278,6 @@ function faits(texte: string, decalage: number, accord: 'puni' | 'punie'): Desig
   if (libre !== null) throw refus('phrase_non_reconnue', 'a une proposition sans verbe reconnu')
   if (!/^(?:la |toute |l'inobservation )/i.test(texte) !== (accord === 'puni'))
     throw refus('phrase_non_reconnue', 'ne s’accorde pas avec la peine')
-  for (const m of reste.matchAll(SECOND_SUJET[accord]))
-    if (!preambule(reste.slice(0, m.index)))
-      throw refus('phrase_non_reconnue', `a peut-être un second sujet : « ${m[0].trim()} »`)
   // « Le fait de F est interdit et est puni… » : une seconde règle, coupée au milieu.
   if (/(?:^|[ '])(?:et|ou|ni|mais|qui|que|ne|sinon|il|elle)$/u.test(reste.replace(/,$/, '')))
     throw refus('phrase_non_reconnue', 'n’est pas une description complète')
