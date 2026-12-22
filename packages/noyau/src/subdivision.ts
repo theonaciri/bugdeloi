@@ -16,25 +16,49 @@ const ORDINAUX = [
   'dixième',
 ]
 
-/** Titre lu avec certitude, et titre possible : le second suffit à clore le bloc précédent (« I quinquies.- », « a bis) »). */
-const ROMAIN = {
-  sur: /^([IVX]+(?: (?:bis|ter|quater))?)(?:\. ?-|\.-| -|\.) ?/,
-  possible: /^[IVX]+(?: (?:[a-z]+|[A-Z])){0,2} ?(?:\.|-|\))/,
+/**
+ * Trois sortes de titres. `sur` : lu avec certitude. `possible` : tout ce qui y ressemble (« I quinquies.- », « 1° bis) »,
+ * « 1°) »). `base` : le numéro sans son suffixe. Un titre seulement possible n'est jamais choisi, et empêche de choisir.
+ */
+interface Titre {
+  sur: RegExp
+  possible: RegExp
+  base: RegExp
 }
-const NUMERO = { sur: /^(\d+°)(?: |$)/, possible: /^\d+ ?°/ }
-const LETTRE = { sur: /^([a-z])\) ?/, possible: /^[a-z]{1,2}(?: [a-z]+){0,2} ?\)/ }
-type Titre = typeof ROMAIN
+const ROMAIN: Titre = {
+  sur: /^([IVX]+)(?:\. ?-|\.-| -|\.) ?/,
+  possible: /^[IVX]+(?: (?:[a-z]+|[A-Z])){0,2} ?(?:\.|-|\))/,
+  base: /^([IVX]+)/,
+}
+const NUMERO: Titre = {
+  sur: /^(\d+°)(?: (?!(?:bis|ter|quater|\p{L}+ies|nonies|decies)(?!\p{L}))|$)/u,
+  possible: /^\d+ ?°/,
+  base: /^(\d+) ?°/,
+}
+const LETTRE: Titre = { sur: /^([a-z])\) ?/, possible: /^[a-z]{1,2}(?: [a-z]+){0,2} ?\)/, base: /^([a-z])/ }
+
+/** Titres d'une autre sorte (« 2. », « A. - », « § 3 », « Section 1 ») : ils peuvent clore un bloc sans que le noyau sache lequel. */
+const ETRANGER =
+  /^(?:\d+(?: \p{L}+)? ?[.)-]|[A-Z](?: \p{L}+)? ?(?:\.|\)|-)|§|(?:section|chapitre|titre|paragraphe|article)(?!\p{L}))/iu
+const etranger = (l: string) => ETRANGER.test(l) && ![ROMAIN, NUMERO, LETTRE].some((t) => t.sur.test(l))
 
 /** Lignes du bloc qui porte `titre`, jusqu'au titre suivant du même rang ou d'un rang supérieur. */
 function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]): string[] | null {
-  const debuts = lignes.flatMap((l, i) => (forme.sur.exec(l)?.[1] === titre ? [i] : []))
-  // Deux « 1° » dans le même ensemble : rien ne dit lequel est visé.
-  if (debuts.length !== 1) return null
-  const debut = debuts[0] as number
+  const nombre = forme.base.exec(titre)?.[1]
+  const debuts = lignes.flatMap((l, i) =>
+    forme.possible.test(l) && forme.base.exec(l)?.[1] === nombre ? [i] : [],
+  )
+  const debut = debuts[0]
+  // Deux « 1° », ou un « 1° » et un « 1° bis » : rien ne dit avec certitude lequel est visé.
+  if (debut === undefined || debuts.length !== 1 || forme.sur.exec(lignes[debut] ?? '')?.[1] !== titre)
+    return null
   const fin = lignes.findIndex((l, i) => i > debut && [forme, ...superieurs].some((f) => f.possible.test(l)))
   const suite = lignes.slice(debut, fin < 0 ? undefined : fin)
+  if (suite.slice(1).some(etranger)) return null
   // Un titre placé au milieu d'une ligne rend la fin du bloc incertaine.
-  return suite.some((l) => /[;:.] (?:[IVX]+(?: \p{L}+)? ?\.? ?- |\d+° |[a-z]\) )/u.test(l)) ? null : suite
+  return suite.some((l) => /[;:.] (?:[IVX]+(?: \p{L}+)? ?\.? ?- |\d+° |\d+\. |[a-z]\) )/u.test(l))
+    ? null
+    : suite
 }
 
 const numerotee = (l: string) => NUMERO.possible.test(l) || LETTRE.possible.test(l)
@@ -43,7 +67,7 @@ const sansTitre = (l: string) => l.replace(ROMAIN.sur, '').replace(NUMERO.sur, '
 export type Cible = { ok: true; lignes: string[] } | { ok: false; raison: string }
 
 const ETAPE =
-  /^(?:(?:à la |au |à l'|à |du |de la |de l'|de )?(?:(\d+°)|([IVX]+(?: (?:bis|ter|quater))?)|([a-z])\)?|(premier|deuxième|second|troisième|quatrième|cinquième|sixième|septième|huitième|neuvième|dixième|dernier) alinéa) )/
+  /^(?:(?:à la |au |à l'|à |du |de la |de l'|de )?(?:(\d+°)|([IVX]+)|([a-z])\)?|(premier|deuxième|second|troisième|quatrième|cinquième|sixième|septième|huitième|neuvième|dixième|dernier) alinéa) )/
 
 /** Étapes du plus petit au plus grand, ou `null` si un seul mot du chemin n'est pas compris. */
 function etapes(renvoi: string): RegExpExecArray[] | null {
@@ -77,7 +101,7 @@ export function localiser(renvoi: string, alineas: string[]): Cible {
       // Selon les textes, un « 1° » compte ou non comme un alinéa : un rang n'est sûr que sans énumération avant lui. Le
       // dernier alinéa ne dépend pas du décompte, sauf s'il est lui-même numéroté.
       const avant = dernier ? [visee ?? ''] : lignes.slice(0, n)
-      const autreTitre = avant.some((l) => ROMAIN.possible.test(l) && l !== lignes[0])
+      const autreTitre = avant.some((l) => etranger(l) || (ROMAIN.possible.test(l) && l !== lignes[0]))
       if (visee && !avant.some(numerotee) && !autreTitre) trouve = [visee]
     }
     if (!trouve?.length) return { ok: false, raison: `« ${tout.trim()} » introuvable ou incertain` }

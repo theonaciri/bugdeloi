@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { legalTextHash } from '../packages/core/src/legi.ts'
 import type { TexteEpingle } from '../packages/noyau/src/certificat.ts'
-import { ecarts, verifier } from './noyau.ts'
+import { ecarts, homonymes, verifier } from './noyau.ts'
 
 const PUBLIE = resolve(import.meta.dir, '../certificats')
 const dossiers: string[] = []
@@ -68,6 +68,8 @@ describe('falsifications', () => {
     const { erreurs } = await verifier(d)
     expect(erreurs.some((e) => e.startsWith(court) && e.includes('nom de dossier'))).toBe(true)
     expect(erreurs.some((e) => e.includes('date d’examen'))).toBe(true)
+    writeFileSync(join(d, 'bilan.json'), lire(d, 'bilan.json').replace('1900-01-01', '2026-11-31'))
+    expect((await verifier(d)).erreurs.some((e) => e.includes('impossible'))).toBe(true)
     writeFileSync(join(d, `textes/${court}.json`), JSON.stringify({ ...epingle, legiarti: court }))
     expect(verifier(d)).rejects.toThrow(court)
   }, 60_000)
@@ -110,6 +112,20 @@ describe('falsifications', () => {
         '2026-12-22',
       ).join(),
     ).toContain('alinéas')
+    // D344-5-14 a deux versions en vigueur le même jour : aucune ne peut être choisie.
+    expect(
+      homonymes(epingle, [
+        { id: ID, num: epingle.num },
+        { id: 'LEGIARTI000000000002', num: 'D213-10' },
+      ]),
+    ).toEqual([])
+    expect(
+      homonymes(epingle, [
+        { id: ID, num: epingle.num },
+        { id: 'LEGIARTI000000000002', num: epingle.num },
+      ]).join(),
+    ).toContain('plusieurs versions')
+    expect(homonymes(epingle, []).join()).toContain('introuvable')
     expect(ecarts(epingle, null, '2026-12-22')).toEqual(['inconnu de LEGI'])
   })
 })

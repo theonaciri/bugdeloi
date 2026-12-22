@@ -87,6 +87,15 @@ describe('grammaire', () => {
         'contraintes_multiples',
       ],
       ['Le montant est fixé à 20 euros. Le montant ne peut excéder 10 euros.', 'contraintes_multiples'],
+      [
+        "Le montant mentionné à l'article L. 213-1 est fixé à 20 euros. Le montant mentionné à l'article L.213-1 ne peut excéder 10 euros.",
+        'contraintes_multiples',
+      ],
+      [
+        "Le montant mentionné au 1° de l'article L. 213-1 est fixé à 20 euros. Le montant maximal mentionné à l'article L. 213-1 ne peut excéder 10 euros.",
+        'contraintes_multiples',
+      ],
+      ['Le montant § est fixé à 10 euros.', 'designation_conditionnelle'],
       // Seconde revue adverse de #1214 : conditions faites de mots connus, signe avalé.
       ["Le montant en absence d'activité est fixé à 10 euros.", 'mot_hors_lexique'],
       ['Le montant à la date de réception est fixé à 10 euros.', 'mot_hors_lexique'],
@@ -380,9 +389,28 @@ describe('certificat', () => {
       return c.ok ? c.lignes.join(' ') : c.raison
     }
     expect(autre('mentionné au b de', ['a) Le montant.', 'b) (Abrogé).'])).toBe('subdivision abrogée')
-    expect(autre('mentionné au I de', ['I.- Le taux.', 'I quinquies.- Le montant.'])).toBe('I.- Le taux.')
+    expect(autre('mentionné au I de', ['I.- Le taux.', 'I quinquies.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné au I de', ['I.- Le taux. II.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné à', ['Le montant.'])).toBe('Le montant.')
+    // Troisième revue : L422-4 (« 1°) » puis « 1° bis) ») et 50-0 (« 2. » qui suit un « 2° »).
+    expect(autre('mentionné au 1° de', ['1°) Un avis ;', '1° bis) Un délai ;', '2°) Un taux.'])).toContain(
+      'incertain',
+    )
+    expect(autre('mentionné au 1° de', ['1° Un avis ;', '1° bis Un délai ;'])).toContain('incertain')
+    expect(
+      autre('mentionné au 2° de', [
+        '1. Le régime :',
+        '1° Un seuil ;',
+        '2° Un montant.',
+        '2. Autre chose.',
+        '4. Un délai.',
+      ]),
+    ).toContain('incertain')
+    expect(
+      autre('mentionné au I de', ['I. - Le taux :', 'A. - Un ;', 'B. - Deux.', 'II. - Autre.']),
+    ).toContain('incertain')
+    expect(autre('mentionné au deuxième alinéa de', ['Le taux.', 'A. - Le délai.'])).toContain('incertain')
+    expect(autre('mentionné au 2° de', ['Le taux :', '1° Un ;', '2° Deux.'])).toBe('2° Deux.')
   })
 
   test('le littéral Catala relu redonne la constante', () => {

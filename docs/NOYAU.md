@@ -20,7 +20,7 @@ LEGI ─→ grammaire ─→ primitives ─→ obligations (Z3) ─→ Catala en
    dans une locution relue. Deux contraintes sur la même grandeur entraînent une abstention.
 3. **Chaque constante** est lue par le serveur, puis réécrite par un code indépendant qui doit redonner les mots du texte. Le
    nombre imprimé dans le Catala est relu lui aussi.
-4. **Chaque renvoi** mène à une seule version applicable. La subdivision citée y existe, n'est pas abrogée, et emploie l'un des
+4. **Chaque renvoi** mène à une seule version applicable ; la CI demande à LEGI s'il en existe une autre sous le même numéro. La subdivision citée y existe, n'est pas abrogée, et emploie l'un des
    mots attendus. La validité du certificat est la période où toutes ces versions coexistent.
 5. **Les règles** donnent une réponse exactement quand tous les mondes compatibles avec les données connues la donnent :
 

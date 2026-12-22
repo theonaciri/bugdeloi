@@ -122,8 +122,7 @@ export async function verifier(dossier = DOSSIER): Promise<{ erreurs: string[]; 
     if (!utiles.has(id)) erreurs.push(`textes/${id}.json : aucun certificat ne l'utilise`)
   const bilan = lireBilan(dossier)
   const jour = bilan.examines_le
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(jour) || jour > aujourdhui())
-    erreurs.push('bilan.json : date d’examen impossible')
+  if (!dateReelle(jour) || jour > aujourdhui()) erreurs.push('bilan.json : date d’examen impossible')
   for (const [id, v] of validites)
     if (jour < v.debut || (v.fin && jour >= v.fin))
       erreurs.push(`${id} : ne vaut pas à la date d’examen ${jour}`)
@@ -268,7 +267,7 @@ export function ecarts(t: TexteEpingle, l: Fiche | null, date: string): string[]
   return out
 }
 
-async function lireLegi(origine: string, id: string): Promise<Fiche | null> {
+async function appelerSite<T>(origine: string, outil: string, parametres: object): Promise<T> {
   for (let essai = 0; ; essai++) {
     const r = await fetch(`${origine}/api/mcp`, {
       method: 'POST',
@@ -277,21 +276,47 @@ async function lireLegi(origine: string, id: string): Promise<Fiche | null> {
         jsonrpc: '2.0',
         id: 1,
         method: 'tools/call',
-        params: { name: 'get_article', arguments: { legiarti: id } },
+        params: { name: outil, arguments: parametres },
       }),
       signal: AbortSignal.timeout(20_000),
     })
     if (r.ok) {
       const corps = (await r.json()) as { result?: { isError?: boolean; content?: { text?: string }[] } }
       const texte = corps.result?.content?.[0]?.text
-      if (!texte || corps.result?.isError) throw new Error(`${id} : réponse illisible`)
-      const fiche = JSON.parse(texte) as Fiche & { article?: null }
-      return fiche.article === null ? null : fiche
+      if (!texte || corps.result?.isError)
+        throw new Error(`${outil} ${JSON.stringify(parametres)} : réponse illisible`)
+      return JSON.parse(texte) as T
     }
-    if (essai === 7) throw new Error(`${id} : HTTP ${r.status}`)
+    if (essai === 9) throw new Error(`${outil} ${JSON.stringify(parametres)} : HTTP ${r.status}`)
     await Bun.sleep(Math.min(Number(r.headers.get('retry-after')) || 2 * (essai + 1), 60) * 1000)
   }
 }
+
+async function lireLegi(origine: string, id: string): Promise<Fiche | null> {
+  const fiche = await appelerSite<Fiche & { article?: null }>(origine, 'get_article', { legiarti: id })
+  return fiche.article === null ? null : fiche
+}
+
+/** Une seule version en vigueur doit porter ce numéro dans ce code. `trouves` : résultat de la recherche du site. */
+export function homonymes(t: TexteEpingle, trouves: { id: string; num: string | null }[]): string[] {
+  const memes = trouves.filter((a) => a.num === t.num).map((a) => a.id)
+  if (!memes.includes(t.legiarti)) return [`introuvable par son numéro ${t.num}`]
+  return new Set(memes).size > 1 ? [`${t.num} a plusieurs versions en vigueur : ${memes.join(', ')}`] : []
+}
+async function chercherHomonymes(origine: string, t: TexteEpingle): Promise<string[]> {
+  const code = Object.entries(CODES).find(([, c]) => c.id === t.code)?.[0]
+  if (!code) return [`code ${t.code} inconnu`]
+  const r = await appelerSite<{ articles?: { id: string; num: string | null }[] }>(
+    origine,
+    'search_articles',
+    { query: t.num, code, limit: 25 },
+  )
+  return homonymes(t, r.articles ?? [])
+}
+
+/** Site interrogé. Dans la CI, il est écrit ici : ni l'environnement ni un fichier de la PR ne peuvent en désigner un autre. */
+const SITE = 'https://bugdeloi.theonaciri.fr'
+const origineLegi = () => (process.env.CI ? SITE : (process.env.BDL_ORIGIN ?? SITE).replace(/\/$/, ''))
 
 /** Identifiants des textes à confronter : tous, ou ceux des certificats que la PR touche. */
 function aConfronter(base: string | undefined): string[] {
@@ -320,6 +345,11 @@ function aConfronter(base: string | undefined): string[] {
   return tous.filter((id) => touches.has(id))
 }
 
+/** AAAA-MM-JJ qui existe au calendrier : le 31 novembre n'en est pas une. */
+const dateReelle = (d: string) => {
+  const t = new Date(`${d}T00:00:00Z`)
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d
+}
 const aujourdhui = () => new Date().toISOString().slice(0, 10)
 
 async function generer(date: string) {
@@ -359,7 +389,7 @@ if (import.meta.main) {
   const [commande, ...reste] = process.argv.slice(2)
   const i = reste.indexOf('--date')
   const date = i >= 0 ? (reste[i + 1] ?? '') : aujourdhui()
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Date attendue : AAAA-MM-JJ')
+  if (!dateReelle(date)) throw new Error('Date attendue : AAAA-MM-JJ')
   if (commande === 'generer') await generer(date)
   else if (commande === 'verifier') {
     const { erreurs, nombre } = await verifier()
@@ -368,13 +398,17 @@ if (import.meta.main) {
     if (erreurs.length) process.exit(1)
   } else if (commande === 'confronter') {
     const b = reste.indexOf('--base')
-    const origine = (process.env.BDL_ORIGIN ?? 'https://bugdeloi.theonaciri.fr').replace(/\/$/, '')
+    const origine = origineLegi()
     const textes = lireTextes(DOSSIER)
     const ids = aConfronter(b >= 0 ? reste[b + 1] : undefined)
     const { examines_le } = lireBilan(DOSSIER)
     let mauvais = 0
     await parLots(ids, async (id) => {
-      const e = ecarts(textes.get(id) as TexteEpingle, await lireLegi(origine, id), examines_le)
+      const t = textes.get(id) as TexteEpingle
+      const e = [
+        ...ecarts(t, await lireLegi(origine, id), examines_le),
+        ...(await chercherHomonymes(origine, t)),
+      ]
       if (e.length) mauvais++
       for (const x of e) console.error(`${id} : ${x}`)
     })

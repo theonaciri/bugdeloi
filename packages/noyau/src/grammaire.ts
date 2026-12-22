@@ -91,6 +91,9 @@ const CONNUS = new Set(lexique as string[])
  * un adverbe, une périodicité ou une condition n'y entrent jamais, donc ne passent jamais inaperçus.
  */
 function designation(texte: string, decalage: number, autorise: RegExp | null = null): Designation {
+  // « § » marque ci-dessous la place d'un renvoi lu : le texte ne peut pas l'imiter.
+  if (texte.includes('§'))
+    throw new Refus('designation_conditionnelle', `« ${texte} » contient un renvoi non lu`)
   const { reste, renvois } = extraireRenvois(texte, decalage)
   const nu = autorise ? reste.replace(autorise, '') : reste
   if (!/^[\p{L} '§-]*$/u.test(nu))
@@ -380,21 +383,31 @@ export function reconnaitre(texte: string): Reconnaissance {
     if (!lus.some((r) => r.passage.debut <= m.index && m.index < r.passage.fin))
       return { ok: false, motif: 'renvoi_non_lu', detail: texte.slice(m.index, m.index + 60) }
   // Deux contraintes sur la même grandeur : leur compatibilité n'est pas étudiée, donc le noyau s'abstient. C'est peut-être
-  // une anomalie du texte. Deux désignations du même passage comptent comme la même grandeur.
-  const grandeurs = new Set<string>()
+  // une anomalie du texte. Deux contraintes sur la même subdivision d'un article comptent comme la même grandeur ; si le
+  // chemin ne permet pas de les distinguer avec certitude, elles comptent aussi.
+  const reglees: { nom: string; renvois: { cible: string; chemin: string }[] }[] = []
   for (const x of primitives) {
     if (x.genre !== 'valeur_fixée' && x.genre !== 'limite') continue
-    const cles = [
-      x.objet.texte,
-      ...x.objet.renvois.map((y) => texte.slice(y.passage.debut, y.passage.fin)),
-    ].map((c) =>
-      c
-        .toLowerCase()
-        .replace(/^(?:le |la |les |l'|(?:mentionn|prév|vis|fix|défin|institu|énonc)\p{L}+ )/u, ''),
+    const lue = {
+      nom: x.objet.texte.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''),
+      renvois: x.objet.renvois.map((y) => ({
+        cible: `${y.code ?? ''}|${y.num}`,
+        chemin: texte
+          .slice(y.passage.debut, y.passage.fin)
+          .replace(/^\p{L}+ |(?:de |à |par )?l'article .*$/gu, '')
+          .replace(/[^\p{L}\p{N}°]/gu, ''),
+      })),
+    }
+    const double = reglees.some(
+      (y) =>
+        y.nom === lue.nom ||
+        y.renvois.some((a) =>
+          lue.renvois.some((b) => a.cible === b.cible && (!a.chemin || !b.chemin || a.chemin === b.chemin)),
+        ),
     )
-    if (cles.some((c) => grandeurs.has(c)))
+    if (double)
       return { ok: false, motif: 'contraintes_multiples', detail: `« ${x.objet.texte} » est réglé deux fois` }
-    for (const c of cles) grandeurs.add(c)
+    reglees.push(lue)
   }
   if (!primitives.some((x) => x.genre !== 'sans_calcul'))
     return {
