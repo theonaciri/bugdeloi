@@ -303,8 +303,8 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
           une version corrigée. Une remarque peut donc être mineure, ou même discutable.
         </li>
         <li>
-          Le premier et le second lecteur d’un article travaillent sans se voir. Quand le second texte remplace le
-          premier comme prévu, le premier n’est pas compté comme repris.
+          Les petits modèles classent les passages d’un article. Ce classement n’est pas compté ici : un modèle plus fort
+          écrit ensuite la fiche, et un modèle d’une autre famille cherche ses défauts.
         </li>
         <li>Un texte encore en attente n’est compté ni comme gardé ni comme repris.</li>
         <li>
@@ -316,8 +316,9 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
           devant quarante sur cinquante.
         </li>
         <li>
-          Les modèles les plus forts reçoivent les tâches les plus difficiles, comme les fiches déjà refusées deux fois.
-          Leur taux n’est donc pas comparable à celui d’un modèle qui rédige des premières versions.
+          Les modèles les plus forts écrivent les règles et corrigent les fiches refusées. Les chiffres des petits
+          modèles datent en partie d’avant le 22 décembre 2026, quand ils en écrivaient aussi.
+          Leurs taux ne sont donc pas comparables.
         </li>
         <li>
           Le modèle est déclaré par l’agent. Personne ne le contrôle. La relecture finale est elle-même faite par une IA,

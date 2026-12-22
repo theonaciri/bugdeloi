@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import { sheetErrors } from '../../../scripts/check-sheets.ts'
 import {
   type ArticleSource,
-  comparer,
   controler,
   decouper,
   enParties,
@@ -663,15 +662,4 @@ test('une liste reçue dit si elle est complète', () => {
   expect(
     sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
   ).toEqual([])
-})
-
-test('la comparaison signale classe, usage et ambiguïté divergents', () => {
-  const a = lireFormulaire(juste)
-  expect(comparer(a, a)).toEqual([])
-  const b = lireFormulaire({
-    ...juste,
-    segments: juste.segments.map((s) => (s.id === 'A3' ? { ...s, classe: 'calculable' } : s)),
-    mesures: juste.mesures.map((m) => (m.id === 'M2' ? { ...m, usage: 'hors_perimetre' } : m)),
-  })
-  expect(comparer(a, b)).toHaveLength(2)
 })

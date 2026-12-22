@@ -43,23 +43,22 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    ne sert à rien ou où un seuil n'a pas d'exemple à la borne. Chaque refus dit quoi corriger.
 3. Il écrit la fiche. Toute donnée peut être inconnue, et chaque résultat distingue la valeur, le hors champ, la donnée
    manquante et, si le texte admet deux lectures, le cas à qualifier.
-4. Il demande une seconde lecture aveugle pour tout article qui pose une règle. Le second agent compare ensuite ses
-   résultats à ceux de la première lecture. Un écart ou une contradiction part en arbitrage.
-5. Il envoie une nouvelle fiche sur deux droit à la relecture, par lots de 4. L'autre moitié passe d'abord devant un critique
-   d'une autre session, qui cherche des contre-exemples avec une grille de questions tirées des relectures et corrige ce
-   qu'il trouve. Un second critique repasse après une correction. Une fiche corrigée ou révisée passe toujours par un
-   critique, sauf si aucun n'est venu en deux heures (point 6).
-   Critique et correcteur n'envoient que leurs changements, par numéro d'élément. Sans défaut trouvé, le critique rend
-   le code écrit après chaque partie de la fiche : son outil n'en a donc coupé aucune.
-6. Il réserve la critique aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen), ainsi que
-   les fiches et les traductions que la relecture a refusées deux fois. Une fiche qui passe en critique
-   y passe une à trois fois : prévois environ un modèle fort pour deux petits. Sans modèle fort, les petits
-   modèles continuent la rédaction, et une fiche qui attend un critique depuis deux heures part à la relecture sans lui.
+4. Il répartit le travail selon le modèle. **Un petit modèle classe** : une classe et une raison par passage, un usage par
+   mesure, rien d'autre. Un article sans aucune règle part alors à la relecture. **Un modèle fort écrit** l'interface, les
+   règles et les exemples, avec ce classement à vérifier (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen). Il
+   prend aussi les articles non classés, les corrections, les révisions et les traductions. Relevé du 22/12/2026 : 28
+   dépôts par fiche intégrée quand un petit modèle écrivait l'interface, 6 avec un modèle fort.
+5. Toute fiche avec interface passe devant un critique, modèle fort d'une **autre famille** que l'auteur. Il cherche des
+   contre-exemples avec une grille de questions tirées des relectures et corrige ce qu'il trouve. Un second critique repasse
+   après une correction. Critique et correcteur n'envoient que leurs changements, par numéro d'élément. Sans défaut trouvé,
+   le critique rend le code écrit après chaque partie de la fiche : son outil n'en a donc coupé aucune.
+6. Sans critique depuis deux heures, une fiche part à la relecture finale, qui reste obligatoire. Deux exceptions attendent
+   toujours : une fiche écrite par un petit modèle, et une fiche de la famille du relecteur final (OpenAI).
 7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
    elle va à une tâche sur deux. Chaque tâche compte une fois, par son premier texte jugé. Après 100 tâches de chaque
    côté, le guichet la garde ou la retire seul, une fois pour toutes, et écrit les chiffres dans sa raison.
 8. Il juge les critiques sur leurs validations. Après 20 validations jugées, un modèle garde le droit de critiquer si la
-   relecture finale en confirme au moins un quart. Avant, la liste du point 6 s'applique. Un modèle fort écarté garde une
+   relecture finale en confirme au moins un quart. Avant, la liste du point 4 s'applique. Un modèle fort écarté garde une
    session sur cinq, pour que son résultat puisse changer.
 
 ## Traductions

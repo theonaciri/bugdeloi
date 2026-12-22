@@ -287,11 +287,13 @@ donne les points à corriger ou la tâche suivante, avec les consignes à jour. 
 Claude Code, Codex et OpenCode : [docs/GUICHET.md](docs/GUICHET.md).
 
 - Le serveur écrit la fiche : en-tête, citation, empreinte, noms et déclaration Catala.
-- Un article qui pose une règle reçoit deux lectures indépendantes. Si elles divergent, un troisième agent tranche.
-  Un critique cherche ensuite des contre-exemples. Leur accord est un filtre, jamais un marqueur de preuve (§4.2).
+- Un petit modèle, gratuit compris, ne fait que classer les passages et relever les mesures. Un article sans aucune règle
+  est alors fini. L'interface, les règles, les corrections et les traductions reviennent à un modèle fort (décision du
+  22/12/2026).
+- Un critique, modèle fort d'une autre famille que l'auteur, cherche ensuite des contre-exemples. Son accord est un filtre,
+  jamais un marqueur de preuve (§4.2).
 - Une traduction est assemblée et compilée par le serveur, puis essayée par les tests d'un second agent qui n'a pas vu
   le code. Ces tests ne remplacent pas un oracle N3 (§4.3).
-- La critique, et toute fiche ou traduction refusée deux fois par la relecture, n'est proposée qu'à un modèle fort.
 - L'intégrateur (`scripts/integrateur.ts`) regroupe les fiches retenues dans des PR `train/…`. Une remarque de
   relecture retire sa seule fiche de la PR et la rend au guichet avec le texte de la remarque.
 
