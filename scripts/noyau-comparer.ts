@@ -31,25 +31,44 @@ export interface Constante {
   valeur: number
   unite: Unite | 'entier'
 }
+/** Littéral de l'ancienne. `valeur` est `null` s'il n'a pas d'entier exact dans son unité : rien n'est arrondi. */
+export type Litteral = Constante | { valeur: null; unite: Constante['unite']; ecrit: string }
 
-const MOTIF_NOMBRE = String.raw`\d{1,3}(?: \d{3})+(?:,\d+)?|\d+(?:,\d+)?`
+const MOTIF_NOMBRE = String.raw`\d{1,3}(?: \d{3})+(?:[,.]\d+)?|\d+(?:[,.]\d+)?`
 const LITTERAL = new RegExp(
   String.raw`(?<![\p{L}\p{N}_,.])(${MOTIF_NOMBRE})(?![\p{L}\p{N}_])(?: ?(€|%)| (jour|mois|an)(?![\p{L}\p{N}_]))?`,
   'gu',
 )
+/** Un « - » placé là où aucune valeur ne le précède est un signe, pas une soustraction. */
+const SIGNE_MOINS =
+  /(?:^|[(=<>+\-*/:,;[{]|(?<![\p{L}\p{N}_])(?:à|alors|sinon|de|et|ou|que|contenu))\s*-[\s(]*$/u
+
+/** `nombre` × 10^`rang`, seulement si le résultat est un entier exact. */
+function exact(nombre: string, rang: number): number | null {
+  const [entiere = '', fraction = ''] = nombre.replaceAll(' ', '').split(/[,.]/)
+  if (/[1-9]/.test(fraction.slice(rang))) return null
+  const x = Number(entiere + fraction.slice(0, rang).padEnd(rang, '0'))
+  return Number.isSafeInteger(x) ? x : null
+}
 
 /** Constantes écrites dans du Catala sans commentaires. Les dates `|AAAA-MM-JJ|` ne sont pas des constantes. */
-export function constantes(code: string): Constante[] {
-  return [...code.replace(/\|\d{4}-\d{2}-\d{2}\|/g, ' ').matchAll(LITTERAL)].map(
-    ([, nombre = '', signe, duree]) => {
-      const x = Number(nombre.replaceAll(' ', '').replace(',', '.'))
-      if (signe === '€') return { valeur: Math.round(x * 100), unite: 'centime' }
-      if (signe === '%') return { valeur: Math.round(x * 10_000), unite: 'millionième' }
-      if (duree) return { valeur: x, unite: duree as Unite }
-      if (nombre.includes(',')) return { valeur: Math.round(x * 1_000_000), unite: 'millionième' }
-      return { valeur: x, unite: 'entier' }
-    },
-  )
+export function constantes(code: string): Litteral[] {
+  const sans = code.replace(/\|\d{4}-\d{2}-\d{2}\|/g, ' ')
+  return [...sans.matchAll(LITTERAL)].map((m): Litteral => {
+    const [ecrit, nombre = '', signe, duree] = m
+    const [unite, rang]: [Constante['unite'], number] =
+      signe === '€'
+        ? ['centime', 2]
+        : signe === '%'
+          ? ['millionième', 4]
+          : duree
+            ? [duree as Unite, 0]
+            : /[,.]/.test(nombre)
+              ? ['millionième', 6]
+              : ['entier', 0]
+    const valeur = SIGNE_MOINS.test(sans.slice(0, m.index)) ? null : exact(nombre, rang)
+    return valeur === null ? { valeur, unite, ecrit } : { valeur, unite }
+  })
 }
 
 /** Section d'un article : de son titre au titre suivant de même rang ou plus haut, hors des blocs de code. */
@@ -115,18 +134,18 @@ export function comparerConstantes(certificat: Constante[], ancienne: Constante[
   const absentes: Constante[] = []
   const unite_non_etablie: Constante[] = []
   for (const c of certifiees) {
-    // Un nombre nu vaut pour un décompte (`unité`) ; il n'établit ni des jours, ni des mois, ni des années.
-    if (presentes.has(cle(c)) || (c.unite === 'unité' && presentes.has(`${c.valeur} entier`))) continue
+    // Un nombre nu n'établit aucune unité : ni un décompte, ni des jours, des mois ou des années.
+    if (presentes.has(cle(c))) continue
     if (SANS_SIGNE.has(c.unite as Unite) && anciennes.some((a) => a.unite === 'entier'))
       unite_non_etablie.push(c)
     else absentes.push(c)
   }
   const en_plus = anciennes.filter(
     (a) =>
-      a.valeur !== 0 &&
-      !(a.valeur === 1) &&
+      // Seuls sont ignorés les nombres nus 0 et 1, et 0 € : un centime ou un jour compte.
+      !(a.unite === 'entier' && (a.valeur === 0 || a.valeur === 1)) &&
+      !(a.unite === 'centime' && a.valeur === 0) &&
       !connues.has(cle(a)) &&
-      !(a.unite === 'entier' && connues.has(`${a.valeur} unité`)) &&
       // Le même nombre, sans unité : déjà signalé par `unite_non_etablie`.
       !(a.unite === 'entier' && unite_non_etablie.some((c) => c.valeur === a.valeur)),
   )
@@ -164,8 +183,8 @@ export interface Resultat {
   num: string
   verdict: Verdict
   raison: string | null
-  fiche: { chemin: string; empreinte: 'identique' | 'différente' | 'non_déclarée' } | null
-  traduction: { chemin: string; texte: 'identique' | 'différent' } | null
+  fiche: { chemin: string; sha256: string; empreinte: 'identique' | 'différente' | 'non_déclarée' } | null
+  traduction: { chemin: string; sha256: string; texte: 'identique' | 'différent' } | null
   /** Autres LEGIARTI du même numéro dans le même code qui ont une fiche. */
   autres_versions: string[]
   constantes_du_certificat: Constante[]
@@ -190,7 +209,7 @@ export function comparer(cert: Certificat, fiches: Fiche[], traductions: Traduct
   ].sort()
   const trouvees = traductions.flatMap((t) => {
     const s = t.contenu.includes(legiarti) ? section(t.contenu, legiarti) : null
-    return s ? [{ chemin: t.chemin, ...s }] : []
+    return s ? [{ chemin: t.chemin, sha256: sha256Hex(t.contenu), ...s }] : []
   })
   if (!fiche && !trouvees.length && !autres.length) return null
 
@@ -212,12 +231,14 @@ export function comparer(cert: Certificat, fiches: Fiche[], traductions: Traduct
     fiche: fiche
       ? {
           chemin: fiche.chemin,
+          sha256: sha256Hex(fiche.contenu),
           empreinte: !declaree ? 'non_déclarée' : declaree === text_sha256 ? 'identique' : 'différente',
         }
       : null,
     traduction: traduction
       ? {
           chemin: traduction.chemin,
+          sha256: traduction.sha256,
           texte: texteIdentique(traduction.prose, text_sha256) ? 'identique' : 'différent',
         }
       : null,
@@ -239,7 +260,11 @@ export function comparer(cert: Certificat, fiches: Fiche[], traductions: Traduct
   if (!corps.trim()) return refuser('aucun code sous le titre de l’article')
   if (!certifiees.length) return refuser('aucune valeur dans le certificat')
 
-  const ecarts = comparerConstantes(certifiees, constantes(corps))
+  const litteraux = constantes(corps)
+  const inexacts = litteraux.flatMap((l) => (l.valeur === null ? [l.ecrit] : []))
+  if (inexacts.length)
+    return refuser(`littéral négatif ou sans valeur exacte dans son unité : ${inexacts.join(', ')}`)
+  const ecarts = comparerConstantes(certifiees, litteraux as Constante[])
   r.absentes_de_l_ancienne = ecarts.absentes
   r.unite_non_etablie = ecarts.unite_non_etablie
   r.en_plus_dans_l_ancienne = ecarts.en_plus
@@ -262,27 +287,38 @@ function lire(racine: string) {
     const m = /(LEGIARTI\d{12})(?:\.v(\d+))?\.md$/.exec(f.chemin)
     return m ? [{ ...f, legiarti: m[1] as string, version: Number(m[2] ?? 1) }] : []
   })
+  const empreintes = new Map<string, string>()
   const certificats = readdirSync(join(racine, 'certificats'))
     .filter((d) => d.startsWith('LEGIARTI'))
     .sort()
-    .map(
-      (d) =>
-        JSON.parse(readFileSync(join(racine, 'certificats', d, 'certificat.json'), 'utf8')) as Certificat,
-    )
-  return { certificats, fiches, traductions: fichiers('corpus', '**/*.catala_fr') }
+    .map((d) => {
+      const brut = readFileSync(join(racine, 'certificats', d, 'certificat.json'), 'utf8')
+      empreintes.set(d, sha256Hex(brut))
+      return JSON.parse(brut) as Certificat
+    })
+  return { certificats, empreintes, fiches, traductions: fichiers('corpus', '**/*.catala_fr') }
 }
 
-/** Contenu attendu du fichier : sans date ni empreinte du noyau, il ne change qu'avec les entrées comparées. */
+/** Contenu attendu du fichier : sans date, avec l'empreinte du comparateur et de chaque entrée lue pour une ligne. */
 export function produire(racine = RACINE): string {
-  const { certificats, fiches, traductions } = lire(racine)
-  const articles = certificats.flatMap((c) => comparer(c, fiches, traductions) ?? [])
+  const { certificats, empreintes, fiches, traductions } = lire(racine)
+  const articles: (Resultat & { certificat_sha256: string })[] = []
+  const sans_ancien: { legiarti: string; certificat_sha256: string }[] = []
+  for (const c of certificats) {
+    const { legiarti } = c.article
+    const certificat_sha256 = empreintes.get(legiarti) as string
+    const r = comparer(c, fiches, traductions)
+    if (r) articles.push({ ...r, certificat_sha256 })
+    else sans_ancien.push({ legiarti, certificat_sha256 })
+  }
   const verdicts: Record<string, number> = {}
   for (const a of articles) verdicts[a.verdict] = (verdicts[a.verdict] ?? 0) + 1
   return `${JSON.stringify(
     {
       avertissement: AVERTISSEMENT,
+      comparateur_sha256: sha256Hex(readFileSync(import.meta.path, 'utf8')),
       certificats: certificats.length,
-      sans_ancien: certificats.length - articles.length,
+      sans_ancien,
       verdicts: Object.fromEntries(Object.entries(verdicts).sort()),
       articles,
     },

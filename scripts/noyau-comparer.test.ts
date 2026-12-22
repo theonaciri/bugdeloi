@@ -94,6 +94,34 @@ describe('verdicts', () => {
   test('constante en plus', () => {
     expect(juger('définition montant égal à 120 € + 3 €')?.verdict).toBe('constante_en_plus_dans_l_ancienne')
   })
+  test('un centime ou un jour en plus compte ; 0, 1 et 0 € non', () => {
+    for (const ajout of ['0,01 €', '1 jour'])
+      expect(juger(`définition montant égal à 120 € + ${ajout}`)?.verdict).toBe(
+        'constante_en_plus_dans_l_ancienne',
+      )
+    expect(juger('définition montant égal à 120 € * 1 + 0 € + 0')?.verdict).toBe('valeurs_identiques')
+  })
+  test('aucune conversion n’arrondit', () => {
+    for (const [code, valeur] of [
+      ['0,0500001', 50_000],
+      ['12,00001 %', 120_000],
+    ] as const) {
+      const r = juger(`définition taux égal à ${code}`, valeur, 'millionième')
+      expect(r?.verdict).toBe('non_comparable')
+      expect(r?.raison).toContain(code)
+    }
+    expect(juger('définition taux égal à 5,00000000 %', 50_000, 'millionième')?.verdict).toBe(
+      'valeurs_identiques',
+    )
+  })
+  test('un montant négatif n’est pas le montant, une soustraction reste lue', () => {
+    expect(juger('définition montant égal à -120 €')?.verdict).toBe('non_comparable')
+    expect(juger('définition montant égal à -(120 €)')?.verdict).toBe('non_comparable')
+    expect(juger('définition montant égal à x - 120 €')?.verdict).toBe('valeurs_identiques')
+  })
+  test('un nombre nu n’établit pas un décompte', () => {
+    expect(juger('définition nombre égal à 2', 2, 'unité')?.verdict).toBe('non_comparable')
+  })
   test('unité non établie : non comparable', () => {
     expect(juger('définition âge égal à 55', 55, 'an')?.verdict).toBe('non_comparable')
   })
@@ -114,7 +142,7 @@ describe('verdicts', () => {
       traduction('x').slice(1),
     )
     expect(r?.verdict).toBe('fiche_seule')
-    expect(r?.fiche).toEqual({ chemin: 'v2', empreinte: 'identique' })
+    expect(r?.fiche).toMatchObject({ chemin: 'v2', empreinte: 'identique' })
   })
   test('rien d’ancien : pas de ligne', () => {
     expect(comparer(certificat(1, 'an'), [], [])).toBeNull()
@@ -133,7 +161,9 @@ test('sortie déterministe, sur un dépôt minimal', () => {
     ecrire('corpus/code/x.catala_fr', traduction('définition montant égal à 120 €')[0]?.contenu ?? '')
     const sortie = produire(racine)
     expect(produire(racine)).toBe(sortie)
-    expect(JSON.parse(sortie).verdicts).toEqual({ valeurs_identiques: 1 })
+    const lu = JSON.parse(sortie)
+    expect(lu.verdicts).toEqual({ valeurs_identiques: 1 })
+    expect(lu.articles[0].certificat_sha256).toBe(sha256Hex(JSON.stringify(certificat(12_000, 'centime'))))
   } finally {
     rmSync(racine, { recursive: true, force: true })
   }
