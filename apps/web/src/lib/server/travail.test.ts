@@ -56,6 +56,9 @@ test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   const id = lireIdentite({ modele: 'gpt-6-luna', pseudo: 'a b', famille: 'inventée' })
   expect(id).toMatchObject({ pseudo: 'anonymous', famille: 'openai', modele: 'gpt-6-luna' })
   expect(lireIdentite({}).famille).toBe('local-autre')
+  // Un modèle connu garde sa vraie famille : sinon il critiquerait ses propres fiches sous une autre étiquette.
+  expect(lireIdentite({ modele: 'claude-sonnet-5-5', famille: 'google' }).famille).toBe('anthropic')
+  expect(lireIdentite({ modele: 'inconnu-7b', famille: 'mistral' }).famille).toBe('mistral')
   // Tout nom accepté figure dans le relevé public : un seul nom par modèle, dans la forme qu'il sait afficher.
   for (const modele of ['Claude Opus 4.5', ' claude-opus-4.5', 'Modèle Été 日本 2', '-x', 'a'.repeat(80)])
     expect(lireIdentite({ modele }).modele).toMatch(MODEL_PATTERN)
@@ -467,6 +470,15 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       formulaire: { segments: ecartee, mesures: [{ ...mesures[0], usage: 'hors_perimetre' }] },
     })
     expect(regle.t).toContain('Classe-le calculable.')
+    const double = await appeler('deposer_travail', {
+      bail: un.bail,
+      formulaire: { segments: [...segments, segments[0]], mesures },
+    })
+    expect(double.t).toContain('une seule ligne pour A1.1')
+    const lien = segments.map((s) => ({ ...s, raison: `${s.raison} Voir https://example.org/a` }))
+    expect(
+      (await appeler('deposer_travail', { bail: un.bail, formulaire: { segments: lien, mesures } })).t,
+    ).toContain('Retire les liens')
     // Une interface envoyée quand même est ignorée : seul le classement est gardé.
     expect((await appeler('deposer_travail', { bail: un.bail, formulaire: form() })).t).toContain('ACCEPTÉ')
     const [tri] = await db.select().from(workSubmission).where(eq(workSubmission.taskId, taskId))
@@ -491,6 +503,60 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(critique.t).toContain('FICHE À CRITIQUER')
     await appeler('deposer_travail', { bail: critique.bail, formulaire: approuver(critique.t) })
     expect(await statuts()).toEqual(['ecartee', 'ecartee', 'retenue'])
+    await vider()
+  })
+
+  test('un bail pris avant la nouvelle répartition ne permet plus d’écrire hors de son rôle', async () => {
+    const un = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+    await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+    const tenir = async (model: string, family: 'anthropic' | 'local-autre') => {
+      const { bail, session } = await appeler('prendre_travail', {
+        modele: 'gpt-6.3-astra',
+        role: 'analyser',
+      })
+      expect(bail).not.toBe('')
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({
+            leaseFamily: family,
+            leaseContext: sql`${deskTask.leaseContext} || ${JSON.stringify({ model })}::jsonb`,
+          })
+          .where(eq(deskTask.id, taskId)),
+      )
+      return { bail, session }
+    }
+    const intact = async () => {
+      expect(await statuts()).toEqual(['a_critiquer'])
+      const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+      expect(tache).toMatchObject({ leaseDigest: null, priority: 25, completedAt: null })
+    }
+    // Un petit modèle, puis un critique de la famille de l'auteur : dépôt rendu, fiche inchangée.
+    for (const [model, family] of [
+      ['petit', 'local-autre'],
+      ['claude-opus-5-6', 'anthropic'],
+    ] as const) {
+      const { bail } = await tenir(model, family)
+      const critiques = [{ segment: 'A1.1', cas: 'x', fiche: 'x', texte: 'x' }]
+      const r = await appeler('deposer_travail', { bail, formulaire: { ...form(), critiques } })
+      expect(r.t).toContain('Tâche rendue.')
+      await intact()
+      await ecrire((tx) => tx.update(deskTask).set({ releaseReason: null }).where(eq(deskTask.id, taskId)))
+    }
+    // La même session qui revient ne retrouve pas ce bail.
+    const { session } = await tenir('petit', 'local-autre')
+    expect((await appeler('prendre_travail', { modele: 'petit', session })).bail).toBe('')
+    await intact()
+    // Même règle pour une correction et une traduction.
+    await ecrire((tx) =>
+      tx
+        .update(workSubmission)
+        .set({ status: 'refusee', note: 'Cas faux.' })
+        .where(eq(workSubmission.taskId, taskId)),
+    )
+    const correction = await tenir('petit', 'local-autre')
+    await appeler('deposer_travail', { bail: correction.bail, formulaire: form() })
+    expect(await statuts()).toEqual(['refusee'])
     await vider()
   })
 

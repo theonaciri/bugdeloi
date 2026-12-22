@@ -58,7 +58,7 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    elle va à une tâche sur deux. Chaque tâche compte une fois, par son premier texte jugé. Après 100 tâches de chaque
    côté, le guichet la garde ou la retire seul, une fois pour toutes, et écrit les chiffres dans sa raison.
 8. Il juge les critiques sur leurs validations. Après 20 validations jugées, un modèle garde le droit de critiquer si la
-   relecture finale en confirme au moins un quart. Avant, la liste du point 6 s'applique. Un modèle fort écarté garde une
+   relecture finale en confirme au moins un quart. Avant, la liste du point 4 s'applique. Un modèle fort écarté garde une
    session sur cinq, pour que son résultat puisse changer.
 
 ## Traductions

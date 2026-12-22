@@ -146,6 +146,7 @@ export const ERROR_LABELS: Record<string, string> = {
   LISTE_SANS_ETAT: 'Liste incomplète non prévue',
   MODIFICATION_INVALIDE: 'Correction mal désignée',
   NOM_DOUBLE: 'Même nom donné deux fois',
+  ELEMENT_DOUBLE: 'Même passage classé deux fois',
   NOM_RESERVE: 'Nom réservé par le langage Catala',
   TYPE_INVALIDE: 'Type de donnée inconnu',
   FICHE_A_COMPLETER: 'Fiche validée malgré un défaut connu du serveur',

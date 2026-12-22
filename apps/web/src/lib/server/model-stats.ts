@@ -93,14 +93,15 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         with article as (
           select node, min(created_at) as debut, bool_or(status = 'integree') as integre,
             max(integrated_at) as fusion, bool_or(status = 'integree' and integrated_at is null) as sans_date, count(*) filter (where pr_number is not null) as passages
-          from work_submission group by node
+          from work_submission where step is distinct from 'tri' group by node
         )
         select count(*) as articles, count(*) filter (where sans_date) as sans_date, count(*) filter (where integre) as integres,
           count(*) filter (where fusion > now() - interval '24 hours') as jour,
           avg(passages) filter (where integre) as passages,
           percentile_cont(0.5) within group (order by extract(epoch from fusion - debut)) filter (where fusion is not null)
             as mediane,
-          (select count(*) from work_submission) as depots, (select min(created_at) from work_submission) as depuis,
+          (select count(*) from work_submission where step is distinct from 'tri') as depots,
+          (select min(created_at) from work_submission where step is distinct from 'tri') as depuis,
           (select count(*) from work_submission where step is null) as inconnus
         from article`)
       // Le modèle n'est connu que des tâches prises au guichet MCP.
@@ -120,7 +121,7 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         from passage group by 1 order by 1`)
       const erreurs = await lire(sql`
         select code, count(*) as n, count(distinct model) as modeles
-        from work_error where ts > now() - interval '7 days' and code <> 'ABANDON'
+        from work_error where ts > now() - interval '7 days' and code not in ('ABANDON', 'ECO_PRISE')
         group by code order by n desc, code limit 8`)
       // Le tirage se fait par tâche : chaque tâche compte une fois, par son premier texte jugé. Compter tous ses textes
       // laisserait un seul article difficile peser plusieurs fois du même côté.

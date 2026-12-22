@@ -141,6 +141,38 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     expect(s.unclassified).toBeGreaterThanOrEqual(1)
   })
 
+  test('un classement et une prise du pilote retiré ne comptent ni comme texte ni comme erreur', async () => {
+    const avant = await computeWorkStats(db)
+    const taskId = `${PREFIXE}-tri`
+    try {
+      await db
+        .insert(workSubmission)
+        .values(depot('tri', 'tri', 'essai-tri', 'lecture', '', { path: '', createdAt: new Date(0) }))
+      await db.insert(workError).values(
+        Array.from({ length: 5000 }, () => ({
+          source: 'guichet' as const,
+          taskId,
+          role: 'analyst' as const,
+          session: 'x',
+          model: 'essai-tri',
+          code: 'ECO_PRISE',
+          message: 'x',
+        })),
+      )
+      const apres = await computeWorkStats(db)
+      expect([apres.deposits, apres.articles, apres.since]).toEqual([
+        avant.deposits,
+        avant.articles,
+        avant.since,
+      ])
+      expect(apres.rows.some((r) => r.model === 'essai-tri')).toBe(false)
+      expect(apres.errors.some((e) => e.code === 'ECO_PRISE')).toBe(false)
+    } finally {
+      await db.delete(workError).where(eq(workError.taskId, taskId))
+      await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+    }
+  })
+
   test('une traduction est suivie par son programme, pas par ses tests', async () => {
     const s = await computeWorkStats(db)
     const de = (model: string) => s.rows.filter((r) => r.model === model && r.group !== 'all')

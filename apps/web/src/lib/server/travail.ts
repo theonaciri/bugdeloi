@@ -147,15 +147,20 @@ export const nomDeModele = (declare: string) =>
     .slice(0, 48)
 
 /** Lit l'identité déclarée. Une valeur absente ou fausse ne bloque jamais un agent : elle devient « inconnue ». */
+/**
+ * Le nom du modèle l'emporte sur la famille déclarée : un critique doit venir d'une autre famille que l'auteur, et une
+ * étiquette fausse suffirait à l'éviter. La déclaration ne sert que pour un modèle inconnu.
+ */
 export function lireIdentite(args: Record<string, unknown>): Identite {
   const texte = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
   const pseudo = texte(args.pseudo)
   const modele = nomDeModele(texte(args.modele))
-  const famille = texte(args.famille).toLowerCase()
+  const declaree = texte(args.famille).toLowerCase()
+  const connue = familleDuModele(modele)
   const session = texte(args.session).toLowerCase()
   return {
     pseudo: PSEUDO.test(pseudo) ? pseudo.toLowerCase() : 'anonymous',
-    famille: DESK_FAMILIES.find((f) => f === famille) ?? familleDuModele(modele),
+    famille: connue === 'local-autre' ? (DESK_FAMILIES.find((f) => f === declaree) ?? 'local-autre') : connue,
     modele: modele || 'inconnu',
     session: SESSION.test(session) ? session : randomUUID(),
     ...(ROLES[texte(args.role).toLowerCase()] ? { role: ROLES[texte(args.role).toLowerCase()] } : {}),
@@ -993,6 +998,8 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
     if (tenue && depassee) {
       // La fiche a changé depuis la remise : ce travail serait refusé au dépôt, la session repart du guichet.
       await appliquerSuite(tx, tenue, depassee, eq(deskTask.id, tenue.id))
+    } else if (tenue && (await horsRole(tx, tenue, identiteDuBail(tenue)))) {
+      await tx.update(deskTask).set(libre).where(eq(deskTask.id, tenue.id))
     } else if (tenue) {
       const bail = randomUUID()
       await tx
@@ -1037,7 +1044,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
   }, readWrite)
 }
 
-/** Texte complet de la tâche à l'étape où elle en est : première lecture, confrontation, arbitrage ou correction. */
+/** Texte complet de la tâche à l'étape où elle en est : classement, rédaction, critique ou correction. */
 async function remettre(
   tx: Tx,
   role: string,
@@ -1277,6 +1284,26 @@ const journal = (tx: Tx, row: Ligne, reason: 'submitted' | 'other' | 'text_misma
     label: taskLabel(row.payload),
   })
 
+/**
+ * Bail pris avant un changement de règle : un petit modèle qui tient autre chose qu'un classement, ou un critique de la même
+ * famille que l'auteur. La tâche repart au lieu d'accepter ce dépôt.
+ */
+async function horsRole(tx: Tx, row: Ligne, identite: Identite): Promise<boolean> {
+  const sha256 = row.payload.legal_units[0]?.text_sha256 ?? ''
+  if (row.role === 'analyst') {
+    const candidate = await aCritiquer(tx, row.id, sha256)
+    if (candidate?.depot.family === identite.famille) return true
+  }
+  if (fortParDefaut(identite.modele)) return false
+  if (row.role === 'translate' || row.payload.revision) return true
+  const [depot] = await tx
+    .select({ id: workSubmission.id })
+    .from(workSubmission)
+    .where(and(eq(workSubmission.taskId, row.id), eq(workSubmission.textSha256, sha256)))
+    .limit(1)
+  return depot !== undefined
+}
+
 /** Bail valide et texte inchangé, ou la réponse à rendre tout de suite. */
 async function ouvrirDepot(
   tx: Tx,
@@ -1304,6 +1331,14 @@ async function ouvrirDepot(
       .where(eq(deskTask.id, row.id))
     await journal(tx, row, 'text_mismatch')
     return { etat: 'texte_change', identite }
+  }
+  if (await horsRole(tx, row, identite)) {
+    await tx
+      .update(deskTask)
+      .set({ ...libre, releaseReason: 'other' })
+      .where(eq(deskTask.id, row.id))
+    await journal(tx, row, 'other')
+    return { etat: 'abandonne', identite }
   }
   return { row, identite, source }
 }
@@ -1442,6 +1477,13 @@ async function deposerTri(
   const { segments, mesures, confirmations } = lireFormulaire(formulaire)
   const form = lireFormulaire({ segments, mesures, confirmations })
   const parts = decouper(source.html)
+  const doubles = [form.segments, form.mesures].flatMap((l) =>
+    l.map((e) => e.id).filter((id, i, tous) => tous.indexOf(id) !== i),
+  )
+  if (doubles.length > 0)
+    return refuser(tx, row, identite, [
+      { code: 'ELEMENT_DOUBLE', message: `Garde une seule ligne pour ${[...new Set(doubles)].join(', ')}.` },
+    ])
   const erreurs = controlerClassement(form, parts, relever(parts)).map((e) =>
     e.code === 'REGLE_ECARTEE'
       ? { ...e, message: e.message.replace('Donne-lui une entrée et une règle.', 'Classe-le calculable.') }

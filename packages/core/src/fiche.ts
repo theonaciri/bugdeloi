@@ -666,6 +666,8 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
   }
   for (const id of usages.keys())
     if (!mesures.some((m) => m.id === id)) refuse('MESURE_INCONNUE', `${id} n'existe pas dans ce texte.`)
+  if (URL_RE.test(JSON.stringify(form)))
+    refuse('LIEN', "Retire les liens : la fiche ne cite que le texte de l'article.")
   return erreurs
 }
 
@@ -675,8 +677,6 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   const texteSegment = new Map(segments.map((s) => [s.id, s.texte]))
   const usages = new Map(form.mesures.map((m) => [m.id, m]))
   const actifs = form.segments.filter((s) => s.classe === 'calculable' || s.classe === 'appreciation')
-  const toutTexte = JSON.stringify(form)
-  if (URL_RE.test(toutTexte)) refuse('LIEN', "Retire les liens : la fiche ne cite que le texte de l'article.")
 
   if (actifs.length === 0) {
     if (form.entrees.length + form.resultats.length + form.regles.length > 0)
@@ -1329,48 +1329,4 @@ export function declaration(scope: string, form: FicheForm): string[] {
   })
   for (const r of resultats) out.push(`  résultat ${r.propre} contenu ${scope}Issue${r.court}`)
   return out
-}
-
-// ─── Comparaison de deux lectures ───────────────────────────────────────────────────────────────
-
-/** Un seuil et un nombre se confondent souvent sans conséquence ; un délai et un montant, jamais. */
-const NATURE: Record<Usage, string> = {
-  seuil: 'valeur',
-  nombre: 'valeur',
-  montant: 'valeur',
-  taux: 'valeur',
-  delai: 'temps',
-  date: 'temps',
-  hors_perimetre: 'aucune',
-}
-
-/** Points sur lesquels deux lectures indépendantes divergent. Leur accord est un filtre, jamais une preuve. */
-export function comparer(a: FicheForm, b: FicheForm): string[] {
-  const ecarts: string[] = []
-  const classesB = new Map(b.segments.map((s) => [s.id, s]))
-  for (const s of a.segments) {
-    const autre = classesB.get(s.id)
-    if (autre && autre.classe !== s.classe)
-      ecarts.push(
-        `${s.id} : lecture 1 « ${s.classe} » (${s.raison}) ; lecture 2 « ${autre.classe} » (${autre.raison})`,
-      )
-  }
-  const usagesB = new Map(b.mesures.map((m) => [m.id, m]))
-  for (const m of a.mesures) {
-    const autre = usagesB.get(m.id)
-    if (autre && NATURE[autre.usage] !== NATURE[m.usage])
-      ecarts.push(
-        `${m.id} : lecture 1 « ${m.usage} » (${m.explication}) ; lecture 2 « ${autre.usage} » (${autre.explication})`,
-      )
-  }
-  const doutes = (f: FicheForm) => new Set(f.ambiguites.map((x) => x.segment))
-  const [da, db] = [doutes(a), doutes(b)]
-  for (const id of new Set([...da, ...db]))
-    if (da.has(id) !== db.has(id))
-      ecarts.push(`${id} : seule la lecture ${da.has(id) ? 1 : 2} y voit une ambiguïté`)
-  if (a.resultats.length !== b.resultats.length)
-    ecarts.push(
-      `Résultats : lecture 1 [${a.resultats.map((r) => r.nom).join(', ')}] ; lecture 2 [${b.resultats.map((r) => r.nom).join(', ')}]`,
-    )
-  return ecarts
 }

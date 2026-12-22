@@ -31,7 +31,7 @@ type Assignment = {
   handle: string
   role: TaskRow['role']
   family: NonNullable<TaskRow['leaseFamily']>
-  /** Guichet MCP : bail plus long sans battement, et accès aux secondes lectures et arbitrages. */
+  /** Guichet MCP : bail plus long sans battement, et accès aux suites d'un travail commencé. */
   context?: DeskLeaseContext
   /** Ce modèle peut critiquer et reprendre les fiches difficiles. Absent : décidé d'après son nom. */
   fort?: boolean
@@ -93,10 +93,9 @@ const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workErr
   where ${workError.taskId} = ${deskTask.id} and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`
 
 /**
- * Modèles qui critiquent les fiches et reprennent celles que la relecture a refusées deux fois. Relevé du 22/12/2026 :
- * 10 fiches acceptées sur 20 après un dernier passage par GPT-6.3, Gemini Neon ou Sonnet, 7 sur 43 après un petit
- * modèle. Cette liste ne vaut que pour un modèle peu connu : après 20 validations jugées, son propre résultat décide
- * (`peutCritiquer`). Sans modèle fort en ligne, ces fiches attendent et les autres agents continuent la rédaction.
+ * Modèles qui écrivent, corrigent, critiquent et traduisent. Les autres ne font que classer. Relevé du 22/12/2026 : 6 dépôts
+ * par fiche intégrée quand un de ces modèles écrit l'interface, 28 sinon. Pour la critique, après 20 validations jugées, le
+ * propre résultat du modèle décide (`peutCritiquer`).
  */
 const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
 /** Priorité d'une fiche rédigée qui attend son critique. */
@@ -114,7 +113,7 @@ export const depotDuCycle = sql`${workSubmission.createdAt} > coalesce((
   select (t.payload->'retraduction'->>'depuis')::timestamptz from desk_task t where t.id = ${workSubmission.taskId}
 ), '-infinity')`
 
-/** Seconde lecture ou arbitrage à servir avant tout autre travail, jamais à une session qui a déjà lu l'article. */
+/** Suite d'un travail commencé, à servir avant tout autre, jamais à une session qui a déjà travaillé sur l'article. */
 async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: boolean, family: string) {
   const [row] = await tx
     .select({ id: deskTask.id })
