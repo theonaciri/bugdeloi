@@ -76,6 +76,14 @@ test('une ligne en objet nommé et un cas commenté se lisent comme le tableau',
 test('un cas sans nom connu est courant', () => {
   const envoi = { segments: [segment], exemples: [['retraite', [], 'données précises', 'résultat précis']] }
   expect(analyserCourt(s, envoi).form?.exemples[0]?.cas).toBe('courant')
+  const long = {
+    ...envoi,
+    exemples: [['Cas limite : dernier jour du mois courant', ['M9'], 'données', 'résultat']],
+  }
+  expect(analyserCourt(s, long).form?.exemples[0]).toMatchObject({ cas: 'limite', mesures: [] })
+  // Une mesure que le texte ne contient pas est ignorée.
+  const invente = { segments: [segment], mesures: [['M9', 'delai', 'Un délai que le texte ne donne pas.']] }
+  expect(analyserCourt(s, invente)).toMatchObject({ erreurs: [], form: { mesures: [] } })
 })
 
 test('une lecture recopiée avec un mauvais type est retirée si les règles nomment chaque lecture', () => {
