@@ -359,8 +359,8 @@ function texteRevision(revision: { version: number; motif: string }, ancienne: s
 
 /** Questions tirées des défauts que la relecture des PR relève le plus souvent. */
 const GRILLE = [
-  'Un état inconnu donne-t-il quelque part vrai, faux, 0 € ou une date ? Essaie chaque entrée absente, une par une, et chaque fait à date inconnue.',
-  'Applique la lecture des règles ci-dessus. Deux règles donnent-elles encore deux réponses différentes pour le même cas ? Une réponse ferme tombe-t-elle alors qu’une exclusion est inconnue ?',
+  'Une réponse ferme (vrai, faux, 0 €, une date) change-t-elle pour au moins une valeur possible d’une entrée inconnue, exclusions comprises ? Essaie chaque entrée absente, une par une, et chaque fait à date inconnue. Si aucune valeur ne la change, elle est juste.',
+  'Applique la lecture des règles ci-dessus. Deux règles donnent-elles encore deux réponses différentes pour le même cas ?',
   'Une condition, une exception ou une catégorie de personnes du texte manque-t-elle ? La place dans le code (section, chapitre) limite-t-elle le champ ?',
   'Le nom d’un résultat promet-il plus que ce que l’article décide ? Une condition nécessaire n’ouvre pas à elle seule un droit. « Peut » n’est pas « fait ».',
   'Essaie la veille, le jour et le lendemain de chaque date. Un fait postérieur efface-t-il à tort un effet déjà né ? À quelle date la situation est-elle observée ?',
