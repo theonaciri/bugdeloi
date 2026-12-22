@@ -31,7 +31,7 @@ export const MOTIFS: Record<string, string> = {
   phrase_non_reconnue: 'Une phrase n’a pas encore de forme dans la grammaire',
   note_a_lire: 'LEGI joint une note, qui peut changer l’application du texte',
   mot_hors_lexique: 'Un mot n’a pas encore été admis dans le vocabulaire',
-  valeurs_contradictoires: 'La même grandeur reçoit deux valeurs',
+  contraintes_multiples: 'La même grandeur est réglée deux fois',
   unite_non_prise_en_charge: 'Le délai est trop court pour être compté en jours entiers',
   designation_conditionnelle: 'Une condition se cache dans un groupe de mots',
   grandeur_absente_du_renvoi: 'Le passage visé n’emploie pas le mot attendu',
