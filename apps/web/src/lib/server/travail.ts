@@ -52,6 +52,7 @@ import {
   deskTask,
   directive,
   legalArticle,
+  type WORK_STEPS,
   workError,
   workSubmission,
 } from '@bugdeloi/db'
@@ -971,7 +972,8 @@ async function refuser(tx: Tx, row: Ligne, identite: Identite, erreurs: Erreur[]
   return { etat: 'abandonne', identite }
 }
 
-type Contenu = { form: unknown; path: string; content: string; divergences?: string[] }
+type Etape = (typeof WORK_STEPS)[number]
+type Contenu = { step: Etape; form: unknown; path: string; content: string; divergences?: string[] }
 const depotDe = (row: Ligne, identite: Identite, source: ArticleSource, bail: string, contenu: Contenu) => ({
   ...contenu,
   taskId: row.id,
@@ -987,7 +989,11 @@ const depotDe = (row: Ligne, identite: Identite, source: ArticleSource, bail: st
   startedAt: row.leaseStartedAt ?? new Date(),
   leaseDigest: sha256Hex(bail),
 })
-type NouveauDepot = ReturnType<typeof depotDe> & { reviewRound?: number }
+type Relecteur = { reviewerFamily?: Famille | null; reviewerModel?: string | null }
+type NouveauDepot = Omit<ReturnType<typeof depotDe>, 'step'> & {
+  step: Etape | null
+  reviewRound?: number
+} & Relecteur
 
 /** Étape faite : la suite est servie en priorité à un autre agent. */
 async function attendre(tx: Tx, depot: NouveauDepot, priority: number) {
@@ -1127,6 +1133,11 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       // L'auteur reste l'auteur ; la session du critique est comptée pour son relais.
       return retenir(tx, row, identite, {
         ...reste,
+        step: 'approbation',
+        reviewerFamily: identite.famille,
+        reviewerModel: identite.modele,
+        startedAt: row.leaseStartedAt ?? new Date(),
+        refusals: row.leaseContext?.refusals ?? 0,
         session: identite.session,
         leaseDigest: sha256Hex(bail),
       })
@@ -1149,7 +1160,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
     const auteur = `${identite.modele} (famille ${identite.famille})`
     const { revision } = row.payload
     const ancienNom = frozenInterfaces().get(source.legiarti)?.interface.split('@')[0]
-    const depot = (f: FicheForm, auteurs: string, divergences: string[] = []) => {
+    const depot = (step: Etape, f: FicheForm, auteurs: string, divergences: string[] = []) => {
       const { path, content } = rendre(source, f, {
         // Une v2 garde le nom de l'interface qu'elle remplace, sauf s'il est pris par du code du corpus.
         pris: (nom) =>
@@ -1161,7 +1172,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         ...(revision ? { revision } : {}),
         provenance: `Fiche rédigée par formulaire au guichet BugDeLoi : ${auteurs}. Contrôles mécaniques passés ; relecture indépendante en attente. L'interface est figée à la fusion.`,
       })
-      return depotDe(row, identite, source, bail, { form: f, path, content, divergences })
+      return depotDe(row, identite, source, bail, { step, form: f, path, content, divergences })
     }
     if (candidate && critiques) {
       // Le registre garde chaque défaut : les plus fréquents deviennent des consignes.
@@ -1178,7 +1189,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         })),
       )
       const tour = candidate.tour + 1
-      const suivant = depot(form, `révision critique par ${auteur}`, [
+      const suivant = depot('critique', form, `révision critique par ${auteur}`, [
         ...candidate.depot.divergences,
         ...critiques,
       ])
@@ -1192,7 +1203,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         tx,
         row,
         identite,
-        depot(form, `correction après relecture par ${auteur}`),
+        depot('correction', form, `correction après relecture par ${auteur}`),
         1,
       )
 
@@ -1202,7 +1213,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         tx,
         row,
         identite,
-        depot(form, `version ${revision.version} par ${auteur}`),
+        depot('revision', form, `version ${revision.version} par ${auteur}`),
         0,
       )
 
@@ -1213,7 +1224,10 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         tx,
         row,
         identite,
-        depot(form, `arbitrage de deux lectures par ${auteur}`, [...ecarts, ...seconde.divergences]),
+        depot('arbitrage', form, `arbitrage de deux lectures par ${auteur}`, [
+          ...ecarts,
+          ...seconde.divergences,
+        ]),
         0,
       )
     }
@@ -1223,7 +1237,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       const aveugle = row.leaseContext?.lecture as FicheForm | undefined
       if (!aveugle) {
         if (comparer(autre, form).length > 0) {
-          await attendre(tx, depot(form, auteur), PRIORITE.arbitrage)
+          await attendre(tx, depot('seconde_lecture', form, auteur), PRIORITE.arbitrage)
           return arbitrage
         }
         if (form.segments.some((s) => s.classe !== 'hors_perimetre') && row.leaseContext) {
@@ -1238,19 +1252,19 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         // Liste absente : la confrontation n'a pas eu lieu, ou sa consigne s'est perdue.
         if (!contradictions) return { etat: 'confronter', texte: texteConfrontation(autre) }
         if (contradictions.length > 0) {
-          await attendre(tx, depot(aveugle, auteur, contradictions), PRIORITE.arbitrage)
+          await attendre(tx, depot('seconde_lecture', aveugle, auteur, contradictions), PRIORITE.arbitrage)
           return arbitrage
         }
       }
       const auteurs = `deux lectures concordantes, ${premiere.model} (famille ${premiere.family}) et ${auteur}`
       return form.segments.every((s) => s.classe === 'hors_perimetre')
-        ? retenir(tx, row, identite, depot(form, auteurs))
-        : soumettreAuCritique(tx, row, identite, depot(form, auteurs), 0)
+        ? retenir(tx, row, identite, depot('seconde_lecture', form, auteurs))
+        : soumettreAuCritique(tx, row, identite, depot('seconde_lecture', form, auteurs), 0)
     }
     // Sans aucune règle ni phrase écartée sur confirmation, une seconde lecture n'apprendrait rien.
     if (form.segments.every((s) => s.classe === 'hors_perimetre') && form.confirmations.length === 0)
-      return retenir(tx, row, identite, depot(form, auteur))
-    await attendre(tx, depot(form, auteur), PRIORITE.seconde)
+      return retenir(tx, row, identite, depot('lecture', form, auteur))
+    await attendre(tx, depot('lecture', form, auteur), PRIORITE.seconde)
     return { etat: 'accepte', suite: 'seconde_lecture', identite }
   }, readWrite)
 }
@@ -1329,8 +1343,8 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
     }, readWrite)
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
 
-  const contenu = (f: TraductionGardee, content: string, divergences: string[] = []) =>
-    depotDe(row, identite, source, bail, { form: f, path: `corpus/${path}`, content, divergences })
+  const contenu = (step: Etape, f: TraductionGardee, content: string, divergences: string[] = []) =>
+    depotDe(row, identite, source, bail, { step, form: f, path: `corpus/${path}`, content, divergences })
 
   if (aveugle && code) {
     const programme = code.form as TraductionForm
@@ -1339,7 +1353,9 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
     if (resultat.ok)
       return ecrire((tx, frais) =>
         retenir(tx, frais, identite, {
-          ...contenu({ ...programme, aveugles: form.tests }, content),
+          ...contenu('approbation', { ...programme, aveugles: form.tests }, content),
+          reviewerFamily: identite.famille,
+          reviewerModel: identite.modele,
           // Le code reste attribué à son auteur ; la session du testeur est comptée pour son relais.
           handle: code.handle,
           family: code.family,
@@ -1349,7 +1365,7 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
     const faute = fauteDuTesteur(resultat, content)
     if (faute) return ecrire((tx, frais) => refuser(tx, frais, identite, [faute]))
     return ecrire(async (tx) => {
-      await attendre(tx, contenu(form, content, [resultat.diagnostic]), PRIORITE.arbitrage)
+      await attendre(tx, contenu('tests', form, content, [resultat.diagnostic]), PRIORITE.arbitrage)
       return { etat: 'accepte', suite: 'arbitrage', identite }
     })
   }
@@ -1359,8 +1375,13 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
   if (!resultat.ok) return ecrire((tx, frais) => refuser(tx, frais, identite, [erreurDe(resultat)]))
   return ecrire(async (tx, frais) => {
     if (correction || (code && tests))
-      return retenir(tx, frais, identite, contenu(form, content, tests?.divergences ?? []))
-    await attendre(tx, contenu(form, content), PRIORITE.seconde)
+      return retenir(
+        tx,
+        frais,
+        identite,
+        contenu(correction ? 'correction' : 'arbitrage', form, content, tests?.divergences ?? []),
+      )
+    await attendre(tx, contenu('traduction', form, content), PRIORITE.seconde)
     return { etat: 'accepte', suite: 'seconde_lecture', identite }
   })
 }
