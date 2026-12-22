@@ -1,0 +1,326 @@
+import { describe, expect, test } from 'bun:test'
+import { legalTextHash } from '../../core/src/legi.ts'
+import {
+  type Certificat,
+  certifier,
+  perime,
+  relue,
+  subdivisionAbsente,
+  type TexteEpingle,
+} from './certificat.ts'
+import type { Formule } from './formule.ts'
+import { reconnaitre } from './grammaire.ts'
+import type { Primitive, Renvoi } from './ir.ts'
+import { ecrireLettres, ecrireMots, lireLettres, lireMesure } from './nombres.ts'
+import { equivalence, obligations, obligationsElection } from './preuves.ts'
+import { type Programme, programmer } from './semantique.ts'
+import { prouver } from './solveur.ts'
+
+const R224_5 =
+  "Dans les dix jours qui suivent la séance, les procès-verbaux des délibérations du conseil ou du conseil d'administration sont envoyés au ministre chargé de la sécurité sociale et au ministre chargé du budget. En cas d'urgence, le ministre chargé de la sécurité sociale peut après entente avec le ministre chargé du budget viser, pour exécution immédiate, une délibération qui lui a été communiquée en application de l'article L. 224-10."
+const R221_3 =
+  "Le conseil élit en son sein le président et le vice-président. L'élection a lieu au scrutin secret. Aux premier et deuxième tours de scrutin, l'élection a lieu à la majorité absolue des suffrages exprimés, exclusion faite des bulletins blancs ou nuls, et, au troisième tour, à la majorité relative des suffrages exprimés et, en cas de partage des voix, au bénéfice de l'âge."
+const R200_3 =
+  "Sauf dans le cas prévu à l'article R. 200-4, l'avis doit être notifié au ministre chargé de la sécurité sociale dans le délai de vingt et un jours à compter de la date de réception du projet de mesure législative ou réglementaire. Toutefois, en cas d'urgence, dûment invoquée dans la lettre de saisine, ce délai est réduit à onze jours."
+
+const primitives = (texte: string): Primitive[] => {
+  const r = reconnaitre(texte)
+  if (!r.ok) throw new Error(`${r.motif} : ${r.detail}`)
+  return r.representation.primitives
+}
+const programme = (texte: string) => programmer(primitives(texte))
+const echecs = async (p: Programme) =>
+  (await prouver(obligations(p))).filter((x) => !x.tenue).map((x) => x.id)
+
+describe('nombres', () => {
+  test('chaque entier écrit en lettres se relit à l’identique', () => {
+    for (let i = 1; i <= 20_000; i++) expect(lireLettres(ecrireLettres(i))).toBe(i)
+    for (let i = 20_001; i < 1_000_000; i += 997) expect(lireLettres(ecrireLettres(i))).toBe(i)
+  })
+  test('une mesure est lue en entier ou refusée', () => {
+    const lire = (t: string) => {
+      const m = lireMesure(t, 0)
+      return m && [m.valeur, m.unite]
+    }
+    expect(lire('3 000 euros')).toEqual([300_000, 'centime'])
+    expect(lire('1 000,50 €')).toEqual([100_050, 'centime'])
+    expect(lire('0,016 %')).toEqual([160, 'millionième'])
+    expect(lire('vingt et un jours')).toEqual([21, 'jour'])
+    expect(lire('quatre-vingt-onze ans')).toEqual([91, 'an'])
+    for (const t of [
+      '0,001 euro',
+      '3 00 euros',
+      'dix jours ouvrés',
+      'dix jours francs',
+      'quelques jours',
+      'vingt un jours',
+      'trois fois',
+      'cent mille mille euros',
+    ])
+      expect(lireMesure(t, 0)).toBeNull()
+  })
+  test('la relecture attrape une constante faussée', () => {
+    const texte = 'dans les vingt et un jours'
+    const m = lireMesure('vingt et un jours', 9)
+    if (!m) throw new Error('mesure non lue')
+    expect(relue(m, texte)).toBe(true)
+    expect(relue({ ...m, valeur: 20 }, texte)).toBe(false)
+    expect(relue({ ...m, unite: 'mois' }, texte)).toBe(false)
+    expect(ecrireMots({ ...m, valeur: 1350, unite: 'centime' })).toContain('13,50 euros')
+  })
+})
+
+describe('grammaire', () => {
+  test('une phrase dont un seul morceau n’est pas compris est refusée', () => {
+    const refus: [string, string][] = [
+      ['Le taux est fixé à 20 %, sauf en cas de fraude.', 'phrase_non_reconnue'],
+      ['Le montant de la prime est fixé à 10 euros par jour.', 'phrase_non_reconnue'],
+      ['Le montant dû en cas de récidive est fixé à 10 euros.', 'designation_conditionnelle'],
+      [
+        'Le montant de la prime ou de l’allocation est fixé à 10 euros.'.replace('’', "'"),
+        'designation_conditionnelle',
+      ],
+      ['Le montant mentionné au deuxième alinéa est fixé à 10 euros.', 'designation_conditionnelle'],
+      ['Le taux de la taxe est fixé à 10 euros.', 'unite_incompatible'],
+      ['Le délai prévu est fixé à dix jours ouvrables.', 'phrase_non_reconnue'],
+      ['La couleur du véhicule est fixée à 3.', 'phrase_non_reconnue'],
+      ['Le taux est fixé à 20 %. Un décret précise le présent article.', 'phrase_non_reconnue'],
+      ["L'élection a lieu au scrutin secret.", 'aucune_regle'],
+      [R224_5.replace('dix jours', 'dix jours ouvrables'), 'phrase_non_reconnue'],
+      [R200_3.replace('onze', 'trente'), 'phrase_non_reconnue'],
+      [R221_3.replace('majorité relative', 'majorité'), 'phrase_non_reconnue'],
+    ]
+    for (const [texte, motif] of refus) {
+      const r = reconnaitre(texte)
+      expect([texte, r.ok ? 'reconnu' : r.motif]).toEqual([texte, motif])
+    }
+  })
+  test('une dérogation n’est jamais séparée de la règle qu’elle écarte', () => {
+    const r = reconnaitre(
+      'Le taux de la taxe est fixé à 20 %. Toutefois, le taux de la surtaxe est fixé à 5 %.',
+    )
+    expect(r.ok).toBe(false)
+  })
+  test('les constantes et les passages viennent du texte', () => {
+    const [a, b, visa] = primitives(R224_5)
+    if (a?.genre !== 'délai' || b?.genre !== 'délai' || visa?.genre !== 'autorisation')
+      throw new Error('primitives inattendues')
+    expect(R224_5.slice(a.mesure.passage.debut, a.mesure.passage.fin)).toBe('dix jours')
+    // Un délai par ministre : l'envoi à l'un ne dit rien de l'envoi à l'autre (#1205).
+    expect([a.acte.texte, b.acte.texte].map((x) => x.split('envoyés ')[1])).toEqual([
+      'au ministre chargé de la sécurité sociale',
+      'au ministre chargé du budget',
+    ])
+    expect(visa.prealables.map((p) => R224_5.slice(p.passage.debut, p.passage.fin))).toEqual([
+      'entente avec le ministre chargé du budget',
+      "qui lui a été communiquée en application de l'article L. 224-10",
+    ])
+    expect(visa.prealables[1]?.renvois[0]?.num).toBe('L224-10')
+  })
+})
+
+describe('preuves', () => {
+  test('les articles réels passent toutes leurs obligations', async () => {
+    for (const t of [
+      R224_5,
+      R221_3,
+      R200_3,
+      "Le capital initial d'une SICAV ne peut être inférieur à 300 000 €.",
+    ])
+      expect(await echecs(programme(t))).toEqual([])
+  })
+
+  test('#1204 : l’âge en années révolues élit deux candidats, la preuve le refuse', async () => {
+    // Règle de la fiche refusée : « au moins autant de voix et au moins le même âge ».
+    const fautive = '(or (> va vb) (and (= va vb) (<= na nb)))'
+    const r = await prouver(obligationsElection('x', fautive))
+    expect(r.filter((x) => !x.tenue).map((x) => x.id)).toContain('x.unicité.relative')
+  })
+
+  test('#1205 : un préalable postérieur au visa ne peut pas l’autoriser', async () => {
+    const p = programme(R224_5)
+    const s = p.sorties.at(-1)
+    if (!s) throw new Error('autorisation absente')
+    const autorise = s.internes[0]
+    const [visa = '', entente = '', communication = ''] = s.contrat.faits
+    if (!autorise) throw new Error('règle absente')
+    // Règle de la fiche refusée : urgence, entente et communication vraies, sans comparer aucune date.
+    autorise.formule = {
+      f: 'et',
+      l: [visa, entente, communication].map(
+        (x): Formule => ({ f: 'non', a: { f: 'var', nom: `${x}_non_accompli` } }),
+      ),
+    }
+    const rates = await echecs(p)
+    expect(rates.some((x) => x.includes('borne'))).toBe(true)
+    expect(rates.length).toBeGreaterThan(1)
+  })
+
+  test('une donnée inconnue traitée comme un non est refusée', async () => {
+    const p = programme(R200_3)
+    // « Urgence inconnue » devient « pas d'urgence » dans toutes les règles.
+    for (const i of p.sorties[0]?.internes ?? [])
+      i.formule = JSON.parse(
+        JSON.stringify(i.formule).replace(
+          /\{"f":"var","nom":"(circonstance[^"]*)_peut_être_vrai"\}/g,
+          '{"f":"non","a":{"f":"var","nom":"$1_peut_être_faux"}}',
+        ),
+      ) as Formule
+    expect((await echecs(p)).some((x) => x.includes('solidité'))).toBe(true)
+  })
+
+  test('chaque altération d’une règle fait échouer une preuve, ou est prouvée sans effet', async () => {
+    // Une altération sur onze par défaut ; `NOYAU_MUTATIONS=toutes` les essaie toutes (environ trois minutes).
+    const pas = process.env.NOYAU_MUTATIONS === 'toutes' ? 1 : 11
+    let refusees = 0
+    const manquees: string[] = []
+    const file = [
+      R224_5,
+      R200_3,
+      "Le capital initial d'une SICAV ne peut être inférieur à 300 000 €.",
+    ].flatMap((texte) => {
+      const total = programme(texte).sorties.flatMap((s) =>
+        s.internes.flatMap((i) => alterations(i.formule)),
+      ).length
+      return Array.from({ length: Math.ceil(total / pas) }, (_, k) => ({ texte, k: k * pas }))
+    })
+    await Promise.all(
+      [0, 1, 2].map(async () => {
+        for (let x = file.shift(); x; x = file.shift()) {
+          const p = programme(x.texte)
+          const { rang, nom } = alterer(p, x.k)
+          const [origine, change] = [programme(x.texte).sorties[rang], p.sorties[rang]]
+          if (!origine || !change) throw new Error('sortie absente')
+          const siennes = obligations(p).filter((o) => o.id.startsWith(`${change.nom}.`))
+          const r = await prouver([equivalence(p, origine, change), ...siennes])
+          const sansEffet = r[0]?.tenue
+          if (r.slice(1).some((y) => !y.tenue)) refusees++
+          else if (!sansEffet) manquees.push(nom)
+        }
+      }),
+    )
+    expect(manquees).toEqual([])
+    expect(refusees).toBeGreaterThan(8)
+  }, 300_000)
+
+  test('une réponse inconnue du solveur n’est jamais un succès', async () => {
+    const dur =
+      '(declare-const x Int)(declare-const y Int)(declare-const z Int)(assert (and (> x 1) (> y 1) (> z 1) (= (+ (* x x x) (* y y y)) (* z z z))))'
+    const [r] = await prouver([
+      { id: 'dur', enonce: '', attendu: 'unsat', smt: `(set-option :rlimit 20000)\n${dur}` },
+    ])
+    expect(r).toMatchObject({ reponse: 'unknown', tenue: false })
+  }, 60_000)
+})
+
+/** Altérations d'une formule : opérateur, borne décalée d'un jour ou d'un centime, membre oublié. */
+function alterations(f: Formule): Formule[] {
+  if (f.f === 'cmp') {
+    const autre = { '<': '<=', '<=': '<', '>': '>=', '>=': '>', '=': '<=' } as const
+    return [{ ...f, op: autre[f.op] }]
+  }
+  if (f.f === 'non') return alterations(f.a).map((a) => ({ f: 'non', a }))
+  if (f.f === 'var') return []
+  return [
+    ...f.l.map((_, i): Formule => ({ f: f.f, l: f.l.filter((__, k) => k !== i) })),
+    ...f.l.flatMap((x, i) =>
+      alterations(x).map((y): Formule => ({ f: f.f, l: f.l.map((z, k) => (k === i ? y : z)) })),
+    ),
+  ]
+}
+function alterer(p: Programme, k: number): { rang: number; nom: string } {
+  let reste = k
+  for (const [rang, s] of p.sorties.entries())
+    for (const i of s.internes) {
+      const liste = alterations(i.formule)
+      if (reste < liste.length) {
+        i.formule = liste[reste] as Formule
+        return { rang, nom: `${i.nom} #${reste}` }
+      }
+      reste -= liste.length
+    }
+  throw new Error('altération absente')
+}
+
+describe('certificat', () => {
+  const epingler = (num: string, alineas: string[], plus: Partial<TexteEpingle> = {}): TexteEpingle => ({
+    legiarti: `LEGIARTI${`${num.charCodeAt(0)}${num.replace(/\D/g, '')}`.padStart(12, '0')}`,
+    num,
+    code: 'C',
+    date_debut: '2020-01-01',
+    date_fin: null,
+    text_sha256: legalTextHash(alineas.join('\n')),
+    alineas,
+    ...plus,
+  })
+  const outils = { noyau: 'n', catala: '1.3.2' }
+  const article = epingler('D213-1', [
+    "Le montant mentionné au 2° de l'article L. 213-1 est fixé à 120 euros.",
+  ])
+  const loi = epingler(
+    'L213-1',
+    [
+      'Le professionnel remet le contrat :',
+      '1° Sur demande ;',
+      '2° Si le montant dépasse un seuil fixé par décret.',
+    ],
+    { date_debut: '2022-01-01', date_fin: '2028-01-01' },
+  )
+  const vers = (t: TexteEpingle | null) => (_: Renvoi) => t
+
+  test('il épingle le renvoi et ne vaut que pour la période commune', async () => {
+    const r = await certifier(article, vers(loi), outils)
+    if (!r.ok) throw new Error(r.detail)
+    expect(r.certificat).toMatchObject({
+      statut: 'certifié',
+      validite: { debut: '2022-01-01', fin: '2028-01-01' },
+    })
+    expect(r.programme).toContain('égal à 120 €')
+    const actuels = new Map([article, loi].map((t) => [t.legiarti, t.text_sha256]))
+    const c: Certificat = r.certificat
+    expect(perime(c, actuels, '2026-12-22')).toBeNull()
+    expect(perime(c, actuels, '2021-06-01')).toContain('Hors de la période')
+    expect(perime(c, new Map([...actuels, [loi.legiarti, 'autre']]), '2026-12-22')).toContain('a changé')
+    expect(perime(c, new Map([[article.legiarti, article.text_sha256]]), '2026-12-22')).toContain(
+      "n'est plus la version",
+    )
+  })
+
+  test('un renvoi sans version, sans la subdivision citée ou sans la grandeur nommée empêche le certificat', async () => {
+    const motif = async (t: TexteEpingle | null) => {
+      const r = await certifier(article, vers(t), outils)
+      return r.ok ? 'certifié' : r.motif
+    }
+    expect(await motif(null)).toBe('renvoi_non_resolu')
+    expect(await motif(epingler('L213-1', ['Le montant est fixé par décret.']))).toBe('renvoi_non_resolu')
+    expect(await motif(epingler('L213-1', ['1° Le taux ;', '2° Le délai.']))).toBe(
+      'grandeur_absente_du_renvoi',
+    )
+    expect(await motif({ ...loi, date_debut: '2010-01-01', date_fin: '2015-01-01' })).toBe(
+      'renvoi_non_resolu',
+    )
+    expect(subdivisionAbsente("au 11° du II de l'article L. 1", ['I. - Un.', 'II. - Deux : 1° ; 2°'])).toBe(
+      '11°',
+    )
+    expect(subdivisionAbsente("au troisième alinéa de l'article L. 1", ['Un.', 'Deux.'])).toBe(
+      'troisième alinéa',
+    )
+  })
+
+  test('un texte retouché ne passe pas, une proposition d’agent reste une hypothèse', async () => {
+    expect(
+      certifier(
+        { ...article, alineas: [article.alineas[0]?.replace('120', '130') ?? ''] },
+        vers(loi),
+        outils,
+      ),
+    ).rejects.toThrow('empreinte')
+    const lu = reconnaitre(article.alineas[0] ?? '')
+    if (!lu.ok) throw new Error(lu.detail)
+    const r = await certifier(article, vers(loi), outils, {
+      ...lu.representation,
+      origine: { type: 'proposition', auteur: 'agent' },
+    })
+    expect(r.ok && r.certificat.statut).toBe('hypothèse')
+  })
+})

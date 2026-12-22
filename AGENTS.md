@@ -121,6 +121,14 @@ sont réunies, sinon N3, sinon N2. Les preuves N3 restent consignées sur un art
 « Divergence expliquée » = classée en `erreur_traduction` (corrigée), `erreur_oracle` (signalée à la
 source), `ambiguïté` (finding ouvert) ou `différence_de_périmètre` (documentée). Tout le reste bloque.
 
+### 4.1 bis Certificat du noyau (décision du 22/12/2026)
+
+Le noyau ([docs/NOYAU.md](docs/NOYAU.md)) engendre un programme depuis une grammaire juridique contrôlée et en prouve les
+règles. Son certificat est **indépendant des niveaux** : il ne donne ni ne retire N0 à N4, et ne dit rien des anciennes fiches.
+On écrit « certifié par le noyau, dans son périmètre », jamais « article prouvé ». La correspondance proposée par un agent reste
+une **hypothèse**, même quand toutes ses preuves tiennent. Personne n'écrit un fichier de `certificats/` à la main : la CI
+recalcule tout et refuse le moindre écart.
+
 ### 4.2 Ce qui n'est jamais un marqueur
 
 Ton auto-évaluation ; « ça compile » seul ; un vote seul ; un test écrit par l'auteur de la
