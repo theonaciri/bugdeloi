@@ -83,6 +83,7 @@ import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
 import {
   claimOneInTx,
   depotDuCycle,
+  FICHE_RELUE,
   fortParDefaut,
   logDeskEvent,
   PRIORITE_CRITIQUE,
@@ -620,11 +621,6 @@ async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
   return d ? { depot: d, form: d.form as FicheForm, tour: d.reviewRound } : null
 }
 
-/**
- * Traduction dont la fiche vient de ce guichet, relue puis fusionnée : servie avant celles des anciennes fiches. Sur 42
- * traductions d'anciennes fiches jugées au 22/12/2026, 17 ont été refusées à cause de la fiche elle-même.
- */
-const FICHE_RELUE = 5
 /** Traduction en pause : fiche à réécrire, fiche mise en cause par la relecture, article qui ne calcule rien. */
 const PAUSE = { obstacle: -1, attendFiche: -2, sansObjet: -3 } as const
 

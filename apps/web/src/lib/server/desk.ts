@@ -101,6 +101,8 @@ const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workErr
 const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
 /** Priorité d'une fiche rédigée qui attend son critique. */
 export const PRIORITE_CRITIQUE = 25
+/** Une première traduction reste accessible par lots et respecte la pause du pseudo. */
+export const FICHE_RELUE = 5
 const REFUS_AVANT_MODELE_FORT = 2
 export const fortParDefaut = (model: string) => MODELES_FORTS.test(model)
 
@@ -120,7 +122,7 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: 
     .where(
       and(
         eq(deskTask.role, role),
-        gt(deskTask.priority, 0),
+        gt(deskTask.priority, role === 'translate' ? FICHE_RELUE : 0),
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
         currentDeskTask,
@@ -187,7 +189,7 @@ async function reserveInTx(
           .where(
             and(
               eq(deskTask.role, role),
-              eq(deskTask.priority, 0),
+              role === 'translate' ? inArray(deskTask.priority, [0, FICHE_RELUE]) : eq(deskTask.priority, 0),
               currentDeskTask,
               neededDeskTask,
               context ? pasRenoncee(context.session) : undefined,
@@ -204,7 +206,7 @@ async function reserveInTx(
               ),
             ),
           )
-          .orderBy(...returnedTaskOrder)
+          .orderBy(desc(deskTask.priority), ...returnedTaskOrder)
           .limit(1)
           .for('update', { skipLocked: true })
   const lease = randomUUID()

@@ -1049,22 +1049,25 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
   })
 
   test('une fiche v1 intégrée est prioritaire avant même la création de la traduction', async () => {
-    const spec = [...frozenInterfaces().values()].find((s) => s.analysisFile && s.interface.endsWith('@v1'))
-    if (!spec?.analysisFile) throw new Error('Aucune fiche v1')
+    const [ancienne, spec] = [...frozenInterfaces().values()]
+      .filter((s) => s.analysisFile && s.interface.endsWith('@v1'))
+      .sort((a, b) => a.legiarti.localeCompare(b.legiarti))
+    if (!ancienne || !spec?.analysisFile) throw new Error('Deux fiches v1 attendues')
     const node = spec.legiarti
     const path = spec.analysisFile
     await ecrire(async (tx) => {
-      await tx.insert(legalArticle).values({
-        id: node,
-        textId: CODES.CT.id,
-        sectionId: section,
-        num: 'L9-8',
-        etat: 'VIGUEUR',
-        type: 'AUTONOME',
-        dateDebut: '2020-01-01',
-        contentText: 'Disposition fictive.',
-        textSha256: spec.hash,
-      })
+      for (const fiche of [ancienne, spec])
+        await tx.insert(legalArticle).values({
+          id: fiche.legiarti,
+          textId: CODES.CT.id,
+          sectionId: section,
+          num: 'L9-8',
+          etat: 'VIGUEUR',
+          type: 'AUTONOME',
+          dateDebut: '2020-01-01',
+          contentText: 'Disposition fictive.',
+          textSha256: fiche.hash,
+        })
       const taskId = `analyst-${node}`
       await tx.insert(workSubmission).values({
         taskId,
@@ -1088,7 +1091,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(await nouvelleTraductionRelue(tx)).toBeUndefined()
       await tx.delete(articleStatus).where(eq(articleStatus.articleId, node))
       await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
-      await tx.delete(legalArticle).where(eq(legalArticle.id, node))
+      await tx.delete(legalArticle).where(inArray(legalArticle.id, [ancienne.legiarti, node]))
     })
   })
 
