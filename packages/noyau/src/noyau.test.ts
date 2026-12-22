@@ -188,6 +188,10 @@ describe('peines', () => {
       `Le non-respect des conditions de vente fausse la concurrence et à ce titre ${fin}`,
       `Le non-respect des conditions de vente fausse la concurrence et de ce fait ${fin}`,
       `Le fait de vendre à perte ou, sans autorisation, ${fin}`,
+      // Huitième revue adverse : verbes homographes trouvés en lisant tout le vocabulaire.
+      `Le défaut de paiement des cotisations légitime la suspension des droits et à compter de la mise en demeure ${fin}`,
+      `Le défaut de paiement des cotisations légitime la suspension des droits au terme des délais et des formalités ${fin}`,
+      `Le défaut de paiement prescrit la restitution des sommes et des droits ${fin}`,
       `Le fait § de vendre ${fin}`,
       `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
     ])
