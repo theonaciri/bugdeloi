@@ -30,10 +30,12 @@ import {
   libererCritiques,
   lireIdentite,
   partiesAnciennes,
+  partieVoulue,
   prendreTravail,
   REFUS_MAX,
   recoitEssai,
   sansCritique,
+  signalerFiche,
   toutFinir,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
@@ -459,7 +461,11 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
             context_pack: { objective: '', code_title: '', article_number: 'L1-1' },
             blind_to: [],
             allowed_paths: [`analyses/${id}.v3.md`],
-            revision: { version: 3, motif: 'La v1 confondait date inconnue et date erronée.' },
+            revision: {
+              version: 3,
+              motif: 'La v1 confondait date inconnue et date erronée.',
+              publie: 'motif neutre.',
+            },
           },
         }),
       )
@@ -477,6 +483,11 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(finale?.path).toBe(`corpus/analyses/${id}.v3.md`)
       expect(finale?.content).toContain('@v3`')
       expect(finale?.content).toContain('## Motif de la v3')
+      // Le constat, non vérifié, reste au guichet : aucun dépôt ne le publie.
+      for (const d of depots) {
+        expect(d.content).toContain('motif neutre')
+        expect(d.content).not.toContain('date inconnue et date erronée')
+      }
     } finally {
       await ecrire(async (tx) => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, revisionId))
@@ -1275,7 +1286,9 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       echec = 'Assertion failed: désaccord'
       await appeler('deposer_travail', {
         bail: deux.bail,
-        formulaire: { tests: [...tests, { ...tests[0], nom: 'cas aveugle' }] },
+        formulaire: {
+          tests: [...tests, { ...tests[0], nom: 'cas aveugle' }],
+        },
       })
 
       const trois = await appeler('prendre_travail', { modele: 'c', role })
@@ -1293,6 +1306,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .orderBy(workSubmission.id)
       expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
       expect(depots[2]?.path).toBe('corpus/ct/article_l9-9.catala_fr')
+      expect(un.t).toContain('alerte_fiche')
+      expect(deux.t).toContain('alerte_fiche')
       expect(depots[2]?.content).toContain(`#### Article L9-9|${spec.legiarti}`)
       expect(testsPublies(depots[2]?.content ?? '').map((t) => t.nom)).toContain('CasAveugle')
 
@@ -1382,7 +1397,53 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
           .where(eq(workSubmission.id, depots[0]?.id ?? 0)),
       )
       await appeler('rendre_travail', { bail: six.bail, motif: 'quota' })
-      expect((await appeler('prendre_travail', { modele: 'g', role })).t).toContain('tu ne le vois pas')
+      const sept = await appeler('prendre_travail', { modele: 'g', role })
+      expect(sept.t).toContain('tu ne le vois pas')
+
+      // L'analyse se lit par numéro entier ; toute autre valeur est refusée, sans panne.
+      for (const lire_partie of [0, true, [1], '1e3', { valueOf: null, toString: null }])
+        expect(partieVoulue({ lire_partie })).toBe(0)
+      expect([1, ' 2 '].map((lire_partie) => partieVoulue({ lire_partie }))).toEqual([1, 2])
+      expect(partieVoulue({})).toBeUndefined()
+      const lue = await appeler('deposer_travail', { bail: sept.bail, formulaire: { lire_partie: 1 } })
+      expect(lue.t).not.toContain('À CORRIGER')
+
+      // L'agent des tests met la fiche en cause : elle est réécrite, la traduction attend, son ancien programme aussi.
+      const vague = await appeler('deposer_travail', {
+        bail: sept.bail,
+        formulaire: { alerte_fiche: 'plafond omis' },
+      })
+      expect(vague.t).toContain('cite le passage')
+      const constat = 'A1 : le 3° vise une interdiction temporaire ou permanente, la fiche les confond.'
+      const alerte = await appeler('deposer_travail', {
+        bail: sept.bail,
+        formulaire: { alerte_fiche: constat },
+      })
+      expect(alerte.t).toContain('ALERTE REÇUE')
+      const [attend] = await db.select().from(deskTask).where(eq(deskTask.id, tache))
+      expect(attend).toMatchObject({ priority: -2, leaseDigest: null, completedAt: null })
+      const revisions = await db
+        .select()
+        .from(deskTask)
+        .where(like(deskTask.id, `analyst-${spec.legiarti}-v%`))
+      expect(revisions).toHaveLength(1)
+      const ouverte = revisions[0]
+      expect(ouverte?.payload.revision?.motif).toContain(constat)
+      expect(ouverte?.payload.revision?.publie).not.toContain(constat)
+      // Un second constat s'ajoute à la réécriture déjà ouverte, sans être publié non plus.
+      if (!attend || !ouverte) throw new Error('Tâche absente')
+      await ecrire((tx) => signalerFiche(tx, attend.payload, 'SECOND CONSTAT'))
+      const [completee] = await db.select().from(deskTask).where(eq(deskTask.id, ouverte.id))
+      expect(completee?.payload.revision).toEqual({
+        version: ouverte.payload.revision?.version ?? 0,
+        motif: `${ouverte.payload.revision?.motif}\nSECOND CONSTAT`,
+        publie: ouverte.payload.revision?.publie ?? '',
+      })
+      const lectures = await db
+        .select()
+        .from(workSubmission)
+        .where(and(eq(workSubmission.taskId, tache), eq(workSubmission.status, 'lecture')))
+      expect(lectures).toEqual([])
     } finally {
       process.env.BUGDELOI_SANDBOX_URL = avant
       if (avant === undefined) delete process.env.BUGDELOI_SANDBOX_URL
@@ -1391,6 +1452,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, tache))
         await tx.delete(workError).where(eq(workError.taskId, tache))
         await tx.delete(event).where(eq(event.subject, tache))
+        await tx.delete(deskTask).where(like(deskTask.id, `analyst-${spec.legiarti}-v%`))
         await tx.delete(deskTask).where(eq(deskTask.id, tache))
         await tx.delete(legalArticle).where(eq(legalArticle.id, spec.legiarti))
       })

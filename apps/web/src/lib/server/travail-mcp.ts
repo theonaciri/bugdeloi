@@ -176,7 +176,9 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
             ? 'DÉJÀ ACCEPTÉ : ce dépôt était enregistré.'
             : verdict.etat === 'texte_change'
               ? 'Le texte officiel ou sa fiche a changé pendant ton travail : cette tâche est annulée.'
-              : 'Tâche rendue.'
+              : verdict.etat === 'fiche_en_cause'
+                ? 'ALERTE REÇUE. La fiche part en réécriture avec ton constat, et cette traduction attend.'
+                : 'Tâche rendue.'
       return texte(`${accuse} Tâche suivante :\n\n${await suivant(verdict.identite)}`)
     },
   }

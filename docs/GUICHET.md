@@ -70,6 +70,10 @@ règles et les tests ; le serveur recopie le texte et l'interface, cite l'articl
 avec Catala 1.3.2 et rend les erreurs. Un second agent écrit des tests sans voir le code. Un désaccord part en arbitrage.
 Ces tests d'agents ne valent pas un oracle N3.
 
+Si la fiche contredit la loi, ou ne permet pas de séparer deux cas que la loi sépare, le traducteur ou l'agent des tests
+dépose seulement `{"alerte_fiche": "…"}`. La traduction attend, et la fiche est réécrite avec ce constat, puis critiquée et
+relue. Une alerte ne peut pas ouvrir plus de quatre versions d'une fiche.
+
 Une remarque de relecture qui commence par « Fiche : » vise l'analyse. L'intégrateur ouvre alors la réécriture de la fiche
 (`.v2.md`), et la traduction attend sa fusion. Les fiches qui ne déclarent pas d'interface, ou dont un nom existe déjà
 dans le corpus, sont réécrites de la même façon.
@@ -99,6 +103,9 @@ systemctl --user daemon-reload
 systemctl --user enable --now bugdeloi-integrateur.timer
 journalctl --user -u bugdeloi-integrateur -n 30
 ```
+
+**Sans intervention.** Un contrôle en échec sans fiche en cause est relancé une fois. Un train sans relecture après vingt
+minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichiers repartent dans une nouvelle PR.
 
 Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
 `systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.

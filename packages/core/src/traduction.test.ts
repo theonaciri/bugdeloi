@@ -5,6 +5,7 @@ import {
   assembler,
   contenuDuTest,
   controlerTraduction,
+  lireAlerte,
   lireDeclaration,
   lireTraduction,
   sansHomonymes,
@@ -149,4 +150,16 @@ test('deux cas différents du même nom restent deux tests ; un même cas ne com
   ])
   expect(noms([t('a', '1'), t('aveugle a', '2')], [t('a', '3')])).toEqual(['aveugle a 2'])
   expect(noms([t('a', '1')], [t('a', '1')])).toEqual(['a'])
+})
+
+test('une alerte sur la fiche est gardée telle quelle, comparaisons comprises', () => {
+  const lire = (alerte_fiche: unknown) => lireAlerte({ alerte_fiche })
+  expect(lire('La fiche dit x < 5 au lieu de x > 5,\nvoir A2.')).toBe(
+    'La fiche dit x < 5 au lieu de x > 5, voir A2.',
+  )
+  expect(lire(['A1', 'plafond omis'])).toBe('["A1","plafond omis"]')
+  for (const vide of ['', '  ', '-', undefined, null]) expect(lire(vide)).toBeNull()
+  expect(lireAlerte(null)).toBeNull()
+  expect(lire('x'.repeat(5_000))).toHaveLength(2_000)
+  expect(lire('ok\u202Eedutitni\u200B fin')).toBe('ok edutitni fin')
 })

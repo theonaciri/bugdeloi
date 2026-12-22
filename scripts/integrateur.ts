@@ -35,6 +35,8 @@ export const REGLAGES = {
   trainsOuverts: 8,
   trainsBloques: 3,
   relectureMs: 2 * 60 * 60_000,
+  /** La relecture vient en deux minutes. Au-delà de ce délai, si une PR plus récente a eu la sienne, ce train a été oublié. */
+  oubliMs: 20 * 60_000,
 }
 const FICHE =
   /^corpus\/(?:analyses\/LEGIARTI\d{12}(?:\.v\d+)?\.md|(?:cgi|css|cch|ct|casf|cr|ccons|cmf)\/[\w./-]+\/article_[\w.-]+\.catala_fr)$/
@@ -72,6 +74,8 @@ export type Decision =
   | { action: 'examiner'; raison: string }
   | { action: 'attendre'; raison: string }
 
+const ATTEND_RELECTURE = 'relecture en cours'
+
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
 export function decider(train: Train, now: number, relectureMs = REGLAGES.relectureMs): Decision {
   if (train.tronque)
@@ -101,7 +105,7 @@ export function decider(train: Train, now: number, relectureMs = REGLAGES.relect
   if (train.relectures.length > 0) return { action: 'fusionner' }
   return now - train.createdAt >= relectureMs
     ? { action: 'delester' }
-    : { action: 'attendre', raison: 'relecture en cours' }
+    : { action: 'attendre', raison: ATTEND_RELECTURE }
 }
 
 /** Fiches citées par les diagnostics de check-corpus-pr et check-sheets. */
@@ -714,6 +718,78 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
   )
 }
 
+export interface Execution {
+  id: number
+  conclusion: string | null
+  run_attempt: number
+  head_branch: string
+}
+
+/** Exécutions à relancer : un premier échec sur la branche du train. Un second échec n'est plus un hasard. */
+export function aRelancer(executions: Execution[], branche: string): number[] {
+  return executions
+    .filter((e) => e.head_branch === branche && e.conclusion === 'failure' && e.run_attempt === 1)
+    .map((e) => e.id)
+}
+
+/**
+ * Aucune fiche n'est en cause : l'échec peut venir de la machine (navigateur qui ne démarre pas, réseau). Chaque contrôle est
+ * relancé une fois. Rend `false` si tout l'a déjà été.
+ */
+function relancerControles(train: Train): boolean {
+  const { sortie } = commande(
+    [
+      'gh',
+      'api',
+      `repos/${REPO}/actions/runs?head_sha=${train.head}&per_page=100`,
+      '--jq',
+      '[.workflow_runs[]|{id,conclusion,run_attempt,head_branch}]',
+    ],
+    RACINE,
+  )
+  const ids = aRelancer(JSON.parse(sortie) as Execution[], train.branch)
+  for (const id of ids) commande(['gh', 'run', 'rerun', String(id), '--failed', '--repo', REPO], RACINE)
+  if (ids.length) log(`train #${train.number} : ${ids.length} contrôle(s) relancé(s) une fois`)
+  return ids.length > 0
+}
+
+/**
+ * Trains que la relecture a oubliés : sans avis depuis `oubliMs`, alors qu'un train plus récent a reçu le sien. Si aucun
+ * train n'est relu, la relecture est en panne : les rouvrir n'y changerait rien.
+ */
+export function oublies(trains: Train[], now: number, oubliMs = REGLAGES.oubliMs): Train[] {
+  return trains.filter(
+    (t) =>
+      t.relectures.length === 0 &&
+      t.remarques.length === 0 &&
+      now - t.createdAt >= oubliMs &&
+      trains.some((autre) => autre.createdAt > t.createdAt && autre.relectures.length > 0),
+  )
+}
+
+/**
+ * Dernière réponse de GitHub avant de fermer un train oublié : toujours ouvert, au même commit, sans aucune revue, même
+ * courte, ni remarque. Le reste a été contrôlé pendant le passage.
+ */
+export function toujoursOublie(avant: Train, pr: NoeudPr | undefined, now: number): boolean {
+  if (pr?.state !== 'OPEN' || pr.headRefOid !== avant.head || pr.reviews.totalCount > 0) return false
+  const decision = decider({ ...lireTrain(pr, avant.attendus, avant.rendus), alteres: avant.alteres }, now)
+  return decision.action === 'attendre' && decision.raison === ATTEND_RELECTURE
+}
+
+/**
+ * La relecture ne vient qu'à l'ouverture d'une PR : le passage suivant remet ces fichiers dans un nouveau train. Rien ne
+ * s'intercale entre la lecture de GitHub et la fermeture.
+ */
+function rouvrirAilleurs(train: Train) {
+  if (!toujoursOublie(train, lirePr(train.branch), Date.now())) return
+  fermer(
+    train,
+    'Relecture jamais venue, alors que des PR plus récentes ont eu la leur : ces fichiers repartent dans une nouvelle PR.',
+  )
+  log(`train #${train.number} rouvert ailleurs : relecture jamais venue`)
+}
+
 /** La CI a refusé : retrouver les fiches en cause avec les mêmes contrôles qu'elle, LEGI et Catala compris. */
 async function examiner(train: Train, raison: string) {
   if (Object.values(train.checks).includes('failure') && train.fichiers.every((f) => FICHE.test(f))) {
@@ -727,6 +803,7 @@ async function examiner(train: Train, raison: string) {
       return retirerDeLaBranche(train, [...enErreur.keys()], 'Ces fiches échouent aux contrôles.')
     }
   }
+  if (Object.values(train.checks).includes('failure') && relancerControles(train)) return
   log(`train #${train.number} à examiner à la main : ${raison}`)
 }
 
@@ -874,6 +951,23 @@ export function placeDuDepot(
     : 'ecarter'
 }
 
+/** Un dépôt retenu peut-il partir ? `depot` et `version` : le clone de main et la version que le site sert. */
+export function sortDuDepot(
+  d: { path: string; content: string },
+  reprise: Reprise | undefined,
+  depot = DEPOT,
+  version?: string,
+): 'partir' | 'attendre' | 'recommencer' | 'abandonner' {
+  if (!reprise) return 'partir'
+  const fichier = join(depot, d.path)
+  // La traduction publiée a été retirée de main : la reprise la remettrait en ligne.
+  if (!existsSync(fichier)) return 'abandonner'
+  const publie = readFileSync(fichier, 'utf8')
+  if (!depassee(reprise, publie, d.content)) return 'partir'
+  // Rouverte avant le déploiement, elle repartirait de l'ancien fichier et serait écartée de nouveau.
+  return siteAJour(d.path, publie, version) ? 'recommencer' : 'attendre'
+}
+
 /** Dépôts lus pour composer un train : assez pour que des reprises en attente n'en cachent pas d'autres. */
 const CANDIDATS = 1000
 
@@ -899,17 +993,7 @@ async function ouvrir(role: Role): Promise<boolean> {
   const reprises = await reprisesDe(candidats)
   const { partent, attendent, recommencent, abandonnes } = composer(
     candidats,
-    (d) => {
-      const reprise = reprises.get(d.taskId)
-      const fichier = join(DEPOT, d.path)
-      if (!reprise) return 'partir'
-      // La traduction publiée a été retirée de main : la reprise la remettrait en ligne.
-      if (!existsSync(fichier)) return 'abandonner'
-      const publie = readFileSync(fichier, 'utf8')
-      if (!depassee(reprise, publie, d.content)) return 'partir'
-      // Rouverte avant le déploiement, elle repartirait de l'ancien fichier et serait écartée de nouveau.
-      return siteAJour(d.path, publie) ? 'recommencer' : 'attendre'
-    },
+    (d) => sortDuDepot(d, reprises.get(d.taskId)),
     taille,
   )
   await recommencer(recommencent)
@@ -972,10 +1056,14 @@ async function ouvrir(role: Role): Promise<boolean> {
   }
   if (depots.length === 0) return false
   const ids = depots.map((d) => d.id)
-  await db
+  // Un dépôt repris entre-temps, par l'orchestrateur ou une correction, ne part pas.
+  const pris = await db
     .update(workSubmission)
     .set({ status: 'en_pr', train: branche })
-    .where(inArray(workSubmission.id, ids))
+    .where(and(inArray(workSubmission.id, ids), eq(workSubmission.status, 'retenue')))
+    .returning({ id: workSubmission.id })
+  depots = depots.filter((d) => pris.some((p) => p.id === d.id))
+  if (depots.length === 0) return false
 
   const groupes = Map.groupBy(depots, (d) => `${d.family}\n${d.model}`)
   for (const groupe of groupes.values()) {
@@ -1003,7 +1091,15 @@ async function ouvrir(role: Role): Promise<boolean> {
     RACINE,
   ).sortie
   const numero = Number(/\/pull\/(\d+)/.exec(url)?.[1])
-  await db.update(workSubmission).set({ prNumber: numero }).where(inArray(workSubmission.id, ids))
+  await db
+    .update(workSubmission)
+    .set({ prNumber: numero })
+    .where(
+      inArray(
+        workSubmission.id,
+        depots.map((d) => d.id),
+      ),
+    )
   log(`train #${numero} ouvert : ${depots.length} fiches, dont ${calculables} avec interface`)
   return true
 }
@@ -1127,6 +1223,7 @@ async function passage() {
   }
   let ouverts = 0
   let bloques = 0
+  const attendent: Train[] = []
   for (const { train: branche } of branches) {
     if (!branche) continue
     try {
@@ -1141,6 +1238,7 @@ async function passage() {
       const decision = decider(train, Date.now())
       const raison = 'raison' in decision ? `, ${decision.raison}` : ''
       log(`train #${train.number} (${train.fichiers.length} fiches) : ${decision.action}${raison}`)
+      attendent.push(train)
       if (dryRun) continue
       if (decision.action === 'retirer') await retirer(train, decision.paths)
       else if (decision.action === 'clore') clore(train)
@@ -1158,6 +1256,15 @@ async function passage() {
       process.exitCode = 1
     }
   }
+  if (!dryRun)
+    for (const train of oublies(attendent, Date.now())) {
+      try {
+        rouvrirAilleurs(train)
+      } catch (error) {
+        console.error(`[intégrateur] ${train.branch} :`, error instanceof Error ? error.message : error)
+        process.exitCode = 1
+      }
+    }
   try {
     await daterFusions()
   } catch (error) {

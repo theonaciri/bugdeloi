@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
+  aRelancer,
   composer,
   decider,
   depassee,
@@ -11,12 +12,15 @@ import {
   lireTrain,
   memeContenu,
   messageCommit,
+  oublies,
   parcours,
   placeDuDepot,
   remettreAuDepart,
   requeteFusions,
   siteAJour,
+  sortDuDepot,
   type Train,
+  toujoursOublie,
   viseLaFiche,
 } from './integrateur.ts'
 
@@ -252,4 +256,95 @@ test('des reprises en attente ne retiennent pas les dépôts suivants', () => {
     abandonnes: ['g'],
   })
   expect(composer(['1', '2', '3', '4', '5'], () => 'partir', 4).partent).toEqual(['1', '2', '3', '4'])
+})
+
+test('le sort d’une reprise dépend du fichier de main et de celui que le site sert', () => {
+  const main = mkdtempSync(join(tmpdir(), 'bdl-main-'))
+  const site = mkdtempSync(join(tmpdir(), 'bdl-site-'))
+  const d = { path: 'article', content: 'règle v2' }
+  const reprise = { motif: 'm', base: empreinteFichier('règle v1') }
+  const sort = () => sortDuDepot(d, reprise, main, site)
+  try {
+    // Fichier retiré de main : la reprise ne le remet pas en ligne. Une première traduction, elle, part.
+    expect(sort()).toBe('abandonner')
+    expect(sortDuDepot(d, undefined, main, site)).toBe('partir')
+    writeFileSync(join(main, 'article'), 'règle v1')
+    expect(sort()).toBe('partir')
+    writeFileSync(join(main, 'article'), 'règle corrigée ailleurs')
+    writeFileSync(join(site, 'article'), 'règle v1')
+    expect(sort()).toBe('attendre')
+    writeFileSync(join(site, 'article'), 'règle corrigée ailleurs')
+    expect(sort()).toBe('recommencer')
+  } finally {
+    rmSync(main, { recursive: true, force: true })
+    rmSync(site, { recursive: true, force: true })
+  }
+})
+
+test('un contrôle en échec est relancé une seule fois, et seulement sur la branche du train', () => {
+  const e = (id: number, conclusion: string | null, run_attempt = 1, head_branch = 'train/1') => ({
+    id,
+    conclusion,
+    run_attempt,
+    head_branch,
+  })
+  expect(aRelancer([e(1, 'failure'), e(2, 'success'), e(3, null)], 'train/1')).toEqual([1])
+  expect(aRelancer([e(1, 'failure', 2)], 'train/1')).toEqual([])
+  expect(aRelancer([e(1, 'failure', 2), e(2, 'failure')], 'train/1')).toEqual([2])
+  expect(aRelancer([e(1, 'failure', 1, 'main')], 'train/1')).toEqual([])
+  expect(aRelancer([], 'train/1')).toEqual([])
+})
+
+test('un train relu pendant le passage n’est pas fermé', () => {
+  type Pr = Parameters<typeof lireTrain>[0]
+  const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
+  const ouvert = '2026-12-22T00:00:00Z'
+  const checks = Object.keys(vert).map((name) => ({
+    __typename: 'CheckRun',
+    name,
+    status: 'COMPLETED',
+    conclusion: 'SUCCESS',
+  }))
+  const pr = {
+    number: 1,
+    state: 'OPEN',
+    headRefOid: 'x',
+    headRefName: 'train/1',
+    createdAt: ouvert,
+    commits: { nodes: [{ commit: { statusCheckRollup: { contexts: page(checks) } } }] },
+    files: page([a, b].map((path) => ({ path, changeType: 'ADDED' }))),
+    reviews: page([]),
+    reviewThreads: page([]),
+  } as unknown as Pr
+  const avant = { ...train, relectures: [] }
+  const reste = (change: object, t: Train = avant) =>
+    toujoursOublie(t, { ...pr, ...change } as Pr, Date.parse(ouvert) + 1)
+  expect(reste({})).toBe(true)
+  // Arrivées après l'état lu au début du passage : une approbation, même courte, ou une remarque.
+  const revue = { authorAssociation: 'OWNER', state: 'APPROVED', body: 'ok', commit: { oid: 'x' } }
+  expect(reste({ reviews: page([revue]) })).toBe(false)
+  const fil = { id: 't', path: a, isResolved: false, comments: { nodes: [{ body: 'Cas faux.' }] } }
+  expect(reste({ reviewThreads: page([fil]) })).toBe(false)
+  expect(reste({ headRefOid: 'autre' })).toBe(false)
+  expect(reste({ state: 'MERGED' })).toBe(false)
+  expect(reste({ commits: { nodes: [] } })).toBe(false)
+  expect(reste({}, { ...avant, alteres: [a] })).toBe(false)
+  expect(toujoursOublie(avant, undefined, 1)).toBe(false)
+})
+
+test('un train oublié par la relecture repart, sauf si la relecture est en panne', () => {
+  const minute = 60_000
+  const t = (number: number, ouvert: number, relu: boolean): Train => ({
+    ...train,
+    number,
+    createdAt: ouvert * minute,
+    relectures: relu ? ['x'] : [],
+  })
+  const numeros = (trains: Train[], now: number) => oublies(trains, now * minute).map((x) => x.number)
+  expect(numeros([t(1, 0, false), t(2, 5, true)], 20)).toEqual([1])
+  // Trop tôt, déjà relu, ou aucune PR plus récente relue.
+  expect(numeros([t(1, 0, false), t(2, 5, true)], 19)).toEqual([])
+  expect(numeros([t(1, 0, true), t(2, 5, true)], 60)).toEqual([])
+  expect(numeros([t(1, 5, false), t(2, 0, true)], 60)).toEqual([])
+  expect(numeros([t(1, 0, false), t(2, 5, false)], 60)).toEqual([])
 })

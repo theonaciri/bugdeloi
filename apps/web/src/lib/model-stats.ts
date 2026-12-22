@@ -151,6 +151,8 @@ export const ERROR_LABELS: Record<string, string> = {
   FICHE_A_COMPLETER: 'Fiche validée malgré un défaut connu du serveur',
   FICHE_ANCIENNE: 'Ancienne fiche à reprendre en entier',
   DATE_TOUJOURS_CONNUE: 'Date d’application supposée inconnue',
+  ALERTE_FICHE: 'Fiche mise en cause par un agent',
+  ALERTE_IMPRECISE: 'Alerte sans passage ni cas précis',
   COMPILATION: 'Traduction qui ne compile pas',
   TEST_ECHOUE: 'Test qui échoue',
 }

@@ -422,6 +422,18 @@ export function testsEffaces(publie: string, nouveau: string): string[] {
     .map((t) => t.nom)
 }
 
+/** « alerte_fiche » d'un formulaire, sur une ligne, comparaisons (« < », « > ») comprises. `null` : pas d'alerte. */
+export function lireAlerte(formulaire: unknown): string | null {
+  const brut = (formulaire as { alerte_fiche?: unknown } | null)?.alerte_fiche
+  if (brut === undefined || brut === null) return null
+  const texte = (typeof brut === 'string' ? brut : JSON.stringify(brut))
+    // Caractères de contrôle, de direction et invisibles : ils pourraient masquer une partie du texte.
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return /[\p{L}\p{N}]/u.test(texte) ? texte.slice(0, 2_000) : null
+}
+
 /** Un arbitre ou un correcteur garde chaque test déjà écrit, au besoin corrigé : aucun ne disparaît en silence. */
 export function testsPerdus(form: TraductionForm, attendus: Pick<TestForm, 'nom' | 'sens'>[]): Erreur[] {
   const presents = new Set(form.tests.map((t) => nomType(t.nom)))

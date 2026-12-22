@@ -116,8 +116,7 @@ export function contratDe(legiarti: string): Contrat | null {
     analyse: apres
       .replace(/```catala[\s\S]*?```/, '')
       .replace(/^##\s+Provenance[\s\S]*$/m, '')
-      .trim()
-      .slice(0, 12_000),
+      .trim(),
   }
 }
 
@@ -324,6 +323,9 @@ export function traductionPubliee(path: string): string {
   return chemin && existsSync(chemin) ? readFileSync(chemin, 'utf8').replace(/\r/g, '') : ''
 }
 
+const ALERTE =
+  '- Si l’analyse ou l’interface contredit le texte de loi, ou ne permet pas de séparer deux cas qu’il sépare, n’écris pas de programme ni de test : dépose seulement {"alerte_fiche": "…"}, avec le passage de la loi et un cas précis où la fiche se trompe. La fiche sera réécrite. Une tournure maladroite ou un choix discutable n’est pas une alerte. Ne garde pas le constat pour ton rapport : personne ne le lirait.'
+
 export function texteTraduction(
   source: ArticleSource,
   contrat: Contrat,
@@ -367,9 +369,9 @@ export function texteTraduction(
   const demande =
     etape.genre === 'tester'
       ? [
-          'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire qui contient seulement "tests" (quatre au moins) :',
+          'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire qui contient "tests" (quatre au moins), sans programme :',
           ...REGLES_TESTS,
-          '- Si l’analyse contredit le texte, suis le texte.',
+          ALERTE,
         ]
       : [
           'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON. Le serveur assemble, compile et lance les tests, puis te rend les erreurs :',
@@ -380,7 +382,7 @@ export function texteTraduction(
           ...TEMOINS.map((t) => `  - ${t}`),
           '  Une donnée inconnue ne vaut jamais « non ». Si sa valeur peut changer l’issue, rends la variante « donnée manquante » de l’interface. Sinon, garde la réponse certaine.',
           ...REGLES_TESTS,
-          '- Si l’interface ne permet pas d’écrire ce que dit le texte, appelle rendre_travail et dis précisément ce qui manque.',
+          ALERTE,
         ]
   const fin: string[] = [
     '',
