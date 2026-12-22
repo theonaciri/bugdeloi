@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
-import { sha256Hex } from '@bugdeloi/core/legi'
+import { normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import { createDb, createSql, kernelProposal, legalArticle, legalText, schema } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { presqueDuNoyau } from './certificats.ts'
+import { classement } from './classement-propositions.ts'
 import { deposerTravail, lireIdentite, prendreTravail, rendreTravail } from './travail.ts'
 import { examinerProposition } from './travail-proposition.ts'
 
@@ -45,6 +46,21 @@ test('aucune constante déclarée, citation tronquée ou ambiguë, ni statut imp
     expect((await examinerProposition(article, { ...form, ...diff }, 'test')).erreur).toBeTruthy()
   }
   expect((await examinerProposition({ ...article, alineas: ['autre'] }, form, 'test')).erreur).toBeTruthy()
+})
+
+test('une citation ne peut pas omettre le signe négatif', async () => {
+  for (const signe of ['-', '−', '− ', '–']) {
+    const ligne = normalizeLegalText(texte.replace('120', `${signe}120`))
+    expect(
+      (
+        await examinerProposition(
+          { ...article, alineas: [ligne], text_sha256: sha256Hex(ligne) },
+          form,
+          'test',
+        )
+      ).erreur,
+    ).toContain('mesure')
+  }
 })
 
 test.skipIf(!(await testDatabaseReachable()))(
@@ -92,6 +108,28 @@ test.skipIf(!(await testDatabaseReachable()))(
         'accepte',
       )
       expect((await prendre('gemini-pro')).etat).toBe('vide')
+      expect(Array.from(await classement(db))).toEqual([{ construction: 'en cas de test', articles: 1 }])
+      expect(await classement(db, [])).toHaveLength(0)
+      expect(await classement(db, [{ legiarti: id, num: '1', motif: 'autre', detail: '' }])).toHaveLength(0)
+      const nouveau = texte.replace('120', '125')
+      await fixtures
+        .update(legalArticle)
+        .set({ contentText: nouveau, contentHtml: nouveau, textSha256: sha256Hex(nouveau) })
+        .where(eq(legalArticle.id, id))
+      expect(await classement(db)).toHaveLength(0)
+      const suivant = await prendreTravail(db, i)
+      if (suivant.etat !== 'tache') throw new Error('Une nouvelle empreinte doit rouvrir les places')
+      expect((await deposerTravail(db, suivant.bail, { ...form, mesure: '125 euros' })).etat).toBe('accepte')
+      expect((await prendre('claude-opus')).etat).toBe('tache')
+      expect((await prendre('gemini-pro')).etat).toBe('vide')
+      const lignes = await fixtures.select().from(kernelProposal).where(eq(kernelProposal.article, id))
+      expect(lignes.filter((r) => r.form && r.hash === article.text_sha256)).toHaveLength(2)
+      expect(await classement(db)).toHaveLength(1)
+      await fixtures
+        .update(legalArticle)
+        .set({ etat: 'ABROGE', dateFin: '2021-01-01' })
+        .where(eq(legalArticle.id, id))
+      expect(await classement(db)).toHaveLength(0)
     } finally {
       await fixtures.delete(kernelProposal).where(eq(kernelProposal.article, id))
       await fixtures.delete(legalArticle).where(eq(legalArticle.textId, textId))

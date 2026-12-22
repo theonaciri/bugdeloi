@@ -1,13 +1,9 @@
-import { createSql } from '../packages/db/src/index.ts'
+import { classement } from '../apps/web/src/lib/server/classement-propositions.ts'
+import { createDb } from '../packages/db/src/index.ts'
 
-const sql = createSql()
+const { db, sql } = createDb()
 try {
-  const lignes = await sql`
-select lower(citation) as construction, count(distinct article) as articles
-from kernel_proposal cross join lateral jsonb_array_elements_text(form->'conditions') as c(citation)
-where outcome='hypothèse'
-group by 1 order by 2 desc, 1`
-  console.table(lignes)
+  console.table(await classement(db))
 } finally {
   await sql.end()
 }

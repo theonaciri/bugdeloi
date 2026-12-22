@@ -113,5 +113,5 @@ Le service exécute le code de la version en ligne : un déploiement le met à j
 
 Avec `role = "proposer"`, un modèle fort reçoit un article presque reconnu et le motif d’abstention.
 Il cite la grandeur, la mesure et les conditions pour `valeur_fixée` ou `limite` (maximum ou minimum), ou choisit `aucune` avec une raison.
-Deux familles au plus interviennent par article. Toute correspondance reste une hypothèse, hors fiches, trains et niveaux.
-`bun scripts/classement-propositions.ts` classe les constructions signalées par nombre d’articles distincts.
+Deux familles au plus interviennent par article, empreinte et motif d’abstention. Toute correspondance reste une hypothèse, hors fiches, trains et niveaux.
+`bun scripts/classement-propositions.ts` classe les constructions signalées par nombre d’articles distincts encore en vigueur et presque reconnus, à empreinte et motif inchangés.

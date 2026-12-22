@@ -7,6 +7,7 @@ import { phrases } from '../../../../../packages/noyau/src/grammaire.ts'
 import type { Representation } from '../../../../../packages/noyau/src/ir.ts'
 import { lireMesure } from '../../../../../packages/noyau/src/nombres.ts'
 import { presqueDuNoyau } from './certificats.ts'
+import { instantaneCourant } from './classement-propositions.ts'
 import { deployment } from './deployment.ts'
 import { fortParDefaut } from './desk.ts'
 import type { Identite, Remise, Verdict } from './travail.ts'
@@ -70,6 +71,7 @@ export async function examinerProposition(article: TexteEpingle, form: unknown, 
   if (
     !m ||
     !relue(m, texte) ||
+    /[-−]\s*$/u.test(texte.slice(0, pos)) ||
     /[\p{L}\d]/u.test(texte[pos - 1] ?? '') ||
     /^[\p{L}\d]/u.test(texte.slice(m.passage.fin)) ||
     /\d[ ,.]$/.test(texte.slice(0, pos)) ||
@@ -122,10 +124,9 @@ export async function proposer(db: Db, i: Identite, max: number): Promise<Remise
       )
         return { etat: 'relais', session }
       const ids = liste
+        .filter((x) => !tenue || (x.legiarti === tenue.article && x.motif === tenue.abstention))
         .map((x) => x.legiarti)
-        .filter((id) =>
-          tenue ? id === tenue.article : !historiques.some((r) => r.article === id && r.outcome),
-        )
+      const courant = instantaneCourant(liste)
       const [r] = await tx
         .select()
         .from(a)
@@ -135,7 +136,8 @@ export async function proposer(db: Db, i: Identite, max: number): Promise<Remise
             inArray(a.id, ids),
             tenue
               ? eq(a.textSha256, tenue.hash)
-              : sql`(select count(*)<2 and not coalesce(bool_or(${p.family}=${famille}),false) from ${p} where ${p.article}=${a.id} and (${p.form} is not null or (${actif})))`,
+              : sql`(select count(*)<2 and not coalesce(bool_or(${p.family}=${famille}),false) from ${p} where ${courant} and (${p.form} is not null or (${actif})))
+ and not exists(select 1 from ${p} where ${courant} and ${p.session}=${session} and ${p.outcome} is not null)`,
           ),
         )
         .orderBy(a.id)
@@ -154,6 +156,7 @@ export async function proposer(db: Db, i: Identite, max: number): Promise<Remise
           ...valeurs,
           article: r.id,
           hash: r.textSha256,
+          abstention: item.motif,
           family: famille,
           model: modele,
           author: pseudo,
@@ -208,7 +211,13 @@ export async function terminerProposition(
         .from(a)
         .where(and(eq(a.id, row.article), articleInForce()))
         .for('share')
-      if (!r || r.textSha256 !== row.hash || sha256Hex(r.contentText) !== row.hash || !integre(epingler(r))) {
+      if (
+        !presqueDuNoyau().some((x) => x.legiarti === row.article && x.motif === row.abstention) ||
+        !r ||
+        r.textSha256 !== row.hash ||
+        sha256Hex(r.contentText) !== row.hash ||
+        !integre(epingler(r))
+      ) {
         await enregistrer({ outcome: 'texte_change' })
         return { etat: 'texte_change', identite }
       }

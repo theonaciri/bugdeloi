@@ -580,6 +580,7 @@ export const kernelProposal = pgTable(
     digest: text('digest').primaryKey(),
     article: text('article').notNull(),
     hash: text('hash').notNull(),
+    abstention: text('abstention').notNull(),
     family: text('family').notNull(),
     model: text('model').notNull(),
     session: text('session').notNull(),

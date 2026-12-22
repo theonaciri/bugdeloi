@@ -2,6 +2,7 @@ CREATE TABLE "kernel_proposal" (
 	"digest" text PRIMARY KEY NOT NULL,
 	"article" text NOT NULL,
 	"hash" text NOT NULL,
+	"abstention" text NOT NULL,
 	"family" text NOT NULL,
 	"model" text NOT NULL,
 	"session" text NOT NULL,
