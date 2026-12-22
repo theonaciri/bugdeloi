@@ -159,6 +159,10 @@ describe('peines', () => {
       `Le fait de diffuser des images ainsi que des messages sans autorisation fait obstacle à l'agrément et le professionnel ${fin}`,
       `Le fait de vendre des documents autres que ceux de l'employeur est illicite et le professionnel ${fin}`,
       `Le fait de vendre à une personne qui exerce est illicite et le professionnel ${fin}`,
+      // Troisième revue adverse : « ne … que » n'ouvre aucune proposition.
+      `Le fait de ne fournir que des renseignements inexacts fait obstacle à l'agrément et le professionnel ${fin}`,
+      `Le fait de ne remettre que des documents inexacts est illicite et le professionnel ${fin}`,
+      `Le fait de ne remettre que celle-ci est illicite et le professionnel ${fin}`,
       `Le fait § de vendre ${fin}`,
       `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
     ])
@@ -500,6 +504,7 @@ describe('certificat', () => {
     expect(autre('mentionné au I de', ['I.- Le taux. II.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné à', ['Le montant.'])).toBe('Le montant.')
     expect(autre('mentionné au I de', ['I. Un ; II. Deux.'])).toContain('incertain')
+    expect(autre('mentionné au I de', ['I. Un, II. Deux.'])).toContain('incertain')
     expect(autre('mentionné au 1° de', ['1° Un, visé au 2° et aux 3° et 4° ;'])).toContain('Un')
     // Revue adverse de #1222 : titres collés à la ponctuation.
     for (const suite of [

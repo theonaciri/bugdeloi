@@ -62,7 +62,7 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
   // « 1° Un, 2° Deux. » : un numéro que rien n'annonce (« au 2° », « des 1° et 2° ») est un titre.
   return suite.some(
     (l) =>
-      /[;:.)] ?(?:[IVX]+(?: \p{L}+)? ?(?:\.|- )|\d+\. |[a-z]\) )/u.test(l) ||
+      /[,;:.)] ?(?:[IVX]+(?: \p{L}+)? ?(?:\.|- )|\d+\. |[a-z]\) )/u.test(l) ||
       /\S.*(?<!(?:^|[ '])(?:au|aux|du|des|le|les|et|ou|à) )(?<!\d)\d+ ?°/u.test(l),
   )
     ? null

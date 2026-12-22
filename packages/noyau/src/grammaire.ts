@@ -164,7 +164,15 @@ const CONNUS_FAITS = new Set(lexiqueFaits as string[])
 const CONJUGUES = new Set('a est soit comporte emploie exerce fournit justifient remplit tient'.split(' '))
 /** « dont l'effectif est », « lorsque la dette est » : au plus trois mots entre le subordonnant et son verbe. */
 const PORTEE = 4
-const SUBORDONNANTS = new Set(['qui', 'que', 'qu', 'dont', 'où', 'lorsque', 'lesquels'])
+/**
+ * Ce mot ouvre-t-il une proposition, qui a donc son propre verbe ? « qui », « dont », « où », « lorsque » : toujours. « que » relie
+ * aussi des noms (« ainsi que », « ne fournir que ») : il ne compte que devant un sujet qui ne laisse pas de doute. Comme tout
+ * verbe conjugué du vocabulaire est relevé, un verbe de trop est celui d'une autre règle.
+ */
+const ouvre = (mot: string, avant: string, apres: string, ensuite: string): boolean =>
+  ['qui', 'dont', 'où', 'lorsque', 'lesquels'].includes(mot) ||
+  (mot === 'qu' && (apres === 'il' || apres === 'elle')) ||
+  (mot === 'que' && ((apres === 'ce' && ensuite === 'soit') || (avant === 'sans' && apres === 'celle-ci')))
 /** Noms qui sont aussi des verbes (« la fraude menace… ») : ils ne comptent comme noms qu'après un de ces mots. */
 const AMBIGUS = new Set(
   'fait demande demeure offre compte mesure forme menace recherche annonce adresse contrôle fraude support écrit souscrit pratique commerce date mise part titre'.split(
@@ -220,8 +228,7 @@ function faits(texte: string, decalage: number): Designation {
     if (!CONNUS_FAITS.has(mot) || (/^[a-z]$/.test(mot) && !apostrophe && !/^[ay]$/.test(mot)))
       throw refus('mot_hors_lexique', `contient « ${mot} »`)
     const avant = mots[i - 1]?.[2] ?? ''
-    // « ainsi que », « autres que » relient des noms : ils n'introduisent aucun verbe.
-    if (SUBORDONNANTS.has(mot) && !/^(?:ainsi|autres?|plus|moins|même)$/.test(avant)) libre = i
+    if (ouvre(mot, avant, mots[i + 1]?.[2] ?? '', mots[i + 2]?.[2] ?? '')) libre = i
     if (!CONJUGUES.has(mot) && !(AMBIGUS.has(mot) && !DETERMINANTS.has(avant))) return
     if (libre === null || i - libre > PORTEE)
       throw refus('phrase_non_reconnue', `a peut-être une autre règle, par « ${mot} »`)
