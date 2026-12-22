@@ -1,10 +1,16 @@
 import { expect, test } from 'bun:test'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   decider,
   fichesEnErreur,
+  lireTrain,
   memeContenu,
   messageCommit,
   parcours,
+  placeDuDepot,
+  remettreAuDepart,
   requeteFusions,
   type Train,
   viseLaFiche,
@@ -118,4 +124,78 @@ test('la PR dit ce que chaque fiche a vraiment traversé', () => {
   expect(d('correction')).toContain('Pas encore critiquée')
   expect(d('revision')).toContain('Jamais critiquée')
   expect(d(null)).toBe('parcours inconnu')
+})
+
+test('une retraduction demandée remplace le fichier publié, et lui seul', () => {
+  const node = 'LEGIARTI000000000001'
+  const publie = `#### Article 1|${node}\n\nancienne règle\n`
+  const depot = { role: 'translate', node, content: publie.replace('ancienne', 'nouvelle') }
+  expect(placeDuDepot(depot, null, false)).toBe('ajouter')
+  expect(placeDuDepot(depot, publie, true)).toBe('remplacer')
+  // Sans demande, un fichier déjà fusionné par un autre chemin gagne.
+  expect(placeDuDepot(depot, publie, false)).toBe('ecarter')
+  expect(placeDuDepot({ ...depot, role: 'analyst' }, publie, true)).toBe('ecarter')
+  // Autre article au même chemin, ou rien à changer.
+  expect(placeDuDepot(depot, publie.replace(node, 'LEGIARTI000000000002'), true)).toBe('ecarter')
+  expect(placeDuDepot({ ...depot, content: publie }, publie, true)).toBe('ecarter')
+})
+
+test('une traduction reprise puis rendue est retirée même si le premier retrait a échoué', () => {
+  const t = 'corpus/ct/partie8/livre1/article_l1.catala_fr'
+  const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
+  const pr = {
+    number: 1,
+    state: 'OPEN',
+    headRefOid: 'x',
+    mergedAt: null,
+    headRefName: 'train/1',
+    baseRefName: 'main',
+    isCrossRepository: false,
+    createdAt: '2026-12-22T00:00:00Z',
+    commits: { nodes: [] },
+    files: page([{ path: t, changeType: 'MODIFIED' }]),
+    reviews: page([]),
+    reviewThreads: page([]),
+  } as Parameters<typeof lireTrain>[0]
+  expect(decider(lireTrain(pr, [t]), 1)).toMatchObject({ action: 'attendre' })
+  // La base l'a rendue, GitHub la porte encore.
+  expect(decider(lireTrain(pr, [], [t]), 1)).toEqual({ action: 'retirer', paths: [t] })
+  // Un fichier modifié que ce train n'a jamais porté reste à examiner.
+  expect(decider(lireTrain(pr, []), 1)).toMatchObject({ action: 'examiner' })
+})
+
+test('un retrait sort le fichier de la PR même si main a avancé dessus', () => {
+  const depot = mkdtempSync(join(tmpdir(), 'bdl-retrait-'))
+  const git = (...args: string[]) => {
+    const r = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: depot })
+    if (!r.success) throw new Error(r.stderr.toString())
+    return r.stdout.toString().trim()
+  }
+  const ecrire = (nom: string, texte: string) => writeFileSync(join(depot, nom), texte)
+  const commit = (m: string) => {
+    git('add', '.')
+    git('commit', '--quiet', '-m', m)
+  }
+  try {
+    git('init', '--quiet', '-b', 'main')
+    ecrire('publie', 'v1')
+    commit('départ')
+    git('checkout', '--quiet', '-b', 'train')
+    ecrire('publie', 'v2')
+    ecrire('nouveau', 'x')
+    ecrire('garde', 'x')
+    commit('train')
+    git('checkout', '--quiet', 'main')
+    ecrire('publie', 'v3')
+    commit('main avance')
+    git('update-ref', 'refs/remotes/origin/main', 'main')
+    git('checkout', '--quiet', 'train')
+    remettreAuDepart(['publie', 'nouveau'], depot)
+    git('commit', '--quiet', '-m', 'retrait')
+    expect(git('diff', '--name-only', 'origin/main...HEAD')).toBe('garde')
+    git('merge', '--quiet', '--no-edit', 'origin/main')
+    expect(readFileSync(join(depot, 'publie'), 'utf8')).toBe('v3')
+  } finally {
+    rmSync(depot, { recursive: true, force: true })
+  }
 })

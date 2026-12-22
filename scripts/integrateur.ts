@@ -14,7 +14,7 @@
  *    les fiches sans interface partent, les fiches calculables repassent dans un train suivant ;
  * 3. ouvrir un nouveau train quand assez de fiches attendent.
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
@@ -58,6 +58,8 @@ export interface Train {
   alteres: string[]
   /** Fiches que la base rattache à ce train. Les autres fichiers de la PR sont à retirer. */
   attendus: string[]
+  /** Fichiers de ce train déjà rendus au guichet. */
+  rendus?: string[]
 }
 
 export type Decision =
@@ -253,7 +255,11 @@ function branchesOuvertes(): string[] {
     .map((pr) => pr.headRefName)
 }
 
-export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
+/**
+ * `rendus` : fichiers de ce train déjà rendus au guichet. Si leur retrait n'a pas atteint GitHub, une traduction reprise y
+ * figure encore comme fichier modifié : elle doit être retirée, pas prise pour un changement inconnu.
+ */
+export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []): Train {
   const checks: Train['checks'] = {}
   const contextes = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts
   for (const c of contextes?.nodes ?? []) {
@@ -308,10 +314,15 @@ export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
       .filter(
         (f) =>
           f.changeType !== 'ADDED' &&
-          !(f.changeType === 'MODIFIED' && f.path.endsWith('.catala_fr') && attendus.includes(f.path)),
+          !(
+            f.changeType === 'MODIFIED' &&
+            f.path.endsWith('.catala_fr') &&
+            [...attendus, ...rendus].includes(f.path)
+          ),
       )
       .map((f) => f.path),
     attendus,
+    rendus,
   }
 }
 
@@ -409,19 +420,30 @@ function fermer(train: Train, motif: string) {
   )
 }
 
+/** Commit de main d'où part une branche : c'est à lui que GitHub compare les fichiers d'une PR. */
+function pointDeDepart(tete: string, cwd = DEPOT): string {
+  return commande(['git', 'merge-base', 'origin/main', tete], cwd).sortie
+}
+
+/**
+ * Remet des fichiers dans l'état où la branche les a trouvés. Un fichier déjà publié revient à cette version : le
+ * supprimer retirerait l'ancienne traduction, et prendre celle de main, qui a pu avancer, le laisserait dans la PR.
+ */
+export function remettreAuDepart(paths: string[], cwd = DEPOT) {
+  const depart = pointDeDepart('HEAD', cwd)
+  const publies = paths.filter((p) => commande(['git', 'cat-file', '-e', `${depart}:${p}`], cwd, true).ok)
+  const nouveaux = paths.filter((p) => !publies.includes(p))
+  if (publies.length) commande(['git', 'checkout', '--quiet', depart, '--', ...publies], cwd)
+  if (nouveaux.length) commande(['git', 'rm', '--quiet', '--', ...nouveaux], cwd)
+}
+
 /** Retire des fichiers de la branche. Sans fichier restant, la PR est fermée. */
 function retirerDeLaBranche(train: Train, paths: string[], motif: string) {
   const presents = paths.filter((p) => train.fichiers.includes(p))
   if (presents.length === train.fichiers.length) return fermer(train, motif)
   if (presents.length === 0) return
   placer(train.branch, `origin/${train.branch}`)
-  // Un fichier déjà publié revient à sa version de main : le retirer supprimerait l'ancienne traduction.
-  const publies = presents.filter(
-    (p) => commande(['git', 'cat-file', '-e', `origin/main:${p}`], DEPOT, true).ok,
-  )
-  const nouveaux = presents.filter((p) => !publies.includes(p))
-  if (publies.length) git('checkout', '--quiet', 'origin/main', '--', ...publies)
-  if (nouveaux.length) git('rm', '--quiet', '--', ...nouveaux)
+  remettreAuDepart(presents)
   const titre = `Retirer ${presents.length} fiche(s) du train`
   git(
     'commit',
@@ -454,19 +476,18 @@ function clore(train: Train) {
 
 /** Relectures qui valent pour la tête : depuis elles, l'intégrateur n'a fait que retirer des fiches. */
 function relecturesValables(train: Train): string[] {
+  const depart = pointDeDepart(train.head)
   return train.relectures.filter((relu) => {
     if (relu === train.head) return true
     commande(['git', 'fetch', '--quiet', 'origin', relu], DEPOT, true)
     const diff = commande(['git', 'diff', '--name-only', '--diff-filter=d', relu, train.head], DEPOT, true)
-    // Un fichier revenu à sa version de main est un retrait, comme un fichier supprimé.
+    // Un fichier revenu à sa version de départ est un retrait, comme un fichier supprimé.
     return (
       diff.ok &&
       diff.sortie
         .split('\n')
         .filter(Boolean)
-        .every(
-          (f) => commande(['git', 'diff', '--quiet', 'origin/main', train.head, '--', f], DEPOT, true).ok,
-        )
+        .every((f) => commande(['git', 'diff', '--quiet', depart, train.head, '--', f], DEPOT, true).ok)
     )
   })
 }
@@ -480,9 +501,14 @@ export function memeContenu(depose: string, enPr: string): boolean {
 /** État complet d'un train : PR relue sur GitHub, fiches attendues en base, relectures encore valables. */
 async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   const depots = await depotsDuTrain(branche)
+  const rendus = await db
+    .select({ path: workSubmission.path })
+    .from(workSubmission)
+    .where(and(eq(workSubmission.train, branche), eq(workSubmission.status, 'refusee')))
   const train = lireTrain(
     pr,
     depots.map((d) => d.path),
+    rendus.map((d) => d.path),
   )
   commande(['git', 'fetch', '--quiet', 'origin', train.head], DEPOT, true)
   const changes = depots.filter((d) => {
@@ -529,7 +555,7 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
   const train = await etatDuTrain(branche, avant)
   const pr = lirePr(branche)
   if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head) return
-  const frais = lireTrain(pr, train.attendus)
+  const frais = lireTrain(pr, train.attendus, train.rendus)
   const decision = decider(
     {
       ...frais,
@@ -724,6 +750,22 @@ async function reconcilier(branche: string, pr: NoeudPr | undefined) {
   log(`${branche} : ${pr ? 'PR fermée' : 'jamais ouverte'}, fiches remises en attente`)
 }
 
+/**
+ * Que faire d'un dépôt dont le fichier est peut-être déjà sur main. Une fiche fusionnée par un autre chemin gagne. Seule une
+ * retraduction demandée remplace le fichier publié, s'il porte bien le même article et si quelque chose change.
+ */
+export function placeDuDepot(
+  depot: { role: string; node: string; content: string },
+  publie: string | null,
+  retraduction: boolean,
+): 'ajouter' | 'remplacer' | 'ecarter' {
+  if (publie === null) return 'ajouter'
+  const memeArticle = new RegExp(`^#{1,6} [^\\n]*\\|\\s*${depot.node}\\b`, 'm').test(publie)
+  return depot.role === 'translate' && retraduction && memeArticle && !memeContenu(depot.content, publie)
+    ? 'remplacer'
+    : 'ecarter'
+}
+
 async function ouvrir(role: Role): Promise<boolean> {
   let depots = await db
     .select()
@@ -741,8 +783,24 @@ async function ouvrir(role: Role): Promise<boolean> {
 
   const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`
   placer(branche, 'origin/main')
-  // Une fiche déjà fusionnée par un autre chemin gagne : la nôtre est écartée.
-  const deja = depots.filter((d) => existsSync(join(DEPOT, d.path)))
+  const taches = await db
+    .select({ id: deskTask.id, payload: deskTask.payload })
+    .from(deskTask)
+    .where(
+      inArray(
+        deskTask.id,
+        depots.map((d) => d.taskId),
+      ),
+    )
+  const retraductions = new Set(taches.filter((t) => t.payload.retraduction).map((t) => t.id))
+  const places = new Map(
+    depots.map((d) => {
+      const fichier = join(DEPOT, d.path)
+      const publie = existsSync(fichier) ? readFileSync(fichier, 'utf8') : null
+      return [d.id, placeDuDepot(d, publie, retraductions.has(d.taskId))]
+    }),
+  )
+  const deja = depots.filter((d) => places.get(d.id) === 'ecarter')
   if (deja.length) {
     await db
       .update(workSubmission)
@@ -762,7 +820,9 @@ async function ouvrir(role: Role): Promise<boolean> {
   if (depots.length === 0) return false
   const enErreur = controlerDepot(depots.map((d) => d.path))
   if (enErreur.size > 0) {
-    for (const path of enErreur.keys()) rmSync(join(DEPOT, path))
+    for (const d of depots.filter((d) => enErreur.has(d.path)))
+      if (places.get(d.id) === 'remplacer') git('checkout', '--quiet', 'origin/main', '--', d.path)
+      else rmSync(join(DEPOT, d.path))
     await rendreAuGuichet(
       depots.filter((d) => enErreur.has(d.path)),
       enErreur,

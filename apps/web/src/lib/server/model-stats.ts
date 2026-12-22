@@ -122,16 +122,26 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         select code, count(*) as n, count(distinct model) as modeles
         from work_error where ts > now() - interval '7 days' and code <> 'ABANDON'
         group by code order by n desc, code limit 8`)
-      const consignes = await lire(sql`with ${TEXTES}
+      // Le tirage se fait par tâche : chaque tâche compte une fois, par son premier texte jugé. Compter tous ses textes
+      // laisserait un seul article difficile peser plusieurs fois du même côté.
+      const consignes = await lire(sql`with ${TEXTES},
+        premier as (
+          select distinct on (d.id, j.task_id) d.id, j.garde, j.directives @> to_jsonb(d.id) as avec
+          from directive d
+          -- Tâche prise après la création de la consigne, et du côté que le tirage lui donne (\`recoitEssai\`) : une
+          -- tâche tirée au sort mais servie sans la consigne ne compte d'aucun côté.
+          join juge j on j.connu and j.role = d.role and j.started_at > d.created_at
+            and (j.directives @> to_jsonb(d.id))
+              = (get_byte(sha256(convert_to(d.id || ':' || j.task_id, 'UTF8')), 0) % 2 = 0)
+            and (d.pattern is null or exists (
+              select 1 from legal_article a where a.id = j.node and a.content_text ~* d.pattern))
+          where d.status <> 'retiree'
+          order by d.id, j.task_id, j.id
+        )
         select d.id, d.body, d.status,
-          count(*) filter (where j.connu and j.directives @> to_jsonb(d.id)) as avec,
-          count(*) filter (where j.connu and j.garde and j.directives @> to_jsonb(d.id)) as avec_gardes,
-          count(*) filter (where j.connu and not j.directives @> to_jsonb(d.id)) as sans,
-          count(*) filter (where j.connu and j.garde and not j.directives @> to_jsonb(d.id)) as sans_gardes
-        from directive d
-        left join juge j on j.role = d.role and j.created_at > d.created_at
-          and (d.pattern is null or exists (
-            select 1 from legal_article a where a.id = j.node and a.content_text ~* d.pattern))
+          count(p.id) filter (where p.avec) as avec, count(p.id) filter (where p.avec and p.garde) as avec_gardes,
+          count(p.id) filter (where not p.avec) as sans, count(p.id) filter (where not p.avec and p.garde) as sans_gardes
+        from directive d left join premier p on p.id = d.id
         where d.status <> 'retiree'
         group by d.id order by d.id`)
 

@@ -5,7 +5,7 @@ import { formatDateTime, formatInt, formatShare, plural, relativeTime } from '#l
 import {
   CRITIQUE_MIN,
   type DirectiveRow,
-  ESSAI_MIN,
+  ESSAI_TACHES,
   errorLabel,
   MIN_JUDGED,
   type ModelSummary,
@@ -214,8 +214,8 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
         <h2 id="erreurs-title" class="text-title text-ink">Les erreurs les plus fréquentes, et les consignes qui les visent</h2>
         <p class="text-body text-muted">
           Chaque défaut est enregistré. Quand l’un revient souvent, une consigne est écrite et donnée à une tâche sur
-          deux. On compare alors les textes gardés avec et sans elle.
-          Après {ESSAI_MIN} textes jugés de chaque côté, le guichet la garde ou la retire seul, selon le résultat.
+          deux. On compare alors le premier texte jugé de chaque tâche, avec et sans elle. Après {ESSAI_TACHES} tâches
+          de chaque côté, le guichet la garde ou la retire seul, selon le résultat.
         </p>
       </div>
       <div class="deux">
@@ -332,7 +332,8 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
         </li>
         <li>
           Ces chiffres servent aussi au guichet : après {CRITIQUE_MIN} validations jugées, un modèle qui laisse passer un
-          défaut plus de trois fois sur quatre ne valide plus de fiches.
+          défaut plus de trois fois sur quatre ne valide plus de fiches. S’il fait partie des plus forts, il garde une
+          session sur cinq pour montrer un meilleur résultat.
         </li>
         <li>La page peut avoir jusqu’à deux minutes de retard. L’heure du relevé est écrite en haut.</li>
       </ul>

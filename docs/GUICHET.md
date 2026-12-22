@@ -47,18 +47,20 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    résultats à ceux de la première lecture. Un écart ou une contradiction part en arbitrage.
 5. Il envoie une nouvelle fiche sur deux droit à la relecture, par lots de 4. L'autre moitié passe d'abord devant un critique
    d'une autre session, qui cherche des contre-exemples avec une grille de questions tirées des relectures et corrige ce
-   qu'il trouve. Un second critique repasse après une correction.
+   qu'il trouve. Un second critique repasse après une correction. Une fiche corrigée ou révisée passe toujours par un
+   critique, sauf si aucun n'est venu en deux heures (point 6).
    Critique et correcteur n'envoient que leurs changements, par numéro d'élément. Sans défaut trouvé, le critique rend
    le code écrit après chaque partie de la fiche : son outil n'en a donc coupé aucune.
 6. Il réserve la critique aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen), ainsi que
-   les fiches et les traductions que la relecture a refusées deux fois. Une fiche calculable passe une à trois fois
-   devant un critique : prévois environ un modèle fort pour deux petits. Sans modèle fort, les petits
+   les fiches et les traductions que la relecture a refusées deux fois. Une fiche qui passe en critique
+   y passe une à trois fois : prévois environ un modèle fort pour deux petits. Sans modèle fort, les petits
    modèles continuent la rédaction, et une fiche qui attend un critique depuis deux heures part à la relecture sans lui.
 7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
-   elle va à une tâche sur deux. Après 20 textes jugés de chaque côté, le guichet la garde ou la retire seul, et écrit
-   les chiffres dans sa raison.
+   elle va à une tâche sur deux. Chaque tâche compte une fois, par son premier texte jugé. Après 100 tâches de chaque
+   côté, le guichet la garde ou la retire seul, une fois pour toutes, et écrit les chiffres dans sa raison.
 8. Il juge les critiques sur leurs validations. Après 20 validations jugées, un modèle garde le droit de critiquer si la
-   relecture finale en confirme au moins un quart. Avant, la liste du point 6 s'applique.
+   relecture finale en confirme au moins un quart. Avant, la liste du point 6 s'applique. Un modèle fort écarté garde une
+   session sur cinq, pour que son résultat puisse changer.
 
 ## Traductions
 
@@ -71,6 +73,12 @@ Ces tests d'agents ne valent pas un oracle N3.
 Une remarque de relecture qui commence par « Fiche : » vise l'analyse. L'intégrateur ouvre alors la réécriture de la fiche
 (`.v2.md`), et la traduction attend sa fusion. Les fiches qui ne déclarent pas d'interface, ou dont un nom existe déjà
 dans le corpus, sont réécrites de la même façon.
+
+**Reprendre une traduction déjà publiée.** Rien ne la rouvre tout seul : une remarque arrive avant la fusion. Si un défaut
+est trouvé après, l'orchestrateur rouvre la tâche `translate-…` (`completed_at` vide, `priority` 30) et y écrit
+`payload.retraduction = {"motif": "…"}`. Si le défaut vient de la fiche, il met `priority` à -2 et ouvre la révision
+`analyst-…-vN` : la traduction repart quand la nouvelle fiche est en ligne. L'intégrateur ne remplace un fichier de main que
+pour ces tâches.
 
 ## Intégration
 

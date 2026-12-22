@@ -57,13 +57,14 @@ test('un code inconnu garde un libellé lisible', () => {
 test('une consigne est gardée, retirée ou laissée à l’essai selon son effet', () => {
   const essai = (withKept: number, withCount: number, withoutKept: number, withoutCount: number) =>
     jugerConsigne({ withKept, withCount, withoutKept, withoutCount })
-  expect(essai(19, 19, 0, 40)).toBeNull()
-  expect(essai(16, 25, 7, 25)).toBe('active')
-  expect(essai(5, 25, 12, 25)).toBe('retiree')
-  expect(essai(10, 30, 10, 30)).toBeNull()
-  // Aucun effet après beaucoup d'essais : elle ne fait qu'allonger la tâche.
-  expect(essai(30, 90, 30, 90)).toBe('retiree')
-  expect(essai(0, 30, 0, 30)).toBeNull()
+  // Une seule décision, à effectif fixé : rien avant, même avec un écart net.
+  expect(essai(99, 99, 0, 400)).toBeNull()
+  expect(essai(0, 60, 30, 60)).toBeNull()
+  expect(essai(30, 100, 15, 100)).toBe('active')
+  expect(essai(10, 100, 25, 100)).toBe('retiree')
+  // Aucun effet : elle ne fait qu'allonger la tâche.
+  expect(essai(30, 100, 30, 100)).toBe('retiree')
+  expect(essai(0, 100, 0, 100)).toBe('retiree')
 })
 
 test('le droit de critiquer suit les validations passées', () => {

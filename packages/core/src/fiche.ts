@@ -948,7 +948,11 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   const inconnues = [
     ...new Set(
       regles
-        .flatMap((r) => [...r.matchAll(/appr[ée]ciation[ _]lecture[ _](\d+)/giu)].map((m) => Number(m[1])))
+        .flatMap((r) =>
+          [...r.matchAll(/(?<![\p{L}\p{N}_])appr[ée]ciation[ _]lecture[ _](\d+)(?![\p{L}\p{N}_])/giu)].map(
+            (m) => Number(m[1]),
+          ),
+        )
         .filter((n) => n < 1 || n > form.ambiguites.length),
     ),
   ]
@@ -1079,7 +1083,7 @@ export function rendre(
     id = `${scope}@v${version}`
     out.push(`\`${id}\``, '', '```catala', ...declaration(scope, form), '```', '')
     out.push(
-      "Toute entrée peut être inconnue : `Absent` signifie « donnée non connue », jamais « non ». Un fait daté distingue le fait accompli, le fait qui n'a pas eu lieu, le fait accompli à une date inconnue et le fait dont on ignore s'il a eu lieu (`FaitNonRenseigné`). Chaque résultat distingue la valeur déterminée, le cas que l'article ne règle pas (`HorsChamp`), la donnée manquante (`DonnéeManquante`) et le cas que le texte ne tranche pas (`ÀQualifier`).",
+      "Toute entrée, sauf `date_d_application`, peut être inconnue : `Absent` signifie « donnée non connue », jamais « non ». Un fait daté distingue le fait accompli, le fait qui n'a pas eu lieu, le fait accompli à une date inconnue et le fait dont on ignore s'il a eu lieu (`FaitNonRenseigné`). Chaque résultat distingue la valeur déterminée, le cas que l'article ne règle pas (`HorsChamp`), la donnée manquante (`DonnéeManquante`) et le cas que le texte ne tranche pas (`ÀQualifier`).",
       '',
       '### Entrées',
       '',

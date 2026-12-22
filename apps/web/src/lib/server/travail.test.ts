@@ -15,21 +15,24 @@ import {
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { and, eq, like, sql } from 'drizzle-orm'
+import { and, eq, like, ne, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
 import { claimTask } from './desk.ts'
 import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
 import {
+  accesCritique,
   DEPOTS_PAR_SESSION,
   examinerTraductions,
   libererCritiques,
   lireIdentite,
+  partiesAnciennes,
   prendreTravail,
   REFUS_MAX,
   recoitEssai,
   sansCritique,
+  toutFinir,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
 import {
@@ -54,6 +57,40 @@ test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   expect(lireIdentite({ modele: 'Claude Opus 4.5' }).modele).toBe('claude-opus-4.5')
   expect(lireIdentite({ modele: '日本' }).modele).toBe('inconnu')
   expect(lireIdentite({ session: id.session }).session).toBe(id.session)
+})
+
+test('une longue fiche se demande par parties, sans rien perdre', () => {
+  const fiche = Array.from({ length: 900 }, (_, i) => `ligne ${i} ${'x'.repeat(80)}`).join('\n')
+  const parties = partiesAnciennes(fiche)
+  expect(parties).toHaveLength(3)
+  expect(parties.every((p) => p.length <= 40_000)).toBe(true)
+  expect(parties.join('\n')).toBe(fiche)
+  expect(partiesAnciennes('courte')).toEqual(['courte'])
+})
+
+test('un examen en échec attend la fin des autres', async () => {
+  let fini = false
+  const lent = async () => {
+    await Bun.sleep(30)
+    fini = true
+  }
+  const rate = async () => {
+    throw new Error('panne simulée')
+  }
+  expect(await toutFinir({ rate, lent })).toBe(false)
+  expect(fini).toBe(true)
+  expect(await toutFinir({ lent })).toBe(true)
+})
+
+test('un modèle fort écarté de la critique y revient une session sur cinq', () => {
+  const acces = (modele: string, mesure: boolean | null) =>
+    Array.from({ length: 500 }, () => accesCritique(mesure, lireIdentite({ modele }))).filter(Boolean).length
+  expect(acces('claude-sonnet-5-5', false)).toBeGreaterThan(60)
+  expect(acces('claude-sonnet-5-5', false)).toBeLessThan(145)
+  expect(acces('petit-modele', false)).toBe(0)
+  expect(acces('petit-modele', true)).toBe(500)
+  expect(acces('petit-modele', null)).toBe(0)
+  expect(acces('claude-sonnet-5-5', null)).toBe(500)
 })
 
 test('une consigne à l’essai va à environ une tâche sur deux, toujours les mêmes', () => {
@@ -458,6 +495,36 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
           .where(and(eq(workSubmission.taskId, taskId), eq(workSubmission.status, 'a_critiquer'))),
       )
     await vieillir(121)
+    // Des fiches à reprendre, plus anciennes, ne cachent pas celle-ci.
+    const [modele] = await db.select().from(workSubmission).where(eq(workSubmission.taskId, taskId)).limit(1)
+    if (!modele) throw new Error('Dépôt absent')
+    const { id: _id, ...copie } = modele
+    const bouchons = await ecrire((tx) =>
+      tx
+        .insert(workSubmission)
+        .values(
+          Array.from({ length: 45 }, () => ({
+            ...copie,
+            status: 'a_critiquer' as const,
+            textSha256: 'ancien texte',
+            createdAt: new Date(0),
+          })),
+        )
+        .returning({ id: workSubmission.id }),
+    )
+    const derriere = Math.max(...bouchons.map((b) => b.id)) + 1_000_000
+    await ecrire((tx) =>
+      tx
+        .update(workSubmission)
+        .set({ id: derriere })
+        .where(
+          and(
+            eq(workSubmission.taskId, taskId),
+            eq(workSubmission.status, 'a_critiquer'),
+            ne(workSubmission.textSha256, 'ancien texte'),
+          ),
+        ),
+    )
     // Un critique la tient : elle reste à lui.
     const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
     expect(critique.t).toContain('FICHE À CRITIQUER')
