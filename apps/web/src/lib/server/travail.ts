@@ -1162,8 +1162,8 @@ async function remettre(
   }
   const candidate = await aCritiquer(tx, id, source.sha256)
   // Deux lectures à comparer reçoivent les mêmes extraits, même si LEGI a changé entre-temps. Une fiche refusée en repart
-  // avec ceux du jour.
-  const suiteDuCycle = !refusee && (deja.length > 0 || candidate !== null)
+  // avec ceux du jour, et son critique reçoit ceux du correcteur.
+  const suiteDuCycle = candidate !== null || (!refusee && deja.length > 0)
   let extraits = suiteDuCycle ? tache?.payload.lies : undefined
   if (!extraits) {
     extraits = await articlesLies(tx, source)

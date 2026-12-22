@@ -388,6 +388,29 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(deux.t).toContain('VOISIN : le délai')
       expect(deux.t).not.toContain('MODIFIÉ')
       expect(deux.t).not.toContain('Durée maximale pour demander.')
+
+      // Refusée, la fiche repart avec l'extrait du jour ; son critique garde celui du correcteur.
+      await appeler('rendre_travail', { bail: deux.bail, motif: 'essai' })
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ status: 'refusee', note: 'Cas faux.' })
+          .where(eq(workSubmission.taskId, taskId)),
+      )
+      const trois = await appeler('prendre_travail', { modele: 'c', pseudo: 'c', role: 'analyser' })
+      expect(trois.t).toContain('VOISIN MODIFIÉ')
+      const corrigee = await appeler('deposer_travail', { bail: trois.bail, formulaire: form() })
+      expect(corrigee.t).toContain('ACCEPTÉ')
+      await ecrire((tx) =>
+        tx.update(legalArticle).set({ contentText: 'VOISIN ENCORE.' }).where(eq(legalArticle.id, voisin)),
+      )
+      const critique = await appeler('prendre_travail', {
+        modele: 'gpt-6.3-astra',
+        pseudo: 'd',
+        role: 'analyser',
+      })
+      expect(critique.t).toContain('FICHE À CRITIQUER')
+      expect(critique.t).toContain('VOISIN MODIFIÉ')
     } finally {
       await ecrire((tx) =>
         tx.delete(legalArticle).where(
