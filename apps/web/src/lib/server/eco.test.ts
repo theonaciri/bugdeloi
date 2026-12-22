@@ -102,3 +102,25 @@ test('une lecture recopiée avec un mauvais type est retirée si les règles nom
   expect(lire(['Un', 'Deux'], ['Un', 'Deux'])?.entrees).toHaveLength(1)
   expect(lire(['Trois', 'Quatre', 'Cinq'], ['Trois', 'Quatre'])?.entrees).toHaveLength(1)
 })
+
+test('le serveur écrit les règles hors champ et donnée manquante depuis champ', () => {
+  const form = analyserCourt(s, {
+    segments: [['A1', 'calculable', 'Désigne qui assure le secrétariat.']],
+    champ: [[['A1'], 'commission_visee', 'La commission est celle de cet article.']],
+    entrees: [['demande', 'booléen', 'Le secrétariat est demandé.']],
+    resultats: [
+      ['secretariat_du', 'booléen', 'La commission doit assurer le secrétariat.'],
+      ['delai_du', 'booléen', 'Un délai est dû.'],
+    ],
+    regles: [[['A1'], 'demande est vrai', 'secretariat_du = vrai']],
+  }).form
+  expect(form?.entrees.map((e) => e.nom)).toEqual(['commission_visee', 'demande'])
+  expect(form?.regles).toHaveLength(3)
+  expect(form?.regles[0]).toMatchObject({ segments: ['A1'], si: 'commission_visee est faux' })
+  expect(form?.regles[0]?.alors).toStartWith('hors champ pour secretariat_du, delai_du')
+  expect(form?.regles[2]?.alors).toStartWith('donnée manquante')
+  // Un fait de champ déjà déclaré n'est pas doublé ; un champ mal formé est refusé.
+  const deja = { segments: [segment], entrees: [['c', 'booléen', 'x']], resultats: [['r', 'booléen', 'y']] }
+  expect(analyserCourt(s, { ...deja, champ: [[['A1'], 'c', 'x']] }).form?.entrees).toHaveLength(1)
+  expect(analyserCourt(s, { ...deja, champ: [['A1', 'c', 'x']] }).erreurs[0]?.code).toBe('FORMAT_COURT')
+})

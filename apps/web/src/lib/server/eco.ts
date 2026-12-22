@@ -9,19 +9,25 @@ import {
   lireFormulaire,
   modifier,
   nomType,
+  nomVariable,
   relever,
   USAGES,
 } from '@bugdeloi/core/fiche'
 import { sha256Hex } from '@bugdeloi/core/legi'
 
-/** Défauts relevés par un jury à l'aveugle sur les premières réponses courtes (22/12/2026), communs aux deux passages. */
-export const PIEGES = [
+/**
+ * Un jury à l'aveugle a refusé les 16 premières fiches de modèles gratuits (22/12/2026), presque toutes pour le hors champ et
+ * les inconnues. Le modèle dit donc seulement à qui l'article s'applique et quand la réponse est oui ou non ; le serveur
+ * écrit les règles « hors champ » et « donnée manquante ».
+ */
+const REPARTITION = [
+  'champ : tableau de [[ids segments],nom,sens], un fait booléen par condition pour que l’article s’applique : personne ou organisme visé, acte ou document visé, et public de la section du code (voir sections : un chapitre sur les établissements privés ne vise qu’eux). Chacun doit être vrai. Un fait déjà dans champ n’est pas répété dans entrees.',
+  'regles : tableau de [[ids segments],si,alors,sauf facultatif]. Écris seulement quand la réponse est vraie, quand elle est fausse, ou le montant et la date obtenus, l’article étant applicable. N’écris aucune règle « inconnu », « donnée manquante » ou « hors champ » : le serveur les ajoute depuis champ. Cite chaque entrée dans un si, chaque résultat dans un alors, et couvre chaque segment actif.',
   'Avant de répondre, essaie de faire mentir chaque règle avec un cas concret :',
-  '- « A et B » : si A est faux, la réponse est certaine même si B est inconnu. « A ou B » : si A est vrai, de même. Ne réponds « inconnu » que si la valeur manquante peut changer la réponse.',
-  '- Chaque condition du texte est dans « si » : public visé, champ, « à défaut de », « sur la base de », « dans les conditions de ». Champ inconnu : pas de réponse ferme.',
-  '- « Peut » donne une faculté : ne pas l’exercer n’est pas une faute, et elle n’exclut pas l’autre voie.',
-  '- Des parts s’additionnent au total, une date de fin suit son début : sinon hors champ.',
-  '- Deux règles ne donnent jamais deux réponses différentes au même cas.',
+  '- Toute condition du texte est dans champ ou dans si : exceptions, « à défaut de », « sur la base de », « dans les conditions de ».',
+  '- « Peut » donne une faculté : ne pas l’exercer n’est pas une faute, et elle n’exclut pas l’autre voie. « Peuvent être désignés des X » n’interdit pas les autres.',
+  '- Un montant calculé ne devient pas négatif, des parts s’additionnent au total, une fin suit son début.',
+  '- Un même fait n’a qu’une entrée. Deux règles ne donnent jamais deux réponses au même cas. N’invente aucune règle.',
 ].join('\n')
 export function court(source: ArticleSource) {
   const segments = decouper(source.html)
@@ -46,9 +52,8 @@ export function court(source: ArticleSource) {
     `segments : [id,classe,raison précise], classe parmi ${CLASSES.join(', ')}. Une obligation ou condition est calculable. Une appréciation non définie devient une entrée appréciation_…. Organisation sans effet : hors_perimetre.`,
     `mesures : [id,usage,explication], usage parmi ${USAGES.join(', ')}. Si tout est hors_perimetre, arrête ici. Sinon ajoute :`,
     'entrees et resultats : tableaux [nom,type,sens] par champ, noms en minuscules_avec_soulignes, type parmi booléen, entier, date, fait_date, argent, durée, décimal, ou le nom exact d’une de tes enumerations ou structures. Pas d’entrée pour la date de version ou d’application : le serveur l’ajoute, toujours connue. Précise unités, périodes et périmètre.',
-    'regles : tableau de [[ids segments],si,alors,sauf facultatif]. Cite chaque entrée dans si, chaque résultat dans alors et couvre chaque segment actif. Traite exceptions, dates, inconnues et hors champ. Inconnu ≠ faux. N’invente aucune règle.',
-    PIEGES,
-    'exemples : tableau de [cas,[ids mesures],donnees,resultat]. Au moins un courant, un inconnu, un hors_champ et un limite à chaque seuil ou délai, dont les données contiennent la valeur du texte en chiffres (10 pour « 10 % », dates ou durée pour un délai). Données et résultat en phrases précises.',
+    REPARTITION,
+    'exemples : tableau de [cas,[ids mesures],donnees,resultat]. Au moins un courant, un inconnu (résultat « donnée manquante », sauf si les faits connus suffisent), un hors_champ (un fait de champ est faux) et un limite à chaque seuil ou délai, dont les données contiennent la valeur du texte en chiffres (10 pour « 10 % », dates ou durée pour un délai). Données et résultat en phrases précises.',
     'Si le texte permet deux lectures qui changent un résultat, ambiguites : [{segment,question,lectures:[{nom,lecture,exemple,resultat}]}]. Pour l’ambiguïté numéro 1, écris alors dans regles une règle par lecture (« si appréciation_lecture_1 est NomDeLaLecture ») et une règle « à qualifier » si aucune n’est choisie. Sans ces règles, ne déclare pas d’ambiguïté. enumerations : [{nom,variantes:[{nom,sens}]}], structures : [{nom,champs:[{nom,type,sens}]}]. confirmations uniquement sur demande.',
   ].join('\n')
 }
@@ -59,6 +64,7 @@ const colonnes = {
   resultats: ['nom', 'type', 'sens'],
   regles: ['segments', 'si', 'alors', 'sauf'],
   exemples: ['cas', 'mesures', 'donnees', 'resultat'],
+  champ: ['segments', 'nom', 'sens'],
 }
 const objet = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 /**
@@ -97,6 +103,38 @@ function sansLecturesRecopiees(form: FicheForm): FicheForm | null {
     (x) => !enTrop.some((e) => nomType(e.type) === nomType(x.nom)) || ailleurs.includes(`"${x.nom}"`),
   )
   return { ...form, entrees, enumerations }
+}
+/** Faits de champ en entrées, règles « hors champ » en tête et « donnée manquante » à la fin. */
+function appliquerChamp(
+  form: FicheForm,
+  champ: { segments: string[]; nom: string; sens: string }[],
+): FicheForm {
+  const resultats = form.resultats.map((r) => r.nom).join(', ')
+  if (!champ.length || !resultats) return form
+  const declares = new Set(form.entrees.map((e) => nomVariable(e.nom)))
+  const actifs = form.segments.filter((s) => s.classe !== 'hors_perimetre').map((s) => s.id)
+  return {
+    ...form,
+    entrees: [
+      ...champ
+        .filter((c) => !declares.has(nomVariable(c.nom)))
+        .map((c) => ({ nom: c.nom, type: 'booléen', sens: c.sens })),
+      ...form.entrees,
+    ],
+    regles: [
+      ...champ.map((c) => ({
+        segments: c.segments,
+        si: `${c.nom} est faux`,
+        alors: `hors champ pour ${resultats}. Condition pour que l'article s'applique : ${c.sens}`,
+      })),
+      ...form.regles,
+      {
+        segments: actifs,
+        si: `une donnée inconnue, y compris ${champ.map((c) => c.nom).join(' ou ')}, peut encore changer la réponse`,
+        alors: `donnée manquante, séparément pour chacun de : ${resultats}. Un résultat que les faits connus suffisent à fixer garde sa réponse`,
+      },
+    ],
+  }
 }
 export type Brouillon = { revision: string; form: FicheForm }
 export function analyserCourt(source: ArticleSource, input: unknown, base?: Brouillon) {
@@ -151,7 +189,9 @@ export function analyserCourt(source: ArticleSource, input: unknown, base?: Brou
       })
     }
   if (erreurs.length) return { erreurs }
-  let form = lireFormulaire(data)
+  const champ = (data.champ ?? []) as { segments: string[]; nom: string; sens: string }[]
+  delete data.champ
+  let form = appliquerChamp(lireFormulaire(data), champ)
   const segments = decouper(source.html)
   const mesures = relever(segments)
   if (!base) {
