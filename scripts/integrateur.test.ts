@@ -2,9 +2,10 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { empreinteFichier } from '../packages/core/src/traduction.ts'
+import { ALERTE_FICHE, empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
   composer,
+  corpsTraductions,
   decider,
   depassee,
   fichesEnErreur,
@@ -276,4 +277,21 @@ test('le sort d’une reprise dépend du fichier de main et de celui que le site
     rmSync(main, { recursive: true, force: true })
     rmSync(site, { recursive: true, force: true })
   }
+})
+
+test('une alerte sur la fiche ouvre le corps de la PR, avec la marche à suivre', () => {
+  const d = {
+    node: 'LEGIARTI000000000001',
+    path: 'corpus/css/article_l1.catala_fr',
+    model: 'x',
+    content: '#### Article L1|LEGIARTI000000000001\n',
+    divergences: [] as string[],
+  }
+  expect(corpsTraductions([d])).toStartWith('1 traductions N2')
+  const corps = corpsTraductions([d, { ...d, divergences: [`${ALERTE_FICHE}le plafond est oublié`] }])
+  expect(corps).toStartWith("**À vérifier d'abord")
+  expect(corps).toContain('- `corpus/css/article_l1.catala_fr` : le plafond est oublié')
+  // Une alerte n'est pas un désaccord entre agents.
+  expect(corps).not.toContain('arbitrée')
+  expect(corpsTraductions([{ ...d, divergences: ['test en échec'] }])).toContain('arbitrée')
 })

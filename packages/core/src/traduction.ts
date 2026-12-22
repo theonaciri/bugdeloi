@@ -422,6 +422,21 @@ export function testsEffaces(publie: string, nouveau: string): string[] {
     .map((t) => t.nom)
 }
 
+/** Début d'une divergence qui met en cause la fiche d'analyse, et non la traduction. */
+export const ALERTE_FICHE = 'Alerte sur la fiche : '
+
+/** « alerte_fiche » d'un formulaire, en une ligne de texte simple. Trop courte, elle ne dit rien à vérifier : ignorée. */
+export function lireAlerte(formulaire: unknown): string[] {
+  const brut = (formulaire as { alerte_fiche?: unknown } | null)?.alerte_fiche
+  if (typeof brut !== 'string') return []
+  const texte = brut
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[`#*_|<>@[\]\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return texte.length < 40 ? [] : [`${ALERTE_FICHE}${texte.slice(0, 1200)}`]
+}
+
 /** Un arbitre ou un correcteur garde chaque test déjà écrit, au besoin corrigé : aucun ne disparaît en silence. */
 export function testsPerdus(form: TraductionForm, attendus: Pick<TestForm, 'nom' | 'sens'>[]): Erreur[] {
   const presents = new Set(form.tests.map((t) => nomType(t.nom)))

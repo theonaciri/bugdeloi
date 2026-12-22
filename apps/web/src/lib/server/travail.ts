@@ -39,10 +39,12 @@ import {
 } from '@bugdeloi/core/fiche'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import {
+  ALERTE_FICHE,
   accorder,
   contenuDuTest,
   controlerTraduction,
   empreinteFichier,
+  lireAlerte,
   lireTraduction,
   sansHomonymes,
   type TestForm,
@@ -546,6 +548,7 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
     form: d.form as FicheForm,
     remarque: note.slice(0, 4000),
     publiee: d.status === 'integree',
+    divergences: d.divergences,
   })
   if (d.status === 'refusee') return lue(d.note ?? '')
   if (!reprise?.motif) return null
@@ -1069,7 +1072,7 @@ async function remettre(
     )
     const texte = texteTraduction(
       source,
-      contrat,
+      { ...contrat, analyse: envoiAncienne(contrat.analyse) },
       segments,
       relever(segments),
       consignes.map((c) => c.body),
@@ -1608,6 +1611,19 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
       return { etat: 'texte_change', identite }
     }, readWrite)
 
+  const voulue = (formulaire as { lire_partie?: unknown } | null)?.lire_partie
+  if (voulue !== undefined) {
+    const parties = partiesAnciennes(contrat.analyse).map((texte) => ({ texte }))
+    if (parties[Number(voulue) - 1]) return { etat: 'partie', texte: envoi(parties, Number(voulue) - 1, '') }
+    return database.transaction(async (tx) => {
+      const ouvert = await ouvrirDepot(tx, bail)
+      if ('etat' in ouvert) return ouvert
+      return refuser(tx, ouvert.row, identite, [
+        { code: 'PARTIE_INCONNUE', message: `"lire_partie" est un numéro de 1 à ${parties.length}.` },
+      ])
+    }, readWrite)
+  }
+
   const [code, tests] = deja
   const aveugle = Boolean(code) && !tests && !correction
   const form = accorder(lireTraduction(formulaire), contrat.declaration)
@@ -1640,8 +1656,23 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
     }, readWrite)
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
 
+  // Une alerte sur la fiche suit la traduction jusqu'à la PR, quel que soit l'agent qui l'a donnée.
+  const alertes = [
+    ...new Set([
+      ...lireAlerte(formulaire),
+      ...[code, tests, correction]
+        .flatMap((d) => d?.divergences ?? [])
+        .filter((d) => d.startsWith(ALERTE_FICHE)),
+    ]),
+  ]
   const contenu = (step: Etape, f: TraductionGardee, content: string, divergences: string[] = []) =>
-    depotDe(row, identite, source, bail, { step, form: f, path: `corpus/${path}`, content, divergences })
+    depotDe(row, identite, source, bail, {
+      step,
+      form: f,
+      path: `corpus/${path}`,
+      content,
+      divergences: [...divergences.filter((d) => !d.startsWith(ALERTE_FICHE)), ...alertes],
+    })
 
   if (aveugle && code) {
     const programme = code.form as TraductionForm

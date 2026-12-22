@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
+import { ALERTE_FICHE, empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
@@ -979,10 +979,14 @@ async function ouvrir(role: Role): Promise<boolean> {
   }
   if (depots.length === 0) return false
   const ids = depots.map((d) => d.id)
-  await db
+  // Un dépôt repris entre-temps, par l'orchestrateur ou une correction, ne part pas.
+  const pris = await db
     .update(workSubmission)
     .set({ status: 'en_pr', train: branche })
-    .where(inArray(workSubmission.id, ids))
+    .where(and(inArray(workSubmission.id, ids), eq(workSubmission.status, 'retenue')))
+    .returning({ id: workSubmission.id })
+  depots = depots.filter((d) => pris.some((p) => p.id === d.id))
+  if (depots.length === 0) return false
 
   const groupes = Map.groupBy(depots, (d) => `${d.family}\n${d.model}`)
   for (const groupe of groupes.values()) {
@@ -1010,21 +1014,39 @@ async function ouvrir(role: Role): Promise<boolean> {
     RACINE,
   ).sortie
   const numero = Number(/\/pull\/(\d+)/.exec(url)?.[1])
-  await db.update(workSubmission).set({ prNumber: numero }).where(inArray(workSubmission.id, ids))
+  await db
+    .update(workSubmission)
+    .set({ prNumber: numero })
+    .where(
+      inArray(
+        workSubmission.id,
+        depots.map((d) => d.id),
+      ),
+    )
   log(`train #${numero} ouvert : ${depots.length} fiches, dont ${calculables} avec interface`)
   return true
 }
 
-function corpsTraductions(
+export function corpsTraductions(
   depots: { node: string; path: string; model: string; content: string; divergences: string[] }[],
 ): string {
   const ligne = (d: (typeof depots)[number]) => {
     const tests = d.content.match(/^#\[test\]/gm)?.length ?? 0
     const aveugles = d.content.match(/^déclaration champ d'application Test\S*Aveugle/gm)?.length ?? 0
-    const origine = d.divergences.length ? 'arbitrée' : `${aveugles} écrits à l'aveugle`
+    const origine = d.divergences.some((x) => !x.startsWith(ALERTE_FICHE))
+      ? 'arbitrée'
+      : `${aveugles} écrits à l'aveugle`
     return `| ${/^#### (Article [^|]+)/m.exec(d.content)?.[1] ?? d.node} | \`${d.node}\` | ${tests} | ${origine} | ${d.model} |`
   }
-  return `${depots.length} traductions N2 écrites par formulaire au guichet.
+  const alertes = depots.flatMap((d) =>
+    d.divergences
+      .filter((x) => x.startsWith(ALERTE_FICHE))
+      .map((x) => `- \`${d.path}\` : ${x.slice(ALERTE_FICHE.length)}`),
+  )
+  const encart = alertes.length
+    ? `**À vérifier d'abord : la fiche d'analyse contredirait la loi.** Un agent du guichet le signale. Si c'est vrai, poser sur le fichier une remarque qui commence par « Fiche : ».\n\n${alertes.join('\n')}\n\n`
+    : ''
+  return `${encart}${depots.length} traductions N2 écrites par formulaire au guichet.
 
 Contrôles déjà passés : texte officiel et interface recopiés par le serveur, compilation et tests avec Catala 1.3.2, constantes citées. Un second agent, qui n'avait que le texte et l'interface, a écrit des tests ; en cas de désaccord, un troisième a tranché. Ces tests d'agents ne valent pas un oracle N3.
 

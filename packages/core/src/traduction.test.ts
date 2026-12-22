@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test'
 import { decouper, relever } from './fiche.ts'
 import {
+  ALERTE_FICHE,
   accorder,
   assembler,
   contenuDuTest,
   controlerTraduction,
+  lireAlerte,
   lireDeclaration,
   lireTraduction,
   sansHomonymes,
@@ -149,4 +151,18 @@ test('deux cas différents du même nom restent deux tests ; un même cas ne com
   ])
   expect(noms([t('a', '1'), t('aveugle a', '2')], [t('a', '3')])).toEqual(['aveugle a 2'])
   expect(noms([t('a', '1')], [t('a', '1')])).toEqual(['a'])
+})
+
+test('une alerte sur la fiche devient une ligne de texte simple', () => {
+  const lire = (alerte_fiche: unknown) => lireAlerte({ alerte_fiche })
+  expect(
+    lire('Le 3° vise une interdiction temporaire **ou** permanente,\nla fiche les confond | voir @moi.'),
+  ).toEqual([
+    `${ALERTE_FICHE}Le 3° vise une interdiction temporaire ou permanente, la fiche les confond voir moi.`,
+  ])
+  // Rien à vérifier, ou autre chose qu'un texte.
+  for (const vide of ['aucune', '', undefined, 3, ['x'.repeat(60)]]) expect(lire(vide)).toEqual([])
+  expect(lireAlerte(null)).toEqual([])
+  expect(lire(`Voir https://exemple.fr/a ${'x'.repeat(60)}`)[0]).not.toContain('http')
+  expect(lire('x'.repeat(5_000))[0]?.length).toBe(ALERTE_FICHE.length + 1_200)
 })

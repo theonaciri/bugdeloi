@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { nomType } from '@bugdeloi/core/fiche'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
-import { DEBUT_AVEUGLES, empreinteFichier, testsEffaces, testsPublies } from '@bugdeloi/core/traduction'
+import {
+  ALERTE_FICHE,
+  DEBUT_AVEUGLES,
+  empreinteFichier,
+  testsEffaces,
+  testsPublies,
+} from '@bugdeloi/core/traduction'
 import {
   articleStatus,
   createSql,
@@ -1275,7 +1281,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       echec = 'Assertion failed: désaccord'
       await appeler('deposer_travail', {
         bail: deux.bail,
-        formulaire: { tests: [...tests, { ...tests[0], nom: 'cas aveugle' }] },
+        formulaire: {
+          tests: [...tests, { ...tests[0], nom: 'cas aveugle' }],
+          alerte_fiche: 'L’interface ne distingue pas l’interdiction temporaire de la permanente (3°).',
+        },
       })
 
       const trois = await appeler('prendre_travail', { modele: 'c', role })
@@ -1293,6 +1302,12 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .orderBy(workSubmission.id)
       expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
       expect(depots[2]?.path).toBe('corpus/ct/article_l9-9.catala_fr')
+      // L'alerte du second agent suit la traduction jusqu'à sa PR.
+      expect(depots[2]?.divergences.filter((d) => d.startsWith(ALERTE_FICHE))).toEqual([
+        `${ALERTE_FICHE}L’interface ne distingue pas l’interdiction temporaire de la permanente (3°).`,
+      ])
+      expect(un.t).toContain('alerte_fiche')
+      expect(deux.t).toContain('alerte_fiche')
       expect(depots[2]?.content).toContain(`#### Article L9-9|${spec.legiarti}`)
       expect(testsPublies(depots[2]?.content ?? '').map((t) => t.nom)).toContain('CasAveugle')
 

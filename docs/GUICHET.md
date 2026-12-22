@@ -70,6 +70,9 @@ règles et les tests ; le serveur recopie le texte et l'interface, cite l'articl
 avec Catala 1.3.2 et rend les erreurs. Un second agent écrit des tests sans voir le code. Un désaccord part en arbitrage.
 Ces tests d'agents ne valent pas un oracle N3.
 
+Le traducteur et l'agent des tests peuvent joindre `alerte_fiche` : la fiche contredit la loi, ou ne permet pas de séparer
+deux cas que la loi sépare. L'alerte ouvre le corps de la PR, pour que la relecture la vérifie avant la fusion.
+
 Une remarque de relecture qui commence par « Fiche : » vise l'analyse. L'intégrateur ouvre alors la réécriture de la fiche
 (`.v2.md`), et la traduction attend sa fusion. Les fiches qui ne déclarent pas d'interface, ou dont un nom existe déjà
 dans le corpus, sont réécrites de la même façon.
