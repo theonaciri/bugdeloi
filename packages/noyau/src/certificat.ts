@@ -86,7 +86,8 @@ const LIMITES: Record<Primitive['genre'], string[]> = {
   ],
   peine: [
     'Les faits sont ceux que le texte décrit, conditions comprises. Le certificat ne dit pas s’ils sont réunis.',
-    'Les peines sont celles que cette phrase prévoit. La récidive, les personnes morales, les peines complémentaires et les autres textes ne sont pas lus.',
+    'Le noyau vérifie que les passages visés existent, pas qu’ils traitent des mêmes faits.',
+    'Les peines sont celles que cette phrase prévoit, pas celles qu’un juge prononce : il peut prononcer moins. La récidive, les personnes morales, les peines complémentaires et les autres textes ne sont pas lus.',
   ],
   délai: [
     'Le délai est compté en jours de calendrier. La prorogation au premier jour ouvrable, que ce texte ne prévoit pas, n’est pas modélisée.',

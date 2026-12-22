@@ -17,6 +17,7 @@ import type {
   Unite,
 } from './ir.ts'
 import lexique from './lexique.json'
+import lexiqueFaits from './lexique-faits.json'
 import { lireClasse, lireMesure } from './nombres.ts'
 
 class Refus extends Error {
@@ -155,11 +156,24 @@ const LISTE_FAITS = new RegExp(
   'gu',
 )
 /**
- * Ce qui ajouterait une conséquence ou laisserait un renvoi non lu dans la description des faits. Les conditions, elles, y ont
- * leur place : elles font partie des faits et restent écrites en toutes lettres.
+ * Mots relus des descriptions de faits. La liste est fermée : « entraîne », « son auteur », « undecies », « et suivants » ou « dans sa
+ * rédaction » n'y sont pas, donc une conséquence, un numéro mal lu ou une version datée ne passent jamais inaperçus.
  */
-const HORS_FAITS =
-  /(?<!\p{L})(?:punie?s?|passibles?|peines?|amendes?|sanction\p{L}*|préjudice|outre|récidive|doublée?s?|portée?s?|emprisonnement|contraventions?|articles?|alinéas?|phrases?|paragraphes?|sous-paragraphes?|sections?|sous-sections?|chapitres?|titres? \p{Lu}|livres?|parties? (?:législative|réglementaire)|décrets?|arrêtés?|annexes?|lois?|ordonnances?|codes?|directives?|règlements? (?:européens?|délégués?)|traités?)(?!\p{L})/iu
+const CONNUS_FAITS = new Set(lexiqueFaits as string[])
+/** Verbes conjugués de cette liste. Chacun doit dépendre d'un « qui », « que »… : sinon la phrase a une autre règle principale. */
+const CONJUGUES = new Set('a est soit comporte emploie exerce fournit justifient remplit tient'.split(' '))
+const SUBORDONNANTS = new Set(['qui', 'que', 'qu', 'dont', 'où', 'lorsque', 'lesquels'])
+/** Noms qui sont aussi des verbes (« la fraude menace… ») : ils ne comptent comme noms qu'après un de ces mots. */
+const AMBIGUS = new Set(
+  'fait demande offre compte mesure forme menace recherche annonce adresse charge contrôle fraude support écrit souscrit'.split(
+    ' ',
+  ),
+)
+const DETERMINANTS = new Set(
+  'le la les l un une des d de du sa son ses leur ces au aux à par en sur sans pour toute tout chaque autre même sous après quelque'.split(
+    ' ',
+  ),
+)
 
 /** Description des faits, gardée mot pour mot. Seuls ses renvois sont lus ; un seul qui échappe, et le noyau s'abstient. */
 function faits(texte: string, decalage: number): Designation {
@@ -183,7 +197,9 @@ function faits(texte: string, decalage: number): Designation {
     })
     .replace(RENVOI_FAITS, (tout, num: string, position: number) => {
       ajouter(num, position, position + tout.length, false)
-      return '§'.repeat(tout.length)
+      // Le mot qui ouvre le renvoi reste lisible : il passe par le vocabulaire fermé comme les autres.
+      const mot = tout.slice(0, tout.indexOf(' ') + 1)
+      return mot + '§'.repeat(tout.length - mot.length)
     })
   // « l'article L. 1 de la convention » : le renvoi lu n'est peut-être pas celui du code.
   if (
@@ -193,8 +209,19 @@ function faits(texte: string, decalage: number): Designation {
     throw refus('renvoi_non_lu', 'contient un renvoi dont la portée est incertaine')
   if (!/^[\p{L} ',§-]+$/u.test(reste))
     throw refus('designation_conditionnelle', 'contient un signe ou un nombre non lu')
-  const mot = HORS_FAITS.exec(reste)
-  if (mot) throw refus('designation_conditionnelle', `contient « ${mot[0]} »`)
+  const mots = [...reste.toLowerCase().matchAll(/(§+)|([\p{L}-]+)('?)/gu)]
+  let conjugues = 0
+  let subordonnants = 0
+  mots.forEach(([, renvoi, mot = '', apostrophe], i) => {
+    if (renvoi) return
+    // Une lettre seule est un article élidé, ou une subdivision que rien n'a lue.
+    if (!CONNUS_FAITS.has(mot) || (/^[a-z]$/.test(mot) && !apostrophe && !/^[ay]$/.test(mot)))
+      throw refus('mot_hors_lexique', `contient « ${mot} »`)
+    if (SUBORDONNANTS.has(mot)) subordonnants++
+    if (CONJUGUES.has(mot) || (AMBIGUS.has(mot) && !DETERMINANTS.has(mots[i - 1]?.[2] ?? ''))) conjugues++
+    if (conjugues > subordonnants)
+      throw refus('phrase_non_reconnue', `a peut-être une autre règle, par « ${mot} »`)
+  })
   // « Le fait de F est interdit et est puni… » : une seconde règle, coupée au milieu.
   if (/(?:^|[ '])(?:et|ou|ni|mais|qui|que|ne|sinon|il|elle)$/u.test(reste.replace(/,$/, '')))
     throw refus('phrase_non_reconnue', 'n’est pas une description complète')

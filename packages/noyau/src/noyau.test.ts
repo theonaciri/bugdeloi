@@ -102,7 +102,7 @@ describe('peines', () => {
         '- | - | 5 classe | L1',
       ],
       [
-        "Le fait de méconnaître les dispositions des articles R. 1, R. 2-3 et D. 4 bis, sauf urgence, est puni d'une amende de 10 euros.",
+        "Le fait de méconnaître les dispositions des articles R. 1, R. 2-3 et D. 4 bis, sauf accord, est puni d'une amende de 10 euros.",
         '- | 1000 centime | - | R1 | R2-3 | D4bis',
       ],
     ]
@@ -124,8 +124,8 @@ describe('peines', () => {
       // Une seconde règle est glissée dans la description.
       `${FAIT} est interdit et ${fin}`,
       `${FAIT} est puni d'un blâme et ${fin}`,
-      `Le fait de nuire, sans préjudice des peines encourues, ${fin}`,
-      `Le fait de nuire en récidive ${fin}`,
+      `Le fait de vendre, sans préjudice des peines encourues, ${fin}`,
+      `Le fait de vendre en récidive ${fin}`,
       `En cas de récidive, le contrevenant ${fin}`,
       // Un renvoi échappe à la lecture.
       `Le fait de méconnaître les dispositions des articles L. 1 à L. 4 ${fin}`,
@@ -140,13 +140,27 @@ describe('peines', () => {
       `Le fait de méconnaître l'article L. 1-A ${fin}`,
       `Le fait de méconnaître un décret ${fin}`,
       `Le fait de méconnaître la loi ${fin}`,
-      `Le fait § de nuire ${fin}`,
+      // Revue adverse de #1222.
+      `Le fait de ne pas remettre le document prévu au I bis des articles L. 1 et L. 2 ${fin}`,
+      `Le fait de ne pas remettre le document prévu au a des articles L. 1 et L. 2 ${fin}`,
+      `Le fait de ne pas remettre le document prévu à l'article L. 1 undecies ${fin}`,
+      `Le fait de ne pas remettre le document prévu aux articles L. 1 et L. 2 et suivants ${fin}`,
+      `Le fait de ne pas remettre le document prévu à l'article L. 1, II ${fin}`,
+      `Le fait de ne pas remettre le document prévu à l'article L. 1, dans sa rédaction antérieure ${fin}`,
+      `Le fait de méconnaître les dispositions du I ainsi que du II de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître les dispositions du I, et du II de l'article L. 1 ${fin}`,
+      `Le fait de vendre malgré le retrait constitue l'article L. 1 ${fin}`,
+      `Le fait de frauder entraîne le retrait de l'agrément et son auteur ${fin}`,
+      `Le fait de vendre fait obstacle à l'agrément et l'employeur ${fin}`,
+      `Le fait de vendre comporte retrait de l'agrément et l'employeur ${fin}`,
+      `Le fait de vendre menace la sécurité et le conducteur ${fin}`,
+      `Le fait § de vendre ${fin}`,
       `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
     ])
       expect([t, typeof lire(t) === 'string' && !lire(t)?.includes('|')]).toEqual([t, true])
   })
   test('la classe se relit, et une classe faussée est attrapée', () => {
-    const texte = "Le fait de nuire est puni de l'amende prévue pour les contraventions de la 5e classe."
+    const texte = "Le fait de vendre est puni de l'amende prévue pour les contraventions de la 5e classe."
     const [p] = primitives(texte)
     if (p?.genre !== 'peine' || !p.classe) throw new Error('classe non lue')
     expect(relue(p.classe, texte)).toBe(true)
@@ -480,6 +494,9 @@ describe('certificat', () => {
     expect(autre('mentionné au I de', ['I.- Le taux.', 'I quinquies.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné au I de', ['I.- Le taux. II.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné à', ['Le montant.'])).toBe('Le montant.')
+    // Revue adverse de #1222 : titres collés à la ponctuation.
+    for (const suite of [';2°) Deux.', ' ; 2 °) Deux.', ', 2°) Deux.', ';2° Deux.', '. 2°) Deux.'])
+      expect(autre('mentionné au 1° de', [`1° Un${suite}`])).toContain('incertain')
     // L3142-88 : LEGI coupe une phrase en deux lignes.
     const coupe = [
       "Le salarié informe l'employeur, prévu aux articles L. 2123-9,",

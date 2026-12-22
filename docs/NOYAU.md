@@ -22,7 +22,7 @@ LEGI ─→ grammaire ─→ primitives ─→ obligations (Z3) ─→ Catala en
 3. **Chaque constante** est lue par le serveur, puis réécrite par un code indépendant qui doit redonner les mots du texte. Le
    nombre imprimé dans le Catala est relu lui aussi.
 4. **Chaque renvoi** mène à une seule version applicable ; la CI demande à LEGI s'il en existe une autre sous le même numéro. La subdivision citée y existe, n'est pas abrogée, et emploie l'un des
-   mots attendus. La validité du certificat est la période où toutes ces versions coexistent.
+   mots attendus (sauf pour les faits punis, où le noyau vérifie seulement que le passage existe). La validité du certificat est la période où toutes ces versions coexistent.
 5. **Les règles** donnent une réponse exactement quand tous les mondes compatibles avec les données connues la donnent :
 
 | Obligation      | Ce que Z3 établit                                                         |
@@ -45,7 +45,8 @@ La règle de départage d'une élection est prouvée sur deux ou trois candidats
 programme Catala est un gabarit : des essais le contrôlent, aucune preuve ne le relie à la règle.
 
 Une peine (« Le fait de … est puni de … ») est une transcription. Les faits restent mot pour mot, conditions comprises, et leurs
-renvois sont résolus. Seuls l'emprisonnement, l'amende ou la classe de contravention sont lus, et la phrase doit finir avec eux.
+renvois sont résolus. Chaque mot des faits figure dans `lexique-faits.json`, et chaque verbe conjugué dépend d'un « qui » ou d'un
+« que » : sinon la phrase pose peut-être une seconde règle. Seuls l'emprisonnement, l'amende ou la classe de contravention sont lus, et la phrase doit finir avec eux.
 
 ## Ce qu'il ne garantit pas
 
@@ -110,16 +111,18 @@ s'abstient, et le taux de reconnaissance baisse. Ce taux n'est jamais une raison
 
 ## Contre-exemples historiques
 
-| Défaut relevé en revue                                               | Ce qui l'empêche                                                    |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| #1204, R221-3 : deux élus au même poste, âge en années révolues      | `unicité.relative`, date de naissance comparée à tous les ex æquo   |
-| #1204, R221-3 : élu sans aucun suffrage au troisième tour            | essai Catala « sans suffrage exprimé »                              |
-| #1205, R224-5 : visa autorisé par une entente ou un envoi postérieur | primitive `autorisation` : chaque préalable daté précède l'acte     |
-| #1205, R224-5 : une seule date pour deux destinataires               | un délai par destinataire                                           |
-| R200-3, R224-5 : « non respecté » alors que le délai court encore    | réponse `EnCours`, distincte de `Dépassé`                           |
-| Bornes incluses ou exclues par erreur                                | obligations `borne` et altérations refusées                         |
-| Renvoi à une version abrogée ou à une subdivision disparue           | `renvoi_non_resolu` (R731-19 et D6322-79 citent un article disparu) |
-| D2135-34 (revue de #1214) : le « II » visé est abrogé                | `localiser` lit la subdivision dans la version visée                |
-| Revue de #1214 : « uniquement sur demande », « tous les deux jours » | lexique fermé                                                       |
-| Revue de #1214 : acte le jour même du départ                         | réponse `OrdreDuJourÀÉtablir`                                       |
-| Revue de #1214 : texte et empreinte falsifiés ensemble               | `confronter`                                                        |
+| Défaut relevé en revue                                                         | Ce qui l'empêche                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| #1204, R221-3 : deux élus au même poste, âge en années révolues                | `unicité.relative`, date de naissance comparée à tous les ex æquo   |
+| #1204, R221-3 : élu sans aucun suffrage au troisième tour                      | essai Catala « sans suffrage exprimé »                              |
+| #1205, R224-5 : visa autorisé par une entente ou un envoi postérieur           | primitive `autorisation` : chaque préalable daté précède l'acte     |
+| #1205, R224-5 : une seule date pour deux destinataires                         | un délai par destinataire                                           |
+| R200-3, R224-5 : « non respecté » alors que le délai court encore              | réponse `EnCours`, distincte de `Dépassé`                           |
+| Bornes incluses ou exclues par erreur                                          | obligations `borne` et altérations refusées                         |
+| Renvoi à une version abrogée ou à une subdivision disparue                     | `renvoi_non_resolu` (R731-19 et D6322-79 citent un article disparu) |
+| D2135-34 (revue de #1214) : le « II » visé est abrogé                          | `localiser` lit la subdivision dans la version visée                |
+| Revue de #1214 : « uniquement sur demande », « tous les deux jours »           | lexique fermé                                                       |
+| Revue de #1214 : acte le jour même du départ                                   | réponse `OrdreDuJourÀÉtablir`                                       |
+| Revue de #1222 : « entraîne le retrait de l'agrément et son auteur… »          | vocabulaire fermé des faits, verbes conjugués comptés               |
+| Revue de #1222 : « L. 1 undecies », « et suivants », « au I bis des articles » | vocabulaire fermé des faits                                         |
+| Revue de #1214 : texte et empreinte falsifiés ensemble                         | `confronter`                                                        |

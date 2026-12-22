@@ -91,7 +91,7 @@ export function resumer(p: Primitive): string | null {
         p.classe &&
           `amende des contraventions de ${p.classe.valeur}${p.classe.valeur === 1 ? 're' : 'e'} classe`,
       ]
-      return `${p.faits.texte} : ${peines.filter(Boolean).join(' et ')}.`
+      return `${p.faits.texte} : peine prévue, ${peines.filter(Boolean).join(' et ')}.`
     }
     case 'délai':
       return `${p.acte.texte} : dans les ${mesure(p.mesure)}, départ : ${p.depart.texte}${p.exception ? `, ou ${mesure(p.exception.mesure)} ${enCasDe(p.exception.circonstance.texte)}` : ''}.`
