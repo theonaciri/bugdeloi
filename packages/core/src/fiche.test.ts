@@ -155,17 +155,28 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
       ...juste.regles,
       {
         segments: ['A1.1'],
-        si: 'appréciation_lecture_1 est « jour exclu »',
+        si: 'appréciation_lecture_1 est JourExclu',
         alors: 'recevable est faux le dernier jour',
       },
+      { segments: ['A1.1'], si: 'appréciation_lecture_1 est JourInclus', alors: 'recevable est vrai' },
     ],
     ambiguites: [
       {
         segment: 'A1.1',
         question: 'Le délai inclut-il le dernier jour ?',
         lectures: [
-          { lecture: 'Jour inclus', exemple: 'Demande le 1er mai', resultat: 'recevable' },
-          { lecture: 'Jour exclu', exemple: 'Demande le 1er mai', resultat: 'irrecevable' },
+          {
+            nom: 'jour inclus',
+            lecture: 'Le dernier jour compte',
+            exemple: 'Demande le 1er mai',
+            resultat: 'recevable',
+          },
+          {
+            nom: 'JourExclu',
+            lecture: 'Le dernier jour ne compte pas',
+            exemple: 'Demande le 1er mai',
+            resultat: 'irrecevable',
+          },
         ],
       },
     ],
@@ -179,6 +190,39 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   ).toEqual([])
   expect(content).toContain('entrée appréciation_lecture_1 contenu optionnel de TravR5213_51Lecture1')
   expect(content).toContain('-- AideÀQualifier')
+  // Les règles et la déclaration emploient les mêmes noms de lecture.
+  expect(content).toContain('  -- JourInclus\n  -- JourExclu\n')
+  const lectures = form.ambiguites[0]?.lectures ?? []
+  const avecLectures = (l: unknown[]) =>
+    codes({ ...form, ambiguites: [{ ...form.ambiguites[0], lectures: l }] })
+  expect(avecLectures(lectures.map((l) => ({ ...l, nom: undefined })))).toEqual(['LECTURE_SANS_NOM'])
+  expect(avecLectures(lectures.map((l) => ({ ...l, nom: 'JourExclu' })))).toContain('NOM_DOUBLE')
+  expect(avecLectures(lectures.map((l, i) => (i ? l : { ...l, nom: 'DernierJour' })))).toEqual([
+    'LECTURE_SANS_EFFET',
+  ])
+
+  // Un nom que le serveur écrit déjà déplacerait une variante sans que les règles le sachent.
+  for (const nom of ['AideHorsChamp', 'FaitLe'])
+    expect(avecLectures(lectures.map((l, i) => (i ? l : { ...l, nom })))).toContain('NOM_DOUBLE')
+  // Citer les noms ne suffit pas : chaque lecture choisie doit mener à un résultat.
+  const lire = (...si: string[]) =>
+    codes({
+      ...form,
+      regles: [
+        ...juste.regles,
+        ...si.map((s) => ({ segments: ['A1.1'], si: s, alors: 'recevable est vrai' })),
+      ],
+    })
+  expect(lire('appréciation_lecture_1 est inconnue : à qualifier (JourInclus ou JourExclu)')).toEqual([
+    'LECTURE_SANS_EFFET',
+  ])
+  expect(lire('appréciation_lecture_1 est JourInclus')).toEqual(['LECTURE_SANS_EFFET'])
+  for (const si of [
+    'appréciation_lecture_1 = « JourInclus » ou « JourExclu »',
+    "appréciation_lecture_1 == 'JourInclus' ou 'JourExclu'",
+    'appréciation_lecture_1 est égale à JourInclus, ou appréciation_lecture_1 est Présent JourExclu',
+  ])
+    expect(lire(si)).toEqual([])
 
   // L'agent déclare lui-même l'entrée, avec ses variantes : elle n'est écrite qu'une fois.
   const declarer = (nom: string) => {
@@ -205,6 +249,7 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
     expect(texte.match(/^ {2}entrée appr[ée]ciation_lecture_1 contenu/gm)).toHaveLength(1)
     expect(texte).toContain(`entrée ${nomVariable(nom)} contenu optionnel de TravR5213_51LectureDuDélai`)
     expect(texte).not.toContain('Lecture1Choix1')
+    expect(texte).toContain('  -- JourInclus\n  -- JourExclu\n')
   }
 
   // Son type doit couvrir chaque lecture : ni booléen, ni fait daté, ni énumération incomplète, ni doublon.
@@ -219,11 +264,15 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   expect(codes({ ...base, ambiguites: [{ ...form.ambiguites[0], lectures: trois }] })).toContain(
     'TYPE_INVALIDE',
   )
+  const discordantes = lectures.map((l, i) => ({ ...l, nom: ['DernierJour', 'AutreJour'][i] }))
+  expect(codes({ ...base, ambiguites: [{ ...form.ambiguites[0], lectures: discordantes }] })).toEqual([
+    'LECTURE_SANS_NOM',
+  ])
   const double = { ...lecture, nom: 'appreciation_lecture_1' }
   expect(codes({ ...base, entrees: [...base.entrees, double] })).toContain('NOM_DOUBLE')
 
   // Un type de l'agent ne prend jamais le nom d'un type que le serveur écrit ; ses variantes reçoivent un suffixe.
-  const garde = (nom: string, variante = 'JourInclus') => ({
+  const garde = (nom: string, variante = 'Guichet') => ({
     ...form,
     entrees: [...juste.entrees, { nom: 'mode', type: nom, sens: 'Mode de dépôt de la demande.' }],
     enumerations: [{ nom, variantes: [{ nom: variante }, { nom: 'Autre' }] }],
@@ -331,6 +380,49 @@ test('un mot réservé de Catala ne devient pas un nom que les règles ignorent'
   expect(codes(ligne('maximum'))).toEqual(['NOM_RESERVE'])
   expect(codes(ligne('voix pour', 'voix_pour'))).toEqual(['NOM_DOUBLE'])
   expect(codes(ligne('voix_pour', 'voix_contre'))).toEqual([])
+})
+
+test('la date d’application est toujours connue ; un taux s’essaie en pourcentage ou en fraction', () => {
+  const avec = (si: string) => ({
+    ...juste,
+    regles: [...juste.regles, { segments: ['A2'], si, alors: 'aide vaut 0' }],
+  })
+  for (const si of [
+    'date_d_application est inconnue',
+    'date_d_application=Absent',
+    'date_d_application non renseignée',
+  ])
+    expect(codes(avec(si))).toEqual(['DATE_TOUJOURS_CONNUE'])
+  for (const si of [
+    'date_d_application ≥ notification inconnue',
+    'date_d_application connue et notification inconnue',
+  ])
+    expect(codes(avec(si))).toEqual([])
+  expect(codes(avec('date_d_application est antérieure à 2021, notification inconnue'))).toEqual([])
+
+  const texte = '<p>La prime est due si le taux dépasse 105 %.</p>'
+  const parts = decouper(texte)
+  const essai = (donnees: string) =>
+    controler(
+      lireFormulaire({
+        ...juste,
+        segments: [{ id: 'A1', classe: 'calculable', raison: 'Fixe le seuil de la prime.' }],
+        mesures: [{ id: 'M1', usage: 'taux', explication: 'Seuil de déclenchement de la prime.' }],
+        exemples: [{ cas: 'limite', mesures: ['M1'], donnees, resultat: 'faux' }],
+      }),
+      parts,
+      relever(parts),
+    ).map((e) => e.code)
+  for (const donnees of ['taux de 105 %', 'taux = 1,05', 'taux = 1,050'])
+    expect(essai(donnees)).not.toContain('BORNE_INEXACTE')
+  expect(essai('taux = 1,06')).toContain('BORNE_INEXACTE')
+})
+
+test('« un » devant un nom de seuil est un article, pas le nombre 1', () => {
+  const lire = (phrase: string) => relever(decouper(`<p>${phrase}</p>`)).map((m) => m.texte)
+  expect(lire('Les revenus sont inférieurs à un seuil fixé par décret.')).toEqual([])
+  expect(lire('Le conseil comprend au moins un membre élu.')).toEqual(['au moins un'])
+  expect(lire('La durée est supérieure à un mois.')).toEqual(['un mois'])
 })
 
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {

@@ -61,7 +61,8 @@ export interface FicheForm {
   ambiguites: {
     segment: string
     question: string
-    lectures: { lecture: string; exemple: string; resultat: string }[]
+    /** `nom` devient la variante Catala : les règles l'emploient tel quel. */
+    lectures: { nom?: string; lecture: string; exemple: string; resultat: string }[]
   }[]
   confirmations: string[]
 }
@@ -109,6 +110,9 @@ export function decouper(html: string): Segment[] {
 
 const MOT_NOMBRE =
   '(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt(?:-(?:et-un|deux|trois|quatre|cinq|six|sept|huit|neuf))?|trente|quarante|quarante-huit|cinquante|soixante(?:-(?:douze|quinze|dix))?|quatre-vingts?(?:-dix)?|cent|deux cents|mille)'
+/** « inférieur à un seuil » : « un » est un article, pas le nombre 1. « Au moins un membre » reste un seuil. */
+const ARTICLE =
+  'une?\\s+(?:certaine?|seuil|plafond|plancher|montant|taux|niveau|minimum|maximum|pourcentage|nombre|chiffre|fraction|somme|durée|délai|valeur|coefficient|barème)(?![\\p{L}])'
 const NOMBRE = `(?:\\d{1,3}(?:[ .]\\d{3})+|\\d+)(?:,\\d+)?`
 const MOIS = '(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)'
 const MESURES = new RegExp(
@@ -117,7 +121,7 @@ const MESURES = new RegExp(
     `${NOMBRE}\\s*(?:%|pour cent|p\\. 100|‰)`,
     `(?:1er|\\d{1,2})\\s+${MOIS}(?:\\s+\\d{4})?`,
     `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premiers?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?)(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
-    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premiers?|derniers?)(?!\\p{L})))`,
+    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?!${ARTICLE})(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premiers?|derniers?)(?!\\p{L})))`,
     `(?:un tiers|deux tiers|la moitié|un quart|trois quarts|un dixième|un cinquième|le double|le triple)`,
   ].join('|'),
   'giu',
@@ -290,7 +294,13 @@ export function lireFormulaire(input: unknown): FicheForm {
         question: texteDe(a.question),
         lectures: listeDe(a.lectures).map((w) => {
           const r = objet(w)
-          return { lecture: texteDe(r.lecture), exemple: texteDe(r.exemple), resultat: texteDe(r.resultat) }
+          const nom = nomType(texteDe(r.nom))
+          return {
+            ...(nom ? { nom } : {}),
+            lecture: texteDe(r.lecture),
+            exemple: texteDe(r.exemple),
+            resultat: texteDe(r.resultat),
+          }
         }),
       }
     }),
@@ -406,9 +416,22 @@ export function nombres(texte: string): string[] {
     n
       .replace(/[ .\u00a0\u202f](?=\d{3}(?!\d))/g, '')
       .replace('.', ',')
-      .replace(/,0+$/, ''),
+      .replace(/(,\d*?)0+$/, '$1')
+      .replace(/,$/, ''),
   )
 }
+
+/** Variantes que le serveur écrit lui-même. */
+const VARIANTES_FAIT_DATE = [
+  ['FaitLe', ' contenu date'],
+  ['FaitNonAccompli', ''],
+  ['FaitÀDateInconnue', ''],
+  ['FaitNonRenseigné', ''],
+] as const
+const variantesDesResultats = (form: FicheForm) =>
+  form.resultats.flatMap((r) =>
+    ['Déterminé', 'HorsChamp', 'DonnéeManquante', 'ÀQualifier'].map((etat) => `${nomType(r.nom)}${etat}`),
+  )
 
 const URL_RE = /https?:\/\/|www\./i
 
@@ -652,7 +675,12 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     }
     // Un montant ou un taux en chiffres se retrouve tel quel dans l'exemple. Un délai se vérifie avec des dates.
     const chiffre = valeurChiffree(m.texte)
-    if (chiffre && !essais.some((e) => nombres(e.donnees).includes(nombres(chiffre)[0] ?? '')))
+    const attendu = nombres(chiffre ?? '')[0] ?? ''
+    // Les taux s'écrivent en fraction : 105 % se lit aussi 1,05.
+    const fraction = /%|pour cent/i.test(m.texte)
+      ? String(Number((Number(attendu.replace(',', '.')) / 100).toFixed(8))).replace('.', ',')
+      : attendu
+    if (chiffre && !essais.some((e) => nombres(e.donnees).some((n) => n === attendu || n === fraction)))
       refuse(
         'BORNE_INEXACTE',
         `${m.id} « ${m.texte} » : l'exemple « limite » doit donner exactement la valeur ${chiffre} dans ses données.`,
@@ -664,6 +692,14 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
       )
   }
 
+  // La date d'application choisit la version du texte : elle est toujours fournie.
+  const dateInconnue =
+    /date_d_application\s*(?:est|=|:)?\s*(?:inconnue|absente?|manquante|non[ _](?:reçue|renseignée|fournie|connue))(?![\p{L}\p{N}_])/iu
+  if ([...regles, ...form.exemples.map((e) => e.donnees)].some((t) => dateInconnue.test(t)))
+    refuse(
+      'DATE_TOUJOURS_CONNUE',
+      '« date_d_application » est toujours fournie : retire la règle ou l’exemple où elle est inconnue. Si le texte dépend d’une autre date, crée une entrée pour elle.',
+    )
   for (const a of form.ambiguites) {
     const numero = form.ambiguites.indexOf(a) + 1
     if (!texteSegment.has(a.segment))
@@ -672,6 +708,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
         `Ambiguïté ${numero} : « ${a.segment} » n'est pas un segment. Donne un seul identifiant, celui de la phrase qui se lit de deux façons.`,
       )
     const nomLecture = `appréciation_lecture_${numero}`
+    let nommees: string[] = []
     const siennes = [...form.entrees, ...form.resultats].filter((c) => estLecture(c.nom, numero))
     if (siennes.length > 1 || form.resultats.some((c) => siennes.includes(c)))
       refuse('NOM_DOUBLE', `« ${nomLecture} » est une seule entrée, jamais un résultat : garde-la une fois.`)
@@ -684,11 +721,57 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
           'TYPE_INVALIDE',
           `« ${nomLecture} » : son type est une énumération avec une variante simple par lecture (${a.lectures.length} ici). Le plus simple : retire cette entrée, le serveur la crée.`,
         )
+      nommees = choix.map((v) => nomType(v.nom))
+      const decrites = a.lectures.map((l) => l.nom ?? '')
+      if (
+        nommees.length &&
+        (nommees.some((nom) => !decrites.includes(nom)) || decrites.some((nom) => !nommees.includes(nom)))
+      )
+        refuse(
+          'LECTURE_SANS_NOM',
+          `Ambiguïté ${numero} : le « nom » de chaque lecture reprend exactement une variante de ton énumération (${nommees.join(', ')}).`,
+        )
+    } else {
+      nommees = a.lectures.flatMap((l) => l.nom ?? [])
+      if (nommees.length < a.lectures.length)
+        refuse(
+          'LECTURE_SANS_NOM',
+          `Ambiguïté ${numero} : donne à chaque lecture un « nom » court, sans espace (par exemple « JourInclus » et « JourExclu »).`,
+        )
+      const prises = [
+        ...form.enumerations.flatMap((e) => e.variantes.map((v) => nomType(v.nom))),
+        ...VARIANTES_FAIT_DATE.map(([nom]) => nom as string),
+        ...variantesDesResultats(form),
+      ]
+      const autres = form.ambiguites.flatMap((x) => (x === a ? [] : x.lectures.map((l) => l.nom)))
+      for (const nom of nommees)
+        if (nommees.filter((n) => n === nom).length > 1 || prises.includes(nom) || autres.includes(nom))
+          refuse(
+            'NOM_DOUBLE',
+            `Ambiguïté ${numero} : le nom de lecture « ${nom} » sert déjà. Choisis-en un autre.`,
+          )
     }
+    // Le nom doit suivre l'entrée : « à qualifier (JourInclus ou JourExclu) » ne donne aucune réponse par lecture.
+    const noms = nommees.join('|') || '(?!)'
+    const choisies = new RegExp(
+      `lecture[ _]${numero}\\s*(?:(?:est |vaut )?égale? à|est|vaut|={1,2}|:)?\\s*(?:Présent\\s*(?:de\\s*)?)?[«"'(]?\\s*((?:${noms})(?:\\s*[»"')]?\\s*(?:,|/|ou)\\s*[«"'(]?\\s*(?:${noms}))*)(?![\\p{L}\\p{N}_])`,
+      'giu',
+    )
+    const employees = new Set(
+      regles.flatMap((r) =>
+        [...r.matchAll(choisies)].flatMap((m) => (m[1] ?? '').match(/[\p{L}\p{N}_]+/gu) ?? []),
+      ),
+    )
+    const oubliees = nommees.filter((nom) => !employees.has(nom))
     if (!regles.some((r) => new RegExp(`lecture[ _]${numero}(?!\\d)`, 'i').test(r)))
       refuse(
         'LECTURE_SANS_EFFET',
         `Ambiguïté ${numero} : aucune règle ne dit ce que devient le résultat selon la lecture choisie. Le serveur fournit l'entrée « appréciation_lecture_${numero} ». Écris une règle par lecture (« si appréciation_lecture_${numero} est … »), et une règle « à qualifier » quand aucune n'est choisie.`,
+      )
+    else if (oubliees.length)
+      refuse(
+        'LECTURE_SANS_EFFET',
+        `Ambiguïté ${numero} : aucune règle ne donne le résultat pour ${oubliees.map((n) => `« ${n} »`).join(', ')}. Écris une règle par lecture avec ce nom exact : « si ${nomLecture} est ${oubliees[0]} ».`,
       )
     const issues = new Set(a.lectures.map((l) => cle(l.resultat)).filter(Boolean))
     if (a.lectures.length < 2 || a.lectures.some((l) => !l.lecture || !l.exemple) || issues.size < 2)
@@ -889,7 +972,9 @@ export function rendre(
     for (const a of form.ambiguites) {
       out.push(`### Candidat AMBIGUITE : ${a.question}`, '', `Segment ${a.segment}.`, '')
       for (const l of a.lectures)
-        out.push(`- ${phrase(l.lecture)} Exemple : ${phrase(l.exemple)} Résultat : ${phrase(l.resultat)}`)
+        out.push(
+          `- ${l.nom ? `\`${l.nom}\` : ` : ''}${phrase(l.lecture)} Exemple : ${phrase(l.exemple)} Résultat : ${phrase(l.resultat)}`,
+        )
       out.push('')
     }
   }
@@ -939,10 +1024,13 @@ export function declaration(scope: string, form: FicheForm): string[] {
   }
   // Les variantes du serveur sont prises d'avance : celles de l'agent reçoivent un suffixe en cas de rencontre.
   const variantes = new Set<string>([
-    ...form.resultats.flatMap((r) =>
-      ['Déterminé', 'HorsChamp', 'DonnéeManquante', 'ÀQualifier'].map((etat) => `${nomType(r.nom)}${etat}`),
+    ...variantesDesResultats(form),
+    // Déclarées par l'agent, elles sont déjà dans ses énumérations : les réserver les ferait renommer.
+    ...form.ambiguites.flatMap((a, i) =>
+      entreeLecture(form, i).declaree
+        ? []
+        : a.lectures.map((l, j) => l.nom ?? `Lecture${i + 1}Choix${j + 1}`),
     ),
-    ...form.ambiguites.flatMap((a, i) => a.lectures.map((_, j) => `Lecture${i + 1}Choix${j + 1}`)),
   ])
   const variante = (nom: string, type: string) => {
     let unique = variantes.has(nom) ? `${nom}${type}` : nom
@@ -954,13 +1042,7 @@ export function declaration(scope: string, form: FicheForm): string[] {
   const out: string[] = []
   if (faitDate) {
     out.push(`déclaration énumération ${scope}FaitDaté:`)
-    for (const [nom, suite] of [
-      ['FaitLe', ' contenu date'],
-      ['FaitNonAccompli', ''],
-      ['FaitÀDateInconnue', ''],
-      ['FaitNonRenseigné', ''],
-    ] as const)
-      out.push(`  -- ${variante(nom, 'FaitDaté')}${suite}`)
+    for (const [nom, suite] of VARIANTES_FAIT_DATE) out.push(`  -- ${variante(nom, 'FaitDaté')}${suite}`)
     out.push('')
   }
   for (const e of form.enumerations) {
@@ -989,8 +1071,8 @@ export function declaration(scope: string, form: FicheForm): string[] {
     form.ambiguites.forEach((a, i) => {
       if (entreeLecture(form, i).declaree) return
       out.push(`déclaration énumération ${scope}Lecture${i + 1}:`)
-      a.lectures.forEach((_, j) => {
-        out.push(`  -- Lecture${i + 1}Choix${j + 1}`)
+      a.lectures.forEach((l, j) => {
+        out.push(`  -- ${l.nom ?? `Lecture${i + 1}Choix${j + 1}`}`)
       })
       out.push('')
     })

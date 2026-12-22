@@ -273,11 +273,12 @@ function texteTache(
     '  Un taux ou un pourcentage est un décimal en fraction : 80 % s’écrit 0,8. Écris l’unité de chaque nombre dans « sens ».',
     '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
     '  Pour chaque liste X, le serveur ajoute « X_est_complète ». Écris une règle pour le cas où ce n’est pas vrai : un total ou un maximum exact est alors une donnée manquante, mais ce qui est déjà certain le reste (120 € reçus suffisent à dépasser un plafond de 100 €).',
-    '- enumerations : nom et variantes [{nom, type?, sens}]. structures : nom et champs [{nom, type, sens}].',
+    '  « date_d_application » choisit la version du texte : le serveur la fournit toujours. N’écris aucune règle où elle est inconnue.',
+    '- enumerations : nom et variantes (deux au moins) [{nom, type?, sens}]. structures : nom et champs [{nom, type, sens}].',
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
     '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',
     `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,
-    '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{lecture, exemple, resultat}]. Écris ensuite une règle par lecture : « si appréciation_lecture_1 est … », et une règle « à qualifier » si aucune n’est choisie.',
+    '- ambiguites : seulement si deux lectures du texte donnent des résultats différents : segment, question, lectures [{nom, lecture, exemple, resultat}]. « nom » est court et sans espace (« JourInclus »). Écris ensuite une règle par lecture, avec ce nom exact : « si appréciation_lecture_1 est JourInclus », et une règle « à qualifier » si aucune n’est choisie.',
     '- ÉTATS d’un résultat :',
     '  hors champ : l’article ne parle pas de cette situation ou de cette personne ;',
     '  réponse de l’article : vrai, faux, un montant, une date. Une condition non remplie donne « faux » ou 0 €, pas « hors champ » ;',
@@ -377,7 +378,7 @@ const GRILLE = [
 const FICHE_ANCIENNE =
   'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
 
-function texteCritique(candidate: FicheForm): string {
+function texteCritique(candidate: FicheForm, restes: Erreur[]): string {
   return [
     '',
     "CRITIQUE : d'autres agents ont rédigé la fiche ci-dessous. Ton travail est de la prendre en défaut avant la relecture finale. Ne la refais pas de zéro.",
@@ -394,6 +395,13 @@ function texteCritique(candidate: FicheForm): string {
     'Le serveur ajoute lui-même ces éléments, leur absence du formulaire n’est pas un défaut : une entrée « appréciation_lecture_N » par ambiguïté, « X_est_complète » pour chaque liste X, et les états « hors champ », « donnée manquante » et « à qualifier » de chaque résultat.',
     '',
     ...((candidate.lecture ?? 1) < LECTURE ? [FICHE_ANCIENNE, ''] : []),
+    ...(restes.length
+      ? [
+          'DÉFAUTS DÉJÀ TROUVÉS PAR LE SERVEUR, à corriger et à décrire dans "critiques" :',
+          ...restes.map((e) => `- ${e.message}`),
+          '',
+        ]
+      : []),
     `FICHE À CRITIQUER : ${JSON.stringify({ ...candidate, lecture: undefined })}`,
   ].join('\n')
 }
@@ -781,7 +789,9 @@ async function remettre(
   }
   const candidate = await aCritiquer(tx, id, source.sha256)
   if (candidate) {
-    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(candidate.form)}`
+    const parts = decouper(source.html)
+    const restes = controler(candidate.form, parts, relever(parts))
+    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(candidate.form, restes)}`
     return { etat: 'tache', bail, session, id, texte }
   }
   if (revision && !refusee) {
@@ -1025,6 +1035,18 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
     if (candidate && critiques?.length === 0 && (candidate.form.lecture ?? 1) < LECTURE)
       return refuser(tx, row, identite, [{ code: 'FICHE_ANCIENNE', message: FICHE_ANCIENNE }])
     if (candidate && critiques?.length === 0) {
+      // La fiche a pu être rédigée avant un nouveau contrôle : sans défaut trouvé, elle doit encore tous les passer.
+      const parts = decouper(source.html)
+      const restes = controler(candidate.form, parts, relever(parts))
+      if (restes.length > 0)
+        return refuser(tx, row, identite, [
+          {
+            code: 'FICHE_A_COMPLETER',
+            message:
+              'Le serveur trouve encore les défauts suivants dans cette fiche. Décris-les dans "critiques" et renvoie tout le formulaire corrigé.',
+          },
+          ...restes,
+        ])
       const { id: _id, createdAt: _date, prNumber: _pr, train: _train, ...reste } = candidate.depot
       // L'auteur reste l'auteur ; la session du critique est comptée pour son relais.
       return retenir(tx, row, identite, {
