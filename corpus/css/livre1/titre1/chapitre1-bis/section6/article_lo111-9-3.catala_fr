@@ -1,0 +1,250 @@
+#### Article LO111-9-3|LEGIARTI000006741007
+
+Lorsqu'une mission d'évaluation et de contrôle donne lieu à des observations notifiées au Gouvernement ou à un organisme de sécurité sociale, ceux-ci disposent d'un délai de deux mois pour y répondre.
+
+Interface `ÉchéanceRéponseObservations@v1`. Version applicable à compter du 2005-08-03, sans date de fin connue.
+
+```catala
+déclaration énumération ÉchéanceRéponse:
+  -- Inconnue
+  -- ÀQualifier
+  -- DateLimite contenu date
+
+déclaration champ d'application ÉchéanceRéponseObservations:
+  entrée date_d_application contenu date
+  entrée date_notification contenu optionnel de date
+  résultat échéance_réponse contenu ÉchéanceRéponse
+  interne n_d contenu date
+  interne l1 contenu date
+  interne retour contenu date
+
+champ d'application ÉchéanceRéponseObservations:
+  # Article LO111-9-3, LEGIARTI000006741007 : début de validité de la version.
+  assertion date_d_application >= |2005-08-03|
+
+  # Article LO111-9-3, A1 : Deux mois de calendrier à compter de la notification : même quantième deux mois après ; quand ce quantième n'existe pas, deux lectures (dernier jour du mois ou premier jour du suivant) donnent des dates différentes : à qualifier ; notification inconnue : …
+  définition n_d égal à
+    selon date_notification sous forme
+    -- Présent contenu d : d
+    # Article LO111-9-3, A1 : Deux mois de calendrier à compter de la notification : même quantième deux mois après ; quand ce quantième n'existe pas, deux lectures (dernier jour du mois ou premier jour du suivant) donnent des dates différentes : à qualifier ; notification inconnue : …
+    -- Absent : |2000-01-01|
+
+  définition l1 égal à Date.ajout_arrondi_inférieur de n_d, 2 mois
+
+  # Article LO111-9-3, A1 : Deux mois de calendrier à compter de la notification : même quantième deux mois après ; quand ce quantième n'existe pas, deux lectures (dernier jour du mois ou premier jour du suivant) donnent des dates différentes : à qualifier ; notification inconnue : …
+  définition retour égal à Date.soustraction_arrondi_inférieur de l1, 2 mois
+
+  définition échéance_réponse égal à
+    selon date_notification sous forme
+    # Article LO111-9-3, A1 : Deux mois de calendrier à compter de la notification : même quantième deux mois après ; quand ce quantième n'existe pas, deux lectures (dernier jour du mois ou premier jour du suivant) donnent des dates différentes : à qualifier ; notification inconnue : …
+    -- Présent contenu d : (si retour = d alors DateLimite contenu l1 sinon ÀQualifier)
+    -- Absent : Inconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsCasCourant:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsCasCourant:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 01/03/2025 : échéance le 01/05/2025, deux mois de calendrier.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-03-01|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2025-05-01|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsFinDeJanvier:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsFinDeJanvier:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 31/01/2025 : le 31/03/2025 existe, échéance le 31/03/2025.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-01-31|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2025-03-31|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsTrenteAvril:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsTrenteAvril:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 30/04/2025 : le 30/06/2025 existe, échéance ce jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-04-30|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2025-06-30|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsQuantiemeAbsentJuillet:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsQuantiemeAbsentJuillet:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 31/07/2025 : le 31/09 n'existe pas, 30/09 ou 01/10 : à qualifier.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-07-31|
+  assertion (cas.échéance_réponse = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsQuantiemeAbsentDecembre:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsQuantiemeAbsentDecembre:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 31/12/2025 : le 31/02/2026 n'existe pas, 28/02 ou 01/03 : à qualifier.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-12-31|
+  assertion (cas.échéance_réponse = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsQuantiemeAbsent29Decembre:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsQuantiemeAbsent29Decembre:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 29/12/2025 : le 29/02/2026 n'existe pas (2026 non bissextile) : à qualifier.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-12-29|
+  assertion (cas.échéance_réponse = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsQuantiemePresentBissextile:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsQuantiemePresentBissextile:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 29/12/2027 : le 29/02/2028 existe (année bissextile), échéance ce jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2027-12-29|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2028-02-29|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsVingtHuitDecembre:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsVingtHuitDecembre:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 28/12/2025 : le 28/02/2026 existe, échéance ce jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-12-28|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2026-02-28|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsNotificationInconnue:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsNotificationInconnue:
+  # Cas d'essai synthétique (Article LO111-9-3) : Date de notification non reçue : échéance inconnue.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Absent
+  assertion (cas.échéance_réponse = (Inconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleCasCourant:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleCasCourant:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 01/03/2026 : deux mois de calendrier, échéance le 01/05/2026.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2026-03-01|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2026-05-01|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleMoisDeTrenteEtUnJours:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleMoisDeTrenteEtUnJours:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 15/01/2026 : le 15/03/2026, quantième identique, pas soixante jours.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2026-01-15|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2026-03-15|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveuglePassageDAnnée:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveuglePassageDAnnée:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 15/12/2025 : échéance le 15/02/2026.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-12-15|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2026-02-15|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleN30Novembre:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleN30Novembre:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 30/11/2025 : le 30/01/2026 existe, échéance sans ambiguïté.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-11-30|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2026-01-30|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleN28DécembreDernierQuantièmeExistant:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleN28DécembreDernierQuantièmeExistant:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 28/12/2025 : le 28/02/2026 existe, échéance certaine (veille du premier quantième inexistant).
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-12-28|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2026-02-28|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleN29DécembreQuantièmeInexistant:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleN29DécembreQuantièmeInexistant:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 29/12/2025 : le 29/02/2026 n'existe pas, deux lectures (28/02 ou 01/03) : à qualifier.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-12-29|
+  assertion (cas.échéance_réponse = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleN31Décembre:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleN31Décembre:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 31/12/2025 : 28/02/2026 ou 01/03/2026 selon la lecture : à qualifier.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-12-31|
+  assertion (cas.échéance_réponse = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleN31Juillet:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleN31Juillet:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 31/07/2025 : le 31/09 n'existe pas, 30/09 ou 01/10 : à qualifier.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2025-07-31|
+  assertion (cas.échéance_réponse = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleN29DécembreAvantAnnéeBissextile:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleN29DécembreAvantAnnéeBissextile:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 29/12/2023 : le 29/02/2024 existe (année bissextile), échéance certaine.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2023-12-29|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2024-02-29|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleN31Août:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleN31Août:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification le 31/08/2026 : le 31/10 existe, échéance certaine.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Présent contenu |2026-08-31|
+  assertion (cas.échéance_réponse = (DateLimite contenu |2026-10-31|))
+
+#[test]
+déclaration champ d'application TestÉchéanceRéponseObservationsAveugleDateDeNotificationInconnue:
+  cas champ d'application ÉchéanceRéponseObservations
+
+champ d'application TestÉchéanceRéponseObservationsAveugleDateDeNotificationInconnue:
+  # Cas d'essai synthétique (Article LO111-9-3) : Notification de date inconnue : échéance inconnue.
+  définition cas.date_d_application égal à |2005-08-03|
+  définition cas.date_notification égal à Absent
+  assertion (cas.échéance_réponse = (Inconnue))
+
+```
