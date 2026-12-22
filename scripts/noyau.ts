@@ -11,7 +11,14 @@
  */
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { CODES, isInForce, LEGI_OPEN_END, normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
+import {
+  CODES,
+  isInForce,
+  LEGI_OPEN_END,
+  LEGIARTI_RE,
+  normalizeLegalText,
+  sha256Hex,
+} from '../packages/core/src/legi.ts'
 import {
   alineas,
   type Certificat,
@@ -47,7 +54,8 @@ const lireTextes = (dossier: string): Map<string, TexteEpingle> =>
   new Map(
     (existsSync(join(dossier, 'textes')) ? readdirSync(join(dossier, 'textes')) : []).map((f) => {
       const t = JSON.parse(readFileSync(join(dossier, 'textes', f), 'utf8')) as TexteEpingle
-      if (f !== `${t.legiarti}.json`) throw new Error(`textes/${f} contient ${t.legiarti}`)
+      if (!LEGIARTI_RE.test(t.legiarti) || f !== `${t.legiarti}.json`)
+        throw new Error(`textes/${f} contient ${t.legiarti}`)
       return [t.legiarti, t]
     }),
   )
@@ -76,11 +84,13 @@ export async function verifier(dossier = DOSSIER): Promise<{ erreurs: string[]; 
   if (erreurs.length) return { erreurs, nombre: 0 }
   const textes = lireTextes(dossier)
   const utiles = new Set<string>()
+  const validites = new Map<string, Certificat['validite']>()
   const ids = readdirSync(dossier).filter((f) => f !== 'textes' && f !== 'bilan.json')
   await parLots(ids, async (id) => {
     const lire = (f: string) => readFileSync(join(dossier, id, f), 'utf8')
     try {
       const fichiers = readdirSync(join(dossier, id)).sort().join(' ')
+      if (!LEGIARTI_RE.test(id)) throw new Error('nom de dossier inattendu')
       if (fichiers !== 'certificat.json programme.catala_fr')
         throw new Error(`fichiers inattendus : ${fichiers}`)
       const publie = JSON.parse(lire('certificat.json')) as Certificat
@@ -99,6 +109,7 @@ export async function verifier(dossier = DOSSIER): Promise<{ erreurs: string[]; 
       // Seule la grammaire est rejouée : un certificat ne peut pas introduire sa propre correspondance.
       const r = await certifier(article, cible, OUTILS)
       if (!r.ok) throw new Error(`${r.motif} : ${r.detail}`)
+      validites.set(id, r.certificat.validite)
       if (json(r.certificat) !== lire('certificat.json'))
         throw new Error('certificat différent de celui que le noyau recalcule')
       if (r.programme !== lire('programme.catala_fr'))
@@ -110,6 +121,12 @@ export async function verifier(dossier = DOSSIER): Promise<{ erreurs: string[]; 
   for (const id of textes.keys())
     if (!utiles.has(id)) erreurs.push(`textes/${id}.json : aucun certificat ne l'utilise`)
   const bilan = lireBilan(dossier)
+  const jour = bilan.examines_le
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(jour) || jour > aujourdhui())
+    erreurs.push('bilan.json : date d’examen impossible')
+  for (const [id, v] of validites)
+    if (jour < v.debut || (v.fin && jour >= v.fin))
+      erreurs.push(`${id} : ne vaut pas à la date d’examen ${jour}`)
   const parMotif = Map.groupBy(bilan.presque, (p) => p.motif)
   if (
     new Set(bilan.presque.map((p) => p.legiarti)).size !== bilan.presque.length ||
@@ -241,7 +258,7 @@ export function ecarts(t: TexteEpingle, l: Fiche | null, date: string): string[]
     ['début', t.date_debut, l.dateDebut],
     ['fin', t.date_fin, fin],
     ['empreinte', t.text_sha256, l.textSha256],
-    ['alinéas', t.alineas.join('\n'), alineas(l.contentHtml).join('\n')],
+    ['alinéas', JSON.stringify(t.alineas), JSON.stringify(alineas(l.contentHtml))],
     ['note', t.note, normalizeLegalText(l.notaHtml ?? '') !== ''],
   ]
   const out = lus.flatMap(([nom, a, b]) =>
@@ -287,8 +304,14 @@ function aConfronter(base: string | undefined): string[] {
   const chemins = p.stdout.toString().split('\0').filter(Boolean)
   const touches = new Set<string>()
   for (const c of chemins) {
-    const id = /LEGIARTI\d{12}/.exec(c)?.[0]
-    if (!id) continue
+    // Le bilan porte la date de comparaison : s'il change, tout est relu.
+    if (c === 'certificats/bilan.json') return tous
+    const m =
+      /^certificats\/(?:textes\/(LEGIARTI\d{12})\.json|(LEGIARTI\d{12})\/(?:certificat\.json|programme\.catala_fr))$/.exec(
+        c,
+      )
+    const id = m?.[1] ?? m?.[2]
+    if (!id) throw new Error(`Chemin inattendu dans certificats/ : ${c}`)
     touches.add(id)
     const f = join(DOSSIER, id, 'certificat.json')
     if (existsSync(f))

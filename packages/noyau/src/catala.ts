@@ -355,6 +355,29 @@ export const ESSAIS_ELECTION: EssaiElection[] = [
     attendu: 'DépouillementIncomplet',
   },
   {
+    titre: 'six voix sur onze font la majorité absolue',
+    tour: 1,
+    exprimes: 11,
+    complet: true,
+    candidats: [
+      { rang: 1, voix: 6, naissance: '1980-01-01' },
+      { rang: 2, voix: 5, naissance: '1950-12-02' },
+    ],
+    attendu: 'Élu contenu 1',
+  },
+  {
+    titre: 'cinq voix sur onze, en tête, ne suffisent pas',
+    tour: 1,
+    exprimes: 11,
+    complet: true,
+    candidats: [
+      { rang: 1, voix: 5, naissance: '1950-01-01' },
+      { rang: 2, voix: 3, naissance: '1980-12-02' },
+      { rang: 3, voix: 3, naissance: '1980-12-02' },
+    ],
+    attendu: 'PasDÉlu',
+  },
+  {
     titre: 'dépouillement incomplet',
     tour: 1,
     exprimes: 20,

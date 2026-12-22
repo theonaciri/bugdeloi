@@ -109,7 +109,7 @@ export type Abstention =
   | 'phrase_non_reconnue'
   | 'designation_conditionnelle'
   | 'mot_hors_lexique'
-  | 'valeurs_contradictoires'
+  | 'contraintes_multiples'
   | 'unite_incompatible'
   | 'note_a_lire'
   | 'aucune_regle'

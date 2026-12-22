@@ -57,6 +57,21 @@ describe('falsifications', () => {
     expect(erreurs.some((e) => e.includes('bilan.json'))).toBe(true)
   }, 60_000)
 
+  test('un identifiant mal formé ou une date d’examen impossible est refusé', async () => {
+    const d = copie()
+    const court = 'LEGIARTI99999999999'
+    cpSync(join(d, ID), join(d, court), { recursive: true })
+    writeFileSync(
+      join(d, 'bilan.json'),
+      lire(d, 'bilan.json').replace(/"examines_le": "[^"]+"/, '"examines_le": "1900-01-01"'),
+    )
+    const { erreurs } = await verifier(d)
+    expect(erreurs.some((e) => e.startsWith(court) && e.includes('nom de dossier'))).toBe(true)
+    expect(erreurs.some((e) => e.includes('date d’examen'))).toBe(true)
+    writeFileSync(join(d, `textes/${court}.json`), JSON.stringify({ ...epingle, legiarti: court }))
+    expect(verifier(d)).rejects.toThrow(court)
+  }, 60_000)
+
   test('un lien symbolique est refusé', async () => {
     const d = copie()
     renameSync(join(d, ID, 'certificat.json'), join(d, 'ailleurs.json'))
@@ -83,6 +98,15 @@ describe('falsifications', () => {
           alineas: [epingle.alineas.join(' ').slice(0, 20), epingle.alineas.join(' ').slice(21)],
         },
         legi,
+        '2026-12-22',
+      ).join(),
+    ).toContain('alinéas')
+    // Regroupement caché dans un saut de ligne : la même chaîne une fois jointe.
+    const deux = { ...legi, contentHtml: '<p>Un.</p><p>Deux.</p>', textSha256: legalTextHash('Un. Deux.') }
+    expect(
+      ecarts(
+        { ...epingle, alineas: ['Un.\nDeux.'], text_sha256: deux.textSha256 },
+        deux,
         '2026-12-22',
       ).join(),
     ).toContain('alinéas')

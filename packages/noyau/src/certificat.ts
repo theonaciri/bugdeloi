@@ -28,6 +28,8 @@ export interface TexteEpingle {
 }
 
 export interface Dependance {
+  /** Passage que le renvoi désigne dans la version épinglée. */
+  passage_vise: string
   /** Mots exacts du renvoi. */
   renvoi: string
   note: boolean
@@ -152,7 +154,11 @@ const precede = (a: string, b: string) => (a < b ? b : a)
 
 /** Vérifie qu'un texte épinglé porte bien l'empreinte de LEGI. */
 export function integre(t: TexteEpingle): boolean {
-  return legalTextHash(t.alineas.join('\n')) === t.text_sha256
+  // Un alinéa par ligne, déjà normalisé : regrouper deux alinéas déplacerait un « quatrième alinéa » sans changer l'empreinte.
+  return (
+    t.alineas.every((a) => a !== '' && normalizeLegalText(a) === a) &&
+    legalTextHash(t.alineas.join('\n')) === t.text_sha256
+  )
 }
 
 /**
@@ -198,6 +204,7 @@ export async function certifier(
     if (t.date_fin && (!fin || t.date_fin < fin)) fin = t.date_fin
     dependances.push({
       renvoi: mots,
+      passage_vise: lieu.lignes.join('\n'),
       note: t.note,
       num: t.num,
       code: t.code,

@@ -77,23 +77,13 @@ export function renvois(primitives: Primitive[]): Renvoi[] {
 const INTERDITS =
   /(?<![\p{L}])(?:sauf|toutefois|si|s'il|s'ils|sinon|lorsque?|lorsqu'\p{L}+|quand|cas|exceptions?|excepté|excluant|exclus?|exclues?|exclusion|hors|réserve|limite|après|avant|moins|plus|ou|soit|ni|non|ne|pas|sans|jusqu'\p{L}+|dès|pendant|durant|selon|suivant|majorée?s?|minorée?s?|augmentée?s?|diminuée?s?|déduction|déduite?s?|notamment|chacune?|chaque|respectivement|par|même|mêmes|ledit|ladite|lesdits|lesquels|celui|celle|ceux|celles|présente?|ci-dessus|ci-après|précédente?s?|environ|partir|compter|et|dont|où|duquel|laquelle|lequel)(?![\p{L}])/iu
 
-/** Mots de liaison d'un groupe nominal : articles et compléments de nom. « sur », « pour », « avec » n'en sont pas. */
-const LIAISONS = new Set([
-  'le',
-  'la',
-  'les',
-  'l',
-  'un',
-  'une',
-  'du',
-  'de',
-  'des',
-  'd',
-  'à',
-  'au',
-  'aux',
-  'en',
-])
+/**
+ * Mots de liaison d'un groupe nominal : articles et compléments introduits par « de ». « en », « à », « sur » ou « pour » peuvent
+ * poser une condition (« en absence d'activité », « à la date de réception ») : ils ne passent que dans une locution relue.
+ */
+const LIAISONS = new Set(['le', 'la', 'les', 'l', 'un', 'une', 'du', 'de', 'des', 'd'])
+const LOCUTIONS =
+  /mise en demeure|autorisation d'absence|droit à la retraite progressive|société d'investissement à capital variable|(?:^|(?<=notifié ))au ministre/g
 const CONNUS = new Set(lexique as string[])
 
 /**
@@ -103,16 +93,17 @@ const CONNUS = new Set(lexique as string[])
 function designation(texte: string, decalage: number, autorise: RegExp | null = null): Designation {
   const { reste, renvois } = extraireRenvois(texte, decalage)
   const nu = autorise ? reste.replace(autorise, '') : reste
-  if (/[,;:()"\d€%]/.test(nu))
+  if (!/^[\p{L} '§-]*$/u.test(nu))
     throw new Refus(
       'designation_conditionnelle',
-      `« ${texte} » contient une incise, un nombre ou un renvoi non lu`,
+      `« ${texte} » contient une incise, un signe ou un nombre non lu`,
     )
   if (/alinéa|article|paragraphe|section|chapitre|titre |livre |décret|arrêté|annexe/i.test(nu))
     throw new Refus('designation_conditionnelle', `« ${texte} » contient un renvoi non lu`)
   const mot = INTERDITS.exec(nu)
   if (mot) throw new Refus('designation_conditionnelle', `« ${texte} » contient « ${mot[0]} »`)
   const inconnu = nu
+    .replace(LOCUTIONS, '')
     .toLowerCase()
     .split(/[^\p{L}-]+/u)
     .find((m) => m && !LIAISONS.has(m) && !CONNUS.has(m))
@@ -388,19 +379,22 @@ export function reconnaitre(texte: string): Reconnaissance {
   for (const m of texte.matchAll(/articles? /giu))
     if (!lus.some((r) => r.passage.debut <= m.index && m.index < r.passage.fin))
       return { ok: false, motif: 'renvoi_non_lu', detail: texte.slice(m.index, m.index + 60) }
-  // Deux valeurs pour la même grandeur : le noyau ne choisit pas. C'est peut-être une anomalie du texte.
-  const valeurs = new Map<string, string>()
+  // Deux contraintes sur la même grandeur : leur compatibilité n'est pas étudiée, donc le noyau s'abstient. C'est peut-être
+  // une anomalie du texte. Deux désignations du même passage comptent comme la même grandeur.
+  const grandeurs = new Set<string>()
   for (const x of primitives) {
     if (x.genre !== 'valeur_fixée' && x.genre !== 'limite') continue
-    const cle = `${x.genre === 'limite' ? x.sens : 'valeur'} ${x.objet.texte.toLowerCase()}`
-    const dite = `${x.mesure.valeur} ${x.mesure.unite}`
-    if ((valeurs.get(cle) ?? dite) !== dite)
-      return {
-        ok: false,
-        motif: 'valeurs_contradictoires',
-        detail: `« ${x.objet.texte} » reçoit deux valeurs`,
-      }
-    valeurs.set(cle, dite)
+    const cles = [
+      x.objet.texte,
+      ...x.objet.renvois.map((y) => texte.slice(y.passage.debut, y.passage.fin)),
+    ].map((c) =>
+      c
+        .toLowerCase()
+        .replace(/^(?:le |la |les |l'|(?:mentionn|prév|vis|fix|défin|institu|énonc)\p{L}+ )/u, ''),
+    )
+    if (cles.some((c) => grandeurs.has(c)))
+      return { ok: false, motif: 'contraintes_multiples', detail: `« ${x.objet.texte} » est réglé deux fois` }
+    for (const c of cles) grandeurs.add(c)
   }
   if (!primitives.some((x) => x.genre !== 'sans_calcul'))
     return {

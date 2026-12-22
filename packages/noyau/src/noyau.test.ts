@@ -81,7 +81,16 @@ describe('grammaire', () => {
       ['Le taux de la taxe est fixé à 10 euros.', 'unite_incompatible'],
       ['Le délai prévu est fixé à dix jours ouvrables.', 'phrase_non_reconnue'],
       ['La couleur du véhicule est fixée à 3.', 'phrase_non_reconnue'],
-      ['Le taux est fixé à 10 %. Le taux est fixé à 20 %.', 'valeurs_contradictoires'],
+      ['Le taux est fixé à 10 %. Le taux est fixé à 20 %.', 'contraintes_multiples'],
+      [
+        'Le montant ne peut être inférieur à 20 euros. Le montant ne peut excéder 10 euros.',
+        'contraintes_multiples',
+      ],
+      ['Le montant est fixé à 20 euros. Le montant ne peut excéder 10 euros.', 'contraintes_multiples'],
+      // Seconde revue adverse de #1214 : conditions faites de mots connus, signe avalé.
+      ["Le montant en absence d'activité est fixé à 10 euros.", 'mot_hors_lexique'],
+      ['Le montant à la date de réception est fixé à 10 euros.', 'mot_hors_lexique'],
+      ['Le montant ≥ le plafond est fixé à 10 euros.', 'designation_conditionnelle'],
       // Phrases de la revue adverse de #1214 : la condition et la périodicité étaient avalées par le destinataire.
       [
         'Dans les dix jours qui suivent la séance, les procès-verbaux sont envoyés au ministre et au conseil uniquement sur demande.',
@@ -364,6 +373,16 @@ describe('certificat', () => {
     expect(lire('prévue au quatrième alinéa du I de')).toContain('incertain')
     expect(lire('prévue au dernier alinéa de')).toContain('incertain')
     expect(lire('prévue au IV de')).toContain('introuvable')
+    // Seconde revue : phrase, lettre sans parenthèse, titre inconnu qui clôt le bloc.
+    expect(lire('prévue à la dixième phrase de')).toBe('chemin non compris')
+    const autre = (renvoi: string, lignes: string[]) => {
+      const c = localiser(`${renvoi} l'article L. 1`, lignes)
+      return c.ok ? c.lignes.join(' ') : c.raison
+    }
+    expect(autre('mentionné au b de', ['a) Le montant.', 'b) (Abrogé).'])).toBe('subdivision abrogée')
+    expect(autre('mentionné au I de', ['I.- Le taux.', 'I quinquies.- Le montant.'])).toBe('I.- Le taux.')
+    expect(autre('mentionné au I de', ['I.- Le taux. II.- Le montant.'])).toContain('incertain')
+    expect(autre('mentionné à', ['Le montant.'])).toBe('Le montant.')
   })
 
   test('le littéral Catala relu redonne la constante', () => {
@@ -381,6 +400,9 @@ describe('certificat', () => {
         outils,
       ),
     ).rejects.toThrow('empreinte')
+    // Deux alinéas regroupés : même empreinte, autre rang.
+    const groupe = { ...loi, alineas: [loi.alineas.slice(0, 2).join('\n'), loi.alineas[2] ?? ''] }
+    expect(certifier(article, vers(groupe), outils)).rejects.toThrow('empreinte')
     const lu = reconnaitre(article.alineas[0] ?? '')
     if (!lu.ok) throw new Error(lu.detail)
     const r = await certifier(article, vers(loi), outils, {
