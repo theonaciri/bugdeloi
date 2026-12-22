@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from '
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import { DEBUT_AVEUGLES } from '@bugdeloi/core/traduction'
 import {
+  articleStatus,
   createSql,
   deskTask,
   directive,
@@ -525,6 +526,17 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .where(and(eq(deskTask.id, v1), neededDeskTask))
       expect(comptees).toEqual([])
 
+      // Article traduit par une autre voie entre deux examens : ses propres noms ne sont pas une collision.
+      await ecrire(async (tx) => {
+        await tx.delete(deskTask).where(eq(deskTask.id, revisionId))
+        await tx.update(deskTask).set({ priority: 0 }).where(eq(deskTask.id, v1))
+        await tx.insert(articleStatus).values({ articleId: id, level: 'N2' })
+      })
+      await examinerTraductions(db, fiches('Essai@v1', 'Nom déjà pris'))
+      expect((await lire(v1))?.priority).toBe(0)
+      expect(await lire(revisionId)).toBeNull()
+      await ecrire((tx) => tx.delete(articleStatus).where(eq(articleStatus.articleId, id)))
+
       // Fiche mise en cause par la relecture : rien ne bouge tant que la v1 est en ligne.
       await ecrire((tx) => tx.update(deskTask).set({ priority: -2 }).where(eq(deskTask.id, v1)))
       await examinerTraductions(db, fiches('Essai@v1'))
@@ -568,6 +580,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     } finally {
       await ecrire(async (tx) => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, v1))
+        await tx.delete(articleStatus).where(eq(articleStatus.articleId, id))
         for (const t of [v1, v2, v3, revisionId]) await tx.delete(deskTask).where(eq(deskTask.id, t))
       })
     }

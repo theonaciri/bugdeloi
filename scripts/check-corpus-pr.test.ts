@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '../packages/core/src/legi.ts'
@@ -164,6 +164,12 @@ test('le contrôle global accepte le contrat N1 en attente et refuse N2 avant ap
     )
     sansCalcul(autre)
     expect(check(first).exitCode).toBe(0)
+    for (const suffixe of ['v0', 'v1', 'v02']) {
+      const invalide = join(corpus, 'analyses', `${autre}.${suffixe}.md`)
+      copyFileSync(join(corpus, 'analyses', `${autre}.v2.md`), invalide)
+      expect(check(first).stderr.toString()).toContain('une nouvelle version de fiche se nomme')
+      rmSync(invalide)
+    }
     rmSync(join(corpus, 'analyses', `${autre}.md`))
     rmSync(join(corpus, 'analyses', `${autre}.v2.md`))
     sansCalcul(id)
@@ -199,4 +205,4 @@ test('le contrôle global accepte le contrat N1 en attente et refuse N2 avant ap
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
-})
+}, 30_000)

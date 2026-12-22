@@ -60,12 +60,13 @@ import {
   isNull,
   lte,
   ne,
+  not,
   or,
   type SQL,
   sql,
 } from 'drizzle-orm'
 import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
-import { notaText, taskLabel } from './desk-catalog.ts'
+import { alreadyTranslatedTask, notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import {
   chargerDeclarations,
@@ -468,14 +469,19 @@ async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
 /** Traduction en pause : fiche à réécrire, fiche mise en cause par la relecture, article qui ne calcule rien. */
 const PAUSE = { obstacle: -1, attendFiche: -2, sansObjet: -3 } as const
 
+function prochaineFiche(node: string) {
+  const version = (ficheFusionnee(node)?.version ?? 1) + 1
+  return { id: `analyst-${node}-v${version}`, version }
+}
+
 /** Ouvre la réécriture d'une fiche fusionnée, une seule fois par version. */
 async function ouvrirRevision(tx: Tx, payload: Ligne['payload'], motif: string) {
   const { node } = payload
-  const version = (ficheFusionnee(node)?.version ?? 1) + 1
+  const { id, version } = prochaineFiche(node)
   await tx
     .insert(deskTask)
     .values({
-      id: `analyst-${node}-v${version}`,
+      id,
       role: 'analyst',
       priority: 1,
       payload: {
@@ -563,7 +569,7 @@ const LOT = 20
 /** L'intégrateur peut mettre une traduction en attente après l'examen : il est donc refait, sans redémarrage. */
 const EXAMEN_MS = 10 * 60_000
 let examen: Promise<void> | null = null
-let prochainExamen = 0
+let dernierExamen = Number.NEGATIVE_INFINITY
 /**
  * Hors de toute prise, au démarrage puis toutes les dix minutes : met en pause les traductions que leur fiche empêche, ouvre la
  * réécriture de cette fiche, et relance celles qu'une nouvelle version a débloquées. Les fichiers sont lus avant ;
@@ -573,10 +579,18 @@ export async function examinerTraductions(database: Db, fiches: Fiches = enLigne
   const ouvertes = await database
     .select({ id: deskTask.id, payload: deskTask.payload, priority: deskTask.priority })
     .from(deskTask)
-    .where(and(eq(deskTask.role, 'translate'), isNull(deskTask.completedAt)))
+    // Un article déjà traduit ailleurs retrouverait ses propres noms dans le corpus et passerait pour une collision.
+    .where(and(eq(deskTask.role, 'translate'), isNull(deskTask.completedAt), not(alreadyTranslatedTask)))
+  const revisions = await database
+    .select({ id: deskTask.id })
+    .from(deskTask)
+    .where(and(eq(deskTask.role, 'analyst'), sql`${deskTask.payload} ? 'revision'`))
+  const ouvertesDeja = new Set(revisions.map((t) => t.id))
   const changements = ouvertes.flatMap((t) => {
     const suite = suiteSelonFiche(t, fiches)
-    return suite ? [{ t, suite }] : []
+    const faite =
+      suite?.motif && t.priority === suite.priority && ouvertesDeja.has(prochaineFiche(t.payload.node).id)
+    return suite && !faite ? [{ t, suite }] : []
   })
   for (let i = 0; i < changements.length; i += LOT)
     await database.transaction(async (tx) => {
@@ -595,15 +609,19 @@ export async function examinerTraductions(database: Db, fiches: Fiches = enLigne
     }, readWrite)
 }
 
-function examinerAuBesoin(database: Db): Promise<void> {
-  if (examen && Date.now() < prochainExamen) return examen
-  prochainExamen = Date.now() + EXAMEN_MS
-  examen = examinerTraductions(database).catch((error) => {
+async function examinerAuBesoin(database: Db): Promise<void> {
+  // Un seul examen à la fois : le délai court depuis la fin du précédent.
+  if (!examen && Date.now() - dernierExamen < EXAMEN_MS) return
+  examen ??= examinerTraductions(database)
+    .then(() => {
+      dernierExamen = Date.now()
+    })
     // Le prochain appel réessaie ; la prise contrôle de toute façon chaque fiche.
-    prochainExamen = 0
-    console.error('[guichet MCP] examen des traductions', error)
-  })
-  return examen
+    .catch((error) => console.error('[guichet MCP] examen des traductions', error))
+    .finally(() => {
+      examen = null
+    })
+  await examen
 }
 
 /** Ce qui empêche de traduire, dit comme motif de la fiche suivante ; `null` si rien ne l'empêche. */
@@ -646,10 +664,16 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       )
       .limit(1)
       .for('update')
-    const depassee =
-      tenue?.role === 'translate'
-        ? suiteSelonFiche({ id: tenue.id, payload: tenue.payload, priority: 0 }, enLigne)
-        : null
+    let depassee: Suite | null = null
+    if (tenue?.role === 'translate') {
+      const [traduite] = await tx
+        .select({ id: deskTask.id })
+        .from(deskTask)
+        .where(and(eq(deskTask.id, tenue.id), alreadyTranslatedTask))
+      depassee = traduite
+        ? { priority: PAUSE.sansObjet }
+        : suiteSelonFiche({ id: tenue.id, payload: tenue.payload, priority: 0 }, enLigne)
+    }
     if (tenue && depassee) {
       // La fiche a changé depuis la remise : ce travail serait refusé au dépôt, la session repart du guichet.
       await appliquerSuite(tx, tenue, depassee, eq(deskTask.id, tenue.id))

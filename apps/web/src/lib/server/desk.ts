@@ -10,8 +10,9 @@ import {
   workError,
   workSubmission,
 } from '@bugdeloi/db'
-import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, not, or, sql } from 'drizzle-orm'
 import {
+  alreadyTranslatedTask,
   currentDeskTask,
   neededDeskTask,
   newDeskTask,
@@ -108,6 +109,7 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, model:
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
         currentDeskTask,
+        not(alreadyTranslatedTask),
         MODELES_FORTS.test(model)
           ? undefined
           : sql`(select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}

@@ -459,11 +459,16 @@ for (const file of v2Analyses) {
     )
     process.exit(1)
   }
+  const version = /\.v([1-9]\d*)\.md$/.exec(file)?.[1]
+  if (!version || Number(version) < 2) {
+    console.error(`[N1 ECHEC] ${file} : une nouvelle version de fiche se nomme \`.v2.md\`, \`.v3.md\`…`)
+    process.exit(1)
+  }
   const block = interfaceBlock(fiche)
   const article = /LEGIARTI\d{12}/.exec(file)?.[0] ?? ''
   // Une réécriture peut conclure que l'article ne calcule rien. Une traduction exige une interface dans la dernière
   // fiche seulement : une version antérieure hors périmètre reste telle quelle.
-  const suivante = file.replace(/\.v(\d+)\.md$/, (_, n) => `.v${Number(n) + 1}.md`)
+  const suivante = file.replace(/\.v\d+\.md$/, `.v${Number(version) + 1}.md`)
   if (
     !block &&
     !sheetNeedsInterface(fiche) &&
@@ -474,12 +479,7 @@ for (const file of v2Analyses) {
     console.error(`[N1 ECHEC] ${file} : une fiche v2+ doit déclarer son interface dans un bloc \`\`\`catala.`)
     process.exit(1)
   }
-  const version = /\.v([1-9]\d*)\.md$/.exec(file)?.[1]
-  if (
-    !version ||
-    Number(version) < 2 ||
-    !frozenAnalysis(join(workdir, file))?.version?.endsWith(`@v${version}`)
-  ) {
+  if (!frozenAnalysis(join(workdir, file))?.version?.endsWith(`@v${version}`)) {
     console.error(`[N1 ECHEC] ${file} : la version déclarée dans la fiche doit correspondre à son nom.`)
     process.exit(1)
   }
