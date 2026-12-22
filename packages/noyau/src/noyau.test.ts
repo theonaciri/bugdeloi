@@ -95,6 +95,7 @@ describe('grammaire', () => {
         "Le montant mentionné au 1° de l'article L. 213-1 est fixé à 20 euros. Le montant maximal mentionné à l'article L. 213-1 ne peut excéder 10 euros.",
         'contraintes_multiples',
       ],
+      ['Le montant notifié au ministre est fixé à 10 euros.', 'mot_hors_lexique'],
       ['Le montant § est fixé à 10 euros.', 'designation_conditionnelle'],
       // Seconde revue adverse de #1214 : conditions faites de mots connus, signe avalé.
       ["Le montant en absence d'activité est fixé à 10 euros.", 'mot_hors_lexique'],
@@ -392,6 +393,33 @@ describe('certificat', () => {
     expect(autre('mentionné au I de', ['I.- Le taux.', 'I quinquies.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné au I de', ['I.- Le taux. II.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné à', ['Le montant.'])).toBe('Le montant.')
+    // L3142-88 : LEGI coupe une phrase en deux lignes.
+    const coupe = [
+      "Le salarié informe l'employeur, prévu aux articles L. 2123-9,",
+      'L. 3123-7 et L. 4135-7.',
+      'Le délai est de deux mois.',
+      'Il est public.',
+    ]
+    expect(autre('mentionné au premier alinéa de', coupe)).toContain('incertain')
+    expect(autre('mentionné au troisième alinéa de', coupe)).toContain('incertain')
+    expect(autre('mentionné au dernier alinéa de', coupe)).toBe('Il est public.')
+    expect(autre('mentionné au dernier alinéa de', coupe.slice(0, 2))).toContain('incertain')
+    // Quatrième revue : formulations réelles de LEGI (L227-1, L422-8, 661, R416-8, 238 bis C), et « a) » suivi de « 1° ».
+    for (const vide of [
+      '(Paragraphe abrogé)',
+      'Paragraphe abrogé',
+      '(Alinéa abrogé).',
+      '(Dispositions abrogées)',
+      '(Sans objet)',
+      '(Sans objet) ;',
+    ])
+      expect([vide, autre('mentionné au II de', ['I. - Un.', `II. - ${vide}`])]).toEqual([
+        vide,
+        'subdivision abrogée',
+      ])
+    expect(
+      autre('mentionné au a) de', ['a) Opérations au crédit :', '1° Un ;', '2° Deux.', 'b) Autres.']),
+    ).toBe('passage incomplet')
     // Troisième revue : L422-4 (« 1°) » puis « 1° bis) ») et 50-0 (« 2. » qui suit un « 2° »).
     expect(autre('mentionné au 1° de', ['1°) Un avis ;', '1° bis) Un délai ;', '2°) Un taux.'])).toContain(
       'incertain',
@@ -411,6 +439,42 @@ describe('certificat', () => {
     ).toContain('incertain')
     expect(autre('mentionné au deuxième alinéa de', ['Le taux.', 'A. - Le délai.'])).toContain('incertain')
     expect(autre('mentionné au 2° de', ['Le taux :', '1° Un ;', '2° Deux.'])).toBe('2° Deux.')
+  })
+
+  test('deux contraintes sur le même passage de LEGI sont refusées, quelle que soit l’écriture du renvoi', async () => {
+    // Quatrième revue de #1214 : code implicite ou nommé, passage contenu dans un autre.
+    const cible = epingler('L213-1', [
+      'I. - Le montant est fixé par décret :',
+      '1° Pour le montant initial ;',
+      '2° Pour le montant final.',
+      'II. - Le montant maximal est révisé.',
+    ])
+    const essai = async (a: string, b: string) => {
+      const source = epingler('D213-1', [
+        `Le montant ${a} est fixé à 20 euros.`,
+        `Le montant maximal ${b} ne peut excéder 10 euros.`,
+      ])
+      const r = await certifier(source, vers(cible), outils)
+      return r.ok ? 'certifié' : r.motif
+    }
+    expect(
+      await essai(
+        "mentionné au I de l'article L. 213-1",
+        "mentionné au I de l'article L. 213-1 du code de la consommation",
+      ),
+    ).toBe('contraintes_multiples')
+    expect(
+      await essai("mentionné au 1° du I de l'article L. 213-1", "mentionné au I de l'article L. 213-1"),
+    ).toBe('contraintes_multiples')
+    expect(
+      await essai(
+        "mentionné au I de l'article L. 213-1",
+        "mentionné à l'article L. 213-1 du code de la consommation",
+      ),
+    ).toBe('contraintes_multiples')
+    expect(await essai("mentionné au I de l'article L. 213-1", "mentionné au II de l'article L. 213-1")).toBe(
+      'certifié',
+    )
   })
 
   test('le littéral Catala relu redonne la constante', () => {

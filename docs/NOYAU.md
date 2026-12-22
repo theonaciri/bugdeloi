@@ -17,7 +17,8 @@ LEGI ─→ grammaire ─→ primitives ─→ obligations (Z3) ─→ Catala en
    LEGI, et non à ce que la PR affirme.
 2. **Chaque mot est couvert.** Une phrase n'est reconnue que si une forme de la grammaire la couvre en entier. Dans un groupe
    nominal, chaque mot doit figurer dans `lexique.json`, et seul « de » relie les noms : « en », « à » ou « pour » ne passent que
-   dans une locution relue. Deux contraintes sur la même grandeur entraînent une abstention.
+   dans une locution relue. Deux contraintes sur la même grandeur, ou
+   dont les renvois mènent au même passage de LEGI, entraînent une abstention.
 3. **Chaque constante** est lue par le serveur, puis réécrite par un code indépendant qui doit redonner les mots du texte. Le
    nombre imprimé dans le Catala est relu lui aussi.
 4. **Chaque renvoi** mène à une seule version applicable ; la CI demande à LEGI s'il en existe une autre sous le même numéro. La subdivision citée y existe, n'est pas abrogée, et emploie l'un des

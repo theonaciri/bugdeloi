@@ -62,6 +62,8 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
 }
 
 const numerotee = (l: string) => NUMERO.possible.test(l) || LETTRE.possible.test(l)
+/** Un alinéa finit par une ponctuation. Sinon LEGI a coupé une phrase, et compter les lignes ne compte plus les alinéas. */
+const acheve = (l: string) => /[.;:](?: ?["»)])?$/.test(l)
 const sansTitre = (l: string) => l.replace(ROMAIN.sur, '').replace(NUMERO.sur, '').replace(LETTRE.sur, '')
 
 export type Cible = { ok: true; lignes: string[] } | { ok: false; raison: string }
@@ -102,14 +104,21 @@ export function localiser(renvoi: string, alineas: string[]): Cible {
       // dernier alinéa ne dépend pas du décompte, sauf s'il est lui-même numéroté.
       const avant = dernier ? [visee ?? ''] : lignes.slice(0, n)
       const autreTitre = avant.some((l) => etranger(l) || (ROMAIN.possible.test(l) && l !== lignes[0]))
-      if (visee && !avant.some(numerotee) && !autreTitre) trouve = [visee]
+      const comptees = dernier ? lignes.slice(-2) : lignes.slice(0, n)
+      if (visee && comptees.every(acheve) && !avant.some(numerotee) && !autreTitre) trouve = [visee]
     }
     if (!trouve?.length) return { ok: false, raison: `« ${tout.trim()} » introuvable ou incertain` }
     lignes = trouve
   }
   const contenu = lignes.map(sansTitre).join(' ').trim()
   if (!contenu) return { ok: false, raison: 'subdivision vide' }
-  if (/^[([ ]*(?:abrogé|supprimé|périmé|disjoint|annulé)e?s?(?!\p{L})/iu.test(contenu))
+  // « (Abrogé) », « Paragraphe abrogé », « (Dispositions abrogées) », « (Sans objet) » : le passage n'a plus de contenu.
+  if (
+    /^[([ ]*(?:\p{L}+ ){0,3}(?:abrog|supprim|périm|disjoint|annul|sans objet|transféré)/iu.test(contenu) ||
+    (contenu.length < 80 && /abrog|sans objet/i.test(contenu))
+  )
     return { ok: false, raison: 'subdivision abrogée' }
+  // Un passage qui finit par « : » annonce une suite que le noyau n'a pas rattachée.
+  if (/:$/.test(lignes.at(-1) ?? '')) return { ok: false, raison: 'passage incomplet' }
   return { ok: true, lignes }
 }

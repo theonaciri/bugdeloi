@@ -544,7 +544,7 @@ function limite(d: Limite, prog: Programme, pris: Set<string>): Sortie {
         : 'décimal'
   const suffixe =
     nature === 'décimal' && d.mesure.unite !== 'millionième' ? ` en ${UNITE_NOM[d.mesure.unite]}` : ''
-  const q = nommer('valeur', { ...d.objet, texte: `${d.objet.texte}${suffixe}` }, pris)
+  const q = nommer(`valeur${suffixe.replaceAll(' ', '_')}`, d.objet, pris)
   prog.entrees.push({ nom: q, nature, sens: `${d.objet.texte}${suffixe}.` })
   const max = d.sens === 'maximum'
   const borne =
@@ -612,11 +612,8 @@ export function programmer(primitives: Primitive[]): Programme {
     else if (p.genre === 'valeur_fixée')
       prog.constantes.push({
         nom: nommer(
-          'fixé',
-          {
-            ...p.objet,
-            texte: `${p.objet.texte}${['jour', 'mois', 'an', 'heure'].includes(p.mesure.unite) ? ` en ${UNITE_NOM[p.mesure.unite]}` : ''}`,
-          },
+          `fixé${['jour', 'mois', 'an', 'heure'].includes(p.mesure.unite) ? `_en_${UNITE_NOM[p.mesure.unite]}` : ''}`,
+          p.objet,
           pris,
         ),
         titre: p.objet.texte,

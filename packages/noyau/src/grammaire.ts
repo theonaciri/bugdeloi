@@ -83,7 +83,7 @@ const INTERDITS =
  */
 const LIAISONS = new Set(['le', 'la', 'les', 'l', 'un', 'une', 'du', 'de', 'des', 'd'])
 const LOCUTIONS =
-  /mise en demeure|autorisation d'absence|droit à la retraite progressive|société d'investissement à capital variable|(?:^|(?<=notifié ))au ministre/g
+  /mise en demeure|autorisation d'absence|droit à la retraite progressive|société d'investissement à capital variable|^au ministre/g
 const CONNUS = new Set(lexique as string[])
 
 /**
@@ -213,7 +213,11 @@ const FORMES: Forme[] = [
           genre: 'délai',
           passage,
           depart: designation(g.depart ?? '', ou('depart'), / ou réglementaire$/),
-          acte: designation(`${g.acte} doit être ${g.fait}`, ou('acte'), / doit être(?= )/),
+          acte: designation(
+            `${g.acte} doit être ${g.fait}`,
+            ou('acte'),
+            / doit être notifié au(?= ministre )/,
+          ),
           mesure,
           depart_discute: g.mode === 'à compter de',
           exception: {

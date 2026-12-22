@@ -180,7 +180,7 @@ export async function certifier(
   if (!representation.primitives.some((p) => p.genre !== 'sans_calcul'))
     return { ok: false, motif: 'aucune_regle', detail: 'Aucune primitive' }
   const dependances: Dependance[] = []
-  const cibles = new Map<number, { t: TexteEpingle; texte: string }>()
+  const cibles = new Map<number, { t: TexteEpingle; lignes: string[]; texte: string }>()
   let [debut, fin] = [article.date_debut, article.date_fin]
   for (const r of renvois(representation.primitives)) {
     const mots = texte.slice(r.passage.debut, r.passage.fin)
@@ -199,7 +199,7 @@ export async function certifier(
         motif: 'renvoi_non_resolu',
         detail: `« ${mots} », dans ${t.legiarti} : ${lieu.raison}`,
       }
-    cibles.set(r.passage.debut, { t, texte: lieu.lignes.join(' ') })
+    cibles.set(r.passage.debut, { t, lignes: lieu.lignes, texte: lieu.lignes.join(' ') })
     debut = precede(debut, t.date_debut)
     if (t.date_fin && (!fin || t.date_fin < fin)) fin = t.date_fin
     dependances.push({
@@ -220,6 +220,18 @@ export async function certifier(
       motif: 'renvoi_non_resolu',
       detail: 'Les versions visées ne sont jamais en vigueur ensemble',
     }
+
+  // Deux contraintes dont les renvois mènent au même passage, ou dont l'un contient l'autre, peuvent viser la même grandeur.
+  // La comparaison porte sur le passage trouvé dans LEGI, donc sur aucune façon d'écrire le renvoi.
+  const regles = representation.primitives.flatMap((p) =>
+    p.genre === 'valeur_fixée' || p.genre === 'limite'
+      ? [p.objet.renvois.flatMap((r) => cibles.get(r.passage.debut) ?? [])]
+      : [],
+  )
+  const chevauche = (a: (typeof regles)[number], b: (typeof regles)[number]) =>
+    a.some((x) => b.some((y) => x.t.legiarti === y.t.legiarti && x.lignes.some((l) => y.lignes.includes(l))))
+  if (regles.some((a, i) => regles.slice(i + 1).some((b) => chevauche(a, b))))
+    return { ok: false, motif: 'contraintes_multiples', detail: 'Deux règles visent le même passage' }
 
   const controles: Certificat['controles'] = []
   for (const m of mesures(representation.primitives)) {

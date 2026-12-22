@@ -137,7 +137,13 @@ jobs:
           bun scripts/noyau.ts verifier > "$log" 2>&1 || finish REJECTED 'Noyau · certificats' "$?"
           tail -n 1 "$log"
           # Le rejeu ne lit que les fichiers de la PR : leurs textes sont comparés à LEGI, que la PR ne peut pas changer.
-          BDL_ORIGIN=https://bugdeloi.theonaciri.fr CI=true bun --no-env-file scripts/noyau.ts confronter --base "$BASE_SHA" > "$log" 2>&1 || finish REJECTED 'Noyau · textes LEGI' "$?"
+          status=0
+          BDL_ORIGIN=https://bugdeloi.theonaciri.fr CI=true bun --no-env-file scripts/noyau.ts confronter --base "$BASE_SHA" > "$log" 2>&1 || status=$?
+          case "$status" in
+            0) ;;
+            2) finish FAULT 'Noyau · LEGI injoignable' "$status" ;;
+            *) finish REJECTED 'Noyau · textes LEGI' "$status" ;;
+          esac
           tail -n 1 "$log"
           status=0
           docker run --rm --pull=never --network=none --read-only \

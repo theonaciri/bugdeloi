@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { legalTextHash } from '../packages/core/src/legi.ts'
 import type { TexteEpingle } from '../packages/noyau/src/certificat.ts'
-import { ecarts, homonymes, verifier } from './noyau.ts'
+import { appelerSite, ecarts, homonymes, verifier } from './noyau.ts'
 
 const PUBLIE = resolve(import.meta.dir, '../certificats')
 const dossiers: string[] = []
@@ -127,5 +127,20 @@ describe('falsifications', () => {
     ).toContain('plusieurs versions')
     expect(homonymes(epingle, []).join()).toContain('introuvable')
     expect(ecarts(epingle, null, '2026-12-22')).toEqual(['inconnu de LEGI'])
+  })
+
+  test('une coupure du réseau est réessayée, une panne durable n’est pas un succès', async () => {
+    let appels = 0
+    const bon = () => new Response(JSON.stringify({ result: { content: [{ text: '{"id":"x"}' }] } }))
+    const instable = async () => {
+      if (++appels < 3) throw new Error('ECONNRESET')
+      return bon()
+    }
+    expect(
+      await appelerSite<{ id: string }>('http://essai', 'get_article', {}, instable, async () => {}),
+    ).toEqual({ id: 'x' })
+    expect(appels).toBe(3)
+    const mort = async () => new Response('', { status: 503 })
+    expect(appelerSite('http://essai', 'get_article', {}, mort, async () => {})).rejects.toThrow('HTTP 503')
   })
 })

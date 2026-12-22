@@ -267,29 +267,52 @@ export function ecarts(t: TexteEpingle, l: Fiche | null, date: string): string[]
   return out
 }
 
-async function appelerSite<T>(origine: string, outil: string, parametres: object): Promise<T> {
-  for (let essai = 0; ; essai++) {
-    const r = await fetch(`${origine}/api/mcp`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name: outil, arguments: parametres },
-      }),
-      signal: AbortSignal.timeout(20_000),
-    })
-    if (r.ok) {
-      const corps = (await r.json()) as { result?: { isError?: boolean; content?: { text?: string }[] } }
+/** Le site n'a pas répondu : une panne, qui ne dit rien des certificats. */
+class SiteInjoignable extends Error {}
+
+export async function appelerSite<T>(
+  origine: string,
+  outil: string,
+  parametres: object,
+  demander: (url: string, options: RequestInit) => Promise<Response> = fetch,
+  attendre: (ms: number) => Promise<unknown> = Bun.sleep,
+): Promise<T> {
+  let echec = ''
+  for (let essai = 0; essai < 10; essai++) {
+    let pause = 2 * (essai + 1)
+    let r: Response | null = null
+    let recu = ''
+    try {
+      r = await demander(`${origine}/api/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: outil, arguments: parametres },
+        }),
+        signal: AbortSignal.timeout(20_000),
+      })
+      recu = await r.text()
+    } catch (e) {
+      echec = e instanceof Error ? e.message : String(e)
+      r = null
+    }
+    if (r?.ok) {
+      const corps = JSON.parse(recu) as { result?: { isError?: boolean; content?: { text?: string }[] } }
       const texte = corps.result?.content?.[0]?.text
       if (!texte || corps.result?.isError)
         throw new Error(`${outil} ${JSON.stringify(parametres)} : réponse illisible`)
       return JSON.parse(texte) as T
     }
-    if (essai === 9) throw new Error(`${outil} ${JSON.stringify(parametres)} : HTTP ${r.status}`)
-    await Bun.sleep(Math.min(Number(r.headers.get('retry-after')) || 2 * (essai + 1), 60) * 1000)
+    if (r) {
+      echec = `HTTP ${r.status}`
+      pause = Number(r.headers.get('retry-after')) || pause
+    }
+    await attendre(Math.min(pause, 60) * 1000)
   }
+  throw new SiteInjoignable(`${outil} ${JSON.stringify(parametres)} : ${echec}`)
 }
 
 async function lireLegi(origine: string, id: string): Promise<Fiche | null> {
@@ -403,15 +426,21 @@ if (import.meta.main) {
     const ids = aConfronter(b >= 0 ? reste[b + 1] : undefined)
     const { examines_le } = lireBilan(DOSSIER)
     let mauvais = 0
-    await parLots(ids, async (id) => {
-      const t = textes.get(id) as TexteEpingle
-      const e = [
-        ...ecarts(t, await lireLegi(origine, id), examines_le),
-        ...(await chercherHomonymes(origine, t)),
-      ]
-      if (e.length) mauvais++
-      for (const x of e) console.error(`${id} : ${x}`)
-    })
+    try {
+      await parLots(ids, async (id) => {
+        const t = textes.get(id) as TexteEpingle
+        const e = [
+          ...ecarts(t, await lireLegi(origine, id), examines_le),
+          ...(await chercherHomonymes(origine, t)),
+        ]
+        if (e.length) mauvais++
+        for (const x of e) console.error(`${id} : ${x}`)
+      })
+    } catch (e) {
+      if (!(e instanceof SiteInjoignable)) throw e
+      console.error(e.message)
+      process.exit(2)
+    }
     console.log(`${ids.length} textes comparés à LEGI, ${mauvais} écart(s).`)
     if (mauvais) process.exit(1)
   } else if (commande === 'etat') {
