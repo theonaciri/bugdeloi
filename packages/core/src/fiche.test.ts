@@ -451,6 +451,16 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
   expect(lu.regles.at(-1)?.alors).toBe('recevable est vrai pour un retraité')
   expect(lu.entrees.map((e) => e.nom)).toContain('mention_d344_5_8')
   expect(controler(lu, segments, mesures)).toEqual([])
+  // Deux champs qui ne diffèrent que par un accent restent distincts ; un nom approché entre les deux ne change pas.
+  const champ = (nom: string) => ({ nom, type: 'date', sens: 'Date reçue du dossier.' })
+  const proches = lireFormulaire({
+    structures: [
+      { nom: 'A', champs: [champ('date_début')] },
+      { nom: 'B', champs: [champ('date_debut')] },
+    ],
+    regles: [{ segments: ['A1'], si: 'date_début, date_debut et Date_Debut', alors: 'rien' }],
+  })
+  expect(proches.regles[0]?.si).toBe('date_début, date_debut et Date_Debut')
   // Un mot réservé garde son écriture : le contrôle doit le voir.
   expect(lireFormulaire({ entrees: [{ nom: 'Maximum' }] }).entrees[0]?.nom).toBe('Maximum')
 })

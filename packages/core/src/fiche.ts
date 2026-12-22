@@ -245,9 +245,13 @@ function aligner(form: FicheForm): FicheForm {
   const remplacements = [...champs, ...variantes]
     .filter(({ brut, propre }) => brut && brut !== propre)
     .sort((a, b) => b.brut.length - a.brut.length)
-  const parCle = new Map(
-    champs.filter(({ propre }) => propre.includes('_')).map((c) => [cle(c.propre), c.propre]),
-  )
+  // Un nom déjà exact ne change jamais. Un nom approché n'est corrigé que si un seul champ lui correspond.
+  const exacts = new Set(champs.map((c) => c.propre))
+  const parCle = new Map<string, string | null>()
+  for (const nom of exacts) {
+    const k = cle(nom)
+    parCle.set(k, parCle.has(k) ? null : nom)
+  }
   const texte = (t: string) => {
     let suite = t
     for (const { brut, propre } of remplacements)
@@ -255,7 +259,9 @@ function aligner(form: FicheForm): FicheForm {
         new RegExp(`(?<![\\p{L}\\p{N}_])${echapper(brut)}(?![\\p{L}\\p{N}_])`, 'gu'),
         () => propre,
       )
-    return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+/gu, (mot) => parCle.get(cle(mot)) ?? mot)
+    return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+/gu, (mot) =>
+      exacts.has(mot) ? mot : (parCle.get(cle(mot)) ?? mot),
+    )
   }
   const renommer = (c: Champ) => ({ ...c, nom: nomChamp(c.nom) })
   return {
@@ -859,7 +865,7 @@ export const PRIORITES = [
 
 /** Ajoutée à la convention quand la fiche reçoit une liste. */
 export const LISTES_RECUES =
-  'Une liste non reçue est inconnue, jamais vide, même si son état « est_complète » est vrai. Un total exact, un maximum ou « aucun élément ne… » demandent une liste reçue et établie complète. Un élément déjà connu qui suffit à la réponse la rend certaine.'
+  'Une liste non reçue est inconnue, jamais vide, même si son état « est_complète » est vrai. Un total exact, un maximum ou « aucun élément ne… » demandent une liste reçue et établie complète, sauf si les éléments connus et les limites du texte donnent déjà la même réponse quels que soient les éléments manquants : un taux plafonné à 100 % dont une ligne vaut 100 % a un maximum certain.'
 
 /** Cas témoins de cette lecture, donnés aux agents qui rédigent, critiquent et traduisent. */
 export const TEMOINS = [
