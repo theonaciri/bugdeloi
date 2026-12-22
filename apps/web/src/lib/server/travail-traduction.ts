@@ -15,8 +15,8 @@ import {
   DEBUT_AVEUGLES,
   type Declaration,
   lireDeclaration,
-  sansHomonymes,
   type TestForm,
+  type TestPublie,
   type TraductionForm,
 } from '@bugdeloi/core/traduction'
 import { runViaSandboxService } from '@bugdeloi/runner/client'
@@ -317,38 +317,11 @@ const REGLES_TESTS = [
   '  Calcule le résultat attendu à la main depuis le texte, avant de regarder une règle.',
 ]
 
-export interface TestPublie {
-  nom: string
-  sens: string
-  code: string
-}
-
 /** Fichier publié d'une traduction, tel que le site le sert. Vide s'il n'existe pas. */
 export function traductionPubliee(path: string): string {
   const racine = resolveCorpusRoot()
   const chemin = racine && path ? join(racine, path.replace(/^corpus\//, '')) : ''
   return chemin && existsSync(chemin) ? readFileSync(chemin, 'utf8').replace(/\r/g, '') : ''
-}
-
-/** Tests d'un fichier publié, sous le nom court que porte un formulaire : « TestXMentionManquante » donne « MentionManquante ». */
-export function testsPublies(fichier: string): TestPublie[] {
-  const lus = fichier
-    .split(/^#\[test\]\s*$/m)
-    .slice(1)
-    .flatMap((bloc) => {
-      const code = (bloc.split(/^```/m)[0] ?? '').trim()
-      const complet = /^déclaration champ d'application (\S+?):/m.exec(code)?.[1]
-      const teste = /^ {2}\S+ champ d'application (\S+)/m.exec(code)?.[1]
-      if (!complet || !teste) return []
-      const [debut = '', aveugle] = new RegExp(`^Test(?:${teste})?(Aveugle)?`).exec(complet) ?? []
-      const nom = complet.slice(debut.length) || complet
-      const sens = /# Cas d'essai synthétique[^:]*: (.+)/.exec(code)?.[1] ?? 'test déjà publié'
-      return [{ aveugle: Boolean(aveugle), test: { nom, sens, code } }]
-    })
-  // Même cas : même code, une fois retirés le nom et l'explication.
-  const cas = (t: TestPublie) => t.code.replace(/^.*champ d'application Test.*$|^ *#.*$/gm, '')
-  const [premiers, seconds] = [false, true].map((v) => lus.filter((l) => l.aveugle === v).map((l) => l.test))
-  return [...(premiers ?? []), ...sansHomonymes(premiers ?? [], seconds ?? [], cas)]
 }
 
 export function texteTraduction(

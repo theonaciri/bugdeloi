@@ -79,7 +79,8 @@ est trouvé après, l'orchestrateur rouvre la tâche `translate-…` (`completed
 `payload.retraduction = {"motif": "…", "depuis": "<date ISO de la réouverture>"}` : les refus antérieurs à cette date sont clos. Si le défaut vient de la fiche, il met `priority` à -2 et ouvre la révision
 `analyst-…-vN` : la traduction repart quand la nouvelle fiche est en ligne. L'intégrateur ne remplace un fichier de main que
 pour ces tâches. La reprise part de la version intégrée et de ce motif, et garde tous ses tests. Si l'article a été
-traduit hors du guichet, l'agent reçoit les tests du fichier publié et doit les rendre sous les mêmes noms.
+traduit hors du guichet, l'agent reçoit les tests du fichier publié et doit les rendre sous les mêmes noms. Si une autre PR change ce fichier
+pendant la reprise, ou si un test en ligne manquait, l'intégrateur écarte le dépôt et la reprise recommence.
 
 ## Intégration
 

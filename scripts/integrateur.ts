@@ -17,6 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { testsEffaces } from '../packages/core/src/traduction.ts'
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
@@ -438,6 +439,55 @@ export function remettreAuDepart(paths: string[], cwd = DEPOT) {
   if (nouveaux.length) commande(['git', 'rm', '--quiet', '--', ...nouveaux], cwd)
 }
 
+/** Le fichier de main a-t-il changé après cette date, par une autre PR ? */
+export function changeDepuis(path: string, date: Date, cwd = DEPOT): boolean {
+  const { sortie } = commande(['git', 'log', '-1', '--format=%cI', 'origin/main', '--', path], cwd)
+  return sortie !== '' && new Date(sortie) > date
+}
+
+/**
+ * Dépôts dont une autre PR a publié ou corrigé le fichier entre-temps : ils effaceraient son travail. Une reprise
+ * recommence depuis la version en ligne ; tout autre dépôt est écarté. Rend ceux qui restent valables.
+ */
+export async function ecarterDepasses(depots: Depot[], depasse: (d: Depot, depuis: Date | null) => boolean) {
+  if (!depots.length) return depots
+  const taches = await db
+    .select({ id: deskTask.id, payload: deskTask.payload })
+    .from(deskTask)
+    .where(
+      inArray(
+        deskTask.id,
+        depots.map((d) => d.taskId),
+      ),
+    )
+  const reprises = new Map(taches.map((t) => [t.id, t.payload.retraduction]))
+  const perdus = depots.filter((d) => {
+    const reprise = reprises.get(d.taskId)
+    return depasse(d, reprise ? new Date(reprise.depuis ?? d.createdAt) : null)
+  })
+  for (const d of perdus)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(workSubmission)
+        .set({ status: 'ecartee', note: 'Le fichier a changé sur main entre-temps.' })
+        .where(eq(workSubmission.id, d.id))
+      if (reprises.get(d.taskId))
+        await tx
+          .update(deskTask)
+          .set({
+            completedAt: null,
+            submittedLeaseDigest: null,
+            releaseReason: null,
+            priority: 30,
+            payload: sql`jsonb_set(${deskTask.payload}, '{retraduction,depuis}', to_jsonb(now()))`,
+            touchedAt: sql`now()`,
+          })
+          .where(eq(deskTask.id, d.taskId))
+    })
+  if (perdus.length) log(`${perdus.length} fichier(s) changé(s) sur main entre-temps : dépôts écartés`)
+  return depots.filter((d) => !perdus.includes(d))
+}
+
 /** Retire des fichiers de la branche. Sans fichier restant, la PR est fermée. */
 function retirerDeLaBranche(train: Train, paths: string[], motif: string) {
   const presents = paths.filter((p) => train.fichiers.includes(p))
@@ -505,7 +555,7 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   const rendus = await db
     .select({ path: workSubmission.path })
     .from(workSubmission)
-    .where(and(eq(workSubmission.train, branche), eq(workSubmission.status, 'refusee')))
+    .where(and(eq(workSubmission.train, branche), inArray(workSubmission.status, ['refusee', 'ecartee'])))
   const train = lireTrain(
     pr,
     depots.map((d) => d.path),
@@ -761,7 +811,9 @@ export function placeDuDepot(
   retraduction: boolean,
 ): 'ajouter' | 'remplacer' | 'ecarter' {
   if (publie === null) return 'ajouter'
-  const memeArticle = new RegExp(`^#{1,6} [^\\n]*\\|\\s*${depot.node}\\b`, 'm').test(publie)
+  // Un fichier qui porte plusieurs articles ne se remplace pas par la traduction d'un seul.
+  const articles = [...publie.matchAll(/^#{1,6} [^\n]*\|\s*(LEGIARTI\d{12})\b/gm)].map((m) => m[1])
+  const memeArticle = articles.length === 1 && articles[0] === depot.node
   return depot.role === 'translate' && retraduction && memeArticle && !memeContenu(depot.content, publie)
     ? 'remplacer'
     : 'ecarter'
@@ -784,6 +836,16 @@ async function ouvrir(role: Role): Promise<boolean> {
 
   const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`
   placer(branche, 'origin/main')
+  // Une reprise recommence si le fichier a changé depuis sa réouverture, ou si elle effaçait un test en ligne.
+  depots = await ecarterDepasses(depots, (d, depuis) => {
+    const fichier = join(DEPOT, d.path)
+    if (depuis === null || !existsSync(fichier)) return false
+    return (
+      changeDepuis(d.path, depuis) ||
+      testsEffaces(readFileSync(fichier, 'utf8').replace(/\r/g, ''), d.content).length > 0
+    )
+  })
+  if (depots.length === 0) return false
   const taches = await db
     .select({ id: deskTask.id, payload: deskTask.payload })
     .from(deskTask)
@@ -1002,6 +1064,14 @@ async function passage() {
         continue
       }
       ouverts++
+      if (!dryRun) {
+        // Un fichier changé sur main depuis le départ du train serait en conflit, ou écrasé.
+        const depart = pointDeDepart(`origin/${branche}`)
+        await ecarterDepasses(
+          await depotsDuTrain(branche),
+          (d) => !commande(['git', 'diff', '--quiet', depart, 'origin/main', '--', d.path], DEPOT, true).ok,
+        )
+      }
       const train = await etatDuTrain(branche, pr)
       const decision = decider(train, Date.now())
       const raison = 'raison' in decision ? `, ${decision.raison}` : ''

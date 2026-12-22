@@ -47,6 +47,7 @@ import {
   type TestForm,
   type TraductionForm,
   testsPerdus,
+  testsPublies,
 } from '@bugdeloi/core/traduction'
 import {
   type Db,
@@ -98,7 +99,6 @@ import {
   ficheFusionnee,
   fichier,
   nomDejaPris,
-  testsPublies,
   texteTraduction,
   traductionPubliee,
 } from './travail-traduction.ts'

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { nomType } from '@bugdeloi/core/fiche'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
-import { DEBUT_AVEUGLES } from '@bugdeloi/core/traduction'
+import { DEBUT_AVEUGLES, testsEffaces, testsPublies } from '@bugdeloi/core/traduction'
 import {
   articleStatus,
   createSql,
@@ -44,7 +44,6 @@ import {
   ficheFusionnee,
   nomDejaPris,
   resumer,
-  testsPublies,
   traductionPubliee,
 } from './travail-traduction.ts'
 
@@ -106,6 +105,10 @@ test('les tests d’une traduction publiée hors du guichet se retrouvent sous l
   expect(new Set(noms).size).toBe(noms.length)
   expect(noms).toContain('MêmeLieu')
   expect(noms).toContain('AveugleMêmeLieu')
+  const fichier = traductionPubliee('cmf/livre1/titre3/chapitre1/section8/article_l131-56.catala_fr')
+  expect(testsEffaces(fichier, fichier)).toEqual([])
+  const sansUn = fichier.replace(/^#\[test\]\n(déclaration champ d'application \S*AveugleMêmeLieu:)/m, '$1')
+  expect(testsEffaces(fichier, sansUn).map(nomType)).toEqual(['AveugleMêmeLieu'])
 })
 
 test('un examen en échec attend la fin des autres', async () => {

@@ -370,6 +370,44 @@ export function sansHomonymes<T extends { nom: string }>(
   })
 }
 
+export interface TestPublie {
+  nom: string
+  /** Nom écrit dans le fichier, sans le nom du champ d'application. */
+  brut: string
+  sens: string
+  code: string
+}
+
+/** Tests d'un fichier publié, sous le nom court que porte un formulaire : « TestXMentionManquante » donne « MentionManquante ». */
+export function testsPublies(fichier: string): TestPublie[] {
+  const lus = fichier
+    .split(/^#\[test\]\s*$/m)
+    .slice(1)
+    .flatMap((bloc) => {
+      const code = (bloc.split(/^```/m)[0] ?? '').trim()
+      const complet = /^déclaration champ d'application (\S+?):/m.exec(code)?.[1]
+      const teste = /^ {2}\S+ champ d'application (\S+)/m.exec(code)?.[1]
+      if (!complet || !teste) return []
+      const [debut = '', aveugle] = new RegExp(`^Test(?:${teste})?(Aveugle)?`).exec(complet) ?? []
+      const nom = complet.slice(debut.length) || complet
+      const sens = /# Cas d'essai synthétique[^:]*: (.+)/.exec(code)?.[1] ?? 'test déjà publié'
+      const brut = `${aveugle ?? ''}${nom}`
+      return [{ aveugle: Boolean(aveugle), test: { nom, brut, sens, code } }]
+    })
+  // Même cas : même code, une fois retirés le nom et l'explication.
+  const cas = (t: TestPublie) => t.code.replace(/^.*champ d'application Test.*$|^ *#.*$/gm, '')
+  const [premiers, seconds] = [false, true].map((v) => lus.filter((l) => l.aveugle === v).map((l) => l.test))
+  return [...(premiers ?? []), ...sansHomonymes(premiers ?? [], seconds ?? [], cas)]
+}
+
+/** Tests en ligne que la nouvelle version n'a plus, sous aucun de leurs deux noms. */
+export function testsEffaces(publie: string, nouveau: string): string[] {
+  const gardes = new Set(testsPublies(nouveau).flatMap((t) => [nomType(t.nom), nomType(t.brut)]))
+  return testsPublies(publie)
+    .filter((t) => !gardes.has(nomType(t.nom)) && !gardes.has(nomType(t.brut)))
+    .map((t) => t.nom)
+}
+
 /** Un arbitre ou un correcteur garde chaque test déjà écrit, au besoin corrigé : aucun ne disparaît en silence. */
 export function testsPerdus(form: TraductionForm, attendus: Pick<TestForm, 'nom' | 'sens'>[]): Erreur[] {
   const presents = new Set(form.tests.map((t) => nomType(t.nom)))

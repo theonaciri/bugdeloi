@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  changeDepuis,
   decider,
   fichesEnErreur,
   lireTrain,
@@ -138,6 +139,9 @@ test('une retraduction demandée remplace le fichier publié, et lui seul', () =
   // Autre article au même chemin, ou rien à changer.
   expect(placeDuDepot(depot, publie.replace(node, 'LEGIARTI000000000002'), true)).toBe('ecarter')
   expect(placeDuDepot({ ...depot, content: publie }, publie, true)).toBe('ecarter')
+  // Un fichier de plusieurs articles ne se remplace pas par un seul.
+  const plusieurs = `${publie}\n#### Article 2|LEGIARTI000000000002\n`
+  expect(placeDuDepot(depot, plusieurs, true)).toBe('ecarter')
 })
 
 test('une traduction reprise puis rendue est retirée même si le premier retrait a échoué', () => {
@@ -189,6 +193,11 @@ test('un retrait sort le fichier de la PR même si main a avancé dessus', () =>
     ecrire('publie', 'v3')
     commit('main avance')
     git('update-ref', 'refs/remotes/origin/main', 'main')
+    // Une reprise ouverte avant ce changement ne doit pas l'écraser ; ouverte après, elle en part.
+    const minute = 60_000
+    expect(changeDepuis('publie', new Date(Date.now() - minute), depot)).toBe(true)
+    expect(changeDepuis('publie', new Date(Date.now() + minute), depot)).toBe(false)
+    expect(changeDepuis('absent', new Date(0), depot)).toBe(false)
     git('checkout', '--quiet', 'train')
     remettreAuDepart(['publie', 'nouveau'], depot)
     git('commit', '--quiet', '-m', 'retrait')
