@@ -1,0 +1,424 @@
+#### Article L244-6|LEGIARTI000006742094
+
+En cas de récidive dans le délai de trois ans, l'employeur qui a retenu par devers lui indûment la contribution des salariés aux assurances sociales précomptée sur le salaire est puni d'un emprisonnement de deux ans et d'une amende de 3 750 euros ou de l'une de ces deux peines seulement.
+
+Interface `RécidiveContributionRetenue@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération RécidiveTroisAns:
+  -- RécidiveÉtablie
+  -- PasDeRécidive
+  -- RécidiveÀQualifier
+  -- CondamnationAntérieureNonConnue
+
+déclaration champ d'application RécidiveContributionRetenue:
+  entrée date_d_application contenu date
+  entrée date_des_faits contenu date
+  entrée date_de_la_condamnation_antérieure contenu optionnel de date
+  entrée appréciation_même_infraction contenu optionnel de booléen
+  entrée appréciation_contribution_indûment_retenue contenu booléen
+  résultat récidive_dans_le_délai_de_trois_ans contenu RécidiveTroisAns
+  résultat emprisonnement_encouru contenu optionnel de durée
+  résultat amende_encourue contenu optionnel de argent
+  résultat une_seule_des_deux_peines_peut_être_prononcée contenu booléen
+  interne limite_basse contenu optionnel de date
+  interne faits_avant_condamnation contenu booléen
+  interne faits_dans_toutes_les_lectures contenu booléen
+  interne même_infraction_exclue contenu booléen
+  interne même_infraction_retenue contenu booléen
+  interne récidive_établie contenu booléen
+
+champ d'application RécidiveContributionRetenue:
+  # Article L244-6, LEGIARTI000006742094 : début de validité de la version.
+  assertion date_d_application >= |2002-01-01|
+
+  # Article L244-6, A1 : Le délai de trois ans court de la condamnation antérieure ; la date la plus précoce admise de son terme (trois ans, quantième ramené au 28 février si le 29 n'existe pas) est la limite basse : des faits strictement antérieurs sont dans le délai selon …
+  définition limite_basse égal à
+    # A1 : récidive dans le délai de trois ans (M1)
+    selon date_de_la_condamnation_antérieure sous forme
+    # Article L244-6, A1 : Le délai de trois ans court de la condamnation antérieure ; la date la plus précoce admise de son terme (trois ans, quantième ramené au 28 février si le 29 n'existe pas) est la limite basse : des faits strictement antérieurs sont dans le délai selon …
+    -- Présent contenu c : Présent contenu (Date.ajout_arrondi_inférieur de c, 3 an)
+    -- Absent : Absent
+
+  définition faits_avant_condamnation égal à
+    selon date_de_la_condamnation_antérieure sous forme
+    -- Présent contenu c : date_des_faits < c
+    -- Absent : faux
+
+  définition faits_dans_toutes_les_lectures égal à
+    selon limite_basse sous forme
+    -- Présent contenu l : date_des_faits < l
+    -- Absent : faux
+
+  # Article L244-6, A1 : La récidive vise la même infraction ; la qualification est reçue : non qualifiée, elle ne vaut ni oui ni non.
+  définition même_infraction_exclue égal à
+    selon appréciation_même_infraction sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  définition même_infraction_retenue égal à
+    selon appréciation_même_infraction sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article L244-6, A1 : Sans condamnation antérieure connue : condamnation non connue. Faits antérieurs à la condamnation ou autre infraction : pas de récidive. Faits avant la limite basse et même infraction : récidive établie. Sinon (borne, 29 février, point de départ non fixé, …
+  définition récidive_dans_le_délai_de_trois_ans égal à
+    selon date_de_la_condamnation_antérieure sous forme
+    -- Absent : CondamnationAntérieureNonConnue
+    -- Présent contenu c : (si faits_avant_condamnation ou même_infraction_exclue alors PasDeRécidive sinon (si faits_dans_toutes_les_lectures et même_infraction_retenue alors RécidiveÉtablie sinon RécidiveÀQualifier))
+
+  définition récidive_établie égal à
+    selon récidive_dans_le_délai_de_trois_ans sous forme
+    -- RécidiveÉtablie : vrai
+    -- n'importe quel : faux
+
+  # Article L244-6, A1 : En cas de récidive établie et de rétention indue qualifiée : emprisonnement de deux ans et amende de 3 750 euros, l'une ou l'autre peine seulement pouvant être prononcée. Hors de ce cas, l'article ne fixe aucune peine.
+  définition emprisonnement_encouru égal à
+    # A1 : emprisonnement de deux ans (M2)
+    si récidive_établie et appréciation_contribution_indûment_retenue alors Présent contenu 2 an sinon Absent
+
+  définition amende_encourue égal à
+    # A1 : amende de 3 750 euros (M3)
+    # Article L244-6, A1 : En cas de récidive établie et de rétention indue qualifiée : emprisonnement de deux ans et amende de 3 750 euros, l'une ou l'autre peine seulement pouvant être prononcée. Hors de ce cas, l'article ne fixe aucune peine.
+    si récidive_établie et appréciation_contribution_indûment_retenue alors Présent contenu 3 750 € sinon Absent
+
+  définition une_seule_des_deux_peines_peut_être_prononcée égal à
+    récidive_établie et appréciation_contribution_indûment_retenue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueRecidiveEtablie:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueRecidiveEtablie:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 01/01/2020, faits le 01/06/2022 (dans les trois ans), même infraction, rétention indue : récidive établie, deux ans et 3 750 €, l'une des deux peines seulement.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2022-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Présent contenu 3 750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÉtablie))
+  assertion (cas.une_seule_des_deux_peines_peut_être_prononcée = (vrai))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueVeilleDeLaBorne:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueVeilleDeLaBorne:
+  # Cas d'essai synthétique (Article L244-6) : Faits le 31/12/2022, veille du troisième anniversaire de la condamnation du 01/01/2020 : dans le délai sous toutes les lectures.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2022-12-31|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÉtablie))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueJourDeLaBorne:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueJourDeLaBorne:
+  # Cas d'essai synthétique (Article L244-6) : Faits le 01/01/2023, jour du troisième anniversaire : borne incluse ou exclue, à qualifier ; aucune peine fixée.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-01-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+  assertion (cas.une_seule_des_deux_peines_peut_être_prononcée = (faux))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueLendemainDeLaBorne:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueLendemainDeLaBorne:
+  # Cas d'essai synthétique (Article L244-6) : Faits le 02/01/2023, après le troisième anniversaire : le point de départ du délai (condamnation ou fin d'exécution) n'est pas fixé, à qualifier.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-01-02|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenuePointDeDepartNonFixe:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenuePointDeDepartNonFixe:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 01/01/2020, faits le 01/12/2023 : la lecture condamnation écarte la récidive, la lecture fin d'exécution peut l'établir : à qualifier.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-12-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueN29FevrierAvantEcheance:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueN29FevrierAvantEcheance:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 29/02/2024 ; faits le 27/02/2027, avant les deux échéances possibles (28/02 ou 01/03/2027) : récidive établie.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2027-02-27|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÉtablie))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueN29FevrierJourIntermediaire:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueN29FevrierJourIntermediaire:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 29/02/2024 ; faits le 28/02/2027 : échéance le 28/02 ou le 01/03 selon la lecture, à qualifier.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2027-02-28|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueCondamnationInconnue:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueCondamnationInconnue:
+  # Cas d'essai synthétique (Article L244-6) : Aucune condamnation antérieure reçue : condamnation non connue, aucune peine fixée.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2022-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Absent
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (CondamnationAntérieureNonConnue))
+  assertion (cas.une_seule_des_deux_peines_peut_être_prononcée = (faux))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueFaitsAvantCondamnation:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueFaitsAvantCondamnation:
+  # Cas d'essai synthétique (Article L244-6) : Faits le 31/12/2019, avant la condamnation du 01/01/2020 : pas de récidive.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2019-12-31|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (PasDeRécidive))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueAutreInfraction:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueAutreInfraction:
+  # Cas d'essai synthétique (Article L244-6) : L'infraction antérieure n'est pas la même : pas de récidive, même dans le délai.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2022-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu faux
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (PasDeRécidive))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueInfractionNonQualifiee:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueInfractionNonQualifiee:
+  # Cas d'essai synthétique (Article L244-6) : Dans le délai mais identité de l'infraction non qualifiée : ni récidive ni non-récidive, à qualifier ; aucune peine.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2022-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Absent
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+  assertion (cas.une_seule_des_deux_peines_peut_être_prononcée = (faux))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueRetentionNonQualifiee:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueRetentionNonQualifiee:
+  # Cas d'essai synthétique (Article L244-6) : Récidive établie mais rétention indue non qualifiée comme telle : l'article ne fixe pas de peine.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2022-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à faux
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÉtablie))
+  assertion (cas.une_seule_des_deux_peines_peut_être_prononcée = (faux))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueRécidiveÉtablieCasCourant:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueRécidiveÉtablieCasCourant:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 1er janvier 2022, faits le 1er juin 2023 (17 mois, dans les trois ans), même infraction, contribution retenue : récidive établie, deux ans et 3 750 euros, une seule peine possible.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2022-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Présent contenu 3 750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÉtablie))
+  assertion (cas.une_seule_des_deux_peines_peut_être_prononcée = (vrai))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueVeilleDeLÉchéance:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueVeilleDeLÉchéance:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 1er janvier 2020, faits le 31 décembre 2022 : un jour avant les trois ans, récidive établie.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2022-12-31|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Présent contenu 3 750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÉtablie))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueBorneDesTroisAns:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueBorneDesTroisAns:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 1er janvier 2020, faits le 1er janvier 2023 : borne incluse ou exclue selon la lecture, donc à qualifier ; aucune peine fixée tant que la récidive n'est pas qualifiée.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-01-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueLendemainDeLÉchéance:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueLendemainDeLÉchéance:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 1er janvier 2020, faits le 2 janvier 2023 : trois ans écoulés depuis la condamnation, mais le point de départ (condamnation ou fin d'exécution de la peine, fiche d'analyse) n'est pas fixé et la fin d'exécution n'est pas reçue : à qualifier, non écarté ; aucune peine fixée.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-01-02|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueCondamnationTrèsAncienne:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueCondamnationTrèsAncienne:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation en 2018, faits en 2023 : plus de trois ans depuis la condamnation, mais la fin d'exécution de la peine n'est pas reçue et la lecture (b) de la fiche pourrait encore établir la récidive : à qualifier, pas de conclusion certaine.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2018-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueAucuneCondamnationReçue:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueAucuneCondamnationReçue:
+  # Cas d'essai synthétique (Article L244-6) : Aucune condamnation antérieure reçue : on ne conclut pas à l'absence de récidive, la donnée manque ; aucune peine de récidive.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Absent
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (CondamnationAntérieureNonConnue))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueInfractionNonQualifiée:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueInfractionNonQualifiée:
+  # Cas d'essai synthétique (Article L244-6) : Délai respecté mais l'identité de l'infraction n'est pas encore qualifiée : récidive à qualifier, aucune peine fixée.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2022-01-01|
+  définition cas.appréciation_même_infraction égal à Absent
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueInfractionDifférente:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueInfractionDifférente:
+  # Cas d'essai synthétique (Article L244-6) : L'infraction antérieure n'est pas la même : pas de récidive, aucune peine de récidive.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2022-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu faux
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (PasDeRécidive))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueContributionNonRetenue:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueContributionNonRetenue:
+  # Cas d'essai synthétique (Article L244-6) : Récidive établie mais la contribution n'est pas qualifiée de retenue indûment : l'article ne fixe aucune peine.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2023-06-01|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2022-01-01|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à faux
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueVingtNeufFévrier:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueVingtNeufFévrier:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 29 février 2024 : faits le 27 février 2027, avant l'échéance sous les deux lectures, récidive établie.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2027-02-27|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÉtablie))
+
+#[test]
+déclaration champ d'application TestRécidiveContributionRetenueVingtNeufFévrierAprès:
+  cas champ d'application RécidiveContributionRetenue
+
+champ d'application TestRécidiveContributionRetenueVingtNeufFévrierAprès:
+  # Cas d'essai synthétique (Article L244-6) : Condamnation le 29 février 2024, faits le 2 mars 2027 : au-delà de l'échéance sous les deux lectures calculée depuis la condamnation, mais la lecture (b) (fin d'exécution) n'est pas écartée : à qualifier.
+  définition cas.date_d_application égal à |2002-01-01|
+  définition cas.date_des_faits égal à |2027-03-02|
+  définition cas.date_de_la_condamnation_antérieure égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_même_infraction égal à Présent contenu vrai
+  définition cas.appréciation_contribution_indûment_retenue égal à vrai
+  assertion (cas.récidive_dans_le_délai_de_trois_ans = (RécidiveÀQualifier))
+
+```

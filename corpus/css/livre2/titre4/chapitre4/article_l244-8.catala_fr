@@ -1,0 +1,340 @@
+#### Article L244-8|LEGIARTI000006742099
+
+Indépendamment des sanctions prévues aux articles L. 244-1 à L. 244-7, les caisses primaires d'assurance maladie sont fondées à poursuivre, auprès de l'employeur, dans les conditions fixées aux alinéas suivants, le remboursement des prestations de maladie de longue durée ou d'accident du travail effectivement servies par elles aux salariés ou assimilés de l'entreprise. Cette sanction est encourue lorsque, à la date de l'accident ou de l'arrêt de travail, l'employeur n'avait pas acquitté l'intégralité des cotisations de sécurité sociale dues pour son personnel. Cette sanction est limitée au remboursement des prestations effectivement servies aux assurés, entre la date de l'accident ou celle de l'arrêt de travail provoqué par l'affection mentionnée à l'article L. 324-1, et la date de l'acquittement des cotisations impayées par l'employeur pour l'ensemble de son personnel, lors de l'accident ou de l'arrêt de travail du salarié ou assimilé. Ce remboursement ne pourra, d'autre part, être supérieur au montant des cotisations dues pour l'ensemble du personnel à la date de l'accident ou de l'arrêt de travail.
+
+Interface `RemboursementPrestationsCaisse@v1`. Version applicable à compter du 1988-01-06, sans date de fin connue.
+
+```catala
+déclaration énumération AcquittementDesCotisations:
+  -- AcquittementÀDateConnue contenu date
+  -- AcquittementÀDateInconnue
+  -- CotisationsPasEntièrementAcquittées
+
+déclaration énumération RemboursementPrestations:
+  -- AucuneSanction
+  -- RemboursementInconnu
+  -- RemboursementÉtabli contenu argent
+
+déclaration champ d'application RemboursementPrestationsCaisse:
+  entrée date_d_application contenu date
+  entrée date_de_l_accident_ou_de_l_arrêt_de_travail contenu date
+  entrée acquittement_des_cotisations_impayées contenu AcquittementDesCotisations
+  entrée montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt contenu argent
+  entrée montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt contenu argent
+  entrée montant_des_prestations_servies_pendant_la_période contenu optionnel de argent
+  résultat sanction_encourue contenu booléen
+  résultat plafond_du_remboursement contenu argent
+  résultat remboursement contenu RemboursementPrestations
+  résultat remboursement_plafonné contenu optionnel de booléen
+
+champ d'application RemboursementPrestationsCaisse:
+  # Article L244-8, LEGIARTI000006742099 : début de validité de la version.
+  assertion date_d_application >= |1988-01-06|
+
+  # Article L244-8, A1.2 : La sanction est encourue si les cotisations acquittées à la date de l'accident ou de l'arrêt sont inférieures à celles dues.
+  définition sanction_encourue égal à
+    montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt < montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt
+
+  # Article L244-8, A3 : Le remboursement ne peut excéder les cotisations dues pour l'ensemble du personnel à la date de l'accident ou de l'arrêt.
+  définition plafond_du_remboursement égal à montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt
+
+  # Article L244-8, A1.1, A2, A3 : Sans sanction encourue, aucun remboursement ; sinon les prestations servies sur la période, limitées au plafond ; montant non reçu : remboursement inconnu.
+  définition remboursement égal à
+    si non sanction_encourue alors AucuneSanction
+    sinon (selon montant_des_prestations_servies_pendant_la_période sous forme
+      -- Présent contenu p : RemboursementÉtabli contenu (Argent.plafond de p, plafond_du_remboursement)
+      -- Absent : RemboursementInconnu)
+
+  # Article L244-8, A3 : Vrai si les prestations servies dépassent le plafond ; Absent tant que le remboursement n'est pas établi.
+  définition remboursement_plafonné égal à
+    si non sanction_encourue alors Absent
+    sinon (selon montant_des_prestations_servies_pendant_la_période sous forme
+      -- Présent contenu p : Présent contenu (p > plafond_du_remboursement)
+      -- Absent : Absent)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseCotisationsAcquittées:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseCotisationsAcquittées:
+  # Cas d'essai synthétique (Article L244-8) : Cotisations acquittées égales aux cotisations dues : pas de sanction, même avec des prestations servies.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2020-01-01|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2020-03-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 500 €
+  assertion (cas.remboursement = (AucuneSanction))
+  assertion (cas.sanction_encourue = (faux))
+  assertion (cas.remboursement_plafonné = (Absent))
+  assertion (cas.plafond_du_remboursement = (1000 €))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseCotisationsSupérieures:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseCotisationsSupérieures:
+  # Cas d'essai synthétique (Article L244-8) : Cotisations acquittées supérieures aux dues : pas de sanction.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2020-01-01|
+  définition cas.acquittement_des_cotisations_impayées égal à CotisationsPasEntièrementAcquittées
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1200 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 500 €
+  assertion (cas.remboursement = (AucuneSanction))
+  assertion (cas.sanction_encourue = (faux))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseUnCentimeManquant:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseUnCentimeManquant:
+  # Cas d'essai synthétique (Article L244-8) : Acquitté 999,99 € pour 1000 € dus : sanction encourue ; prestations 500 € sous le plafond, remboursées en totalité.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2020-01-01|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2020-03-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 999,99 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 500 €
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 500 €))
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.remboursement_plafonné = (Présent contenu faux))
+  assertion (cas.plafond_du_remboursement = (1000 €))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaissePrestationsAuPlafond:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaissePrestationsAuPlafond:
+  # Cas d'essai synthétique (Article L244-8) : Prestations servies exactement égales au plafond : remboursées, non plafonnées.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2020-01-01|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateInconnue
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 0 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 1000 €
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 1000 €))
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.remboursement_plafonné = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaissePrestationsAuDessusDuPlafond:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaissePrestationsAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article L244-8) : Prestations de 1000,01 € : remboursement limité à 1000 €, plafonné.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2020-01-01|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2020-03-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 0 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 1000,01 €
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 1000 €))
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.remboursement_plafonné = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaissePrestationsNonReçues:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaissePrestationsNonReçues:
+  # Cas d'essai synthétique (Article L244-8) : Sanction encourue mais montant des prestations non reçu : remboursement inconnu, plafonné inconnu.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2020-01-01|
+  définition cas.acquittement_des_cotisations_impayées égal à CotisationsPasEntièrementAcquittées
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 400 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Absent
+  assertion (cas.remboursement = (RemboursementInconnu))
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.remboursement_plafonné = (Absent))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaissePasDeSanctionPrestationsNonReçues:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaissePasDeSanctionPrestationsNonReçues:
+  # Cas d'essai synthétique (Article L244-8) : Cotisations intégralement acquittées et prestations non reçues : l'absence de sanction décide, aucune sanction.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2020-01-01|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2020-03-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 1000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Absent
+  assertion (cas.remboursement = (AucuneSanction))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveugleRemboursementSousLePlafond:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveugleRemboursementSousLePlafond:
+  # Cas d'essai synthétique (Article L244-8) : Cotisations dues 10 000 €, acquittées 4 000 € : sanction encourue. Prestations servies 6 000 €, inférieures au plafond de 10 000 € : remboursement de 6 000 €, non plafonné.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2023-05-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 4000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 6000 €
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.plafond_du_remboursement = (10000 €))
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 6000 €))
+  assertion (cas.remboursement_plafonné = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveugleRemboursementPlafonnéTrèsAuDessus:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveugleRemboursementPlafonnéTrèsAuDessus:
+  # Cas d'essai synthétique (Article L244-8) : Prestations servies 15 000 €, plafond 10 000 € (cotisations dues pour l'ensemble du personnel) : le remboursement ne peut être supérieur, il vaut 10 000 € et est plafonné.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2023-05-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 4000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 15000 €
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.plafond_du_remboursement = (10000 €))
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 10000 €))
+  assertion (cas.remboursement_plafonné = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsÉgalesAuPlafond:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsÉgalesAuPlafond:
+  # Cas d'essai synthétique (Article L244-8) : Prestations servies exactement égales à 10 000 € : le remboursement n'est pas supérieur au plafond, il vaut 10 000 € sans être plafonné.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2023-05-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 4000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 10000 €
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.plafond_du_remboursement = (10000 €))
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 10000 €))
+  assertion (cas.remboursement_plafonné = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsUnCentimeAuDessus:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsUnCentimeAuDessus:
+  # Cas d'essai synthétique (Article L244-8) : Prestations servies 10 000,01 €, un centime au-dessus du plafond : remboursement limité à 10 000 €, plafonné.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2023-05-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 4000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 10000,01 €
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.plafond_du_remboursement = (10000 €))
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 10000 €))
+  assertion (cas.remboursement_plafonné = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsUnCentimeSousLePlafond:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsUnCentimeSousLePlafond:
+  # Cas d'essai synthétique (Article L244-8) : Prestations servies 9 999,99 €, un centime sous le plafond : remboursement intégral de 9 999,99 €, non plafonné.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2023-05-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 4000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 9999,99 €
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.plafond_du_remboursement = (10000 €))
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 9999,99 €))
+  assertion (cas.remboursement_plafonné = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveugleCotisationsIntégralementAcquittées:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveugleCotisationsIntégralementAcquittées:
+  # Cas d'essai synthétique (Article L244-8) : Cotisations acquittées égales aux cotisations dues : l'employeur avait acquitté l'intégralité, la sanction n'est pas encourue, aucun remboursement.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à CotisationsPasEntièrementAcquittées
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 6000 €
+  assertion (cas.sanction_encourue = (faux))
+  assertion (cas.plafond_du_remboursement = (10000 €))
+  assertion (cas.remboursement = (AucuneSanction))
+  assertion (cas.remboursement_plafonné = (Absent))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveugleUnCentimeDImpayé:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveugleUnCentimeDImpayé:
+  # Cas d'essai synthétique (Article L244-8) : Cotisations acquittées 9 999,99 € pour 10 000 € dues : l'intégralité n'est pas acquittée, la sanction est encourue.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateConnue contenu |2023-05-01|
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 9999,99 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 500 €
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.plafond_du_remboursement = (10000 €))
+  assertion (cas.remboursement = (RemboursementÉtabli contenu 500 €))
+  assertion (cas.remboursement_plafonné = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveugleCotisationsAcquittéesEnExcès:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveugleCotisationsAcquittéesEnExcès:
+  # Cas d'essai synthétique (Article L244-8) : Cotisations acquittées supérieures aux cotisations dues : tout est acquitté, aucune sanction.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à CotisationsPasEntièrementAcquittées
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 12000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Présent contenu 6000 €
+  assertion (cas.sanction_encourue = (faux))
+  assertion (cas.remboursement = (AucuneSanction))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsNonReçuesAvecSanction:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsNonReçuesAvecSanction:
+  # Cas d'essai synthétique (Article L244-8) : Sanction encourue (4 000 € acquittés pour 10 000 € dus) mais montant des prestations servies non reçu : remboursement inconnu, jamais zéro ; plafond inchangé ; pas de plafonnement à déterminer.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à AcquittementÀDateInconnue
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 4000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Absent
+  assertion (cas.sanction_encourue = (vrai))
+  assertion (cas.plafond_du_remboursement = (10000 €))
+  assertion (cas.remboursement = (RemboursementInconnu))
+  assertion (cas.remboursement_plafonné = (Absent))
+
+#[test]
+déclaration champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsNonReçuesSansSanction:
+  cas champ d'application RemboursementPrestationsCaisse
+
+champ d'application TestRemboursementPrestationsCaisseAveuglePrestationsNonReçuesSansSanction:
+  # Cas d'essai synthétique (Article L244-8) : Cotisations intégralement acquittées : la sanction n'est pas encourue, donc aucune sanction même si le montant des prestations n'est pas reçu.
+  définition cas.date_d_application égal à |1988-01-06|
+  définition cas.date_de_l_accident_ou_de_l_arrêt_de_travail égal à |2023-01-10|
+  définition cas.acquittement_des_cotisations_impayées égal à CotisationsPasEntièrementAcquittées
+  définition cas.montant_des_cotisations_dues_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_cotisations_acquittées_à_la_date_de_l_accident_ou_de_l_arrêt égal à 10000 €
+  définition cas.montant_des_prestations_servies_pendant_la_période égal à Absent
+  assertion (cas.sanction_encourue = (faux))
+  assertion (cas.remboursement = (AucuneSanction))
+  assertion (cas.remboursement_plafonné = (Absent))
+
+```
