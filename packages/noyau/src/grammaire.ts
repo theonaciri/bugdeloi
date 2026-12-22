@@ -194,9 +194,12 @@ const SECOND_SUJET = {
   punie:
     /(?:,| et| ou| mais| que),? (?:l'|(?:la|une|sa|son|leur|cette|celle|celle-ci|toute|chaque|chacune|aucune|elle)(?!\p{L}))/giu,
 }
-/** Avant le premier infinitif, « pour le prêteur ou le bailleur » énumère les personnes : aucune règle n'a pu commencer. */
-const INFINITIF =
-  /(?<!\p{L})(?:(?:de|d'|à)(?: ne pas)? ?(?:se |s'|lui |leur |y )?|ne pas )\p{L}+(?:er|ir|re)(?!\p{L})/iu
+/**
+ * « Le fait pour le prêteur ou le bailleur… » : tant que l'on énumère les personnes, aucune règle n'a pu commencer. Un mot qui
+ * ressemble à un infinitif ferme ce préambule, même si c'est un nom.
+ */
+const preambule = (avant: string): boolean =>
+  /^Le fait,? pour /.test(avant) && !/(?:er|ir|re)(?!\p{L})/iu.test(avant)
 
 /** Description des faits, gardée mot pour mot. Seuls ses renvois sont lus ; un seul qui échappe, et le noyau s'abstient. */
 function faits(texte: string, decalage: number, accord: 'puni' | 'punie'): Designation {
@@ -254,7 +257,7 @@ function faits(texte: string, decalage: number, accord: 'puni' | 'punie'): Desig
   if (!/^(?:la |toute |l'inobservation )/i.test(texte) !== (accord === 'puni'))
     throw refus('phrase_non_reconnue', 'ne s’accorde pas avec la peine')
   for (const m of reste.matchAll(SECOND_SUJET[accord]))
-    if (accord === 'punie' || INFINITIF.test(reste.slice(0, m.index)))
+    if (!preambule(reste.slice(0, m.index)))
       throw refus('phrase_non_reconnue', `a peut-être un second sujet : « ${m[0].trim()} »`)
   // « Le fait de F est interdit et est puni… » : une seconde règle, coupée au milieu.
   if (/(?:^|[ '])(?:et|ou|ni|mais|qui|que|ne|sinon|il|elle)$/u.test(reste.replace(/,$/, '')))

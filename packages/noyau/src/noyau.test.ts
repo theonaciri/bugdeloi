@@ -171,6 +171,11 @@ describe('peines', () => {
       `Le fait pour l'employeur ou le bailleur de vendre fausse la concurrence, et tout professionnel ${fin}`,
       `La violation des obligations fausse la concurrence et l'agence est punie d'une amende de 10 euros.`,
       `La violation des obligations ${fin}`,
+      // Cinquième revue adverse : l'exception du préambule ne se déduit pas d'une absence d'infinitif.
+      `Le fait de ne fournir que des renseignements inexacts fausse la concurrence et le professionnel ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et le professionnel ${fin}`,
+      `Le défaut de déclaration fausse la concurrence, et le professionnel ${fin}`,
+      `Le fait d'avoir vendu fausse la concurrence et le professionnel ${fin}`,
       `Le fait § de vendre ${fin}`,
       `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
     ])
