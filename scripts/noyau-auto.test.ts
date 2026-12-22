@@ -51,11 +51,20 @@ describe('suivi automatique des certificats', () => {
   })
 
   test('la date du bilan seule ne publie rien, une perte massive non plus', () => {
-    expect(aPublier(['certificats/bilan.json'], 30, 30)).toEqual({ publier: false })
-    expect(aPublier([], 30, 30)).toEqual({ publier: false })
-    expect(aPublier(['certificats/LEGIARTI000032807208/certificat.json'], 30, 29)).toEqual({ publier: true })
-    expect(aPublier(['certificats/LEGIARTI000032807208/certificat.json'], 30, 3).erreur).toContain(
-      '27 certificats perdus',
-    )
+    const bilan = (certifies: number, plus: object = {}) => ({
+      examines_le: '2026-12-22',
+      certifies,
+      articles: 100,
+      ...plus,
+    })
+    const un = ['certificats/LEGIARTI000032807208/certificat.json']
+    const seul = ['certificats/bilan.json']
+    expect(aPublier(seul, bilan(30), bilan(30, { examines_le: '2026-12-23' }))).toEqual({ publier: false })
+    expect(aPublier([], bilan(30), bilan(30))).toEqual({ publier: false })
+    // LEGI ajoute un article que le noyau ne reconnaît pas : le bilan doit suivre.
+    expect(aPublier(seul, bilan(30), bilan(30, { articles: 101 }))).toEqual({ publier: true })
+    expect(aPublier(un, bilan(30), bilan(29))).toEqual({ publier: true })
+    expect(aPublier(un, null, bilan(30))).toEqual({ publier: true })
+    expect(aPublier(un, bilan(30), bilan(3)).erreur).toContain('27 certificats perdus')
   })
 })

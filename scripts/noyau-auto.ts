@@ -63,20 +63,26 @@ export function decider(pr: PrOuverte | null, envoyes: readonly string[]): Decis
   return { action: 'fusionner' }
 }
 
+interface Bilan {
+  examines_le: string
+  certifies: number
+}
 /**
- * Faut-il publier ce que la génération a changé ? `changes` : chemins modifiés. Le bilan seul change chaque jour avec la
- * date : il ne justifie pas une PR.
+ * Faut-il publier ce que la génération a changé ? `changes` : chemins modifiés. La date d'examen seule change chaque jour et ne
+ * justifie pas une PR ; le nombre d'articles, les motifs ou les articles presque reconnus, si.
  */
 export function aPublier(
   changes: string[],
-  avant: number,
-  apres: number,
+  avant: Bilan | null,
+  apres: Bilan,
 ): { publier: boolean; erreur?: string } {
-  if (!changes.some((c) => /^certificats\/(?:textes\/)?LEGIARTI/.test(c))) return { publier: false }
-  if (avant > 0 && apres < avant * (1 - PERTE_MAX))
+  const sansDate = (b: Bilan | null) => JSON.stringify({ ...b, examines_le: '' })
+  if (!changes.some((c) => c !== 'certificats/bilan.json') && sansDate(avant) === sansDate(apres))
+    return { publier: false }
+  if (avant && apres.certifies < avant.certifies * (1 - PERTE_MAX))
     return {
       publier: false,
-      erreur: `${avant - apres} certificats perdus sur ${avant} : base LEGI à vérifier`,
+      erreur: `${avant.certifies - apres.certifies} certificats perdus sur ${avant.certifies} : base LEGI à vérifier`,
     }
   return { publier: true }
 }
@@ -94,11 +100,10 @@ function lancer(commande: string[], cwd = CLONE): string {
   return p.stdout.toString()
 }
 const dire = (texte: string) => console.log(`[noyau-auto] ${texte}`)
-const certifies = () =>
-  existsSync(join(CLONE, 'certificats/bilan.json'))
-    ? (JSON.parse(readFileSync(join(CLONE, 'certificats/bilan.json'), 'utf8')) as { certifies: number })
-        .certifies
-    : 0
+const lireBilan = (): Bilan | null => {
+  const f = join(CLONE, 'certificats/bilan.json')
+  return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Bilan) : null
+}
 
 function actualiser() {
   if (!existsSync(CLONE)) lancer(['git', 'clone', '-q', `https://github.com/${REPO}.git`, CLONE], ETAT)
@@ -200,14 +205,27 @@ const signer = (sha: string) =>
     ETAT,
   )
 
+/** Commit distant de la branche, ou rien si elle n'existe pas. */
+const teteDistante = () =>
+  lancer(['git', 'ls-remote', 'origin', `refs/heads/${BRANCHE}`])
+    .split('\t')[0]
+    ?.trim() ?? ''
+
 function publier(dryRun: boolean, ouverte: PrOuverte | null) {
-  const avant = certifies()
+  const distant = teteDistante()
+  // Une branche sans PR reste d'une fusion passée, ou vient d'un autre : seul un commit de ce programme se remplace.
+  if (distant && !envoyes().includes(distant))
+    throw new Error(`${BRANCHE} porte un commit inconnu : ${distant}`)
+  const ancien = lireBilan()
+  const avant = ancien?.certifies ?? 0
   lancer(['bun', 'scripts/noyau.ts', 'generer'])
   const changes = lancer(['git', 'status', '--porcelain', '-uall', '--', 'certificats'])
     .split('\n')
     .filter(Boolean)
     .map((l) => l.slice(3))
-  const { publier: oui, erreur } = aPublier(changes, avant, certifies())
+  const nouveau = lireBilan()
+  if (!nouveau) throw new Error('bilan absent après génération')
+  const { publier: oui, erreur } = aPublier(changes, ancien, nouveau)
   if (erreur) throw new Error(erreur)
   if (!oui) {
     // Main a déjà ces certificats : la PR en conflit n'a plus d'objet, et la garder ferait tourner chaque passage pour rien.
@@ -230,7 +248,7 @@ function publier(dryRun: boolean, ouverte: PrOuverte | null) {
   const ids = [
     ...new Set(changes.flatMap((c) => /^certificats\/(?:textes\/)?(LEGIARTI\d{12})/.exec(c)?.[1] ?? [])),
   ]
-  const resume = `${ids.length} article(s) ajouté(s), retiré(s) ou régénéré(s) ; ${certifies()} au total, ${avant} avant.`
+  const resume = `${ids.length} article(s) ajouté(s), retiré(s) ou régénéré(s) ; ${nouveau.certifies} au total, ${avant} avant.`
   if (dryRun) return dire(`publierait : ${resume}`)
   lancer(['git', 'add', '--', 'certificats'])
   lancer([
@@ -238,13 +256,14 @@ function publier(dryRun: boolean, ouverte: PrOuverte | null) {
     'commit',
     '-q',
     '-m',
-    `Suivre LEGI : ${certifies()} articles certifiés\n\n${resume}\nFichiers engendrés par le noyau de main.`,
+    `Suivre LEGI : ${nouveau.certifies} articles certifiés\n\n${resume}\nFichiers engendrés par le noyau de main.`,
   ])
   const sha = lancer(['git', 'rev-parse', 'HEAD']).trim()
   // Noté avant l'envoi : une coupure entre les deux laisse une PR que le prochain passage reconnaît.
   // L'ancien reste admis : si l'envoi échoue, la PR porte encore son commit.
   writeFileSync(ENVOYE, [sha, ...envoyes()].slice(0, 5).join('\n'))
-  lancer(['git', 'push', '-q', '--force', 'origin', BRANCHE])
+  // N'écrase que le commit lu au début du passage : un commit poussé entre-temps par quelqu'un fait échouer l'envoi.
+  lancer(['git', 'push', '-q', `--force-with-lease=refs/heads/${BRANCHE}:${distant}`, 'origin', BRANCHE])
   signer(sha)
   if (!ouverte)
     lancer([
@@ -258,7 +277,7 @@ function publier(dryRun: boolean, ouverte: PrOuverte | null) {
       '--head',
       BRANCHE,
       '--title',
-      `Suivre LEGI : ${certifies()} articles certifiés`,
+      `Suivre LEGI : ${nouveau.certifies} articles certifiés`,
       '--body',
       `${resume}\n\nPR ouverte par \`scripts/noyau-auto.ts\`. Le noyau de main a écrit ces fichiers ; \`corpus-check\` les recalcule et compare leurs textes à LEGI. Un certificat retiré ne valait plus.\n\n${ids
         .slice(0, 100)

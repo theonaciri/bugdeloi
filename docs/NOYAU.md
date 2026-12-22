@@ -81,6 +81,15 @@ La minuterie `bugdeloi-noyau` lance `scripts/noyau-auto.ts` toutes les vingt min
 - Un certificat qui ne vaut plus est retiré ; Git garde son historique. Entre-temps, le site l'annonce périmé.
 - Si plus d'un certificat sur cinq disparaît d'un coup, rien n'est publié : la base LEGI est à vérifier.
 
+Installation, une fois par serveur (le déploiement ne pose pas cette minuterie). Il faut la base LEGI, `unzip`, et `gh` connecté au
+compte d'un mainteneur :
+
+```bash
+cp ~/.local/share/bugdeloi/current/infra/systemd/bugdeloi-noyau.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now bugdeloi-noyau.timer
+systemctl --user list-timers bugdeloi-noyau.timer
+```
+
 ## Étendre la grammaire
 
 `certificats/bilan.json` liste les articles presque reconnus (`presque`), avec leur motif : c'est la file de travail.
