@@ -71,6 +71,9 @@ test('une ligne en objet nommé et un cas commenté se lisent comme le tableau',
   expect(lire({ ...nomme, cas: 'limite/courant' })?.cas).not.toBe('limite')
   expect(lire({ ...nomme, cas: 'limite', avis: 'x' })).toBeUndefined()
   expect(lire({ cas: 'limite' })).toBeUndefined()
+  // Sans mesure à citer, la clé peut manquer.
+  const { mesures: _, ...sansMesures } = nomme
+  expect(lire({ ...sansMesures, cas: 'limite' })).toEqual(attendu)
 })
 
 test('un cas sans nom connu est courant', () => {
@@ -200,7 +203,7 @@ test('une correction vise les lignes du modèle et garde champ', () => {
 
   // Seul champ est à corriger : avec ou sans « modifications » vides.
   const faux = analyserCourt(s, fiche({ champ: [[['A1', 'A99'], 'visee', 'La commission est visée.']] }))
-  expect(faux.erreurs[0]?.message).toContain('champ n°1 : A99')
+  expect(faux.erreurs.map((e) => e.message)).toEqual([expect.stringContaining('champ n°1 : A99')])
   if (!faux.brouillon || !faux.revision) throw Error('brouillon absent')
   const { revision } = faux
   const champ = [[['A1'], 'visee', 'La commission est visée.']]

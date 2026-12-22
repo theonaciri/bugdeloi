@@ -505,7 +505,7 @@ function mots(nom: string): string[] {
     .filter(Boolean)
 }
 /** La fiche écrirait ce nom autrement que les règles : mieux vaut le faire changer par l'agent. */
-const nomReserve = (nom: string) => RESERVES.has(mots(nom).join('_').toLowerCase())
+export const nomReserve = (nom: string) => RESERVES.has(mots(nom).join('_').toLowerCase())
 const motReserve = (nom: string) =>
   `« ${nom} » est un mot réservé de Catala : choisis un nom plus précis, comme « voix_pour » ou « part_maximum », et emploie-le aussi dans les règles et les exemples.`
 
