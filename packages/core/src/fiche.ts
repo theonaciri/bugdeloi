@@ -461,8 +461,13 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   if (form.entrees.length === 0)
     refuse('SANS_ENTREE', "Donne les entrées : les faits qu'il faut connaître pour appliquer l'article.")
 
-  // Types et noms.
+  // Types et noms. Ceux que le serveur écrit lui-même ne sont pas disponibles.
   const connus = new Set<string>()
+  const duServeur = new Set([
+    'FaitDaté',
+    ...form.resultats.map((r) => `Issue${nomType(r.nom)}`),
+    ...form.ambiguites.map((_, i) => `Lecture${i + 1}`),
+  ])
   for (const { nom, kind } of [
     ...form.enumerations.map((e) => ({ nom: e.nom, kind: 'énumération' })),
     ...form.structures.map((s) => ({ nom: s.nom, kind: 'structure' })),
@@ -470,6 +475,11 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     const propre = nomType(nom)
     if (!propre) refuse('NOM_INVALIDE', `Une ${kind} n'a pas de nom utilisable.`)
     else if (connus.has(propre)) refuse('NOM_DOUBLE', `Deux types portent le nom « ${propre} ».`)
+    else if (duServeur.has(propre))
+      refuse(
+        'NOM_DOUBLE',
+        `Le serveur crée déjà un type « ${propre} » : retire le tien s'il ne sert plus, ou renomme-le partout.`,
+      )
     else connus.add(propre)
   }
   for (const e of form.enumerations)
@@ -872,7 +882,13 @@ export function declaration(scope: string, form: FicheForm): string[] {
     const { t, texte } = contenu(type)
     return t.base === FAIT_DATE && !t.liste ? texte : `optionnel de ${texte}`
   }
-  const variantes = new Set<string>()
+  // Les variantes du serveur sont prises d'avance : celles de l'agent reçoivent un suffixe en cas de rencontre.
+  const variantes = new Set<string>([
+    ...form.resultats.flatMap((r) =>
+      ['Déterminé', 'HorsChamp', 'DonnéeManquante', 'ÀQualifier'].map((etat) => `${nomType(r.nom)}${etat}`),
+    ),
+    ...form.ambiguites.flatMap((a, i) => a.lectures.map((_, j) => `Lecture${i + 1}Choix${j + 1}`)),
+  ])
   const variante = (nom: string, type: string) => {
     const unique = variantes.has(nom) ? `${nom}${type}` : nom
     variantes.add(unique)

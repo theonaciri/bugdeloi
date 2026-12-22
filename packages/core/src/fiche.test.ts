@@ -222,6 +222,20 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   const double = { ...lecture, nom: 'appreciation_lecture_1' }
   expect(codes({ ...base, entrees: [...base.entrees, double] })).toContain('NOM_DOUBLE')
 
+  // Un type de l'agent ne prend jamais le nom d'un type que le serveur écrit ; ses variantes reçoivent un suffixe.
+  const garde = (nom: string, variante = 'JourInclus') => ({
+    ...form,
+    entrees: [...juste.entrees, { nom: 'mode', type: nom, sens: 'Mode de dépôt de la demande.' }],
+    enumerations: [{ nom, variantes: [{ nom: variante }, { nom: 'Autre' }] }],
+    regles: [...form.regles, { segments: ['A1.1'], si: 'mode est connu', alors: 'recevable est vrai' }],
+  })
+  for (const nom of ['Lecture1', 'IssueRecevable', 'FaitDaté'])
+    expect(codes(garde(nom))).toContain('NOM_DOUBLE')
+  const proche = garde('ModeDépôt', 'Lecture1Choix1')
+  expect(codes(proche)).toEqual([])
+  const lignes = rendre(source, lireFormulaire(proche), options).content.match(/^ {2}-- .*$/gm) ?? []
+  expect(new Set(lignes).size).toBe(lignes.length)
+
   // Une ambiguïté porte sur un segment existant, un seul.
   for (const segment of ['A1.1 et A2', 'A1.1.2'])
     expect(codes({ ...form, ambiguites: [{ ...form.ambiguites[0], segment }] })).toEqual(['SEGMENT_INCONNU'])
