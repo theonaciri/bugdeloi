@@ -127,7 +127,7 @@ const MESURES = new RegExp(
     `${NOMBRE}\\s*(?:%|pour cent|p\\. 100|‰)`,
     `(?:1er|\\d{1,2})\\s+${MOIS}(?:\\s+\\d{4})?`,
     `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premi(?:er|ère)s?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|années?|ans?|semaines?|heures?|minutes?|trimestres?)(?!\\p{L})(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
-    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?!${ARTICLE})(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premi(?:er|ère)s?|derni(?:er|ère)s?)(?!\\p{L})))`,
+    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?!${ARTICLE})(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|(?:premi(?:er|ère)s?|derni(?:er|ère)s?)\\s+(?:jours?|mois|années?|ans?|semaines?|heures?|minutes?|trimestres?))(?!\\p{L})))`,
     `(?:un tiers|deux tiers|la moitié|un quart|trois quarts|un dixième|un cinquième|le double|le triple)`,
   ].join('|'),
   'giu',

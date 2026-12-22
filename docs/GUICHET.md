@@ -103,5 +103,8 @@ systemctl --user enable --now bugdeloi-integrateur.timer
 journalctl --user -u bugdeloi-integrateur -n 30
 ```
 
+**Sans intervention.** Un contrôle en échec sans fiche en cause est relancé une fois. Un train sans relecture après vingt
+minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichiers repartent dans une nouvelle PR.
+
 Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
 `systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.

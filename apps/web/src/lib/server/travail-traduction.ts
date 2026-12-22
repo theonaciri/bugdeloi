@@ -369,7 +369,7 @@ export function texteTraduction(
   const demande =
     etape.genre === 'tester'
       ? [
-          'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire qui contient seulement "tests" (quatre au moins) :',
+          'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire qui contient "tests" (quatre au moins), sans programme :',
           ...REGLES_TESTS,
           '- Si l’analyse contredit le texte, suis le texte.',
           ALERTE,

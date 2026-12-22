@@ -425,17 +425,25 @@ export function testsEffaces(publie: string, nouveau: string): string[] {
 /** Début d'une divergence qui met en cause la fiche d'analyse, et non la traduction. */
 export const ALERTE_FICHE = 'Alerte sur la fiche : '
 
-/** « alerte_fiche » d'un formulaire, en une ligne de texte simple. Trop courte, elle ne dit rien à vérifier : ignorée. */
+/**
+ * « alerte_fiche » d'un formulaire, sur une ligne. Toute alerte non vide est gardée, avec ses comparaisons (« < », « > »).
+ * C'est une donnée d'un agent non fiable : `blocAlerte` l'affiche sans jamais l'interpréter.
+ */
 export function lireAlerte(formulaire: unknown): string[] {
   const brut = (formulaire as { alerte_fiche?: unknown } | null)?.alerte_fiche
-  if (typeof brut !== 'string') return []
-  const texte = brut
-    .replace(/https?:\/\/\S+/gi, '')
-    .replace(/[`#*_|<>@[\]\\]/g, ' ')
+  if (brut === undefined || brut === null) return []
+  const texte = (typeof brut === 'string' ? brut : JSON.stringify(brut))
+    // Caractères de contrôle, de direction et invisibles : ils pourraient masquer une partie du texte au relecteur.
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return texte.length < 40 ? [] : [`${ALERTE_FICHE}${texte.slice(0, 1200)}`]
+  if (!/[\p{L}\p{N}]/u.test(texte)) return []
+  return [`${ALERTE_FICHE}${texte.length > 1_200 ? `${texte.slice(0, 1_200)}… (coupée)` : texte}`]
 }
+
+/** Bloc de texte littéral : ni lien, ni mention, ni mise en forme. L'agent ne peut pas en sortir, sa clôture est retirée. */
+export const blocAlerte = (alerte: string): string =>
+  `\`\`\`text\n${alerte.replace(/\s+/g, ' ').replace(/`/g, '’')}\n\`\`\``
 
 /** Un arbitre ou un correcteur garde chaque test déjà écrit, au besoin corrigé : aucun ne disparaît en silence. */
 export function testsPerdus(form: TraductionForm, attendus: Pick<TestForm, 'nom' | 'sens'>[]): Erreur[] {

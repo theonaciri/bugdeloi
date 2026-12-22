@@ -465,6 +465,9 @@ test('un nombre en lettres se lit en entier', () => {
     'cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf heures',
   ])
     expect(lire(`Il a travaillé au moins ${n}.`)).toEqual([n])
+  // Sans durée derrière, « premières » ou « dernières » laisse le seuil entier.
+  expect(lire('Il assiste à au moins deux premières consultations.')).toEqual(['au moins deux'])
+  expect(lire('Il a versé au moins trois dernières cotisations.')).toEqual(['au moins trois'])
   // Une longue suite de nombres ne ralentit pas la lecture.
   const debut = performance.now()
   lire(`${'cent '.repeat(5_000)}fin`)
