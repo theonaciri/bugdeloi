@@ -225,6 +225,64 @@ const champ = (value: unknown): Champ => {
   return { nom: texteDe(o.nom), type: texteDe(o.type), sens: texteDe(o.sens) }
 }
 
+const echapper = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Écrit partout les noms comme la déclaration les écrira : « mention_D344 » et « Mention D344 » deviennent
+ * « mention_d344 » dans les champs, les règles, les exemples et les ambiguïtés. Un mot réservé reste tel quel : le
+ * contrôle le refuse.
+ */
+function aligner(form: FicheForm): FicheForm {
+  const nomChamp = (nom: string) => (nomReserve(nom) ? nom : nomVariable(nom) || nom)
+  const champs = [...form.entrees, ...form.resultats, ...form.structures.flatMap((s) => s.champs)]
+    .map(({ nom }) => ({ brut: nom, propre: nomChamp(nom) }))
+    .filter(({ propre }) => propre)
+  // Un seul mot ordinaire (« Assuré ») se confondrait avec la prose : seuls les noms composés sont repris.
+  const variantes = form.enumerations
+    .flatMap((e) => e.variantes)
+    .map(({ nom }) => ({ brut: nom, propre: nomType(nom) }))
+    .filter(({ brut, propre }) => propre && /[\s_-]/.test(brut))
+  const remplacements = [...champs, ...variantes]
+    .filter(({ brut, propre }) => brut && brut !== propre)
+    .sort((a, b) => b.brut.length - a.brut.length)
+  // Un nom déjà exact ne change jamais. Un nom approché n'est corrigé que si un seul champ lui correspond.
+  const exacts = new Set(champs.map((c) => c.propre))
+  const parCle = new Map<string, string | null>()
+  for (const nom of exacts) {
+    const k = cle(nom)
+    parCle.set(k, parCle.has(k) ? null : nom)
+  }
+  const texte = (t: string) => {
+    let suite = t
+    for (const { brut, propre } of remplacements)
+      suite = suite.replace(
+        new RegExp(`(?<![\\p{L}\\p{N}_])${echapper(brut)}(?![\\p{L}\\p{N}_])`, 'gu'),
+        () => propre,
+      )
+    return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+/gu, (mot) =>
+      exacts.has(mot) ? mot : (parCle.get(cle(mot)) ?? mot),
+    )
+  }
+  const renommer = (c: Champ) => ({ ...c, nom: nomChamp(c.nom) })
+  return {
+    ...form,
+    entrees: form.entrees.map(renommer),
+    resultats: form.resultats.map(renommer),
+    structures: form.structures.map((s) => ({ ...s, champs: s.champs.map(renommer) })),
+    regles: form.regles.map((r) => ({
+      ...r,
+      si: texte(r.si),
+      alors: texte(r.alors),
+      ...(r.sauf ? { sauf: texte(r.sauf) } : {}),
+    })),
+    exemples: form.exemples.map((e) => ({ ...e, donnees: texte(e.donnees), resultat: texte(e.resultat) })),
+    ambiguites: form.ambiguites.map((a) => ({
+      ...a,
+      lectures: a.lectures.map((l) => ({ ...l, exemple: texte(l.exemple), resultat: texte(l.resultat) })),
+    })),
+  }
+}
+
 /** Ramène un JSON quelconque à la forme attendue. Les valeurs absentes deviennent vides ; le contrôle les refuse. */
 export function lireFormulaire(input: unknown): FicheForm {
   let raw = input
@@ -240,7 +298,7 @@ export function lireFormulaire(input: unknown): FicheForm {
     (typeof LISTES)[number],
     unknown[]
   >
-  return {
+  return aligner({
     lecture: LECTURE,
     segments: l.segments.map((v) => {
       const s = objet(v)
@@ -305,7 +363,7 @@ export function lireFormulaire(input: unknown): FicheForm {
       }
     }),
     confirmations: textes(l.confirmations),
-  }
+  })
 }
 
 // ─── Noms et types Catala ───────────────────────────────────────────────────────────────────────
@@ -798,12 +856,16 @@ export interface FicheRendue {
  * alinéas qui se contredisent restent un conflit visible (AGENTS.md §7).
  */
 export const PRIORITES = [
-  'Une donnée inconnue peut avoir n’importe laquelle de ses valeurs possibles. Une condition est établie quand elle est vraie pour toutes : « A ou B » est établi dès que A est vrai, même si B est inconnu. « Sinon » demande une condition établie fausse. Une règle peut aussi tester l’état lui-même : « X est inconnu ».',
+  'Une donnée inconnue peut avoir n’importe laquelle de ses valeurs possibles. Un champ inconnu dans une ligne de liste aussi : la ligne peut alors remplir la condition ou non. Une condition est établie quand elle est vraie pour toutes : « A ou B » est établi dès que A est vrai, même si B est inconnu. « Sinon » demande une condition établie fausse. Une règle peut aussi tester l’état lui-même : « X est inconnu ».',
   'Un hors champ établi l’emporte sur toutes les autres règles, pour les résultats qu’il nomme.',
   'Une réponse est certaine quand elle reste la même pour toutes les valeurs possibles des données inconnues et pour toutes les lectures non choisies, champ et exclusions compris. Elle l’emporte alors sur « donnée manquante » et sur « à qualifier ». Une exclusion inconnue qui changerait la réponse l’empêche d’être certaine, même si une règle rédigée trop largement la donne.',
   'Sans réponse certaine : si l’issue dépend d’un fait inconnu, le résultat est « donnée manquante » ; si tous les faits utiles sont connus et que seule la lecture du texte la change, il est « à qualifier ».',
   'Deux règles qui donnent deux réponses différentes, toutes deux établies, se contredisent : c’est un conflit à signaler, aucune ne l’emporte.',
 ] as const
+
+/** Ajoutée à la convention quand la fiche reçoit une liste. */
+export const LISTES_RECUES =
+  'Une liste non reçue est inconnue, jamais vide, même si son état « est_complète » est vrai. Un total exact, un maximum ou « aucun élément ne… » demandent une liste reçue et établie complète, sauf si les éléments connus et les limites du texte donnent déjà la même réponse quels que soient les éléments manquants : un taux plafonné à 100 % dont une ligne vaut 100 % a un maximum certain.'
 
 /** Cas témoins de cette lecture, donnés aux agents qui rédigent, critiquent et traduisent. */
 export const TEMOINS = [
@@ -964,7 +1026,16 @@ export function rendre(
   }
 
   if (actif) {
-    out.push('## Règles', '', 'Lecture des règles :', '', ...PRIORITES.map((p) => `- ${p}`), '')
+    out.push(
+      '## Règles',
+      '',
+      'Lecture des règles :',
+      '',
+      ...[...PRIORITES, ...(form.entrees.some((c) => estListe(c.type)) ? [LISTES_RECUES] : [])].map(
+        (p) => `- ${p}`,
+      ),
+      '',
+    )
     for (const [i, r] of form.regles.entries())
       out.push(
         `${i + 1}. (${r.segments.join(', ')}) Si ${r.si.replace(/^si\s+/i, '')}, alors ${phrase(r.alors.replace(/^alors\s+/i, ''))}${r.sauf ? ` Sauf : ${phrase(r.sauf)}` : ''}`,

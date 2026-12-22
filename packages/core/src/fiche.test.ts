@@ -426,6 +426,46 @@ test('« un » devant un nom de seuil est un article, pas le nombre 1', () => {
   expect(lire('La durée est supérieure à un mois.')).toEqual(['un mois'])
 })
 
+test('les noms s’écrivent partout comme dans la déclaration', () => {
+  const lu = lireFormulaire({
+    ...juste,
+    entrees: [
+      ...juste.entrees,
+      { nom: 'mention_D344_5_8', type: 'booléen', sens: 'Mention des documents du projet.' },
+      { nom: 'Date de réception', type: 'fait_date', sens: 'Réception du dossier complet.' },
+      { nom: 'statut', type: 'Statut', sens: 'Situation du demandeur.' },
+    ],
+    enumerations: [{ nom: 'Statut', variantes: [{ nom: 'en activité' }, { nom: 'Retraité' }] }],
+    regles: [
+      ...juste.regles,
+      {
+        segments: ['A1.1'],
+        si: 'mention_D344_5_8 est vrai, Mention_D344_5_8 aussi, Date de réception est connue et statut est en activité',
+        alors: 'recevable est vrai pour un retraité',
+      },
+    ],
+  })
+  expect(lu.regles.at(-1)?.si).toBe(
+    'mention_d344_5_8 est vrai, mention_d344_5_8 aussi, date_de_réception est connue et statut est EnActivité',
+  )
+  // La prose et les valeurs d'un seul mot ne changent pas.
+  expect(lu.regles.at(-1)?.alors).toBe('recevable est vrai pour un retraité')
+  expect(lu.entrees.map((e) => e.nom)).toContain('mention_d344_5_8')
+  expect(controler(lu, segments, mesures)).toEqual([])
+  // Deux champs qui ne diffèrent que par un accent restent distincts ; un nom approché entre les deux ne change pas.
+  const champ = (nom: string) => ({ nom, type: 'date', sens: 'Date reçue du dossier.' })
+  const proches = lireFormulaire({
+    structures: [
+      { nom: 'A', champs: [champ('date_début')] },
+      { nom: 'B', champs: [champ('date_debut')] },
+    ],
+    regles: [{ segments: ['A1'], si: 'date_début, date_debut et Date_Debut', alors: 'rien' }],
+  })
+  expect(proches.regles[0]?.si).toBe('date_début, date_debut et Date_Debut')
+  // Un mot réservé garde son écriture : le contrôle doit le voir.
+  expect(lireFormulaire({ entrees: [{ nom: 'Maximum' }] }).entrees[0]?.nom).toBe('Maximum')
+})
+
 test('un retour chariot dans un titre de section ne passe pas dans la fiche', () => {
   const titre = 'Paragraphe 2 : Qualité \r\ndes soins'
   const { content } = rendre({ ...source, sections: ['Livre II', titre] }, lireFormulaire(juste), options)
