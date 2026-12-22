@@ -115,13 +115,24 @@ export interface Identite {
 const PSEUDO = /^(?=.{1,39}$)[a-z0-9]+(?:-[a-z0-9]+)*$/i
 const SESSION = /^[0-9a-f-]{8,36}$/
 
+/**
+ * « Claude Opus 4.5 » et « claude-opus-4.5 » sont le même modèle : une seule ligne dans le relevé public. Le résultat suit
+ * toujours `MODEL_PATTERN`, sinon le modèle travaillerait sans y figurer.
+ */
+export const nomDeModele = (declare: string) =>
+  declare
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9._:/-]/g, '')
+    .replace(/^[^a-z0-9]+/, '')
+    .slice(0, 48)
+
 /** Lit l'identité déclarée. Une valeur absente ou fausse ne bloque jamais un agent : elle devient « inconnue ». */
 export function lireIdentite(args: Record<string, unknown>): Identite {
   const texte = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
   const pseudo = texte(args.pseudo)
-  const modele = texte(args.modele)
-    .replace(/[^\p{L}\p{N} ._:/-]/gu, '')
-    .slice(0, 80)
+  const modele = nomDeModele(texte(args.modele))
   const famille = texte(args.famille).toLowerCase()
   const session = texte(args.session).toLowerCase()
   return {

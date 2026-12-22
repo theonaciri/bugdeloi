@@ -164,7 +164,13 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     await db
       .update(workSubmission)
       .set({ integratedAt: new Date('2026-01-02') })
-      .where(and(eq(workSubmission.status, 'integree'), isNull(workSubmission.integratedAt)))
+      .where(
+        and(
+          like(workSubmission.taskId, `${PREFIXE}%`),
+          eq(workSubmission.status, 'integree'),
+          isNull(workSubmission.integratedAt),
+        ),
+      )
     // Déposé il y a 30 heures, fusionné à l'instant.
     const complet = await computeWorkStats(db)
     expect(complet.integratedDay).toBeGreaterThanOrEqual(1)
