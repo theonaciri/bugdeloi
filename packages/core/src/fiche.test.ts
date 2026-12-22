@@ -454,6 +454,13 @@ test('un nombre en lettres se lit en entier', () => {
     'douze ans',
   ])
   expect(lire('Le conseil comprend au moins vingt et un membres.')).toEqual(['au moins vingt et un'])
+  // Après un comparateur, le nombre reste entier lui aussi.
+  for (const n of ['dix-huit mois', 'vingt et un jours', 'trois cent vingt jours'])
+    expect(lire(`Il a travaillé au moins ${n}.`)).toEqual([n])
+  // Une longue suite de nombres ne ralentit pas la lecture.
+  const debut = performance.now()
+  lire(`${'cent '.repeat(5_000)}fin`)
+  expect(performance.now() - debut).toBeLessThan(1_000)
 })
 
 test('les noms s’écrivent partout comme dans la déclaration', () => {

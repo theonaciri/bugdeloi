@@ -110,8 +110,12 @@ export function decouper(html: string): Segment[] {
 
 const MOT_SIMPLE =
   '(?:une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|septante|huitante|octante|nonante|cents?|mille)(?!\\p{L})'
-/** Nombre en lettres, lu en entier : « dix-huit mois » n'est pas « huit mois », ni « cent vingt jours » « vingt jours ». */
-const MOT_NOMBRE = `${MOT_SIMPLE}(?:(?:\\s*[-‐‑–]\\s*|\\s+)(?:et(?:\\s*[-‐‑–]\\s*|\\s+)(?=une?(?!\\p{L})|onze))?${MOT_SIMPLE})*`
+const SUITE_DE_NOMBRE = `(?:\\s*[-‐‑–]\\s*|\\s+)(?:et(?:\\s*[-‐‑–]\\s*|\\s+)(?=une?(?!\\p{L})|onze))?${MOT_SIMPLE}`
+/**
+ * Nombre en lettres, lu en entier : « dix-huit mois » n'est pas « huit mois », ni « cent vingt jours » « vingt jours ». Il ne
+ * s'arrête jamais au milieu : dans « au moins dix-huit mois », « au moins dix » n'est pas un seuil.
+ */
+const MOT_NOMBRE = `${MOT_SIMPLE}(?:${SUITE_DE_NOMBRE}){0,8}(?!${SUITE_DE_NOMBRE})`
 /** « inférieur à un seuil » : « un » est un article, pas le nombre 1. « Au moins un membre » reste un seuil. */
 const ARTICLE =
   'une?\\s+(?:certaine?|seuil|plafond|plancher|montant|taux|niveau|minimum|maximum|pourcentage|nombre|chiffre|fraction|somme|durée|délai|valeur|coefficient|barème)(?![\\p{L}])'

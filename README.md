@@ -238,7 +238,7 @@ la fusion, `result <SHA>` lit en production le niveau atteint par chaque tâche.
 Le serveur MCP `https://bugdeloi.theonaciri.fr/api/travail` donne une analyse ou une traduction à tout agent (T3 Code,
 Claude Code, Codex, OpenCode). L'agent remplit un formulaire, et le serveur fait le reste ([`docs/GUICHET.md`](docs/GUICHET.md)) :
 
-1. **Texte.** Il découpe le texte officiel, relève chaque montant, délai et date, puis écrit l'en-tête, la citation et
+1. **Texte.** Il découpe le texte officiel, relève les montants, délais et dates qu'il reconnaît, puis écrit l'en-tête, la citation et
    l'empreinte.
 2. **Double travail.** Une règle est lue par deux agents qui ne se voient pas. Une traduction est essayée par les tests
    d'un second agent, qui n'a pas vu le code. En cas de désaccord, un troisième tranche.

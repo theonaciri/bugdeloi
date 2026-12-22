@@ -457,47 +457,84 @@ export function depassee(reprise: Reprise, publie: string, nouveau: string): boo
   )
 }
 
-/**
- * Dépôts dont une autre PR a publié ou corrigé le fichier entre-temps : ils effaceraient son travail. Une reprise
- * recommence depuis la version en ligne ; tout autre dépôt est écarté. Rend ceux qui restent valables.
- */
-export async function ecarterDepasses(
-  depots: Depot[],
-  depasse: (d: Depot, reprise: Reprise | undefined) => boolean,
-) {
-  if (!depots.length) return depots
-  const taches = await db
-    .select({ id: deskTask.id, payload: deskTask.payload })
-    .from(deskTask)
-    .where(
-      inArray(
-        deskTask.id,
-        depots.map((d) => d.taskId),
-      ),
-    )
-  const reprises = new Map(taches.map((t) => [t.id, t.payload.retraduction]))
-  const perdus = depots.filter((d) => depasse(d, reprises.get(d.taskId)))
-  for (const d of perdus)
+const reprisesDe = async (depots: Depot[]) =>
+  new Map(
+    depots.length
+      ? (
+          await db
+            .select({ id: deskTask.id, payload: deskTask.payload })
+            .from(deskTask)
+            .where(
+              inArray(
+                deskTask.id,
+                depots.map((d) => d.taskId),
+              ),
+            )
+        ).flatMap((t) => (t.payload.retraduction ? [[t.id, t.payload.retraduction] as const] : []))
+      : [],
+  )
+
+/** Fait recommencer des reprises depuis la version en ligne : leur fichier a changé, elles effaceraient ce changement. */
+export async function recommencer(depots: Depot[]) {
+  for (const d of depots)
     await db.transaction(async (tx) => {
       await tx
         .update(workSubmission)
         .set({ status: 'ecartee', note: 'Le fichier a changé sur main entre-temps.' })
         .where(eq(workSubmission.id, d.id))
-      if (reprises.get(d.taskId))
-        await tx
-          .update(deskTask)
-          .set({
-            completedAt: null,
-            submittedLeaseDigest: null,
-            releaseReason: null,
-            priority: 30,
-            payload: sql`jsonb_set(${deskTask.payload} #- '{retraduction,base}', '{retraduction,depuis}', to_jsonb(now()))`,
-            touchedAt: sql`now()`,
-          })
-          .where(eq(deskTask.id, d.taskId))
+      await tx
+        .update(deskTask)
+        .set({
+          completedAt: null,
+          submittedLeaseDigest: null,
+          releaseReason: null,
+          priority: 30,
+          payload: sql`jsonb_set(${deskTask.payload} #- '{retraduction,base}', '{retraduction,depuis}', to_jsonb(now()))`,
+          touchedAt: sql`now()`,
+        })
+        .where(eq(deskTask.id, d.taskId))
     })
-  if (perdus.length) log(`${perdus.length} fichier(s) changé(s) sur main entre-temps : dépôts écartés`)
-  return depots.filter((d) => !perdus.includes(d))
+  if (depots.length) log(`${depots.length} reprise(s) à recommencer : fichier changé sur main`)
+}
+
+/**
+ * Train ouvert dont un fichier a changé sur main depuis son départ : il serait en conflit, ou écraserait ce changement. Une
+ * reprise redevient « retenue » : l'ouverture d'un train la fera recommencer quand le site servira la version de main. Tout
+ * autre dépôt est écarté. Le fichier, que la base n'attend plus, est ensuite retiré de la PR.
+ */
+async function sortirDepasses(branche: string) {
+  const depart = pointDeDepart(`origin/${branche}`)
+  const depasses = (await depotsDuTrain(branche)).filter(
+    (d) => !commande(['git', 'diff', '--quiet', depart, 'origin/main', '--', d.path], DEPOT, true).ok,
+  )
+  const reprises = await reprisesDe(depasses)
+  for (const d of depasses)
+    await db
+      .update(workSubmission)
+      .set(
+        reprises.has(d.taskId)
+          ? { status: 'retenue', prNumber: null }
+          : { status: 'ecartee', note: 'Le fichier a changé sur main entre-temps.' },
+      )
+      .where(eq(workSubmission.id, d.id))
+  if (depasses.length) log(`${depasses.length} fichier(s) changé(s) sur main depuis le départ de ${branche}`)
+}
+
+/**
+ * Compose un train : les plus anciens dépôts qui peuvent partir. Une reprise dépassée attend que le site serve la version de
+ * main, puis recommence ; elle ne retient jamais les dépôts suivants.
+ */
+export function composer<T>(
+  depots: T[],
+  etat: (d: T) => 'partir' | 'attendre' | 'recommencer',
+  taille: number,
+) {
+  const tri = Map.groupBy(depots, etat)
+  return {
+    partent: (tri.get('partir') ?? []).slice(0, taille),
+    attendent: tri.get('attendre') ?? [],
+    recommencent: tri.get('recommencer') ?? [],
+  }
 }
 
 /** Retire des fichiers de la branche. Sans fichier restant, la PR est fermée. */
@@ -567,7 +604,12 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   const rendus = await db
     .select({ path: workSubmission.path })
     .from(workSubmission)
-    .where(and(eq(workSubmission.train, branche), inArray(workSubmission.status, ['refusee', 'ecartee'])))
+    .where(
+      and(
+        eq(workSubmission.train, branche),
+        inArray(workSubmission.status, ['refusee', 'ecartee', 'retenue']),
+      ),
+    )
   const train = lireTrain(
     pr,
     depots.map((d) => d.path),
@@ -831,48 +873,46 @@ export function placeDuDepot(
     : 'ecarter'
 }
 
+/** Dépôts lus pour composer un train : assez pour que des reprises en attente n'en cachent pas d'autres. */
+const CANDIDATS = 200
+
 async function ouvrir(role: Role): Promise<boolean> {
-  let depots = await db
+  const candidats = await db
     .select()
     .from(workSubmission)
     .where(and(eq(workSubmission.status, 'retenue'), eq(workSubmission.role, role)))
     .orderBy(asc(workSubmission.id))
-    .limit(REGLAGES.taille[role])
-  const plusAncien = depots[0]?.createdAt.getTime() ?? Date.now()
-  if (depots.length < REGLAGES.taille[role] / 2 && Date.now() - plusAncien < REGLAGES.attenteMs) return false
-  if (depots.length === 0) return false
+    .limit(CANDIDATS)
+  const taille = REGLAGES.taille[role]
+  const attendre = (d: Depot[]) =>
+    d.length === 0 ||
+    (d.length < taille / 2 && Date.now() - (d[0]?.createdAt.getTime() ?? 0) < REGLAGES.attenteMs)
+  if (attendre(candidats)) return false
   if (dryRun) {
-    log(`ouvrirait un train ${role} de ${depots.length} fichier(s)`)
+    log(`ouvrirait un train ${role} de ${Math.min(candidats.length, taille)} fichier(s)`)
     return false
   }
 
   const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`
   placer(branche, 'origin/main')
-  // Une reprise dépassée recommence, mais seulement quand le site sert la version de main : rouverte plus tôt, elle
-  // repartirait de l'ancien fichier et serait écartée de nouveau.
-  const perimees = new Set<number>()
-  depots = await ecarterDepasses(depots, (d, reprise) => {
-    const fichier = join(DEPOT, d.path)
-    if (!reprise || !existsSync(fichier)) return false
-    const publie = readFileSync(fichier, 'utf8')
-    if (!depassee(reprise, publie, d.content)) return false
-    perimees.add(d.id)
-    return siteAJour(d.path, publie)
-  })
-  const attendent = depots.filter((d) => perimees.has(d.id)).length
-  if (attendent) log(`${attendent} reprise(s) en attente du déploiement du site`)
-  depots = depots.filter((d) => !perimees.has(d.id))
-  if (depots.length === 0) return false
-  const taches = await db
-    .select({ id: deskTask.id, payload: deskTask.payload })
-    .from(deskTask)
-    .where(
-      inArray(
-        deskTask.id,
-        depots.map((d) => d.taskId),
-      ),
-    )
-  const reprises = new Map(taches.map((t) => [t.id, t.payload.retraduction]))
+  const reprises = await reprisesDe(candidats)
+  const { partent, attendent, recommencent } = composer(
+    candidats,
+    (d) => {
+      const reprise = reprises.get(d.taskId)
+      const fichier = join(DEPOT, d.path)
+      if (!reprise || !existsSync(fichier)) return 'partir'
+      const publie = readFileSync(fichier, 'utf8')
+      if (!depassee(reprise, publie, d.content)) return 'partir'
+      // Rouverte avant le déploiement, elle repartirait de l'ancien fichier et serait écartée de nouveau.
+      return siteAJour(d.path, publie) ? 'recommencer' : 'attendre'
+    },
+    taille,
+  )
+  await recommencer(recommencent)
+  if (attendent.length) log(`${attendent.length} reprise(s) en attente du déploiement du site`)
+  let depots = partent
+  if (attendre(depots)) return false
   // Un dépôt antérieur à la réouverture porte sur l'ancienne époque : il ne remplace pas la version publiée.
   const reprend = (d: Depot) => {
     const reprise = reprises.get(d.taskId)
@@ -1081,14 +1121,7 @@ async function passage() {
         continue
       }
       ouverts++
-      if (!dryRun) {
-        // Un fichier changé sur main depuis le départ du train serait en conflit, ou écrasé.
-        const depart = pointDeDepart(`origin/${branche}`)
-        await ecarterDepasses(
-          await depotsDuTrain(branche),
-          (d) => !commande(['git', 'diff', '--quiet', depart, 'origin/main', '--', d.path], DEPOT, true).ok,
-        )
-      }
+      if (!dryRun) await sortirDepasses(branche)
       const train = await etatDuTrain(branche, pr)
       const decision = decider(train, Date.now())
       const raison = 'raison' in decision ? `, ${decision.raison}` : ''

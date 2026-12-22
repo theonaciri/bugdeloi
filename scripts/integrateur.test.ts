@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
+  composer,
   decider,
   depassee,
   fichesEnErreur,
@@ -231,4 +232,22 @@ test('une reprise dépassée attend que le site serve la version de main', () =>
   } finally {
     rmSync(version, { recursive: true, force: true })
   }
+})
+
+test('des reprises en attente ne retiennent pas les dépôts suivants', () => {
+  const etats = {
+    a: 'attendre',
+    b: 'attendre',
+    c: 'attendre',
+    d: 'attendre',
+    e: 'partir',
+    f: 'recommencer',
+  } as const
+  const depots = Object.keys(etats) as (keyof typeof etats)[]
+  expect(composer(depots, (d) => etats[d], 4)).toEqual({
+    partent: ['e'],
+    attendent: ['a', 'b', 'c', 'd'],
+    recommencent: ['f'],
+  })
+  expect(composer(['1', '2', '3', '4', '5'], () => 'partir', 4).partent).toEqual(['1', '2', '3', '4'])
 })
