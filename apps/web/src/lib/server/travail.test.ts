@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { nomType } from '@bugdeloi/core/fiche'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
-import { DEBUT_AVEUGLES } from '@bugdeloi/core/traduction'
+import { DEBUT_AVEUGLES, empreinteFichier, testsEffaces, testsPublies } from '@bugdeloi/core/traduction'
 import {
   articleStatus,
   createSql,
@@ -15,22 +16,36 @@ import {
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { and, eq, like, sql } from 'drizzle-orm'
+import { and, eq, like, ne, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
 import { claimTask } from './desk.ts'
-import { neededDeskTask } from './desk-catalog.ts'
-import { frozenInterfaces } from './interfaces.ts'
+import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
+import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
 import {
+  accesCritique,
   DEPOTS_PAR_SESSION,
+  envoi,
   examinerTraductions,
+  libererCritiques,
   lireIdentite,
+  partiesAnciennes,
   prendreTravail,
   REFUS_MAX,
   recoitEssai,
+  sansCritique,
+  toutFinir,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
-import { contratDe, fauteDuTesteur, ficheFusionnee, nomDejaPris, resumer } from './travail-traduction.ts'
+import {
+  contratDe,
+  declarationPrise,
+  fauteDuTesteur,
+  ficheFusionnee,
+  nomDejaPris,
+  resumer,
+  traductionPubliee,
+} from './travail-traduction.ts'
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
 setDefaultTimeout(30_000)
@@ -45,6 +60,86 @@ test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   expect(lireIdentite({ modele: 'Claude Opus 4.5' }).modele).toBe('claude-opus-4.5')
   expect(lireIdentite({ modele: '日本' }).modele).toBe('inconnu')
   expect(lireIdentite({ session: id.session }).session).toBe(id.session)
+})
+
+test('une ancienne fiche se lit par parties, sans rien perdre, même sur une seule ligne', () => {
+  // La ligne 9 de LEGIARTI000027037614.md fait 110 192 caractères.
+  const fiche = `# Titre\n\n${'é'.repeat(110_192)}\n\n${Array.from({ length: 300 }, (_, i) => `ligne ${i}`).join('\n')}\n`
+  const parties = partiesAnciennes(fiche)
+  expect(parties.every((p) => p.length <= 8_000)).toBe(true)
+  expect(parties.join('')).toBe(fiche)
+  expect(partiesAnciennes('courte')).toEqual(['courte'])
+})
+
+test('une réponse reste assez courte pour l’outil de l’agent, et dit comment lire la suite', () => {
+  const parties = Array.from({ length: 7 }, (_, i) => ({ texte: `P${i + 1} ${'x'.repeat(8_000)}` }))
+  const lues: string[] = []
+  let debut = 0
+  for (let tour = 0; tour < 10; tour++) {
+    const texte = envoi(parties, debut)
+    expect(texte.length).toBeLessThan(25_000)
+    expect(texte).toStartWith(`[PARTIES ${debut + 1} À `)
+    lues.push(...(texte.match(/P\d/g) ?? []))
+    const suite = /"lire_partie": (\d+)/.exec(texte)?.[1]
+    if (!suite) break
+    debut = Number(suite) - 1
+  }
+  expect(lues).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'])
+  expect(envoi([{ texte: 'courte' }])).toBe('courte')
+})
+
+test('les tests d’une traduction publiée hors du guichet se retrouvent sous leur nom court', () => {
+  const tests = testsPublies(
+    traductionPubliee(
+      'cmf/partie-reglementaire/livre3/titre1/chapitre3/section3/sous-section1/article_r313-15.catala_fr',
+    ),
+  )
+  expect(tests.map((t) => t.nom)).toContain('MentionManquante')
+  expect(tests.every((t) => t.code.includes('assertion'))).toBe(true)
+  expect(testsPublies(traductionPubliee('ct/absent.catala_fr'))).toEqual([])
+  // Deux agents ont nommé « même lieu » deux cas différents : chacun garde un nom à lui.
+  const homonymes = testsPublies(
+    traductionPubliee('cmf/livre1/titre3/chapitre1/section8/article_l131-56.catala_fr'),
+  )
+  const noms = homonymes.map((t) => nomType(t.nom))
+  expect(new Set(noms).size).toBe(noms.length)
+  expect(noms).toContain('MêmeLieu')
+  expect(noms).toContain('AveugleMêmeLieu')
+  const fichier = traductionPubliee('cmf/livre1/titre3/chapitre1/section8/article_l131-56.catala_fr')
+  expect(testsEffaces(fichier, fichier)).toEqual([])
+  const sansUn = fichier.replace(/^#\[test\]\n(déclaration champ d'application \S*AveugleMêmeLieu:)/m, '$1')
+  expect(testsEffaces(fichier, sansUn).map(nomType)).toEqual(['AveugleMêmeLieu'])
+  const sansAutre = fichier.replace(
+    /^#\[test\]\n(déclaration champ d'application (?!\S*Aveugle)\S*MêmeLieu:)/m,
+    '$1',
+  )
+  expect(sansAutre).not.toBe(fichier)
+  expect(testsEffaces(fichier, sansAutre).map(nomType)).toEqual(['MêmeLieu'])
+})
+
+test('un examen en échec attend la fin des autres', async () => {
+  let fini = false
+  const lent = async () => {
+    await Bun.sleep(30)
+    fini = true
+  }
+  const rate = async () => {
+    throw new Error('panne simulée')
+  }
+  expect(await toutFinir({ rate, lent })).toBe(false)
+  expect(fini).toBe(true)
+  expect(await toutFinir({ lent })).toBe(true)
+})
+
+test('un modèle fort écarté de la critique y revient une session sur cinq', () => {
+  const acces = (modele: string, mesure: boolean | null) =>
+    Array.from({ length: 500 }, () => accesCritique(mesure, lireIdentite({ modele }))).filter(Boolean).length
+  expect(acces('claude-sonnet-5-5', false)).toBeGreaterThan(60)
+  expect(acces('claude-sonnet-5-5', false)).toBeLessThan(145)
+  expect(acces('petit-modele', false)).toBe(0)
+  expect(acces('petit-modele', true)).toBe(500)
+  expect(acces('petit-modele', null)).toBe(0)
+  expect(acces('claude-sonnet-5-5', null)).toBe(500)
 })
 
 test('une consigne à l’essai va à environ une tâche sur deux, toujours les mêmes', () => {
@@ -338,10 +433,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(tache?.priority).toBe(0)
   })
 
-  test('une révision reçoit le défaut, écrit la v2 et passe directement devant un critique', async () => {
+  test('une révision reçoit le défaut, écrit la nouvelle version et passe directement devant un critique', async () => {
     await vider()
     const [article] = await db.select().from(legalArticle).where(eq(legalArticle.id, id))
-    const revisionId = `${taskId}-v2`
+    const revisionId = `${taskId}-v3`
     try {
       await ecrire((tx) =>
         tx.insert(deskTask).values({
@@ -363,8 +458,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
             interface: null,
             context_pack: { objective: '', code_title: '', article_number: 'L1-1' },
             blind_to: [],
-            allowed_paths: [`analyses/${id}.v2.md`],
-            revision: { version: 2, motif: 'La v1 confondait date inconnue et date erronée.' },
+            allowed_paths: [`analyses/${id}.v3.md`],
+            revision: { version: 3, motif: 'La v1 confondait date inconnue et date erronée.' },
           },
         }),
       )
@@ -372,14 +467,16 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(un.t).toContain('RÉVISION')
       expect(un.t).toContain('date inconnue et date erronée')
       await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+      // Une révision répond à un défaut : elle passe devant un critique même quand le tirage l'en dispenserait.
+      expect(sansCritique(revisionId)).toBe(true)
       const deux = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(deux.t).toContain('FICHE À CRITIQUER')
       await appeler('deposer_travail', { bail: deux.bail, formulaire: approuver(deux.t) })
       const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, revisionId))
       const finale = depots.find((d) => d.status === 'retenue')
-      expect(finale?.path).toBe(`corpus/analyses/${id}.v2.md`)
-      expect(finale?.content).toContain('@v2`')
-      expect(finale?.content).toContain('## Motif de la v2')
+      expect(finale?.path).toBe(`corpus/analyses/${id}.v3.md`)
+      expect(finale?.content).toContain('@v3`')
+      expect(finale?.content).toContain('## Motif de la v3')
     } finally {
       await ecrire(async (tx) => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, revisionId))
@@ -388,6 +485,106 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       })
       await vider()
     }
+  })
+
+  test('une fiche sur deux va droit à la relecture', async () => {
+    const direct = 'LEGIARTI999100000002'
+    expect([sansCritique(taskId), sansCritique(`analyst-${direct}`)]).toEqual([false, true])
+    const tirages = Array.from({ length: 400 }, (_, i) => sansCritique(`analyst-LEGIARTI${i}`)).filter(
+      Boolean,
+    )
+    expect(tirages.length).toBeGreaterThan(160)
+    expect(tirages.length).toBeLessThan(240)
+    await vider()
+    const subject = `analyst-${direct}`
+    await ecrire(async (tx) => {
+      const [article] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
+      if (article) await tx.insert(legalArticle).values({ ...article, id: direct, num: 'L1-2' })
+    })
+    try {
+      // Le premier article est tenu par un autre agent : les suivants reçoivent celui-ci.
+      await appeler('prendre_travail', { modele: 'x', role: 'analyser' })
+      const un = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+      expect(un.t).toContain("l'article L1-2")
+      await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+      const deux = await appeler('prendre_travail', { modele: 'b', role: 'analyser' })
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
+      const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, subject))
+      expect(depots.map((d) => [d.status, d.reviewRound]).sort()).toEqual([
+        ['ecartee', 0],
+        ['retenue', 0],
+      ])
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(eq(workSubmission.taskId, subject))
+        await tx.delete(event).where(eq(event.subject, subject))
+        await tx.delete(deskTask).where(eq(deskTask.id, subject))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, direct))
+      })
+      await vider()
+    }
+  })
+
+  test('une fiche que personne ne critique part à la relecture après deux heures', async () => {
+    await vider()
+    const un = await appeler('prendre_travail', { modele: 'a' })
+    await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+    const deux = await appeler('prendre_travail', { modele: 'b' })
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
+    expect((await statuts()).at(-1)).toBe('a_critiquer')
+    // Trop tôt.
+    expect(await libererCritiques(db)).toBe(0)
+    const vieillir = (minutes: number) =>
+      ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ createdAt: new Date(Date.now() - minutes * 60_000) })
+          .where(and(eq(workSubmission.taskId, taskId), eq(workSubmission.status, 'a_critiquer'))),
+      )
+    await vieillir(121)
+    // Des fiches à reprendre, plus anciennes, ne cachent pas celle-ci.
+    const [modele] = await db.select().from(workSubmission).where(eq(workSubmission.taskId, taskId)).limit(1)
+    if (!modele) throw new Error('Dépôt absent')
+    const { id: _id, ...copie } = modele
+    const bouchons = await ecrire((tx) =>
+      tx
+        .insert(workSubmission)
+        .values(
+          Array.from({ length: 45 }, () => ({
+            ...copie,
+            status: 'a_critiquer' as const,
+            textSha256: 'ancien texte',
+            createdAt: new Date(0),
+          })),
+        )
+        .returning({ id: workSubmission.id }),
+    )
+    const derriere = Math.max(...bouchons.map((b) => b.id)) + 1_000_000
+    await ecrire((tx) =>
+      tx
+        .update(workSubmission)
+        .set({ id: derriere })
+        .where(
+          and(
+            eq(workSubmission.taskId, taskId),
+            eq(workSubmission.status, 'a_critiquer'),
+            ne(workSubmission.textSha256, 'ancien texte'),
+          ),
+        ),
+    )
+    // Un critique la tient : elle reste à lui.
+    const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+    expect(critique.t).toContain('FICHE À CRITIQUER')
+    expect(await libererCritiques(db)).toBe(0)
+    await appeler('rendre_travail', { bail: critique.bail, motif: 'quota' })
+    expect(await libererCritiques(db)).toBe(1)
+    expect((await statuts()).at(-1)).toBe('retenue')
+    const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+    expect(tache?.completedAt).not.toBeNull()
+    expect(await libererCritiques(db)).toBe(0)
+    await vider()
   })
 
   test('un critique et un correcteur n’envoient que leurs changements', async () => {
@@ -545,7 +742,9 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(new Set(codes).size).toBe(3)
     // Une partie se redemande seule, et son ancien code ne vaut plus si son texte a changé.
     const seconde = await appeler('deposer_travail', { bail: critique.bail, formulaire: { lire_partie: 2 } })
-    expect(approuver(seconde.t).codes_lus).toEqual([codes[1]])
+    expect(approuver(seconde.t).codes_lus.slice(0, 2)).toEqual(codes.slice(1))
+    expect(approuver(seconde.t).codes_lus).not.toContain(codes[0])
+    expect(seconde.t).toContain('C’est la fin de la fiche')
     await allonger(Array.from({ length: 30 }, (_, i) => `${i} ${(i < 12 ? 'x' : 'y').repeat(900)}`))
     const modifiee = await appeler('deposer_travail', {
       bail: critique.bail,
@@ -751,6 +950,64 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, v1))
         await tx.delete(articleStatus).where(eq(articleStatus.articleId, id))
         for (const t of [v1, v2, v3, revisionId]) await tx.delete(deskTask).where(eq(deskTask.id, t))
+      })
+    }
+  })
+
+  test('un article publié avec un défaut est retraduit quand sa nouvelle fiche arrive', async () => {
+    const publie = [...compiledCorpusArticles().values()].find((c) => c.interface && c.file.startsWith('ct/'))
+    if (!publie) throw new Error('Aucun article publié')
+    const node = publie.legiarti
+    // Ses propres noms ne sont pas une collision ; ceux d'un autre article le restent.
+    expect(declarationPrise(publie.signature)).not.toBeNull()
+    expect(declarationPrise(publie.signature, node)).toBeNull()
+
+    const [v1, v2] = [`translate-${node}-v1`, `translate-${node}-v2`]
+    const lire = async (tache: string) =>
+      (await db.select().from(deskTask).where(eq(deskTask.id, tache)))[0] ?? null
+    const dejaFaite = async () =>
+      (
+        await db
+          .select()
+          .from(deskTask)
+          .where(and(like(deskTask.id, `translate-${node}%`), alreadyTranslatedTask))
+      ).length
+    try {
+      await ecrire(async (tx) => {
+        const [modele] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
+        if (modele) await tx.insert(legalArticle).values({ ...modele, id: node, num: 'L1-3' })
+        await tx.insert(articleStatus).values({ articleId: node, level: 'N2' })
+        await tx.insert(deskTask).values({
+          id: v1,
+          role: 'translate',
+          priority: -2,
+          payload: {
+            node,
+            legal_units: [],
+            interface: 'Essai@v1',
+            context_pack: { objective: '', code_title: '', article_number: 'L1-3' },
+            blind_to: [],
+            allowed_paths: [publie.file],
+          },
+        })
+      })
+      expect(await dejaFaite()).toBe(1)
+      await examinerTraductions(db, {
+        spec: () => ({ interface: 'Essai@v2' }),
+        obstacle: () => null,
+        calcule: () => true,
+      })
+      expect(await lire(v1)).toBeNull()
+      expect(await lire(v2)).toMatchObject({
+        priority: 0,
+        payload: { retraduction: {}, interface: 'Essai@v2' },
+      })
+      expect(await dejaFaite()).toBe(0)
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(deskTask).where(like(deskTask.id, `translate-${node}%`))
+        await tx.delete(articleStatus).where(eq(articleStatus.articleId, node))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, node))
       })
     }
   })
@@ -1037,6 +1294,95 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
       expect(depots[2]?.path).toBe('corpus/ct/article_l9-9.catala_fr')
       expect(depots[2]?.content).toContain(`#### Article L9-9|${spec.legiarti}`)
+      expect(testsPublies(depots[2]?.content ?? '').map((t) => t.nom)).toContain('CasAveugle')
+
+      // Refusée, corrigée, intégrée, puis rouverte : la reprise part de la version publiée et du nouveau défaut.
+      const rouvrir = (retraduction: { motif?: string; depuis?: string }, horsGuichet = false) =>
+        ecrire(async (tx) => {
+          const [a, b, c] = depots
+          if (!a || !b || !c) throw new Error('Dépôts absents')
+          await tx
+            .update(workSubmission)
+            .set({ status: 'refusee', note: 'ANCIENNE REMARQUE' })
+            .where(eq(workSubmission.id, a.id))
+          await tx
+            .update(workSubmission)
+            .set({ status: horsGuichet ? 'ecartee' : 'integree' })
+            .where(eq(workSubmission.id, c.id))
+          const [t] = await tx.select().from(deskTask).where(eq(deskTask.id, tache))
+          if (!t) throw new Error('Tâche absente')
+          await tx
+            .update(deskTask)
+            .set({ completedAt: null, priority: 30, payload: { ...t.payload, retraduction } })
+            .where(eq(deskTask.id, tache))
+        })
+      await rouvrir({ motif: 'NOUVEAU DÉFAUT' })
+      const quatre = await appeler('prendre_travail', { modele: 'd', role })
+      expect(quatre.t).toContain('NOUVEAU DÉFAUT')
+      expect(quatre.t).not.toContain('ANCIENNE REMARQUE')
+      expect(quatre.t).toContain('cas aveugle')
+      const sansTest = await appeler('deposer_travail', { bail: quatre.bail, formulaire: code })
+      expect(sansTest.t).toContain('Le test « cas aveugle »')
+      await appeler('rendre_travail', { bail: quatre.bail, motif: 'quota' })
+
+      // La version intégrée a été remplacée par une autre PR : son formulaire ne sert plus de base.
+      const ailleurs =
+        'corpus/cmf/partie-reglementaire/livre3/titre1/chapitre3/section3/sous-section1/article_r313-15.catala_fr'
+      const chemin = (path: string) =>
+        ecrire((tx) =>
+          tx
+            .update(workSubmission)
+            .set({ path })
+            .where(eq(workSubmission.id, depots[2]?.id ?? 0)),
+        )
+      const viser = (path: string) =>
+        ecrire((tx) =>
+          tx
+            .update(deskTask)
+            .set({
+              payload: sql`jsonb_set(${deskTask.payload}, '{allowed_paths}', ${JSON.stringify([path])}::jsonb)`,
+            })
+            .where(eq(deskTask.id, tache)),
+        )
+      const base = async () =>
+        (await db.select().from(deskTask).where(eq(deskTask.id, tache)))[0]?.payload.retraduction?.base
+      await chemin(ailleurs)
+      await viser(ailleurs.replace('corpus/', ''))
+      expect(await base()).toBeUndefined()
+      const remplacee = await appeler('prendre_travail', { modele: 'd2', role })
+      expect(remplacee.t).toContain('NOUVEAU DÉFAUT')
+      expect(remplacee.t).not.toContain('Pars du formulaire ci-dessous')
+      await appeler('rendre_travail', { bail: remplacee.bail, motif: 'quota' })
+      // Elle ne pourra remplacer que le fichier que l'agent a reçu.
+      expect(await base()).toBe(empreinteFichier(traductionPubliee(ailleurs)))
+      await viser('ct/article_l9-9.catala_fr')
+      await chemin(depots[2]?.path ?? '')
+
+      // Même histoire, mais la correction a été publiée hors du guichet : l'ancien refus reste clos.
+      await rouvrir({ motif: 'DÉFAUT DU FICHIER', depuis: new Date(Date.now() + 1000).toISOString() }, true)
+      const cinq = await appeler('prendre_travail', { modele: 'e', role })
+      expect(cinq.t).toContain('DÉFAUT DU FICHIER')
+      expect(cinq.t).not.toContain('ANCIENNE REMARQUE')
+      await appeler('rendre_travail', { bail: cinq.bail, motif: 'quota' })
+
+      // Une première lecture attendait ses tests quand l'article a été publié ailleurs : on ne la teste plus, on repart.
+      await rouvrir({ motif: 'DÉFAUT DU FICHIER', depuis: new Date(Date.now() + 1000).toISOString() }, true)
+      await ecrire((tx) =>
+        tx.update(workSubmission).set({ status: 'lecture' }).where(eq(workSubmission.taskId, tache)),
+      )
+      const six = await appeler('prendre_travail', { modele: 'f', role })
+      expect(six.t).toContain('TÂCHE : écrire en Catala')
+      expect(six.t).not.toContain('tu ne le vois pas')
+      expect(six.t).not.toContain('ARBITRAGE')
+      // Une lecture faite depuis la réouverture suit le parcours normal.
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ createdAt: new Date(Date.now() + 5000) })
+          .where(eq(workSubmission.id, depots[0]?.id ?? 0)),
+      )
+      await appeler('rendre_travail', { bail: six.bail, motif: 'quota' })
+      expect((await appeler('prendre_travail', { modele: 'g', role })).t).toContain('tu ne le vois pas')
     } finally {
       process.env.BUGDELOI_SANDBOX_URL = avant
       if (avant === undefined) delete process.env.BUGDELOI_SANDBOX_URL

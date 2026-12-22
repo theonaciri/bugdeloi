@@ -350,6 +350,15 @@ function aligner(form: FicheForm): FicheForm {
     const k = cle(nom)
     parCle.set(k, parCle.has(k) ? null : nom)
   }
+  // Même chose pour les variantes : « D312_58Conforme » dans une règle désigne « D31258Conforme » de la déclaration. Un seul
+  // mot (« assuré ») reste de la prose.
+  const serre = (t: string) => cle(t).replace(/_/g, '')
+  const variantesParCle = new Map<string, string | null>()
+  for (const propre of new Set(form.enumerations.flatMap((e) => e.variantes.map((v) => nomType(v.nom))))) {
+    const k = serre(propre)
+    variantesParCle.set(k, variantesParCle.has(k) ? null : propre)
+  }
+  const compose = /[\p{L}\p{N}]_[\p{L}\p{N}]|[\p{Ll}\p{N}]\p{Lu}/u
   const texte = (t: string) => {
     let suite = t
     for (const { brut, propre } of remplacements)
@@ -357,9 +366,10 @@ function aligner(form: FicheForm): FicheForm {
         new RegExp(`(?<![\\p{L}\\p{N}_])${echapper(brut)}(?![\\p{L}\\p{N}_])`, 'gu'),
         () => propre,
       )
-    return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+/gu, (mot) =>
-      exacts.has(mot) ? mot : (parCle.get(cle(mot)) ?? mot),
-    )
+    return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)*/gu, (mot) => {
+      if (exacts.has(mot) || !compose.test(mot)) return mot
+      return parCle.get(cle(mot)) ?? (/^\p{Lu}/u.test(mot) ? variantesParCle.get(serre(mot)) : null) ?? mot
+    })
   }
   const renommer = (c: Champ) => ({ ...c, nom: nomChamp(c.nom) })
   return {
@@ -367,6 +377,13 @@ function aligner(form: FicheForm): FicheForm {
     entrees: form.entrees.map(renommer),
     resultats: form.resultats.map(renommer),
     structures: form.structures.map((s) => ({ ...s, champs: s.champs.map(renommer) })),
+    // Sans cela, l'agent suivant lit « R271_1Personne » dans la liste et « R2711Personne » dans les règles.
+    enumerations: form.enumerations.map((e) => ({
+      ...e,
+      variantes: e.variantes.map((v) =>
+        /[\s_-]/.test(v.nom) && nomType(v.nom) ? { ...v, nom: nomType(v.nom) } : v,
+      ),
+    })),
     regles: form.regles.map((r) => ({
       ...r,
       si: texte(r.si),
@@ -760,8 +777,9 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     })
   }
   const regles = form.regles.flatMap((r) => [r.si, r.alors, r.sauf ?? ''])
+  // Le serveur fournit la date d'application et la consigne dit de n'écrire aucune règle pour elle : la citer ne coûte rien.
   for (const c of form.entrees)
-    if (c.nom && !contient(regles, c.nom))
+    if (c.nom && nomVariable(c.nom) !== 'date_d_application' && !contient(regles, c.nom))
       refuse(
         'ENTREE_INUTILE',
         `L'entrée « ${c.nom} » n'apparaît dans aucune règle : écris la règle qui l'utilise, ou retire-la.`,
@@ -936,6 +954,23 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
         `Ambiguïté sur ${a.segment} : donne au moins deux lectures, chacune avec un exemple, et des résultats différents. Si les résultats sont les mêmes, retire-la.`,
       )
   }
+  // L'inverse : une règle qui s'appuie sur une lecture que la fiche ne déclare pas. Le lecteur n'en verrait pas la question.
+  const inconnues = [
+    ...new Set(
+      regles
+        .flatMap((r) =>
+          [...r.matchAll(/(?<![\p{L}\p{N}_])appr[ée]ciation[ _]lecture[ _](\d+)(?![\p{L}\p{N}_])/giu)].map(
+            (m) => Number(m[1]),
+          ),
+        )
+        .filter((n) => n < 1 || n > form.ambiguites.length),
+    ),
+  ]
+  if (inconnues.length)
+    refuse(
+      'LECTURE_SANS_AMBIGUITE',
+      `Une règle emploie ${inconnues.map((n) => `« appréciation_lecture_${n} »`).join(', ')}, mais aucune ambiguïté ne porte ce numéro. Ajoute-la dans « ambiguites », avec son segment, sa question et ses lectures.`,
+    )
   return erreurs
 }
 
@@ -1058,11 +1093,17 @@ export function rendre(
     id = `${scope}@v${version}`
     out.push(`\`${id}\``, '', '```catala', ...declaration(scope, form), '```', '')
     out.push(
-      "Toute entrée peut être inconnue : `Absent` signifie « donnée non connue », jamais « non ». Un fait daté distingue le fait accompli, le fait qui n'a pas eu lieu, le fait accompli à une date inconnue et le fait dont on ignore s'il a eu lieu (`FaitNonRenseigné`). Chaque résultat distingue la valeur déterminée, le cas que l'article ne règle pas (`HorsChamp`), la donnée manquante (`DonnéeManquante`) et le cas que le texte ne tranche pas (`ÀQualifier`).",
+      "Toute entrée, sauf `date_d_application`, peut être inconnue : `Absent` signifie « donnée non connue », jamais « non ». Un fait daté distingue le fait accompli, le fait qui n'a pas eu lieu, le fait accompli à une date inconnue et le fait dont on ignore s'il a eu lieu (`FaitNonRenseigné`). Chaque résultat distingue la valeur déterminée, le cas que l'article ne règle pas (`HorsChamp`), la donnée manquante (`DonnéeManquante`) et le cas que le texte ne tranche pas (`ÀQualifier`).",
       '',
       '### Entrées',
       '',
-      ...form.entrees.map((c) => `- \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
+      // La traduction porte la même borne en assertion : sans cette ligne, la relecture demandait une règle pour ce cas.
+      `- \`date_d_application\` : date à laquelle le texte est appliqué. Cette fiche ne vaut que pour la version du ${source.dateDebut} : une date antérieure${
+        source.dateFin && !source.dateFin.startsWith('2999') ? `, ou à partir du ${source.dateFin},` : ''
+      } est refusée et ne donne aucun résultat.`,
+      ...form.entrees
+        .filter((c) => nomVariable(c.nom) !== 'date_d_application')
+        .map((c) => `- \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
       ...listesRecues(form).map(
         (nom) =>
           `- \`${nom}_est_complète\` : la liste contient tous les éléments concernés, sans doublon. Sinon, un résultat qui dépend de l'ensemble de la liste est une donnée manquante.`,

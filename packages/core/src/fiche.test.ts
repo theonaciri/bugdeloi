@@ -186,8 +186,11 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   }
   expect(codes(form)).toEqual([])
   expect(codes({ ...form, regles: juste.regles })).toEqual(['LECTURE_SANS_EFFET'])
+  // L'inverse : une règle ne s'appuie pas sur une lecture que la fiche ne déclare pas.
+  expect(codes({ ...form, ambiguites: [] })).toEqual(['LECTURE_SANS_AMBIGUITE'])
   const { path, content } = rendre(source, lireFormulaire(form), options)
   expect(content).toContain('-- FaitNonRenseigné')
+  expect(content).toContain(`ne vaut que pour la version du ${source.dateDebut} : une date antérieure`)
   expect(
     sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
   ).toEqual([])
@@ -455,6 +458,20 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
   expect(lu.regles.at(-1)?.alors).toBe('recevable est vrai pour un retraité')
   expect(lu.entrees.map((e) => e.nom)).toContain('mention_d344_5_8')
   expect(controler(lu, segments, mesures)).toEqual([])
+  // La liste des variantes suit : l'agent suivant ne lit pas deux noms pour une même valeur.
+  expect(lu.enumerations[0]?.variantes.map((v) => v.nom)).toEqual(['EnActivité', 'Retraité'])
+  // La règle écrit le nom autrement que la liste : la fiche publiée doit porter le nom déclaré. Dot l'a relevé sur D312-58.
+  const variantes = lireFormulaire({
+    ...juste,
+    enumerations: [{ nom: 'Mention', variantes: [{ nom: 'D31258ConformiteAD312105' }, { nom: 'Absente' }] }],
+    regles: [
+      { segments: ['A1'], si: 'mention est D312_58ConformiteAD312105 ou absente', alors: 'D312_58Autre' },
+    ],
+  })
+  expect(variantes.regles[0]).toMatchObject({
+    si: 'mention est D31258ConformiteAD312105 ou absente',
+    alors: 'D312_58Autre',
+  })
   // Deux champs qui ne diffèrent que par un accent restent distincts ; un nom approché entre les deux ne change pas.
   const champ = (nom: string) => ({ nom, type: 'date', sens: 'Date reçue du dossier.' })
   const proches = lireFormulaire({
@@ -465,6 +482,9 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
     regles: [{ segments: ['A1'], si: 'date_début, date_debut et Date_Debut', alors: 'rien' }],
   })
   expect(proches.regles[0]?.si).toBe('date_début, date_debut et Date_Debut')
+  // La date d'application est fournie par le serveur : la déclarer sans l'employer n'est pas une erreur.
+  const datee = lireFormulaire({ ...juste, entrees: [...juste.entrees, champ('date_d_application')] })
+  expect(controler(datee, segments, mesures)).toEqual([])
   // Un mot réservé garde son écriture : le contrôle doit le voir.
   expect(lireFormulaire({ entrees: [{ nom: 'Maximum' }] }).entrees[0]?.nom).toBe('Maximum')
 })

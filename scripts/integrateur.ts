@@ -14,20 +14,25 @@
  *    les fiches sans interface partent, les fiches calculables repassent dans un train suivant ;
  * 3. ouvrir un nouveau train quand assez de fiches attendent.
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
 const BRANCHE = 'train/'
 export const REGLAGES = {
-  /** Fichiers par train : une relecture attentive reste possible. */
-  taille: { analyst: 40, translate: 20 },
+  /**
+   * Fichiers par train. La relecture dure une à deux minutes, quelle que soit la taille : sur 134 relevées du 16 au
+   * 22/12/2026, aucune n'a duré plus. Ce jour-là, 19 traductions jugées sans défaut dans deux lots de 25 et 21 sont
+   * revenues par lots de 4 au plus : 12 ont reçu une remarque.
+   */
+  taille: { analyst: 4, translate: 4 },
   /** Un train part à moitié plein, ou quand le plus ancien dépôt attend depuis `attenteMs`. */
   attenteMs: 10 * 60_000,
-  trainsOuverts: 4,
+  trainsOuverts: 8,
   trainsBloques: 3,
   relectureMs: 2 * 60 * 60_000,
 }
@@ -54,6 +59,8 @@ export interface Train {
   alteres: string[]
   /** Fiches que la base rattache à ce train. Les autres fichiers de la PR sont à retirer. */
   attendus: string[]
+  /** Fichiers de ce train déjà rendus au guichet. */
+  rendus?: string[]
 }
 
 export type Decision =
@@ -249,7 +256,11 @@ function branchesOuvertes(): string[] {
     .map((pr) => pr.headRefName)
 }
 
-export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
+/**
+ * `rendus` : fichiers de ce train déjà rendus au guichet. Si leur retrait n'a pas atteint GitHub, une traduction reprise y
+ * figure encore comme fichier modifié : elle doit être retirée, pas prise pour un changement inconnu.
+ */
+export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []): Train {
   const checks: Train['checks'] = {}
   const contextes = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts
   for (const c of contextes?.nodes ?? []) {
@@ -299,8 +310,20 @@ export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
         robot: /^coderabbit/i.test(t.comments.nodes[0]?.author?.login ?? ''),
       })),
     fichiers: pr.files.nodes.map((f) => f.path),
-    alteres: pr.files.nodes.filter((f) => f.changeType !== 'ADDED').map((f) => f.path),
+    // Une traduction reprise remplace le fichier publié ; son contenu est ensuite comparé à celui de la base.
+    alteres: pr.files.nodes
+      .filter(
+        (f) =>
+          f.changeType !== 'ADDED' &&
+          !(
+            f.changeType === 'MODIFIED' &&
+            f.path.endsWith('.catala_fr') &&
+            [...attendus, ...rendus].includes(f.path)
+          ),
+      )
+      .map((f) => f.path),
     attendus,
+    rendus,
   }
 }
 
@@ -336,6 +359,7 @@ async function ouvrirRevision(tx: Tx, d: Depot, note: string) {
         blind_to: [],
         allowed_paths: [`analyses/${d.node}.v${version}.md`],
         revision: { version, motif: note.slice(0, 4000) },
+        retraduction: undefined,
       },
     })
     .onConflictDoNothing()
@@ -398,13 +422,85 @@ function fermer(train: Train, motif: string) {
   )
 }
 
+/** Commit de main d'où part une branche : c'est à lui que GitHub compare les fichiers d'une PR. */
+function pointDeDepart(tete: string, cwd = DEPOT): string {
+  return commande(['git', 'merge-base', 'origin/main', tete], cwd).sortie
+}
+
+/**
+ * Remet des fichiers dans l'état où la branche les a trouvés. Un fichier déjà publié revient à cette version : le
+ * supprimer retirerait l'ancienne traduction, et prendre celle de main, qui a pu avancer, le laisserait dans la PR.
+ */
+export function remettreAuDepart(paths: string[], cwd = DEPOT) {
+  const depart = pointDeDepart('HEAD', cwd)
+  const publies = paths.filter((p) => commande(['git', 'cat-file', '-e', `${depart}:${p}`], cwd, true).ok)
+  const nouveaux = paths.filter((p) => !publies.includes(p))
+  if (publies.length) commande(['git', 'checkout', '--quiet', depart, '--', ...publies], cwd)
+  if (nouveaux.length) commande(['git', 'rm', '--quiet', '--', ...nouveaux], cwd)
+}
+
+type Reprise = NonNullable<(typeof deskTask.$inferSelect)['payload']['retraduction']>
+
+/**
+ * Une reprise peut-elle remplacer le fichier de main ? Seulement si elle est partie de ce fichier exact, et si chaque test
+ * en ligne y est encore. Le guichet sert parfois un corpus en retard sur main : une date ne le verrait pas.
+ */
+export function depassee(reprise: Reprise, publie: string, nouveau: string): boolean {
+  return (
+    reprise.base !== empreinteFichier(publie) || testsEffaces(publie.replace(/\r/g, ''), nouveau).length > 0
+  )
+}
+
+/**
+ * Dépôts dont une autre PR a publié ou corrigé le fichier entre-temps : ils effaceraient son travail. Une reprise
+ * recommence depuis la version en ligne ; tout autre dépôt est écarté. Rend ceux qui restent valables.
+ */
+export async function ecarterDepasses(
+  depots: Depot[],
+  depasse: (d: Depot, reprise: Reprise | undefined) => boolean,
+) {
+  if (!depots.length) return depots
+  const taches = await db
+    .select({ id: deskTask.id, payload: deskTask.payload })
+    .from(deskTask)
+    .where(
+      inArray(
+        deskTask.id,
+        depots.map((d) => d.taskId),
+      ),
+    )
+  const reprises = new Map(taches.map((t) => [t.id, t.payload.retraduction]))
+  const perdus = depots.filter((d) => depasse(d, reprises.get(d.taskId)))
+  for (const d of perdus)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(workSubmission)
+        .set({ status: 'ecartee', note: 'Le fichier a changé sur main entre-temps.' })
+        .where(eq(workSubmission.id, d.id))
+      if (reprises.get(d.taskId))
+        await tx
+          .update(deskTask)
+          .set({
+            completedAt: null,
+            submittedLeaseDigest: null,
+            releaseReason: null,
+            priority: 30,
+            payload: sql`jsonb_set(${deskTask.payload} #- '{retraduction,base}', '{retraduction,depuis}', to_jsonb(now()))`,
+            touchedAt: sql`now()`,
+          })
+          .where(eq(deskTask.id, d.taskId))
+    })
+  if (perdus.length) log(`${perdus.length} fichier(s) changé(s) sur main entre-temps : dépôts écartés`)
+  return depots.filter((d) => !perdus.includes(d))
+}
+
 /** Retire des fichiers de la branche. Sans fichier restant, la PR est fermée. */
 function retirerDeLaBranche(train: Train, paths: string[], motif: string) {
   const presents = paths.filter((p) => train.fichiers.includes(p))
   if (presents.length === train.fichiers.length) return fermer(train, motif)
   if (presents.length === 0) return
   placer(train.branch, `origin/${train.branch}`)
-  git('rm', '--quiet', '--', ...presents)
+  remettreAuDepart(presents)
   const titre = `Retirer ${presents.length} fiche(s) du train`
   git(
     'commit',
@@ -437,11 +533,19 @@ function clore(train: Train) {
 
 /** Relectures qui valent pour la tête : depuis elles, l'intégrateur n'a fait que retirer des fiches. */
 function relecturesValables(train: Train): string[] {
+  const depart = pointDeDepart(train.head)
   return train.relectures.filter((relu) => {
     if (relu === train.head) return true
     commande(['git', 'fetch', '--quiet', 'origin', relu], DEPOT, true)
     const diff = commande(['git', 'diff', '--name-only', '--diff-filter=d', relu, train.head], DEPOT, true)
-    return diff.ok && diff.sortie === ''
+    // Un fichier revenu à sa version de départ est un retrait, comme un fichier supprimé.
+    return (
+      diff.ok &&
+      diff.sortie
+        .split('\n')
+        .filter(Boolean)
+        .every((f) => commande(['git', 'diff', '--quiet', depart, train.head, '--', f], DEPOT, true).ok)
+    )
   })
 }
 
@@ -454,9 +558,14 @@ export function memeContenu(depose: string, enPr: string): boolean {
 /** État complet d'un train : PR relue sur GitHub, fiches attendues en base, relectures encore valables. */
 async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   const depots = await depotsDuTrain(branche)
+  const rendus = await db
+    .select({ path: workSubmission.path })
+    .from(workSubmission)
+    .where(and(eq(workSubmission.train, branche), inArray(workSubmission.status, ['refusee', 'ecartee'])))
   const train = lireTrain(
     pr,
     depots.map((d) => d.path),
+    rendus.map((d) => d.path),
   )
   commande(['git', 'fetch', '--quiet', 'origin', train.head], DEPOT, true)
   const changes = depots.filter((d) => {
@@ -503,7 +612,7 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
   const train = await etatDuTrain(branche, avant)
   const pr = lirePr(branche)
   if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head) return
-  const frais = lireTrain(pr, train.attendus)
+  const frais = lireTrain(pr, train.attendus, train.rendus)
   const decision = decider(
     {
       ...frais,
@@ -698,6 +807,24 @@ async function reconcilier(branche: string, pr: NoeudPr | undefined) {
   log(`${branche} : ${pr ? 'PR fermée' : 'jamais ouverte'}, fiches remises en attente`)
 }
 
+/**
+ * Que faire d'un dépôt dont le fichier est peut-être déjà sur main. Une fiche fusionnée par un autre chemin gagne. Seule une
+ * retraduction demandée remplace le fichier publié, s'il porte bien le même article et si quelque chose change.
+ */
+export function placeDuDepot(
+  depot: { role: string; node: string; content: string },
+  publie: string | null,
+  retraduction: boolean,
+): 'ajouter' | 'remplacer' | 'ecarter' {
+  if (publie === null) return 'ajouter'
+  // Un fichier qui porte plusieurs articles ne se remplace pas par la traduction d'un seul.
+  const articles = [...publie.matchAll(/^#{1,6} [^\n]*\|\s*(LEGIARTI\d{12})\b/gm)].map((m) => m[1])
+  const memeArticle = articles.length === 1 && articles[0] === depot.node
+  return depot.role === 'translate' && retraduction && memeArticle && !memeContenu(depot.content, publie)
+    ? 'remplacer'
+    : 'ecarter'
+}
+
 async function ouvrir(role: Role): Promise<boolean> {
   let depots = await db
     .select()
@@ -715,8 +842,38 @@ async function ouvrir(role: Role): Promise<boolean> {
 
   const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`
   placer(branche, 'origin/main')
-  // Une fiche déjà fusionnée par un autre chemin gagne : la nôtre est écartée.
-  const deja = depots.filter((d) => existsSync(join(DEPOT, d.path)))
+  depots = await ecarterDepasses(depots, (d, reprise) => {
+    const fichier = join(DEPOT, d.path)
+    return (
+      Boolean(reprise) &&
+      existsSync(fichier) &&
+      depassee(reprise ?? {}, readFileSync(fichier, 'utf8'), d.content)
+    )
+  })
+  if (depots.length === 0) return false
+  const taches = await db
+    .select({ id: deskTask.id, payload: deskTask.payload })
+    .from(deskTask)
+    .where(
+      inArray(
+        deskTask.id,
+        depots.map((d) => d.taskId),
+      ),
+    )
+  const reprises = new Map(taches.map((t) => [t.id, t.payload.retraduction]))
+  // Un dépôt antérieur à la réouverture porte sur l'ancienne époque : il ne remplace pas la version publiée.
+  const reprend = (d: Depot) => {
+    const reprise = reprises.get(d.taskId)
+    return Boolean(reprise) && (!reprise?.depuis || d.createdAt > new Date(reprise.depuis))
+  }
+  const places = new Map(
+    depots.map((d) => {
+      const fichier = join(DEPOT, d.path)
+      const publie = existsSync(fichier) ? readFileSync(fichier, 'utf8') : null
+      return [d.id, placeDuDepot(d, publie, reprend(d))]
+    }),
+  )
+  const deja = depots.filter((d) => places.get(d.id) === 'ecarter')
   if (deja.length) {
     await db
       .update(workSubmission)
@@ -736,7 +893,9 @@ async function ouvrir(role: Role): Promise<boolean> {
   if (depots.length === 0) return false
   const enErreur = controlerDepot(depots.map((d) => d.path))
   if (enErreur.size > 0) {
-    for (const path of enErreur.keys()) rmSync(join(DEPOT, path))
+    for (const d of depots.filter((d) => enErreur.has(d.path)))
+      if (places.get(d.id) === 'remplacer') git('checkout', '--quiet', 'origin/main', '--', d.path)
+      else rmSync(join(DEPOT, d.path))
     await rendreAuGuichet(
       depots.filter((d) => enErreur.has(d.path)),
       enErreur,
@@ -803,6 +962,24 @@ ${depots.map(ligne).join('\n')}
 `
 }
 
+/** Ce qu'une fiche a vraiment traversé avant sa PR, d'après l'étape de son dernier dépôt. */
+export function parcours(d: {
+  step: string | null
+  reviewerModel: string | null
+  divergences: string[]
+}): string {
+  const points = d.divergences.length ? `, ${d.divergences.length} point(s) discuté(s)` : ''
+  if (d.step === 'approbation')
+    return `validée sans changement par un critique${d.reviewerModel ? ` (${d.reviewerModel})` : ''}${points}`
+  if (d.step === 'critique') return `**non confirmée** : le dernier critique a encore corrigé${points}`
+  if (d.step === 'correction') return `corrigée après une remarque${points}. **Pas encore critiquée**`
+  if (d.step === 'revision') return `nouvelle version après un défaut${points}. **Jamais critiquée**`
+  if (d.step === 'arbitrage') return `deux lectures, puis arbitrage${points}. **Jamais critiquée**`
+  if (d.step === 'seconde_lecture') return `deux lectures concordantes${points}. **Jamais critiquée**`
+  if (d.step === 'lecture') return 'une seule lecture, article sans règle'
+  return `parcours inconnu${points}`
+}
+
 function corpsPr(
   depots: {
     node: string
@@ -812,26 +989,23 @@ function corpsPr(
     content: string
     divergences: string[]
     reviewRound: number
+    step: string | null
+    reviewerModel: string | null
   }[],
   calculables: number,
 ): string {
   const ligne = (d: (typeof depots)[number]) => {
     const titre = /^# Article (.+)$/m.exec(d.content)?.[1] ?? d.node
-    const lecture =
-      d.reviewRound >= 3
-        ? '**non confirmée** : le dernier critique a encore corrigé'
-        : d.divergences.length
-          ? `confirmée après ${d.divergences.length} point(s) discuté(s)`
-          : 'confirmée'
+    const lecture = parcours(d)
     return `| ${titre} | \`${d.node}\` | ${/```catala/.test(d.content) ? 'avec interface' : 'hors périmètre'} | ${lecture} | ${d.model} |`
   }
   return `${depots.length} fiches N1 écrites par formulaire au guichet, dont ${calculables} avec une interface à relire en priorité.
 
-Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Les articles qui posent une règle ont reçu deux lectures indépendantes, puis un critique chargé de trouver des contre-exemples.
+Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Le tableau dit, fiche par fiche, qui l'a relue avant cette PR.
 
 **Relecture.** Une remarque posée sur une fiche la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres fiches ne l'attendent pas. Une bonne remarque cite le segment et donne un cas concret où la fiche conclut à tort.
 
-| Article | Identifiant | Type | Lecture | Modèle final |
+| Article | Identifiant | Type | Avant cette PR | Auteur du texte |
 | --- | --- | --- | --- | --- |
 ${depots.map(ligne).join('\n')}
 `
@@ -895,6 +1069,14 @@ async function passage() {
         continue
       }
       ouverts++
+      if (!dryRun) {
+        // Un fichier changé sur main depuis le départ du train serait en conflit, ou écrasé.
+        const depart = pointDeDepart(`origin/${branche}`)
+        await ecarterDepasses(
+          await depotsDuTrain(branche),
+          (d) => !commande(['git', 'diff', '--quiet', depart, 'origin/main', '--', d.path], DEPOT, true).ok,
+        )
+      }
       const train = await etatDuTrain(branche, pr)
       const decision = decider(train, Date.now())
       const raison = 'raison' in decision ? `, ${decision.raison}` : ''

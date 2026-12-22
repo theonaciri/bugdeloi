@@ -1,9 +1,18 @@
 import { expect, test } from 'bun:test'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
   decider,
+  depassee,
   fichesEnErreur,
+  lireTrain,
   memeContenu,
   messageCommit,
+  parcours,
+  placeDuDepot,
+  remettreAuDepart,
   requeteFusions,
   type Train,
   viseLaFiche,
@@ -102,4 +111,111 @@ test('une fin de ligne réécrite par Git n’est pas une modification ; le rest
   expect(memeContenu('A\rB', 'A\rB')).toBe(true)
   expect(memeContenu('A\rB', 'AB')).toBe(false)
   expect(memeContenu('aide de 100 €', 'aide de 200 €')).toBe(false)
+})
+
+test('la PR dit ce que chaque fiche a vraiment traversé', () => {
+  const d = (step: string | null, reviewerModel: string | null = null, divergences: string[] = []) =>
+    parcours({ step, reviewerModel, divergences })
+  expect(d('approbation', 'gemini-4-neon', ['x'])).toBe(
+    'validée sans changement par un critique (gemini-4-neon), 1 point(s) discuté(s)',
+  )
+  expect(d('critique')).toContain('non confirmée')
+  expect(d('arbitrage')).toContain('Jamais critiquée')
+  expect(d('seconde_lecture')).toContain('Jamais critiquée')
+  expect(d('lecture')).toContain('sans règle')
+  expect(d('correction')).toContain('Pas encore critiquée')
+  expect(d('revision')).toContain('Jamais critiquée')
+  expect(d(null)).toBe('parcours inconnu')
+})
+
+test('une retraduction demandée remplace le fichier publié, et lui seul', () => {
+  const node = 'LEGIARTI000000000001'
+  const publie = `#### Article 1|${node}\n\nancienne règle\n`
+  const depot = { role: 'translate', node, content: publie.replace('ancienne', 'nouvelle') }
+  expect(placeDuDepot(depot, null, false)).toBe('ajouter')
+  expect(placeDuDepot(depot, publie, true)).toBe('remplacer')
+  // Sans demande, un fichier déjà fusionné par un autre chemin gagne.
+  expect(placeDuDepot(depot, publie, false)).toBe('ecarter')
+  expect(placeDuDepot({ ...depot, role: 'analyst' }, publie, true)).toBe('ecarter')
+  // Autre article au même chemin, ou rien à changer.
+  expect(placeDuDepot(depot, publie.replace(node, 'LEGIARTI000000000002'), true)).toBe('ecarter')
+  expect(placeDuDepot({ ...depot, content: publie }, publie, true)).toBe('ecarter')
+  // Un fichier de plusieurs articles ne se remplace pas par un seul.
+  const plusieurs = `${publie}\n#### Article 2|LEGIARTI000000000002\n`
+  expect(placeDuDepot(depot, plusieurs, true)).toBe('ecarter')
+})
+
+test('une traduction reprise puis rendue est retirée même si le premier retrait a échoué', () => {
+  const t = 'corpus/ct/partie8/livre1/article_l1.catala_fr'
+  const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
+  const pr = {
+    number: 1,
+    state: 'OPEN',
+    headRefOid: 'x',
+    mergedAt: null,
+    headRefName: 'train/1',
+    baseRefName: 'main',
+    isCrossRepository: false,
+    createdAt: '2026-12-22T00:00:00Z',
+    commits: { nodes: [] },
+    files: page([{ path: t, changeType: 'MODIFIED' }]),
+    reviews: page([]),
+    reviewThreads: page([]),
+  } as Parameters<typeof lireTrain>[0]
+  expect(decider(lireTrain(pr, [t]), 1)).toMatchObject({ action: 'attendre' })
+  // La base l'a rendue, GitHub la porte encore.
+  expect(decider(lireTrain(pr, [], [t]), 1)).toEqual({ action: 'retirer', paths: [t] })
+  // Un fichier modifié que ce train n'a jamais porté reste à examiner.
+  expect(decider(lireTrain(pr, []), 1)).toMatchObject({ action: 'examiner' })
+})
+
+test('un retrait sort le fichier de la PR même si main a avancé dessus', () => {
+  const depot = mkdtempSync(join(tmpdir(), 'bdl-retrait-'))
+  const git = (...args: string[]) => {
+    const r = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: depot })
+    if (!r.success) throw new Error(r.stderr.toString())
+    return r.stdout.toString().trim()
+  }
+  const ecrire = (nom: string, texte: string) => writeFileSync(join(depot, nom), texte)
+  const commit = (m: string) => {
+    git('add', '.')
+    git('commit', '--quiet', '-m', m)
+  }
+  try {
+    git('init', '--quiet', '-b', 'main')
+    ecrire('publie', 'v1')
+    commit('départ')
+    git('checkout', '--quiet', '-b', 'train')
+    ecrire('publie', 'v2')
+    ecrire('nouveau', 'x')
+    ecrire('garde', 'x')
+    commit('train')
+    git('checkout', '--quiet', 'main')
+    ecrire('publie', 'v3')
+    commit('main avance')
+    git('update-ref', 'refs/remotes/origin/main', 'main')
+    git('checkout', '--quiet', 'train')
+    remettreAuDepart(['publie', 'nouveau'], depot)
+    git('commit', '--quiet', '-m', 'retrait')
+    expect(git('diff', '--name-only', 'origin/main...HEAD')).toBe('garde')
+    git('merge', '--quiet', '--no-edit', 'origin/main')
+    expect(readFileSync(join(depot, 'publie'), 'utf8')).toBe('v3')
+  } finally {
+    rmSync(depot, { recursive: true, force: true })
+  }
+})
+
+test('une reprise ne remplace que le fichier exact dont elle est partie, sans perdre de test', () => {
+  const essai = (nom: string) =>
+    `#[test]\ndéclaration champ d'application TestX${nom}:\n  cas champ d'application X\n\nchamp d'application TestX${nom}:\n  assertion (cas.a = vrai)\n`
+  const publie = `règle v1\n\n${essai('Borne')}\n${essai('Veille')}`
+  const reprise = { motif: 'm', base: empreinteFichier(publie) }
+  const nouveau = publie.replace('v1', 'v2')
+  expect(depassee(reprise, publie, nouveau)).toBe(false)
+  // Fins de ligne réécrites par Git : même fichier.
+  expect(depassee(reprise, publie.replace(/\n/g, '\r\n'), nouveau)).toBe(false)
+  // Une autre PR a corrigé la règle sans toucher aux tests, et le guichet servait encore l'ancien fichier.
+  expect(depassee(reprise, publie.replace('v1', 'v1 corrigée'), nouveau)).toBe(true)
+  expect(depassee(reprise, publie, `règle v2\n\n${essai('Borne')}`)).toBe(true)
+  expect(depassee({ motif: 'm' }, publie, nouveau)).toBe(true)
 })

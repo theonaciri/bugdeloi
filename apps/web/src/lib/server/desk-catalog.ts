@@ -17,8 +17,11 @@ function translationIntegrated(legiarti: SQL | AnyPgColumn) {
     and (${articleStatus.level} in ('N2', 'N3', 'N4') or ${translatedReference}))`
 }
 
-/** Tâche de traduction dont l'article est déjà traduit, par exemple par une PR faite hors du guichet. */
-export const alreadyTranslatedTask = sql`(${deskTask.role} = 'translate'
+/**
+ * Tâche de traduction dont l'article est déjà traduit, par exemple par une PR faite hors du guichet. Une reprise
+ * demandée (`retraduction`) remplace la traduction publiée : elle reste à faire.
+ */
+export const alreadyTranslatedTask = sql`(${deskTask.role} = 'translate' and ${deskTask.payload}->'retraduction' is null
   and ${translationIntegrated(sql`${deskTask.payload}->>'node'`)})`
 
 /**

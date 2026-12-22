@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test'
 import { decouper, relever } from './fiche.ts'
-import { accorder, assembler, controlerTraduction, lireDeclaration, lireTraduction } from './traduction.ts'
+import {
+  accorder,
+  assembler,
+  contenuDuTest,
+  controlerTraduction,
+  lireDeclaration,
+  lireTraduction,
+  sansHomonymes,
+} from './traduction.ts'
 
 const bloc = `déclaration énumération CgiA1Issue:
   -- MontantDéterminé contenu argent
@@ -129,4 +137,16 @@ test('le second agent ne rend que des tests', () => {
   expect(codes({ tests }, true)).toEqual([])
   const fichier = assembler(article, d, lireTraduction(juste), lireTraduction({ tests }).tests)
   expect(fichier).toContain('TestCgiA1AveugleAutreCas')
+})
+
+test('deux cas différents du même nom restent deux tests ; un même cas ne compte qu’une fois', () => {
+  const t = (nom: string, revenu: string) => ({ nom, sens: '', entrees: { revenu }, resultats: {} })
+  const noms = (a: ReturnType<typeof t>[], b: ReturnType<typeof t>[]) =>
+    sansHomonymes(a, b, contenuDuTest).map((x) => x.nom)
+  expect(noms([t('même lieu', '1')], [t('Même lieu', '2'), t('veille', '3')])).toEqual([
+    'aveugle Même lieu',
+    'veille',
+  ])
+  expect(noms([t('a', '1'), t('aveugle a', '2')], [t('a', '3')])).toEqual(['aveugle a 2'])
+  expect(noms([t('a', '1')], [t('a', '1')])).toEqual(['a'])
 })

@@ -12,6 +12,7 @@ import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { and, eq, isNull, like } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { computeWorkStats } from './model-stats.ts'
+import { evaluerConsignes, recoitEssai } from './travail.ts'
 
 const joignable = await testDatabaseReachable()
 const PREFIXE = 'stats-essai'
@@ -23,7 +24,7 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     await db.delete(workSubmission).where(like(workSubmission.taskId, `${PREFIXE}%`))
     await db.delete(workError).where(like(workError.taskId, `${PREFIXE}%`))
     await db.delete(deskTask).where(like(deskTask.id, `${PREFIXE}%`))
-    await db.delete(directive).where(eq(directive.reason, PREFIXE))
+    await db.delete(directive).where(like(directive.reason, `${PREFIXE}%`))
   }
   let minute = 0
   const depot = (
@@ -153,6 +154,62 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     expect(de('essai-verificateur')).toMatchObject([
       { family: 'openai', group: 'traduction', deposits: 1, judged: 0, kept: 0 },
     ])
+  })
+
+  test('une consigne utile devient générale, avec ses chiffres', async () => {
+    const consigne = {
+      code: 'X',
+      body: 'Essai.',
+      role: 'analyst' as const,
+      status: 'essai' as const,
+      reason: PREFIXE,
+    }
+    const [utile, jeune] = await db
+      .insert(directive)
+      .values([
+        { ...consigne, createdAt: new Date(Date.UTC(2025, 0, 1)) },
+        // Créée après tous les textes : rien à comparer.
+        { ...consigne, createdAt: new Date(Date.now() + 3_600_000) },
+      ])
+      .returning()
+    if (!utile || !jeune) throw new Error('Consignes absentes')
+    // Le côté de chaque tâche vient du tirage du guichet. Avec la consigne, tout est gardé ; sans elle, rien.
+    const taches = Array.from({ length: 320 }, (_, i) => `consigne-${i}`)
+    const tiree = (tache: string) => recoitEssai(utile.id, `${PREFIXE}-${tache}`)
+    await db.insert(workSubmission).values(
+      taches.map((tache, i) =>
+        depot(tache, 'revision', 'essai-consigne', tiree(tache) ? 'integree' : 'refusee', `c${i}`, {
+          directives: tiree(tache) ? [utile.id] : [],
+        }),
+      ),
+    )
+    const compte = async () => (await computeWorkStats(db)).directives.find((d) => d.id === utile.id)
+    const avant = await compte()
+    expect(avant).toMatchObject({ withCount: taches.filter(tiree).length })
+    const deja = taches.find(tiree) ?? ''
+    const nouvelles = Array.from({ length: 40 }, (_, i) => `oubli-${i}`)
+    await db.insert(workSubmission).values([
+      // Un article difficile, repris dix fois, ne compte qu'une fois de son côté.
+      ...Array.from({ length: 10 }, (_, i) =>
+        depot(deja, 'correction', 'essai-consigne', 'refusee', `reprise ${i}`, { directives: [utile.id] }),
+      ),
+      // Tirée au sort mais servie sans la consigne : d'aucun côté.
+      ...nouvelles.filter(tiree).map((t) => depot(t, 'revision', 'essai-consigne', 'refusee', t)),
+      // Prise avant la création de la consigne : d'aucun côté non plus.
+      ...nouvelles
+        .filter((t) => !tiree(t))
+        .map((t) => depot(t, 'revision', 'essai-consigne', 'refusee', t, { seconds: 3 * 365 * 86_400 })),
+    ])
+    expect(await compte()).toEqual(avant)
+    await evaluerConsignes(db)
+    const apres = await db
+      .select()
+      .from(directive)
+      .where(like(directive.reason, `${PREFIXE}%`))
+    const de = (id: number) => apres.find((d) => d.id === id)
+    expect(de(utile.id)).toMatchObject({ status: 'active' })
+    expect(de(utile.id)?.reason).toMatch(/premier texte gardé dans (\d+) tâches sur \1 avec/)
+    expect(de(jeune.id)).toMatchObject({ status: 'essai', reason: PREFIXE })
   })
 
   test('la médiane porte sur chaque dépôt, et le jour sur la fusion', async () => {

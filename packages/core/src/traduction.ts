@@ -14,6 +14,7 @@ import {
   type Segment,
   valeurChiffree,
 } from './fiche.ts'
+import { sha256Hex } from './legi.ts'
 
 export interface Declaration {
   /** Bloc de déclaration figé par la fiche, sans son champ d'application. */
@@ -344,8 +345,85 @@ function blocTest(t: TestForm, d: Declaration, dateDebut: string, article: strin
 export const DEBUT_AVEUGLES =
   "Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface."
 
+/** Ce qu'un test essaie, sans son nom ni son explication, dans un ordre fixe. */
+export const contenuDuTest = (t: Pick<TestForm, 'entrees' | 'resultats'>): string =>
+  JSON.stringify(
+    [t.entrees, t.resultats].map((o) => Object.entries(o).sort(([a], [b]) => a.localeCompare(b))),
+  )
+
+/**
+ * Tests du second agent, renommés quand le premier a pris le même nom pour un autre cas : « même lieu » devient « aveugle
+ * même lieu ». Sinon un seul test répondrait pour deux, et rendre les deux serait refusé comme doublon. Un cas identique
+ * garde son nom : une fois suffit.
+ */
+export function sansHomonymes<T extends { nom: string }>(
+  tests: T[],
+  aveugles: T[],
+  contenu: (t: T) => string,
+): T[] {
+  const pris = new Map(tests.map((t) => [nomType(t.nom), contenu(t)]))
+  return aveugles.map((t) => {
+    const libre = (nom: string) => (pris.get(nomType(nom)) ?? contenu(t)) === contenu(t)
+    let nom = t.nom
+    for (let i = 1; !libre(nom); i++) nom = `aveugle ${t.nom}${i > 1 ? ` ${i}` : ''}`
+    pris.set(nomType(nom), contenu(t))
+    return nom === t.nom ? t : { ...t, nom }
+  })
+}
+
+export interface TestPublie {
+  nom: string
+  /** Nom écrit dans le fichier, sans le nom du champ d'application. */
+  brut: string
+  sens: string
+  code: string
+}
+
+/** Tests d'un fichier publié, sous le nom court que porte un formulaire : « TestXMentionManquante » donne « MentionManquante ». */
+export function testsPublies(fichier: string): TestPublie[] {
+  const lus = fichier
+    .split(/^#\[test\]\s*$/m)
+    .slice(1)
+    .flatMap((bloc) => {
+      const code = (bloc.split(/^```/m)[0] ?? '').trim()
+      const complet = /^déclaration champ d'application (\S+?):/m.exec(code)?.[1]
+      const teste = /^ {2}\S+ champ d'application (\S+)/m.exec(code)?.[1]
+      if (!complet || !teste) return []
+      const [debut = '', aveugle] = new RegExp(`^Test(?:${teste})?(Aveugle)?`).exec(complet) ?? []
+      const nom = complet.slice(debut.length) || complet
+      const sens = /# Cas d'essai synthétique[^:]*: (.+)/.exec(code)?.[1] ?? 'test déjà publié'
+      const brut = `${aveugle ?? ''}${nom}`
+      return [{ aveugle: Boolean(aveugle), test: { nom, brut, sens, code } }]
+    })
+  // Même cas : même code, une fois retirés le nom et l'explication.
+  const cas = (t: TestPublie) => t.code.replace(/^.*champ d'application Test.*$|^ *#.*$/gm, '')
+  const [premiers, seconds] = [false, true].map((v) => lus.filter((l) => l.aveugle === v).map((l) => l.test))
+  return [...(premiers ?? []), ...sansHomonymes(premiers ?? [], seconds ?? [], cas)]
+}
+
+/** Empreinte d'un fichier publié, sans tenir compte des fins de ligne que Git réécrit. */
+export const empreinteFichier = (texte: string): string => sha256Hex(texte.replace(/\r/g, '').trim())
+
+/**
+ * Tests en ligne que la nouvelle version n'a plus. Chacun doit retrouver un test à lui, d'abord sous le nom écrit dans le
+ * fichier, puis sous son nom court : un test du second agent peut avoir rejoint ceux du premier.
+ */
+export function testsEffaces(publie: string, nouveau: string): string[] {
+  // Deux cas différents ont toujours deux noms courts ; le même nom veut dire le même cas, à garder une fois.
+  const attendus = [...new Map(testsPublies(publie).map((t) => [nomType(t.nom), t])).values()]
+  const libres = testsPublies(nouveau)
+  const prendre = (convient: (t: TestPublie) => boolean) => {
+    const i = libres.findIndex(convient)
+    return i >= 0 && libres.splice(i, 1).length > 0
+  }
+  return attendus
+    .filter((a) => !prendre((t) => nomType(t.brut) === nomType(a.brut)))
+    .filter((a) => !prendre((t) => nomType(t.nom) === nomType(a.nom)))
+    .map((t) => t.nom)
+}
+
 /** Un arbitre ou un correcteur garde chaque test déjà écrit, au besoin corrigé : aucun ne disparaît en silence. */
-export function testsPerdus(form: TraductionForm, attendus: TestForm[]): Erreur[] {
+export function testsPerdus(form: TraductionForm, attendus: Pick<TestForm, 'nom' | 'sens'>[]): Erreur[] {
   const presents = new Set(form.tests.map((t) => nomType(t.nom)))
   return attendus
     .filter((t) => !presents.has(nomType(t.nom)))
