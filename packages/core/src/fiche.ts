@@ -466,7 +466,8 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   const duServeur = new Set([
     'FaitDaté',
     ...form.resultats.map((r) => `Issue${nomType(r.nom)}`),
-    ...form.ambiguites.map((_, i) => `Lecture${i + 1}`),
+    // Quand l'agent déclare la lecture lui-même, le serveur n'écrit pas ce type : le nom reste libre.
+    ...form.ambiguites.flatMap((_, i) => (entreeLecture(form, i).declaree ? [] : [`Lecture${i + 1}`])),
   ])
   for (const { nom, kind } of [
     ...form.enumerations.map((e) => ({ nom: e.nom, kind: 'énumération' })),
@@ -890,7 +891,8 @@ export function declaration(scope: string, form: FicheForm): string[] {
     ...form.ambiguites.flatMap((a, i) => a.lectures.map((_, j) => `Lecture${i + 1}Choix${j + 1}`)),
   ])
   const variante = (nom: string, type: string) => {
-    const unique = variantes.has(nom) ? `${nom}${type}` : nom
+    let unique = variantes.has(nom) ? `${nom}${type}` : nom
+    for (let n = 2; variantes.has(unique); n++) unique = `${nom}${type}${n}`
     variantes.add(unique)
     return unique
   }
