@@ -5,6 +5,7 @@ import {
   comparer,
   controler,
   decouper,
+  enParties,
   lireFormulaire,
   modifier,
   nomVariable,
@@ -494,6 +495,19 @@ test('une correction ne cite que ce qui change', () => {
   expect(refus({ retirer: { règle: [1] } })).toContain("n'est pas une liste")
   expect(refus({ changer: {} })).toContain('« changer » est inconnu')
   expect(refus({})).toContain('ne change rien')
+  for (const mauvais of [true, [1], '01', '1.0', 1.5, null])
+    expect(refus({ retirer: { exemples: [mauvais] } })).toContain("n'a pas d'élément")
+  expect(refus({ remplacer: { regles: { 1: regle } }, retirer: { regles: [1] } })).toContain(
+    'à la fois remplacé et retiré',
+  )
+})
+
+test('une longue fiche se découpe sans rien perdre', () => {
+  const texte = ['a'.repeat(30), 'b'.repeat(250), '', 'c'.repeat(60)].join('\n')
+  const parties = enParties(texte, 100)
+  expect(parties.every((p) => p.length <= 100)).toBe(true)
+  expect(parties.join('').replace(/\n/g, '')).toBe(texte.replace(/\n/g, ''))
+  expect(enParties('court', 100)).toEqual(['court'])
 })
 
 test('un retour chariot dans un titre de section ne passe pas dans la fiche', () => {

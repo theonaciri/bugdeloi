@@ -193,8 +193,11 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     ],
   })
 
-  /** Critique sans défaut : le code écrit après la fiche montre qu'elle a été reçue en entier. */
-  const approuver = (t: string) => ({ critiques: [], code_de_fin: /^CODE DE FIN : (\w+)$/m.exec(t)?.[1] })
+  /** Critique sans défaut : les codes écrits après chaque partie montrent que la fiche a été reçue en entier. */
+  const approuver = (t: string) => ({
+    critiques: [],
+    codes_lus: [...t.matchAll(/^CODE DE LA PARTIE \d+ SUR \d+ : (\w+)$/gm)].map((m) => m[1]),
+  })
 
   const vider = () =>
     ecrire(async (tx) => {
@@ -503,8 +506,30 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon' })
     // Affichage coupé avant la fin : la fiche n'est pas retenue, et le critique en reçoit la suite.
     const coupee = await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
-    expect(coupee.t).toContain('CODE DE FIN')
+    expect(coupee.t).toContain('CODE DE LA PARTIE 1 SUR 1')
     expect(coupee.t).toContain('exemples :')
+    // Fiche longue : chaque partie manquante est renvoyée, une à la fois, sans épuiser les essais.
+    const allonger = (questions: string[]) =>
+      ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({
+            form: sql`jsonb_set(${workSubmission.form}, '{confirmations}', ${JSON.stringify(questions)}::jsonb)`,
+          })
+          .where(and(eq(workSubmission.taskId, taskId), eq(workSubmission.status, 'a_critiquer'))),
+      )
+    await allonger(Array.from({ length: 30 }, (_, i) => `${i} ${'x'.repeat(900)}`))
+    const codes: (string | undefined)[] = []
+    for (let tour = 0; tour < 3; tour++) {
+      const r = await appeler('deposer_travail', {
+        bail: critique.bail,
+        formulaire: { critiques: [], codes_lus: codes },
+      })
+      expect(r.t).toContain(`CODE DE LA PARTIE ${tour + 1} SUR`)
+      codes.push(...approuver(r.t).codes_lus)
+    }
+    expect(new Set(codes).size).toBe(3)
+    await allonger([])
     // Une fiche lue avant la correction des comparaisons doit être renvoyée en entier.
     const marquer = (lecture: number | null) =>
       ecrire((tx) =>
@@ -524,7 +549,21 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       formulaire: approuver(critique.t),
     })
     expect(ancien.t).toContain('effaçait')
+    // Des changements isolés ne valent pas une relecture de toutes les comparaisons.
+    const isolee = await appeler('deposer_travail', {
+      bail: critique.bail,
+      formulaire: {
+        critiques: [{ segment: 'A1.1', cas: 'demande le 2 mai', fiche: 'vrai', texte: 'délai dépassé' }],
+        modifications: { retirer: { exemples: [4] } },
+      },
+    })
+    expect(isolee.t).toContain('effaçait')
     await marquer(2)
+    const contradictoire = await appeler('deposer_travail', {
+      bail: critique.bail,
+      formulaire: { ...approuver(critique.t), modifications: { retirer: { exemples: [4] } } },
+    })
+    expect(contradictoire.t).toContain('sans aucun défaut')
     await appeler('deposer_travail', { bail: critique.bail, formulaire: approuver(critique.t) })
     const depots = await db
       .select()

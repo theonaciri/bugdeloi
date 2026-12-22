@@ -61,9 +61,11 @@ const tools = [
               type: 'object',
               description: 'Changements d’une fiche existante : remplacer, retirer, ajouter.',
             },
-            code_de_fin: chaine(
-              'Code écrit après la fiche à critiquer, demandé quand tu n’as trouvé aucun défaut.',
-            ),
+            codes_lus: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Codes écrits après chaque partie de la fiche, quand tu n’as trouvé aucun défaut.',
+            },
             internes: LISTE,
             tests: LISTE,
           },

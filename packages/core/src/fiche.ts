@@ -225,6 +225,21 @@ const champ = (value: unknown): Champ => {
   return { nom: texteDe(o.nom), type: texteDe(o.type), sens: texteDe(o.sens) }
 }
 
+/** Découpe un texte en parties entières de `taille` caractères au plus, sans couper une ligne plus courte. */
+export function enParties(texte: string, taille: number): string[] {
+  const parties: string[] = []
+  let courante = ''
+  for (const ligne of texte
+    .split('\n')
+    .flatMap((l) => l.match(new RegExp(`.{1,${taille}}`, 'gsu')) ?? [''])) {
+    if (courante && courante.length + ligne.length + 1 > taille) {
+      parties.push(courante)
+      courante = ligne
+    } else courante = courante ? `${courante}\n${ligne}` : ligne
+  }
+  return [...parties, courante]
+}
+
 /** Fiche présentée ligne par ligne : chaque élément porte le numéro qu'une correction cite. */
 export function numeroter(form: FicheForm): string {
   return LISTES.map((liste) => {
@@ -259,8 +274,11 @@ export function modifier(base: FicheForm, modifications: unknown): { form: unkno
     LISTES.map((liste) => {
       const elements: unknown[] = [...base[liste]]
       const numero = (valeur: unknown) => {
-        const n = Number(valeur)
-        if (Number.isInteger(n) && n >= 1 && n <= base[liste].length) return n
+        // `true` ou `[1]` valent 1 pour JavaScript : seuls un entier ou son écriture exacte désignent une ligne.
+        const n =
+          typeof valeur === 'number' || /^[1-9]\d*$/.test(String(valeur)) ? Number(valeur) : Number.NaN
+        const cite = typeof valeur === 'number' || typeof valeur === 'string'
+        if (cite && Number.isInteger(n) && n >= 1 && n <= base[liste].length) return n
         refuse(
           `modifications : ${liste} n'a pas d'élément n° ${texteDe(valeur) || '(vide)'}. Il en a ${base[liste].length}.`,
         )
@@ -273,6 +291,9 @@ export function modifier(base: FicheForm, modifications: unknown): { form: unkno
       }
       const retires = new Set(listeDe(retirer[liste]).map(numero))
       nombre += retires.size
+      for (const cite of Object.keys(objet(remplacer[liste])))
+        if (retires.has(Number(cite)))
+          refuse(`modifications : ${liste} n° ${cite} est à la fois remplacé et retiré. Choisis.`)
       const ajouts = listeDe(ajouter[liste])
       nombre += ajouts.length
       return [liste, [...elements.filter((_, i) => !retires.has(i + 1)), ...ajouts]]
