@@ -20,7 +20,14 @@ const ID = 'LEGIARTI000000000001'
 const TEXTE = 'Le montant fictif est fixé à 120 euros.'
 const certificat = (valeur: number, unite: Unite) =>
   ({
-    article: { legiarti: ID, num: 'D0', code: 'LEGITEXT000006069565', text_sha256: sha256Hex(TEXTE) },
+    article: {
+      legiarti: ID,
+      num: 'D0',
+      date_debut: '2016-07-01',
+      date_fin: null,
+      code: 'LEGITEXT000006069565',
+      text_sha256: sha256Hex(TEXTE),
+    },
     representation: { primitives: [{ genre: 'valeur_fixée', mesure: { valeur, unite } }] },
   }) as unknown as Certificat
 const traduction = (corps: string, texte = TEXTE) => [
@@ -94,12 +101,34 @@ describe('verdicts', () => {
   test('constante en plus', () => {
     expect(juger('définition montant égal à 120 € + 3 €')?.verdict).toBe('constante_en_plus_dans_l_ancienne')
   })
-  test('un centime ou un jour en plus compte ; 0, 1 et 0 € non', () => {
-    for (const ajout of ['0,01 €', '1 jour'])
+  test('tout littéral de plus compte, 0 et 1 compris', () => {
+    for (const ajout of ['0,01 €', '1 jour', '0 €', '0', '1'])
       expect(juger(`définition montant égal à 120 € + ${ajout}`)?.verdict).toBe(
         'constante_en_plus_dans_l_ancienne',
       )
-    expect(juger('définition montant égal à 120 € * 1 + 0 € + 0')?.verdict).toBe('valeurs_identiques')
+  })
+  test('une branche à zéro n’est pas un accord', () => {
+    const r = juger('définition montant égal à si admissible alors 120 € sinon 0 €')
+    expect(r?.verdict).toBe('constante_en_plus_dans_l_ancienne')
+    expect(r?.en_plus_dans_l_ancienne).toEqual([{ valeur: 0, unite: 'centime' }])
+  })
+  test('un sous-titre ne termine pas la section, quel que soit son rang', () => {
+    for (const titre of ['## Exception', '### Exception', '##### Exception']) {
+      const t = traduction('définition montant égal à 120 €')
+      const contenu = (t[0]?.contenu ?? '').replace(
+        '#### Article D1|',
+        `${titre}\n\n\`\`\`catala\nchamp d'application X:\n  définition plafond égal à 35 €\n\`\`\`\n\n#### Article D1|`,
+      )
+      const r = comparer(certificat(12_000, 'centime'), [], [{ chemin: 'x', contenu }])
+      expect(r?.en_plus_dans_l_ancienne).toEqual([{ valeur: 3500, unite: 'centime' }])
+    }
+  })
+  test('seule la borne de version écarte une date ; un fichier inclus n’est pas un accord', () => {
+    const r = juger('définition montant égal à si d < |2020-01-01| alors 120 € sinon 120 €')
+    expect(r?.en_plus_dans_l_ancienne).toEqual([{ valeur: 20200101, unite: 'date' }])
+    const t = traduction('définition montant égal à 120 €')[0]?.contenu ?? ''
+    const inclus = [{ chemin: 'x', contenu: `> Inclusion: autre.catala_fr\n\n${t}` }]
+    expect(comparer(certificat(12_000, 'centime'), [], inclus)?.verdict).toBe('non_comparable')
   })
   test('aucune conversion n’arrondit', () => {
     for (const [code, valeur] of [

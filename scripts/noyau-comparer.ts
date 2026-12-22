@@ -29,7 +29,7 @@ export type Verdict =
 /** Constante dans l'unité entière du noyau. `entier` : un nombre Catala nu, dont le code ne dit pas l'unité. */
 export interface Constante {
   valeur: number
-  unite: Unite | 'entier'
+  unite: Unite | 'entier' | 'date'
 }
 /** Littéral de l'ancienne. `valeur` est `null` s'il n'a pas d'entier exact dans son unité : rien n'est arrondi. */
 export type Litteral = Constante | { valeur: null; unite: Constante['unite']; ecrit: string }
@@ -51,10 +51,22 @@ function exact(nombre: string, rang: number): number | null {
   return Number.isSafeInteger(x) ? x : null
 }
 
-/** Constantes écrites dans du Catala sans commentaires. Les dates `|AAAA-MM-JJ|` ne sont pas des constantes. */
-export function constantes(code: string): Litteral[] {
-  const sans = code.replace(/\|\d{4}-\d{2}-\d{2}\|/g, ' ')
-  return [...sans.matchAll(LITTERAL)].map((m): Litteral => {
+/** La borne de version d'une traduction : `date_d_application >= |date du certificat|`. */
+const BORNE = /date_d_application\s*(?:>=|<=|<|>)\s*\|(\d{4}-\d{2}-\d{2})\|/g
+
+/**
+ * Constantes écrites dans du Catala sans commentaires. Seule la borne de version, à une date du certificat (`versions`), est
+ * écartée. Toute autre date est une constante, notée AAAAMMJJ.
+ */
+export function constantes(code: string, versions: string[] = []): Litteral[] {
+  const dates: Litteral[] = []
+  const sans = code
+    .replace(BORNE, (tout, d: string) => (versions.includes(d) ? ' ' : tout))
+    .replace(/\|(\d{4}-\d{2}-\d{2})\|/g, (_, d: string) => {
+      dates.push({ valeur: Number(d.replaceAll('-', '')), unite: 'date' })
+      return ' '
+    })
+  const nombres = [...sans.matchAll(LITTERAL)].map((m): Litteral => {
     const [ecrit, nombre = '', signe, duree] = m
     const [unite, rang]: [Constante['unite'], number] =
       signe === '€'
@@ -69,29 +81,33 @@ export function constantes(code: string): Litteral[] {
     const valeur = SIGNE_MOINS.test(sans.slice(0, m.index)) ? null : exact(nombre, rang)
     return valeur === null ? { valeur, unite, ecrit } : { valeur, unite }
   })
+  return [...dates, ...nombres]
 }
 
-/** Section d'un article : de son titre au titre suivant de même rang ou plus haut, hors des blocs de code. */
+/**
+ * Section d'un article : de son titre au prochain titre qui porte un autre LEGIARTI, quel que soit son rang, ou à la fin du
+ * fichier. Le code placé avant le premier article lui est aussi compté : il peut porter une constante.
+ */
 export function section(fichier: string, legiarti: string): { prose: string; code: string } | null {
   const prose: string[] = []
   const code: string[] = []
-  let dedans = false
+  let article: string | null = null
+  let trouve = false
   let bloc: 'catala' | 'autre' | null = null
   for (const ligne of fichier.split('\n')) {
     if (ligne.startsWith('```')) {
-      bloc = bloc ? null : /^```catala(?:-metadata)?\s*$/.test(ligne) ? 'catala' : 'autre'
+      bloc = bloc ? null : ligne.startsWith('```catala') ? 'catala' : 'autre'
       continue
     }
-    if (!bloc && /^#{1,4} /.test(ligne)) {
-      if (dedans) break
-      dedans = ligne.startsWith('#') && ligne.trimEnd().endsWith(`|${legiarti}`)
-      continue
+    const titre = bloc ? null : /^#+ .*\|(LEGIARTI\d{12})/.exec(ligne)
+    if (titre) {
+      article = titre[1] as string
+      trouve ||= article === legiarti
     }
-    if (!dedans) continue
-    if (bloc === 'catala') code.push(ligne)
-    else if (!bloc) prose.push(ligne)
+    if (bloc === 'catala' && (article === null || article === legiarti)) code.push(ligne)
+    else if (!bloc && !titre && article === legiarti) prose.push(ligne)
   }
-  return dedans ? { prose: prose.join('\n'), code: code.join('\n') } : null
+  return trouve ? { prose: prose.join('\n'), code: code.join('\n') } : null
 }
 
 /** Retire les commentaires et les champs d'application `#[test]`, déclaration et corps. */
@@ -140,15 +156,8 @@ export function comparerConstantes(certificat: Constante[], ancienne: Constante[
       unite_non_etablie.push(c)
     else absentes.push(c)
   }
-  const en_plus = anciennes.filter(
-    (a) =>
-      // Seuls sont ignorés les nombres nus 0 et 1, et 0 € : un centime ou un jour compte.
-      !(a.unite === 'entier' && (a.valeur === 0 || a.valeur === 1)) &&
-      !(a.unite === 'centime' && a.valeur === 0) &&
-      !connues.has(cle(a)) &&
-      // Le même nombre, sans unité : déjà signalé par `unite_non_etablie`.
-      !(a.unite === 'entier' && unite_non_etablie.some((c) => c.valeur === a.valeur)),
-  )
+  // Aucune constante n'est ignorée : ni 0, ni 1, ni le nombre nu d'une unité non établie.
+  const en_plus = anciennes.filter((a) => !connues.has(cle(a)))
   return { absentes, unite_non_etablie, en_plus }
 }
 
@@ -209,7 +218,7 @@ export function comparer(cert: Certificat, fiches: Fiche[], traductions: Traduct
   ].sort()
   const trouvees = traductions.flatMap((t) => {
     const s = t.contenu.includes(legiarti) ? section(t.contenu, legiarti) : null
-    return s ? [{ chemin: t.chemin, sha256: sha256Hex(t.contenu), ...s }] : []
+    return s ? [{ chemin: t.chemin, contenu: t.contenu, sha256: sha256Hex(t.contenu), ...s }] : []
   })
   if (!fiche && !trouvees.length && !autres.length) return null
 
@@ -260,7 +269,14 @@ export function comparer(cert: Certificat, fiches: Fiche[], traductions: Traduct
   if (!corps.trim()) return refuser('aucun code sous le titre de l’article')
   if (!certifiees.length) return refuser('aucune valeur dans le certificat')
 
-  const litteraux = constantes(corps)
+  // Un autre fichier inclus peut porter des constantes que la comparaison ne lit pas.
+  if (/^> (?:Inclusion|Usage de)/m.test(traduction.contenu))
+    return refuser('la traduction inclut un autre fichier, qui n’est pas lu')
+  const { date_debut, date_fin } = cert.article
+  const litteraux = constantes(
+    corps,
+    [date_debut, date_fin].filter((d) => d !== null),
+  )
   const inexacts = litteraux.flatMap((l) => (l.valeur === null ? [l.ecrit] : []))
   if (inexacts.length)
     return refuser(`littéral négatif ou sans valeur exacte dans son unité : ${inexacts.join(', ')}`)
