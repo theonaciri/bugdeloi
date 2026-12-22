@@ -108,3 +108,10 @@ minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichier
 
 Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
 `systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.
+
+## Proposer une correspondance au noyau
+
+Avec `role = "proposer"`, un modèle fort reçoit un article presque reconnu et le motif d’abstention.
+Il cite la grandeur, la mesure et les conditions pour `valeur_fixée` ou `limite` (maximum ou minimum), ou choisit `aucune` avec une raison.
+Deux familles au plus interviennent par article. Toute correspondance reste une hypothèse, hors fiches, trains et niveaux.
+`bun scripts/classement-propositions.ts` classe les constructions signalées par nombre d’articles distincts.

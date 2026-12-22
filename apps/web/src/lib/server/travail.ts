@@ -92,6 +92,7 @@ import {
 import { alreadyTranslatedTask, currentDeskTask, notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import { computeWorkStats, workStats } from './model-stats.ts'
+import { proposer, terminerProposition } from './travail-proposition.ts'
 import {
   compiler,
   contratDe,
@@ -127,7 +128,7 @@ export interface Identite {
   modele: string
   session: string
   /** Travail demandé par l'agent. Vide : le guichet choisit et passe à l'autre s'il n'y a plus rien. */
-  role?: Role
+  role?: Role | 'proposer'
 }
 
 const PSEUDO = /^(?=.{1,39}$)[a-z0-9]+(?:-[a-z0-9]+)*$/i
@@ -167,7 +168,8 @@ export function lireIdentite(args: Record<string, unknown>): Identite {
   }
 }
 
-const ROLES: Record<string, Role> = {
+const ROLES: Record<string, Role | 'proposer'> = {
+  proposer: 'proposer',
   analyser: 'analyst',
   analyse: 'analyst',
   analyst: 'analyst',
@@ -945,6 +947,7 @@ export function accesCritique(mesure: boolean | null, { modele, session }: Ident
 }
 
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
+  if (identite.role === 'proposer') return proposer(database, identite, DEPOTS_PAR_SESSION)
   await examinerAuBesoin(database)
   // Ses validations passées décident s'il critique ; un relevé indisponible laisse la règle par défaut.
   const releve = await workStats(database).catch(() => null)
@@ -1158,7 +1161,7 @@ async function remettre(
 export type Verdict =
   | {
       etat: 'accepte'
-      suite: 'retenue' | 'redaction' | 'seconde_lecture' | 'arbitrage' | 'critique'
+      suite: 'hypothese' | 'retenue' | 'redaction' | 'seconde_lecture' | 'arbitrage' | 'critique'
       identite: Identite
     }
   | { etat: 'refuse'; erreurs: Erreur[]; restant: number }
@@ -1185,6 +1188,7 @@ const libre = { leaseDigest: null, leaseExpiresAt: null, leaseContext: null, tou
 
 /** Rend la tâche au stock, avec son motif. */
 export async function rendreTravail(database: Db, bail: string, motif: string): Promise<Verdict> {
+  if (bail.startsWith('prop-')) return terminerProposition(database, bail, null, REFUS_MAX, motif)
   return database.transaction(async (tx) => {
     const row = await bailCourant(tx, bail)
     if (!row) return { etat: 'bail_clos' }
@@ -1455,6 +1459,7 @@ async function retenir(tx: Tx, row: Ligne, identite: Identite, depot: NouveauDep
 }
 
 export async function deposerTravail(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
+  if (bail.startsWith('prop-')) return terminerProposition(database, bail, formulaire, REFUS_MAX)
   nomPris('')
   const [tache] = await database
     .select({ role: deskTask.role })
