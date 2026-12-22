@@ -33,6 +33,8 @@ type Assignment = {
   family: NonNullable<TaskRow['leaseFamily']>
   /** Guichet MCP : bail plus long sans battement, et accès aux secondes lectures et arbitrages. */
   context?: DeskLeaseContext
+  /** Ce modèle peut critiquer et reprendre les fiches difficiles. Absent : décidé d'après son nom. */
+  fort?: boolean
 }
 type BatchAssignment = {
   handle: string
@@ -93,15 +95,17 @@ const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workErr
 /**
  * Modèles qui critiquent les fiches et reprennent celles que la relecture a refusées deux fois. Relevé du 22/12/2026 :
  * 10 fiches acceptées sur 20 après un dernier passage par GPT-6.3, Gemini Neon ou Sonnet, 7 sur 43 après un petit
- * modèle. Sans modèle fort en ligne, ces fiches attendent et les autres agents continuent la rédaction.
+ * modèle. Cette liste ne vaut que pour un modèle peu connu : après 20 validations jugées, son propre résultat décide
+ * (`peutCritiquer`). Sans modèle fort en ligne, ces fiches attendent et les autres agents continuent la rédaction.
  */
 const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
 /** Priorité d'une fiche rédigée qui attend son critique. */
 export const PRIORITE_CRITIQUE = 25
 const REFUS_AVANT_MODELE_FORT = 2
+export const fortParDefaut = (model: string) => MODELES_FORTS.test(model)
 
 /** Seconde lecture ou arbitrage à servir avant tout autre travail, jamais à une session qui a déjà lu l'article. */
-async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, model: string) {
+async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: boolean) {
   const [row] = await tx
     .select({ id: deskTask.id })
     .from(deskTask)
@@ -113,7 +117,7 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, model:
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
         currentDeskTask,
         not(alreadyTranslatedTask),
-        MODELES_FORTS.test(model)
+        fort
           ? undefined
           : sql`${deskTask.priority} <> ${PRIORITE_CRITIQUE} and (select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}
               and ${workSubmission.status} = 'refusee'
@@ -131,9 +135,11 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, model:
 
 async function reserveInTx(
   tx: Tx,
-  { handle, role, family, context }: Assignment,
+  { handle, role, family, context, fort }: Assignment,
 ): Promise<ClaimedTask | null> {
-  const urgent = context ? await urgentTask(tx, role, context.session, context.model) : undefined
+  const urgent = context
+    ? await urgentTask(tx, role, context.session, fort ?? fortParDefaut(context.model))
+    : undefined
   const [available] = urgent
     ? [urgent]
     : await tx

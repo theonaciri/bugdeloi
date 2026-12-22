@@ -154,3 +154,43 @@ export const ERROR_LABELS: Record<string, string> = {
   TEST_ECHOUE: 'Test qui échoue',
 }
 export const errorLabel = (code: string): string => ERROR_LABELS[code] ?? 'Autre point du formulaire'
+
+// ─── Décisions tirées des chiffres ──────────────────────────────────────────────────────────────
+
+/** Textes jugés de chaque côté avant de décider du sort d'une consigne à l'essai. */
+export const ESSAI_MIN = 20
+/** Sans écart net après autant de textes de chaque côté, la consigne ne sert à rien : elle allonge la lecture. */
+export const ESSAI_MAX = 80
+
+export type VerdictConsigne = 'active' | 'retiree' | null
+
+/** Compare les textes gardés avec et sans la consigne. `null` : trop tôt pour décider. */
+export function jugerConsigne(
+  d: Pick<DirectiveRow, 'withCount' | 'withKept' | 'withoutCount' | 'withoutKept'>,
+): VerdictConsigne {
+  const [n1, n2] = [d.withCount, d.withoutCount]
+  if (Math.min(n1, n2) < ESSAI_MIN) return null
+  const commun = (d.withKept + d.withoutKept) / (n1 + n2)
+  const erreur = Math.sqrt(commun * (1 - commun) * (1 / n1 + 1 / n2))
+  const z = erreur > 0 ? (d.withKept / n1 - d.withoutKept / n2) / erreur : 0
+  // Un gain demande une preuve plus forte (95 %) qu'un retrait (90 %) : une consigne inutile coûte à chaque tâche.
+  if (z >= 1.645) return 'active'
+  if (z <= -1.282) return 'retiree'
+  return Math.min(n1, n2) >= ESSAI_MAX ? 'retiree' : null
+}
+
+/** Validations jugées avant de décider si un modèle peut critiquer. */
+export const CRITIQUE_MIN = 20
+/** Au-dessous, plus de trois validations sur quatre laissent passer un défaut. */
+export const CRITIQUE_TAUX = 0.25
+
+/**
+ * Un modèle peut-il critiquer les fiches ? Ses validations passées le disent : juste si la relecture finale a accepté
+ * ensuite. `null` : pas assez de validations pour conclure, l'appelant garde son choix par défaut.
+ */
+export function peutCritiquer(rows: readonly ModelRow[], model: string): boolean | null {
+  const siennes = rows.filter((r) => r.group === 'validation' && r.model === model)
+  const judged = siennes.reduce((n, r) => n + r.judged, 0)
+  if (judged < CRITIQUE_MIN) return null
+  return siennes.reduce((n, r) => n + r.kept, 0) / judged >= CRITIQUE_TAUX
+}

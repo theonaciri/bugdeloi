@@ -73,9 +73,11 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm'
-import { claimOneInTx, logDeskEvent, PRIORITE_CRITIQUE, type Tx } from './desk.ts'
+import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
+import { claimOneInTx, fortParDefaut, logDeskEvent, PRIORITE_CRITIQUE, type Tx } from './desk.ts'
 import { alreadyTranslatedTask, notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
+import { computeWorkStats, workStats } from './model-stats.ts'
 import {
   chargerDeclarations,
   compiler,
@@ -674,10 +676,32 @@ export async function examinerTraductions(database: Db, fiches: Fiches = enLigne
     }, readWrite)
 }
 
+/**
+ * Garde ou retire chaque consigne à l'essai d'après les textes gardés avec et sans elle. La raison garde la trace du
+ * verdict et de ses chiffres ; une consigne retirée ne revient que sous un nouveau texte.
+ */
+export async function evaluerConsignes(database: Db): Promise<void> {
+  const { directives } = await computeWorkStats(database)
+  for (const d of directives) {
+    const verdict = d.status === 'essai' ? jugerConsigne(d) : null
+    if (!verdict) continue
+    const bilan = `${verdict === 'active' ? 'Gardée' : 'Retirée'} le ${new Date().toISOString().slice(0, 10)} : ${d.withKept} textes gardés sur ${d.withCount} avec, ${d.withoutKept} sur ${d.withoutCount} sans.`
+    await database.transaction(
+      (tx) =>
+        tx
+          .update(directive)
+          .set({ status: verdict, reason: sql`${directive.reason} || ' ' || ${bilan}`, changedAt: now })
+          .where(and(eq(directive.id, d.id), eq(directive.status, 'essai'))),
+      readWrite,
+    )
+    console.log(`[guichet MCP] consigne ${d.id} : ${bilan}`)
+  }
+}
+
 async function examinerAuBesoin(database: Db): Promise<void> {
   // Un seul examen à la fois : le délai court depuis la fin du précédent.
   if (!examen && Date.now() - dernierExamen < EXAMEN_MS) return
-  examen ??= examinerTraductions(database)
+  examen ??= Promise.all([examinerTraductions(database), evaluerConsignes(database)])
     .then(() => {
       dernierExamen = Date.now()
     })
@@ -699,6 +723,9 @@ function obstacle(legiarti: string): string | null {
 
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
   await examinerAuBesoin(database)
+  // Ses validations passées décident s'il critique ; un relevé indisponible laisse la règle par défaut.
+  const releve = await workStats(database).catch(() => null)
+  const fort = peutCritiquer(releve?.rows ?? [], identite.modele) ?? fortParDefaut(identite.modele)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
   nomPris('')
@@ -754,7 +781,13 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
 
     for (const travail of ordreDesRoles(identite)) {
       for (;;) {
-        const claim = await claimOneInTx(tx, { handle: pseudo, role: travail, family: famille, context })
+        const claim = await claimOneInTx(tx, {
+          handle: pseudo,
+          role: travail,
+          family: famille,
+          context,
+          fort,
+        })
         if (!claim) break
         const { id, node } = claim.task
         // Tâche créée, rendue ou restée sous bail après l'examen : la fiche en ligne décide avant toute remise.

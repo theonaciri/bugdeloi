@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test'
-import { errorLabel, MIN_JUDGED, type ModelRow, summarize, wilsonFloor } from './model-stats.ts'
+import {
+  errorLabel,
+  jugerConsigne,
+  MIN_JUDGED,
+  type ModelRow,
+  peutCritiquer,
+  summarize,
+  wilsonFloor,
+} from './model-stats.ts'
 
 const ligne = (model: string, plus: Partial<ModelRow>): ModelRow => ({
   family: 'google',
@@ -44,4 +52,28 @@ test('chaque travail a ses propres lignes', () => {
 test('un code inconnu garde un libellé lisible', () => {
   expect(errorLabel('RELECTURE')).toContain('relecture')
   expect(errorLabel('CODE_FUTUR')).toBe('Autre point du formulaire')
+})
+
+test('une consigne est gardée, retirée ou laissée à l’essai selon son effet', () => {
+  const essai = (withKept: number, withCount: number, withoutKept: number, withoutCount: number) =>
+    jugerConsigne({ withKept, withCount, withoutKept, withoutCount })
+  expect(essai(19, 19, 0, 40)).toBeNull()
+  expect(essai(16, 25, 7, 25)).toBe('active')
+  expect(essai(5, 25, 12, 25)).toBe('retiree')
+  expect(essai(10, 30, 10, 30)).toBeNull()
+  // Aucun effet après beaucoup d'essais : elle ne fait qu'allonger la tâche.
+  expect(essai(30, 90, 30, 90)).toBe('retiree')
+  expect(essai(0, 30, 0, 30)).toBeNull()
+})
+
+test('le droit de critiquer suit les validations passées', () => {
+  const valide = (model: string, kept: number, judged: number) =>
+    ligne(model, { group: 'validation', kept, judged })
+  const rows = [valide('faible', 7, 43), valide('juste', 7, 20), valide('nouveau', 3, 3), ligne('muet', {})]
+  expect(['faible', 'juste', 'nouveau', 'muet'].map((m) => peutCritiquer(rows, m))).toEqual([
+    false,
+    true,
+    null,
+    null,
+  ])
 })

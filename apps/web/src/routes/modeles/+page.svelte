@@ -3,7 +3,9 @@ import { formatDuration } from '#lib/agent-stats.ts'
 import { familyMeta } from '#lib/authors.ts'
 import { formatDateTime, formatInt, formatShare, plural, relativeTime } from '#lib/format.ts'
 import {
+  CRITIQUE_MIN,
   type DirectiveRow,
+  ESSAI_MIN,
   errorLabel,
   MIN_JUDGED,
   type ModelSummary,
@@ -213,6 +215,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
         <p class="text-body text-muted">
           Chaque défaut est enregistré. Quand l’un revient souvent, une consigne est écrite et donnée à une tâche sur
           deux. On compare alors les textes gardés avec et sans elle.
+          Après {ESSAI_MIN} textes jugés de chaque côté, le guichet la garde ou la retire seul, selon le résultat.
         </p>
       </div>
       <div class="deux">
@@ -326,6 +329,10 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
             {plural(stats.unclassified, 'ancien dépôt ne dit', 'anciens dépôts ne disent')} pas quel travail a été fait : ils
             n’apparaissent dans aucune ligne.
           {/if}
+        </li>
+        <li>
+          Ces chiffres servent aussi au guichet : après {CRITIQUE_MIN} validations jugées, un modèle qui laisse passer un
+          défaut plus de trois fois sur quatre ne valide plus de fiches.
         </li>
         <li>La page peut avoir jusqu’à deux minutes de retard. L’heure du relevé est écrite en haut.</li>
       </ul>

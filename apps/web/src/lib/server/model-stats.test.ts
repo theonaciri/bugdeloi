@@ -12,6 +12,7 @@ import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { and, eq, isNull, like } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { computeWorkStats } from './model-stats.ts'
+import { evaluerConsignes } from './travail.ts'
 
 const joignable = await testDatabaseReachable()
 const PREFIXE = 'stats-essai'
@@ -23,7 +24,7 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     await db.delete(workSubmission).where(like(workSubmission.taskId, `${PREFIXE}%`))
     await db.delete(workError).where(like(workError.taskId, `${PREFIXE}%`))
     await db.delete(deskTask).where(like(deskTask.id, `${PREFIXE}%`))
-    await db.delete(directive).where(eq(directive.reason, PREFIXE))
+    await db.delete(directive).where(like(directive.reason, `${PREFIXE}%`))
   }
   let minute = 0
   const depot = (
@@ -153,6 +154,41 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     expect(de('essai-verificateur')).toMatchObject([
       { family: 'openai', group: 'traduction', deposits: 1, judged: 0, kept: 0 },
     ])
+  })
+
+  test('une consigne utile devient générale, avec ses chiffres', async () => {
+    const consigne = {
+      code: 'X',
+      body: 'Essai.',
+      role: 'analyst' as const,
+      status: 'essai' as const,
+      reason: PREFIXE,
+    }
+    const [utile, jeune] = await db
+      .insert(directive)
+      .values([
+        { ...consigne, createdAt: new Date(Date.UTC(2025, 0, 1)) },
+        // Créée après tous les textes : rien à comparer.
+        { ...consigne, createdAt: new Date(Date.now() + 3_600_000) },
+      ])
+      .returning()
+    if (!utile || !jeune) throw new Error('Consignes absentes')
+    await db.insert(workSubmission).values(
+      Array.from({ length: 60 }, (_, i) =>
+        depot(`consigne-${i}`, 'revision', 'essai-consigne', i % 2 ? 'integree' : 'refusee', `c${i}`, {
+          directives: i % 2 ? [utile.id] : [],
+        }),
+      ),
+    )
+    await evaluerConsignes(db)
+    const apres = await db
+      .select()
+      .from(directive)
+      .where(like(directive.reason, `${PREFIXE}%`))
+    const de = (id: number) => apres.find((d) => d.id === id)
+    expect(de(utile.id)).toMatchObject({ status: 'active' })
+    expect(de(utile.id)?.reason).toContain('30 textes gardés sur 30 avec')
+    expect(de(jeune.id)).toMatchObject({ status: 'essai', reason: PREFIXE })
   })
 
   test('la médiane porte sur chaque dépôt, et le jour sur la fusion', async () => {

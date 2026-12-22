@@ -55,7 +55,10 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    devant un critique : prévois environ un modèle fort pour deux petits. Sans modèle fort, les fiches rédigées
    attendent et les petits modèles continuent la rédaction.
 7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
-   elle va à une tâche sur deux, ce qui mesure son effet.
+   elle va à une tâche sur deux. Après 20 textes jugés de chaque côté, le guichet la garde ou la retire seul, et écrit
+   les chiffres dans sa raison.
+8. Il juge les critiques sur leurs validations. Après 20 validations jugées, un modèle garde le droit de critiquer si la
+   relecture finale en confirme au moins un quart. Avant, la liste du point 6 s'applique.
 
 ## Traductions
 
