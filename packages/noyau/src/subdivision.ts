@@ -54,6 +54,8 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
     return null
   const fin = lignes.findIndex((l, i) => i > debut && [forme, ...superieurs].some((f) => f.possible.test(l)))
   const suite = lignes.slice(debut, fin < 0 ? undefined : fin)
+  // Dans quelques articles, « a) » contient des « 1° » : la fin de ce bloc n'est alors pas celle que le rang laisse croire.
+  if (forme === LETTRE && /^1 ?°/.test(lignes[fin] ?? '')) return null
   if (suite.slice(1).some(etranger)) return null
   // Un titre placé au milieu d'une ligne rend la fin du bloc incertaine.
   return suite.some((l) => /[;:.] (?:[IVX]+(?: \p{L}+)? ?\.? ?- |\d+° |\d+\. |[a-z]\) )/u.test(l))
@@ -61,9 +63,12 @@ function bloc(lignes: string[], titre: string, forme: Titre, superieurs: Titre[]
     : suite
 }
 
-const numerotee = (l: string) => NUMERO.possible.test(l) || LETTRE.possible.test(l)
+/** Un élément de liste introduit par un tiret : comme « 1° », il compte ou non pour un alinéa selon les textes. */
+const TIRET = /^(?:[-–—•*]|o ) ?/
+const numerotee = (l: string) => TIRET.test(l) || NUMERO.possible.test(l) || LETTRE.possible.test(l)
 /** Un alinéa finit par une ponctuation. Sinon LEGI a coupé une phrase, et compter les lignes ne compte plus les alinéas. */
-const acheve = (l: string) => /[.;:](?: ?["»)])?$/.test(l)
+const acheve = (l: string) =>
+  /[.;:](?: ?["»)])?$/.test(l) && !/(?<!\p{L})(?:art|al|p|n|[LRDA]|cf|M|MM|etc)\.$/iu.test(l)
 const sansTitre = (l: string) => l.replace(ROMAIN.sur, '').replace(NUMERO.sur, '').replace(LETTRE.sur, '')
 
 export type Cible = { ok: true; lignes: string[] } | { ok: false; raison: string }
@@ -114,7 +119,9 @@ export function localiser(renvoi: string, alineas: string[]): Cible {
   if (!contenu) return { ok: false, raison: 'subdivision vide' }
   // « (Abrogé) », « Paragraphe abrogé », « (Dispositions abrogées) », « (Sans objet) » : le passage n'a plus de contenu.
   if (
-    /^[([ ]*(?:\p{L}+ ){0,3}(?:abrog|supprim|périm|disjoint|annul|sans objet|transféré)/iu.test(contenu) ||
+    /^[([ ]*(?:\p{L}+ ){0,3}(?:abrog|supprim|périm|disjoint|annul|sans objet|transféré|dispositions? (?:codifi|transfér|périm|devenu))/iu.test(
+      contenu,
+    ) ||
     (contenu.length < 80 && /abrog|sans objet/i.test(contenu))
   )
     return { ok: false, raison: 'subdivision abrogée' }

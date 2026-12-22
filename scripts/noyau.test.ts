@@ -140,6 +140,8 @@ describe('falsifications', () => {
       await appelerSite<{ id: string }>('http://essai', 'get_article', {}, instable, async () => {}),
     ).toEqual({ id: 'x' })
     expect(appels).toBe(3)
+    const page = async () => new Response('<html>502</html>')
+    expect(appelerSite('http://essai', 'get_article', {}, page, async () => {})).rejects.toThrow('illisible')
     const mort = async () => new Response('', { status: 503 })
     expect(appelerSite('http://essai', 'get_article', {}, mort, async () => {})).rejects.toThrow('HTTP 503')
   })

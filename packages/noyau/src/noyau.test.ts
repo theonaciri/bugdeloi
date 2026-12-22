@@ -419,7 +419,24 @@ describe('certificat', () => {
       ])
     expect(
       autre('mentionné au a) de', ['a) Opérations au crédit :', '1° Un ;', '2° Deux.', 'b) Autres.']),
-    ).toBe('passage incomplet')
+    ).toContain('incertain')
+    // Cinquième revue : tirets (157 bis, L313-12-2), « a) » suivi de « 1° », abréviation en fin de ligne, contenu parti ailleurs.
+    expect(
+      autre('mentionné au deuxième alinéa de', ['Sont exonérés :', '- le montant ;', '- le taux.']),
+    ).toContain('incertain')
+    expect(autre('mentionné au a de', ['a) Règles.', '1° Un.', '2° Deux.', 'b) Autres.'])).toContain(
+      'incertain',
+    )
+    expect(
+      autre('mentionné au deuxième alinéa de', [
+        "Il est fixé selon l'art.",
+        'premier du code.',
+        'Un plafond.',
+      ]),
+    ).toContain('incertain')
+    expect(
+      autre('mentionné au 2° de', ['1° Un ;', '2° (Dispositions codifiées sous les articles 81 et 82) ;']),
+    ).toBe('subdivision abrogée')
     // Troisième revue : L422-4 (« 1°) » puis « 1° bis) ») et 50-0 (« 2. » qui suit un « 2° »).
     expect(autre('mentionné au 1° de', ['1°) Un avis ;', '1° bis) Un délai ;', '2°) Un taux.'])).toContain(
       'incertain',
