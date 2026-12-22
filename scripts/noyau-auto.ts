@@ -31,6 +31,7 @@ export interface PrOuverte {
   tronquee: boolean
   fork: boolean
   conflit: boolean
+  brouillon: boolean
   filsOuverts: number
   /** Une revue demande des changements. */
   refusee: boolean
@@ -52,6 +53,12 @@ export function decider(pr: PrOuverte | null, envoyes: readonly string[]): Decis
   if (pr.tronquee) return { action: 'examiner', raison: 'PR lue en partie' }
   if (!pr.fichiers.length || pr.fichiers.some((f) => !f.startsWith('certificats/')))
     return { action: 'examiner', raison: 'la PR touche autre chose que certificats/' }
+  // Un brouillon ne se fusionne pas : l'attendre serait sans fin et sans bruit.
+  if (pr.brouillon)
+    return {
+      action: 'examiner',
+      raison: `PR en brouillon : la remettre en relecture (gh pr ready ${pr.number} --repo ${REPO}) pour que le suivi reprenne`,
+    }
   if (pr.refusee) return { action: 'examiner', raison: 'une revue demande des changements' }
   if (pr.filsOuverts) return { action: 'examiner', raison: `${pr.filsOuverts} remarque(s) sans réponse` }
   // Main a avancé sous la PR : les certificats se recalculent, ils ne se fusionnent pas à la main.
@@ -131,6 +138,7 @@ function lirePr(): PrOuverte | null {
   const [proprietaire] = REPO.split('/')
   const ouvertes = api<{
     number: number
+    draft: boolean
     head: { sha: string; repo: { full_name: string } | null }
     base: { ref: string }
   }>(`pulls?state=open&head=${proprietaire}:${BRANCHE}`)
@@ -176,6 +184,7 @@ function lirePr(): PrOuverte | null {
     base: pr.base.ref,
     fork: pr.head.repo?.full_name !== REPO,
     conflit: detail?.mergeable === false,
+    brouillon: pr.draft,
     fichiers: fichiers.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]),
     tronquee:
       Boolean(autre) || fichiers.length !== detail?.changed_files || fils.totalCount > fils.nodes.length,
