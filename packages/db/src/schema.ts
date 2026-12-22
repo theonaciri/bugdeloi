@@ -397,7 +397,8 @@ export type DeskTaskPayload = {
   blind_to: string[]
   allowed_paths: string[]
   /** Tâche `analyst` qui remplace une fiche fusionnée : version à écrire et défaut à corriger. */
-  revision?: { version: number; motif: string }
+  /** `publie` : motif écrit dans la fiche quand `motif` est un signalement non vérifié, réservé au rédacteur. */
+  revision?: { version: number; motif: string; publie?: string }
   /**
    * Tâche `translate` dont l'article est déjà publié : la nouvelle traduction remplace l'ancienne. `depuis` : date de la
    * réouverture ; les dépôts antérieurs sont clos. `base` : empreinte du fichier publié dont la reprise est partie, écrite

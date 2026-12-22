@@ -74,6 +74,8 @@ export type Decision =
   | { action: 'examiner'; raison: string }
   | { action: 'attendre'; raison: string }
 
+const ATTEND_RELECTURE = 'relecture en cours'
+
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
 export function decider(train: Train, now: number, relectureMs = REGLAGES.relectureMs): Decision {
   if (train.tronque)
@@ -103,7 +105,7 @@ export function decider(train: Train, now: number, relectureMs = REGLAGES.relect
   if (train.relectures.length > 0) return { action: 'fusionner' }
   return now - train.createdAt >= relectureMs
     ? { action: 'delester' }
-    : { action: 'attendre', raison: 'relecture en cours' }
+    : { action: 'attendre', raison: ATTEND_RELECTURE }
 }
 
 /** Fiches citées par les diagnostics de check-corpus-pr et check-sheets. */
@@ -725,8 +727,9 @@ export interface Execution {
 
 /** Exécutions à relancer : un premier échec sur la branche du train. Un second échec n'est plus un hasard. */
 export function aRelancer(executions: Execution[], branche: string): number[] {
-  const ratees = executions.filter((e) => e.head_branch === branche && e.conclusion === 'failure')
-  return ratees.every((e) => e.run_attempt === 1) ? ratees.map((e) => e.id) : []
+  return executions
+    .filter((e) => e.head_branch === branche && e.conclusion === 'failure' && e.run_attempt === 1)
+    .map((e) => e.id)
 }
 
 /**
@@ -762,6 +765,29 @@ export function oublies(trains: Train[], now: number, oubliMs = REGLAGES.oubliMs
       now - t.createdAt >= oubliMs &&
       trains.some((autre) => autre.createdAt > t.createdAt && autre.relectures.length > 0),
   )
+}
+
+/** Le train relu juste avant de le fermer est-il toujours oublié ? Une revue ou une remarque a pu arriver entre-temps. */
+export function toujoursOublie(avant: Train, frais: Train, now: number): boolean {
+  const decision = decider(frais, now)
+  return (
+    frais.head === avant.head &&
+    frais.relectures.length === 0 &&
+    decision.action === 'attendre' &&
+    decision.raison === ATTEND_RELECTURE
+  )
+}
+
+/** La relecture ne vient qu'à l'ouverture d'une PR : le passage suivant remet ces fichiers dans un nouveau train. */
+async function rouvrirAilleurs(train: Train) {
+  const pr = lirePr(train.branch)
+  if (pr?.state !== 'OPEN') return
+  if (!toujoursOublie(train, await etatDuTrain(train.branch, pr), Date.now())) return
+  fermer(
+    train,
+    'Relecture jamais venue, alors que des PR plus récentes ont eu la leur : ces fichiers repartent dans une nouvelle PR.',
+  )
+  log(`train #${train.number} rouvert ailleurs : relecture jamais venue`)
 }
 
 /** La CI a refusé : retrouver les fiches en cause avec les mêmes contrôles qu'elle, LEGI et Catala compris. */
@@ -1232,12 +1258,12 @@ async function passage() {
   }
   if (!dryRun)
     for (const train of oublies(attendent, Date.now())) {
-      // La relecture ne vient qu'à l'ouverture d'une PR. Le passage suivant remet ces fichiers dans un nouveau train.
-      fermer(
-        train,
-        'Relecture jamais venue, alors que des PR plus récentes ont eu la leur : ces fichiers repartent dans une nouvelle PR.',
-      )
-      log(`train #${train.number} rouvert ailleurs : relecture jamais venue`)
+      try {
+        await rouvrirAilleurs(train)
+      } catch (error) {
+        console.error(`[intégrateur] ${train.branch} :`, error instanceof Error ? error.message : error)
+        process.exitCode = 1
+      }
     }
   try {
     await daterFusions()

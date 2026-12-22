@@ -20,6 +20,7 @@ import {
   siteAJour,
   sortDuDepot,
   type Train,
+  toujoursOublie,
   viseLaFiche,
 } from './integrateur.ts'
 
@@ -289,8 +290,25 @@ test('un contrôle en échec est relancé une seule fois, et seulement sur la br
   })
   expect(aRelancer([e(1, 'failure'), e(2, 'success'), e(3, null)], 'train/1')).toEqual([1])
   expect(aRelancer([e(1, 'failure', 2)], 'train/1')).toEqual([])
+  expect(aRelancer([e(1, 'failure', 2), e(2, 'failure')], 'train/1')).toEqual([2])
   expect(aRelancer([e(1, 'failure', 1, 'main')], 'train/1')).toEqual([])
   expect(aRelancer([], 'train/1')).toEqual([])
+})
+
+test('un train relu pendant le passage n’est pas fermé', () => {
+  const avant = { ...train, relectures: [] }
+  expect(toujoursOublie(avant, avant, 1)).toBe(true)
+  expect(toujoursOublie(avant, train, 1)).toBe(false)
+  expect(
+    toujoursOublie(
+      avant,
+      { ...avant, remarques: [{ thread: 't', path: a, body: 'Cas faux.', robot: false }] },
+      1,
+    ),
+  ).toBe(false)
+  expect(toujoursOublie(avant, { ...avant, bloque: true }, 1)).toBe(false)
+  expect(toujoursOublie(avant, { ...avant, checks: {} }, 1)).toBe(false)
+  expect(toujoursOublie(avant, { ...avant, head: 'autre' }, 1)).toBe(false)
 })
 
 test('un train oublié par la relecture repart, sauf si la relecture est en panne', () => {

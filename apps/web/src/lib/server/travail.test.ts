@@ -35,6 +35,7 @@ import {
   REFUS_MAX,
   recoitEssai,
   sansCritique,
+  signalerFiche,
   toutFinir,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
@@ -460,7 +461,11 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
             context_pack: { objective: '', code_title: '', article_number: 'L1-1' },
             blind_to: [],
             allowed_paths: [`analyses/${id}.v3.md`],
-            revision: { version: 3, motif: 'La v1 confondait date inconnue et date erronée.' },
+            revision: {
+              version: 3,
+              motif: 'La v1 confondait date inconnue et date erronée.',
+              publie: 'motif neutre.',
+            },
           },
         }),
       )
@@ -478,6 +483,11 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(finale?.path).toBe(`corpus/analyses/${id}.v3.md`)
       expect(finale?.content).toContain('@v3`')
       expect(finale?.content).toContain('## Motif de la v3')
+      // Le constat, non vérifié, reste au guichet : aucun dépôt ne le publie.
+      for (const d of depots) {
+        expect(d.content).toContain('motif neutre')
+        expect(d.content).not.toContain('date inconnue et date erronée')
+      }
     } finally {
       await ecrire(async (tx) => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, revisionId))
@@ -1417,7 +1427,18 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .from(deskTask)
         .where(like(deskTask.id, `analyst-${spec.legiarti}-v%`))
       expect(revisions).toHaveLength(1)
-      expect(revisions[0]?.payload.revision?.motif).toContain(constat)
+      const ouverte = revisions[0]
+      expect(ouverte?.payload.revision?.motif).toContain(constat)
+      expect(ouverte?.payload.revision?.publie).not.toContain(constat)
+      // Un second constat s'ajoute à la réécriture déjà ouverte, sans être publié non plus.
+      if (!attend || !ouverte) throw new Error('Tâche absente')
+      await ecrire((tx) => signalerFiche(tx, attend.payload, 'SECOND CONSTAT'))
+      const [completee] = await db.select().from(deskTask).where(eq(deskTask.id, ouverte.id))
+      expect(completee?.payload.revision).toEqual({
+        version: ouverte.payload.revision?.version ?? 0,
+        motif: `${ouverte.payload.revision?.motif}\nSECOND CONSTAT`,
+        publie: ouverte.payload.revision?.publie ?? '',
+      })
       const lectures = await db
         .select()
         .from(workSubmission)
