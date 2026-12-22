@@ -1,0 +1,140 @@
+import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { sha256Hex } from '../packages/core/src/legi.ts'
+import type { Certificat } from '../packages/noyau/src/certificat.ts'
+import type { Unite } from '../packages/noyau/src/ir.ts'
+import {
+  comparer,
+  comparerConstantes,
+  constantes,
+  type Fiche,
+  produire,
+  sansTests,
+  section,
+} from './noyau-comparer.ts'
+
+// Textes fictifs : aucun n'est du droit.
+const ID = 'LEGIARTI000000000001'
+const TEXTE = 'Le montant fictif est fixé à 120 euros.'
+const certificat = (valeur: number, unite: Unite) =>
+  ({
+    article: { legiarti: ID, num: 'D0', code: 'LEGITEXT000006069565', text_sha256: sha256Hex(TEXTE) },
+    representation: { primitives: [{ genre: 'valeur_fixée', mesure: { valeur, unite } }] },
+  }) as unknown as Certificat
+const traduction = (corps: string, texte = TEXTE) => [
+  {
+    chemin: 'corpus/x.catala_fr',
+    contenu: `#### Article D0|${ID}
+
+${texte}
+
+Interface \`X@v1\`.
+
+\`\`\`catala
+# 999 € en commentaire
+champ d'application X:
+  assertion date_d_application >= |2016-07-01|
+  ${corps}
+
+#[test]
+déclaration champ d'application TestX:
+  cas champ d'application X
+
+champ d'application TestX:
+  assertion cas.montant = 777 €
+\`\`\`
+
+#### Article D1|LEGIARTI000000000002
+
+\`\`\`catala
+champ d'application Y:
+  définition z égal à 555 €
+\`\`\`
+`,
+  },
+]
+const juger = (corps: string, valeur = 12_000, unite: Unite = 'centime') =>
+  comparer(certificat(valeur, unite), [], traduction(corps))
+
+describe('constantes', () => {
+  test('lit les unités de Catala, pas les dates ni les noms', () => {
+    expect(
+      constantes('x_D213_1 >= |2016-07-01| et 3 000 € et 120,50 € et 5 % et 15 jour et 6 mois et 60'),
+    ).toEqual([
+      { valeur: 300_000, unite: 'centime' },
+      { valeur: 12_050, unite: 'centime' },
+      { valeur: 50_000, unite: 'millionième' },
+      { valeur: 15, unite: 'jour' },
+      { valeur: 6, unite: 'mois' },
+      { valeur: 60, unite: 'entier' },
+    ])
+  })
+  test('ignore les essais, les commentaires et les autres articles', () => {
+    const s = section(traduction('définition montant égal à 120 €')[0]?.contenu ?? '', ID)
+    expect(constantes(sansTests(s?.code ?? ''))).toEqual([{ valeur: 12_000, unite: 'centime' }])
+  })
+  test('un nombre nu n’établit pas une durée', () => {
+    const r = comparerConstantes([{ valeur: 5, unite: 'an' }], [{ valeur: 60, unite: 'entier' }])
+    expect(r.unite_non_etablie).toEqual([{ valeur: 5, unite: 'an' }])
+    expect(r.en_plus).toEqual([{ valeur: 60, unite: 'entier' }])
+  })
+})
+
+describe('verdicts', () => {
+  test('valeurs identiques', () => {
+    expect(juger('définition montant égal à 120,00 €')?.verdict).toBe('valeurs_identiques')
+  })
+  test('valeur absente', () => {
+    const r = juger('définition montant égal à 130 €')
+    expect(r?.verdict).toBe('valeur_absente_de_l_ancienne')
+    expect(r?.en_plus_dans_l_ancienne).toEqual([{ valeur: 13_000, unite: 'centime' }])
+  })
+  test('constante en plus', () => {
+    expect(juger('définition montant égal à 120 € + 3 €')?.verdict).toBe('constante_en_plus_dans_l_ancienne')
+  })
+  test('unité non établie : non comparable', () => {
+    expect(juger('définition âge égal à 55', 55, 'an')?.verdict).toBe('non_comparable')
+  })
+  test('autre texte : non comparable', () => {
+    const r = comparer(certificat(12_000, 'centime'), [], traduction('x', 'Un autre texte.'))
+    expect(r?.verdict).toBe('non_comparable')
+  })
+  test('fiche seule, dans sa dernière version', () => {
+    const fiche = (version: number, empreinte: string): Fiche => ({
+      chemin: `v${version}`,
+      legiarti: ID,
+      version,
+      contenu: `Empreinte normalisée SHA-256 \`${empreinte}\``,
+    })
+    const r = comparer(
+      certificat(1, 'an'),
+      [fiche(1, '0'.repeat(64)), fiche(2, sha256Hex(TEXTE))],
+      traduction('x').slice(1),
+    )
+    expect(r?.verdict).toBe('fiche_seule')
+    expect(r?.fiche).toEqual({ chemin: 'v2', empreinte: 'identique' })
+  })
+  test('rien d’ancien : pas de ligne', () => {
+    expect(comparer(certificat(1, 'an'), [], [])).toBeNull()
+  })
+})
+
+// Le fichier publié n'est pas exigé à jour ici : le suivi automatique change les certificats sans le régénérer.
+test('sortie déterministe, sur un dépôt minimal', () => {
+  const racine = mkdtempSync(join(tmpdir(), 'comparer-'))
+  try {
+    const ecrire = (chemin: string, contenu: string) => {
+      mkdirSync(dirname(join(racine, chemin)), { recursive: true })
+      writeFileSync(join(racine, chemin), contenu)
+    }
+    ecrire(`certificats/${ID}/certificat.json`, JSON.stringify(certificat(12_000, 'centime')))
+    ecrire('corpus/code/x.catala_fr', traduction('définition montant égal à 120 €')[0]?.contenu ?? '')
+    const sortie = produire(racine)
+    expect(produire(racine)).toBe(sortie)
+    expect(JSON.parse(sortie).verdicts).toEqual({ valeurs_identiques: 1 })
+  } finally {
+    rmSync(racine, { recursive: true, force: true })
+  }
+})
