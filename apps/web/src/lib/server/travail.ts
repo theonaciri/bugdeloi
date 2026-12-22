@@ -66,6 +66,7 @@ import {
   and,
   asc,
   count,
+  countDistinct,
   desc,
   eq,
   gt,
@@ -985,7 +986,13 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       .select({ n: count() })
       .from(workSubmission)
       .where(eq(workSubmission.session, session))
-    if ((faits?.n ?? 0) >= (identite.court ? 1 : DEPOTS_PAR_SESSION)) return { etat: 'relais', session }
+    // Une tâche rendue ou une fiche mise en cause a coûté autant de contexte qu'un dépôt.
+    const [sansDepot] = await tx
+      .select({ n: countDistinct(workError.taskId) })
+      .from(workError)
+      .where(and(eq(workError.session, session), inArray(workError.code, ['ABANDON', 'ALERTE_FICHE'])))
+    const traitees = (faits?.n ?? 0) + (sansDepot?.n ?? 0)
+    if (traitees >= (identite.court ? 1 : DEPOTS_PAR_SESSION)) return { etat: 'relais', session }
 
     const context: DeskLeaseContext = {
       session,

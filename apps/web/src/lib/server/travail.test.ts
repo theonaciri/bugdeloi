@@ -903,7 +903,17 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       startedAt: new Date(),
     }
     await ecrire((tx) =>
-      tx.insert(workSubmission).values(Array.from({ length: DEPOTS_PAR_SESSION }, () => modele)),
+      tx.insert(workSubmission).values(Array.from({ length: DEPOTS_PAR_SESSION - 1 }, () => modele)),
+    )
+    // Une tâche rendue compte comme un dépôt : une suite d'articles trop durs ne fait pas durer la session.
+    const abandon = { source: 'guichet' as const, taskId, role: 'analyst' as const, session: plein.session }
+    await ecrire((tx) =>
+      tx.insert(workError).values({ ...abandon, model: 'x', code: 'BORNE_INEXACTE', message: 'x' }),
+    )
+    const ouverte = await prendreTravail(db, plein)
+    expect(ouverte.etat).not.toBe('relais')
+    await ecrire((tx) =>
+      tx.insert(workError).values({ ...abandon, model: 'x', code: 'ABANDON', message: 'x' }),
     )
     expect((await prendreTravail(db, plein)).etat).toBe('relais')
   })
