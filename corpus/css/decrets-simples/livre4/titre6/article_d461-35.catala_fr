@@ -1,0 +1,85 @@
+#### Article D461-35|LEGIARTI000006737038
+
+Le dossier, constitué conformément aux prescriptions de l'article D. 461-34, est transmis par l'organisme ou l'administration gestionnaire au comité régional compétent qui dispose de quatre mois à compter de sa saisine pour rendre son avis motivé et de deux mois supplémentaires lorsqu'un examen ou une enquête complémentaire est nécessaire. Toutefois, le dossier des agents statutaires des industries électriques et gazières est transmis par la caisse primaire d'assurance maladie dont ils relèvent au comité régional compétent.
+
+Interface `DelaiAvisComiteRegionalMaladieProfessionnelle@v1`. Version applicable à compter du 1999-09-02, sans date de fin connue.
+
+L'appelant fournit la date d'application de l'article, la date de saisine du comité régional compétent, l'indication qu'un examen ou une enquête complémentaire est nécessaire et la lecture retenue du point de départ des deux mois supplémentaires ; la sortie est le dernier jour du délai laissé au comité pour rendre son avis motivé. Le texte ne dit pas si les deux mois s'ajoutent aux quatre : quand la lecture retenue les ajoute, le délai est de six mois à compter de la saisine ; dans l'autre lecture, les deux mois courent à compter de la décision de recourir à l'examen, date que l'interface ne fournit pas, de sorte que seul le terme certain des quatre mois est calculé, ce qu'un TODO juridique signale dans le code. Le second alinéa, qui ne règle que l'organisme transmetteur du dossier des agents statutaires des industries électriques et gazières, ne produit aucune valeur typable et reste hors du champ traduit.
+
+```catala
+déclaration champ d'application DelaiAvisComiteRegionalMaladieProfessionnelle:
+  entrée date_d_application contenu date
+  entrée date_saisine_du_comite contenu date
+  entrée examen_ou_enquete_complementaire_necessaire contenu booléen
+  entrée appréciation_les_deux_mois_s_ajoutent_aux_quatre contenu booléen
+  résultat date_limite_avis contenu date
+
+champ d'application DelaiAvisComiteRegionalMaladieProfessionnelle:
+  # LEGIARTI000006737038, version applicable du 1999-09-02 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1999-09-02|
+
+  # CSS, article D. 461-35, premier alinéa : le comité dispose de quatre mois à compter de sa saisine pour rendre son avis motivé.
+  définition date_limite_avis sous condition non examen_ou_enquete_complementaire_necessaire conséquence égal à
+    Date.ajout_arrondi_inférieur de date_saisine_du_comite, 4 mois
+
+  # CSS, article D. 461-35, premier alinéa : deux mois supplémentaires lorsque l'examen ou l'enquête complémentaire est nécessaire, soit six mois quand ils s'ajoutent aux quatre.
+  définition date_limite_avis sous condition examen_ou_enquete_complementaire_necessaire et appréciation_les_deux_mois_s_ajoutent_aux_quatre conséquence égal à
+    Date.ajout_arrondi_inférieur de date_saisine_du_comite, 6 mois
+
+  # TODO juridique : dans cette lecture, les deux mois courent à compter de la décision de recourir à l'examen, date absente de l'interface ; seul le terme certain des quatre mois est calculé.
+  # CSS, article D. 461-35, premier alinéa : quatre mois acquis en toute hypothèse.
+  définition date_limite_avis sous condition examen_ou_enquete_complementaire_necessaire et non appréciation_les_deux_mois_s_ajoutent_aux_quatre conséquence égal à
+    Date.ajout_arrondi_inférieur de date_saisine_du_comite, 4 mois
+
+#[test]
+déclaration champ d'application TestDelaiAvisSansExamen:
+  cas champ d'application DelaiAvisComiteRegionalMaladieProfessionnelle
+
+champ d'application TestDelaiAvisSansExamen:
+  # LEGIARTI000006737038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1999-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine le 2026-01-10, quatre mois plus tard = 2026-05-10.
+  définition cas.date_saisine_du_comite égal à |2026-01-10|
+  définition cas.examen_ou_enquete_complementaire_necessaire égal à faux
+  définition cas.appréciation_les_deux_mois_s_ajoutent_aux_quatre égal à faux
+  assertion cas.date_limite_avis = |2026-05-10|
+
+#[test]
+déclaration champ d'application TestDelaiAvisExamenDeuxMoisAjoutes:
+  cas champ d'application DelaiAvisComiteRegionalMaladieProfessionnelle
+
+champ d'application TestDelaiAvisExamenDeuxMoisAjoutes:
+  # LEGIARTI000006737038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1999-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine le 2026-01-10, examen nécessaire, six mois plus tard = 2026-07-10.
+  définition cas.date_saisine_du_comite égal à |2026-01-10|
+  définition cas.examen_ou_enquete_complementaire_necessaire égal à vrai
+  définition cas.appréciation_les_deux_mois_s_ajoutent_aux_quatre égal à vrai
+  assertion cas.date_limite_avis = |2026-07-10|
+
+#[test]
+déclaration champ d'application TestDelaiAvisExamenDeuxMoisDepuisDecision:
+  cas champ d'application DelaiAvisComiteRegionalMaladieProfessionnelle
+
+champ d'application TestDelaiAvisExamenDeuxMoisDepuisDecision:
+  # LEGIARTI000006737038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1999-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la décision d'examen n'est pas une entrée, seul le terme certain des quatre mois est rendu : 2026-05-10.
+  définition cas.date_saisine_du_comite égal à |2026-01-10|
+  définition cas.examen_ou_enquete_complementaire_necessaire égal à vrai
+  définition cas.appréciation_les_deux_mois_s_ajoutent_aux_quatre égal à faux
+  assertion cas.date_limite_avis = |2026-05-10|
+
+#[test]
+déclaration champ d'application TestDelaiAvisFinDeMois:
+  cas champ d'application DelaiAvisComiteRegionalMaladieProfessionnelle
+
+champ d'application TestDelaiAvisFinDeMois:
+  # LEGIARTI000006737038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1999-09-02|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; saisine le 2026-08-31, six mois plus tard ramenés au 2027-02-28, dernier jour de février.
+  définition cas.date_saisine_du_comite égal à |2026-08-31|
+  définition cas.examen_ou_enquete_complementaire_necessaire égal à vrai
+  définition cas.appréciation_les_deux_mois_s_ajoutent_aux_quatre égal à vrai
+  assertion cas.date_limite_avis = |2027-02-28|
+```

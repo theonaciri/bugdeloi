@@ -1,0 +1,117 @@
+#### Article R131-14|LEGIARTI000006678835
+
+Les incidents sont enregistrés dans l'ordre chronologique, chacun étant affecté d'un numéro pris dans une série annuelle ininterrompue. Les enregistrements prévus par les articles R. 131-12 et R. 131-13 sont conservés et doivent pouvoir être justifiés pendant un an à compter de la date de régularisation ou, à défaut, pendant cinq ans à compter de l'injonction.
+
+Interface `ConservationEtNumérotationDesIncidents@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application ConservationEtNumérotationDesIncidents:
+  entrée date_d_application contenu date
+  entrée année_de_l_incident contenu entier
+  entrée année_du_dernier_numéro contenu optionnel de entier
+  entrée dernier_numéro_de_l_année contenu optionnel de entier
+  entrée date_de_l_injonction contenu date
+  entrée date_de_régularisation contenu optionnel de date
+  résultat numéro_attribué contenu entier
+  résultat date_de_fin_de_conservation contenu date
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConservationEtNumérotationDesIncidents:
+  # LEGIARTI000006678835, version applicable du 2006-09-07 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-14, première phrase : série annuelle ininterrompue.
+  définition numéro_attribué égal à
+    selon année_du_dernier_numéro sous forme
+    # Article R131-14, première phrase : un incident a déjà été enregistré.
+    -- Présent contenu année_précédente :
+      (selon dernier_numéro_de_l_année sous forme
+      # Article R131-14, première phrase : le dernier numéro connu poursuit la série.
+      -- Présent contenu numéro_précédent :
+        (si année_de_l_incident = année_précédente alors
+          # Article R131-14, première phrase : même année, numéro suivant.
+          numéro_précédent + 1
+        sinon
+          # Article R131-14, première phrase : nouvelle année, la série repart à un.
+          1)
+      # Article R131-14, première phrase : aucun numéro connu pour cette année.
+      -- Absent : 1)
+    # Article R131-14, première phrase : aucun incident enregistré auparavant, le premier reçoit le numéro un.
+    -- Absent : 1
+
+  # Article R131-14, deuxième phrase : conservation d'un an après régularisation, cinq ans à défaut.
+  # Convention de date : la date de fin est le premier jour où la conservation n'est plus obligatoire (borne exclue).
+  définition date_de_fin_de_conservation égal à
+    selon date_de_régularisation sous forme
+    # Article R131-14, deuxième phrase : un an à compter de la date de régularisation.
+    -- Présent contenu jour_de_régularisation :
+      Date.ajout_arrondi_inférieur de jour_de_régularisation, 1 an
+    # Article R131-14, deuxième phrase : à défaut de régularisation, cinq ans à compter de l'injonction.
+    -- Absent :
+      Date.ajout_arrondi_inférieur de date_de_l_injonction, 5 an
+
+#[test]
+déclaration champ d'application TestConservation1:
+  cas champ d'application ConservationEtNumérotationDesIncidents
+
+champ d'application TestConservation1:
+  # LEGIARTI000006678835, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 + 1 = 5 et 2007-06-15 + 1 an = 2008-06-15.
+  définition cas.année_de_l_incident égal à 2007
+  définition cas.année_du_dernier_numéro égal à Présent contenu 2007
+  définition cas.dernier_numéro_de_l_année égal à Présent contenu 4
+  définition cas.date_de_l_injonction égal à |2007-03-01|
+  définition cas.date_de_régularisation égal à Présent contenu |2007-06-15|
+  assertion cas.numéro_attribué = 5
+  assertion cas.date_de_fin_de_conservation = |2008-06-15|
+
+#[test]
+déclaration champ d'application TestConservation2:
+  cas champ d'application ConservationEtNumérotationDesIncidents
+
+champ d'application TestConservation2:
+  # LEGIARTI000006678835, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; changement d'année, le numéro repart à 1 et 2007-06-15 + 1 an = 2008-06-15.
+  définition cas.année_de_l_incident égal à 2008
+  définition cas.année_du_dernier_numéro égal à Présent contenu 2007
+  définition cas.dernier_numéro_de_l_année égal à Présent contenu 4
+  définition cas.date_de_l_injonction égal à |2007-03-01|
+  définition cas.date_de_régularisation égal à Présent contenu |2007-06-15|
+  assertion cas.numéro_attribué = 1
+  assertion cas.date_de_fin_de_conservation = |2008-06-15|
+
+#[test]
+déclaration champ d'application TestConservation3:
+  cas champ d'application ConservationEtNumérotationDesIncidents
+
+champ d'application TestConservation3:
+  # LEGIARTI000006678835, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans régularisation, 2007-03-01 + 5 ans = 2012-03-01.
+  définition cas.année_de_l_incident égal à 2007
+  définition cas.année_du_dernier_numéro égal à Présent contenu 2007
+  définition cas.dernier_numéro_de_l_année égal à Présent contenu 4
+  définition cas.date_de_l_injonction égal à |2007-03-01|
+  définition cas.date_de_régularisation égal à Absent
+  assertion cas.numéro_attribué = 5
+  assertion cas.date_de_fin_de_conservation = |2012-03-01|
+
+#[test]
+déclaration champ d'application TestConservation4:
+  cas champ d'application ConservationEtNumérotationDesIncidents
+
+champ d'application TestConservation4:
+  # LEGIARTI000006678835, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun incident antérieur, le numéro est 1 et 2007-06-15 + 1 an = 2008-06-15.
+  définition cas.année_de_l_incident égal à 2007
+  définition cas.année_du_dernier_numéro égal à Absent
+  définition cas.dernier_numéro_de_l_année égal à Absent
+  définition cas.date_de_l_injonction égal à |2007-03-01|
+  définition cas.date_de_régularisation égal à Présent contenu |2007-06-15|
+  assertion cas.numéro_attribué = 1
+  assertion cas.date_de_fin_de_conservation = |2008-06-15|
+```

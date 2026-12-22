@@ -1,0 +1,151 @@
+#### Article D432-9|LEGIARTI000006736985
+
+Le prêt peut faire l'objet, à concurrence de la moitié de son montant, sur l'initiative de la caisse primaire ou à la demande de l'intéressé, d'une attribution de bons d'achat. Ces bons, dispensés de timbre, sont nominatifs. Ils portent la signature de l'intéressé et sont insaisissables et incessibles. Ils ne peuvent être donnés en gage ou être l'objet d'une transmission quelconque, le tout à peine de nullité et sans préjudice des sanctions prévues aux articles 406 et 408 du code pénal. Le montant du prêt peut, d'autre part, si la caisse le juge utile, être versé en plusieurs fractions, toute nouvelle tranche ne devant être allouée que si l'emprunteur justifie avoir employé celles dont il a déjà bénéficié au but pour lequel il les a reçues.
+
+Interface `PrêtHonneurBonsEtTranches@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit le montant du prêt, la décision d’attribution des bons, la voie suivie, le montant éventuellement attribué et l’état des tranches versées ; les sorties contrôlent le plafond des bons, le fondement de l’attribution et la possibilité d’une nouvelle tranche.
+
+```catala
+déclaration énumération PrêtHonneurBonsEtTranchesVoieDAttribution:
+  -- SurInitiativeDeLaCaisse
+  -- SurDemandeDeLIntéressé
+  -- SurInitiativeEtDemande
+  -- SansVoie
+
+déclaration énumération PrêtHonneurBonsEtTranchesContrôleDuMontantDesBons:
+  -- AucuneAttribution
+  -- MontantNonReçu
+  -- DansLaLimite
+  -- AuDelàDeLaLimite
+
+déclaration champ d'application PrêtHonneurBonsEtTranches:
+  entrée date_d_application contenu date
+  entrée montant_du_prêt contenu argent
+  entrée attribution_de_bons_décidée contenu booléen
+  entrée voie_d_attribution_des_bons contenu PrêtHonneurBonsEtTranchesVoieDAttribution
+  entrée montant_attribué_en_bons contenu optionnel de argent
+  entrée une_tranche_a_été_versée contenu booléen
+  entrée emploi_des_tranches_versées_justifié contenu booléen
+  résultat montant_maximal_en_bons contenu argent
+  résultat attribution_de_bons_fondée_sur_une_voie contenu optionnel de booléen
+  résultat montant_en_bons_dans_la_limite contenu PrêtHonneurBonsEtTranchesContrôleDuMontantDesBons
+  résultat nouvelle_tranche_peut_être_allouée contenu booléen
+
+champ d'application PrêtHonneurBonsEtTranches:
+  # LEGIARTI000006736985, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D432-9, première phrase : les bons d'achat peuvent représenter au plus la moitié du montant du prêt.
+  # TODO juridique : le texte ne fixe pas d’arrondi pour la moitié d’un montant impair au centime.
+  définition montant_maximal_en_bons égal à montant_du_prêt * 0,5
+
+  # Article D432-9, première phrase : sans attribution décidée, aucune voie n'est à apprécier ; avec attribution, la voie doit être établie.
+  définition attribution_de_bons_fondée_sur_une_voie égal à
+    si non attribution_de_bons_décidée alors Absent
+    sinon selon voie_d_attribution_des_bons sous forme
+      -- SansVoie : Présent contenu faux
+      -- SurInitiativeDeLaCaisse : Présent contenu vrai
+      -- SurDemandeDeLIntéressé : Présent contenu vrai
+      -- SurInitiativeEtDemande : Présent contenu vrai
+
+  # Article D432-9, première phrase : le montant attribué est contrôlé par rapport à la moitié du prêt ; une attribution sans montant est une entrée incomplète.
+  définition montant_en_bons_dans_la_limite égal à
+    si non attribution_de_bons_décidée alors AucuneAttribution
+    sinon selon montant_attribué_en_bons sous forme
+      -- Absent : MontantNonReçu
+      -- Présent contenu montant_reçu : si montant_reçu <= montant_maximal_en_bons alors DansLaLimite sinon AuDelàDeLaLimite
+
+  # Article D432-9, dernière phrase : une nouvelle tranche n'est allouée que si les précédentes ont été employées au but prévu.
+  définition nouvelle_tranche_peut_être_allouée égal à
+    (non une_tranche_a_été_versée) ou emploi_des_tranches_versées_justifié
+
+#[test]
+déclaration champ d'application TestPrêtHonneurPrincipal:
+  cas champ d'application PrêtHonneurBonsEtTranches
+
+champ d'application TestPrêtHonneurPrincipal:
+  # LEGIARTI000006736985, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 100,00 € × 0,5 = 50,00 €.
+  définition cas.montant_du_prêt égal à 100,00 €
+  définition cas.attribution_de_bons_décidée égal à vrai
+  définition cas.voie_d_attribution_des_bons égal à SurInitiativeDeLaCaisse
+  définition cas.montant_attribué_en_bons égal à Présent contenu 40,00 €
+  définition cas.une_tranche_a_été_versée égal à vrai
+  définition cas.emploi_des_tranches_versées_justifié égal à vrai
+  assertion cas.montant_maximal_en_bons = 50,00 €
+  assertion cas.attribution_de_bons_fondée_sur_une_voie = Présent contenu vrai
+  assertion cas.montant_en_bons_dans_la_limite = DansLaLimite
+  assertion cas.nouvelle_tranche_peut_être_allouée = vrai
+
+#[test]
+déclaration champ d'application TestPrêtHonneurSansAttribution:
+  cas champ d'application PrêtHonneurBonsEtTranches
+
+champ d'application TestPrêtHonneurSansAttribution:
+  # LEGIARTI000006736985, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_du_prêt égal à 100,00 €
+  définition cas.attribution_de_bons_décidée égal à faux
+  définition cas.voie_d_attribution_des_bons égal à SurInitiativeDeLaCaisse
+  définition cas.montant_attribué_en_bons égal à Absent
+  définition cas.une_tranche_a_été_versée égal à faux
+  définition cas.emploi_des_tranches_versées_justifié égal à faux
+  assertion cas.attribution_de_bons_fondée_sur_une_voie = Absent
+  assertion cas.montant_en_bons_dans_la_limite = AucuneAttribution
+  assertion cas.nouvelle_tranche_peut_être_allouée = vrai
+
+#[test]
+déclaration champ d'application TestPrêtHonneurAttributionSansVoieNiMontant:
+  cas champ d'application PrêtHonneurBonsEtTranches
+
+champ d'application TestPrêtHonneurAttributionSansVoieNiMontant:
+  # LEGIARTI000006736985, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : attribution décidée, mais montant non reçu et aucune voie établie.
+  définition cas.montant_du_prêt égal à 100,00 €
+  définition cas.attribution_de_bons_décidée égal à vrai
+  définition cas.voie_d_attribution_des_bons égal à SansVoie
+  définition cas.montant_attribué_en_bons égal à Absent
+  définition cas.une_tranche_a_été_versée égal à vrai
+  définition cas.emploi_des_tranches_versées_justifié égal à faux
+  assertion cas.attribution_de_bons_fondée_sur_une_voie = Présent contenu faux
+  assertion cas.montant_en_bons_dans_la_limite = MontantNonReçu
+  assertion cas.nouvelle_tranche_peut_être_allouée = faux
+
+#[test]
+déclaration champ d'application TestPrêtHonneurMontantAuDelà:
+  cas champ d'application PrêtHonneurBonsEtTranches
+
+champ d'application TestPrêtHonneurMontantAuDelà:
+  # LEGIARTI000006736985, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 50,01 € dépasse de un centime la moitié de 100,00 €.
+  définition cas.montant_du_prêt égal à 100,00 €
+  définition cas.attribution_de_bons_décidée égal à vrai
+  définition cas.voie_d_attribution_des_bons égal à SurDemandeDeLIntéressé
+  définition cas.montant_attribué_en_bons égal à Présent contenu 50,01 €
+  définition cas.une_tranche_a_été_versée égal à vrai
+  définition cas.emploi_des_tranches_versées_justifié égal à vrai
+  assertion cas.attribution_de_bons_fondée_sur_une_voie = Présent contenu vrai
+  assertion cas.montant_en_bons_dans_la_limite = AuDelàDeLaLimite
+
+#[test]
+déclaration champ d'application TestPrêtHonneurMontantALaLimite:
+  cas champ d'application PrêtHonneurBonsEtTranches
+
+champ d'application TestPrêtHonneurMontantALaLimite:
+  # LEGIARTI000006736985, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : 50,00 € est exactement la moitié de 100,00 €.
+  définition cas.montant_du_prêt égal à 100,00 €
+  définition cas.attribution_de_bons_décidée égal à vrai
+  définition cas.voie_d_attribution_des_bons égal à SurInitiativeEtDemande
+  définition cas.montant_attribué_en_bons égal à Présent contenu 50,00 €
+  définition cas.une_tranche_a_été_versée égal à vrai
+  définition cas.emploi_des_tranches_versées_justifié égal à vrai
+  assertion cas.attribution_de_bons_fondée_sur_une_voie = Présent contenu vrai
+  assertion cas.montant_en_bons_dans_la_limite = DansLaLimite
+```

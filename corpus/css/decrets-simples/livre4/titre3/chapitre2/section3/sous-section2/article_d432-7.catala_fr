@@ -1,0 +1,159 @@
+#### Article D432-7|LEGIARTI000006736982
+
+La prime de fin de rééducation est payée à l'intéressé dans le mois de la décision ; toutefois, le conseil d'administration, ou le comité, peut décider, s'il estime que l'intérêt de la victime le justifie, que les paiements seront échelonnés à raison d'un paiement chaque mois pendant une période de trois mois au plus.
+
+Interface `PaiementPrimeFinRééducation@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+La lecture du mois de la décision est reçue en entrée, le texte ne tranchant pas entre le mois civil et le délai d’un mois ; l’échelonnement éventuel reste plafonné à trois paiements.
+
+```catala
+déclaration énumération PaiementPrimeFinRééducationÉchéancier:
+  -- UnSeulPaiementDansLeMois
+  -- ÉchelonnéTroisMoisAuPlus
+
+déclaration énumération PaiementPrimeFinRééducationLectureDuMois:
+  -- FinDuMoisDeLaDécision
+  -- UnMoisAprèsLaDécision
+
+déclaration champ d'application PaiementPrimeFinRééducation:
+  entrée date_d_application contenu date
+  entrée date_de_la_décision contenu date
+  entrée appréciation_lecture_du_mois_de_la_décision contenu optionnel de PaiementPrimeFinRééducationLectureDuMois
+  entrée appréciation_intérêt_de_la_victime_justifie_l_échelonnement contenu booléen
+  entrée nombre_de_paiements_échelonnés contenu optionnel de entier
+  résultat date_limite_du_premier_paiement contenu optionnel de date
+  résultat échéancier contenu PaiementPrimeFinRééducationÉchéancier
+  résultat nombre_de_paiements_dans_la_limite contenu optionnel de booléen
+
+champ d'application PaiementPrimeFinRééducation:
+  # LEGIARTI000006736982, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article D432-7, alinéa unique : « la prime de fin de rééducation est payée à l'intéressé dans le mois de la décision ».
+  définition date_limite_du_premier_paiement égal à
+    selon appréciation_lecture_du_mois_de_la_décision sous forme
+    -- Présent contenu lecture_du_mois : (
+      selon lecture_du_mois sous forme
+      # Article D432-7, alinéa unique : « dans le mois de la décision », lu comme le dernier jour du mois civil.
+      -- FinDuMoisDeLaDécision : Présent contenu (Date.dernier_jour_du_mois de date_de_la_décision)
+      # Article D432-7, alinéa unique : « dans le mois de la décision », lu comme un mois après la décision.
+      -- UnMoisAprèsLaDécision : Présent contenu (Date.ajout_arrondi_inférieur de date_de_la_décision, 1 mois)
+    )
+    -- Absent : Absent
+
+  # Article D432-7, alinéa unique : l’échelonnement suppose que « l’intérêt de la victime le justifie ».
+  définition échéancier égal à
+    si appréciation_intérêt_de_la_victime_justifie_l_échelonnement alors ÉchelonnéTroisMoisAuPlus
+    sinon UnSeulPaiementDansLeMois
+
+  # Article D432-7, alinéa unique : en cas d’échelonnement, « un paiement chaque mois pendant une période de trois mois au plus ».
+  définition nombre_de_paiements_dans_la_limite égal à
+    selon échéancier sous forme
+    -- UnSeulPaiementDansLeMois : Absent
+    -- ÉchelonnéTroisMoisAuPlus : (
+      selon nombre_de_paiements_échelonnés sous forme
+      # Article D432-7, alinéa unique : « trois mois au plus », soit de un à trois paiements.
+      -- Présent contenu nombre_de_paiements : Présent contenu (nombre_de_paiements >= 1 et nombre_de_paiements <= 3)
+      -- Absent : Absent
+    )
+
+#[test]
+déclaration champ d'application TestPaiementPrimeFinRééducationFinDuMois:
+  cas champ d'application PaiementPrimeFinRééducation
+
+champ d'application TestPaiementPrimeFinRééducationFinDuMois:
+  # LEGIARTI000006736982, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : décision le 31 janvier 2026 ; le mois civil finit le 31 janvier.
+  définition cas.date_de_la_décision égal à |2026-01-31|
+  définition cas.appréciation_lecture_du_mois_de_la_décision égal à Présent contenu FinDuMoisDeLaDécision
+  définition cas.appréciation_intérêt_de_la_victime_justifie_l_échelonnement égal à faux
+  définition cas.nombre_de_paiements_échelonnés égal à Absent
+  assertion cas.date_limite_du_premier_paiement = Présent contenu |2026-01-31|
+  assertion cas.échéancier = UnSeulPaiementDansLeMois
+  assertion cas.nombre_de_paiements_dans_la_limite = Absent
+
+#[test]
+déclaration champ d'application TestPaiementPrimeFinRééducationUnMoisAprès:
+  cas champ d'application PaiementPrimeFinRééducation
+
+champ d'application TestPaiementPrimeFinRééducationUnMoisAprès:
+  # LEGIARTI000006736982, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : décision le 31 janvier 2026 ; le 31 février n’existe pas, un mois après donne le 28 février.
+  définition cas.date_de_la_décision égal à |2026-01-31|
+  définition cas.appréciation_lecture_du_mois_de_la_décision égal à Présent contenu UnMoisAprèsLaDécision
+  définition cas.appréciation_intérêt_de_la_victime_justifie_l_échelonnement égal à vrai
+  définition cas.nombre_de_paiements_échelonnés égal à Présent contenu 3
+  assertion cas.date_limite_du_premier_paiement = Présent contenu |2026-02-28|
+  assertion cas.échéancier = ÉchelonnéTroisMoisAuPlus
+  assertion cas.nombre_de_paiements_dans_la_limite = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPaiementPrimeFinRééducationUnMoisAprèsQuinze:
+  cas champ d'application PaiementPrimeFinRééducation
+
+champ d'application TestPaiementPrimeFinRééducationUnMoisAprèsQuinze:
+  # LEGIARTI000006736982, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : décision le 15 janvier 2026 ; un mois après donne le 15 février.
+  définition cas.date_de_la_décision égal à |2026-01-15|
+  définition cas.appréciation_lecture_du_mois_de_la_décision égal à Présent contenu UnMoisAprèsLaDécision
+  définition cas.appréciation_intérêt_de_la_victime_justifie_l_échelonnement égal à vrai
+  # Cas d’essai synthétique : quatre paiements dépassent la limite de trois.
+  définition cas.nombre_de_paiements_échelonnés égal à Présent contenu 4
+  assertion cas.date_limite_du_premier_paiement = Présent contenu |2026-02-15|
+  assertion cas.échéancier = ÉchelonnéTroisMoisAuPlus
+  assertion cas.nombre_de_paiements_dans_la_limite = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestPaiementPrimeFinRééducationLectureAbsente:
+  cas champ d'application PaiementPrimeFinRééducation
+
+champ d'application TestPaiementPrimeFinRééducationLectureAbsente:
+  # LEGIARTI000006736982, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : aucune lecture du mois n’est fournie ; la date limite reste inconnue.
+  définition cas.date_de_la_décision égal à |2026-03-10|
+  définition cas.appréciation_lecture_du_mois_de_la_décision égal à Absent
+  définition cas.appréciation_intérêt_de_la_victime_justifie_l_échelonnement égal à vrai
+  # Cas d’essai synthétique : un seul paiement échelonné reste dans la limite.
+  définition cas.nombre_de_paiements_échelonnés égal à Présent contenu 1
+  assertion cas.date_limite_du_premier_paiement = Absent
+  assertion cas.échéancier = ÉchelonnéTroisMoisAuPlus
+  assertion cas.nombre_de_paiements_dans_la_limite = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPaiementPrimeFinRééducationSansÉchelonnement:
+  cas champ d'application PaiementPrimeFinRééducation
+
+champ d'application TestPaiementPrimeFinRééducationSansÉchelonnement:
+  # LEGIARTI000006736982, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : décision le 10 janvier 2026 ; le mois civil finit le 31 janvier.
+  définition cas.date_de_la_décision égal à |2026-01-10|
+  définition cas.appréciation_lecture_du_mois_de_la_décision égal à Présent contenu FinDuMoisDeLaDécision
+  définition cas.appréciation_intérêt_de_la_victime_justifie_l_échelonnement égal à faux
+  # Cas d’essai synthétique : le nombre est connu mais l’échelonnement n’est pas retenu.
+  définition cas.nombre_de_paiements_échelonnés égal à Présent contenu 2
+  assertion cas.date_limite_du_premier_paiement = Présent contenu |2026-01-31|
+  assertion cas.échéancier = UnSeulPaiementDansLeMois
+  assertion cas.nombre_de_paiements_dans_la_limite = Absent
+
+#[test]
+déclaration champ d'application TestPaiementPrimeFinRééducationZéroPaiement:
+  cas champ d'application PaiementPrimeFinRééducation
+
+champ d'application TestPaiementPrimeFinRééducationZéroPaiement:
+  # LEGIARTI000006736982, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : décision le 1er février 2026 ; le mois civil finit le 28 février.
+  définition cas.date_de_la_décision égal à |2026-02-01|
+  définition cas.appréciation_lecture_du_mois_de_la_décision égal à Présent contenu FinDuMoisDeLaDécision
+  définition cas.appréciation_intérêt_de_la_victime_justifie_l_échelonnement égal à vrai
+  # Cas d’essai synthétique : zéro paiement est hors de la limite de un à trois.
+  définition cas.nombre_de_paiements_échelonnés égal à Présent contenu 0
+  assertion cas.date_limite_du_premier_paiement = Présent contenu |2026-02-28|
+  assertion cas.échéancier = ÉchelonnéTroisMoisAuPlus
+  assertion cas.nombre_de_paiements_dans_la_limite = Présent contenu faux
+```

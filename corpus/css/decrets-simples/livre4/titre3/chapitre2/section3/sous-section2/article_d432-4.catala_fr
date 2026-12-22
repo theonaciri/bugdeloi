@@ -1,0 +1,143 @@
+#### Article D432-4|LEGIARTI000006736978
+
+La demande tendant à l'octroi de la prime de fin de rééducation doit être adressée par l'intéressé à la caisse primaire d'assurance maladie dont il relève au plus tard dans le mois qui suit la fin du stage de rééducation.
+
+Interface `PrimeFinRééducation@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération PrimeFinRééducationLectureDuDélai:
+  -- MoisCivilSuivant
+  -- UnMoisAprèsLaFin
+
+déclaration énumération PrimeFinRééducationSituationDeLaDemande:
+  -- DansLeDélai
+  -- HorsDélai
+  -- EnvoiInconnu
+  -- ÀQualifier
+
+déclaration champ d'application PrimeFinRééducation:
+  entrée date_d_application contenu date
+  entrée date_de_fin_du_stage contenu date
+  entrée date_d_envoi_de_la_demande contenu optionnel de date
+  entrée appréciation_lecture_du_mois_qui_suit contenu optionnel de PrimeFinRééducationLectureDuDélai
+  résultat date_limite_de_demande contenu optionnel de date
+  résultat situation_de_la_demande contenu PrimeFinRééducationSituationDeLaDemande
+  interne date_limite_selon_mois_civil contenu date
+  interne date_limite_selon_un_mois_apres contenu date
+
+champ d'application PrimeFinRééducation:
+  # LEGIARTI000006736978, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006736978, alinéa unique : « dans le mois qui suit » se lit comme le dernier jour du mois civil suivant.
+  définition date_limite_selon_mois_civil égal à
+    Date.dernier_jour_du_mois de (Date.ajout_arrondi_inférieur de date_de_fin_du_stage, 1 mois)
+
+  # LEGIARTI000006736978, alinéa unique : autre lecture, même quantième un mois plus tard, ramené au dernier jour du mois.
+  définition date_limite_selon_un_mois_apres égal à
+    Date.ajout_arrondi_inférieur de date_de_fin_du_stage, 1 mois
+
+  # LEGIARTI000006736978, alinéa unique : l'appréciation de l'appelant tranche la lecture ; à défaut, le terme n'est connu que si les deux lectures coïncident.
+  définition date_limite_de_demande égal à
+    si appréciation_lecture_du_mois_qui_suit = Présent contenu MoisCivilSuivant alors
+      Présent contenu date_limite_selon_mois_civil
+    sinon si appréciation_lecture_du_mois_qui_suit = Présent contenu UnMoisAprèsLaFin alors
+      Présent contenu date_limite_selon_un_mois_apres
+    sinon si date_limite_selon_mois_civil = date_limite_selon_un_mois_apres alors
+      Présent contenu date_limite_selon_mois_civil
+    sinon Absent
+
+  # LEGIARTI000006736978, alinéa unique : la date d'envoi fait foi ; sans terme déterminé, la demande reste à qualifier.
+  définition situation_de_la_demande égal à
+    selon date_d_envoi_de_la_demande sous forme
+    -- Absent : EnvoiInconnu
+    -- Présent contenu date_d_envoi :
+      (selon date_limite_de_demande sous forme
+       -- Absent : ÀQualifier
+       -- Présent contenu date_limite :
+         si date_d_envoi <= date_limite alors DansLeDélai sinon HorsDélai)
+
+#[test]
+déclaration champ d'application TestPrimeFinRééducationCoincidence:
+  cas champ d'application PrimeFinRééducation
+
+champ d'application TestPrimeFinRééducationCoincidence:
+  # LEGIARTI000006736978, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : fin de stage le 31 janvier 2026 ; les deux lectures donnent le 28 février 2026.
+  définition cas.date_de_fin_du_stage égal à |2026-01-31|
+  définition cas.date_d_envoi_de_la_demande égal à Présent contenu |2026-02-28|
+  définition cas.appréciation_lecture_du_mois_qui_suit égal à Absent
+  assertion cas.date_limite_de_demande = Présent contenu |2026-02-28|
+  assertion cas.situation_de_la_demande = DansLeDélai
+
+#[test]
+déclaration champ d'application TestPrimeFinRééducationAmbiguite:
+  cas champ d'application PrimeFinRééducation
+
+champ d'application TestPrimeFinRééducationAmbiguite:
+  # LEGIARTI000006736978, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : fin de stage le 28 février 2026 ; les lectures donnent le 28 mars ou le 31 mars 2026.
+  définition cas.date_de_fin_du_stage égal à |2026-02-28|
+  définition cas.date_d_envoi_de_la_demande égal à Présent contenu |2026-03-30|
+  définition cas.appréciation_lecture_du_mois_qui_suit égal à Absent
+  assertion cas.date_limite_de_demande = Absent
+  assertion cas.situation_de_la_demande = ÀQualifier
+
+#[test]
+déclaration champ d'application TestPrimeFinRééducationMoisCivil:
+  cas champ d'application PrimeFinRééducation
+
+champ d'application TestPrimeFinRééducationMoisCivil:
+  # LEGIARTI000006736978, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : fin de stage le 28 février 2026 ; le mois civil suivant finit le 31 mars 2026.
+  définition cas.date_de_fin_du_stage égal à |2026-02-28|
+  définition cas.date_d_envoi_de_la_demande égal à Présent contenu |2026-03-31|
+  définition cas.appréciation_lecture_du_mois_qui_suit égal à Présent contenu MoisCivilSuivant
+  assertion cas.date_limite_de_demande = Présent contenu |2026-03-31|
+  assertion cas.situation_de_la_demande = DansLeDélai
+
+#[test]
+déclaration champ d'application TestPrimeFinRééducationUnMoisApres:
+  cas champ d'application PrimeFinRééducation
+
+champ d'application TestPrimeFinRééducationUnMoisApres:
+  # LEGIARTI000006736978, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : fin de stage le 28 février 2026 ; un mois de date à date finit le 28 mars 2026.
+  définition cas.date_de_fin_du_stage égal à |2026-02-28|
+  définition cas.date_d_envoi_de_la_demande égal à Présent contenu |2026-03-31|
+  définition cas.appréciation_lecture_du_mois_qui_suit égal à Présent contenu UnMoisAprèsLaFin
+  assertion cas.date_limite_de_demande = Présent contenu |2026-03-28|
+  assertion cas.situation_de_la_demande = HorsDélai
+
+#[test]
+déclaration champ d'application TestPrimeFinRééducationEnvoiInconnu:
+  cas champ d'application PrimeFinRééducation
+
+champ d'application TestPrimeFinRééducationEnvoiInconnu:
+  # LEGIARTI000006736978, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : aucune date d'envoi ; le terme reste incertain, mais l'envoi inconnu prime.
+  définition cas.date_de_fin_du_stage égal à |2026-02-28|
+  définition cas.date_d_envoi_de_la_demande égal à Absent
+  définition cas.appréciation_lecture_du_mois_qui_suit égal à Absent
+  assertion cas.date_limite_de_demande = Absent
+  assertion cas.situation_de_la_demande = EnvoiInconnu
+
+#[test]
+déclaration champ d'application TestPrimeFinRééducationHorsDelai:
+  cas champ d'application PrimeFinRééducation
+
+champ d'application TestPrimeFinRééducationHorsDelai:
+  # LEGIARTI000006736978, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : fin de stage le 31 janvier 2026 ; envoi le 1er mars 2026, après le 28 février 2026.
+  définition cas.date_de_fin_du_stage égal à |2026-01-31|
+  définition cas.date_d_envoi_de_la_demande égal à Présent contenu |2026-03-01|
+  définition cas.appréciation_lecture_du_mois_qui_suit égal à Absent
+  assertion cas.date_limite_de_demande = Présent contenu |2026-02-28|
+  assertion cas.situation_de_la_demande = HorsDélai
+```

@@ -1,0 +1,223 @@
+#### Article D757-10|LEGIARTI000006738675
+
+Lorsque le montant total annuel des ressources excède les chiffres limite fixés par décret, l'allocation est liquidée pour ordre, le service des arrérages demeurant suspendu tant qu'aucune modification n'intervient dans le montant des ressources déclarées. Les dispositions du présent article sont applicables lorsque les ressources de la veuve sont supérieures au chiffre limite prévu pour une personne seule.
+
+Interface `LiquidationRessourcesAvts@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+Le champ d'application compare les ressources annuelles au chiffre limite applicable ; `statut` indique si l'allocation est servie ou liquidée pour ordre, et `seuil_retenu` le seuil retenu lorsqu'il est déterminé.
+
+```catala
+déclaration énumération LiquidationRessourcesAvtsStatut:
+  -- AllocationServie
+  -- LiquidationPourOrdreServiceSuspendu
+  -- LiquidationPourOrdreServiceÀRéexaminer
+  -- ÀQualifier
+
+déclaration champ d'application LiquidationRessourcesAvts:
+  entrée date_d_application contenu date
+  entrée ressources_annuelles_totales contenu argent
+  entrée chiffre_limite_fixé_par_décret contenu argent
+  entrée veuve contenu booléen
+  entrée chiffre_limite_personne_seule contenu argent
+  entrée ressources_déclarées_modifiées contenu booléen
+  entrée appréciation_seuil_veuve contenu optionnel de booléen
+  résultat seuil_retenu contenu optionnel de argent
+  résultat statut contenu LiquidationRessourcesAvtsStatut
+  interne seuil_ordinaire contenu argent
+  interne seuil_veuve_additif contenu argent
+  interne seuil_veuve contenu argent
+  interne intervalle_ambigu contenu booléen
+  interne seuil_pour_statut contenu argent
+  interne statut_si_depassement contenu LiquidationRessourcesAvtsStatut
+
+champ d'application LiquidationRessourcesAvts:
+  # LEGIARTI000006738675, version applicable du 2004-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-01-01|
+
+  # Article D757-10, première phrase : le chiffre limite du foyer est fixé par décret.
+  définition seuil_ordinaire égal à chiffre_limite_fixé_par_décret
+
+  # Article D757-10, seconde phrase : lecture additive, le plus bas des deux chiffres limite.
+  définition seuil_veuve_additif égal à
+    Argent.min de chiffre_limite_fixé_par_décret, chiffre_limite_personne_seule
+
+  # Article D757-10, seconde phrase : les deux lectures ne divergent que dans cet intervalle, et seulement si l’appréciation manque.
+  définition intervalle_ambigu égal à
+    veuve et (appréciation_seuil_veuve = Absent) et (ressources_annuelles_totales > chiffre_limite_personne_seule) et (ressources_annuelles_totales <= chiffre_limite_fixé_par_décret)
+
+  # TODO juridique : la seconde phrase peut ajouter un déclencheur ou seulement clarifier le seuil ; appréciation_seuil_veuve porte le choix.
+  # Article D757-10, seconde phrase : à défaut d’appréciation, le seuil du foyer sert de référence hors de l’intervalle ambigu.
+  définition seuil_veuve égal à
+    selon appréciation_seuil_veuve sous forme
+    -- Présent contenu appreciation : (si appreciation alors seuil_veuve_additif sinon seuil_ordinaire)
+    -- Absent : seuil_ordinaire
+
+  # Article D757-10, seconde phrase : la veuve relève du seuil veuve, les autres du seuil du foyer.
+  définition seuil_pour_statut égal à
+    si veuve alors seuil_veuve sinon seuil_ordinaire
+
+  # Article D757-10, première phrase : au-delà du seuil, le service est suspendu jusqu’à modification des ressources déclarées.
+  définition statut_si_depassement égal à
+    si ressources_déclarées_modifiées alors LiquidationPourOrdreServiceÀRéexaminer
+    sinon LiquidationPourOrdreServiceSuspendu
+
+  # Article D757-10, première phrase : « excède » est strict ; à l’égalité, l’allocation est servie.
+  définition statut égal à
+    si intervalle_ambigu alors ÀQualifier
+    sinon si ressources_annuelles_totales > seuil_pour_statut alors statut_si_depassement
+    sinon AllocationServie
+
+  # Article D757-10 : le seuil n’est absent que lorsque l’appréciation requise manque.
+  définition seuil_retenu égal à
+    si intervalle_ambigu alors Absent
+    sinon Présent contenu seuil_pour_statut
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsAllocationServie:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsAllocationServie:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 9 000 € ≤ 10 000 €.
+  définition cas.ressources_annuelles_totales égal à 9 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 10 000 €
+  définition cas.veuve égal à faux
+  définition cas.chiffre_limite_personne_seule égal à 8 000 €
+  définition cas.ressources_déclarées_modifiées égal à faux
+  définition cas.appréciation_seuil_veuve égal à Absent
+  assertion cas.statut = AllocationServie
+  assertion cas.seuil_retenu = Présent contenu 10 000 €
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsEgaliteSeuil:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsEgaliteSeuil:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € = 10 000 €, donc l’allocation est servie.
+  définition cas.ressources_annuelles_totales égal à 10 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 10 000 €
+  définition cas.veuve égal à faux
+  définition cas.chiffre_limite_personne_seule égal à 8 000 €
+  définition cas.ressources_déclarées_modifiées égal à faux
+  définition cas.appréciation_seuil_veuve égal à Absent
+  assertion cas.statut = AllocationServie
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsServiceSuspendu:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsServiceSuspendu:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 11 000 € > 10 000 € et aucune modification déclarée.
+  définition cas.ressources_annuelles_totales égal à 11 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 10 000 €
+  définition cas.veuve égal à faux
+  définition cas.chiffre_limite_personne_seule égal à 8 000 €
+  définition cas.ressources_déclarées_modifiées égal à faux
+  définition cas.appréciation_seuil_veuve égal à Absent
+  assertion cas.statut = LiquidationPourOrdreServiceSuspendu
+  assertion cas.seuil_retenu = Présent contenu 10 000 €
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsServiceReexamen:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsServiceReexamen:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 11 000 € > 10 000 € et les ressources déclarées ont changé.
+  définition cas.ressources_annuelles_totales égal à 11 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 10 000 €
+  définition cas.veuve égal à faux
+  définition cas.chiffre_limite_personne_seule égal à 8 000 €
+  définition cas.ressources_déclarées_modifiées égal à vrai
+  définition cas.appréciation_seuil_veuve égal à Absent
+  assertion cas.statut = LiquidationPourOrdreServiceÀRéexaminer
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsVeuveAdditive:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsVeuveAdditive:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture additive, seuil = min(15 000 €, 10 000 €) = 10 000 €.
+  définition cas.ressources_annuelles_totales égal à 11 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 15 000 €
+  définition cas.veuve égal à vrai
+  définition cas.chiffre_limite_personne_seule égal à 10 000 €
+  définition cas.ressources_déclarées_modifiées égal à faux
+  définition cas.appréciation_seuil_veuve égal à Présent contenu vrai
+  assertion cas.seuil_retenu = Présent contenu 10 000 €
+  assertion cas.statut = LiquidationPourOrdreServiceSuspendu
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsVeuveClarification:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsVeuveClarification:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture de clarification, seuil = 15 000 €.
+  définition cas.ressources_annuelles_totales égal à 11 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 15 000 €
+  définition cas.veuve égal à vrai
+  définition cas.chiffre_limite_personne_seule égal à 10 000 €
+  définition cas.ressources_déclarées_modifiées égal à faux
+  définition cas.appréciation_seuil_veuve égal à Présent contenu faux
+  assertion cas.seuil_retenu = Présent contenu 15 000 €
+  assertion cas.statut = AllocationServie
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsVeuveNonQualifieeIntervalle:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsVeuveNonQualifieeIntervalle:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 000 € < 11 000 € ≤ 15 000 €, les deux lectures divergent.
+  définition cas.ressources_annuelles_totales égal à 11 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 15 000 €
+  définition cas.veuve égal à vrai
+  définition cas.chiffre_limite_personne_seule égal à 10 000 €
+  définition cas.ressources_déclarées_modifiées égal à faux
+  définition cas.appréciation_seuil_veuve égal à Absent
+  assertion cas.seuil_retenu = Absent
+  assertion cas.statut = ÀQualifier
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsVeuveNonQualifieeServie:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsVeuveNonQualifieeServie:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 9 000 € ≤ 10 000 €, les deux lectures servent l’allocation.
+  définition cas.ressources_annuelles_totales égal à 9 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 15 000 €
+  définition cas.veuve égal à vrai
+  définition cas.chiffre_limite_personne_seule égal à 10 000 €
+  définition cas.ressources_déclarées_modifiées égal à faux
+  définition cas.appréciation_seuil_veuve égal à Absent
+  assertion cas.statut = AllocationServie
+
+#[test]
+déclaration champ d'application TestLiquidationRessourcesAvtsVeuveNonQualifieeLiquidee:
+  cas champ d'application LiquidationRessourcesAvts
+
+champ d'application TestLiquidationRessourcesAvtsVeuveNonQualifieeLiquidee:
+  # LEGIARTI000006738675, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 16 000 € > 15 000 €, les deux lectures liquident pour ordre.
+  définition cas.ressources_annuelles_totales égal à 16 000 €
+  définition cas.chiffre_limite_fixé_par_décret égal à 15 000 €
+  définition cas.veuve égal à vrai
+  définition cas.chiffre_limite_personne_seule égal à 10 000 €
+  définition cas.ressources_déclarées_modifiées égal à faux
+  définition cas.appréciation_seuil_veuve égal à Absent
+  assertion cas.statut = LiquidationPourOrdreServiceSuspendu
+```

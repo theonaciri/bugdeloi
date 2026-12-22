@@ -1,0 +1,165 @@
+#### Article D712-4|LEGIARTI000006738811
+
+La veuve du fonctionnaire, titulaire d'une pension de réversion, bénéficie des mêmes prestations que le fonctionnaire retraité et dans les mêmes conditions. Elle adresse, dans les trois mois du décès de son conjoint, une déclaration à la caisse primaire d'assurance maladie dans la circonscription de laquelle elle réside, par l'intermédiaire de la section locale ou du correspondant d'entreprise du "de cujus".
+
+Interface `VeuveD712_4@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération VeuveD712_4Prestations:
+  -- HorsChamp
+  -- MêmesPrestationsQueLeRetraité
+
+déclaration énumération VeuveD712_4Délai:
+  -- DansLeDélai
+  -- HorsDélai
+  -- DélaiÀQualifier
+
+déclaration champ d'application VeuveD712_4:
+  entrée date_d_application contenu date
+  entrée qualité_veuve contenu booléen
+  entrée titulaire_pension_de_réversion contenu booléen
+  entrée date_décès_du_conjoint contenu date
+  entrée date_déclaration_caisse_primaire contenu date
+  entrée appréciation_jour_anniversaire_inclus_dans_le_délai contenu optionnel de booléen
+  résultat bénéficie_des_mêmes_prestations_que_le_fonctionnaire_retraité contenu VeuveD712_4Prestations
+  résultat déclaration_dans_le_délai_de_trois_mois contenu VeuveD712_4Délai
+  interne échéance_de_trois_mois contenu date
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application VeuveD712_4:
+  # LEGIARTI000006738811, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006738811, alinéa unique, seconde phrase : échéance « dans les trois mois du décès de son conjoint ».
+  définition échéance_de_trois_mois égal à Date.ajout_arrondi_inférieur de date_décès_du_conjoint, 3 mois
+
+  # LEGIARTI000006738811, alinéa unique, première phrase : la veuve titulaire d'une pension de réversion bénéficie des mêmes prestations que le fonctionnaire retraité.
+  définition bénéficie_des_mêmes_prestations_que_le_fonctionnaire_retraité sous condition qualité_veuve et titulaire_pension_de_réversion conséquence égal à MêmesPrestationsQueLeRetraité
+
+  # LEGIARTI000006738811, alinéa unique, première phrase : l'article ne vise que la veuve titulaire d'une pension de réversion ; hors de ce cas, il ne dit rien des autres.
+  définition bénéficie_des_mêmes_prestations_que_le_fonctionnaire_retraité sous condition non (qualité_veuve et titulaire_pension_de_réversion) conséquence égal à HorsChamp
+
+  # LEGIARTI000006738811, alinéa unique, seconde phrase : avant le jour anniversaire, la déclaration est dans le délai de trois mois.
+  définition déclaration_dans_le_délai_de_trois_mois sous condition date_déclaration_caisse_primaire < échéance_de_trois_mois conséquence égal à DansLeDélai
+
+  # LEGIARTI000006738811, alinéa unique, seconde phrase : après le jour anniversaire, la déclaration est hors délai.
+  définition déclaration_dans_le_délai_de_trois_mois sous condition date_déclaration_caisse_primaire > échéance_de_trois_mois conséquence égal à HorsDélai
+
+  # LEGIARTI000006738811, alinéa unique, seconde phrase : le jour anniversaire, s'il est inclus dans le délai, la déclaration est dans le délai.
+  définition déclaration_dans_le_délai_de_trois_mois sous condition (date_déclaration_caisse_primaire = échéance_de_trois_mois) et (appréciation_jour_anniversaire_inclus_dans_le_délai = Présent contenu vrai) conséquence égal à DansLeDélai
+
+  # LEGIARTI000006738811, alinéa unique, seconde phrase : le jour anniversaire, s'il est exclu du délai, la déclaration est hors délai.
+  définition déclaration_dans_le_délai_de_trois_mois sous condition (date_déclaration_caisse_primaire = échéance_de_trois_mois) et (appréciation_jour_anniversaire_inclus_dans_le_délai = Présent contenu faux) conséquence égal à HorsDélai
+
+  # LEGIARTI000006738811, alinéa unique, seconde phrase : le jour anniversaire, sans lecture retenue, le délai reste à qualifier.
+  définition déclaration_dans_le_délai_de_trois_mois sous condition (date_déclaration_caisse_primaire = échéance_de_trois_mois) et (appréciation_jour_anniversaire_inclus_dans_le_délai = Absent) conséquence égal à DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestVeuveD712_4DansLeDélai:
+  cas champ d'application VeuveD712_4
+
+champ d'application TestVeuveD712_4DansLeDélai:
+  # LEGIARTI000006738811, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; décès le 15 janvier 2026, déclaration le 14 avril 2026, avant l’échéance du 15 avril.
+  définition cas.qualité_veuve égal à vrai
+  définition cas.titulaire_pension_de_réversion égal à vrai
+  définition cas.date_décès_du_conjoint égal à |2026-01-15|
+  définition cas.date_déclaration_caisse_primaire égal à |2026-04-14|
+  définition cas.appréciation_jour_anniversaire_inclus_dans_le_délai égal à Absent
+  assertion cas.bénéficie_des_mêmes_prestations_que_le_fonctionnaire_retraité = MêmesPrestationsQueLeRetraité
+  assertion cas.déclaration_dans_le_délai_de_trois_mois = DansLeDélai
+
+#[test]
+déclaration champ d'application TestVeuveD712_4SansQualitéDeVeuve:
+  cas champ d'application VeuveD712_4
+
+champ d'application TestVeuveD712_4SansQualitéDeVeuve:
+  # LEGIARTI000006738811, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'intéressée n'est pas la veuve.
+  définition cas.qualité_veuve égal à faux
+  définition cas.titulaire_pension_de_réversion égal à vrai
+  définition cas.date_décès_du_conjoint égal à |2026-01-15|
+  définition cas.date_déclaration_caisse_primaire égal à |2026-04-14|
+  définition cas.appréciation_jour_anniversaire_inclus_dans_le_délai égal à Absent
+  assertion cas.bénéficie_des_mêmes_prestations_que_le_fonctionnaire_retraité = HorsChamp
+  assertion cas.déclaration_dans_le_délai_de_trois_mois = DansLeDélai
+
+#[test]
+déclaration champ d'application TestVeuveD712_4SansPensionDeRéversion:
+  cas champ d'application VeuveD712_4
+
+champ d'application TestVeuveD712_4SansPensionDeRéversion:
+  # LEGIARTI000006738811, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la veuve n'est pas titulaire d'une pension de réversion.
+  définition cas.qualité_veuve égal à vrai
+  définition cas.titulaire_pension_de_réversion égal à faux
+  définition cas.date_décès_du_conjoint égal à |2026-01-15|
+  définition cas.date_déclaration_caisse_primaire égal à |2026-04-14|
+  définition cas.appréciation_jour_anniversaire_inclus_dans_le_délai égal à Absent
+  assertion cas.bénéficie_des_mêmes_prestations_que_le_fonctionnaire_retraité = HorsChamp
+  assertion cas.déclaration_dans_le_délai_de_trois_mois = DansLeDélai
+
+#[test]
+déclaration champ d'application TestVeuveD712_4JourAnniversaireInclus:
+  cas champ d'application VeuveD712_4
+
+champ d'application TestVeuveD712_4JourAnniversaireInclus:
+  # LEGIARTI000006738811, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration le jour anniversaire, compté dans le délai.
+  définition cas.qualité_veuve égal à vrai
+  définition cas.titulaire_pension_de_réversion égal à vrai
+  définition cas.date_décès_du_conjoint égal à |2026-01-15|
+  définition cas.date_déclaration_caisse_primaire égal à |2026-04-15|
+  définition cas.appréciation_jour_anniversaire_inclus_dans_le_délai égal à Présent contenu vrai
+  assertion cas.déclaration_dans_le_délai_de_trois_mois = DansLeDélai
+
+#[test]
+déclaration champ d'application TestVeuveD712_4JourAnniversaireExclu:
+  cas champ d'application VeuveD712_4
+
+champ d'application TestVeuveD712_4JourAnniversaireExclu:
+  # LEGIARTI000006738811, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration le jour anniversaire, exclu du délai.
+  définition cas.qualité_veuve égal à vrai
+  définition cas.titulaire_pension_de_réversion égal à vrai
+  définition cas.date_décès_du_conjoint égal à |2026-01-15|
+  définition cas.date_déclaration_caisse_primaire égal à |2026-04-15|
+  définition cas.appréciation_jour_anniversaire_inclus_dans_le_délai égal à Présent contenu faux
+  assertion cas.déclaration_dans_le_délai_de_trois_mois = HorsDélai
+
+#[test]
+déclaration champ d'application TestVeuveD712_4JourAnniversaireSansLecture:
+  cas champ d'application VeuveD712_4
+
+champ d'application TestVeuveD712_4JourAnniversaireSansLecture:
+  # LEGIARTI000006738811, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration le jour anniversaire, sans lecture retenue.
+  définition cas.qualité_veuve égal à vrai
+  définition cas.titulaire_pension_de_réversion égal à vrai
+  définition cas.date_décès_du_conjoint égal à |2026-01-15|
+  définition cas.date_déclaration_caisse_primaire égal à |2026-04-15|
+  définition cas.appréciation_jour_anniversaire_inclus_dans_le_délai égal à Absent
+  assertion cas.déclaration_dans_le_délai_de_trois_mois = DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestVeuveD712_4AprèsLeDélai:
+  cas champ d'application VeuveD712_4
+
+champ d'application TestVeuveD712_4AprèsLeDélai:
+  # LEGIARTI000006738811, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; déclaration le lendemain du jour anniversaire.
+  définition cas.qualité_veuve égal à vrai
+  définition cas.titulaire_pension_de_réversion égal à vrai
+  définition cas.date_décès_du_conjoint égal à |2026-01-15|
+  définition cas.date_déclaration_caisse_primaire égal à |2026-04-16|
+  définition cas.appréciation_jour_anniversaire_inclus_dans_le_délai égal à Absent
+  assertion cas.déclaration_dans_le_délai_de_trois_mois = HorsDélai
+```

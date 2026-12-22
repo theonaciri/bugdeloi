@@ -1,0 +1,91 @@
+#### Article R131-45|LEGIARTI000006679160
+
+La Banque de France diffuse à tous les banquiers, une fois par mois au moins, les renseignements sur les levées d'interdiction résultant de nouvelles décisions judiciaires. Les destinataires sont réputés avoir connaissance des levées d'interdiction au plus tard le seizième jour suivant la diffusion par la Banque de France.
+
+Interface `DiffusionDesLevéesDInterdictionR131_45@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+```catala
+déclaration énumération ModeDeDécompteDuDélai:
+  -- JourDeDépartExclu
+  -- JourDeDépartInclus
+
+déclaration énumération ConnaissanceRéputéeR131_45:
+  -- ConnaissanceRéputéeLe contenu date
+  -- ConnaissanceÀQualifier
+
+déclaration champ d'application DiffusionDesLevéesDInterdictionR131_45:
+  entrée date_d_application contenu date
+  entrée date_de_diffusion contenu date
+  entrée date_de_diffusion_précédente contenu optionnel de date
+  entrée mode_de_décompte_du_délai contenu optionnel de ModeDeDécompteDuDélai
+  résultat date_de_connaissance_réputée contenu ConnaissanceRéputéeR131_45
+  résultat intervalle_en_jours_depuis_la_diffusion_précédente contenu optionnel de entier
+
+champ d'application DiffusionDesLevéesDInterdictionR131_45:
+  # LEGIARTI000006679160, version applicable du 2006-09-07 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-45, seconde phrase : le seizième jour suivant la diffusion, selon le mode de décompte retenu.
+  définition date_de_connaissance_réputée égal à
+    selon mode_de_décompte_du_délai sous forme
+    -- Présent contenu mode_de_décompte :
+      (selon mode_de_décompte sous forme
+      # Article R131-45, seconde phrase : jour de diffusion exclu, le seizième jour est J+16.
+      -- JourDeDépartExclu : ConnaissanceRéputéeLe contenu (Date.ajout_arrondi_inférieur de date_de_diffusion, 16 jour)
+      # Article R131-45, seconde phrase : jour de diffusion inclus, le seizième jour est J+15.
+      -- JourDeDépartInclus : ConnaissanceRéputéeLe contenu (Date.ajout_arrondi_inférieur de date_de_diffusion, 15 jour))
+    -- Absent : ConnaissanceÀQualifier
+
+  # Article R131-45, première phrase : « une fois par mois au moins » n’est pas tranché ; l’intervalle est seulement mesuré.
+  définition intervalle_en_jours_depuis_la_diffusion_précédente égal à
+    selon date_de_diffusion_précédente sous forme
+    # Article R131-45, première phrase : intervalle en jours depuis la diffusion précédente.
+    -- Présent contenu diffusion_précédente :
+      Présent contenu (entier de ((date_de_diffusion - diffusion_précédente) / 1 jour))
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestDiffusionR131_45JourDeDépartExclu:
+  cas champ d'application DiffusionDesLevéesDInterdictionR131_45
+
+champ d'application TestDiffusionR131_45JourDeDépartExclu:
+  # LEGIARTI000006679160, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2026-01-05 + 16 jours = 2026-01-21.
+  définition cas.date_de_diffusion égal à |2026-01-05|
+  définition cas.date_de_diffusion_précédente égal à Absent
+  définition cas.mode_de_décompte_du_délai égal à Présent contenu JourDeDépartExclu
+  # Cas d’essai synthétique : sans diffusion précédente connue, l’intervalle est absent.
+  assertion cas.date_de_connaissance_réputée = ConnaissanceRéputéeLe contenu |2026-01-21|
+  assertion cas.intervalle_en_jours_depuis_la_diffusion_précédente = Absent
+
+#[test]
+déclaration champ d'application TestDiffusionR131_45JourDeDépartInclus:
+  cas champ d'application DiffusionDesLevéesDInterdictionR131_45
+
+champ d'application TestDiffusionR131_45JourDeDépartInclus:
+  # LEGIARTI000006679160, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2026-01-05 + 15 jours = 2026-01-20.
+  définition cas.date_de_diffusion égal à |2026-01-05|
+  définition cas.date_de_diffusion_précédente égal à Présent contenu |2026-01-01|
+  définition cas.mode_de_décompte_du_délai égal à Présent contenu JourDeDépartInclus
+  # Cas d’essai synthétique : du 2026-01-01 au 2026-01-05, 4 jours.
+  assertion cas.date_de_connaissance_réputée = ConnaissanceRéputéeLe contenu |2026-01-20|
+  assertion cas.intervalle_en_jours_depuis_la_diffusion_précédente = Présent contenu 4
+
+#[test]
+déclaration champ d'application TestDiffusionR131_45ModeAbsent:
+  cas champ d'application DiffusionDesLevéesDInterdictionR131_45
+
+champ d'application TestDiffusionR131_45ModeAbsent:
+  # LEGIARTI000006679160, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans mode, la connaissance reste à qualifier.
+  définition cas.date_de_diffusion égal à |2026-01-05|
+  définition cas.date_de_diffusion_précédente égal à Présent contenu |2026-01-01|
+  définition cas.mode_de_décompte_du_délai égal à Absent
+  # Cas d’essai synthétique : l’intervalle de 4 jours reste calculé malgré le mode absent.
+  assertion cas.date_de_connaissance_réputée = ConnaissanceÀQualifier
+  assertion cas.intervalle_en_jours_depuis_la_diffusion_précédente = Présent contenu 4
+```

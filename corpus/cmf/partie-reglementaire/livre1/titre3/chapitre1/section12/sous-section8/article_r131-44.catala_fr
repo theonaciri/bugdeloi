@@ -1,0 +1,241 @@
+#### Article R131-44|LEGIARTI000006679151
+
+Tout banquier doit interroger la Banque de France avant de procéder à la première délivrance de formules de chèques à un nouveau titulaire de compte. Les réponses doivent être conservées pendant deux ans.
+
+Interface `InterrogationEtConservationR131_44@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+```catala
+déclaration énumération PointDeDépartDeLaConservation:
+  -- DateDeLaRéponse
+  -- DateDeLInterrogation
+
+déclaration énumération ConservationRéponseR131_44:
+  -- ConservationJusquAu contenu date
+  -- DateDeDépartInconnue
+  -- ConservationÀQualifier
+
+déclaration champ d'application InterrogationEtConservationR131_44:
+  entrée date_d_application contenu date
+  entrée première_délivrance_de_formules_de_chèques contenu booléen
+  entrée nouveau_titulaire_de_compte contenu booléen
+  entrée date_de_délivrance contenu date
+  entrée date_d_interrogation_de_la_banque_de_france contenu optionnel de date
+  entrée date_de_réponse_de_la_banque_de_france contenu optionnel de date
+  entrée point_de_départ_de_la_conservation contenu optionnel de PointDeDépartDeLaConservation
+  résultat interrogation_préalable_requise contenu booléen
+  résultat interrogation_effectuée_au_plus_tard_à_la_délivrance contenu booléen
+  résultat conservation_de_la_réponse_jusqu_au contenu ConservationRéponseR131_44
+  interne date_commune_interrogation_et_réponse contenu optionnel de date
+  interne date_du_point_de_départ contenu optionnel de date
+  interne date_de_départ_effective contenu optionnel de date
+  interne les_deux_dates_sont_connues_et_différentes contenu booléen
+
+champ d'application InterrogationEtConservationR131_44:
+  # LEGIARTI000006679151, version applicable du 2006-09-07 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-44, première phrase : « Tout banquier doit interroger la Banque de France avant de procéder à la première délivrance de formules de chèques à un nouveau titulaire de compte. »
+  définition interrogation_préalable_requise égal à
+    première_délivrance_de_formules_de_chèques et nouveau_titulaire_de_compte
+
+  # Article R131-44, première phrase : l’interrogation doit avoir lieu au plus tard à la délivrance.
+  définition interrogation_effectuée_au_plus_tard_à_la_délivrance égal à
+    selon date_d_interrogation_de_la_banque_de_france sous forme
+    -- Présent contenu date_interrogation : date_interrogation <= date_de_délivrance
+    -- Absent : faux
+
+  # Article R131-44, seconde phrase : le texte ne tranche pas le point de départ de la conservation ;
+  # une date commune d’interrogation et de réponse est certaine, sinon le point reçu est utilisé.
+  définition date_commune_interrogation_et_réponse égal à
+    si date_d_interrogation_de_la_banque_de_france = date_de_réponse_de_la_banque_de_france alors
+      date_d_interrogation_de_la_banque_de_france
+    sinon Absent
+
+  définition date_du_point_de_départ égal à
+    selon point_de_départ_de_la_conservation sous forme
+    -- Présent contenu point :
+      (selon point sous forme
+      -- DateDeLaRéponse : date_de_réponse_de_la_banque_de_france
+      -- DateDeLInterrogation : date_d_interrogation_de_la_banque_de_france)
+    -- Absent : Absent
+
+  définition les_deux_dates_sont_connues_et_différentes égal à
+    selon date_d_interrogation_de_la_banque_de_france sous forme
+    -- Présent contenu date_interrogation :
+      (selon date_de_réponse_de_la_banque_de_france sous forme
+      -- Présent contenu date_réponse : non (date_interrogation = date_réponse)
+      -- Absent : faux)
+    -- Absent : faux
+
+  définition date_de_départ_effective égal à
+    selon date_commune_interrogation_et_réponse sous forme
+    -- Présent contenu date_commune : Présent contenu date_commune
+    -- Absent : date_du_point_de_départ
+
+  # Article R131-44, seconde phrase : « Les réponses doivent être conservées pendant deux ans. »
+  définition conservation_de_la_réponse_jusqu_au égal à
+    selon date_de_départ_effective sous forme
+    -- Présent contenu date_de_départ :
+      # Article R131-44, seconde phrase : conservation de deux ans à compter de la date de départ retenue.
+      ConservationJusquAu contenu (Date.ajout_arrondi_inférieur de date_de_départ, 2 an)
+    -- Absent :
+      si les_deux_dates_sont_connues_et_différentes alors
+        ConservationÀQualifier
+      sinon DateDeDépartInconnue
+
+#[test]
+déclaration champ d'application TestR131_44SApplique:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44SApplique:
+  # LEGIARTI000006679151, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; première délivrance à un nouveau titulaire, interrogation le 2026-03-05, réponse le 2026-03-06, conservation jusqu’au 2028-03-06.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-03-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-03-05|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Présent contenu |2026-03-06|
+  définition cas.point_de_départ_de_la_conservation égal à Présent contenu DateDeLaRéponse
+  assertion cas.interrogation_préalable_requise = vrai
+  assertion cas.interrogation_effectuée_au_plus_tard_à_la_délivrance = vrai
+  assertion cas.conservation_de_la_réponse_jusqu_au = ConservationJusquAu contenu |2028-03-06|
+
+#[test]
+déclaration champ d'application TestR131_44PremiereDelivranceAbsente:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44PremiereDelivranceAbsente:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : première délivrance mise à faux, nouveau titulaire vrai ; l’interrogation préalable n’est pas requise.
+  définition cas.première_délivrance_de_formules_de_chèques égal à faux
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-03-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-03-05|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Présent contenu |2026-03-06|
+  définition cas.point_de_départ_de_la_conservation égal à Présent contenu DateDeLaRéponse
+  assertion cas.interrogation_préalable_requise = faux
+
+#[test]
+déclaration champ d'application TestR131_44NouveauTitulaireAbsent:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44NouveauTitulaireAbsent:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : nouveau titulaire mis à faux, première délivrance vraie ; l’interrogation préalable n’est pas requise.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à faux
+  définition cas.date_de_délivrance égal à |2026-03-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-03-05|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Présent contenu |2026-03-06|
+  définition cas.point_de_départ_de_la_conservation égal à Présent contenu DateDeLaRéponse
+  assertion cas.interrogation_préalable_requise = faux
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationAuPlusTard:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44InterrogationAuPlusTard:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : interrogation le jour même de la délivrance ; la borne « au plus tard » est incluse.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-03-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-03-10|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Absent
+  définition cas.point_de_départ_de_la_conservation égal à Présent contenu DateDeLInterrogation
+  assertion cas.interrogation_effectuée_au_plus_tard_à_la_délivrance = vrai
+  assertion cas.conservation_de_la_réponse_jusqu_au = ConservationJusquAu contenu |2028-03-10|
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationApresDelivrance:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44InterrogationApresDelivrance:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : interrogation le lendemain de la délivrance ; la condition de délai n’est pas remplie, mais la conservation reste calculable.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-03-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-03-11|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Absent
+  définition cas.point_de_départ_de_la_conservation égal à Présent contenu DateDeLInterrogation
+  assertion cas.interrogation_effectuée_au_plus_tard_à_la_délivrance = faux
+  assertion cas.conservation_de_la_réponse_jusqu_au = ConservationJusquAu contenu |2028-03-11|
+
+#[test]
+déclaration champ d'application TestR131_44InterrogationSansDate:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44InterrogationSansDate:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : date d’interrogation inconnue, réponse connue ; l’interrogation n’est pas datée, la conservation part de la réponse.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-03-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Absent
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Présent contenu |2026-03-06|
+  définition cas.point_de_départ_de_la_conservation égal à Présent contenu DateDeLaRéponse
+  assertion cas.interrogation_effectuée_au_plus_tard_à_la_délivrance = faux
+  assertion cas.conservation_de_la_réponse_jusqu_au = ConservationJusquAu contenu |2028-03-06|
+
+#[test]
+déclaration champ d'application TestR131_44ReponseSansDate:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44ReponseSansDate:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : date de réponse inconnue, point de départ fixé à l’interrogation ; la conservation part de l’interrogation.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-03-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-03-05|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Absent
+  définition cas.point_de_départ_de_la_conservation égal à Présent contenu DateDeLInterrogation
+  assertion cas.conservation_de_la_réponse_jusqu_au = ConservationJusquAu contenu |2028-03-05|
+
+#[test]
+déclaration champ d'application TestR131_44DatesCommunesSansPoint:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44DatesCommunesSansPoint:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : interrogation et réponse le même jour, aucun point de départ retenu ; la date commune est certaine.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-04-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-04-01|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Présent contenu |2026-04-01|
+  définition cas.point_de_départ_de_la_conservation égal à Absent
+  assertion cas.conservation_de_la_réponse_jusqu_au = ConservationJusquAu contenu |2028-04-01|
+
+#[test]
+déclaration champ d'application TestR131_44DatesDifferentesSansPoint:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44DatesDifferentesSansPoint:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : interrogation et réponse à des dates différentes, aucun point de départ retenu ; la conservation reste à qualifier.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-04-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-04-01|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Présent contenu |2026-04-02|
+  définition cas.point_de_départ_de_la_conservation égal à Absent
+  assertion cas.conservation_de_la_réponse_jusqu_au = ConservationÀQualifier
+
+#[test]
+déclaration champ d'application TestR131_44PointReponseSansReponse:
+  cas champ d'application InterrogationEtConservationR131_44
+
+champ d'application TestR131_44PointReponseSansReponse:
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : le point retenu est la réponse, mais la date de réponse manque ; la date de départ est inconnue.
+  définition cas.première_délivrance_de_formules_de_chèques égal à vrai
+  définition cas.nouveau_titulaire_de_compte égal à vrai
+  définition cas.date_de_délivrance égal à |2026-04-10|
+  définition cas.date_d_interrogation_de_la_banque_de_france égal à Présent contenu |2026-04-01|
+  définition cas.date_de_réponse_de_la_banque_de_france égal à Absent
+  définition cas.point_de_départ_de_la_conservation égal à Présent contenu DateDeLaRéponse
+  assertion cas.conservation_de_la_réponse_jusqu_au = DateDeDépartInconnue
+```

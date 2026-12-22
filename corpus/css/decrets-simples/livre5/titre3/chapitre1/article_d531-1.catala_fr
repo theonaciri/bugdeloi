@@ -1,0 +1,247 @@
+#### Article D531-1|LEGIARTI000006737316
+
+L'âge limite de versement de la prestation d'accueil du jeune enfant mentionné au premier alinéa de l'article L. 531-1 est fixé à trois ans.
+
+Interface `AgeLimiteAccueilJeuneEnfant@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L’appelant fournit les trois dates et les deux appréciations laissées ouvertes par le texte ; la sortie donne le troisième anniversaire, lorsqu’il est déterminé, et l’état de la limite d’âge.
+
+```catala
+déclaration énumération AgeLimiteAccueilJeuneEnfantAnniversaire:
+  -- DernierJourDeFévrier
+  -- PremierJourDeMars
+
+déclaration énumération AgeLimiteAccueilJeuneEnfantÉtat:
+  -- DansLaLimite
+  -- HorsLimite
+  -- ÀQualifier
+
+déclaration champ d'application AgeLimiteAccueilJeuneEnfant:
+  entrée date_d_application contenu date
+  entrée date_de_naissance_de_l_enfant contenu date
+  entrée date_d_examen contenu date
+  entrée appréciation_borne_des_trois_ans_incluse contenu optionnel de booléen
+  entrée appréciation_anniversaire_du_29_février contenu optionnel de AgeLimiteAccueilJeuneEnfantAnniversaire
+  résultat date_du_troisième_anniversaire contenu optionnel de date
+  résultat age_limite_atteint contenu AgeLimiteAccueilJeuneEnfantÉtat
+  interne année_du_troisième_anniversaire contenu entier
+  interne anniversaire_ordinaire contenu date
+  interne est_naissance_le_29_février contenu booléen
+  interne anniversaire_au_28_février contenu date
+  interne anniversaire_au_1er_mars contenu date
+
+champ d'application AgeLimiteAccueilJeuneEnfant:
+  # LEGIARTI000006737316, version applicable du 2004-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-01-01|
+
+  # Article D531-1 : l’âge limite est fixé à trois ans ; l’année du troisième anniversaire est celle de la naissance plus trois.
+  définition année_du_troisième_anniversaire égal à
+    (Date.accès_année de date_de_naissance_de_l_enfant) + 3
+
+  # Article D531-1 : même jour et même mois, trois ans plus tard ; l’arrondi inférieur évite un 29 février inexistant.
+  définition anniversaire_ordinaire égal à
+    Date.ajout_arrondi_inférieur de date_de_naissance_de_l_enfant, 3 an
+
+  # Article D531-1 : une naissance un 29 février n’a pas d’anniversaire trois ans plus tard.
+  définition est_naissance_le_29_février égal à
+    (Date.accès_mois de date_de_naissance_de_l_enfant = 2)
+    et (Date.accès_jour de date_de_naissance_de_l_enfant = 29)
+
+  # Article D531-1 : lecture « dernier jour de février » pour une naissance un 29 février.
+  définition anniversaire_au_28_février égal à
+    Date.depuis_année_mois_jour de année_du_troisième_anniversaire, 2, 28
+
+  # Article D531-1 : lecture « premier jour de mars » pour une naissance un 29 février.
+  définition anniversaire_au_1er_mars égal à
+    Date.depuis_année_mois_jour de année_du_troisième_anniversaire, 3, 1
+
+  # Article D531-1 : sans appréciation, le 29 février ne donne pas de troisième anniversaire déterminé.
+  # TODO juridique : l’anniversaire d’une naissance un 29 février n’existe pas trois ans plus tard ; 28 février ou 1er mars selon la lecture, aucune n’est imposée par le texte.
+  définition date_du_troisième_anniversaire égal à
+    si non est_naissance_le_29_février alors Présent contenu anniversaire_ordinaire
+    sinon (selon appréciation_anniversaire_du_29_février sous forme
+      -- Absent : Absent
+      -- Présent contenu choix : (selon choix sous forme
+        -- DernierJourDeFévrier : Présent contenu anniversaire_au_28_février
+        -- PremierJourDeMars : Présent contenu anniversaire_au_1er_mars))
+
+  # Article D531-1 : la limite est atteinte selon la position de l’examen par rapport au troisième anniversaire ;
+  # à l’anniversaire même, l’appréciation de la borne inclusive décide.
+  définition age_limite_atteint égal à
+    selon date_du_troisième_anniversaire sous forme
+    -- Présent contenu jour_anniversaire : (
+      si date_d_examen < jour_anniversaire alors DansLaLimite
+      sinon si date_d_examen > jour_anniversaire alors HorsLimite
+      sinon (selon appréciation_borne_des_trois_ans_incluse sous forme
+        -- Absent : ÀQualifier
+        -- Présent contenu borne_incluse : (si borne_incluse alors DansLaLimite sinon HorsLimite)))
+    -- Absent : (
+      si date_d_examen < anniversaire_au_28_février alors DansLaLimite
+      sinon si date_d_examen > anniversaire_au_1er_mars alors HorsLimite
+      sinon ÀQualifier)
+
+#[test]
+déclaration champ d'application TestAgeLimiteAvantAnniversaire:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimiteAvantAnniversaire:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : naissance le 2000-06-10, examen le 2003-06-09 ; l’examen précède les trois ans.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-06-10|
+  définition cas.date_d_examen égal à |2003-06-09|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Présent contenu |2003-06-10|
+  assertion cas.age_limite_atteint = DansLaLimite
+
+#[test]
+déclaration champ d'application TestAgeLimiteÀLAnniversaireBorneIncluse:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimiteÀLAnniversaireBorneIncluse:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : examen le jour des trois ans, borne inclusive retenue.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-06-10|
+  définition cas.date_d_examen égal à |2003-06-10|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Présent contenu vrai
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Présent contenu |2003-06-10|
+  assertion cas.age_limite_atteint = DansLaLimite
+
+#[test]
+déclaration champ d'application TestAgeLimiteÀLAnniversaireBorneExclue:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimiteÀLAnniversaireBorneExclue:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : examen le jour des trois ans, borne exclusive retenue.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-06-10|
+  définition cas.date_d_examen égal à |2003-06-10|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Présent contenu faux
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Présent contenu |2003-06-10|
+  assertion cas.age_limite_atteint = HorsLimite
+
+#[test]
+déclaration champ d'application TestAgeLimiteÀLAnniversaireBorneInconnue:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimiteÀLAnniversaireBorneInconnue:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : examen le jour des trois ans, sans appréciation de la borne.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-06-10|
+  définition cas.date_d_examen égal à |2003-06-10|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Présent contenu |2003-06-10|
+  assertion cas.age_limite_atteint = ÀQualifier
+
+#[test]
+déclaration champ d'application TestAgeLimiteAprèsAnniversaire:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimiteAprèsAnniversaire:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : examen le lendemain des trois ans.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-06-10|
+  définition cas.date_d_examen égal à |2003-06-11|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Présent contenu |2003-06-10|
+  assertion cas.age_limite_atteint = HorsLimite
+
+#[test]
+déclaration champ d'application TestAgeLimite29FévrierSansChoixLe28:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimite29FévrierSansChoixLe28:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : naissance un 29 février, examen le 28 février trois ans plus tard, choix absent.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-02-29|
+  définition cas.date_d_examen égal à |2003-02-28|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Absent
+  assertion cas.age_limite_atteint = ÀQualifier
+
+#[test]
+déclaration champ d'application TestAgeLimite29FévrierSansChoixLe1erMars:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimite29FévrierSansChoixLe1erMars:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : naissance un 29 février, examen le 1er mars trois ans plus tard, choix absent.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-02-29|
+  définition cas.date_d_examen égal à |2003-03-01|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Absent
+  assertion cas.age_limite_atteint = ÀQualifier
+
+#[test]
+déclaration champ d'application TestAgeLimite29FévrierDernierJourDeFévrier:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimite29FévrierDernierJourDeFévrier:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : naissance un 29 février, lecture au 28 février, borne inclusive.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-02-29|
+  définition cas.date_d_examen égal à |2003-02-28|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Présent contenu vrai
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu DernierJourDeFévrier
+  assertion cas.date_du_troisième_anniversaire = Présent contenu |2003-02-28|
+  assertion cas.age_limite_atteint = DansLaLimite
+
+#[test]
+déclaration champ d'application TestAgeLimite29FévrierPremierJourDeMars:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimite29FévrierPremierJourDeMars:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : naissance un 29 février, lecture au 1er mars, borne exclusive.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-02-29|
+  définition cas.date_d_examen égal à |2003-03-01|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Présent contenu faux
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu PremierJourDeMars
+  assertion cas.date_du_troisième_anniversaire = Présent contenu |2003-03-01|
+  assertion cas.age_limite_atteint = HorsLimite
+
+#[test]
+déclaration champ d'application TestAgeLimite29FévrierAvantLaFenêtre:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimite29FévrierAvantLaFenêtre:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : naissance un 29 février, examen la veille du 28 février, choix absent.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-02-29|
+  définition cas.date_d_examen égal à |2003-02-27|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Absent
+  assertion cas.age_limite_atteint = DansLaLimite
+
+#[test]
+déclaration champ d'application TestAgeLimite29FévrierAprèsLaFenêtre:
+  cas champ d'application AgeLimiteAccueilJeuneEnfant
+
+champ d'application TestAgeLimite29FévrierAprèsLaFenêtre:
+  # LEGIARTI000006737316, début de validité de la version.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d’essai synthétique : naissance un 29 février, examen le 2 mars, choix absent.
+  définition cas.date_de_naissance_de_l_enfant égal à |2000-02-29|
+  définition cas.date_d_examen égal à |2003-03-02|
+  définition cas.appréciation_borne_des_trois_ans_incluse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion cas.date_du_troisième_anniversaire = Absent
+  assertion cas.age_limite_atteint = HorsLimite
+```

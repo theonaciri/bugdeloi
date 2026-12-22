@@ -1,0 +1,69 @@
+#### Article D757-7|LEGIARTI000006738663
+
+L'âge prévu pour l'attribution des allocations forfaitaires mentionnées au chapitre 1er du titre Ier du livre VIII aux travailleurs salariés résidant dans les départements mentionnés à l'article L. 751-1 est fixé à la date de leur soixantième anniversaire.
+
+Interface `ÂgeAllocationsForfaitairesAVTSD757_7@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L'appelant fournit la date de naissance du requérant, sa qualité de travailleur salarié et sa résidence dans un département mentionné à l'article L. 751-1. La sortie `attribution` vaut `ÀPartirDuSoixantièmeAnniversaire` avec la date du soixantième anniversaire lorsque ces deux conditions sont réunies, et `HorsChamp` sinon : l'article ne fixe alors pas l'âge d'attribution.
+
+```catala
+déclaration énumération ÂgeAllocationsForfaitairesAVTSD757_7Résultat:
+  -- HorsChamp
+  -- ÀPartirDuSoixantièmeAnniversaire contenu date
+
+déclaration champ d'application ÂgeAllocationsForfaitairesAVTSD757_7:
+  entrée date_d_application contenu date
+  entrée date_de_naissance contenu date
+  entrée est_travailleur_salarié contenu booléen
+  entrée réside_dans_un_département_mentionné_à_l_article_l751_1 contenu booléen
+  résultat attribution contenu ÂgeAllocationsForfaitairesAVTSD757_7Résultat
+
+champ d'application ÂgeAllocationsForfaitairesAVTSD757_7:
+  # LEGIARTI000006738663, version applicable du 2004-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-01-01|
+
+  # Article D757-7, alinéa unique : « est fixé à la date de leur soixantième anniversaire » pour les travailleurs salariés résidant dans les départements mentionnés à l'article L. 751-1 ; un 29 février est ramené au dernier jour du mois quand l'année d'arrivée n'est pas bissextile.
+  définition attribution sous condition est_travailleur_salarié et réside_dans_un_département_mentionné_à_l_article_l751_1 conséquence égal à ÀPartirDuSoixantièmeAnniversaire contenu (Date.ajout_arrondi_inférieur de date_de_naissance, 60 an)
+
+  # Article D757-7, alinéa unique : hors de ces conditions, l'article ne fixe pas l'âge d'attribution.
+  définition attribution sous condition non (est_travailleur_salarié et réside_dans_un_département_mentionné_à_l_article_l751_1) conséquence égal à HorsChamp
+
+#[test]
+déclaration champ d'application TestD757_7Applicable:
+  cas champ d'application ÂgeAllocationsForfaitairesAVTSD757_7
+
+champ d'application TestD757_7Applicable:
+  # LEGIARTI000006738663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1946-03-12 plus soixante ans = 2006-03-12.
+  définition cas.date_de_naissance égal à |1946-03-12|
+  définition cas.est_travailleur_salarié égal à vrai
+  définition cas.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  assertion cas.attribution = ÀPartirDuSoixantièmeAnniversaire contenu |2006-03-12|
+
+#[test]
+déclaration champ d'application TestD757_7HorsChampNonSalarié:
+  cas champ d'application ÂgeAllocationsForfaitairesAVTSD757_7
+
+champ d'application TestD757_7HorsChampNonSalarié:
+  # LEGIARTI000006738663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le défaut de qualité de travailleur salarié écarte l'article, qui ne fixe alors aucun âge.
+  définition cas.date_de_naissance égal à |1950-07-01|
+  définition cas.est_travailleur_salarié égal à faux
+  définition cas.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à vrai
+  assertion cas.attribution = HorsChamp
+
+#[test]
+déclaration champ d'application TestD757_7HorsChampNonRésident:
+  cas champ d'application ÂgeAllocationsForfaitairesAVTSD757_7
+
+champ d'application TestD757_7HorsChampNonRésident:
+  # LEGIARTI000006738663, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la résidence hors des départements mentionnés écarte l'article, qui ne fixe alors aucun âge.
+  définition cas.date_de_naissance égal à |1955-12-31|
+  définition cas.est_travailleur_salarié égal à vrai
+  définition cas.réside_dans_un_département_mentionné_à_l_article_l751_1 égal à faux
+  assertion cas.attribution = HorsChamp
+```

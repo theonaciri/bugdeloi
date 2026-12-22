@@ -1,0 +1,360 @@
+#### Article R131-48|LEGIARTI000006679196
+
+Le certificat de non-paiement prévu par l'article L. 131-73 doit être conforme à un modèle fixé par arrêté conjoint du garde des sceaux, ministre de la justice, et du ministre chargé de l'économie. Il doit comporter tous renseignements permettant d'identifier le tireur et le tiré, ainsi que les numéro et montant du chèque dont le paiement a été refusé. Ce certificat est délivré par le tiré au plus tard quinze jours après la demande du porteur. Dans le cas d'une nouvelle présentation infructueuse et passé le délai de trente jours prévu à l'article L. 131-73, le banquier tiré délivre d'office le certificat de non-paiement au porteur du chèque, le cas échéant par l'intermédiaire du banquier de celui-ci. Cette délivrance se fera sans frais pour le porteur.
+
+Interface `CertificatDeNonPaiement@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+```catala
+déclaration énumération CertificatDeNonPaiementDécompteDuDélaiDeQuinzeJours:
+  -- JourDeLaDemandeInclus
+  -- LendemainDeLaDemande
+
+déclaration énumération CertificatDeNonPaiementDécompteDuDélaiDeTrenteJours:
+  -- ÉchéanceIncluse
+  -- ÉchéanceExclue
+
+déclaration énumération CertificatDeNonPaiementDemandeDuPorteur:
+  -- AucuneDemande
+  -- DemandeÀDateInconnue
+  -- DemandeFaite contenu date
+
+déclaration énumération CertificatDeNonPaiementÉtatDeLaDateLimite:
+  -- Calculée
+  -- SansDemande
+  -- DateDeDemandeInconnue
+  -- LectureÀQualifier
+
+déclaration énumération CertificatDeNonPaiementÉtatDeLaDélivranceDOffice:
+  -- Due
+  -- NonDue
+  -- NonApplicable
+  -- ÀQualifier
+  -- DonnéeManquante
+
+déclaration champ d'application CertificatDeNonPaiement:
+  entrée date_d_application contenu date
+  entrée demande_du_porteur contenu CertificatDeNonPaiementDemandeDuPorteur
+  entrée date_d_observation contenu date
+  entrée nouvelle_présentation_infructueuse contenu optionnel de booléen
+  entrée échéance_du_délai_de_l_article_L131_73 contenu optionnel de date
+  entrée appréciation_du_décompte_du_délai_de_quinze_jours contenu optionnel de CertificatDeNonPaiementDécompteDuDélaiDeQuinzeJours
+  entrée appréciation_du_décompte_du_délai_de_trente_jours contenu optionnel de CertificatDeNonPaiementDécompteDuDélaiDeTrenteJours
+  résultat date_limite_de_délivrance contenu optionnel de date
+  résultat état_de_la_date_limite contenu CertificatDeNonPaiementÉtatDeLaDateLimite
+  résultat délivrance_d_office_due contenu optionnel de booléen
+  résultat état_de_la_délivrance_d_office contenu CertificatDeNonPaiementÉtatDeLaDélivranceDOffice
+
+champ d'application CertificatDeNonPaiement:
+  # LEGIARTI000006679196, version applicable du 2006-09-07 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-48 : « Ce certificat est délivré par le tiré au plus tard quinze jours après la demande du porteur. »
+  définition date_limite_de_délivrance égal à
+    selon demande_du_porteur sous forme
+    -- AucuneDemande : Absent
+    -- DemandeÀDateInconnue : Absent
+    -- DemandeFaite contenu demande :
+      (selon appréciation_du_décompte_du_délai_de_quinze_jours sous forme
+      -- Absent : Absent
+      -- Présent contenu lecture_du_décompte :
+        (selon lecture_du_décompte sous forme
+        # Article R131-48 : quinze jours après la demande, jour de la demande inclus.
+        -- JourDeLaDemandeInclus : Présent contenu (demande + 14 jour)
+        # Article R131-48 : quinze jours après la demande, lendemain de la demande.
+        -- LendemainDeLaDemande : Présent contenu (demande + 15 jour)))
+
+  # Article R131-48 : la date limite n’existe que pour une demande datée et un décompte qualifié.
+  définition état_de_la_date_limite égal à
+    selon demande_du_porteur sous forme
+    -- AucuneDemande : CertificatDeNonPaiementÉtatDeLaDateLimite.SansDemande
+    -- DemandeÀDateInconnue : CertificatDeNonPaiementÉtatDeLaDateLimite.DateDeDemandeInconnue
+    -- DemandeFaite contenu demande :
+      (selon appréciation_du_décompte_du_délai_de_quinze_jours sous forme
+      -- Absent : CertificatDeNonPaiementÉtatDeLaDateLimite.LectureÀQualifier
+      -- Présent contenu lecture_du_décompte : CertificatDeNonPaiementÉtatDeLaDateLimite.Calculée)
+
+  # Article R131-48 : « passé le délai de trente jours prévu à l’article L. 131-73 » ; l’échéance est reçue, jamais recalculée.
+  définition état_de_la_délivrance_d_office égal à
+    selon nouvelle_présentation_infructueuse sous forme
+    -- Absent : CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.DonnéeManquante
+    -- Présent contenu présentation :
+      (si non présentation alors
+        CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.NonApplicable
+      sinon
+        (selon échéance_du_délai_de_l_article_L131_73 sous forme
+        -- Absent : CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.DonnéeManquante
+        -- Présent contenu échéance :
+          (si date_d_observation < échéance alors
+            CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.NonDue
+          sinon si date_d_observation > échéance alors
+            CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.Due
+          sinon
+            (selon appréciation_du_décompte_du_délai_de_trente_jours sous forme
+            -- Absent : CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.ÀQualifier
+            -- Présent contenu lecture_du_décompte :
+              (selon lecture_du_décompte sous forme
+              -- ÉchéanceIncluse : CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.Due
+              -- ÉchéanceExclue : CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.NonDue)))))
+
+  # Concordance entre l’état et le booléen : due = vrai, non due ou non applicable = faux,
+  # à qualifier ou donnée manquante = Absent.
+  définition délivrance_d_office_due égal à
+    selon état_de_la_délivrance_d_office sous forme
+    -- Due : Présent contenu vrai
+    -- NonDue : Présent contenu faux
+    -- CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.NonApplicable : Présent contenu faux
+    -- ÀQualifier : Absent
+    -- DonnéeManquante : Absent
+
+  assertion
+    (selon demande_du_porteur sous forme
+    -- AucuneDemande :
+      (état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.SansDemande) et (date_limite_de_délivrance = Absent)
+    -- DemandeÀDateInconnue :
+      (état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.DateDeDemandeInconnue) et (date_limite_de_délivrance = Absent)
+    -- DemandeFaite contenu demande :
+      (selon appréciation_du_décompte_du_délai_de_quinze_jours sous forme
+      -- Absent :
+        (état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.LectureÀQualifier) et (date_limite_de_délivrance = Absent)
+      -- Présent contenu lecture_du_décompte :
+        (état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.Calculée) et
+        (selon lecture_du_décompte sous forme
+        # Article R131-48 : quinze jours après la demande, jour de la demande inclus.
+        -- JourDeLaDemandeInclus : date_limite_de_délivrance = Présent contenu (demande + 14 jour)
+        # Article R131-48 : quinze jours après la demande, lendemain de la demande.
+        -- LendemainDeLaDemande : date_limite_de_délivrance = Présent contenu (demande + 15 jour))))
+
+  # Concordance entre l’état et le booléen : due = vrai, non due ou non applicable = faux,
+  # à qualifier ou donnée manquante = Absent.
+  assertion
+    (selon état_de_la_délivrance_d_office sous forme
+    -- Due : délivrance_d_office_due = Présent contenu vrai
+    -- NonDue : délivrance_d_office_due = Présent contenu faux
+    -- CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.NonApplicable : délivrance_d_office_due = Présent contenu faux
+    -- ÀQualifier : délivrance_d_office_due = Absent
+    -- DonnéeManquante : délivrance_d_office_due = Absent)
+
+#[test]
+déclaration champ d'application TestDateLimiteLectureJourDeLaDemande:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestDateLimiteLectureJourDeLaDemande:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2006-09-07 + 14 jours = 2006-09-21.
+  définition cas.demande_du_porteur égal à DemandeFaite contenu |2006-09-07|
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu faux
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Présent contenu JourDeLaDemandeInclus
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.date_limite_de_délivrance = Présent contenu |2006-09-21|
+  assertion cas.état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.Calculée
+
+#[test]
+déclaration champ d'application TestDateLimiteLectureLendemainDeLaDemande:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestDateLimiteLectureLendemainDeLaDemande:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2006-09-07 + 15 jours = 2006-09-22.
+  définition cas.demande_du_porteur égal à DemandeFaite contenu |2006-09-07|
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu faux
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Présent contenu LendemainDeLaDemande
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.date_limite_de_délivrance = Présent contenu |2006-09-22|
+  assertion cas.état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.Calculée
+
+#[test]
+déclaration champ d'application TestSansDemande:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestSansDemande:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : aucune demande du porteur.
+  définition cas.demande_du_porteur égal à AucuneDemande
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu faux
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.date_limite_de_délivrance = Absent
+  assertion cas.état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.SansDemande
+
+#[test]
+déclaration champ d'application TestDateDeDemandeInconnue:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestDateDeDemandeInconnue:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : demande faite, mais sa date n’est pas reçue.
+  définition cas.demande_du_porteur égal à DemandeÀDateInconnue
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu faux
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.date_limite_de_délivrance = Absent
+  assertion cas.état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.DateDeDemandeInconnue
+
+#[test]
+déclaration champ d'application TestLectureDuDécompteÀQualifier:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestLectureDuDécompteÀQualifier:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : demande datée, mais décompte des quinze jours non qualifié.
+  définition cas.demande_du_porteur égal à DemandeFaite contenu |2006-09-07|
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu faux
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.date_limite_de_délivrance = Absent
+  assertion cas.état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.LectureÀQualifier
+
+#[test]
+déclaration champ d'application TestOfficeNonApplicable:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestOfficeNonApplicable:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : pas de nouvelle présentation infructueuse.
+  définition cas.demande_du_porteur égal à AucuneDemande
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu faux
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.état_de_la_délivrance_d_office = CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.NonApplicable
+  assertion cas.délivrance_d_office_due = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestOfficeDonnéeManquantePrésentation:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestOfficeDonnéeManquantePrésentation:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : la nouvelle présentation n’est pas reçue.
+  définition cas.demande_du_porteur égal à AucuneDemande
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Absent
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Présent contenu |2006-10-15|
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Présent contenu ÉchéanceIncluse
+  assertion cas.état_de_la_délivrance_d_office = CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.DonnéeManquante
+  assertion cas.délivrance_d_office_due = Absent
+
+#[test]
+déclaration champ d'application TestOfficeDonnéeManquanteÉchéance:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestOfficeDonnéeManquanteÉchéance:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : nouvelle présentation reçue, mais échéance du délai de trente jours inconnue.
+  définition cas.demande_du_porteur égal à AucuneDemande
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Présent contenu ÉchéanceIncluse
+  assertion cas.état_de_la_délivrance_d_office = CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.DonnéeManquante
+  assertion cas.délivrance_d_office_due = Absent
+
+#[test]
+déclaration champ d'application TestOfficeAvantÉchéance:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestOfficeAvantÉchéance:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : observation la veille de l’échéance ; les deux lectures disent « non due ».
+  définition cas.demande_du_porteur égal à AucuneDemande
+  définition cas.date_d_observation égal à |2006-10-14|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Présent contenu |2006-10-15|
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.état_de_la_délivrance_d_office = CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.NonDue
+  assertion cas.délivrance_d_office_due = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestOfficeAprèsÉchéance:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestOfficeAprèsÉchéance:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : observation le lendemain de l’échéance ; les deux lectures disent « due ».
+  définition cas.demande_du_porteur égal à AucuneDemande
+  définition cas.date_d_observation égal à |2006-10-16|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Présent contenu |2006-10-15|
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.état_de_la_délivrance_d_office = CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.Due
+  assertion cas.délivrance_d_office_due = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestOfficeÉchéanceIncluse:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestOfficeÉchéanceIncluse:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : observation le jour de l’échéance, lecture « échéance incluse ».
+  définition cas.demande_du_porteur égal à AucuneDemande
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Présent contenu |2006-10-15|
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Présent contenu ÉchéanceIncluse
+  assertion cas.état_de_la_délivrance_d_office = CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.Due
+  assertion cas.délivrance_d_office_due = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestOfficeÉchéanceExclue:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestOfficeÉchéanceExclue:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : observation le jour de l’échéance, lecture « échéance exclue ».
+  définition cas.demande_du_porteur égal à AucuneDemande
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Présent contenu |2006-10-15|
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Absent
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Présent contenu ÉchéanceExclue
+  assertion cas.état_de_la_délivrance_d_office = CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.NonDue
+  assertion cas.délivrance_d_office_due = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestOfficeÀQualifier:
+  cas champ d'application CertificatDeNonPaiement
+
+champ d'application TestOfficeÀQualifier:
+  # LEGIARTI000006679196, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d’essai synthétique : observation le jour de l’échéance, décompte non qualifié ;
+  # la date limite de la demande reste calculable indépendamment.
+  définition cas.demande_du_porteur égal à DemandeFaite contenu |2006-09-07|
+  définition cas.date_d_observation égal à |2006-10-15|
+  définition cas.nouvelle_présentation_infructueuse égal à Présent contenu vrai
+  définition cas.échéance_du_délai_de_l_article_L131_73 égal à Présent contenu |2006-10-15|
+  définition cas.appréciation_du_décompte_du_délai_de_quinze_jours égal à Présent contenu JourDeLaDemandeInclus
+  définition cas.appréciation_du_décompte_du_délai_de_trente_jours égal à Absent
+  assertion cas.date_limite_de_délivrance = Présent contenu |2006-09-21|
+  assertion cas.état_de_la_date_limite = CertificatDeNonPaiementÉtatDeLaDateLimite.Calculée
+  assertion cas.état_de_la_délivrance_d_office = CertificatDeNonPaiementÉtatDeLaDélivranceDOffice.ÀQualifier
+  assertion cas.délivrance_d_office_due = Absent
+```

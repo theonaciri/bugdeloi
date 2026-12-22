@@ -1,0 +1,144 @@
+#### Article D432|LEGIARTI000006736973
+
+La durée d'interruption de travail ou de soins continus mentionnée à l'article L. 432-4-1 est fixée à six mois.
+
+Interface `DureeInterruptionTravailSixMois@v1`. Version applicable à compter du 2006-07-02, sans date de fin connue.
+
+L’appelant fournit la date de début, la date de fin éventuelle et, le cas échéant, l’arrondi retenu pour l’ajout de six mois. La sortie donne l’échéance déterminable et l’appréciation du seuil de six mois ; l’effet attaché à ce seuil relève de l’article L. 432-4-1 et reste hors périmètre.
+
+```catala
+déclaration énumération DureeInterruptionTravailSixMoisArrondi:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération DureeInterruptionTravailSixMoisAtteinte:
+  -- Atteinte
+  -- NonAtteinte
+  -- ÀQualifier
+  -- FinInconnue
+
+déclaration champ d'application DureeInterruptionTravailSixMois:
+  entrée date_d_application contenu date
+  entrée date_de_début_de_l_interruption_ou_des_soins contenu date
+  entrée date_de_fin_de_l_interruption_ou_des_soins contenu optionnel de date
+  entrée appréciation_arrondi_de_l_ajout_de_six_mois contenu optionnel de DureeInterruptionTravailSixMoisArrondi
+  résultat date_d_échéance contenu optionnel de date
+  résultat six_mois_atteints contenu DureeInterruptionTravailSixMoisAtteinte
+  interne échéance_au_dernier_jour_du_mois contenu date
+  interne échéance_au_premier_jour_du_mois_suivant contenu date
+
+champ d'application DureeInterruptionTravailSixMois:
+  # LEGIARTI000006736973, version applicable du 2006-07-02 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-07-02|
+
+  # CSS, article D432 : la durée d'interruption de travail ou de soins continus est fixée à six mois ; lecture au dernier jour du mois quand le quantième n'existe pas.
+  définition échéance_au_dernier_jour_du_mois égal à
+    Date.ajout_arrondi_inférieur de date_de_début_de_l_interruption_ou_des_soins, 6 mois
+
+  # CSS, article D432 : même durée de six mois ; lecture au premier jour du mois suivant quand le quantième n'existe pas.
+  définition échéance_au_premier_jour_du_mois_suivant égal à
+    Date.ajout_arrondi_supérieur de date_de_début_de_l_interruption_ou_des_soins, 6 mois
+
+  # LEGIARTI000006736973, alinéa unique : l'échéance n'est déterminable que si les deux lectures coïncident ou si l'arrondi est précisé.
+  définition date_d_échéance égal à
+    si échéance_au_dernier_jour_du_mois = échéance_au_premier_jour_du_mois_suivant alors
+      Présent contenu échéance_au_dernier_jour_du_mois
+    sinon si appréciation_arrondi_de_l_ajout_de_six_mois = Présent contenu DernierJourDuMois alors
+      Présent contenu échéance_au_dernier_jour_du_mois
+    sinon si appréciation_arrondi_de_l_ajout_de_six_mois = Présent contenu PremierJourDuMoisSuivant alors
+      Présent contenu échéance_au_premier_jour_du_mois_suivant
+    sinon Absent
+
+  # LEGIARTI000006736973, alinéa unique : le seuil de six mois est apprécié par rapport aux deux lectures de l'échéance.
+  définition six_mois_atteints égal à
+    selon date_de_fin_de_l_interruption_ou_des_soins sous forme
+    -- Absent : FinInconnue
+    -- Présent contenu fin :
+      si (fin >= échéance_au_dernier_jour_du_mois) et (fin >= échéance_au_premier_jour_du_mois_suivant) alors Atteinte
+      sinon si (fin < échéance_au_dernier_jour_du_mois) et (fin < échéance_au_premier_jour_du_mois_suivant) alors NonAtteinte
+      sinon ÀQualifier
+
+#[test]
+déclaration champ d'application TestDureeInterruptionTravailSixMoisAtteinte:
+  cas champ d'application DureeInterruptionTravailSixMois
+
+champ d'application TestDureeInterruptionTravailSixMoisAtteinte:
+  # LEGIARTI000006736973, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-07-02|
+  # Cas d’essai synthétique : début le 15 janvier 2025, six mois plus tard le 15 juillet 2025 ; la fin égale l'échéance.
+  définition cas.date_de_début_de_l_interruption_ou_des_soins égal à |2025-01-15|
+  définition cas.date_de_fin_de_l_interruption_ou_des_soins égal à Présent contenu |2025-07-15|
+  définition cas.appréciation_arrondi_de_l_ajout_de_six_mois égal à Absent
+  assertion cas.date_d_échéance = Présent contenu |2025-07-15|
+  assertion cas.six_mois_atteints = Atteinte
+
+#[test]
+déclaration champ d'application TestDureeInterruptionTravailSixMoisNonAtteinte:
+  cas champ d'application DureeInterruptionTravailSixMois
+
+champ d'application TestDureeInterruptionTravailSixMoisNonAtteinte:
+  # LEGIARTI000006736973, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-07-02|
+  # Cas d’essai synthétique : un jour avant l'échéance du 15 juillet 2025.
+  définition cas.date_de_début_de_l_interruption_ou_des_soins égal à |2025-01-15|
+  définition cas.date_de_fin_de_l_interruption_ou_des_soins égal à Présent contenu |2025-07-14|
+  définition cas.appréciation_arrondi_de_l_ajout_de_six_mois égal à Absent
+  assertion cas.date_d_échéance = Présent contenu |2025-07-15|
+  assertion cas.six_mois_atteints = NonAtteinte
+
+#[test]
+déclaration champ d'application TestDureeInterruptionTravailSixMoisAQualifier:
+  cas champ d'application DureeInterruptionTravailSixMois
+
+champ d'application TestDureeInterruptionTravailSixMoisAQualifier:
+  # LEGIARTI000006736973, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-07-02|
+  # Cas d’essai synthétique : fin du mois de février 2026, entre les deux lectures du 31 août 2025 plus six mois.
+  définition cas.date_de_début_de_l_interruption_ou_des_soins égal à |2025-08-31|
+  définition cas.date_de_fin_de_l_interruption_ou_des_soins égal à Présent contenu |2026-02-28|
+  définition cas.appréciation_arrondi_de_l_ajout_de_six_mois égal à Absent
+  assertion cas.date_d_échéance = Absent
+  assertion cas.six_mois_atteints = ÀQualifier
+
+#[test]
+déclaration champ d'application TestDureeInterruptionTravailSixMoisFinInconnue:
+  cas champ d'application DureeInterruptionTravailSixMois
+
+champ d'application TestDureeInterruptionTravailSixMoisFinInconnue:
+  # LEGIARTI000006736973, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-07-02|
+  # Cas d’essai synthétique : date de fin absente, échéance ambiguë sans arrondi précisé.
+  définition cas.date_de_début_de_l_interruption_ou_des_soins égal à |2025-08-31|
+  définition cas.date_de_fin_de_l_interruption_ou_des_soins égal à Absent
+  définition cas.appréciation_arrondi_de_l_ajout_de_six_mois égal à Absent
+  assertion cas.date_d_échéance = Absent
+  assertion cas.six_mois_atteints = FinInconnue
+
+#[test]
+déclaration champ d'application TestDureeInterruptionTravailSixMoisDernierJourDuMois:
+  cas champ d'application DureeInterruptionTravailSixMois
+
+champ d'application TestDureeInterruptionTravailSixMoisDernierJourDuMois:
+  # LEGIARTI000006736973, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-07-02|
+  # Cas d’essai synthétique : arrondi au dernier jour du mois retenu pour le 31 août 2025 plus six mois.
+  définition cas.date_de_début_de_l_interruption_ou_des_soins égal à |2025-08-31|
+  définition cas.date_de_fin_de_l_interruption_ou_des_soins égal à Présent contenu |2026-03-01|
+  définition cas.appréciation_arrondi_de_l_ajout_de_six_mois égal à Présent contenu DernierJourDuMois
+  assertion cas.date_d_échéance = Présent contenu |2026-02-28|
+  assertion cas.six_mois_atteints = Atteinte
+
+#[test]
+déclaration champ d'application TestDureeInterruptionTravailSixMoisPremierJourDuMoisSuivant:
+  cas champ d'application DureeInterruptionTravailSixMois
+
+champ d'application TestDureeInterruptionTravailSixMoisPremierJourDuMoisSuivant:
+  # LEGIARTI000006736973, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-07-02|
+  # Cas d’essai synthétique : arrondi au premier jour du mois suivant retenu pour le 31 août 2025 plus six mois.
+  définition cas.date_de_début_de_l_interruption_ou_des_soins égal à |2025-08-31|
+  définition cas.date_de_fin_de_l_interruption_ou_des_soins égal à Présent contenu |2026-03-01|
+  définition cas.appréciation_arrondi_de_l_ajout_de_six_mois égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.date_d_échéance = Présent contenu |2026-03-01|
+  assertion cas.six_mois_atteints = Atteinte
+```

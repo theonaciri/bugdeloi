@@ -1,0 +1,140 @@
+#### Article D412-14|LEGIARTI000006736890
+
+Les formalités de déclaration prévues par les articles L. 441-2 et suivants sont effectuées à la caisse primaire d'assurance maladie par le directeur de l'établissement. La déclaration à la caisse primaire peut être faite par la victime ou ses représentants jusqu'à l'expiration de la deuxième année qui suit l'accident.
+
+Interface `DéclarationAccidentPupille@v1`. Version applicable à compter du 2006-02-05, sans date de fin connue.
+
+L’appelant fournit les dates de l’accident et de la déclaration, l’auteur de la déclaration et l’appréciation d’inclusion du jour anniversaire ; la sortie donne la date limite de déclaration par la victime et qualifie le délai. L’inclusion du jour anniversaire est reçue en entrée plutôt que tranchée ici.
+
+```catala
+déclaration énumération AuteurDéclarationPupille:
+  -- DirecteurDeLEtablissement
+  -- Victime
+  -- ReprésentantDeLaVictime
+
+déclaration énumération DélaiDéclarationPupille:
+  -- AucunDélaiPrévuPourLeDirecteur
+  -- DansLeDélai
+  -- HorsDélai
+
+déclaration champ d'application DéclarationAccidentPupille:
+  entrée date_d_application contenu date
+  entrée date_de_l_accident contenu date
+  entrée date_de_la_déclaration contenu date
+  entrée auteur_de_la_déclaration contenu AuteurDéclarationPupille
+  entrée appréciation_inclusion_du_jour_anniversaire contenu booléen
+  résultat date_limite_de_déclaration_par_la_victime contenu date
+  résultat délai_de_la_déclaration contenu DélaiDéclarationPupille
+
+champ d'application DéclarationAccidentPupille:
+  # LEGIARTI000006736890, version applicable du 2006-02-05 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-02-05|
+
+  # CSS, article D412-14, première phrase : le directeur de l'établissement effectue les formalités ; aucun délai n'est fixé pour lui.
+  définition délai_de_la_déclaration sous condition auteur_de_la_déclaration = DirecteurDeLEtablissement conséquence égal à AucunDélaiPrévuPourLeDirecteur
+
+  # CSS, article D412-14, deuxième phrase : « jusqu'à l'expiration de la deuxième année qui suit l'accident ».
+  définition date_limite_de_déclaration_par_la_victime égal à
+    si appréciation_inclusion_du_jour_anniversaire alors
+      # CSS, article D412-14 : jour anniversaire de la deuxième année, tenu pour inclus dans le délai.
+      Date.ajout_arrondi_inférieur de date_de_l_accident, 2 an
+    sinon
+      # CSS, article D412-14 : expiration de la deuxième année, veille du jour anniversaire (lecture stricte).
+      (Date.ajout_arrondi_inférieur de date_de_l_accident, 2 an) - 1 jour
+
+  # CSS, article D412-14, deuxième phrase : la victime ou ses représentants peuvent déclarer jusqu'à la date limite incluse.
+  définition délai_de_la_déclaration sous condition (auteur_de_la_déclaration = Victime ou auteur_de_la_déclaration = ReprésentantDeLaVictime) et date_de_la_déclaration <= date_limite_de_déclaration_par_la_victime conséquence égal à DansLeDélai
+
+  # CSS, article D412-14, deuxième phrase : après l'expiration du délai, la déclaration est hors délai.
+  définition délai_de_la_déclaration sous condition (auteur_de_la_déclaration = Victime ou auteur_de_la_déclaration = ReprésentantDeLaVictime) et date_de_la_déclaration > date_limite_de_déclaration_par_la_victime conséquence égal à HorsDélai
+
+#[test]
+déclaration champ d'application TestDéclarationAccidentPupilleVictimeDansLeDélai:
+  essai champ d'application DéclarationAccidentPupille
+
+champ d'application TestDéclarationAccidentPupilleVictimeDansLeDélai:
+  # LEGIARTI000006736890, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2006-02-05|
+  # Cas d'essai synthétique : accident le 2020-03-15 ; la deuxième année s'achève le 2022-03-15, jour anniversaire inclus.
+  définition essai.date_de_l_accident égal à |2020-03-15|
+  définition essai.date_de_la_déclaration égal à |2022-03-15|
+  définition essai.auteur_de_la_déclaration égal à Victime
+  définition essai.appréciation_inclusion_du_jour_anniversaire égal à vrai
+  assertion essai.date_limite_de_déclaration_par_la_victime = |2022-03-15|
+  assertion essai.délai_de_la_déclaration = DansLeDélai
+
+#[test]
+déclaration champ d'application TestDéclarationAccidentPupilleVictimeHorsDuDélai:
+  essai champ d'application DéclarationAccidentPupille
+
+champ d'application TestDéclarationAccidentPupilleVictimeHorsDuDélai:
+  # LEGIARTI000006736890, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2006-02-05|
+  # Cas d'essai synthétique : accident le 2020-03-15 ; déclaration le lendemain du jour anniversaire tenu pour inclus.
+  définition essai.date_de_l_accident égal à |2020-03-15|
+  définition essai.date_de_la_déclaration égal à |2022-03-16|
+  définition essai.auteur_de_la_déclaration égal à Victime
+  définition essai.appréciation_inclusion_du_jour_anniversaire égal à vrai
+  assertion essai.date_limite_de_déclaration_par_la_victime = |2022-03-15|
+  assertion essai.délai_de_la_déclaration = HorsDélai
+
+#[test]
+déclaration champ d'application TestDéclarationAccidentPupilleJourAnniversaireExcluDansLeDélai:
+  essai champ d'application DéclarationAccidentPupille
+
+champ d'application TestDéclarationAccidentPupilleJourAnniversaireExcluDansLeDélai:
+  # LEGIARTI000006736890, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2006-02-05|
+  # Cas d'essai synthétique : accident le 2020-03-15 ; jour anniversaire exclu, la limite est le 2022-03-14.
+  définition essai.date_de_l_accident égal à |2020-03-15|
+  définition essai.date_de_la_déclaration égal à |2022-03-14|
+  définition essai.auteur_de_la_déclaration égal à Victime
+  définition essai.appréciation_inclusion_du_jour_anniversaire égal à faux
+  assertion essai.date_limite_de_déclaration_par_la_victime = |2022-03-14|
+  assertion essai.délai_de_la_déclaration = DansLeDélai
+
+#[test]
+déclaration champ d'application TestDéclarationAccidentPupilleJourAnniversaireExcluHorsDuDélai:
+  essai champ d'application DéclarationAccidentPupille
+
+champ d'application TestDéclarationAccidentPupilleJourAnniversaireExcluHorsDuDélai:
+  # LEGIARTI000006736890, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2006-02-05|
+  # Cas d'essai synthétique : accident le 2020-03-15 ; jour anniversaire exclu, une déclaration du 2022-03-15 est tardive.
+  définition essai.date_de_l_accident égal à |2020-03-15|
+  définition essai.date_de_la_déclaration égal à |2022-03-15|
+  définition essai.auteur_de_la_déclaration égal à Victime
+  définition essai.appréciation_inclusion_du_jour_anniversaire égal à faux
+  assertion essai.date_limite_de_déclaration_par_la_victime = |2022-03-14|
+  assertion essai.délai_de_la_déclaration = HorsDélai
+
+#[test]
+déclaration champ d'application TestDéclarationAccidentPupilleReprésentantDansLeDélai:
+  essai champ d'application DéclarationAccidentPupille
+
+champ d'application TestDéclarationAccidentPupilleReprésentantDansLeDélai:
+  # LEGIARTI000006736890, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2006-02-05|
+  # Cas d'essai synthétique : accident le 2019-06-30 ; jour anniversaire exclu, la limite est le 2021-06-29.
+  définition essai.date_de_l_accident égal à |2019-06-30|
+  définition essai.date_de_la_déclaration égal à |2021-06-29|
+  définition essai.auteur_de_la_déclaration égal à ReprésentantDeLaVictime
+  définition essai.appréciation_inclusion_du_jour_anniversaire égal à faux
+  assertion essai.date_limite_de_déclaration_par_la_victime = |2021-06-29|
+  assertion essai.délai_de_la_déclaration = DansLeDélai
+
+#[test]
+déclaration champ d'application TestDéclarationAccidentPupilleDirecteur:
+  essai champ d'application DéclarationAccidentPupille
+
+champ d'application TestDéclarationAccidentPupilleDirecteur:
+  # LEGIARTI000006736890, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2006-02-05|
+  # Cas d'essai synthétique : la date de déclaration du directeur n'affecte pas son délai ; la date limite de la victime reste calculée.
+  définition essai.date_de_l_accident égal à |2020-03-15|
+  définition essai.date_de_la_déclaration égal à |2025-01-01|
+  définition essai.auteur_de_la_déclaration égal à DirecteurDeLEtablissement
+  définition essai.appréciation_inclusion_du_jour_anniversaire égal à vrai
+  assertion essai.date_limite_de_déclaration_par_la_victime = |2022-03-15|
+  assertion essai.délai_de_la_déclaration = AucunDélaiPrévuPourLeDirecteur
+```

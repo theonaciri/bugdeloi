@@ -1,0 +1,215 @@
+#### Article R131-15|LEGIARTI000006678843
+
+Le tiré qui a refusé en tout ou en partie le paiement d'un chèque pour défaut de provision suffisante adresse au titulaire du compte l'injonction prévue par l'article L. 131-73 par lettre recommandée avec demande d'avis de réception. Il lui précise le numéro et le montant du chèque dont le règlement n'a pu être assuré, ainsi que la situation du compte à la date du refus de paiement. Il lui enjoint de restituer à tous les banquiers dont il est le client les formules de chèques en sa possession et en celle de ses mandataires. Il lui interdit d'émettre à l'avenir des chèques, sauf des chèques de retrait ou certifiés, jusqu'à la régularisation effectuée dans les conditions prévues par les articles R. 131-20 à R. 131-22 ou, à défaut, pendant cinq ans à compter de l'injonction. Il informe par tout moyen tout mandataire que le titulaire, à sa demande, lui aura fait connaître comme étant en possession de chèques utilisables sur le compte qu'il ne lui est plus possible, jusqu'à régularisation, d'émettre des chèques sur ce compte. En cas de refus de paiement du même chèque lors d'une nouvelle présentation, le tiré n'adresse pas de lettre d'injonction.
+
+Interface `InjonctionDePaiementDeChèque@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L'appelant fournit la date de l'injonction, l'éventuelle date de régularisation, le jour d'évaluation de l'interdiction, le type de chèque envisagé et le refus éventuel du même chèque à une nouvelle présentation ; la sortie indique si la lettre d'injonction est adressée, le premier jour où l'interdiction ne court plus (borne exclue) et si le chèque envisagé peut être émis. L'absence de date de régularisation représente le « à défaut » du texte : l'interdiction dure alors cinq ans à compter de l'injonction.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TypeDeChèqueEnvisagé:
+  -- ChèqueDeRetrait
+  -- ChèqueCertifié
+  -- AutreChèque
+
+déclaration champ d'application InjonctionDePaiementDeChèque:
+  entrée date_d_application contenu date
+  entrée date_de_l_injonction contenu date
+  entrée date_de_régularisation contenu optionnel de date
+  entrée refus_du_même_chèque_lors_d_une_nouvelle_présentation contenu booléen
+  entrée date_d_évaluation contenu date
+  entrée type_de_chèque_envisagé contenu TypeDeChèqueEnvisagé
+  résultat envoyer_lettre_d_injonction contenu booléen
+  résultat date_de_fin_de_l_interdiction contenu date
+  résultat émission_du_chèque_envisagé_autorisée contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application InjonctionDePaiementDeChèque:
+  # LEGIARTI000006678843, version applicable du 2006-09-07 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-15, dernière phrase : « En cas de refus de paiement du même chèque lors d'une nouvelle présentation, le tiré n'adresse pas de lettre d'injonction. »
+  définition envoyer_lettre_d_injonction égal à non refus_du_même_chèque_lors_d_une_nouvelle_présentation
+
+  # Article R131-15 : l'interdiction cesse à la régularisation ou, à défaut, cinq ans à compter de l'injonction ; la date rendue est le premier jour où elle ne court plus.
+  définition date_de_fin_de_l_interdiction égal à
+    selon date_de_régularisation sous forme
+    # Article R131-15 : « jusqu'à la régularisation effectuée dans les conditions prévues par les articles R. 131-20 à R. 131-22 ».
+    -- Présent contenu date_de_régularisation_effective : date_de_régularisation_effective
+    # Article R131-15 : « ou, à défaut, pendant cinq ans à compter de l'injonction ».
+    -- Absent : Date.ajout_arrondi_inférieur de date_de_l_injonction, 5 an
+
+  # Article R131-15 : les chèques de retrait ou certifiés restent autorisés ; les autres ne le sont que si l'interdiction ne court plus.
+  définition émission_du_chèque_envisagé_autorisée égal à
+    selon type_de_chèque_envisagé sous forme
+    # Article R131-15 : « sauf des chèques de retrait ou certifiés ».
+    -- ChèqueDeRetrait : vrai
+    -- ChèqueCertifié : vrai
+    # Article R131-15 : les autres chèques ne peuvent être émis tant que l'interdiction court.
+    -- AutreChèque : date_d_évaluation >= date_de_fin_de_l_interdiction
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèque:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèque:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; injonction le 2006-09-07, évaluation le 2007-09-07 pendant l'interdiction, sans régularisation, sans refus, chèque autre que de retrait ou certifié.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2007-09-07|
+  définition cas.date_de_régularisation égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à AutreChèque
+  # Cas d'essai synthétique, attendu : cinq ans après l'injonction, soit |2011-09-07| ; la lettre part et le chèque autre n'est pas autorisé pendant l'interdiction.
+  assertion cas.envoyer_lettre_d_injonction = vrai
+  assertion cas.date_de_fin_de_l_interdiction = |2011-09-07|
+  assertion cas.émission_du_chèque_envisagé_autorisée = faux
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueRefus:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueRefus:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes valeurs que le cas de base, mais le même chèque est refusé à une nouvelle présentation.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2007-09-07|
+  définition cas.date_de_régularisation égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à vrai
+  définition cas.type_de_chèque_envisagé égal à AutreChèque
+  # Cas d'essai synthétique, attendu : aucune lettre d'injonction n'est adressée.
+  assertion cas.envoyer_lettre_d_injonction = faux
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueChèqueDeRetrait:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueChèqueDeRetrait:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes valeurs que le cas de base, avec un chèque de retrait demandé pendant l'interdiction.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2007-09-07|
+  définition cas.date_de_régularisation égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à ChèqueDeRetrait
+  # Cas d'essai synthétique, attendu : le chèque de retrait reste autorisé malgré l'interdiction.
+  assertion cas.émission_du_chèque_envisagé_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueChèqueCertifié:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueChèqueCertifié:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mêmes valeurs que le cas de base, avec un chèque certifié demandé pendant l'interdiction.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2007-09-07|
+  définition cas.date_de_régularisation égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à ChèqueCertifié
+  # Cas d'essai synthétique, attendu : le chèque certifié reste autorisé malgré l'interdiction.
+  assertion cas.émission_du_chèque_envisagé_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueRégularisation:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueRégularisation:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; régularisation le 2008-01-15, évaluation le même jour, sans refus, chèque autre.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2008-01-15|
+  définition cas.date_de_régularisation égal à Présent contenu |2008-01-15|
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à AutreChèque
+  # Cas d'essai synthétique, attendu : l'interdiction cesse à la régularisation, avant les cinq ans, et le chèque autre est autorisé à cette date.
+  assertion cas.date_de_fin_de_l_interdiction = |2008-01-15|
+  assertion cas.émission_du_chèque_envisagé_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueAvantRégularisation:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueAvantRégularisation:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation le 2008-01-14, la veille de la régularisation du 2008-01-15.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2008-01-14|
+  définition cas.date_de_régularisation égal à Présent contenu |2008-01-15|
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à AutreChèque
+  # Cas d'essai synthétique, attendu : la veille de la régularisation, l'interdiction court encore.
+  assertion cas.émission_du_chèque_envisagé_autorisée = faux
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueAprèsRégularisation:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueAprèsRégularisation:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; évaluation le 2008-01-16, le lendemain de la régularisation du 2008-01-15.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2008-01-16|
+  définition cas.date_de_régularisation égal à Présent contenu |2008-01-15|
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à AutreChèque
+  # Cas d'essai synthétique, attendu : après la régularisation, le chèque autre est autorisé.
+  assertion cas.émission_du_chèque_envisagé_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueCinqAnsMoinsUnJour:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueCinqAnsMoinsUnJour:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; injonction le 2006-09-07, évaluation le 2011-09-06, la veille des cinq ans, sans régularisation.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2011-09-06|
+  définition cas.date_de_régularisation égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à AutreChèque
+  # Cas d'essai synthétique, attendu : l'interdiction court encore la veille du cinquième anniversaire.
+  assertion cas.date_de_fin_de_l_interdiction = |2011-09-07|
+  assertion cas.émission_du_chèque_envisagé_autorisée = faux
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueCinqAns:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueCinqAns:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; injonction le 2006-09-07, évaluation le 2011-09-07, jour du cinquième anniversaire, sans régularisation.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2011-09-07|
+  définition cas.date_de_régularisation égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à AutreChèque
+  # Cas d'essai synthétique, attendu : au cinquième anniversaire, l'interdiction ne court plus.
+  assertion cas.émission_du_chèque_envisagé_autorisée = vrai
+
+#[test]
+déclaration champ d'application TestInjonctionDePaiementDeChèqueCinqAnsPlusUnJour:
+  cas champ d'application InjonctionDePaiementDeChèque
+
+champ d'application TestInjonctionDePaiementDeChèqueCinqAnsPlusUnJour:
+  # LEGIARTI000006678843, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; injonction le 2006-09-07, évaluation le 2011-09-08, le lendemain des cinq ans, sans régularisation.
+  définition cas.date_de_l_injonction égal à |2006-09-07|
+  définition cas.date_d_évaluation égal à |2011-09-08|
+  définition cas.date_de_régularisation égal à Absent
+  définition cas.refus_du_même_chèque_lors_d_une_nouvelle_présentation égal à faux
+  définition cas.type_de_chèque_envisagé égal à AutreChèque
+  # Cas d'essai synthétique, attendu : après les cinq ans, le chèque autre est autorisé.
+  assertion cas.émission_du_chèque_envisagé_autorisée = vrai
+```
