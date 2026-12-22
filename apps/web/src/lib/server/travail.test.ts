@@ -16,10 +16,10 @@ import {
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { and, eq, like, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
-import { claimTask } from './desk.ts'
+import { claimTask, nouvelleTraductionRelue } from './desk.ts'
 import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
 import {
@@ -990,6 +990,31 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       await examinerTraductions(db, fiches('Essai@v2'))
       expect(await lire(v1)).toBeNull()
       expect(await lire(v2)).toMatchObject({ priority: 0, payload: { interface: 'Essai@v2' } })
+      // La v2 a été relue et fusionnée par ce guichet : sa traduction passe avant celles des anciennes fiches.
+      const relue = (path: string) =>
+        ecrire((tx) =>
+          tx.insert(workSubmission).values({
+            taskId: revisionId,
+            role: 'analyst',
+            node: id,
+            textSha256: article?.textSha256 ?? '',
+            session: 'fiche',
+            handle: 'a',
+            family: 'openai',
+            model: 'x',
+            status: 'integree',
+            form: {},
+            path,
+            content: 'x',
+            startedAt: new Date(),
+          }),
+        )
+      await relue(`corpus/analyses/${id}.md`)
+      await examinerTraductions(db, fiches('Essai@v2'))
+      expect((await lire(v2))?.priority).toBe(0)
+      await relue(`corpus/analyses/${id}.v2.md`)
+      await examinerTraductions(db, fiches('Essai@v2'))
+      expect((await lire(v2))?.priority).toBe(5)
       // L'ancien code reste attaché à l'ancienne tâche : la nouvelle repart d'une première traduction.
       expect(await db.select().from(workSubmission).where(eq(workSubmission.taskId, v2))).toEqual([])
       expect(await db.select().from(workSubmission).where(eq(workSubmission.taskId, v1))).toHaveLength(1)
@@ -1025,7 +1050,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(await lire(v3)).toMatchObject({ priority: 0, leaseDigest: null })
     } finally {
       await ecrire(async (tx) => {
-        await tx.delete(workSubmission).where(eq(workSubmission.taskId, v1))
+        await tx.delete(workSubmission).where(inArray(workSubmission.taskId, [v1, revisionId]))
         await tx.delete(articleStatus).where(eq(articleStatus.articleId, id))
         for (const t of [v1, v2, v3, revisionId]) await tx.delete(deskTask).where(eq(deskTask.id, t))
       })
@@ -1088,6 +1113,53 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(legalArticle).where(eq(legalArticle.id, node))
       })
     }
+  })
+
+  test('une fiche v1 intégrée est prioritaire avant même la création de la traduction', async () => {
+    const [ancienne, spec] = [...frozenInterfaces().values()]
+      .filter((s) => s.analysisFile && s.interface.endsWith('@v1'))
+      .sort((a, b) => a.legiarti.localeCompare(b.legiarti))
+    if (!ancienne || !spec?.analysisFile) throw new Error('Deux fiches v1 attendues')
+    const node = spec.legiarti
+    const path = spec.analysisFile
+    await ecrire(async (tx) => {
+      for (const fiche of [ancienne, spec])
+        await tx.insert(legalArticle).values({
+          id: fiche.legiarti,
+          textId: CODES.CT.id,
+          sectionId: section,
+          num: 'L9-8',
+          etat: 'VIGUEUR',
+          type: 'AUTONOME',
+          dateDebut: '2020-01-01',
+          contentText: 'Disposition fictive.',
+          textSha256: fiche.hash,
+        })
+      const taskId = `analyst-${node}`
+      await tx.insert(workSubmission).values({
+        taskId,
+        role: 'analyst',
+        node,
+        textSha256: spec.hash,
+        session: 'fiche',
+        handle: 'a',
+        family: 'openai',
+        model: 'x',
+        status: 'integree',
+        form: {},
+        path: `${path}.v2`,
+        content: 'x',
+        startedAt: new Date(),
+      })
+      expect(await nouvelleTraductionRelue(tx)).toBeUndefined()
+      await tx.update(workSubmission).set({ path }).where(eq(workSubmission.taskId, taskId))
+      expect((await nouvelleTraductionRelue(tx))?.id).toBe(node)
+      await tx.insert(articleStatus).values({ articleId: node, level: 'N2' })
+      expect(await nouvelleTraductionRelue(tx)).toBeUndefined()
+      await tx.delete(articleStatus).where(eq(articleStatus.articleId, node))
+      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await tx.delete(legalArticle).where(inArray(legalArticle.id, [ancienne.legiarti, node]))
+    })
   })
 
   test('une traduction inscrite après l’examen ouvre aussi la réécriture de sa fiche', async () => {
@@ -1266,6 +1338,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       return (
         c &&
         c.declaration.resultats.length === 1 &&
+        c.declaration.entrees.some((e) => e.nom !== 'date_d_application') &&
+        c.declaration.entrees.reduce((total, e) => total + e.nom.length + 36, 0) <= 260 &&
         !nomDejaPris(c.declaration) &&
         c.declaration.entrees.every((e) => e.type.startsWith('optionnel') || e.nom === 'date_d_application')
       )
@@ -1295,7 +1369,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       regles: [
         {
           segments: ['A1'],
-          sens: 'Le droit est ouvert dans tous les cas.',
+          sens: `${contrat.declaration.entrees
+            .filter((e) => e.nom !== 'date_d_application')
+            .map((e) => `sans effet : ${e.nom} car droit constant.`)
+            .join(' ')}`,
           code: `définition ${resultat} égal à Absent`,
         },
       ],

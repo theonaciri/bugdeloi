@@ -35,7 +35,7 @@ const juste = {
     },
     {
       segments: ['A1'],
-      sens: "L'aide est de 100 euros sous le plafond.",
+      sens: "L'aide est de 100 euros sous le plafond . Sans effet : enfants car le plafond dépend uniquement du revenu.",
       code: '    définition aide égal à\n      si sous_plafond alors MontantDéterminé contenu 100 € sinon MontantHorsChamp',
     },
   ],
@@ -72,6 +72,21 @@ const article = {
   dateFin: null,
   interface: 'CgiA1@v1',
 }
+
+test('refuse une entrée que rien ne lit, sauf si une phrase dit pourquoi', () => {
+  const [un, deux] = juste.regles
+  if (!un || !deux) throw new Error('Règles absentes')
+  const sans = { ...deux, sens: "L'aide est de 100 euros sous le plafond." }
+  expect(codes({ ...juste, regles: [un, sans] })).toEqual(['ENTREE_IGNOREE'])
+  expect(
+    codes({ ...juste, regles: [un, { ...sans, sens: 'Le nombre enfants est pris en compte.' }] }),
+  ).toContain('ENTREE_IGNOREE')
+  // Un commentaire ou un nom plus long ne compte pas comme une lecture.
+  const feinte = { ...sans, code: `${sans.code}\n  # enfants\n  définition enfants_à_charge égal à 2` }
+  expect(codes({ ...juste, regles: [un, feinte] })).toContain('ENTREE_IGNOREE')
+  // L'agent des tests n'écrit aucune règle.
+  expect(codes({ tests: juste.tests }, true)).not.toContain('ENTREE_IGNOREE')
+})
 
 test('lit la déclaration figée et la recopie sans y toucher', () => {
   expect(d.entrees.map((e) => e.nom)).toEqual(['date_d_application', 'revenu', 'enfants'])

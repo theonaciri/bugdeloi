@@ -36,7 +36,7 @@ export function court(source: ArticleSource) {
     `mesures : [id,usage,explication], usage parmi ${USAGES.join(', ')}. Si tout est hors_perimetre, arrête ici. Sinon ajoute :`,
     'entrees et resultats : tableaux [nom,type,sens] par champ, noms en minuscules_avec_soulignes, types booléen, entier, date, fait_date, argent, durée, décimal. Date de version fournie. Précise unités, périodes et périmètre.',
     'regles : tableau de [[ids segments],si,alors,sauf facultatif]. Cite chaque entrée dans si, chaque résultat dans alors et couvre chaque segment actif. Traite exceptions, dates, inconnues et hors champ. Inconnu ≠ faux. Une issue certaine reste acquise. N’invente aucune règle.',
-    'exemples : tableau de [cas,[ids mesures],donnees,resultat]. Au moins un courant, un inconnu, un hors_champ et un limite à chaque seuil ou délai. Données et résultat en phrases précises.',
+    'exemples : tableau de [cas,[ids mesures],donnees,resultat]. Au moins un courant, un inconnu, un hors_champ et un limite à chaque seuil ou délai, dont les données contiennent la valeur du texte en chiffres (10 pour « 10 % », dates ou durée pour un délai). Données et résultat en phrases précises.',
     'Si nécessaire, ambiguites : [{segment,question,lectures:[{nom,lecture,exemple,resultat}]}], règle par lecture via appréciation_lecture_1 et à qualifier sans choix. enumerations : [{nom,variantes:[{nom,sens}]}], structures : [{nom,champs:[{nom,type,sens}]}]. confirmations uniquement sur demande.',
   ].join('\n')
 }
