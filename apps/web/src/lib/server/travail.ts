@@ -77,7 +77,14 @@ import {
   sql,
 } from 'drizzle-orm'
 import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
-import { claimOneInTx, fortParDefaut, logDeskEvent, PRIORITE_CRITIQUE, type Tx } from './desk.ts'
+import {
+  claimOneInTx,
+  depotDuCycle,
+  fortParDefaut,
+  logDeskEvent,
+  PRIORITE_CRITIQUE,
+  type Tx,
+} from './desk.ts'
 import { alreadyTranslatedTask, currentDeskTask, notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import { computeWorkStats, workStats } from './model-stats.ts'
@@ -503,6 +510,7 @@ async function lectures(tx: Tx, taskId: string, sha256: string) {
         eq(workSubmission.taskId, taskId),
         eq(workSubmission.status, 'lecture'),
         eq(workSubmission.textSha256, sha256),
+        depotDuCycle,
       ),
     )
     .orderBy(asc(workSubmission.id))
@@ -526,13 +534,7 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
       and(
         eq(workSubmission.taskId, taskId),
         eq(workSubmission.textSha256, sha256),
-        or(
-          eq(workSubmission.status, 'integree'),
-          and(
-            eq(workSubmission.status, 'refusee'),
-            reprise?.depuis ? gt(workSubmission.createdAt, new Date(reprise.depuis)) : undefined,
-          ),
-        ),
+        or(eq(workSubmission.status, 'integree'), and(eq(workSubmission.status, 'refusee'), depotDuCycle)),
       ),
     )
     .orderBy(desc(workSubmission.id))
@@ -540,7 +542,10 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
   if (!d) return null
   const lue = (note: string) => ({ id: d.id, form: d.form as FicheForm, remarque: note.slice(0, 4000) })
   if (d.status === 'refusee') return lue(d.note ?? '')
-  return reprise?.motif ? lue(reprise.motif) : null
+  if (!reprise?.motif) return null
+  // Une autre PR a pu remplacer la version du guichet depuis : seul le fichier en ligne sert alors de référence.
+  const publiee = traductionPubliee(d.path).trim()
+  return publiee && publiee !== d.content.replace(/\r/g, '').trim() ? null : lue(reprise.motif)
 }
 
 /**

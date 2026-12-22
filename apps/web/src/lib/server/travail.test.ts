@@ -1316,11 +1316,48 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(sansTest.t).toContain('Le test « cas aveugle »')
       await appeler('rendre_travail', { bail: quatre.bail, motif: 'quota' })
 
+      // La version intégrée a été remplacée par une autre PR : son formulaire ne sert plus de base.
+      const ailleurs =
+        'corpus/cmf/partie-reglementaire/livre3/titre1/chapitre3/section3/sous-section1/article_r313-15.catala_fr'
+      const chemin = (path: string) =>
+        ecrire((tx) =>
+          tx
+            .update(workSubmission)
+            .set({ path })
+            .where(eq(workSubmission.id, depots[2]?.id ?? 0)),
+        )
+      await chemin(ailleurs)
+      const remplacee = await appeler('prendre_travail', { modele: 'd2', role })
+      expect(remplacee.t).toContain('NOUVEAU DÉFAUT')
+      expect(remplacee.t).not.toContain('Pars du formulaire ci-dessous')
+      await appeler('rendre_travail', { bail: remplacee.bail, motif: 'quota' })
+      await chemin(depots[2]?.path ?? '')
+
       // Même histoire, mais la correction a été publiée hors du guichet : l'ancien refus reste clos.
       await rouvrir({ motif: 'DÉFAUT DU FICHIER', depuis: new Date(Date.now() + 1000).toISOString() }, true)
       const cinq = await appeler('prendre_travail', { modele: 'e', role })
       expect(cinq.t).toContain('DÉFAUT DU FICHIER')
       expect(cinq.t).not.toContain('ANCIENNE REMARQUE')
+      await appeler('rendre_travail', { bail: cinq.bail, motif: 'quota' })
+
+      // Une première lecture attendait ses tests quand l'article a été publié ailleurs : on ne la teste plus, on repart.
+      await rouvrir({ motif: 'DÉFAUT DU FICHIER', depuis: new Date(Date.now() + 1000).toISOString() }, true)
+      await ecrire((tx) =>
+        tx.update(workSubmission).set({ status: 'lecture' }).where(eq(workSubmission.taskId, tache)),
+      )
+      const six = await appeler('prendre_travail', { modele: 'f', role })
+      expect(six.t).toContain('TÂCHE : écrire en Catala')
+      expect(six.t).not.toContain('tu ne le vois pas')
+      expect(six.t).not.toContain('ARBITRAGE')
+      // Une lecture faite depuis la réouverture suit le parcours normal.
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ createdAt: new Date(Date.now() + 5000) })
+          .where(eq(workSubmission.id, depots[0]?.id ?? 0)),
+      )
+      await appeler('rendre_travail', { bail: six.bail, motif: 'quota' })
+      expect((await appeler('prendre_travail', { modele: 'g', role })).t).toContain('tu ne le vois pas')
     } finally {
       process.env.BUGDELOI_SANDBOX_URL = avant
       if (avant === undefined) delete process.env.BUGDELOI_SANDBOX_URL

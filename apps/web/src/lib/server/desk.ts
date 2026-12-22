@@ -104,6 +104,14 @@ export const PRIORITE_CRITIQUE = 25
 const REFUS_AVANT_MODELE_FORT = 2
 export const fortParDefaut = (model: string) => MODELES_FORTS.test(model)
 
+/**
+ * Dépôt fait depuis la réouverture d'une traduction publiée. Une lecture ou un refus plus ancien porte sur un programme
+ * que la publication a remplacé : le reprendre effacerait ce qui est en ligne.
+ */
+export const depotDuCycle = sql`${workSubmission.createdAt} > coalesce((
+  select (t.payload->'retraduction'->>'depuis')::timestamptz from desk_task t where t.id = ${workSubmission.taskId}
+), '-infinity')`
+
 /** Seconde lecture ou arbitrage à servir avant tout autre travail, jamais à une session qui a déjà lu l'article. */
 async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: boolean) {
   const [row] = await tx
@@ -120,7 +128,7 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: 
         fort
           ? undefined
           : sql`${deskTask.priority} <> ${PRIORITE_CRITIQUE} and (select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}
-              and ${workSubmission.status} = 'refusee'
+              and ${workSubmission.status} = 'refusee' and ${depotDuCycle}
               and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256') < ${REFUS_AVANT_MODELE_FORT}`,
         sql`not exists (select 1 from ${workSubmission}
           where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.session} = ${session})`,

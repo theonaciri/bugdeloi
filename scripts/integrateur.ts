@@ -793,12 +793,17 @@ async function ouvrir(role: Role): Promise<boolean> {
         depots.map((d) => d.taskId),
       ),
     )
-  const retraductions = new Set(taches.filter((t) => t.payload.retraduction).map((t) => t.id))
+  const reprises = new Map(taches.map((t) => [t.id, t.payload.retraduction]))
+  // Un dépôt antérieur à la réouverture porte sur l'ancienne époque : il ne remplace pas la version publiée.
+  const reprend = (d: Depot) => {
+    const reprise = reprises.get(d.taskId)
+    return Boolean(reprise) && (!reprise?.depuis || d.createdAt > new Date(reprise.depuis))
+  }
   const places = new Map(
     depots.map((d) => {
       const fichier = join(DEPOT, d.path)
       const publie = existsSync(fichier) ? readFileSync(fichier, 'utf8') : null
-      return [d.id, placeDuDepot(d, publie, retraductions.has(d.taskId))]
+      return [d.id, placeDuDepot(d, publie, reprend(d))]
     }),
   )
   const deja = depots.filter((d) => places.get(d.id) === 'ecarter')
