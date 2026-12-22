@@ -6,7 +6,9 @@ import {
   controler,
   decouper,
   lireFormulaire,
+  modifier,
   nomVariable,
+  numeroter,
   relever,
   rendre,
 } from './fiche.ts'
@@ -464,6 +466,34 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
   expect(proches.regles[0]?.si).toBe('date_début, date_debut et Date_Debut')
   // Un mot réservé garde son écriture : le contrôle doit le voir.
   expect(lireFormulaire({ entrees: [{ nom: 'Maximum' }] }).entrees[0]?.nom).toBe('Maximum')
+})
+
+test('une correction ne cite que ce qui change', () => {
+  const base = lireFormulaire(juste)
+  expect(numeroter(base)).toContain('regles :\n1. {"segments":["A1.1","A1.2"]')
+  expect(numeroter(base)).toContain('ambiguites : []')
+  const regle = { segments: ['A2'], si: 'recevable est vrai', alors: 'aide vaut 1 500 euros' }
+  const { form, erreurs } = modifier(base, {
+    remplacer: { regles: { 2: regle } },
+    retirer: { exemples: [1] },
+    ajouter: { exemples: [base.exemples[0]] },
+  })
+  expect(erreurs).toEqual([])
+  const lu = lireFormulaire(form)
+  expect(lu.regles).toEqual([base.regles[0] as (typeof base.regles)[0], regle])
+  expect(lu.exemples).toEqual([...base.exemples.slice(1), base.exemples[0] as (typeof base.exemples)[0]])
+  expect(lu.segments).toEqual(base.segments)
+  // La fiche reçue n'est jamais modifiée sur place.
+  expect(base).toEqual(lireFormulaire(juste))
+
+  const refus = (m: unknown) =>
+    modifier(base, m)
+      .erreurs.map((e) => e.message)
+      .join()
+  expect(refus({ remplacer: { regles: { 9: regle } } })).toContain("regles n'a pas d'élément n° 9")
+  expect(refus({ retirer: { règle: [1] } })).toContain("n'est pas une liste")
+  expect(refus({ changer: {} })).toContain('« changer » est inconnu')
+  expect(refus({})).toContain('ne change rien')
 })
 
 test('un retour chariot dans un titre de section ne passe pas dans la fiche', () => {

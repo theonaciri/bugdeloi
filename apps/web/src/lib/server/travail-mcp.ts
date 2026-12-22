@@ -57,6 +57,13 @@ const tools = [
             confirmations: { type: 'array', items: { type: 'string' } },
             contradictions: { type: 'array', items: { type: 'string' } },
             critiques: LISTE,
+            modifications: {
+              type: 'object',
+              description: 'Changements d’une fiche existante : remplacer, retirer, ajouter.',
+            },
+            code_de_fin: chaine(
+              'Code écrit après la fiche à critiquer, demandé quand tu n’as trouvé aucun défaut.',
+            ),
             internes: LISTE,
             tests: LISTE,
           },

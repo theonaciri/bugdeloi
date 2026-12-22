@@ -193,6 +193,9 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     ],
   })
 
+  /** Critique sans défaut : le code écrit après la fiche montre qu'elle a été reçue en entier. */
+  const approuver = (t: string) => ({ critiques: [], code_de_fin: /^CODE DE FIN : (\w+)$/m.exec(t)?.[1] })
+
   const vider = () =>
     ecrire(async (tx) => {
       await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
@@ -308,7 +311,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     await appeler('deposer_travail', { bail: quatre.bail, formulaire: { ...form(), critiques } })
     const cinq = await appeler('prendre_travail', { modele: 'gpt-6.3-astra' })
     expect(cinq.t).toContain('FICHE À CRITIQUER')
-    await appeler('deposer_travail', { bail: cinq.bail, formulaire: { critiques: [] } })
+    await appeler('deposer_travail', { bail: cinq.bail, formulaire: approuver(cinq.t) })
 
     const depots = await db
       .select()
@@ -362,7 +365,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
       const deux = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(deux.t).toContain('FICHE À CRITIQUER')
-      await appeler('deposer_travail', { bail: deux.bail, formulaire: { critiques: [] } })
+      await appeler('deposer_travail', { bail: deux.bail, formulaire: approuver(deux.t) })
       const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, revisionId))
       const finale = depots.find((d) => d.status === 'retenue')
       expect(finale?.path).toBe(`corpus/analyses/${id}.v2.md`)
@@ -376,6 +379,61 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       })
       await vider()
     }
+  })
+
+  test('un critique et un correcteur n’envoient que leurs changements', async () => {
+    await vider()
+    const un = await appeler('prendre_travail', { modele: 'a' })
+    await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+    const deux = await appeler('prendre_travail', { modele: 'b' })
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
+
+    const critique = await appeler('prendre_travail', { modele: 'claude-sonnet-5-5' })
+    expect(critique.t).toContain('regles :\n1. {')
+    const critiques = [{ segment: 'A1.1', cas: 'demande le 2 mai', fiche: 'vrai', texte: 'délai dépassé' }]
+    const exemple = { cas: 'courant', donnees: 'origine 1er mars, demande 2 mai', resultat: 'faux' }
+    const faux = await appeler('deposer_travail', {
+      bail: critique.bail,
+      formulaire: { critiques, modifications: { remplacer: { regles: { 7: {} } } } },
+    })
+    expect(faux.t).toContain("regles n'a pas d'élément n° 7")
+    await appeler('deposer_travail', {
+      bail: critique.bail,
+      formulaire: { critiques, modifications: { ajouter: { exemples: [exemple] } } },
+    })
+    const derniere = async () =>
+      (
+        await db
+          .select()
+          .from(workSubmission)
+          .where(eq(workSubmission.taskId, taskId))
+          .orderBy(workSubmission.id)
+      ).at(-1)
+    const revue = await derniere()
+    expect(revue?.status).toBe('a_critiquer')
+    expect((revue?.form as { exemples: unknown[] } | undefined)?.exemples).toHaveLength(
+      form().exemples.length + 1,
+    )
+    expect(revue?.content).toContain('demande 2 mai')
+
+    // Correction après la relecture : même format.
+    await ecrire((tx) =>
+      tx
+        .update(workSubmission)
+        .set({ status: 'refusee', note: 'Exemple du 2 mai inutile.' })
+        .where(eq(workSubmission.id, revue?.id ?? 0)),
+    )
+    const correcteur = await appeler('prendre_travail', { modele: 'gemini-4-neon' })
+    expect(correcteur.t).toContain('FICHE À CORRIGER')
+    await appeler('deposer_travail', {
+      bail: correcteur.bail,
+      formulaire: { modifications: { retirer: { exemples: [form().exemples.length + 1] } } },
+    })
+    const corrigee = await derniere()
+    expect(corrigee?.content).not.toContain('demande 2 mai')
+    expect((corrigee?.form as { regles: unknown[] } | undefined)?.regles).toHaveLength(form().regles.length)
+    await vider()
   })
 
   test('une fiche refusée deux fois attend un modèle fort', async () => {
@@ -443,6 +501,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       })
     }
     const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon' })
+    // Affichage coupé avant la fin : la fiche n'est pas retenue, et le critique en reçoit la suite.
+    const coupee = await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
+    expect(coupee.t).toContain('CODE DE FIN')
+    expect(coupee.t).toContain('exemples :')
     // Une fiche lue avant la correction des comparaisons doit être renvoyée en entier.
     const marquer = (lecture: number | null) =>
       ecrire((tx) =>
@@ -457,10 +519,13 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
           .where(and(eq(workSubmission.taskId, taskId), eq(workSubmission.status, 'a_critiquer'))),
       )
     await marquer(null)
-    const ancien = await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
+    const ancien = await appeler('deposer_travail', {
+      bail: critique.bail,
+      formulaire: approuver(critique.t),
+    })
     expect(ancien.t).toContain('effaçait')
     await marquer(2)
-    await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
+    await appeler('deposer_travail', { bail: critique.bail, formulaire: approuver(critique.t) })
     const depots = await db
       .select()
       .from(workSubmission)

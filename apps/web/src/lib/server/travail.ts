@@ -26,6 +26,8 @@ import {
   LECTURE,
   LISTES_RECUES,
   lireFormulaire,
+  modifier,
+  numeroter,
   PRIORITES,
   poseUneRegle,
   relever,
@@ -317,9 +319,11 @@ function texteTache(
       'CORRECTION : une fiche existe déjà, et la relecture lui reproche ceci (à vérifier contre le texte) :',
       correction.remarque,
       '',
-      'Pars du formulaire ci-dessous et rends-le complet. Corrige ce que la remarque montre, et rien d’autre.',
+      'Pars de la fiche ci-dessous. Corrige ce que la remarque montre, et rien d’autre.',
+      MODIFICATIONS,
       'N’ajoute ni choix, ni convention, ni règle tirée d’un autre texte : quand l’article se tait, le résultat est « à qualifier ». Fusionne les règles qui se répètent. Une fiche courte et juste vaut mieux qu’une fiche longue.',
-      JSON.stringify(correction.form),
+      'FICHE À CORRIGER :',
+      numeroter(correction.form),
     )
   }
   return lignes.filter((l, i) => l !== '' || lignes[i - 1] !== '').join('\n')
@@ -377,10 +381,14 @@ const GRILLE = [
   'Un douzième, une moitié ou un pourcentage sort-il en argent, donc arrondi ? Un montant théorique se rend en décimal, sans arrondi.',
 ]
 
-const FICHE_ANCIENNE =
-  'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
+/** Évite de renvoyer toute la fiche : moins long à écrire, et rien ne se perd en la recopiant. */
+const MODIFICATIONS =
+  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les numéros sont ceux de la fiche ci-dessous. Un élément remplacé s’écrit en entier. Tout le reste est gardé tel quel. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
 
-function texteCritique(candidate: FicheForm, restes: Erreur[]): string {
+const FICHE_ANCIENNE =
+  'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tes changements. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
+
+function texteCritique(candidate: FicheForm, restes: Erreur[], code: string): string {
   return [
     '',
     "CRITIQUE : d'autres agents ont rédigé la fiche ci-dessous. Ton travail est de la prendre en défaut avant la relecture finale. Ne la refais pas de zéro.",
@@ -388,11 +396,11 @@ function texteCritique(candidate: FicheForm, restes: Erreur[]): string {
     ...GRILLE.map((q, i) => `${i + 1}. ${q}`),
     '',
     'RÉPONDS avec deposer_travail. Deux cas seulement :',
-    '- aucun défaut trouvé : le formulaire est {"critiques": []}, rien d’autre ;',
-    '- au moins un défaut : le formulaire contient "critiques" ET toute la fiche corrigée.',
+    '- aucun défaut trouvé : le formulaire est {"critiques": [], "code_de_fin": "…"}. Le code est écrit après la fiche : il montre que tu l’as reçue en entier ;',
+    '- au moins un défaut : le formulaire contient "critiques" et "modifications".',
     'Détail :',
     '- "critiques" : une entrée par défaut réel, [{"segment":"A1","cas":"données précises","fiche":"ce qu’elle conclut","texte":"ce que dit le texte"}]. Mets [] si tu n’en trouves aucun après avoir essayé toutes les questions. Une préférence de style n’est pas un défaut.',
-    '- si "critiques" n’est pas vide : tout le formulaire de la fiche, corrigé, avec un exemple par défaut trouvé.',
+    `- ${MODIFICATIONS} Ajoute un exemple par défaut trouvé.`,
     '',
     'Le serveur ajoute lui-même ces éléments, leur absence du formulaire n’est pas un défaut : une entrée « appréciation_lecture_N » par ambiguïté, « X_est_complète » pour chaque liste X, et les états « hors champ », « donnée manquante » et « à qualifier » de chaque résultat.',
     '',
@@ -404,7 +412,9 @@ function texteCritique(candidate: FicheForm, restes: Erreur[]): string {
           '',
         ]
       : []),
-    `FICHE À CRITIQUER : ${JSON.stringify({ ...candidate, lecture: undefined })}`,
+    'FICHE À CRITIQUER :',
+    numeroter(candidate),
+    `CODE DE FIN : ${code}`,
   ].join('\n')
 }
 
@@ -472,6 +482,11 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
     .limit(1)
   return d ? { form: d.form as FicheForm, remarque: (d.note ?? '').slice(0, 4000) } : null
 }
+
+/** Montre que le critique a reçu la fiche jusqu'au bout : certains outils coupent les longs messages. */
+const codeDeFin = (depotId: number) => sha256Hex(`fin:${depotId}`).slice(0, 6)
+/** Fin de fiche renvoyée au critique qui n'a pas donné le code, en caractères. */
+const FIN_RELUE = 16_000
 
 /** Fiche rédigée qui attend un critique, avec le nombre de passages déjà faits. */
 async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
@@ -793,7 +808,7 @@ async function remettre(
   if (candidate) {
     const parts = decouper(source.html)
     const restes = controler(candidate.form, parts, relever(parts))
-    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(candidate.form, restes)}`
+    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(candidate.form, restes, codeDeFin(candidate.depot.id))}`
     return { etat: 'tache', bail, session, id, texte }
   }
   if (revision && !refusee) {
@@ -1033,6 +1048,16 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
             'Ajoute la liste "critiques" au formulaire : un défaut par entrée, ou [] si tu n’en as trouvé aucun après toutes les questions.',
         },
       ])
+    if (candidate && critiques?.length === 0) {
+      const code = codeDeFin(candidate.depot.id)
+      if ((formulaire as { code_de_fin?: unknown }).code_de_fin !== code)
+        return refuser(tx, row, identite, [
+          {
+            code: 'LECTURE_INCOMPLETE',
+            message: `Le "code_de_fin" manque ou est faux : ton outil a peut-être coupé la fiche. En voici la fin. Relis-la, puis dépose avec ce code.\n${numeroter(candidate.form).slice(-FIN_RELUE)}\nCODE DE FIN : ${code}`,
+          },
+        ])
+    }
     // Relue avant la version 2, la fiche a pu perdre des comparaisons : elle ne peut pas être retenue telle quelle.
     if (candidate && critiques?.length === 0 && (candidate.form.lecture ?? 1) < LECTURE)
       return refuser(tx, row, identite, [{ code: 'FICHE_ANCIENNE', message: FICHE_ANCIENNE }])
@@ -1045,7 +1070,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
           {
             code: 'FICHE_A_COMPLETER',
             message:
-              'Le serveur trouve encore les défauts suivants dans cette fiche. Décris-les dans "critiques" et renvoie tout le formulaire corrigé.',
+              'Le serveur trouve encore les défauts suivants dans cette fiche. Décris-les dans "critiques" et corrige-les dans "modifications".',
           },
           ...restes,
         ])
@@ -1058,7 +1083,13 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       })
     }
     const segments = decouper(source.html)
-    const form = lireFormulaire(formulaire)
+    const refusee = candidate ? null : await aCorriger(tx, row.id, source.sha256)
+    const base = candidate?.form ?? refusee?.form
+    const demande = (formulaire as { modifications?: unknown } | null)?.modifications
+    // Un formulaire complet reste accepté : c'est le seul choix quand il n'y a pas encore de fiche.
+    const change = base && demande !== undefined ? modifier(base, demande) : null
+    if (change?.erreurs.length) return refuser(tx, row, identite, change.erreurs)
+    const form = lireFormulaire(change?.form ?? formulaire)
     const erreurs = controler(form, segments, relever(segments))
     if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
 
@@ -1104,7 +1135,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
           retenir(tx, row, identite, { ...suivant, reviewRound: tour })
         : soumettreAuCritique(tx, row, identite, suivant, tour)
     }
-    if (await aCorriger(tx, row.id, source.sha256))
+    if (refusee)
       return soumettreAuCritique(
         tx,
         row,

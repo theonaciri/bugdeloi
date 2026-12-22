@@ -47,6 +47,8 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    résultats à ceux de la première lecture. Un écart ou une contradiction part en arbitrage.
 5. Il soumet ensuite la fiche à un critique d'une autre session, qui cherche des contre-exemples avec une grille de
    questions tirées des relectures et corrige ce qu'il trouve. Un second critique repasse après une correction.
+   Critique et correcteur n'envoient que leurs changements, par numéro d'élément. Sans défaut trouvé, le critique rend le
+   code écrit après la fiche : il montre que son outil n'a pas coupé le texte.
 6. Il réserve la critique aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen), ainsi que
    les fiches et les traductions que la relecture a refusées deux fois. Une fiche calculable passe une à trois fois
    devant un critique : prévois environ un modèle fort pour deux petits. Sans modèle fort, les fiches rédigées
