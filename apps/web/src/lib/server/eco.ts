@@ -16,7 +16,7 @@ import {
 import { sha256Hex } from '@bugdeloi/core/legi'
 
 /**
- * Un jury à l'aveugle a refusé les 16 premières fiches de modèles gratuits (22/12/2026), presque toutes pour le hors champ et
+ * Un jury à l'aveugle a refusé les 17 premières réponses de modèles gratuits (22/12/2026), presque toutes pour le hors champ et
  * les inconnues. Le modèle dit donc seulement à qui l'article s'applique et quand la réponse est oui ou non ; le serveur
  * écrit les règles « hors champ » et « donnée manquante ».
  */
@@ -56,9 +56,9 @@ export function court(source: ArticleSource) {
     }),
     `segments : [id,classe,raison précise], classe parmi ${CLASSES.join(', ')}. Une obligation ou condition est calculable. Une appréciation non définie devient une entrée appréciation_…. Fonctionnement interne d’un organisme ou d’une commission (groupe de travail, rapporteur, secrétariat, ordre du jour) : hors_perimetre, sauf un nombre, une majorité, une durée ou une incompatibilité à vérifier.`,
     `mesures : [id,usage,explication], usage parmi ${USAGES.join(', ')}. Si tous les segments sont hors_perimetre, laisse les autres tableaux vides. Dès qu’un seul est calculable ou appreciation, remplis-les tous :`,
-    'entrees et resultats : tableaux [nom,type,sens] par champ, noms en minuscules_avec_soulignes, type parmi booléen, entier, date, fait_date, argent, durée, décimal, ou le nom exact d’une de tes enumerations ou structures. Pas d’entrée pour la date de version ou d’application : le serveur l’ajoute, toujours connue. Précise unités, périodes et périmètre. Un résultat par décision de l’article, dont la conclusion d’ensemble quand plusieurs conditions se cumulent. Aucun résultat ne recopie une entrée.',
+    'entrees et resultats : tableaux [nom,type,sens] par champ, noms en minuscules_avec_soulignes, type parmi booléen, entier, date, fait_date, argent, durée, décimal, ou le nom exact d’une de tes enumerations ou structures. Pas d’entrée pour la date de version ou d’application : le serveur l’ajoute, toujours connue. Précise unités, périodes et périmètre. Un résultat par décision de l’article, dont la conclusion d’ensemble quand plusieurs conditions se cumulent. Aucun résultat ne recopie une entrée. Une compétence ou une obligation n’est pas un acte accompli : nomme « arrêt_du_compte_dû », jamais « compte_arrêté ».',
     REPARTITION,
-    'exemples : tableau de [cas,[ids mesures],donnees,resultat]. Au moins un courant, un inconnu (résultat « donnée manquante », sauf si les faits connus suffisent), un hors_champ (un fait de champ est faux) et un limite à chaque seuil ou délai, dont les données contiennent la valeur du texte en chiffres (10 pour « 10 % », dates ou durée pour un délai). Données et résultat en phrases précises.',
+    'exemples : tableau de [cas,[ids mesures],donnees,resultat]. Au moins un courant, un inconnu (vérifie d’abord si les faits connus fixent déjà la réponse : alors donne-la, sinon « donnée manquante »), un hors_champ (un fait de champ est faux) et un limite à chaque seuil ou délai, dont les données contiennent la valeur du texte en chiffres (10 pour « 10 % », dates ou durée pour un délai). Données et résultat en phrases précises.',
     'Si le texte permet deux lectures qui changent un résultat, ambiguites : [{segment,question,lectures:[{nom,lecture,exemple,resultat}]}]. Pour l’ambiguïté numéro 1, écris alors dans regles une règle par lecture (« si appréciation_lecture_1 est NomDeLaLecture ») et une règle « à qualifier » si aucune n’est choisie. Sans ces règles, ne déclare pas d’ambiguïté. enumerations : [{nom,variantes:[{nom,sens}]}], structures : [{nom,champs:[{nom,type,sens}]}]. confirmations uniquement sur demande.',
   ].join('\n')
 }

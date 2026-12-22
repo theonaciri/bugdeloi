@@ -23,6 +23,10 @@ bun scripts/eco/bilan.ts "$essai"
 
 Sans numéros, l’évaluateur traite les 30 cas. Il applique les contrôles du formulaire et de la fiche rendue. Après un refus de formulaire, le client peut écrire une réponse unique dans `NN.correction.json`, à côté du premier dépôt. Le format court demande la révision et les modifications en objets nommés si un brouillon existe. Sinon le modèle peut remplacer sa réponse illisible. Rejouer les deux commandes. Un fichier absent est compté séparément. La sortie ne mesure ni la justesse juridique, ni les appels et tokens internes du fournisseur, ni le taux d’intégration. Les caractères sont des longueurs de chaînes JS. Conserver séparément les compteurs d’utilisation du client si disponibles.
 
+## Jury à l'aveugle
+
+Les contrôles mécaniques ne disent pas si une fiche est juste. Pour le savoir, rendre chaque réponse en fiche, retirer la provenance, la mêler sous un nom neutre à des fiches du même article dont le verdict de relecture est connu, et garder la clé hors du dossier du juge. Un juge d'une autre famille répond ACCEPTÉE ou REFUSÉE, avec un cas concret. Son avis ne compte que s'il retrouve les verdicts connus. Ce n'est pas un marqueur de preuve (AGENTS.md §4.2).
+
 ## Guichet MCP
 
 Le serveur désactive le pilote par défaut. Sur une instance de test, `BUGDELOI_ECO=1` et la demande explicite `format: "court"` dans `prendre_travail` ouvrent une première analyse. Répondre par `deposer_travail` avec le bail et `formulaire.court`. Aucun changement pour les demandes ordinaires. La session courte se termine après un dossier. Les secondes lectures, critiques, arbitrages et traductions utilisent le circuit existant. Une instance connectée à la production enregistre donc de vraies contributions. Les scripts hors ligne n’y déposent rien.
