@@ -3,13 +3,15 @@
  * Compilateur législatif : LEGI → primitives → preuves → Catala → certificat. Référence : docs/NOYAU.md.
  *
  *   bun scripts/noyau.ts generer [--date AAAA-MM-JJ]   examine tous les articles en vigueur (base LEGI) et écrit `certificats/`
+ *   bun scripts/noyau.ts confronter [--base REF]       compare les textes épinglés à ceux que le site lit dans LEGI ; avec
+ *                                                      `--base`, seulement ceux des certificats ajoutés ou modifiés
  *   bun scripts/noyau.ts verifier                      recalcule tout depuis les textes épinglés, sans base ni réseau
  *   bun scripts/noyau.ts etat [--date AAAA-MM-JJ]      certificats que la base LEGI périme
  *   bun scripts/noyau.ts examiner <LEGIARTI>           explique un article : certificat ou motif d'abstention
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { CODES, LEGI_OPEN_END, normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
+import { CODES, isInForce, LEGI_OPEN_END, normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import {
   alineas,
   type Certificat,
@@ -50,9 +52,28 @@ const lireTextes = (dossier: string): Map<string, TexteEpingle> =>
     }),
   )
 
+/** Bilan de l'examen. Il décrit ce qui a été certifié ou non ; il n'entre dans aucun certificat. */
+interface Bilan {
+  examines_le: string
+  articles: number
+  certifies: number
+  abstentions: Record<string, number>
+  presque: { legiarti: string; num: string; motif: string; detail: string }[]
+}
+const lireBilan = (dossier: string) => JSON.parse(readFileSync(join(dossier, 'bilan.json'), 'utf8')) as Bilan
+
+/** Rien que des fichiers et des dossiers ordinaires : un lien ferait lire autre chose que ce qui est publié. */
+function liens(dossier: string): string[] {
+  return readdirSync(dossier, { recursive: true, withFileTypes: true })
+    .filter((f) => !f.isFile() && !f.isDirectory())
+    .map((f) => `${join(f.parentPath, f.name)} : lien ou fichier spécial refusé`)
+}
+
 /** Recalcule chaque certificat et compare octet par octet. Un fichier en trop est une erreur : personne ne l'a produit. */
 export async function verifier(dossier = DOSSIER): Promise<{ erreurs: string[]; nombre: number }> {
-  const erreurs: string[] = []
+  if (lstatSync(dossier).isSymbolicLink()) return { erreurs: [`${dossier} est un lien`], nombre: 0 }
+  const erreurs = liens(dossier)
+  if (erreurs.length) return { erreurs, nombre: 0 }
   const textes = lireTextes(dossier)
   const utiles = new Set<string>()
   const ids = readdirSync(dossier).filter((f) => f !== 'textes' && f !== 'bilan.json')
@@ -88,6 +109,14 @@ export async function verifier(dossier = DOSSIER): Promise<{ erreurs: string[]; 
   })
   for (const id of textes.keys())
     if (!utiles.has(id)) erreurs.push(`textes/${id}.json : aucun certificat ne l'utilise`)
+  const bilan = lireBilan(dossier)
+  const total = Object.values(bilan.abstentions).reduce((a, b) => a + b, bilan.certifies)
+  if (
+    bilan.certifies !== ids.length ||
+    total !== bilan.articles ||
+    bilan.presque.some((p) => ids.includes(p.legiarti))
+  )
+    erreurs.push('bilan.json ne correspond pas aux certificats publiés')
   return { erreurs, nombre: ids.length }
 }
 
@@ -146,6 +175,7 @@ const epingler = (l: Ligne): TexteEpingle => ({
   date_debut: l.date_debut,
   date_fin: l.date_fin === LEGI_OPEN_END ? null : l.date_fin,
   text_sha256: l.text_sha256,
+  note: normalizeLegalText(l.note ?? '') !== '',
   alineas: alineas(l.content_html),
 })
 
@@ -162,9 +192,7 @@ async function examinerTout(date: string, seul?: string) {
     const textes = [article]
     // Une note de LEGI peut différer ou restreindre l'application : le noyau ne la lit pas, donc il s'abstient.
     let issue: Issue
-    if (normalizeLegalText(ligne.note ?? ''))
-      issue = { ok: false, motif: 'note_a_lire', detail: 'LEGI joint une note à cette version' }
-    else if (/<(?:table|img)/i.test(ligne.content_html))
+    if (/<(?:table|img)/i.test(ligne.content_html))
       issue = { ok: false, motif: 'phrase_non_reconnue', detail: 'tableau ou image' }
     else
       issue = await certifier(
@@ -185,6 +213,84 @@ async function examinerTout(date: string, seul?: string) {
   return resultats.sort((a, b) => a.ligne.id.localeCompare(b.ligne.id))
 }
 
+interface Fiche {
+  id: string
+  num: string | null
+  etat: string | null
+  dateDebut: string | null
+  dateFin: string | null
+  textSha256: string
+  contentHtml: string
+  notaHtml: string | null
+  text: { id: string }
+}
+
+/** Ce qui distingue un texte épinglé de celui que LEGI donne. La comparaison ne lit rien de ce que la PR affirme. */
+export function ecarts(t: TexteEpingle, l: Fiche | null, date: string): string[] {
+  if (!l) return ['inconnu de LEGI']
+  const fin = l.dateFin === LEGI_OPEN_END ? null : l.dateFin
+  const lus: [string, unknown, unknown][] = [
+    ['numéro', t.num, l.num],
+    ['code', t.code, l.text.id],
+    ['début', t.date_debut, l.dateDebut],
+    ['fin', t.date_fin, fin],
+    ['empreinte', t.text_sha256, l.textSha256],
+    ['alinéas', t.alineas.join('\n'), alineas(l.contentHtml).join('\n')],
+    ['note', t.note, normalizeLegalText(l.notaHtml ?? '') !== ''],
+  ]
+  const out = lus.flatMap(([nom, a, b]) =>
+    a === b ? [] : [`${nom} : « ${String(a).slice(0, 80)} », LEGI dit « ${String(b).slice(0, 80)} »`],
+  )
+  if (!isInForce(l, date)) out.push(`pas en vigueur au ${date}`)
+  return out
+}
+
+async function lireLegi(origine: string, id: string): Promise<Fiche | null> {
+  for (let essai = 0; ; essai++) {
+    const r = await fetch(`${origine}/api/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_article', arguments: { legiarti: id } },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    if (r.ok) {
+      const corps = (await r.json()) as { result?: { isError?: boolean; content?: { text?: string }[] } }
+      const texte = corps.result?.content?.[0]?.text
+      if (!texte || corps.result?.isError) throw new Error(`${id} : réponse illisible`)
+      const fiche = JSON.parse(texte) as Fiche & { article?: null }
+      return fiche.article === null ? null : fiche
+    }
+    if (essai === 7) throw new Error(`${id} : HTTP ${r.status}`)
+    await Bun.sleep(Math.min(Number(r.headers.get('retry-after')) || 2 * (essai + 1), 60) * 1000)
+  }
+}
+
+/** Identifiants des textes à confronter : tous, ou ceux des certificats que la PR touche. */
+function aConfronter(base: string | undefined): string[] {
+  const tous = [...lireTextes(DOSSIER).keys()]
+  if (!base) return tous
+  const p = Bun.spawnSync(['git', 'diff', '--name-only', '-z', base, 'HEAD', '--', 'certificats'], {
+    cwd: RACINE,
+  })
+  if (p.exitCode !== 0) throw new Error(`Comparaison à ${base} impossible`)
+  const chemins = p.stdout.toString().split('\0').filter(Boolean)
+  const touches = new Set<string>()
+  for (const c of chemins) {
+    const id = /LEGIARTI\d{12}/.exec(c)?.[0]
+    if (!id) continue
+    touches.add(id)
+    const f = join(DOSSIER, id, 'certificat.json')
+    if (existsSync(f))
+      for (const d of (JSON.parse(readFileSync(f, 'utf8')) as Certificat).dependances) touches.add(d.legiarti)
+  }
+  return tous.filter((id) => touches.has(id))
+}
+
 const aujourdhui = () => new Date().toISOString().slice(0, 10)
 
 async function generer(date: string) {
@@ -194,7 +300,7 @@ async function generer(date: string) {
   mkdirSync(join(DOSSIER, 'textes'), { recursive: true })
   const motifs: Record<string, number> = {}
   // Phrases reconnues mais refusées : la file de travail de la grammaire, et parfois une anomalie du texte.
-  const presque: { legiarti: string; num: string; motif: string; detail: string }[] = []
+  const presque: Bilan['presque'] = []
   let certifies = 0
   for (const { ligne, issue, textes } of resultats) {
     if (!issue.ok) {
@@ -209,7 +315,7 @@ async function generer(date: string) {
     writeFileSync(join(DOSSIER, ligne.id, 'programme.catala_fr'), issue.programme)
     for (const t of textes) writeFileSync(join(DOSSIER, 'textes', `${t.legiarti}.json`), json(t))
   }
-  const bilan = {
+  const bilan: Bilan = {
     examines_le: date,
     articles: resultats.length,
     certifies,
@@ -231,6 +337,20 @@ if (import.meta.main) {
     for (const e of erreurs) console.error(e)
     console.log(`${nombre} certificats recalculés, ${erreurs.length} écart(s).`)
     if (erreurs.length) process.exit(1)
+  } else if (commande === 'confronter') {
+    const b = reste.indexOf('--base')
+    const origine = (process.env.BDL_ORIGIN ?? 'https://bugdeloi.theonaciri.fr').replace(/\/$/, '')
+    const textes = lireTextes(DOSSIER)
+    const ids = aConfronter(b >= 0 ? reste[b + 1] : undefined)
+    const { examines_le } = lireBilan(DOSSIER)
+    let mauvais = 0
+    await parLots(ids, async (id) => {
+      const e = ecarts(textes.get(id) as TexteEpingle, await lireLegi(origine, id), examines_le)
+      if (e.length) mauvais++
+      for (const x of e) console.error(`${id} : ${x}`)
+    })
+    console.log(`${ids.length} textes comparés à LEGI, ${mauvais} écart(s).`)
+    if (mauvais) process.exit(1)
   } else if (commande === 'etat') {
     const actuels = new Map((await enVigueur(date)).map((l) => [l.id, l.text_sha256]))
     const ids = readdirSync(DOSSIER).filter((f) => f.startsWith('LEGIARTI'))
@@ -247,7 +367,7 @@ if (import.meta.main) {
     else
       console.log(r.issue.ok ? json(r.issue.certificat) : `Abstention, ${r.issue.motif} : ${r.issue.detail}`)
   } else {
-    console.error('Usage : bun scripts/noyau.ts generer | verifier | etat | examiner <LEGIARTI>')
+    console.error('Usage : bun scripts/noyau.ts generer | verifier | confronter | etat | examiner <LEGIARTI>')
     process.exit(2)
   }
 }

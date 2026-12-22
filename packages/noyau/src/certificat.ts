@@ -3,13 +3,14 @@
  * depuis les textes épinglés, sans base ni réseau. Un octet de différence, et il ne vaut plus rien.
  */
 import { legalTextHash, normalizeLegalText, sha256Hex } from '../../core/src/legi.ts'
-import { type ArticleSource, ecrireCatala } from './catala.ts'
+import { type ArticleSource, constante, ecrireCatala } from './catala.ts'
 import { reconnaitre, renvois } from './grammaire.ts'
 import type { Abstention, Mesure, Primitive, Renvoi, Representation } from './ir.ts'
-import { ecrireMots } from './nombres.ts'
+import { ecrireMots, lireMesure } from './nombres.ts'
 import { obligations } from './preuves.ts'
 import { programmer } from './semantique.ts'
 import { EFFORT, prouver, SOLVEUR } from './solveur.ts'
+import { localiser } from './subdivision.ts'
 
 export const FORMAT = 1
 
@@ -21,12 +22,15 @@ export interface TexteEpingle {
   date_debut: string
   date_fin: string | null
   text_sha256: string
+  /** LEGI joint une note à cette version. L'article certifié n'en a jamais ; un article visé peut en avoir une, non lue. */
+  note: boolean
   alineas: string[]
 }
 
 export interface Dependance {
   /** Mots exacts du renvoi. */
   renvoi: string
+  note: boolean
   num: string
   legiarti: string
   text_sha256: string
@@ -38,12 +42,20 @@ export interface Certificat {
   format: number
   /** Une proposition d'agent, même entièrement prouvée, reste une hypothèse : son lien avec le texte n'est pas établi. */
   statut: 'certifié' | 'hypothèse'
-  article: Omit<TexteEpingle, 'alineas'>
+  article: Omit<TexteEpingle, 'alineas' | 'note'>
   dependances: Dependance[]
   /** Période où l'article et tous ses renvois gardent la version épinglée. */
   validite: { debut: string; fin: string | null }
   representation: Representation
   perimetre: string[]
+  /**
+   * `règles` : des règles ont été prouvées par le solveur. `transcription` : le texte pose seulement des valeurs, lues,
+   * relues et rattachées à leur source ; il n'y a alors aucune règle à prouver.
+   */
+  portee: 'règles' | 'transcription'
+  /** Contrôles sans solveur : constantes et renvois. */
+  controles: string[]
+  /** Obligations posées au solveur. */
   preuves: { obligation: string; enonce: string; reponse: string }[]
   empreintes: { representation: string; obligations: string; programme: string }
   outils: { noyau: string; solveur: string; effort: number; catala: string }
@@ -60,39 +72,6 @@ export function alineas(html: string): string[] {
     .split('\n')
     .map(normalizeLegalText)
     .filter(Boolean)
-}
-
-const ORDINAUX = [
-  'premier',
-  'deuxième',
-  'troisième',
-  'quatrième',
-  'cinquième',
-  'sixième',
-  'septième',
-  'huitième',
-  'neuvième',
-  'dixième',
-]
-
-/** La subdivision citée existe-t-elle dans la version visée ? Un renvoi à un « 11° » disparu n'est pas résolu. */
-export function subdivisionAbsente(renvoi: string, cible: string[]): string | null {
-  const texte = cible.join('\n')
-  const avant = renvoi.replace(/l'article .*$/, '')
-  for (const [, x] of avant.matchAll(/(?<![\p{L}\d])(\d+°)/gu))
-    if (!new RegExp(`(?<!\\d)${x}`).test(texte)) return x as string
-  for (const [, x] of avant.matchAll(/(?<![\p{L}])([IVX]+)(?![\p{L}])/gu))
-    if (!new RegExp(`(?:^|\\n)${x}(?: ?\\.| ?-)`).test(texte)) return x as string
-  for (const [, x] of avant.matchAll(/(?<![\p{L}'])([a-z])\)/gu)) if (!texte.includes(`${x})`)) return `${x})`
-  const n =
-    /(premier|deuxième|second|troisième|quatrième|cinquième|sixième|septième|huitième|neuvième|dixième) alinéa/.exec(
-      avant,
-    )?.[1]
-  if (n) {
-    const rang = n === 'second' ? 2 : ORDINAUX.indexOf(n) + 1
-    if (cible.length < rang) return `${n} alinéa`
-  }
-  return null
 }
 
 const LIMITES: Record<Primitive['genre'], string[]> = {
@@ -113,6 +92,7 @@ const LIMITES: Record<Primitive['genre'], string[]> = {
   élection: [
     'L’éligibilité des candidats, le secret du vote et la validité des bulletins sont des données fournies.',
     'L’âge est comparé par la date de naissance, au jour près.',
+    'La règle de départage est prouvée. Le programme du scrutin est un gabarit contrôlé par des essais, pas par une preuve.',
   ],
   sans_calcul: [],
 }
@@ -138,12 +118,34 @@ export function relue(m: Mesure, texte: string): boolean {
   return ecrireMots(m).some((x) => uni(x) === uni(mots))
 }
 
-/** Premier nom de la grandeur (« taux », « montant »), sans son article. */
-const nomDeGrandeur = (objet: string) =>
-  /^(?:le |la |les |l'|un |une )?(?:limite d')?(\p{L}+)/iu
-    .exec(objet)?.[1]
-    ?.toLowerCase()
-    .replace(/s$/, '') ?? ''
+/** Le littéral imprimé dans le Catala, relu depuis zéro, redonne la même constante. */
+export function imprimee(m: Mesure): boolean {
+  const { type, valeur } = constante(m)
+  if (type === 'argent') return lireMesure(valeur, 0)?.valeur === m.valeur
+  if (type === 'décimal') {
+    const [entiere = '', fraction = ''] = valeur.split(',')
+    return BigInt(entiere) * 1_000_000n + BigInt(fraction.padEnd(6, '0')) === BigInt(m.valeur)
+  }
+  return valeur === String(m.valeur)
+}
+
+/**
+ * Mots que le passage visé doit employer. « Le montant mentionné à… » : ce montant. « Le taux de la contribution prévue
+ * à… » : le renvoi peut porter sur la contribution, l'un des noms suffit donc.
+ */
+export function motsAttendus(avant: string): string[] {
+  const mots = avant
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((m) => m.length > 2 && !/^(?:les|des|une|aux)$/.test(m))
+  return mots.length > 1 ? mots.slice(1) : mots
+}
+const racine = (m: string) => m.replace(/(?:aux|al|ales|ale|es|s|e|x)$/, '')
+const emploie = (texte: string, mot: string) =>
+  texte
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .some((x) => racine(x) === racine(mot))
 
 const precede = (a: string, b: string) => (a < b ? b : a)
 
@@ -162,13 +164,16 @@ export async function certifier(
   outils: { noyau: string; catala: string },
   proposition?: Representation,
 ): Promise<Issue> {
+  if (article.note) return { ok: false, motif: 'note_a_lire', detail: 'LEGI joint une note à cette version' }
   if (!integre(article)) throw new Error(`${article.legiarti} : texte différent de son empreinte LEGI`)
   const texte = normalizeLegalText(article.alineas.join('\n'))
   const lu = proposition ? { ok: true as const, representation: proposition } : reconnaitre(texte)
   if (!lu.ok) return lu
   const { representation } = lu
+  if (!representation.primitives.some((p) => p.genre !== 'sans_calcul'))
+    return { ok: false, motif: 'aucune_regle', detail: 'Aucune primitive' }
   const dependances: Dependance[] = []
-  const cibles = new Map<number, TexteEpingle>()
+  const cibles = new Map<number, { t: TexteEpingle; texte: string }>()
   let [debut, fin] = [article.date_debut, article.date_fin]
   for (const r of renvois(representation.primitives)) {
     const mots = texte.slice(r.passage.debut, r.passage.fin)
@@ -180,18 +185,19 @@ export async function certifier(
         detail: `« ${mots} » ne mène à aucune version applicable`,
       }
     if (!integre(t)) throw new Error(`${t.legiarti} : texte différent de son empreinte LEGI`)
-    const absente = subdivisionAbsente(mots, t.alineas)
-    if (absente)
+    const lieu = localiser(mots, t.alineas)
+    if (!lieu.ok)
       return {
         ok: false,
         motif: 'renvoi_non_resolu',
-        detail: `« ${mots} » : ${absente} introuvable dans ${t.legiarti}`,
+        detail: `« ${mots} », dans ${t.legiarti} : ${lieu.raison}`,
       }
-    cibles.set(r.passage.debut, t)
+    cibles.set(r.passage.debut, { t, texte: lieu.lignes.join(' ') })
     debut = precede(debut, t.date_debut)
     if (t.date_fin && (!fin || t.date_fin < fin)) fin = t.date_fin
     dependances.push({
       renvoi: mots,
+      note: t.note,
       num: t.num,
       legiarti: t.legiarti,
       text_sha256: t.text_sha256,
@@ -206,45 +212,32 @@ export async function certifier(
       detail: 'Les versions visées ne sont jamais en vigueur ensemble',
     }
 
-  const controles: Certificat['preuves'] = []
+  const controles: Certificat['controles'] = []
   for (const m of mesures(representation.primitives)) {
     const mots = texte.slice(m.passage.debut, m.passage.fin)
-    if (!relue(m, texte))
+    if (!relue(m, texte) || !imprimee(m))
       return {
         ok: false,
         motif: 'preuve_refusee',
         detail: `« ${mots} » relu autrement : ${ecrireMots(m)[0]}`,
       }
-    controles.push({
-      obligation: `relecture.${m.passage.debut}`,
-      enonce: `La constante ${m.valeur} (${m.unite}) se réécrit « ${mots} ».`,
-      reponse: 'identique',
-    })
+    controles.push(
+      `« ${mots} » : la constante, réécrite en lettres ou en chiffres, redonne les mots du texte.`,
+    )
   }
   for (const p of representation.primitives) {
     if (p.genre !== 'valeur_fixée' && p.genre !== 'limite') continue
-    const nom = nomDeGrandeur(p.objet.texte)
     for (const r of p.objet.renvois) {
-      // « le montant … des établissements mentionnés à l'article X » : le renvoi définit les établissements, pas le montant.
-      if (
-        p.objet.texte
-          .slice(0, r.passage.debut - p.objet.passage.debut)
-          .trim()
-          .split(' ').length > 2
-      )
-        continue
-      const t = cibles.get(r.passage.debut)
-      if (!t || !new RegExp(`(?<!\\p{L})${nom}s?(?!\\p{L})`, 'iu').test(t.alineas.join(' ')))
+      const c = cibles.get(r.passage.debut)
+      const attendus = motsAttendus(p.objet.texte.slice(0, r.passage.debut - p.objet.passage.debut))
+      const mot = c && attendus.find((m) => emploie(c.texte, m))
+      if (!c || !mot)
         return {
           ok: false,
           motif: 'grandeur_absente_du_renvoi',
-          detail: `« ${nom} » ne figure pas dans ${t?.num} (${t?.legiarti}), que le texte désigne pourtant`,
+          detail: `« ${attendus.join(' », « ')} » ne figure pas dans le passage visé de ${c?.t.num} (${c?.t.legiarti})`,
         }
-      controles.push({
-        obligation: `concordance.${r.passage.debut}`,
-        enonce: `L'article ${t.num} emploie bien le mot « ${nom} ».`,
-        reponse: 'présent',
-      })
+      controles.push(`Le passage visé de l'article ${c.t.num} emploie le mot « ${mot} ».`)
     }
   }
 
@@ -255,25 +248,32 @@ export async function certifier(
   const refusee = reponses.find((x) => !x.tenue)
   if (refusee) return { ok: false, motif: 'preuve_refusee', detail: `${refusee.id} : ${refusee.reponse}` }
   const programme = ecrireCatala(source, prog)
-  const { alineas: _texte, ...identite } = article
+  const { alineas: _texte, note: _note, ...identite } = article
   return {
     ok: true,
     programme,
     certificat: {
       format: FORMAT,
-      statut: representation.origine.type === 'grammaire' ? 'certifié' : 'hypothèse',
+      statut: proposition ? 'hypothèse' : 'certifié',
       article: identite,
       dependances,
       validite: { debut, fin },
       representation,
-      perimetre: [...new Set(representation.primitives.flatMap((p) => LIMITES[p.genre]))],
-      preuves: controles.concat(
-        liste.map((o, i) => ({
-          obligation: o.id,
-          enonce: o.enonce,
-          reponse: (reponses[i] as { reponse: string }).reponse,
-        })),
-      ),
+      perimetre: [
+        ...new Set([
+          ...representation.primitives.flatMap((p) => LIMITES[p.genre]),
+          ...dependances.flatMap((d) =>
+            d.note ? [`LEGI joint à l'article visé ${d.num} une note que le noyau ne lit pas.`] : [],
+          ),
+        ]),
+      ],
+      portee: liste.length ? 'règles' : 'transcription',
+      controles,
+      preuves: liste.map((o, i) => ({
+        obligation: o.id,
+        enonce: o.enonce,
+        reponse: (reponses[i] as { reponse: string }).reponse,
+      })),
       empreintes: {
         representation: sha256Hex(JSON.stringify(representation)),
         obligations: sha256Hex(JSON.stringify(liste)),

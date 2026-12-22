@@ -15,6 +15,7 @@ import type {
   Renvoi,
   Unite,
 } from './ir.ts'
+import lexique from './lexique.json'
 import { lireMesure } from './nombres.ts'
 
 class Refus extends Error {
@@ -76,6 +77,29 @@ export function renvois(primitives: Primitive[]): Renvoi[] {
 const INTERDITS =
   /(?<![\p{L}])(?:sauf|toutefois|si|s'il|s'ils|sinon|lorsque?|lorsqu'\p{L}+|quand|cas|exceptions?|excepté|excluant|exclus?|exclues?|exclusion|hors|réserve|limite|après|avant|moins|plus|ou|soit|ni|non|ne|pas|sans|jusqu'\p{L}+|dès|pendant|durant|selon|suivant|majorée?s?|minorée?s?|augmentée?s?|diminuée?s?|déduction|déduite?s?|notamment|chacune?|chaque|respectivement|par|même|mêmes|ledit|ladite|lesdits|lesquels|celui|celle|ceux|celles|présente?|ci-dessus|ci-après|précédente?s?|environ|partir|compter|et|dont|où|duquel|laquelle|lequel)(?![\p{L}])/iu
 
+/** Mots de liaison d'un groupe nominal : articles et compléments de nom. « sur », « pour », « avec » n'en sont pas. */
+const LIAISONS = new Set([
+  'le',
+  'la',
+  'les',
+  'l',
+  'un',
+  'une',
+  'du',
+  'de',
+  'des',
+  'd',
+  'à',
+  'au',
+  'aux',
+  'en',
+])
+const CONNUS = new Set(lexique as string[])
+
+/**
+ * Lit un groupe nominal que le noyau n'interprète pas. Chaque mot doit être une liaison ou figurer dans `lexique.json` :
+ * un adverbe, une périodicité ou une condition n'y entrent jamais, donc ne passent jamais inaperçus.
+ */
 function designation(texte: string, decalage: number, autorise: RegExp | null = null): Designation {
   const { reste, renvois } = extraireRenvois(texte, decalage)
   const nu = autorise ? reste.replace(autorise, '') : reste
@@ -84,11 +108,15 @@ function designation(texte: string, decalage: number, autorise: RegExp | null = 
       'designation_conditionnelle',
       `« ${texte} » contient une incise, un nombre ou un renvoi non lu`,
     )
-  // « prévue au premier alinéa » sans article : le renvoi existe, mais sa cible n'est pas lue.
   if (/alinéa|article|paragraphe|section|chapitre|titre |livre |décret|arrêté|annexe/i.test(nu))
     throw new Refus('designation_conditionnelle', `« ${texte} » contient un renvoi non lu`)
   const mot = INTERDITS.exec(nu)
   if (mot) throw new Refus('designation_conditionnelle', `« ${texte} » contient « ${mot[0]} »`)
+  const inconnu = nu
+    .toLowerCase()
+    .split(/[^\p{L}-]+/u)
+    .find((m) => m && !LIAISONS.has(m) && !CONNUS.has(m))
+  if (inconnu) throw new Refus('mot_hors_lexique', `« ${inconnu} » dans « ${texte} »`)
   if (!/\p{L}{2}/u.test(nu) && !renvois.length) throw new Refus('phrase_non_reconnue', texte)
   return { texte, passage: { debut: decalage, fin: decalage + texte.length }, renvois }
 }
@@ -136,6 +164,12 @@ const mesurer = (texte: string, debut: number): Mesure => {
   if (!m) throw new Refus('phrase_non_reconnue', `mesure non lue : « ${texte} »`)
   return m
 }
+/** Un délai d'un jour ne laisse aucun jour entier après le départ : il se lit autrement et n'est pas pris en charge. */
+const jours = (texte: string, debut: number): Mesure => {
+  const m = mesurer(texte, debut)
+  if (m.valeur < 2) throw new Refus('unite_non_prise_en_charge', `délai de ${m.valeur} jour`)
+  return m
+}
 const N_JOURS = String.raw`[\p{L}\d][\p{L}\d -]*? jours`
 /** « jours » seuls : les jours ouvrés, ouvrables ou francs se comptent autrement et ne sont pas pris en charge. */
 const SUITE = String.raw`(?<mode>qui suivent|suivant|à compter de)`
@@ -175,8 +209,8 @@ const FORMES: Forme[] = [
       'u',
     ),
     lire: (g, ou, passage) => {
-      const mesure = mesurer(g.mesure ?? '', ou('mesure'))
-      const reduite = mesurer(g.reduit ?? '', ou('reduit'))
+      const mesure = jours(g.mesure ?? '', ou('mesure'))
+      const reduite = jours(g.reduit ?? '', ou('reduit'))
       if (reduite.valeur >= mesure.valeur)
         throw new Refus('phrase_non_reconnue', 'délai « réduit » qui ne réduit pas')
       const debutException = passage.fin - (/ Toutefois, .*$/.exec(g.tout ?? '')?.[0].length ?? 1) + 1
@@ -185,7 +219,7 @@ const FORMES: Forme[] = [
           genre: 'délai',
           passage,
           depart: designation(g.depart ?? '', ou('depart'), / ou réglementaire$/),
-          acte: designation(`${g.acte} doit être ${g.fait}`, ou('acte')),
+          acte: designation(`${g.acte} doit être ${g.fait}`, ou('acte'), / doit être(?= )/),
           mesure,
           depart_discute: g.mode === 'à compter de',
           exception: {
@@ -210,7 +244,7 @@ const FORMES: Forme[] = [
       'u',
     ),
     lire: (g, ou, passage) => {
-      const mesure = mesurer(g.mesure ?? '', ou('mesure'))
+      const mesure = jours(g.mesure ?? '', ou('mesure'))
       const depart = designation(g.depart ?? '', ou('depart'))
       // « du conseil ou du conseil d'administration » nomme l'organe selon la caisse : l'alternative ne change pas la règle.
       const objet = designation(g.objet ?? '', ou('objet'), / ou du conseil d'administration$/)
@@ -237,14 +271,16 @@ const FORMES: Forme[] = [
       'u',
     ),
     lire: (g, ou, passage) => {
+      const qui = designation(g.qui ?? '', ou('qui'))
       const { renvois } = extraireRenvois(g.communiquee ?? '', ou('communiquee'))
       return [
         {
           genre: 'autorisation',
           passage,
           acte: {
-            texte: `${g.verbe} ${g.but} une ${g.objet}`,
-            passage: { debut: ou('verbe'), fin: ou('objet') + (g.objet ?? '').length },
+            // Qui agit fait partie de l'acte : le visa d'une autre autorité n'est pas celui que le texte permet.
+            texte: `${g.verbe} ${g.but} une ${g.objet}, par ${qui.texte}`,
+            passage: { debut: ou('qui'), fin: ou('objet') + (g.objet ?? '').length },
             renvois: [],
           },
           circonstance: {
@@ -253,9 +289,10 @@ const FORMES: Forme[] = [
             renvois: [],
           },
           prealables: [
-            designation(g.prealable ?? '', ou('prealable')),
+            designation(g.prealable ?? '', ou('prealable'), /^entente avec /),
             {
-              texte: `communication de la ${g.objet}`,
+              // « lui » reprend le titulaire de l'autorisation.
+              texte: `communication de la ${g.objet} a${qui.texte.replace(/^le /, 'u ')} ${g.communiquee?.replace('qui lui a été communiquée ', '')}`,
               passage: { debut: ou('communiquee'), fin: ou('communiquee') + (g.communiquee ?? '').length },
               renvois,
             },
@@ -351,6 +388,20 @@ export function reconnaitre(texte: string): Reconnaissance {
   for (const m of texte.matchAll(/articles? /giu))
     if (!lus.some((r) => r.passage.debut <= m.index && m.index < r.passage.fin))
       return { ok: false, motif: 'renvoi_non_lu', detail: texte.slice(m.index, m.index + 60) }
+  // Deux valeurs pour la même grandeur : le noyau ne choisit pas. C'est peut-être une anomalie du texte.
+  const valeurs = new Map<string, string>()
+  for (const x of primitives) {
+    if (x.genre !== 'valeur_fixée' && x.genre !== 'limite') continue
+    const cle = `${x.genre === 'limite' ? x.sens : 'valeur'} ${x.objet.texte.toLowerCase()}`
+    const dite = `${x.mesure.valeur} ${x.mesure.unite}`
+    if ((valeurs.get(cle) ?? dite) !== dite)
+      return {
+        ok: false,
+        motif: 'valeurs_contradictoires',
+        detail: `« ${x.objet.texte} » reçoit deux valeurs`,
+      }
+    valeurs.set(cle, dite)
+  }
   if (!primitives.some((x) => x.genre !== 'sans_calcul'))
     return {
       ok: false,

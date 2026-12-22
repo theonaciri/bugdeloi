@@ -185,6 +185,13 @@ function obligationsDe(s: Sortie, prog: Programme): Obligation[] {
         ? `(not |${nom}_connu|)`
         : `|${nom}_connu| (= |${nom} brut| ${x.n < 0 ? `(- ${-x.n})` : x.n})`
     })
+    // Une borne impossible serait « prouvée » sans rien dire.
+    dire(
+      `borne.${k + 1}.possible`,
+      `${b.titre} : le cas est admis.`,
+      'sat',
+      `(assert (and ${fixe.join(' ')}))`,
+    )
     dire(
       `borne.${k + 1}`,
       `${b.titre} : « ${b.issue} ».`,
@@ -244,6 +251,18 @@ export function obligationsElection(
       'Seuls deux candidats de mêmes voix et de même naissance restent sans départage.',
       'unsat',
       '(assert (and (not (bat vi ni vj nj)) (not (bat vj nj vi ni)) (not (and (= vi vj) (= ni nj)))))',
+    ),
+    o(
+      'âge',
+      'À égalité de voix, le candidat né le premier l’emporte.',
+      'unsat',
+      '(assert (and (= vi vj) (< ni nj) (not (bat vi ni vj nj))))',
+    ),
+    o(
+      'majorité',
+      'Au dernier tour, plus de voix suffit pour battre.',
+      'unsat',
+      '(assert (and (> vi vj) (not (bat vi ni vj nj))))',
     ),
     o(
       'voix',

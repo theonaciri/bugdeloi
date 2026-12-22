@@ -57,9 +57,9 @@ export async function prouver(liste: readonly Obligation[]): Promise<Resultat[]>
   const script = liste.map((o) => `(reset)\n(set-option :rlimit ${EFFORT})\n${o.smt}\n(check-sat)\n`).join('')
   const p = Bun.spawn([z3, '-in', '-smt2'], { stdin: new Blob([script]), stdout: 'pipe', stderr: 'pipe' })
   const [sortie, erreur] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()])
-  await p.exited
+  const code = await p.exited
   const lignes = sortie.trim().split('\n')
-  if (lignes.length !== liste.length || lignes.some((l) => !/^(?:sat|unsat|unknown)$/.test(l)))
+  if (code !== 0 || lignes.length !== liste.length || lignes.some((l) => !/^(?:sat|unsat|unknown)$/.test(l)))
     throw new Error(
       `Réponse inattendue de Z3 : ${(lignes.find((l) => l.startsWith('(error')) ?? sortie + erreur).slice(0, 600)}`,
     )

@@ -1,13 +1,6 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { legalTextHash } from '../../core/src/legi.ts'
-import {
-  type Certificat,
-  certifier,
-  perime,
-  relue,
-  subdivisionAbsente,
-  type TexteEpingle,
-} from './certificat.ts'
+import { type Certificat, certifier, imprimee, perime, relue, type TexteEpingle } from './certificat.ts'
 import type { Formule } from './formule.ts'
 import { reconnaitre } from './grammaire.ts'
 import type { Primitive, Renvoi } from './ir.ts'
@@ -15,6 +8,10 @@ import { ecrireLettres, ecrireMots, lireLettres, lireMesure } from './nombres.ts
 import { equivalence, obligations, obligationsElection } from './preuves.ts'
 import { type Programme, programmer } from './semantique.ts'
 import { prouver } from './solveur.ts'
+import { localiser } from './subdivision.ts'
+
+// Le solveur partage la machine avec le reste de la suite : le délai ne doit pas juger la preuve à sa place.
+setDefaultTimeout(120_000)
 
 const R224_5 =
   "Dans les dix jours qui suivent la séance, les procès-verbaux des délibérations du conseil ou du conseil d'administration sont envoyés au ministre chargé de la sécurité sociale et au ministre chargé du budget. En cas d'urgence, le ministre chargé de la sécurité sociale peut après entente avec le ministre chargé du budget viser, pour exécution immédiate, une délibération qui lui a été communiquée en application de l'article L. 224-10."
@@ -84,6 +81,17 @@ describe('grammaire', () => {
       ['Le taux de la taxe est fixé à 10 euros.', 'unite_incompatible'],
       ['Le délai prévu est fixé à dix jours ouvrables.', 'phrase_non_reconnue'],
       ['La couleur du véhicule est fixée à 3.', 'phrase_non_reconnue'],
+      ['Le taux est fixé à 10 %. Le taux est fixé à 20 %.', 'valeurs_contradictoires'],
+      // Phrases de la revue adverse de #1214 : la condition et la périodicité étaient avalées par le destinataire.
+      [
+        'Dans les dix jours qui suivent la séance, les procès-verbaux sont envoyés au ministre et au conseil uniquement sur demande.',
+        'mot_hors_lexique',
+      ],
+      [
+        'Dans les dix jours qui suivent la séance, les procès-verbaux sont envoyés au ministre et au conseil tous les deux jours.',
+        'mot_hors_lexique',
+      ],
+      [R224_5.replace('dix jours', 'un jours'), 'unite_non_prise_en_charge'],
       ['Le taux est fixé à 20 %. Un décret précise le présent article.', 'phrase_non_reconnue'],
       ["L'élection a lieu au scrutin secret.", 'aucune_regle'],
       [R224_5.replace('dix jours', 'dix jours ouvrables'), 'phrase_non_reconnue'],
@@ -135,6 +143,25 @@ describe('preuves', () => {
     const fautive = '(or (> va vb) (and (= va vb) (<= na nb)))'
     const r = await prouver(obligationsElection('x', fautive))
     expect(r.filter((x) => !x.tenue).map((x) => x.id)).toContain('x.unicité.relative')
+  })
+
+  test('un départage qui favorise le plus jeune est refusé', async () => {
+    const r = await prouver(obligationsElection('x', '(or (> va vb) (and (= va vb) (> na nb)))'))
+    expect(r.filter((x) => !x.tenue).map((x) => x.id)).toEqual(['x.âge'])
+  })
+
+  test('l’auteur du visa et le destinataire de la communication restent dans les données demandées', () => {
+    const sens = programme(R224_5).entrees.map((e) => e.sens)
+    expect(
+      sens.some((x) => x.includes('viser') && x.includes('par le ministre chargé de la sécurité sociale')),
+    ).toBe(true)
+    expect(sens.some((x) => x.includes('au ministre chargé de la sécurité sociale en application'))).toBe(
+      true,
+    )
+  })
+
+  test('chaque borne porte sur un cas possible, même pour un délai long', async () => {
+    expect(await echecs(programme(R224_5.replace('dix jours', 'quatre-vingt-dix jours')))).toEqual([])
   })
 
   test('#1205 : un préalable postérieur au visa ne peut pas l’autoriser', async () => {
@@ -249,6 +276,7 @@ describe('certificat', () => {
     code: 'C',
     date_debut: '2020-01-01',
     date_fin: null,
+    note: false,
     text_sha256: legalTextHash(alineas.join('\n')),
     alineas,
     ...plus,
@@ -299,12 +327,39 @@ describe('certificat', () => {
     expect(await motif({ ...loi, date_debut: '2010-01-01', date_fin: '2015-01-01' })).toBe(
       'renvoi_non_resolu',
     )
-    expect(subdivisionAbsente("au 11° du II de l'article L. 1", ['I. - Un.', 'II. - Deux : 1° ; 2°'])).toBe(
-      '11°',
-    )
-    expect(subdivisionAbsente("au troisième alinéa de l'article L. 1", ['Un.', 'Deux.'])).toBe(
-      'troisième alinéa',
-    )
+  })
+
+  test('D2135-34 : un renvoi à une subdivision abrogée ou incertaine n’est pas résolu', () => {
+    const loi = [
+      'I. - Les ressources sont constituées par :',
+      '1° Une subvention ;',
+      '2° Une aide.',
+      'Un décret fixe leur liste.',
+      'II. - (Abrogé) ;',
+      'III. - Le taux est fixé :',
+      '1° Pour les uns ;',
+      '2° Pour les autres.',
+    ]
+    const lire = (renvoi: string) => {
+      const c = localiser(`${renvoi} l'article L. 2135-10`, loi)
+      return c.ok ? c.lignes.join(' ') : c.raison
+    }
+    expect(lire('prévue au II de')).toBe('subdivision abrogée')
+    expect(lire('prévue au 2° du I de')).toStartWith('2° Une aide.')
+    expect(lire('prévue au 2° du III de')).toBe('2° Pour les autres.')
+    expect(lire('prévue au 2° de')).toContain('incertain')
+    expect(lire('prévue au 3° du I de')).toContain('introuvable')
+    expect(lire('prévue au dernier alinéa du I de')).toBe('Un décret fixe leur liste.')
+    expect(lire('prévue au quatrième alinéa du I de')).toContain('incertain')
+    expect(lire('prévue au dernier alinéa de')).toContain('incertain')
+    expect(lire('prévue au IV de')).toContain('introuvable')
+  })
+
+  test('le littéral Catala relu redonne la constante', () => {
+    for (const t of ['120 euros', '1 000,50 euros', '0,016 %', '20 %', 'vingt et un jours', '12,5 %']) {
+      const m = lireMesure(t, 0)
+      expect([t, m && imprimee(m)]).toEqual([t, true])
+    }
   })
 
   test('un texte retouché ne passe pas, une proposition d’agent reste une hypothèse', async () => {
@@ -319,8 +374,14 @@ describe('certificat', () => {
     if (!lu.ok) throw new Error(lu.detail)
     const r = await certifier(article, vers(loi), outils, {
       ...lu.representation,
-      origine: { type: 'proposition', auteur: 'agent' },
+      // Une proposition ne peut pas se faire passer pour la grammaire.
+      origine: lu.representation.origine,
     })
+    const vide = await certifier(article, vers(loi), outils, {
+      origine: lu.representation.origine,
+      primitives: [],
+    })
+    expect(vide.ok).toBe(false)
     expect(r.ok && r.certificat.statut).toBe('hypothèse')
   })
 })

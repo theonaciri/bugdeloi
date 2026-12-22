@@ -13,12 +13,14 @@ LEGI ─→ grammaire ─→ primitives ─→ obligations (Z3) ─→ Catala en
 
 ## Ce qu'un certificat garantit
 
-1. **Le texte** est celui de LEGI : son empreinte et celle de chaque article visé sont épinglées.
-2. **Chaque mot est couvert.** Une phrase n'est reconnue que si une forme de la grammaire la couvre en entier. Une condition
-   cachée dans un groupe nominal (« sauf », « en cas de », « ou »…) arrête tout.
-3. **Chaque constante** est lue par le serveur, puis réécrite par un code indépendant qui doit redonner les mots du texte.
-4. **Chaque renvoi** mène à une seule version applicable, qui contient la subdivision citée et, quand il suit directement la grandeur, le nom de la
-   grandeur. La validité du certificat est la période où toutes ces versions coexistent.
+1. **Le texte** est celui de LEGI. La CI compare chaque texte épinglé (empreinte, alinéas, dates, note) à ce que le site lit dans
+   LEGI, et non à ce que la PR affirme.
+2. **Chaque mot est couvert.** Une phrase n'est reconnue que si une forme de la grammaire la couvre en entier. Dans un groupe
+   nominal, chaque mot doit figurer dans `lexique.json` : une condition, un adverbe ou une périodicité n'y entrent pas.
+3. **Chaque constante** est lue par le serveur, puis réécrite par un code indépendant qui doit redonner les mots du texte. Le
+   nombre imprimé dans le Catala est relu lui aussi.
+4. **Chaque renvoi** mène à une seule version applicable. La subdivision citée y existe, n'est pas abrogée, et emploie l'un des
+   mots attendus. La validité du certificat est la période où toutes ces versions coexistent.
 5. **Les règles** donnent une réponse exactement quand tous les mondes compatibles avec les données connues la donnent :
 
 | Obligation      | Ce que Z3 établit                                                         |
@@ -34,7 +36,11 @@ LEGI ─→ grammaire ─→ primitives ─→ obligations (Z3) ─→ Catala en
 
 6. **Le programme publié** est celui que le noyau régénère, octet pour octet. Catala exécute les bornes et les cas inconnus.
 
-Une élection est prouvée sur deux ou trois candidats quelconques, donc pour une liste de toute longueur.
+Un article qui ne fait que fixer des valeurs n'a pas de règle à prouver. Son certificat porte alors `"portee": "transcription"` : le
+point 5 ne s'applique pas. Avec au moins une règle, il porte `"règles"`.
+
+La règle de départage d'une élection est prouvée sur deux ou trois candidats quelconques, donc pour une liste de toute longueur. Son
+programme Catala est un gabarit : des essais le contrôlent, aucune preuve ne le relie à la règle.
 
 ## Ce qu'il ne garantit pas
 
@@ -55,11 +61,12 @@ Catala. Les règles, elles, sont prouvées contre le contrat.
 bun scripts/noyau.ts examiner LEGIARTI000006748695   # certificat, ou motif d'abstention
 bun scripts/noyau.ts generer                         # tous les articles en vigueur (6 s, base LEGI requise)
 bun scripts/noyau.ts verifier                        # recalcule tout, sans base ni réseau (1 s)
+bun scripts/noyau.ts confronter                      # compare les textes épinglés à LEGI, par le site (1 min)
 bun scripts/noyau.ts etat                            # certificats que LEGI a périmés
 NOYAU_MUTATIONS=toutes bun test packages/noyau       # altère chaque règle : une preuve doit échouer
 ```
 
-La CI (`corpus-check`) lance `verifier`, puis Catala sur les programmes. Changer une ligne du noyau change son empreinte : tous les
+La CI (`corpus-check`) lance `verifier`, `confronter` sur les certificats modifiés, puis Catala sur les programmes. Changer une ligne du noyau change son empreinte : tous les
 certificats doivent alors être régénérés dans la même PR.
 
 ## Étendre la grammaire
@@ -68,6 +75,7 @@ certificats doivent alors être régénérés dans la même PR.
 
 1. Choisir une construction fréquente et la lire dans plusieurs articles réels.
 2. Ajouter une forme dans `grammaire.ts`. Elle couvre toute la phrase et ne laisse aucun groupe libre sans `designation()`.
+   Un mot n'entre dans `lexique.json` que s'il nomme ou qualifie : jamais un adverbe, un nombre ou une condition.
 3. Si le sens est nouveau, ajouter la primitive : son contrat dans un monde complet, puis ses règles sur données partielles.
 4. Ajouter à `noyau.test.ts` des phrases voisines qui doivent rester **refusées**.
 5. Régénérer. Tous les certificats existants doivent rester identiques, empreinte du noyau mise à part.
@@ -86,3 +94,7 @@ s'abstient, et le taux de reconnaissance baisse. Ce taux n'est jamais une raison
 | R200-3, R224-5 : « non respecté » alors que le délai court encore    | réponse `EnCours`, distincte de `Dépassé`                           |
 | Bornes incluses ou exclues par erreur                                | obligations `borne` et altérations refusées                         |
 | Renvoi à une version abrogée ou à une subdivision disparue           | `renvoi_non_resolu` (R731-19 et D6322-79 citent un article disparu) |
+| D2135-34 (revue de #1214) : le « II » visé est abrogé                | `localiser` lit la subdivision dans la version visée                |
+| Revue de #1214 : « uniquement sur demande », « tous les deux jours » | lexique fermé                                                       |
+| Revue de #1214 : acte le jour même du départ                         | réponse `OrdreDuJourÀÉtablir`                                       |
+| Revue de #1214 : texte et empreinte falsifiés ensemble               | `confronter`                                                        |

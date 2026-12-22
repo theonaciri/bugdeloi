@@ -217,9 +217,12 @@ function delai(d: Delai, prog: Programme, pris: Set<string>, partages: Map<strin
             champ,
             possibleAccompli(t),
             ou(
-              non(et(aConnu, tConnu)),
+              non(aConnu),
+              et(aConnu, non(tConnu), cmp(date(a), '<', o)),
               et(
-                cmp(date(a), '<=', date(t)),
+                aConnu,
+                tConnu,
+                cmp(date(a), '<', date(t)),
                 selonDuree((j) => cmp(date(t), '<=', plus(date(a), j - r))),
               ),
             ),
@@ -268,6 +271,17 @@ function delai(d: Delai, prog: Programme, pris: Set<string>, partages: Map<strin
         ),
       },
       {
+        nom: 'OrdreDuJourÀÉtablir',
+        sens: "L'acte a la même date que le fait qui ouvre le délai : la date seule ne dit pas lequel est venu en premier.",
+        quand: parLecture(() =>
+          et(
+            champ,
+            possibleAccompli(t),
+            ou(non(et(aConnu, tConnu)), et(aConnu, tConnu, cmp(date(a), '=', date(t)))),
+          ),
+        ),
+      },
+      {
         nom: 'HorsChamp',
         sens: "Le délai n'a pas commencé, ou le texte exclut ce cas.",
         quand: parLecture(() => ou(...(x ? [peutEtre(x, true)] : []), possibleAbsent(a))),
@@ -279,6 +293,8 @@ function delai(d: Delai, prog: Programme, pris: Set<string>, partages: Map<strin
   const duree = u ? `(ite |b ${u}| ${court} ${long})` : `${long}`
   const fin = `(+ |j ${a}| (- ${duree} ${lecture ? '(ite (= lecture 1) 1 0)' : '0'}))`
   const J = JOUR_ESSAI
+  /** Assez loin pour que tout acte essayé soit déjà passé. */
+  const tard = J + long + 60
   const base = (
     acte: Valeur,
     observation: number,
@@ -293,7 +309,10 @@ function delai(d: Delai, prog: Programme, pris: Set<string>, partages: Map<strin
     ...(x ? { [x]: tern(false) } : {}),
     ...(lecture ? { [lecture]: tern(choix) } : {}),
   })
-  const bornes: Sortie['bornes'] = []
+  const bornes: Sortie['bornes'] = [
+    { titre: 'acte le jour du départ', donnees: base(le(J), tard), issue: 'OrdreDuJourÀÉtablir' },
+    { titre: 'acte le lendemain du départ', donnees: base(le(J + 1), tard), issue: 'DansLeDélai' },
+  ]
   for (const [urgence, m] of [
     [false, d.mesure],
     ...(d.exception ? [[true, d.exception.mesure] as const] : []),
@@ -303,12 +322,12 @@ function delai(d: Delai, prog: Programme, pris: Set<string>, partages: Map<strin
     bornes.push(
       {
         titre: `${quoi} : acte le dernier jour`,
-        donnees: base(le(J + j), J + 60, urgence),
+        donnees: base(le(J + j), tard, urgence),
         issue: 'DansLeDélai',
       },
       {
         titre: `${quoi} : acte le lendemain`,
-        donnees: base(le(J + j + 1), J + 60, urgence),
+        donnees: base(le(J + j + 1), tard, urgence),
         issue: 'Dépassé',
       },
       {
@@ -325,7 +344,7 @@ function delai(d: Delai, prog: Programme, pris: Set<string>, partages: Map<strin
     if (lecture)
       bornes.push({
         titre: `${quoi} : dernier jour, lecture non choisie`,
-        donnees: base(le(J + j), J + 60, urgence, le(J), null),
+        donnees: base(le(J + j), tard, urgence, le(J), null),
         issue: A_QUALIFIER,
       })
   }
@@ -342,24 +361,24 @@ function delai(d: Delai, prog: Programme, pris: Set<string>, partages: Map<strin
       quantites: [],
       observation: OBSERVATION,
       lectures: lecture ? [lecture] : [],
-      reponse: `(ite (or ${x ? `|b ${x}|` : 'false'} (not |m ${a}|)) 4
+      reponse: `(ite (or ${x ? `|b ${x}|` : 'false'} (not |m ${a}|)) 5
   (ite (not |m ${t}|) (ite (<= |${OBSERVATION}| ${fin}) 1 2)
-    (ite (< |j ${t}| |j ${a}|) 3 (ite (<= |j ${t}| ${fin}) 0 2))))`,
+    (ite (< |j ${t}| |j ${a}|) 3 (ite (= |j ${t}| |j ${a}|) 4 (ite (<= |j ${t}| ${fin}) 0 2)))))`,
     },
     bornes,
     essais: [
       base(etat('inconnu'), J + 5),
-      base(etat('sans_date'), J + 60),
+      base(etat('sans_date'), tard),
       base(le(J - 1), J + 5),
       base(etat('non'), J, false, etat('non')),
       base(etat('non'), J + 5, null),
-      base(le(J + court + 1), J + 60, null),
-      base(le(J + 1), J + 60, null, le(J), null),
+      base(le(J + court + 1), tard, null),
+      base(le(J + 1), tard, null, le(J), null),
       base(etat('non'), J + 400, null, le(J), null),
       ...(x
         ? [
-            { ...base(le(J + 1), J + 60), [x]: tern(true) },
-            { ...base(le(J + 1), J + 60), [x]: tern(null) },
+            { ...base(le(J + 1), tard), [x]: tern(true) },
+            { ...base(le(J + 1), tard), [x]: tern(null) },
           ]
         : []),
     ],
