@@ -24,10 +24,10 @@ const REPARTITION = [
   'champ : tableau de [[ids segments],nom,sens], un fait booléen par condition pour que l’article s’applique : personne ou organisme visé, acte ou document visé, et public de la section du code (voir sections : un chapitre sur les établissements privés ne vise qu’eux). Chacun doit être vrai. Un fait déjà dans champ n’est pas répété dans entrees.',
   'regles : tableau de [[ids segments],si,alors,sauf facultatif]. Écris seulement quand la réponse est vraie, quand elle est fausse, ou le montant et la date obtenus, l’article étant applicable. N’écris aucune règle « inconnu », « donnée manquante » ou « hors champ » : le serveur les ajoute depuis champ. Cite chaque entrée dans un si, chaque résultat dans un alors, et couvre chaque segment actif.',
   'Avant de répondre, essaie de faire mentir chaque règle avec un cas concret :',
-  '- Toute condition du texte est dans champ ou dans si : exceptions, « à défaut de », « sur la base de », « dans les conditions de ».',
+  '- Toute condition du texte est dans champ ou dans si, au bon endroit : une condition qui ne vise qu’un cas reste dans la règle de ce cas, jamais dans champ. Vérifie exceptions, « à défaut de », « sur la base de », « dans les conditions de ».',
   '- « Peut » donne une faculté : ne pas l’exercer n’est pas une faute, et elle n’exclut pas l’autre voie. « Peuvent être désignés des X » n’interdit pas les autres.',
   '- Un montant calculé ne devient pas négatif, des parts s’additionnent au total, une fin suit son début.',
-  '- Un même fait n’a qu’une entrée. Deux règles ne donnent jamais deux réponses au même cas. N’invente aucune règle.',
+  '- Un même fait n’a qu’une entrée : « présent » et « le plus représentatif présent » se recoupent, garde le second. Deux règles ne donnent jamais deux réponses au même cas. N’invente aucune règle.',
 ].join('\n')
 export function court(source: ArticleSource) {
   const segments = decouper(source.html)
@@ -54,9 +54,9 @@ export function court(source: ArticleSource) {
       regles: [],
       exemples: [],
     }),
-    `segments : [id,classe,raison précise], classe parmi ${CLASSES.join(', ')}. Une obligation ou condition est calculable. Une appréciation non définie devient une entrée appréciation_…. Organisation sans effet : hors_perimetre.`,
+    `segments : [id,classe,raison précise], classe parmi ${CLASSES.join(', ')}. Une obligation ou condition est calculable. Une appréciation non définie devient une entrée appréciation_…. Fonctionnement interne d’un organisme ou d’une commission (groupe de travail, rapporteur, secrétariat, ordre du jour) : hors_perimetre, sauf un nombre, une majorité, une durée ou une incompatibilité à vérifier.`,
     `mesures : [id,usage,explication], usage parmi ${USAGES.join(', ')}. Si tous les segments sont hors_perimetre, laisse les autres tableaux vides. Dès qu’un seul est calculable ou appreciation, remplis-les tous :`,
-    'entrees et resultats : tableaux [nom,type,sens] par champ, noms en minuscules_avec_soulignes, type parmi booléen, entier, date, fait_date, argent, durée, décimal, ou le nom exact d’une de tes enumerations ou structures. Pas d’entrée pour la date de version ou d’application : le serveur l’ajoute, toujours connue. Précise unités, périodes et périmètre.',
+    'entrees et resultats : tableaux [nom,type,sens] par champ, noms en minuscules_avec_soulignes, type parmi booléen, entier, date, fait_date, argent, durée, décimal, ou le nom exact d’une de tes enumerations ou structures. Pas d’entrée pour la date de version ou d’application : le serveur l’ajoute, toujours connue. Précise unités, périodes et périmètre. Un résultat par décision de l’article, dont la conclusion d’ensemble quand plusieurs conditions se cumulent. Aucun résultat ne recopie une entrée.',
     REPARTITION,
     'exemples : tableau de [cas,[ids mesures],donnees,resultat]. Au moins un courant, un inconnu (résultat « donnée manquante », sauf si les faits connus suffisent), un hors_champ (un fait de champ est faux) et un limite à chaque seuil ou délai, dont les données contiennent la valeur du texte en chiffres (10 pour « 10 % », dates ou durée pour un délai). Données et résultat en phrases précises.',
     'Si le texte permet deux lectures qui changent un résultat, ambiguites : [{segment,question,lectures:[{nom,lecture,exemple,resultat}]}]. Pour l’ambiguïté numéro 1, écris alors dans regles une règle par lecture (« si appréciation_lecture_1 est NomDeLaLecture ») et une règle « à qualifier » si aucune n’est choisie. Sans ces règles, ne déclare pas d’ambiguïté. enumerations : [{nom,variantes:[{nom,sens}]}], structures : [{nom,champs:[{nom,type,sens}]}]. confirmations uniquement sur demande.',
