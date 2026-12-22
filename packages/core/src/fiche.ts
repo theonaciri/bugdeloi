@@ -812,7 +812,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     // Le nom doit suivre l'entrée : « à qualifier (JourInclus ou JourExclu) » ne donne aucune réponse par lecture.
     const noms = nommees.join('|') || '(?!)'
     const choisies = new RegExp(
-      `lecture[ _]${numero}\\s*(?:(?:est |vaut )?égale? à|est|vaut|={1,2}|:)?\\s*(?:Présent\\s*(?:de\\s*)?)?[«"'(]?\\s*((?:${noms})(?:\\s*[»"')]?\\s*(?:,|/|ou)\\s*[«"'(]?\\s*(?:${noms}))*)(?![\\p{L}\\p{N}_])`,
+      `lecture[ _]${numero}\\s*(?:(?:est |vaut )?égale? à|est|vaut|={1,2}|:)?\\s*(?:Présent\\s*(?:(?:de|contenu)\\s*)?)?[«"'(]?\\s*((?:${noms})(?:\\s*[»"')]?\\s*(?:,|/|ou)\\s*[«"'(]?\\s*(?:${noms}))*)(?![\\p{L}\\p{N}_])`,
       'giu',
     )
     const employees = new Set(
@@ -923,7 +923,13 @@ export function rendre(
     '',
   ]
   if (source.sections.length)
-    out.push(`Hiérarchie LEGI : ${source.sections.join(' > ').replace(/[.\s]+$/, '')}.`, '')
+    out.push(
+      `Hiérarchie LEGI : ${source.sections
+        .join(' > ')
+        .replace(/\s+/g, ' ')
+        .replace(/[.\s]+$/, '')}.`,
+      '',
+    )
   out.push(
     `Empreinte normalisée SHA-256 \`${source.sha256}\`.`,
     '',

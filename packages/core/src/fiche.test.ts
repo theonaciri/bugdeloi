@@ -221,6 +221,7 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
     'appréciation_lecture_1 = « JourInclus » ou « JourExclu »',
     "appréciation_lecture_1 == 'JourInclus' ou 'JourExclu'",
     'appréciation_lecture_1 est égale à JourInclus, ou appréciation_lecture_1 est Présent JourExclu',
+    'appréciation_lecture_1 = Présent contenu JourInclus ou JourExclu',
   ])
     expect(lire(si)).toEqual([])
 
@@ -463,6 +464,13 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
   expect(proches.regles[0]?.si).toBe('date_début, date_debut et Date_Debut')
   // Un mot réservé garde son écriture : le contrôle doit le voir.
   expect(lireFormulaire({ entrees: [{ nom: 'Maximum' }] }).entrees[0]?.nom).toBe('Maximum')
+})
+
+test('un retour chariot dans un titre de section ne passe pas dans la fiche', () => {
+  const titre = 'Paragraphe 2 : Qualité \r\ndes soins'
+  const { content } = rendre({ ...source, sections: ['Livre II', titre] }, lireFormulaire(juste), options)
+  expect(content).toContain('Hiérarchie LEGI : Livre II > Paragraphe 2 : Qualité des soins.')
+  expect(content).not.toContain('\r')
 })
 
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {

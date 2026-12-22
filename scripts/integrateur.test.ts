@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test'
-import { decider, fichesEnErreur, messageCommit, type Train, viseLaFiche } from './integrateur.ts'
+import {
+  decider,
+  fichesEnErreur,
+  memeContenu,
+  messageCommit,
+  type Train,
+  viseLaFiche,
+} from './integrateur.ts'
 
 const a = 'corpus/analyses/LEGIARTI000000000001.md'
 const b = 'corpus/analyses/LEGIARTI000000000002.md'
@@ -81,4 +88,11 @@ test('distingue une remarque sur la fiche d’une remarque sur la traduction', (
   expect(viseLaFiche('Fiche : **A2 — Date inconnue.** Cas.')).toBe(true)
   expect(viseLaFiche('**A8 — Décision future.** Cas.\n\nFiche : **A8.2 — Champ.**')).toBe(true)
   expect(viseLaFiche('**A1.** La fiche dit : 3 mois.')).toBe(false)
+})
+
+test('une fin de ligne réécrite par Git n’est pas une modification ; le reste en est une', () => {
+  expect(memeContenu('Titre \r\nTexte\n', 'Titre \nTexte')).toBe(true)
+  expect(memeContenu('A\rB', 'A\rB')).toBe(true)
+  expect(memeContenu('A\rB', 'AB')).toBe(false)
+  expect(memeContenu('aide de 100 €', 'aide de 200 €')).toBe(false)
 })
