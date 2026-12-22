@@ -67,7 +67,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm'
-import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
+import { claimOneInTx, logDeskEvent, PRIORITE_CRITIQUE, type Tx } from './desk.ts'
 import { alreadyTranslatedTask, notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import {
@@ -91,7 +91,7 @@ const now = sql`statement_timestamp()`
 export const DEPOTS_PAR_SESSION = 12
 /** Refus successifs avant de confier la tâche à un autre agent. */
 export const REFUS_MAX = 6
-const PRIORITE = { seconde: 10, arbitrage: 20, critique: 25 } as const
+const PRIORITE = { seconde: 10, arbitrage: 20, critique: PRIORITE_CRITIQUE } as const
 /** Passages de critique avant la PR, si chacun trouve encore un défaut. */
 export const TOURS_DE_CRITIQUE = 3
 
@@ -365,6 +365,7 @@ const GRILLE = [
   'Le nom d’un résultat promet-il plus que ce que l’article décide ? Une condition nécessaire n’ouvre pas à elle seule un droit. « Peut » n’est pas « fait ».',
   'Essaie la veille, le jour et le lendemain de chaque date. Un fait postérieur efface-t-il à tort un effet déjà né ? À quelle date la situation est-elle observée ?',
   'Un pourcentage ou une moitié tombe-t-il entre deux centimes ? 10 % de 20,09 € = 2,009 € : comparer « 10 × montant » à la base, jamais un plafond arrondi.',
+  'Chaque comparaison a-t-elle son opérateur (<, ≤, =, ≥, >) et chaque règle emploie-t-elle les noms exacts des entrées ?',
   'Un choix reçu en entrée est-il vérifié contre les options que le texte permet ?',
   'Les données de deux personnes, organismes ou contrats sont-elles mélangées ?',
   'Un article cité, un ancien code ou un régime transitoire est-il supposé connu ?',

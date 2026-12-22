@@ -5,6 +5,7 @@
  * d'un second agent qui n'a pas vu le code, puis par la relecture.
  */
 import {
+  comparaisons,
   type Erreur,
   type Mesure,
   nombres,
@@ -71,11 +72,7 @@ const liste = (v: unknown): unknown[] =>
   Array.isArray(v) ? v.slice(0, 200) : v === undefined || v === null ? [] : [v]
 const mot = (v: unknown): string =>
   typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
-    ? String(v)
-        .replace(/[`<>\\]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 600)
+    ? comparaisons(String(v)).replace(/[`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 600)
     : ''
 /** Le code garde ses retours à la ligne et ses comparaisons. */
 const code = (v: unknown): string =>

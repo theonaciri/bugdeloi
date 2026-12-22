@@ -294,7 +294,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(await statuts()).toEqual(['ecartee', 'ecartee', 'a_critiquer'])
 
     // Le premier critique trouve un défaut et corrige ; le second n'en trouve plus.
-    const quatre = await appeler('prendre_travail', { modele: 'modele-d' })
+    const quatre = await appeler('prendre_travail', { modele: 'gpt-6.3-astra' })
     expect(quatre.t).toContain('FICHE À CRITIQUER')
     expect((await appeler('deposer_travail', { bail: quatre.bail, formulaire: form() })).t).toContain(
       '"critiques"',
@@ -306,7 +306,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       { segment: 'A1.1', cas: 'demande à une date inconnue', fiche: 'faux', texte: 'inconnu' },
     ]
     await appeler('deposer_travail', { bail: quatre.bail, formulaire: { ...form(), critiques } })
-    const cinq = await appeler('prendre_travail', { modele: 'modele-e' })
+    const cinq = await appeler('prendre_travail', { modele: 'gpt-6.3-astra' })
     expect(cinq.t).toContain('FICHE À CRITIQUER')
     await appeler('deposer_travail', { bail: cinq.bail, formulaire: { critiques: [] } })
 
@@ -318,7 +318,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'ecartee', 'ecartee', 'retenue'])
     const finale = depots.at(-1)
     expect(finale?.divergences).toHaveLength(2)
-    expect(finale?.model).toBe('modele-d')
+    expect(finale?.model).toBe('gpt-6.3-astra')
     expect(finale?.path).toBe(`corpus/analyses/${id}.md`)
     expect(finale?.content).toContain('`TravL1_1@v1`')
     const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
@@ -360,7 +360,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(un.t).toContain('RÉVISION')
       expect(un.t).toContain('date inconnue et date erronée')
       await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
-      const deux = await appeler('prendre_travail', { modele: 'b', role: 'analyser' })
+      const deux = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(deux.t).toContain('FICHE À CRITIQUER')
       await appeler('deposer_travail', { bail: deux.bail, formulaire: { critiques: [] } })
       const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, revisionId))
@@ -417,7 +417,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       )
     expect(await statuts()).toEqual(['lecture'])
     await appeler('deposer_travail', { bail: second.bail, formulaire: { ...form(), contradictions: [] } })
-    const critique = await appeler('prendre_travail', { modele: 'c' })
+    // La critique est réservée aux modèles forts : un petit modèle ne la voit pas et n'est pas bloqué.
+    for (const modele of ['subq-savant-1.4-free', 'claude-haiku-5-5', 'gemini-4-hydrogen'])
+      expect((await appeler('prendre_travail', { modele })).bail).toBe('')
+    const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon' })
     await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
     const depots = await db
       .select()

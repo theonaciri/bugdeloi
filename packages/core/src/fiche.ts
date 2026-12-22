@@ -169,13 +169,19 @@ const LISTES = [
 function objet(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
+/** « 10 × prime > prix » garde son opérateur. Entouré d'espaces, un chevron n'ouvre jamais de balise. */
+export const comparaisons = (texte: string) =>
+  texte
+    .replace(/[-=]+>/g, ' → ')
+    .replace(/([<>])\s*=/g, (_, c) => (c === '<' ? ' ≤ ' : ' ≥ '))
+    .replace(/[<>]/g, ' $& ')
 function texteDe(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (typeof value !== 'string') return ''
   return (
-    value
+    comparaisons(value)
       // Ni titre, ni citation, ni bloc, ni lien Markdown : la prose de l'agent reste du texte.
-      .replace(/[`#<>\\]/g, '')
+      .replace(/[`#\\]/g, '')
       .replace(/\[/g, '(')
       .replace(/\]/g, ')')
       .replace(/\s+/g, ' ')
@@ -299,6 +305,9 @@ function mots(nom: string): string[] {
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
 }
+/** La fiche écrirait ce nom autrement que les règles : mieux vaut le faire changer par l'agent. */
+const nomReserve = (nom: string) => RESERVES.has(mots(nom).join('_').toLowerCase())
+
 export function nomVariable(nom: string): string {
   const base = mots(nom).join('_').toLowerCase()
   if (!base) return ''
@@ -506,6 +515,11 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     for (const c of champs) {
       const nom = nomVariable(c.nom)
       if (!nom) refuse('NOM_INVALIDE', `Une ${liste} n'a pas de nom.`)
+      else if (nomReserve(c.nom))
+        refuse(
+          'NOM_RESERVE',
+          `« ${c.nom} » est un mot réservé de Catala : choisis un nom plus précis, comme « voix_pour » ou « part_maximum », et emploie-le aussi dans les règles et les exemples.`,
+        )
       else if (noms.has(nom)) refuse('NOM_DOUBLE', `« ${nom} » est donné deux fois.`)
       noms.add(nom)
       verifieType(`${liste} ${c.nom}`, c.type)
