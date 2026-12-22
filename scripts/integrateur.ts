@@ -753,18 +753,44 @@ function relancerControles(train: Train): boolean {
   return ids.length > 0
 }
 
-/**
- * Trains que la relecture a oubliés : sans avis depuis `oubliMs`, alors qu'un train plus récent a reçu le sien. Si aucun
- * train n'est relu, la relecture est en panne : les rouvrir n'y changerait rien.
- */
-export function oublies(trains: Train[], now: number, oubliMs = REGLAGES.oubliMs): Train[] {
-  return trains.filter(
-    (t) =>
-      t.relectures.length === 0 &&
-      t.remarques.length === 0 &&
-      now - t.createdAt >= oubliMs &&
-      trains.some((autre) => autre.createdAt > t.createdAt && autre.relectures.length > 0),
+export interface PrRecente {
+  createdAt: string
+  reviews: { body: string; authorAssociation: string }[]
+}
+/** Date d'ouverture de la PR la plus récente qui a reçu un vrai avis, 0 si aucune. Une approbation de garde-fous n'en est pas un. */
+export function derniereRelue(prs: PrRecente[]): number {
+  const relues = prs.filter((pr) =>
+    pr.reviews.some(
+      (r) => ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(r.authorAssociation) && r.body.trim().length > 40,
+    ),
   )
+  return Math.max(0, ...relues.map((pr) => Date.parse(pr.createdAt)))
+}
+/** Les dernières PR du dépôt, fermées et fusionnées comprises : un train relu quitte vite la liste des ouverts. */
+function prRecentes(): PrRecente[] {
+  const { sortie } = commande(
+    ['gh', 'pr', 'list', '--repo', REPO, '--state', 'all', '--limit', '20', '--json', 'createdAt,reviews'],
+    RACINE,
+  )
+  return JSON.parse(sortie) as PrRecente[]
+}
+
+/**
+ * Trains que la relecture a oubliés : sans avis depuis `oubliMs`, alors qu'une PR ouverte après eux a reçu le sien
+ * (`relue`). Si aucune n'est relue, la relecture est en panne : les rouvrir n'y changerait rien.
+ */
+export function oublies(
+  trains: Train[],
+  now: number,
+  relue: () => number,
+  oubliMs = REGLAGES.oubliMs,
+): Train[] {
+  const muets = trains.filter(
+    (t) => t.relectures.length === 0 && t.remarques.length === 0 && now - t.createdAt >= oubliMs,
+  )
+  if (!muets.length) return []
+  const derniere = relue()
+  return muets.filter((t) => derniere > t.createdAt)
 }
 
 /**
@@ -1256,15 +1282,21 @@ async function passage() {
       process.exitCode = 1
     }
   }
-  if (!dryRun)
-    for (const train of oublies(attendent, Date.now())) {
-      try {
-        rouvrirAilleurs(train)
-      } catch (error) {
-        console.error(`[intégrateur] ${train.branch} :`, error instanceof Error ? error.message : error)
-        process.exitCode = 1
-      }
+  let aRouvrir: Train[] = []
+  try {
+    if (!dryRun) aRouvrir = oublies(attendent, Date.now(), () => derniereRelue(prRecentes()))
+  } catch (error) {
+    console.error('[intégrateur] trains oubliés :', error instanceof Error ? error.message : error)
+    process.exitCode = 1
+  }
+  for (const train of aRouvrir) {
+    try {
+      rouvrirAilleurs(train)
+    } catch (error) {
+      console.error(`[intégrateur] ${train.branch} :`, error instanceof Error ? error.message : error)
+      process.exitCode = 1
     }
+  }
   try {
     await daterFusions()
   } catch (error) {

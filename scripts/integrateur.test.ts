@@ -8,6 +8,7 @@ import {
   composer,
   decider,
   depassee,
+  derniereRelue,
   fichesEnErreur,
   lireTrain,
   memeContenu,
@@ -334,17 +335,42 @@ test('un train relu pendant le passage n’est pas fermé', () => {
 
 test('un train oublié par la relecture repart, sauf si la relecture est en panne', () => {
   const minute = 60_000
-  const t = (number: number, ouvert: number, relu: boolean): Train => ({
+  const t = (number: number, ouvert: number, relu = false): Train => ({
     ...train,
     number,
     createdAt: ouvert * minute,
     relectures: relu ? ['x'] : [],
   })
-  const numeros = (trains: Train[], now: number) => oublies(trains, now * minute).map((x) => x.number)
-  expect(numeros([t(1, 0, false), t(2, 5, true)], 20)).toEqual([1])
-  // Trop tôt, déjà relu, ou aucune PR plus récente relue.
-  expect(numeros([t(1, 0, false), t(2, 5, true)], 19)).toEqual([])
-  expect(numeros([t(1, 0, true), t(2, 5, true)], 60)).toEqual([])
-  expect(numeros([t(1, 5, false), t(2, 0, true)], 60)).toEqual([])
-  expect(numeros([t(1, 0, false), t(2, 5, false)], 60)).toEqual([])
+  let lectures = 0
+  const numeros = (trains: Train[], now: number, relue: number) =>
+    oublies(trains, now * minute, () => {
+      lectures++
+      return relue * minute
+    }).map((x) => x.number)
+  expect(numeros([t(1, 0), t(2, 8)], 28, 5)).toEqual([1])
+  // Trop tôt ou déjà relu : GitHub n'est même pas interrogé.
+  lectures = 0
+  expect(numeros([t(1, 0)], 19, 5)).toEqual([])
+  expect(numeros([t(1, 0, true)], 60, 5)).toEqual([])
+  expect(lectures).toBe(0)
+  // Aucune PR plus récente relue.
+  expect(numeros([t(1, 5)], 60, 0)).toEqual([])
+  expect(numeros([t(1, 5)], 60, 5)).toEqual([])
+})
+
+test('la dernière PR relue se cherche aussi parmi les PR fermées, sans compter un avis de forme', () => {
+  const pr = (createdAt: string, body: string, authorAssociation = 'OWNER') => ({
+    createdAt,
+    reviews: [{ body, authorAssociation }],
+  })
+  const avis = 'Revue statique des quatre fiches N1, comparées aux textes LEGI.'
+  const prs = [
+    pr('2026-12-22T17:00:00Z', 'garde-fous approuvés'),
+    pr('2026-12-22T16:59:00Z', avis, 'NONE'),
+    pr('2026-12-22T16:56:00Z', avis),
+    pr('2026-12-22T16:40:00Z', avis),
+    { createdAt: '2026-12-22T17:21:00Z', reviews: [] },
+  ]
+  expect(derniereRelue(prs)).toBe(Date.parse('2026-12-22T16:56:00Z'))
+  expect(derniereRelue([])).toBe(0)
 })
