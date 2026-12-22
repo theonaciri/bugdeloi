@@ -367,20 +367,10 @@ export interface ArticleLie {
 }
 
 export type DeskLeaseContext = {
-  court?: boolean
-  essaiCourt?: {
-    empreinte: string
-    revision?: string
-    brouillon?: unknown
-    erreurs: { code: string; message: string }[]
-  }
-
   session: string
   model: string
   directives: number[]
   refusals: number
-  /** Seconde lecture rendue à l'aveugle, gardée pendant que l'agent la confronte à la première. */
-  lecture?: unknown
   /** Empreinte de l'interface remise pour une traduction : une fiche v2 arrivée entre-temps annule le dépôt. */
   contrat?: string
   /** Travail demandé par l'agent. */
@@ -491,6 +481,7 @@ export const SUBMISSION_STATUSES = [
  * auteur garde `model`, et le relecteur est dans `reviewerModel`.
  */
 export const WORK_STEPS = [
+  'tri',
   'lecture',
   'seconde_lecture',
   'arbitrage',

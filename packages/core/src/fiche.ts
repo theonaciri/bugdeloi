@@ -505,7 +505,7 @@ function mots(nom: string): string[] {
     .filter(Boolean)
 }
 /** La fiche écrirait ce nom autrement que les règles : mieux vaut le faire changer par l'agent. */
-export const nomReserve = (nom: string) => RESERVES.has(mots(nom).join('_').toLowerCase())
+const nomReserve = (nom: string) => RESERVES.has(mots(nom).join('_').toLowerCase())
 const motReserve = (nom: string) =>
   `« ${nom} » est un mot réservé de Catala : choisis un nom plus précis, comme « voix_pour » ou « part_maximum », et emploie-le aussi dans les règles et les exemples.`
 
@@ -615,7 +615,8 @@ const variantesDesResultats = (form: FicheForm) =>
 
 const URL_RE = /https?:\/\/|www\./i
 
-export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[]): Erreur[] {
+/** Classement seul : chaque segment et chaque mesure du texte est lu, et aucune règle n'est écartée sans le dire. */
+export function controlerClassement(form: FicheForm, segments: Segment[], mesures: Mesure[]): Erreur[] {
   const erreurs: Erreur[] = []
   const refuse = (code: string, message: string) => erreurs.push({ code, message })
   const parId = new Map(form.segments.map((s) => [s.id, s]))
@@ -665,7 +666,14 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   }
   for (const id of usages.keys())
     if (!mesures.some((m) => m.id === id)) refuse('MESURE_INCONNUE', `${id} n'existe pas dans ce texte.`)
+  return erreurs
+}
 
+export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[]): Erreur[] {
+  const erreurs = controlerClassement(form, segments, mesures)
+  const refuse = (code: string, message: string) => erreurs.push({ code, message })
+  const texteSegment = new Map(segments.map((s) => [s.id, s.texte]))
+  const usages = new Map(form.mesures.map((m) => [m.id, m]))
   const actifs = form.segments.filter((s) => s.classe === 'calculable' || s.classe === 'appreciation')
   const toutTexte = JSON.stringify(form)
   if (URL_RE.test(toutTexte)) refuse('LIEN', "Retire les liens : la fiche ne cite que le texte de l'article.")

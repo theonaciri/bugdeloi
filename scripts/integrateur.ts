@@ -1139,7 +1139,7 @@ export function parcours(d: {
   if (d.step === 'revision') return `nouvelle version après un défaut${points}. **Jamais critiquée**`
   if (d.step === 'arbitrage') return `deux lectures, puis arbitrage${points}. **Jamais critiquée**`
   if (d.step === 'seconde_lecture') return `deux lectures concordantes${points}. **Jamais critiquée**`
-  if (d.step === 'lecture') return 'une seule lecture, article sans règle'
+  if (d.step === 'lecture') return 'une seule lecture. **Jamais critiquée**'
   return `parcours inconnu${points}`
 }
 

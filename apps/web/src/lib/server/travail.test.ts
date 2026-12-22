@@ -35,7 +35,6 @@ import {
   prendreTravail,
   REFUS_MAX,
   recoitEssai,
-  sansCritique,
   signalerFiche,
   toutFinir,
 } from './travail.ts'
@@ -266,7 +265,11 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
   })
 
   const surface = travailSurface(() => db)
-  const appeler = async (name: string, args: Record<string, unknown>) => {
+  /** « a », « b »… : des modèles forts d'une même famille. Un nom qui commence par « petit » reste un petit modèle. */
+  const nommer = (modele: unknown) =>
+    /^petit|sonnet|haiku|gpt|gemini|subq/.test(String(modele)) ? modele : `claude-sonnet-5-5-${modele}`
+  const appeler = async (name: string, brut: Record<string, unknown>) => {
+    const args = 'modele' in brut ? { ...brut, modele: nommer(brut.modele) } : brut
     const r = (await surface.call({ name, arguments: args })) as { content: { text: string }[] }
     const t = r.content[0]?.text ?? ''
     return { t, bail: /^BAIL : (\S+)$/m.exec(t)?.[1] ?? '', session: /^SESSION : (\S+)$/m.exec(t)?.[1] ?? '' }
@@ -378,16 +381,15 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(t).toContain('mot […]')
       expect(t.split('CITÉ.')).toHaveLength(2)
       for (const absent of ['ANCIENNE VERSION', 'LOINTAIN', 'MODIFICATEUR']) expect(t).not.toContain(absent)
-      // Le voisin change après la première lecture : la seconde compare sur les mêmes extraits, sans voir la première.
+      // Le voisin change après la rédaction : le critique juge sur les mêmes extraits que l'auteur.
       const suite = await appeler('deposer_travail', { bail, formulaire: form() })
       expect(suite.t).toContain('ACCEPTÉ')
       await ecrire((tx) =>
         tx.update(legalArticle).set({ contentText: 'VOISIN MODIFIÉ.' }).where(eq(legalArticle.id, voisin)),
       )
-      const deux = await appeler('prendre_travail', { modele: 'b', pseudo: 'b', role: 'analyser' })
+      const deux = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(deux.t).toContain('VOISIN : le délai')
       expect(deux.t).not.toContain('MODIFIÉ')
-      expect(deux.t).not.toContain('Durée maximale pour demander.')
 
       // Refusée, la fiche repart avec l'extrait du jour ; son critique garde celui du correcteur.
       await appeler('rendre_travail', { bail: deux.bail, motif: 'essai' })
@@ -412,6 +414,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(critique.t).toContain('FICHE À CRITIQUER')
       expect(critique.t).toContain('VOISIN MODIFIÉ')
     } finally {
+      // Un agent qui rend ou dépose reçoit aussitôt une autre tâche, parfois l'un de ces articles.
+      await ecrire((tx) => tx.delete(deskTask).where(like(deskTask.id, 'analyst-LEGIARTI9991000009%')))
       await ecrire((tx) =>
         tx.delete(legalArticle).where(
           inArray(
@@ -427,129 +431,12 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     await vider()
   })
 
-  test('format court sous bail : refus rejouable, correction ciblée et seconde lecture aveugle', async () => {
-    const avant = process.env.BUGDELOI_ECO
-    process.env.BUGDELOI_ECO = '1'
-    try {
-      const un = await appeler('prendre_travail', { modele: 'subq', role: 'analyser', format: 'court' })
-      expect(un.t).toContain('"court":')
-      const f = form()
-      const compact = {
-        segments: f.segments.map((x) => [x.id, x.classe, x.raison]),
-        mesures: [],
-        entrees: f.entrees.map((x) => [x.nom, x.type, x.sens]),
-        resultats: f.resultats.map((x) => [x.nom, x.type, x.sens]),
-        regles: f.regles.map((x) => [x.segments, x.si, x.alors]),
-        exemples: f.exemples.map((x) => [x.cas, x.mesures ?? [], x.donnees, x.resultat]),
-      }
-      const envoyer = (court: unknown) => appeler('deposer_travail', { bail: un.bail, formulaire: { court } })
-      const refus = await envoyer(compact)
-      expect(refus.t).toContain('M1')
-      expect((await envoyer(compact)).t).toEqual(refus.t)
-      const revision = /"revision":"(\w+)"/.exec(refus.t)?.[1]
-      expect(revision).toBeTruthy()
-      const ok = await envoyer({ revision, modifications: { ajouter: { mesures: f.mesures } } })
-      expect(ok.t).toContain('ACCEPTÉ')
-      const rejoue = await envoyer({ revision, modifications: { ajouter: { mesures: f.mesures } } })
-      expect(rejoue.t).toContain('SESSION TERMINÉE')
-      // Rejoué sans l'enveloppe « court », le dépôt accepté ne donne pas non plus de tâche ordinaire.
-      const nu = await appeler('deposer_travail', { bail: un.bail, formulaire: compact })
-      expect(nu.t).toContain('SESSION TERMINÉE')
-      expect(nu.bail).toBe('')
-      expect(rejoue.bail).toBe('')
-      expect(await statuts()).toEqual(['lecture'])
-      const deux = await appeler('prendre_travail', { modele: 'autre', role: 'analyser' })
-      expect(deux.t).not.toContain('Durée maximale pour demander.')
-      expect(deux.t).not.toContain('"court":')
-    } finally {
-      if (avant === undefined) delete process.env.BUGDELOI_ECO
-      else process.env.BUGDELOI_ECO = avant
-      await vider()
-    }
-  })
-  test('pilote désactivé, puis une correction et un seul autre modèle avant suspension', async () => {
-    const avant = process.env.BUGDELOI_ECO
-    try {
-      const prendre = (modele: string) =>
-        appeler('prendre_travail', { modele, pseudo: modele, format: 'court' })
-      delete process.env.BUGDELOI_ECO
-      expect((await prendre('alpha')).t).toContain('indisponible')
-      process.env.BUGDELOI_ECO = '1'
-      const a = await prendre('alpha')
-      const refuser = (bail: string, court: unknown) =>
-        appeler('deposer_travail', { bail, formulaire: { court } })
-      expect((await refuser(a.bail, { segments: [1] })).t).toContain('Une seule correction')
-      expect((await refuser(a.bail, { segments: [2] })).t).toContain('SESSION TERMINÉE')
-      expect(
-        (await appeler('prendre_travail', { modele: 'alpha', pseudo: 'renomme', format: 'court' })).bail,
-      ).toBe('')
-      const b = await prendre('beta')
-      expect(b.bail).toBeTruthy()
-      expect((await refuser(b.bail, {})).t).toContain('SESSION TERMINÉE')
-      expect((await prendre('gamma')).bail).toBe('')
-      expect(await statuts()).toEqual([])
-      expect(
-        (await appeler('prendre_travail', { modele: 'normal', pseudo: 'normal', role: 'analyser' })).bail,
-      ).toBeTruthy()
-    } finally {
-      if (avant === undefined) delete process.env.BUGDELOI_ECO
-      else process.env.BUGDELOI_ECO = avant
-      await vider()
-    }
-  })
-
-  test('un dossier court rendu ou expiré compte comme un essai', async () => {
-    const avant = process.env.BUGDELOI_ECO
-    process.env.BUGDELOI_ECO = '1'
-    try {
-      const prendre = (modele: string, pseudo = modele) =>
-        appeler('prendre_travail', { modele, pseudo, format: 'court' })
-      const a = await prendre('alpha')
-      expect(a.bail).toBeTruthy()
-      await appeler('rendre_travail', { bail: a.bail, motif: 'trop long' })
-      expect((await prendre('alpha', 'renomme')).bail).toBe('')
-      const b = await prendre('beta')
-      expect(b.bail).toBeTruthy()
-      await ecrire((tx) =>
-        tx
-          .update(deskTask)
-          .set({ leaseExpiresAt: new Date(Date.now() - 60_000) })
-          .where(eq(deskTask.id, taskId)),
-      )
-      expect((await prendre('gamma')).bail).toBe('')
-      const ordinaire = await appeler('prendre_travail', { modele: 'n', pseudo: 'n', role: 'analyser' })
-      expect(ordinaire.bail).toBeTruthy()
-    } finally {
-      if (avant === undefined) delete process.env.BUGDELOI_ECO
-      else process.env.BUGDELOI_ECO = avant
-      await vider()
-    }
-  })
-
-  test('une contradiction envoie à l’arbitrage ; une session qui renonce ne reçoit plus la tâche', async () => {
-    const un = await appeler('prendre_travail', { modele: 'a' })
-    await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
-    const deux = await appeler('prendre_travail', { modele: 'b' })
-    await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
-    const contradictions = ['Le 1er mai : recevable pour l’un, irrecevable pour l’autre.']
-    await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions } })
-    expect(await statuts()).toEqual(['lecture', 'lecture'])
-
-    const trois = await appeler('prendre_travail', { modele: 'c' })
-    expect(trois.t).toContain('Contradiction : Le 1er mai')
-    const apres = await appeler('rendre_travail', { bail: trois.bail, motif: 'texte trop long' })
+  test('une session qui renonce ne reçoit plus la tâche ; un texte changé annule le bail', async () => {
+    const un = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+    const apres = await appeler('rendre_travail', { bail: un.bail, motif: 'texte trop long' })
     expect(apres.t).toContain('Aucune tâche libre')
-    expect((await appeler('prendre_travail', { modele: 'd' })).t).toContain('ARBITRAGE')
-    // LEGI change un mot pendant un bail : le dépôt fait sur l'ancien texte est annulé.
-    const neuf = await appeler('prendre_travail', { modele: 'e' })
-    expect(neuf.bail).toBe('')
-    const [bail] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
-    expect(bail?.leaseContext?.model).toBe('d')
-    await ecrire(async (tx) => {
-      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
-      await tx.delete(deskTask).where(eq(deskTask.id, taskId))
-    })
-    const avant = await appeler('prendre_travail', { modele: 'f' })
+    const avant = await appeler('prendre_travail', { modele: 'f', pseudo: 'f', role: 'analyser' })
+    expect(avant.bail).not.toBe('')
     const change = (t: string) =>
       ecrire((tx) =>
         tx
@@ -563,14 +450,80 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     )
     expect(await statuts()).toEqual([])
     await change(text)
-    await ecrire(async (tx) => {
-      await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
-      await tx.delete(workError).where(eq(workError.taskId, taskId))
-      await tx.delete(deskTask).where(eq(deskTask.id, taskId))
-    })
+    await vider()
   })
 
-  test('refus précis, seconde lecture aveugle, arbitrage, puis fiche retenue', async () => {
+  test('un petit modèle classe, un modèle fort écrit, un critique d’une autre famille relit', async () => {
+    const petit = { modele: 'petit', pseudo: 'petit' }
+    const un = await appeler('prendre_travail', petit)
+    expect(un.t).toContain('TÂCHE : classer les passages')
+    expect(un.t).not.toContain('regles')
+    const { segments, mesures } = form()
+    const refus = await appeler('deposer_travail', { bail: un.bail, formulaire: { segments } })
+    expect(refus.t).toContain('M1 « deux mois »')
+    const ecartee = segments.map((s) => ({ ...s, classe: 'hors_perimetre' }))
+    const regle = await appeler('deposer_travail', {
+      bail: un.bail,
+      formulaire: { segments: ecartee, mesures: [{ ...mesures[0], usage: 'hors_perimetre' }] },
+    })
+    expect(regle.t).toContain('Classe-le calculable.')
+    // Une interface envoyée quand même est ignorée : seul le classement est gardé.
+    expect((await appeler('deposer_travail', { bail: un.bail, formulaire: form() })).t).toContain('ACCEPTÉ')
+    const [tri] = await db.select().from(workSubmission).where(eq(workSubmission.taskId, taskId))
+    expect(tri).toMatchObject({
+      step: 'tri',
+      status: 'lecture',
+      content: '',
+      form: { regles: [], entrees: [] },
+    })
+    // La rédaction n'est jamais proposée à un petit modèle, même s'il demande une traduction.
+    expect((await appeler('prendre_travail', { ...petit, pseudo: 'p2', role: 'traduire' })).bail).toBe('')
+
+    const deux = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+    expect(deux.t).toContain('CLASSEMENT PROPOSÉ')
+    expect(deux.t).toContain('- A1.1 calculable : Fixe le délai de présentation.')
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
+    expect(await statuts()).toEqual(['ecartee', 'a_critiquer'])
+
+    for (const modele of ['petit', 'claude-opus-5-6'])
+      expect((await appeler('prendre_travail', { modele, pseudo: 'c', role: 'analyser' })).bail).toBe('')
+    const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+    expect(critique.t).toContain('FICHE À CRITIQUER')
+    await appeler('deposer_travail', { bail: critique.bail, formulaire: approuver(critique.t) })
+    expect(await statuts()).toEqual(['ecartee', 'ecartee', 'retenue'])
+    await vider()
+  })
+
+  test('un article sans règle est fini dès son classement', async () => {
+    const sans = 'LEGIARTI999100000002'
+    const phrase = 'Le conseil comprend des membres.'
+    await ecrire(async (tx) => {
+      const [article] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
+      const contenu = { contentHtml: `<p>${phrase}</p>`, contentText: phrase, textSha256: sha256Hex(phrase) }
+      if (article) await tx.insert(legalArticle).values({ ...article, id: sans, num: 'L1-2', ...contenu })
+    })
+    const sujet = `analyst-${sans}`
+    try {
+      await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+      const un = await appeler('prendre_travail', { modele: 'petit', pseudo: 'petit' })
+      expect(un.t).toContain("l'article L1-2")
+      const segments = [{ id: 'A1', classe: 'hors_perimetre', raison: 'Composition générale du conseil.' }]
+      await appeler('deposer_travail', { bail: un.bail, formulaire: { segments } })
+      const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, sujet))
+      expect(depots).toMatchObject([{ status: 'retenue', step: 'lecture' }])
+      expect(depots[0]?.content).not.toContain('```catala')
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(eq(workSubmission.taskId, sujet))
+        await tx.delete(event).where(eq(event.subject, sujet))
+        await tx.delete(deskTask).where(eq(deskTask.id, sujet))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, sans))
+      })
+      await vider()
+    }
+  })
+
+  test('refus précis, critique qui corrige, puis fiche retenue', async () => {
     const un = await appeler('prendre_travail', { modele: 'modele-a' })
     expect(un.t).toContain('[A1.1] La demande est présentée')
     expect(un.t).toContain('Pense à la borne.')
@@ -590,26 +543,17 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(erreurs.map((e) => e.code)).toContain('MESURE_OUBLIEE')
     expect(erreurs[0]?.directives).toHaveLength(1)
 
-    // Le premier lecteur ne reçoit pas la seconde lecture de son propre article.
+    // L'auteur ne reçoit pas la critique de sa propre fiche.
     const depose = await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
     expect(depose.t).toContain('ACCEPTÉ')
     expect(depose.t).toContain('Aucune tâche libre')
     expect((await appeler('deposer_travail', { bail: 'inconnu', formulaire: form() })).t).toContain(
       'Ce bail est clos',
     )
-    // L'ancien guichet ne reçoit pas non plus un article à moitié lu.
+    // L'ancien guichet ne reçoit pas non plus une fiche en attente de critique.
     expect(await claimTask(db, { handle: 'ancien', role: 'analyst', family: 'openai' })).toBeNull()
 
-    const deux = await appeler('prendre_travail', { modele: 'modele-b' })
-    expect(deux.t).not.toContain('ARBITRAGE')
-    expect(deux.t).not.toContain('modele-a')
-    await appeler('deposer_travail', { bail: deux.bail, formulaire: form('calculable') })
-
-    const trois = await appeler('prendre_travail', { modele: 'modele-c' })
-    expect(trois.t).toContain('ARBITRAGE')
-    expect(trois.t).toContain('A1.2 : lecture 1 « hors_perimetre »')
-    await appeler('deposer_travail', { bail: trois.bail, formulaire: form() })
-    expect(await statuts()).toEqual(['ecartee', 'ecartee', 'a_critiquer'])
+    expect(await statuts()).toEqual(['a_critiquer'])
 
     // Le premier critique trouve un défaut et corrige ; le second n'en trouve plus.
     const quatre = await appeler('prendre_travail', { modele: 'gpt-6.3-astra' })
@@ -624,7 +568,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       { segment: 'A1.1', cas: 'demande à une date inconnue', fiche: 'faux', texte: 'inconnu' },
     ]
     await appeler('deposer_travail', { bail: quatre.bail, formulaire: { ...form(), critiques } })
-    const cinq = await appeler('prendre_travail', { modele: 'gpt-6.3-astra' })
+    const cinq = await appeler('prendre_travail', { modele: 'gemini-4-neon' })
     expect(cinq.t).toContain('FICHE À CRITIQUER')
     await appeler('deposer_travail', { bail: cinq.bail, formulaire: approuver(cinq.t) })
 
@@ -633,9 +577,9 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       .from(workSubmission)
       .where(eq(workSubmission.taskId, taskId))
       .orderBy(workSubmission.id)
-    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'ecartee', 'ecartee', 'retenue'])
+    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
     const finale = depots.at(-1)
-    expect(finale?.divergences).toHaveLength(2)
+    expect(finale?.divergences).toHaveLength(1)
     expect(finale?.model).toBe('gpt-6.3-astra')
     expect(finale?.path).toBe(`corpus/analyses/${id}.md`)
     expect(finale?.content).toContain('`TravL1_1@v1`')
@@ -682,8 +626,6 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(un.t).toContain('RÉVISION')
       expect(un.t).toContain('date inconnue et date erronée')
       await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
-      // Une révision répond à un défaut : elle passe devant un critique même quand le tirage l'en dispenserait.
-      expect(sansCritique(revisionId)).toBe(true)
       const deux = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(deux.t).toContain('FICHE À CRITIQUER')
       await appeler('deposer_travail', { bail: deux.bail, formulaire: approuver(deux.t) })
@@ -707,52 +649,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     }
   })
 
-  test('une fiche sur deux va droit à la relecture', async () => {
-    const direct = 'LEGIARTI999100000002'
-    expect([sansCritique(taskId), sansCritique(`analyst-${direct}`)]).toEqual([false, true])
-    const tirages = Array.from({ length: 400 }, (_, i) => sansCritique(`analyst-LEGIARTI${i}`)).filter(
-      Boolean,
-    )
-    expect(tirages.length).toBeGreaterThan(160)
-    expect(tirages.length).toBeLessThan(240)
-    await vider()
-    const subject = `analyst-${direct}`
-    await ecrire(async (tx) => {
-      const [article] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
-      if (article) await tx.insert(legalArticle).values({ ...article, id: direct, num: 'L1-2' })
-    })
-    try {
-      // Le premier article est tenu par un autre agent : les suivants reçoivent celui-ci.
-      await appeler('prendre_travail', { modele: 'x', role: 'analyser' })
-      const un = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
-      expect(un.t).toContain("l'article L1-2")
-      await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
-      const deux = await appeler('prendre_travail', { modele: 'b', role: 'analyser' })
-      await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
-      await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
-      const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, subject))
-      expect(depots.map((d) => [d.status, d.reviewRound]).sort()).toEqual([
-        ['ecartee', 0],
-        ['retenue', 0],
-      ])
-    } finally {
-      await ecrire(async (tx) => {
-        await tx.delete(workSubmission).where(eq(workSubmission.taskId, subject))
-        await tx.delete(event).where(eq(event.subject, subject))
-        await tx.delete(deskTask).where(eq(deskTask.id, subject))
-        await tx.delete(legalArticle).where(eq(legalArticle.id, direct))
-      })
-      await vider()
-    }
-  })
-
   test('une fiche que personne ne critique part à la relecture après deux heures', async () => {
     await vider()
     const un = await appeler('prendre_travail', { modele: 'a' })
     await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
-    const deux = await appeler('prendre_travail', { modele: 'b' })
-    await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
-    await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
     expect((await statuts()).at(-1)).toBe('a_critiquer')
     // Trop tôt.
     expect(await libererCritiques(db)).toBe(0)
@@ -799,6 +699,17 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(critique.t).toContain('FICHE À CRITIQUER')
     expect(await libererCritiques(db)).toBe(0)
     await appeler('rendre_travail', { bail: critique.bail, motif: 'quota' })
+    // Écrite par un petit modèle, ou par la famille du relecteur final, elle attend un critique sans limite.
+    const signer = (model: string, family: 'openai' | 'anthropic' | 'local-autre') =>
+      ecrire((tx) => tx.update(workSubmission).set({ model, family }).where(eq(workSubmission.id, derriere)))
+    for (const [model, family] of [
+      ['subq-savant-1.4-free', 'local-autre'],
+      ['gpt-6.3-astra', 'openai'],
+    ] as const) {
+      await signer(model, family)
+      expect(await libererCritiques(db)).toBe(0)
+    }
+    await signer('claude-sonnet-5-5', 'anthropic')
     expect(await libererCritiques(db)).toBe(1)
     expect((await statuts()).at(-1)).toBe('retenue')
     const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
@@ -811,11 +722,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     await vider()
     const un = await appeler('prendre_travail', { modele: 'a' })
     await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
-    const deux = await appeler('prendre_travail', { modele: 'b' })
-    await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
-    await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
 
-    const critique = await appeler('prendre_travail', { modele: 'claude-sonnet-5-5' })
+    const critique = await appeler('prendre_travail', { modele: 'gpt-6.3-astra' })
     expect(critique.t).toContain('regles :\n1. {')
     const critiques = [{ segment: 'A1.1', cas: 'demande le 2 mai', fiche: 'vrai', texte: 'délai dépassé' }]
     const exemple = { cas: 'courant', donnees: 'origine 1er mars, demande 2 mai', resultat: 'faux' }
@@ -870,28 +778,22 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     await vider()
   })
 
-  test('une fiche refusée deux fois attend un modèle fort', async () => {
+  test('une fiche refusée n’est corrigée que par un modèle fort', async () => {
     await vider()
     const { bail } = await appeler('prendre_travail', { modele: 'a' })
     await appeler('deposer_travail', { bail, formulaire: form() })
-    const refuser = () =>
-      ecrire((tx) =>
-        tx
-          .update(workSubmission)
-          .set({ status: 'refusee', note: 'Cas faux : demande le 1er mai.' })
-          .where(eq(workSubmission.taskId, taskId)),
-      )
-    await refuser()
-    const petit = await appeler('prendre_travail', { modele: 'petit' })
-    expect(petit.t).toContain('CORRECTION')
-    await appeler('deposer_travail', { bail: petit.bail, formulaire: form() })
-    await refuser()
-    expect((await appeler('prendre_travail', { modele: 'petit-2' })).bail).toBe('')
+    await ecrire((tx) =>
+      tx
+        .update(workSubmission)
+        .set({ status: 'refusee', note: 'Cas faux : demande le 1er mai.' })
+        .where(eq(workSubmission.taskId, taskId)),
+    )
+    expect((await appeler('prendre_travail', { modele: 'petit' })).bail).toBe('')
     expect((await appeler('prendre_travail', { modele: 'gpt-6.2-sol' })).t).toContain('Cas faux')
     await vider()
   })
 
-  test('deux lectures concordantes suffisent ; trop de refus rendent la tâche ; une session pleine passe le relais', async () => {
+  test('un critique relit toute la fiche ; trop de refus rendent la tâche ; une session pleine passe le relais', async () => {
     await ecrire(async (tx) => {
       await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
       await tx.delete(deskTask).where(eq(deskTask.id, taskId))
@@ -902,13 +804,6 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect((await appeler('deposer_travail', { bail: premier.bail, formulaire: form() })).t).toContain(
       'DÉJÀ ACCEPTÉ',
     )
-    const second = await appeler('prendre_travail', { modele: 'b' })
-    for (let i = 0; i < 2; i++)
-      expect((await appeler('deposer_travail', { bail: second.bail, formulaire: form() })).t).toContain(
-        'DERNIÈRE ÉTAPE',
-      )
-    expect(await statuts()).toEqual(['lecture'])
-    await appeler('deposer_travail', { bail: second.bail, formulaire: { ...form(), contradictions: [] } })
     // La critique est réservée aux modèles forts : un petit modèle ne la voit pas et n'est pas bloqué.
     for (const modele of ['subq-savant-1.4-free', 'claude-haiku-5-5', 'gemini-4-hydrogen'])
       expect((await appeler('prendre_travail', { modele })).bail).toBe('')
@@ -923,7 +818,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(redaction.t).toContain("l'article L1-2")
       expect(redaction.t).not.toContain('FICHE À CRITIQUER')
       // Un modèle fort qui renonce laisse la critique à un autre modèle fort.
-      const renonce = await appeler('prendre_travail', { modele: 'claude-sonnet-5-5', role: 'analyser' })
+      const renonce = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(renonce.t).toContain('FICHE À CRITIQUER')
       await appeler('rendre_travail', { bail: renonce.bail, motif: 'texte trop long' })
       expect((await appeler('prendre_travail', { modele: 'petit-2', role: 'analyser' })).bail).toBe('')
@@ -1012,7 +907,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       .from(workSubmission)
       .where(eq(workSubmission.taskId, taskId))
       .orderBy(workSubmission.id)
-    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
+    expect(depots.map((d) => d.status)).toEqual(['ecartee', 'retenue'])
 
     await ecrire(async (tx) => {
       await tx.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
@@ -1028,7 +923,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     // Un autre pseudo la reprend aussitôt.
     expect((await appeler('prendre_travail', { modele: 'fort', pseudo: 'autre' })).bail).not.toBe('')
 
-    const plein = lireIdentite({ modele: 'x' })
+    const plein = lireIdentite({ modele: 'claude-sonnet-5-5' })
     const modele = {
       taskId,
       role: 'analyst' as const,

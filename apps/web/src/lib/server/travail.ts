@@ -2,14 +2,12 @@
  * Guichet MCP : une tâche complète à la fois, un formulaire à rendre, un verdict immédiat et la tâche suivante.
  *
  * Parcours d'une analyse :
- * 1. un premier agent lit l'article. Un article sans aucune règle est retenu aussitôt ;
- * 2. sinon un second agent, d'une autre session, lit l'article sans savoir qu'une lecture existe ;
- *    Il reçoit ensuite la première lecture et confronte les résultats des deux ;
- * 3. si les deux lectures divergent, un troisième agent reçoit les deux et tranche ;
- * 4. un critique d'une autre session cherche des contre-exemples et corrige ; un second critique passe après lui ;
- * 5. si la relecture met la fiche en cause, l'intégrateur la rend et un autre agent la corrige avec la remarque,
- *    puis elle repasse devant un critique.
- * L'accord de deux lectures est un filtre, jamais un marqueur de preuve (AGENTS.md §4.2).
+ * 1. un petit modèle classe les passages. Un article sans aucune règle est alors fini ;
+ * 2. sinon un modèle fort écrit la fiche, avec ce classement à vérifier. Il peut aussi prendre un article non classé ;
+ * 3. un critique fort d'une autre famille cherche des contre-exemples et corrige ; un second critique passe après lui ;
+ * 4. si la relecture met la fiche en cause, l'intégrateur la rend et un modèle fort la corrige avec la remarque, puis elle
+ *    repasse devant un critique.
+ * Un avis d'agent est un filtre, jamais un marqueur de preuve (AGENTS.md §4.2).
  *
  * L'agent n'a ni clone, ni Git, ni script. Le serveur écrit la fiche et l'intégrateur la porte dans une PR.
  */
@@ -18,8 +16,8 @@ import {
   type ArticleSource,
   CAS,
   CLASSES,
-  comparer,
   controler,
+  controlerClassement,
   decouper,
   type Erreur,
   enParties,
@@ -85,7 +83,6 @@ import { articlesLies, texteLies } from './articles-lies.ts'
 import {
   claimOneInTx,
   depotDuCycle,
-  ECO_PRISE,
   FICHE_RELUE,
   fortParDefaut,
   logDeskEvent,
@@ -93,7 +90,6 @@ import {
   type Tx,
 } from './desk.ts'
 import { alreadyTranslatedTask, currentDeskTask, notaText, taskLabel } from './desk-catalog.ts'
-import { analyserCourt, type Brouillon, court } from './eco.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import { computeWorkStats, workStats } from './model-stats.ts'
 import {
@@ -109,6 +105,7 @@ import {
   texteTraduction,
   traductionPubliee,
 } from './travail-traduction.ts'
+import { texteClassement, texteTri } from './travail-tri.ts'
 
 const readWrite = { accessMode: 'read write' } as const
 const now = sql`statement_timestamp()`
@@ -117,14 +114,14 @@ const now = sql`statement_timestamp()`
 export const DEPOTS_PAR_SESSION = 12
 /** Refus successifs avant de confier la tâche à un autre agent. */
 export const REFUS_MAX = 6
-const PRIORITE = { seconde: 10, arbitrage: 20, critique: PRIORITE_CRITIQUE } as const
+/** `redaction` : article trié par un petit modèle, à écrire par un modèle fort. `seconde` et `arbitrage` : traductions. */
+const PRIORITE = { redaction: 5, seconde: 10, arbitrage: 20, critique: PRIORITE_CRITIQUE } as const
 /** Passages de critique avant la PR, si chacun trouve encore un défaut. */
 export const TOURS_DE_CRITIQUE = 3
 
 type Famille = (typeof DESK_FAMILIES)[number]
 type Role = 'analyst' | 'translate'
 export interface Identite {
-  court?: boolean
   pseudo: string
   famille: Famille
   modele: string
@@ -157,7 +154,6 @@ export function lireIdentite(args: Record<string, unknown>): Identite {
   const famille = texte(args.famille).toLowerCase()
   const session = texte(args.session).toLowerCase()
   return {
-    ...(args.format === 'court' && process.env.BUGDELOI_ECO === '1' ? { court: true } : {}),
     pseudo: PSEUDO.test(pseudo) ? pseudo.toLowerCase() : 'anonymous',
     famille: DESK_FAMILIES.find((f) => f === famille) ?? familleDuModele(modele),
     modele: modele || 'inconnu',
@@ -176,7 +172,9 @@ const ROLES: Record<string, Role> = {
 }
 
 /** Une session garde le même travail : son contexte lui sert. Sans demande, une sur deux traduit, l'autre analyse. */
-export function ordreDesRoles(identite: Pick<Identite, 'role' | 'session'>): Role[] {
+/** Un petit modèle ne fait que du classement. */
+export function ordreDesRoles(identite: Pick<Identite, 'role' | 'session' | 'modele'>): Role[] {
+  if (!fortParDefaut(identite.modele)) return ['analyst']
   const traduit = Number.parseInt(sha256Hex(identite.session).slice(0, 2), 16) % 2 === 0
   const premier = identite.role ?? (traduit ? 'translate' : 'analyst')
   return premier === 'translate' ? ['translate', 'analyst'] : ['analyst', 'translate']
@@ -282,7 +280,6 @@ const EXEMPLE = `{
 export function texteTache(
   source: ArticleSource,
   consignes: Consigne[],
-  arbitrage: { lectures: FicheForm[]; ecarts: string[] } | null,
   correction: { id: number; form: FicheForm; remarque: string } | null = null,
 ): string {
   const segments = decouper(source.html)
@@ -341,17 +338,6 @@ export function texteTache(
   ]
   if (consignes.length)
     lignes.push('', 'POINTS À VÉRIFIER avant de déposer :', ...consignes.map((c) => `- ${c.body}`))
-  if (arbitrage) {
-    lignes.push(
-      '',
-      'ARBITRAGE : deux agents ont déjà lu cet article, et leurs lectures divergent :',
-      ...arbitrage.ecarts.map((e) => `- ${e}`),
-      '',
-      'Relis le texte, tranche chaque point et rends un formulaire complet. Ne fais pas une moyenne : garde ce que le texte dit. Si le texte permet vraiment les deux, garde le segment calculable, décris la question dans ambiguites avec un exemple par lecture, et n’en choisis aucune dans les règles.',
-      `Lecture 1 : ${JSON.stringify(arbitrage.lectures[0])}`,
-      `Lecture 2 : ${JSON.stringify(arbitrage.lectures[1])}`,
-    )
-  }
   if (correction) {
     lignes.push(
       '',
@@ -366,30 +352,6 @@ export function texteTache(
     )
   }
   return lignes.filter((l, i) => l !== '' || lignes[i - 1] !== '').join('\n')
-}
-
-/** Après sa lecture aveugle, le second agent applique les règles de chacun aux exemples de l'autre. */
-function texteConfrontation(premiere: FicheForm): string {
-  return [
-    "DERNIÈRE ÉTAPE pour cet article. Ta lecture est enregistrée. Voici celle d'un autre agent, faite sans voir la tienne :",
-    JSON.stringify(premiere),
-    '',
-    "1. Prends chaque exemple de l'autre agent et applique tes règles. Puis prends tes exemples et applique les siennes.",
-    '2. Note chaque cas où le résultat change, ou où une condition du texte manque chez l’un des deux.',
-    '3. Rappelle deposer_travail avec le même bail et ton formulaire COMPLET, amélioré avec ce que l’autre a mieux vu et que le texte confirme.',
-    '   Ajoute dans le formulaire la liste "contradictions" : une phrase par cas où les deux lectures donnent un résultat différent, ou [] s’il n’y en a aucun.',
-    'Dans chaque phrase, écris « lecture 1 » pour la fiche ci-dessus et « lecture 2 » pour la tienne, jamais « moi » ou « l’autre ».',
-    'Une contradiction n’est pas une faute : un troisième agent tranchera. Ne la cache pas.',
-  ].join('\n')
-}
-
-function lireContradictions(formulaire: unknown): string[] | null {
-  const brut = (formulaire as { contradictions?: unknown } | null)?.contradictions
-  if (!Array.isArray(brut)) return null
-  return brut
-    .filter((c): c is string => typeof c === 'string' && c.trim().length > 10)
-    .map((c) => `Contradiction : ${c.replace(/\s+/g, ' ').slice(0, 500)}`)
-    .slice(0, 20)
 }
 
 /** Coupe une ancienne fiche entre deux lignes, ou dans une ligne trop longue. Les parties réunies redonnent la fiche exacte. */
@@ -902,6 +864,8 @@ async function liberer(database: Db, { depot, texte, sha256 }: EnAttente): Promi
   const form = depot.form as FicheForm
   const segments = decouper(texte)
   if (sha256 !== depot.textSha256 || (form.lecture ?? 1) < LECTURE) return false
+  // La relecture finale est faite par ChatGPT : une interface d'un petit modèle, ou de la même famille, attend un critique.
+  if (!fortParDefaut(depot.model) || depot.family === 'openai') return false
   if (controler(form, segments, relever(segments)).length > 0) return false
   return database.transaction(async (tx) => {
     // La tâche doit être libre, et toujours en attente de critique : sinon un agent s'en occupe.
@@ -978,7 +942,7 @@ export function accesCritique(mesure: boolean | null, { modele, session }: Ident
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
   await examinerAuBesoin(database)
   // Ses validations passées décident s'il critique ; un relevé indisponible laisse la règle par défaut.
-  const releve = identite.court ? null : await workStats(database).catch(() => null)
+  const releve = await workStats(database).catch(() => null)
   const fort = accesCritique(peutCritiquer(releve?.rows ?? [], identite.modele), identite)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
@@ -994,12 +958,11 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       .from(workError)
       .where(and(eq(workError.session, session), inArray(workError.code, ['ABANDON', 'ALERTE_FICHE'])))
     const traitees = (faits?.n ?? 0) + (sansDepot?.n ?? 0)
-    if (traitees >= (identite.court ? 1 : DEPOTS_PAR_SESSION)) return { etat: 'relais', session }
+    if (traitees >= DEPOTS_PAR_SESSION) return { etat: 'relais', session }
 
     const context: DeskLeaseContext = {
       session,
       model: modele,
-      ...(identite.court ? { court: true } : {}),
       directives: [],
       refusals: 0,
       ...(role ? { role } : {}),
@@ -1031,7 +994,6 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       // La fiche a changé depuis la remise : ce travail serait refusé au dépôt, la session repart du guichet.
       await appliquerSuite(tx, tenue, depassee, eq(deskTask.id, tenue.id))
     } else if (tenue) {
-      if (Boolean(tenue.leaseContext?.court) !== Boolean(identite.court)) return { etat: 'relais', session }
       const bail = randomUUID()
       await tx
         .update(deskTask)
@@ -1041,7 +1003,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       return remettre(tx, tenue.role, tenue.id, bail, session, source, tenue.leaseContext ?? context)
     }
 
-    for (const travail of identite.court ? (['analyst'] as const) : ordreDesRoles(identite)) {
+    for (const travail of ordreDesRoles(identite)) {
       for (;;) {
         const claim = await claimOneInTx(tx, {
           handle: pseudo,
@@ -1068,17 +1030,6 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
           ...(contrat ? { contrat } : {}),
         }
         await tx.update(deskTask).set({ leaseContext: avec }).where(eq(deskTask.id, id))
-        // Comptée à la prise : un dossier rendu ou laissé expirer a coûté autant qu'un dépôt refusé.
-        if (identite.court)
-          await tx.insert(workError).values({
-            source: 'guichet',
-            taskId: id,
-            role: travail,
-            session,
-            model: modele,
-            code: ECO_PRISE,
-            message: source.sha256,
-          })
         return remettre(tx, travail, id, claim.lease, session, source, avec)
       }
     }
@@ -1160,11 +1111,10 @@ async function remettre(
     )
     return { etat: 'tache', bail, session, id, texte }
   }
+  if (!fortParDefaut(context.model)) return { etat: 'tache', bail, session, id, texte: texteTri(source) }
   const candidate = await aCritiquer(tx, id, source.sha256)
-  // Deux lectures à comparer reçoivent les mêmes extraits, même si LEGI a changé entre-temps. Une fiche refusée en repart
-  // avec ceux du jour, et son critique reçoit ceux du correcteur.
-  const suiteDuCycle = candidate !== null || (!refusee && deja.length > 0)
-  let extraits = suiteDuCycle ? tache?.payload.lies : undefined
+  // Le critique reçoit les mêmes extraits que l'auteur, même si LEGI a changé entre-temps.
+  let extraits = candidate ? tache?.payload.lies : undefined
   if (!extraits) {
     extraits = await articlesLies(tx, source)
     await tx
@@ -1176,7 +1126,7 @@ async function remettre(
   if (candidate) {
     const parts = decouper(source.html)
     const restes = controler(candidate.form, parts, relever(parts))
-    const texte = `${lies}${texteTache(source, consignes, null)}\n${texteCritique(
+    const texte = `${lies}${texteTache(source, consignes)}\n${texteCritique(
       candidate.form,
       restes,
       envoi(partiesDe(candidate.depot.id, candidate.form)),
@@ -1184,34 +1134,27 @@ async function remettre(
     return { etat: 'tache', bail, session, id, texte }
   }
   if (revision && !refusee) {
-    const texte = `${lies}${texteTache(source, consignes, null)}\n${texteRevision(revision, ficheFusionnee(source.legiarti)?.texte ?? '')}`
+    const texte = `${lies}${texteTache(source, consignes)}\n${texteRevision(revision, ficheFusionnee(source.legiarti)?.texte ?? '')}`
     return { etat: 'tache', bail, session, id, texte }
   }
-  const [a, b] = deja.map((l) => l.form as FicheForm)
-  const arbitrage =
-    a && b ? { lectures: [a, b], ecarts: [...comparer(a, b), ...(deja[1]?.divergences ?? [])] } : null
-  if (context.court && !refusee && !deja.length && !revision) {
-    const texte = [
-      ...(lies ? [lies.trimEnd()] : []),
-      court(source),
-      ...consignes.map((c) => c.body),
-      'Appelle deposer_travail avec le bail et formulaire = {"court": ton objet JSON}.',
-      context.essaiCourt ? correctionCourte(context.essaiCourt) : '',
-    ].join('\n')
-    return { etat: 'tache', bail, session, id, texte }
+  const texte = texteTache(source, consignes, refusee)
+  const tri = refusee ? undefined : (deja.at(-1)?.form as FicheForm | undefined)
+  return {
+    etat: 'tache',
+    bail,
+    session,
+    id,
+    texte: `${lies}${texte}${tri ? texteClassement(tri) : ''}`,
   }
-  const texte = texteTache(source, consignes, arbitrage, refusee)
-  const suite =
-    context.lecture && a
-      ? `\n\nTa lecture aveugle : ${JSON.stringify(context.lecture)}\n\n${texteConfrontation(a)}`
-      : ''
-  return { etat: 'tache', bail, session, id, texte: `${lies}${texte}${suite}` }
 }
 
 export type Verdict =
-  | { etat: 'accepte'; suite: 'retenue' | 'seconde_lecture' | 'arbitrage' | 'critique'; identite: Identite }
+  | {
+      etat: 'accepte'
+      suite: 'retenue' | 'redaction' | 'seconde_lecture' | 'arbitrage' | 'critique'
+      identite: Identite
+    }
   | { etat: 'refuse'; erreurs: Erreur[]; restant: number }
-  | { etat: 'confronter'; texte: string }
   /** Partie de la fiche redemandée par l'agent : ce n'est ni un dépôt ni un refus. */
   | { etat: 'partie'; texte: string }
   | { etat: 'deja_accepte'; identite: Identite }
@@ -1318,7 +1261,6 @@ async function mettreFicheEnCause(tx: Tx, row: Ligne, identite: Identite, alerte
 type Ligne = typeof deskTask.$inferSelect
 function identiteDuBail(row: Ligne): Identite {
   return {
-    ...(row.leaseContext?.court ? { court: true } : {}),
     pseudo: row.leaseHandle ?? 'anonymous',
     famille: row.leaseFamily ?? 'local-autre',
     modele: row.leaseContext?.model ?? 'inconnu',
@@ -1350,19 +1292,7 @@ async function ouvrirDepot(
       .limit(1)
     if (!fait) return { etat: 'bail_clos' }
     const { handle, family, model, session } = fait
-    // Une session courte s'arrête aussi quand sa réponse s'est perdue.
-    const [prise] = await tx
-      .select({ id: workError.id })
-      .from(workError)
-      .where(
-        and(eq(workError.taskId, fait.taskId), eq(workError.session, session), eq(workError.code, ECO_PRISE)),
-      )
-      .limit(1)
-    const court = prise ? { court: true } : {}
-    return {
-      etat: 'deja_accepte',
-      identite: { ...court, pseudo: handle, famille: family, modele: model, session },
-    }
+    return { etat: 'deja_accepte', identite: { pseudo: handle, famille: family, modele: model, session } }
   }
   const identite = identiteDuBail(row)
   const source = await lireArticle(tx, row.payload.node)
@@ -1448,23 +1378,6 @@ async function attendre(tx: Tx, depot: NouveauDepot, priority: number) {
     .where(eq(deskTask.id, depot.taskId))
 }
 
-/**
- * Une fiche sur deux va droit à la relecture. Relevé du 22/12/2026 : au premier passage en PR, 1 fiche acceptée sur 18
- * après un modèle fort et 2 sur 40 après un petit. La critique d'avant ne changeait donc presque rien, alors qu'une
- * correction d'après remarque réussit une fois sur deux. L'autre moitié sert de témoin. Une fiche corrigée ou révisée passe
- * toujours devant un critique.
- */
-export function sansCritique(taskId: string): boolean {
-  return Number.parseInt(sha256Hex(`direct:${taskId}`).slice(0, 2), 16) % 2 === 0
-}
-
-/** Première version d'une fiche : droit à la relecture, ou devant un critique d'une autre session. */
-function proposer(tx: Tx, row: Ligne, identite: Identite, depot: NouveauDepot): Promise<Verdict> {
-  return sansCritique(row.id)
-    ? retenir(tx, row, identite, depot)
-    : soumettreAuCritique(tx, row, identite, depot, 0)
-}
-
 /** Fiche rédigée : elle passe devant un critique d'une autre session. */
 async function soumettreAuCritique(
   tx: Tx,
@@ -1517,25 +1430,35 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
     : deposerAnalyse(database, bail, formulaire)
 }
 
-function correctionCourte(essai: NonNullable<DeskLeaseContext['essaiCourt']>) {
-  const { form, champ } = (essai.brouillon ?? {}) as Partial<Brouillon>
-  const consigne = essai.revision
-    ? `Renvoie uniquement {"revision":"${essai.revision}","modifications":{"remplacer":{"segments":{"1":{"id":"A1","classe":"…","raison":"…"}}}}}. Numéros dès 1. Éléments en objets nommés (segments: id/classe/raison, mesures: id/usage/explication, champs: nom/type/sens, regles: segments/si/alors/sauf, exemples: cas/mesures/donnees/resultat). ajouter prend des listes d’objets, retirer des listes de numéros. Pour changer champ, envoie "champ" en entier, seul avec "revision" ou à côté de "modifications". Les règles « hors champ » et « donnée manquante » restent écrites par le serveur.`
-    : 'Renvoie le formulaire court complet.'
-  return [
-    'Une seule correction avec le même bail dans formulaire.court.',
-    ...essai.erreurs.map((e) => e.message),
-    consigne,
-    // Sans ces numéros, une correction viserait la mauvaise ligne.
-    ...(form
-      ? [
-          'TON FORMULAIRE, numéroté :',
-          `champ : ${JSON.stringify((champ ?? []).map((c) => [c.segments, c.nom, c.sens]))}`,
-          // PostgreSQL ne garde pas l'ordre des clés : relu, le même brouillon redonne le même texte.
-          numeroter(lireFormulaire(form)),
-        ]
-      : []),
-  ].join('\n')
+/** Classement d'un petit modèle. Sans aucune règle, l'article est fini ; sinon un modèle fort écrit la fiche. */
+async function deposerTri(
+  tx: Tx,
+  row: Ligne,
+  identite: Identite,
+  source: ArticleSource,
+  bail: string,
+  formulaire: unknown,
+): Promise<Verdict> {
+  const { segments, mesures, confirmations } = lireFormulaire(formulaire)
+  const form = lireFormulaire({ segments, mesures, confirmations })
+  const parts = decouper(source.html)
+  const erreurs = controlerClassement(form, parts, relever(parts)).map((e) =>
+    e.code === 'REGLE_ECARTEE'
+      ? { ...e, message: e.message.replace('Donne-lui une entrée et une règle.', 'Classe-le calculable.') }
+      : e,
+  )
+  if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
+  if (form.segments.every((s) => s.classe === 'hors_perimetre') && form.confirmations.length === 0) {
+    const { path, content } = rendre(source, form, {
+      pris: nomPris,
+      provenance: `Classement par formulaire au guichet BugDeLoi : ${identite.modele} (famille ${identite.famille}). Contrôles mécaniques passés ; relecture indépendante en attente.`,
+    })
+    const contenu = { step: 'lecture' as const, form, path, content, divergences: [] }
+    return retenir(tx, row, identite, depotDe(row, identite, source, bail, contenu))
+  }
+  const contenu = { step: 'tri' as const, form, path: '', content: '', divergences: [] }
+  await attendre(tx, depotDe(row, identite, source, bail, contenu), PRIORITE.redaction)
+  return { etat: 'accepte', suite: 'redaction', identite }
 }
 
 async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): Promise<Verdict> {
@@ -1628,56 +1551,13 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       return refuser(tx, row, identite, [
         { code: 'FICHE_ANCIENNE', message: candidate ? FICHE_ANCIENNE : FICHE_ANCIENNE_A_CORRIGER },
       ])
-    const contexte = row.leaseContext
-    const deja = await lectures(tx, row.id, source.sha256)
-    let compacte: FicheForm | undefined
-    if (contexte?.court && !base && !row.payload.revision && !deja.length) {
-      // Enveloppe « court » oubliée : la réponse est lue telle quelle.
-      const corps = (formulaire as { court?: unknown } | null)?.court ?? formulaire
-      const empreinte = sha256Hex(JSON.stringify(corps ?? null))
-      const precedent = contexte.essaiCourt
-      if (precedent?.empreinte === empreinte) return { etat: 'partie', texte: correctionCourte(precedent) }
-      const essai = analyserCourt(
-        source,
-        corps,
-        precedent?.revision
-          ? { ...(precedent.brouillon as Omit<Brouillon, 'revision'>), revision: precedent.revision }
-          : undefined,
-      )
-      if (!essai.form || essai.erreurs.length) {
-        const tentatives = await tx
-          .select({ n: count() })
-          .from(workError)
-          .where(
-            and(
-              eq(workError.taskId, row.id),
-              eq(workError.code, ECO_PRISE),
-              eq(workError.message, source.sha256),
-            ),
-          )
-        const trace = {
-          empreinte,
-          erreurs: essai.erreurs.slice(0, 20).map((e) => ({ ...e, message: e.message.slice(0, 400) })),
-          ...(essai.brouillon && JSON.stringify(essai.brouillon).length <= 64000
-            ? { brouillon: essai.brouillon, revision: essai.revision }
-            : {}),
-        }
-        const verdict = await refuser(
-          tx,
-          { ...row, leaseContext: { ...contexte, essaiCourt: trace } },
-          identite,
-          essai.erreurs,
-          (tentatives[0]?.n ?? 0) > 1 ? 1 : 2,
-        )
-        return verdict.etat === 'refuse' ? { etat: 'partie', texte: correctionCourte(trace) } : verdict
-      }
-      compacte = essai.form
-    }
+    if (!fortParDefaut(identite.modele) && !base && !row.payload.revision)
+      return deposerTri(tx, row, identite, source, bail, formulaire)
     // Un formulaire complet reste accepté : c'est le seul choix quand il n'y a pas encore de fiche.
     const change = base && demande !== undefined ? modifier(base, demande) : null
     if (change?.erreurs.length) return refuser(tx, row, identite, change.erreurs)
-    const form = compacte ?? lireFormulaire(change?.form ?? formulaire)
-    const erreurs = compacte ? [] : controler(form, segments, relever(segments))
+    const form = lireFormulaire(change?.form ?? formulaire)
+    const erreurs = controler(form, segments, relever(segments))
     if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
 
     const auteur = `${identite.modele} (famille ${identite.famille})`
@@ -1742,54 +1622,10 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         0,
       )
 
-    const [premiere, seconde] = deja
-    if (premiere && seconde) {
-      const ecarts = comparer(premiere.form as FicheForm, seconde.form as FicheForm)
-      return proposer(
-        tx,
-        row,
-        identite,
-        depot('arbitrage', form, `arbitrage de deux lectures par ${auteur}`, [
-          ...ecarts,
-          ...seconde.divergences,
-        ]),
-      )
-    }
-    const arbitrage = { etat: 'accepte', suite: 'arbitrage', identite } as const
-    if (premiere) {
-      const autre = premiere.form as FicheForm
-      const aveugle = row.leaseContext?.lecture as FicheForm | undefined
-      if (!aveugle) {
-        if (comparer(autre, form).length > 0) {
-          await attendre(tx, depot('seconde_lecture', form, auteur), PRIORITE.arbitrage)
-          return arbitrage
-        }
-        if (form.segments.some((s) => s.classe !== 'hors_perimetre') && row.leaseContext) {
-          await tx
-            .update(deskTask)
-            .set({ leaseContext: { ...row.leaseContext, lecture: form } })
-            .where(eq(deskTask.id, row.id))
-          return { etat: 'confronter', texte: texteConfrontation(autre) }
-        }
-      } else {
-        const contradictions = lireContradictions(formulaire)
-        // Liste absente : la confrontation n'a pas eu lieu, ou sa consigne s'est perdue.
-        if (!contradictions) return { etat: 'confronter', texte: texteConfrontation(autre) }
-        if (contradictions.length > 0) {
-          await attendre(tx, depot('seconde_lecture', aveugle, auteur, contradictions), PRIORITE.arbitrage)
-          return arbitrage
-        }
-      }
-      const auteurs = `deux lectures concordantes, ${premiere.model} (famille ${premiere.family}) et ${auteur}`
-      return form.segments.every((s) => s.classe === 'hors_perimetre')
-        ? retenir(tx, row, identite, depot('seconde_lecture', form, auteurs))
-        : proposer(tx, row, identite, depot('seconde_lecture', form, auteurs))
-    }
-    // Sans aucune règle ni phrase écartée sur confirmation, une seconde lecture n'apprendrait rien.
-    if (form.segments.every((s) => s.classe === 'hors_perimetre') && form.confirmations.length === 0)
-      return retenir(tx, row, identite, depot('lecture', form, auteur))
-    await attendre(tx, depot('lecture', form, auteur), PRIORITE.seconde)
-    return { etat: 'accepte', suite: 'seconde_lecture', identite }
+    const sansRegle = form.segments.every((s) => s.classe === 'hors_perimetre')
+    return sansRegle && form.confirmations.length === 0
+      ? retenir(tx, row, identite, depot('lecture', form, auteur))
+      : soumettreAuCritique(tx, row, identite, depot('lecture', form, auteur), 0)
   }, readWrite)
 }
 

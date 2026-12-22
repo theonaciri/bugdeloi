@@ -99,8 +99,6 @@ const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workErr
  * (`peutCritiquer`). Sans modèle fort en ligne, ces fiches attendent et les autres agents continuent la rédaction.
  */
 const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
-/** Prise d'un dossier au format court : deux modèles au plus par article et par version du texte. */
-export const ECO_PRISE = 'ECO_PRISE'
 /** Priorité d'une fiche rédigée qui attend son critique. */
 export const PRIORITE_CRITIQUE = 25
 /** Une première traduction reste accessible par lots et respecte la pause du pseudo. */
@@ -117,7 +115,7 @@ export const depotDuCycle = sql`${workSubmission.createdAt} > coalesce((
 ), '-infinity')`
 
 /** Seconde lecture ou arbitrage à servir avant tout autre travail, jamais à une session qui a déjà lu l'article. */
-async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: boolean) {
+async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: boolean, family: string) {
   const [row] = await tx
     .select({ id: deskTask.id })
     .from(deskTask)
@@ -129,6 +127,10 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: 
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
         currentDeskTask,
         not(alreadyTranslatedTask),
+        // Le critique d'une fiche vient d'une autre famille que son auteur.
+        sql`not (${deskTask.priority} = ${PRIORITE_CRITIQUE} and exists (select 1 from ${workSubmission}
+          where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.status} = 'a_critiquer'
+            and ${workSubmission.family} = ${family}))`,
         fort
           ? undefined
           : sql`${deskTask.priority} <> ${PRIORITE_CRITIQUE} and (select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}
@@ -178,9 +180,11 @@ async function reserveInTx(
   tx: Tx,
   { handle, role, family, context, fort }: Assignment,
 ): Promise<ClaimedTask | null> {
+  // Un petit modèle classe des articles neufs ; écrire, corriger et critiquer reviennent aux autres.
+  const petit = context ? !fortParDefaut(context.model) : false
   const urgent =
-    context && !context.court
-      ? await urgentTask(tx, role, context.session, fort ?? fortParDefaut(context.model))
+    context && !petit
+      ? await urgentTask(tx, role, context.session, fort ?? fortParDefaut(context.model), family)
       : undefined
   let relue = !urgent && context && role === 'translate' ? await nouvelleTraductionRelue(tx) : undefined
   const [available] =
@@ -196,15 +200,10 @@ async function reserveInTx(
               currentDeskTask,
               neededDeskTask,
               context ? pasRenoncee(context.session) : undefined,
-              // Le pilote ne prend que des premières lectures. Un second modèle peut dépanner une seule fois.
-              context?.court
-                ? sql`not (${deskTask.payload} ? 'revision')
-              and not exists (select 1 from ${workSubmission} where ${workSubmission.taskId}=${deskTask.id}
-                and ${workSubmission.textSha256}=${deskTask.payload}->'legal_units'->0->>'text_sha256')
-              and not exists (select 1 from ${workError} where ${workError.taskId}=${deskTask.id}
-                and ${workError.code}=${ECO_PRISE}
-                and ${workError.message}=${deskTask.payload}->'legal_units'->0->>'text_sha256'
-                having count(*)>=2 or bool_or(${workError.model}=${context.model}))`
+              petit
+                ? sql`not (${deskTask.payload} ? 'revision') and not exists (select 1 from ${workSubmission}
+                    where ${workSubmission.taskId} = ${deskTask.id}
+                      and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256')`
                 : undefined,
               isNull(deskTask.completedAt),
               or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
