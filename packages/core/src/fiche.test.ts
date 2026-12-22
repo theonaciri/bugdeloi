@@ -299,6 +299,40 @@ test('la fiche dit comment ses règles se lisent ensemble, sans masquer un confl
   ).not.toContain('Lecture des règles')
 })
 
+test('une comparaison garde son opérateur, sans laisser passer de balise', () => {
+  const lire = (si: string) =>
+    lireFormulaire({ ...juste, regles: [{ segments: ['A1.1'], si, alors: 'recevable est vrai' }] }).regles[0]
+      ?.si
+  expect(lire('10 × prime > prix et 4 × part<nominal')).toBe('10 × prime > prix et 4 × part < nominal')
+  expect(lire('a >= 2 et b <= 3')).toBe('a ≥ 2 et b ≤ 3')
+  expect(lire('demande -> rejet')).toBe('demande → rejet')
+  expect(lire('a<>b et c != d')).toBe('a ≠ b et c ≠ d')
+  expect(lire('a => 5')).toBe('a ⇒ 5')
+  expect(lire('<script>alert(1)</script>')).not.toMatch(/<\/?[a-z]/i)
+  expect(lire('> citation')).toBe('> citation')
+})
+
+test('un mot réservé de Catala ne devient pas un nom que les règles ignorent', () => {
+  const avec = (nom: string) => ({
+    ...juste,
+    entrees: [...juste.entrees, { nom, type: 'entier', sens: 'Voix favorables au texte.' }],
+    regles: [...juste.regles, { segments: ['A1.1'], si: `${nom} est connu`, alors: 'recevable est vrai' }],
+  })
+  expect(codes(avec('pour'))).toEqual(['NOM_RESERVE'])
+  expect(codes(avec('Maximum'))).toEqual(['NOM_RESERVE'])
+  expect(codes(avec('voix_pour'))).toEqual([])
+  const ligne = (...noms: string[]) => ({
+    ...avec('votes'),
+    entrees: [...juste.entrees, { nom: 'votes', type: 'Vote', sens: 'Vote exprimé dans la séance.' }],
+    structures: [
+      { nom: 'Vote', champs: noms.map((nom) => ({ nom, type: 'entier', sens: 'Nombre de voix.' })) },
+    ],
+  })
+  expect(codes(ligne('maximum'))).toEqual(['NOM_RESERVE'])
+  expect(codes(ligne('voix pour', 'voix_pour'))).toEqual(['NOM_DOUBLE'])
+  expect(codes(ligne('voix_pour', 'voix_contre'))).toEqual([])
+})
+
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {
   const revision = { version: 2, motif: 'La v1 confondait date inconnue et date erronée' }
   const { path, content, interface: id } = rendre(source, lireFormulaire(juste), { ...options, revision })

@@ -15,7 +15,7 @@ import {
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { and, eq, like } from 'drizzle-orm'
+import { and, eq, like, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask } from './desk.ts'
 import { neededDeskTask } from './desk-catalog.ts'
@@ -294,7 +294,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(await statuts()).toEqual(['ecartee', 'ecartee', 'a_critiquer'])
 
     // Le premier critique trouve un défaut et corrige ; le second n'en trouve plus.
-    const quatre = await appeler('prendre_travail', { modele: 'modele-d' })
+    const quatre = await appeler('prendre_travail', { modele: 'gpt-6.3-astra' })
     expect(quatre.t).toContain('FICHE À CRITIQUER')
     expect((await appeler('deposer_travail', { bail: quatre.bail, formulaire: form() })).t).toContain(
       '"critiques"',
@@ -306,7 +306,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       { segment: 'A1.1', cas: 'demande à une date inconnue', fiche: 'faux', texte: 'inconnu' },
     ]
     await appeler('deposer_travail', { bail: quatre.bail, formulaire: { ...form(), critiques } })
-    const cinq = await appeler('prendre_travail', { modele: 'modele-e' })
+    const cinq = await appeler('prendre_travail', { modele: 'gpt-6.3-astra' })
     expect(cinq.t).toContain('FICHE À CRITIQUER')
     await appeler('deposer_travail', { bail: cinq.bail, formulaire: { critiques: [] } })
 
@@ -318,7 +318,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'ecartee', 'ecartee', 'retenue'])
     const finale = depots.at(-1)
     expect(finale?.divergences).toHaveLength(2)
-    expect(finale?.model).toBe('modele-d')
+    expect(finale?.model).toBe('gpt-6.3-astra')
     expect(finale?.path).toBe(`corpus/analyses/${id}.md`)
     expect(finale?.content).toContain('`TravL1_1@v1`')
     const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
@@ -360,7 +360,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(un.t).toContain('RÉVISION')
       expect(un.t).toContain('date inconnue et date erronée')
       await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
-      const deux = await appeler('prendre_travail', { modele: 'b', role: 'analyser' })
+      const deux = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(deux.t).toContain('FICHE À CRITIQUER')
       await appeler('deposer_travail', { bail: deux.bail, formulaire: { critiques: [] } })
       const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, revisionId))
@@ -417,7 +417,49 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       )
     expect(await statuts()).toEqual(['lecture'])
     await appeler('deposer_travail', { bail: second.bail, formulaire: { ...form(), contradictions: [] } })
-    const critique = await appeler('prendre_travail', { modele: 'c' })
+    // La critique est réservée aux modèles forts : un petit modèle ne la voit pas et n'est pas bloqué.
+    for (const modele of ['subq-savant-1.4-free', 'claude-haiku-5-5', 'gemini-4-hydrogen'])
+      expect((await appeler('prendre_travail', { modele })).bail).toBe('')
+    // Avec une tâche ordinaire en stock, il la reçoit et la critique attend toujours son modèle fort.
+    const autre = 'LEGIARTI999100000002'
+    await ecrire(async (tx) => {
+      const [article] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
+      if (article) await tx.insert(legalArticle).values({ ...article, id: autre, num: 'L1-2' })
+    })
+    try {
+      const redaction = await appeler('prendre_travail', { modele: 'petit', role: 'analyser' })
+      expect(redaction.t).toContain("l'article L1-2")
+      expect(redaction.t).not.toContain('FICHE À CRITIQUER')
+      // Un modèle fort qui renonce laisse la critique à un autre modèle fort.
+      const renonce = await appeler('prendre_travail', { modele: 'claude-sonnet-5-5', role: 'analyser' })
+      expect(renonce.t).toContain('FICHE À CRITIQUER')
+      await appeler('rendre_travail', { bail: renonce.bail, motif: 'texte trop long' })
+      expect((await appeler('prendre_travail', { modele: 'petit-2', role: 'analyser' })).bail).toBe('')
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(event).where(eq(event.subject, `analyst-${autre}`))
+        await tx.delete(deskTask).where(eq(deskTask.id, `analyst-${autre}`))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, autre))
+      })
+    }
+    const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon' })
+    // Une fiche lue avant la correction des comparaisons doit être renvoyée en entier.
+    const marquer = (lecture: number | null) =>
+      ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({
+            form:
+              lecture === null
+                ? sql`${workSubmission.form} - 'lecture'`
+                : sql`${workSubmission.form} || ${JSON.stringify({ lecture })}::jsonb`,
+          })
+          .where(and(eq(workSubmission.taskId, taskId), eq(workSubmission.status, 'a_critiquer'))),
+      )
+    await marquer(null)
+    const ancien = await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
+    expect(ancien.t).toContain('effaçait')
+    await marquer(2)
     await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
     const depots = await db
       .select()

@@ -91,10 +91,13 @@ const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workErr
   where ${workError.taskId} = ${deskTask.id} and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`
 
 /**
- * Modèles qui reçoivent les fiches et les traductions refusées deux fois sur leur texte actuel. Les petits modèles les allongeaient à chaque tour sans les
- * rendre plus justes. Sans modèle fort en ligne, ces fiches attendent et ne coûtent rien aux autres agents.
+ * Modèles qui critiquent les fiches et reprennent celles que la relecture a refusées deux fois. Relevé du 22/12/2026 :
+ * 10 fiches acceptées sur 20 après un dernier passage par GPT-6.3, Gemini Neon ou Sonnet, 7 sur 43 après un petit
+ * modèle. Sans modèle fort en ligne, ces fiches attendent et les autres agents continuent la rédaction.
  */
-const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4|pro|helium)/i
+const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
+/** Priorité d'une fiche rédigée qui attend son critique. */
+export const PRIORITE_CRITIQUE = 25
 const REFUS_AVANT_MODELE_FORT = 2
 
 /** Seconde lecture ou arbitrage à servir avant tout autre travail, jamais à une session qui a déjà lu l'article. */
@@ -112,7 +115,7 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, model:
         not(alreadyTranslatedTask),
         MODELES_FORTS.test(model)
           ? undefined
-          : sql`(select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}
+          : sql`${deskTask.priority} <> ${PRIORITE_CRITIQUE} and (select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}
               and ${workSubmission.status} = 'refusee'
               and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256') < ${REFUS_AVANT_MODELE_FORT}`,
         sql`not exists (select 1 from ${workSubmission}

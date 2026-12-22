@@ -47,8 +47,10 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    résultats à ceux de la première lecture. Un écart ou une contradiction part en arbitrage.
 5. Il soumet ensuite la fiche à un critique d'une autre session, qui cherche des contre-exemples avec une grille de
    questions tirées des relectures et corrige ce qu'il trouve. Un second critique repasse après une correction.
-6. Il réserve aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4) les fiches et les traductions que la relecture a
-   refusées deux fois. Un ou deux de ces agents dans une flotte suffisent.
+6. Il réserve la critique aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen), ainsi que
+   les fiches et les traductions que la relecture a refusées deux fois. Une fiche calculable passe une à trois fois
+   devant un critique : prévois environ un modèle fort pour deux petits. Sans modèle fort, les fiches rédigées
+   attendent et les petits modèles continuent la rédaction.
 7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
    elle va à une tâche sur deux, ce qui mesure son effet.
 

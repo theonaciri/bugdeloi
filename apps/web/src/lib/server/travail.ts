@@ -23,6 +23,7 @@ import {
   decouper,
   type Erreur,
   type FicheForm,
+  LECTURE,
   lireFormulaire,
   PRIORITES,
   poseUneRegle,
@@ -67,7 +68,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm'
-import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
+import { claimOneInTx, logDeskEvent, PRIORITE_CRITIQUE, type Tx } from './desk.ts'
 import { alreadyTranslatedTask, notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import {
@@ -91,7 +92,7 @@ const now = sql`statement_timestamp()`
 export const DEPOTS_PAR_SESSION = 12
 /** Refus successifs avant de confier la tâche à un autre agent. */
 export const REFUS_MAX = 6
-const PRIORITE = { seconde: 10, arbitrage: 20, critique: 25 } as const
+const PRIORITE = { seconde: 10, arbitrage: 20, critique: PRIORITE_CRITIQUE } as const
 /** Passages de critique avant la PR, si chacun trouve encore un défaut. */
 export const TOURS_DE_CRITIQUE = 3
 
@@ -365,12 +366,16 @@ const GRILLE = [
   'Le nom d’un résultat promet-il plus que ce que l’article décide ? Une condition nécessaire n’ouvre pas à elle seule un droit. « Peut » n’est pas « fait ».',
   'Essaie la veille, le jour et le lendemain de chaque date. Un fait postérieur efface-t-il à tort un effet déjà né ? À quelle date la situation est-elle observée ?',
   'Un pourcentage ou une moitié tombe-t-il entre deux centimes ? 10 % de 20,09 € = 2,009 € : comparer « 10 × montant » à la base, jamais un plafond arrondi.',
+  'Chaque comparaison a-t-elle son opérateur (<, ≤, =, ≥, >) et chaque règle emploie-t-elle les noms exacts des entrées ?',
   'Un choix reçu en entrée est-il vérifié contre les options que le texte permet ?',
   'Les données de deux personnes, organismes ou contrats sont-elles mélangées ?',
   'Un article cité, un ancien code ou un régime transitoire est-il supposé connu ?',
   'La fiche ajoute-t-elle un choix, une convention d’arrondi, un partage ou une règle que ce texte ne dit pas ? Retire-les : le résultat est alors « à qualifier ».',
   'Un douzième, une moitié ou un pourcentage sort-il en argent, donc arrondi ? Un montant théorique se rend en décimal, sans arrondi.',
 ]
+
+const FICHE_ANCIENNE =
+  'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
 
 function texteCritique(candidate: FicheForm): string {
   return [
@@ -388,7 +393,8 @@ function texteCritique(candidate: FicheForm): string {
     '',
     'Le serveur ajoute lui-même ces éléments, leur absence du formulaire n’est pas un défaut : une entrée « appréciation_lecture_N » par ambiguïté, « X_est_complète » pour chaque liste X, et les états « hors champ », « donnée manquante » et « à qualifier » de chaque résultat.',
     '',
-    `FICHE À CRITIQUER : ${JSON.stringify(candidate)}`,
+    ...((candidate.lecture ?? 1) < LECTURE ? [FICHE_ANCIENNE, ''] : []),
+    `FICHE À CRITIQUER : ${JSON.stringify({ ...candidate, lecture: undefined })}`,
   ].join('\n')
 }
 
@@ -1015,6 +1021,9 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
             'Ajoute la liste "critiques" au formulaire : un défaut par entrée, ou [] si tu n’en as trouvé aucun après toutes les questions.',
         },
       ])
+    // Relue avant la version 2, la fiche a pu perdre des comparaisons : elle ne peut pas être retenue telle quelle.
+    if (candidate && critiques?.length === 0 && (candidate.form.lecture ?? 1) < LECTURE)
+      return refuser(tx, row, identite, [{ code: 'FICHE_ANCIENNE', message: FICHE_ANCIENNE }])
     if (candidate && critiques?.length === 0) {
       const { id: _id, createdAt: _date, prNumber: _pr, train: _train, ...reste } = candidate.depot
       // L'auteur reste l'auteur ; la session du critique est comptée pour son relais.
