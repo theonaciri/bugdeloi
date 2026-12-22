@@ -8,6 +8,7 @@ const verte: PrOuverte = {
   tronquee: false,
   fork: false,
   conflit: false,
+  brouillon: false,
   filsOuverts: 0,
   refusee: false,
   base: 'main',
@@ -38,6 +39,15 @@ describe('suivi automatique des certificats', () => {
     expect(decider(verte, []).action).toBe('examiner')
     // Envoi interrompu après l'écriture du nouveau SHA : la PR porte encore l'ancien.
     expect(decider(verte, ['nouveau', 'a']).action).toBe('fusionner')
+  })
+
+  test('une PR en brouillon arrête le passage et dit comment reprendre', () => {
+    const arret = decider({ ...verte, brouillon: true }, ['a'])
+    expect(arret.action).toBe('examiner')
+    expect('raison' in arret && arret.raison).toContain('gh pr ready 1')
+    // Même en conflit : un brouillon signale qu'on a voulu retenir la PR.
+    expect(decider({ ...verte, brouillon: true, conflit: true }, ['a']).action).toBe('examiner')
+    expect(decider({ ...verte, brouillon: false }, ['a']).action).toBe('fusionner')
   })
 
   test('un échec n’est jamais caché par un second passage réussi', () => {
