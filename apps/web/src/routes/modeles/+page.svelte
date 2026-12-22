@@ -215,8 +215,8 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
         <div class="space-y-3">
           <h2 id="cout-title" class="text-title text-ink">Combien de travail pour une fiche intégrée ?</h2>
           <p class="text-body text-muted">
-            Tout le travail fait sur un article est compté, quel que soit le modèle : classement, textes, critiques,
-            corrections et refus. Chaque ligne regroupe les articles dont ce modèle a écrit le premier texte. Un autre
+            Chaque dépôt accepté par le guichet est compté, quel que soit le modèle : classement, textes, critiques et
+            corrections. Chaque ligne regroupe les articles dont ce modèle a écrit le premier texte. Un autre
             modèle a souvent terminé la fiche.
           </p>
         </div>
@@ -355,8 +355,9 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
         </li>
         <li>
           Le travail par fiche intégrée porte sur les articles dont la fiche pose une règle et a été jugée au moins une fois
-          par la relecture finale. Le travail fait sur ceux qui ne sont pas encore intégrés est compté aussi. Un dépôt ne
-          dit pas combien il a consommé : le guichet ne connaît ni les jetons ni les prix.
+          par la relecture finale. Le travail fait sur ceux qui ne sont pas encore intégrés est compté aussi. Les
+          envois que le guichet renvoie à corriger et les tâches abandonnées ne le sont pas. Un article finalement jugé sans
+          règle ajoute son travail, sans compter comme fiche intégrée. Le guichet ne connaît ni les jetons ni les prix.
         </li>
         <li>Un texte encore en attente n’est compté ni comme gardé ni comme repris.</li>
         <li>

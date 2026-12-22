@@ -128,7 +128,8 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
             (array_agg(model order by id) filter (where step is distinct from 'tri'))[1] as model,
             count(distinct pr_number) filter (where status in ('integree', 'refusee')) as relectures,
             count(distinct pr_number) filter (where status = 'refusee') as refus,
-            bool_or(status = 'integree') as integre
+            -- Un article requalifié « sans règle » après coup coûte, mais n'est pas une fiche avec règle intégrée.
+            bool_or(status = 'integree' and jsonb_array_length(coalesce(form->'regles', '[]')) > 0) as integre
           from work_submission where role = 'analyst'
           group by node
           -- La fiche jugée est celle qui pose une règle : un brouillon écarté ne suffit pas.

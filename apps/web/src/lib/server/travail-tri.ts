@@ -1,9 +1,8 @@
 import { type ArticleSource, CLASSES, decouper, type FicheForm, relever, USAGES } from '@bugdeloi/core/fiche'
 
 /**
- * Classement initial, seul travail confié aux petits modèles. Relevé du 22/12/2026 : quand ils écrivaient l'interface, il
- * fallait 28 dépôts par fiche intégrée, contre 6 pour un modèle fort. Ils lisent donc le texte et le trient ; ils n'écrivent
- * ni entrée, ni résultat, ni règle.
+ * Classement initial, seul travail confié aux petits modèles (décision du mainteneur du 22/12/2026). Ils lisent le texte et
+ * le trient ; ils n'écrivent ni entrée, ni résultat, ni règle.
  */
 export function texteTri(source: ArticleSource): string {
   const segments = decouper(source.html)

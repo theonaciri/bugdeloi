@@ -173,6 +173,21 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
           depot('cout', 'correction', 'essai-petit', 'refusee', 'c3', { prNumber: 10, form: { regles: [] } }),
         ])
       expect(await ligne('essai-petit')).toMatchObject(avant)
+      // Fiche avec règle refusée, puis article intégré sans règle : le travail compte, pas une fiche intégrée.
+      await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await db
+        .insert(workSubmission)
+        .values([
+          depot('cout', 'lecture', 'essai-petit', 'refusee', 'c4', { prNumber: 11 }),
+          depot('cout', 'correction', 'essai-fort', 'integree', 'c5', { prNumber: 12, form: { regles: [] } }),
+        ])
+      expect(await ligne('essai-petit')).toMatchObject({
+        articles: 2,
+        integrated: 1,
+        deposits: 6,
+        reviews: 4,
+        refusals: 2,
+      })
     } finally {
       await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
     }
