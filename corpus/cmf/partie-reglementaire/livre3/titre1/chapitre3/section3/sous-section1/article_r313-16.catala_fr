@@ -1,0 +1,152 @@
+#### Article R313-16|LEGIARTI000006684125
+
+Lorsque la créance est cédée en vertu d'un contrat d'affacturage, la société d'affacturage doit, dans le cadre de la notification au débiteur cédé de cette cession de créance, en application des articles L. 313-23 à L. 313-35, faire figurer sur la facture afférente à la créance qui lui a été cédée, les mentions obligatoires suivantes : 1° Le nom de la société d'affacturage, comme suit : " La créance relative à la présente facture a été cédée à... dans le cadre des articles L. 313-23 à L. 313-35 du code monétaire et financier " ; 2° Le mode de règlement, comme suit : " Le paiement doit être effectué par chèque, traite, billets, etc., établi à l'ordre de (nom de la société d'affacturage ou de son mandataire)... et adressé à... ou par virement au compte n°... chez....
+
+Interface `MonnaieFinancierR313_16@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L'appelant fournit la date d'application, le fait que la créance a été cédée dans le cadre d'un contrat d'affacturage et, pour la facture afférente à cette créance, les deux mentions obligatoires du 1° et du 2°. `règle_applicable` dit si l'article impose ces mentions ; `facture_comporte_les_mentions` dit si elles figurent sur la facture, en distinguant une mention connue absente d'une mention non reçue.
+
+```catala
+déclaration énumération MonnaieFinancierR313_16État:
+  -- Établi contenu booléen
+  -- NonApplicable
+  -- ÀQualifier
+  -- Inconnu
+
+déclaration champ d'application MonnaieFinancierR313_16:
+  entrée date_d_application contenu date
+  entrée créance_cédée_en_vertu_d_un_contrat_d_affacturage contenu optionnel de booléen
+  entrée mention_nom_de_la_société_d_affacturage contenu optionnel de booléen
+  entrée mention_mode_de_règlement_et_adresse contenu optionnel de booléen
+  résultat règle_applicable contenu MonnaieFinancierR313_16État
+  résultat facture_comporte_les_mentions contenu MonnaieFinancierR313_16État
+
+champ d'application MonnaieFinancierR313_16:
+  # LEGIARTI000006684125, version applicable du 2006-09-07 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R313-16, alinéa unique : lorsque la créance est cédée en vertu d'un contrat d'affacturage, la règle s'applique.
+  définition règle_applicable égal à
+    selon créance_cédée_en_vertu_d_un_contrat_d_affacturage sous forme
+    -- Absent : Inconnu
+    -- Présent contenu cession_établie : si cession_établie alors Établi contenu vrai sinon Établi contenu faux
+
+  # Article R313-16, alinéa unique : hors du cas de cession, l'article n'impose aucune mention.
+  définition facture_comporte_les_mentions égal à
+    si créance_cédée_en_vertu_d_un_contrat_d_affacturage = Absent alors Inconnu
+    sinon si créance_cédée_en_vertu_d_un_contrat_d_affacturage = Présent contenu faux alors NonApplicable
+    # Article R313-16, alinéa unique, 1° et 2° : une mention connue absente suffit à établir que la facture ne comporte pas les mentions.
+    sinon si (mention_nom_de_la_société_d_affacturage = Présent contenu faux) ou (mention_mode_de_règlement_et_adresse = Présent contenu faux) alors Établi contenu faux
+    # Article R313-16, alinéa unique, 1° et 2° : les deux mentions sont établies présentes.
+    sinon si (mention_nom_de_la_société_d_affacturage = Présent contenu vrai) et (mention_mode_de_règlement_et_adresse = Présent contenu vrai) alors Établi contenu vrai
+    # Article R313-16, alinéa unique : une mention non reçue n'est ni absente ni établie.
+    sinon Inconnu
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_16MentionsVraies:
+  cas champ d'application MonnaieFinancierR313_16
+
+champ d'application TestMonnaieFinancierR313_16MentionsVraies:
+  # LEGIARTI000006684125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cession établie et deux mentions présentes, donc la règle s'applique et la facture est complète.
+  définition cas.créance_cédée_en_vertu_d_un_contrat_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_nom_de_la_société_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement_et_adresse égal à Présent contenu vrai
+  assertion cas.règle_applicable = Établi contenu vrai
+  assertion cas.facture_comporte_les_mentions = Établi contenu vrai
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_16MentionNomFausse:
+  cas champ d'application MonnaieFinancierR313_16
+
+champ d'application TestMonnaieFinancierR313_16MentionNomFausse:
+  # LEGIARTI000006684125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le nom est connu absent et le mode n'est pas reçu, la mention absente suffit.
+  définition cas.créance_cédée_en_vertu_d_un_contrat_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_nom_de_la_société_d_affacturage égal à Présent contenu faux
+  définition cas.mention_mode_de_règlement_et_adresse égal à Absent
+  assertion cas.règle_applicable = Établi contenu vrai
+  assertion cas.facture_comporte_les_mentions = Établi contenu faux
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_16MentionModeFausse:
+  cas champ d'application MonnaieFinancierR313_16
+
+champ d'application TestMonnaieFinancierR313_16MentionModeFausse:
+  # LEGIARTI000006684125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le mode est connu absent, le nom est présent.
+  définition cas.créance_cédée_en_vertu_d_un_contrat_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_nom_de_la_société_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement_et_adresse égal à Présent contenu faux
+  assertion cas.facture_comporte_les_mentions = Établi contenu faux
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_16MentionNomInconnue:
+  cas champ d'application MonnaieFinancierR313_16
+
+champ d'application TestMonnaieFinancierR313_16MentionNomInconnue:
+  # LEGIARTI000006684125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le nom n'est pas reçu et le mode est présent, donc le résultat reste inconnu.
+  définition cas.créance_cédée_en_vertu_d_un_contrat_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_nom_de_la_société_d_affacturage égal à Absent
+  définition cas.mention_mode_de_règlement_et_adresse égal à Présent contenu vrai
+  assertion cas.facture_comporte_les_mentions = Inconnu
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_16MentionModeInconnue:
+  cas champ d'application MonnaieFinancierR313_16
+
+champ d'application TestMonnaieFinancierR313_16MentionModeInconnue:
+  # LEGIARTI000006684125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le mode n'est pas reçu et le nom est présent, donc le résultat reste inconnu.
+  définition cas.créance_cédée_en_vertu_d_un_contrat_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_nom_de_la_société_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_mode_de_règlement_et_adresse égal à Absent
+  assertion cas.facture_comporte_les_mentions = Inconnu
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_16MentionsInconnues:
+  cas champ d'application MonnaieFinancierR313_16
+
+champ d'application TestMonnaieFinancierR313_16MentionsInconnues:
+  # LEGIARTI000006684125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mention n'est reçue.
+  définition cas.créance_cédée_en_vertu_d_un_contrat_d_affacturage égal à Présent contenu vrai
+  définition cas.mention_nom_de_la_société_d_affacturage égal à Absent
+  définition cas.mention_mode_de_règlement_et_adresse égal à Absent
+  assertion cas.facture_comporte_les_mentions = Inconnu
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_16CessionFausse:
+  cas champ d'application MonnaieFinancierR313_16
+
+champ d'application TestMonnaieFinancierR313_16CessionFausse:
+  # LEGIARTI000006684125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la cession est établie fausse, donc l'article ne s'applique pas.
+  définition cas.créance_cédée_en_vertu_d_un_contrat_d_affacturage égal à Présent contenu faux
+  définition cas.mention_nom_de_la_société_d_affacturage égal à Présent contenu faux
+  définition cas.mention_mode_de_règlement_et_adresse égal à Absent
+  assertion cas.règle_applicable = Établi contenu faux
+  assertion cas.facture_comporte_les_mentions = NonApplicable
+
+#[test]
+déclaration champ d'application TestMonnaieFinancierR313_16CessionInconnue:
+  cas champ d'application MonnaieFinancierR313_16
+
+champ d'application TestMonnaieFinancierR313_16CessionInconnue:
+  # LEGIARTI000006684125, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la cession n'est pas reçue, l'inconnue l'emporte sur la mention absente.
+  définition cas.créance_cédée_en_vertu_d_un_contrat_d_affacturage égal à Absent
+  définition cas.mention_nom_de_la_société_d_affacturage égal à Présent contenu faux
+  définition cas.mention_mode_de_règlement_et_adresse égal à Absent
+  assertion cas.règle_applicable = Inconnu
+  assertion cas.facture_comporte_les_mentions = Inconnu
+```
