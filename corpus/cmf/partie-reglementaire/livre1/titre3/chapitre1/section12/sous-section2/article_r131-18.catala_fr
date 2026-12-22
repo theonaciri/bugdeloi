@@ -1,0 +1,69 @@
+#### Article R131-18|LEGIARTI000006678873
+
+Les injonctions prévues par le présent paragraphe sont adressées par le tiré au titulaire de compte alors même que le compte sur lequel le chèque ou les chèques ont été tirés a été clôturé. Cette obligation cesse à l'issue d'un délai d'un an à compter de la date de clôture de compte.
+
+Interface `InjonctionSurCompteClôturé@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application InjonctionSurCompteClôturé:
+  entrée date_d_application contenu date
+  entrée date_de_clôture_du_compte contenu date
+  entrée date_d_évaluation contenu date
+  résultat date_de_fin_de_l_obligation contenu date
+  résultat obligation_d_adresser_les_injonctions_active contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application InjonctionSurCompteClôturé:
+  # LEGIARTI000006678873, version applicable du 2006-09-07 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-09-07|
+  # Article R131-18, deuxième phrase : l'obligation cesse à l'issue d'un délai d'un an à compter de la date de clôture.
+  définition date_de_fin_de_l_obligation égal à Date.ajout_arrondi_inférieur de date_de_clôture_du_compte, 1 an
+  # Article R131-18, première et deuxième phrases : la clôture ne fait pas obstacle ; l'obligation ne court plus à partir de la date de fin (borne exclue).
+  définition obligation_d_adresser_les_injonctions_active égal à date_d_évaluation < date_de_fin_de_l_obligation
+
+#[test]
+déclaration champ d'application TestInjonctionSurCompteClôturéActive:
+  cas champ d'application InjonctionSurCompteClôturé
+
+champ d'application TestInjonctionSurCompteClôturéActive:
+  # LEGIARTI000006678873, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : date de clôture choisie pour le test, absente du texte.
+  définition cas.date_de_clôture_du_compte égal à |2020-03-15|
+  # Cas d'essai synthétique : évaluation un jour avant l'échéance ; l'obligation court encore.
+  définition cas.date_d_évaluation égal à |2021-03-14|
+  # Attendu : un an après la clôture, soit le 2021-03-15.
+  assertion cas.date_de_fin_de_l_obligation = |2021-03-15|
+  assertion cas.obligation_d_adresser_les_injonctions_active = vrai
+
+#[test]
+déclaration champ d'application TestInjonctionSurCompteClôturéEcheance:
+  cas champ d'application InjonctionSurCompteClôturé
+
+champ d'application TestInjonctionSurCompteClôturéEcheance:
+  # LEGIARTI000006678873, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : date de clôture choisie pour le test, absente du texte.
+  définition cas.date_de_clôture_du_compte égal à |2019-07-01|
+  # Cas d'essai synthétique : évaluation le jour anniversaire de la clôture.
+  définition cas.date_d_évaluation égal à |2020-07-01|
+  # Attendu : un an après la clôture, soit le 2020-07-01.
+  assertion cas.date_de_fin_de_l_obligation = |2020-07-01|
+  assertion cas.obligation_d_adresser_les_injonctions_active = faux
+
+#[test]
+déclaration champ d'application TestInjonctionSurCompteClôturéApres:
+  cas champ d'application InjonctionSurCompteClôturé
+
+champ d'application TestInjonctionSurCompteClôturéApres:
+  # LEGIARTI000006678873, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : date de clôture choisie pour le test, absente du texte.
+  définition cas.date_de_clôture_du_compte égal à |2018-12-31|
+  # Cas d'essai synthétique : évaluation un jour après l'échéance.
+  définition cas.date_d_évaluation égal à |2020-01-01|
+  # Attendu : un an après la clôture, soit le 2019-12-31.
+  assertion cas.date_de_fin_de_l_obligation = |2019-12-31|
+  assertion cas.obligation_d_adresser_les_injonctions_active = faux
+```

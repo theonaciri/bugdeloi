@@ -1,0 +1,96 @@
+#### Article R131-8|LEGIARTI000006678755
+
+La réponse de la Banque de France est transmise sans délai à la personne qui consulte le fichier. S'il s'agit d'un mandataire, celui-ci en informe sans délai son mandant. Lorsque la Banque de France constate que l'émission d'un chèque n'est pas régulière pour une des causes mentionnées au premier alinéa de l'article R. 131-5, elle en informe la personne qui a consulté le fichier sans indiquer la nature de l'irrégularité, enregistre l'ensemble des éléments d'identification mentionnés à l'article R. 131-7 et les conserve pendant une durée minimale de deux mois.
+
+Interface `ConservationElementsVerificationCheque@v1`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+L'appelant fournit la date d'enregistrement des éléments d'identification par la Banque de France et, le cas échéant, la lecture retenue pour ajouter deux mois à une fin de mois. La sortie donne la durée minimale de conservation (deux mois) et la date à laquelle elle s'achève, ou `FinAQualifier` quand les deux lectures divergent sans lecture retenue.
+
+```catala
+déclaration énumération ModeAjoutDeMois:
+  -- ConservationDuJour
+  -- RepliEnFinDeMois
+
+déclaration énumération FinConservationCheque:
+  -- FinFixee contenu date
+  -- FinAQualifier
+
+déclaration champ d'application ConservationElementsVerificationCheque:
+  entrée date_d_application contenu date
+  entrée date_enregistrement contenu date
+  entrée mode_ajout_de_mois contenu optionnel de ModeAjoutDeMois
+  résultat duree_conservation_minimale contenu durée
+  résultat date_fin_conservation_minimale contenu FinConservationCheque
+  interne date_fin_lecture_jour contenu date
+  interne date_fin_lecture_repli contenu date
+
+champ d'application ConservationElementsVerificationCheque:
+  # LEGIARTI000006678755, article R. 131-8, version applicable du 2006-09-07 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-09-07|
+
+  # LEGIARTI000006678755, article R. 131-8, troisième phrase : les éléments d'identification sont conservés « pendant une durée minimale de deux mois ».
+  définition duree_conservation_minimale égal à 2 mois
+
+  # LEGIARTI000006678755, article R. 131-8, troisième phrase : ajout de deux mois en conservant le jour du mois (lecture A).
+  définition date_fin_lecture_jour égal à Date.ajout_arrondi_inférieur de date_enregistrement, 2 mois
+
+  # LEGIARTI000006678755, article R. 131-8, troisième phrase : ajout de deux mois mois par mois, avec repli sur la fin de mois (lecture B).
+  définition date_fin_lecture_repli égal à
+    Date.ajout_arrondi_inférieur de (Date.ajout_arrondi_inférieur de date_enregistrement, 1 mois), 1 mois
+
+  # LEGIARTI000006678755, article R. 131-8, troisième phrase : si les deux lectures concordent, la fin est certaine ; le mode retenu départage sinon, et sans mode elle reste à qualifier.
+  définition date_fin_conservation_minimale égal à
+    si date_fin_lecture_jour = date_fin_lecture_repli alors FinFixee contenu date_fin_lecture_jour
+    sinon si mode_ajout_de_mois = Présent contenu ConservationDuJour alors FinFixee contenu date_fin_lecture_jour
+    sinon si mode_ajout_de_mois = Présent contenu RepliEnFinDeMois alors FinFixee contenu date_fin_lecture_repli
+    sinon FinAQualifier
+
+#[test]
+déclaration champ d'application TestConservationElementsVerificationChequeAccord:
+  cas champ d'application ConservationElementsVerificationCheque
+
+champ d'application TestConservationElementsVerificationChequeAccord:
+  # LEGIARTI000006678755, version applicable du 2006-09-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2026-01-15 + 2 mois = 2026-03-15 dans les deux lectures, le mode est sans effet.
+  définition cas.date_enregistrement égal à |2026-01-15|
+  définition cas.mode_ajout_de_mois égal à Présent contenu RepliEnFinDeMois
+  assertion cas.duree_conservation_minimale = 2 mois
+  assertion cas.date_fin_conservation_minimale = FinFixee contenu |2026-03-15|
+
+#[test]
+déclaration champ d'application TestConservationElementsVerificationChequeDesaccord:
+  cas champ d'application ConservationElementsVerificationCheque
+
+champ d'application TestConservationElementsVerificationChequeDesaccord:
+  # LEGIARTI000006678755, version applicable du 2006-09-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2026-01-31 donne 2026-03-31 (jour conservé) ou 2026-03-28 (repli), sans mode la fin reste à qualifier.
+  définition cas.date_enregistrement égal à |2026-01-31|
+  définition cas.mode_ajout_de_mois égal à Absent
+  assertion cas.date_fin_conservation_minimale = FinAQualifier
+
+#[test]
+déclaration champ d'application TestConservationElementsVerificationChequeDesaccordJour:
+  cas champ d'application ConservationElementsVerificationCheque
+
+champ d'application TestConservationElementsVerificationChequeDesaccordJour:
+  # LEGIARTI000006678755, version applicable du 2006-09-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture au jour conservé : 2026-01-31 + 2 mois = 2026-03-31.
+  définition cas.date_enregistrement égal à |2026-01-31|
+  définition cas.mode_ajout_de_mois égal à Présent contenu ConservationDuJour
+  assertion cas.date_fin_conservation_minimale = FinFixee contenu |2026-03-31|
+
+#[test]
+déclaration champ d'application TestConservationElementsVerificationChequeDesaccordRepli:
+  cas champ d'application ConservationElementsVerificationCheque
+
+champ d'application TestConservationElementsVerificationChequeDesaccordRepli:
+  # LEGIARTI000006678755, version applicable du 2006-09-07 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-09-07|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture mois par mois : 2026-01-31 + 1 mois = 2026-02-28, puis + 1 mois = 2026-03-28.
+  définition cas.date_enregistrement égal à |2026-01-31|
+  définition cas.mode_ajout_de_mois égal à Présent contenu RepliEnFinDeMois
+  assertion cas.date_fin_conservation_minimale = FinFixee contenu |2026-03-28|
+```
