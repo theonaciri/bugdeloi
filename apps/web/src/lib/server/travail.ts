@@ -81,6 +81,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
+import { articlesLies, texteLies } from './articles-lies.ts'
 import {
   claimOneInTx,
   depotDuCycle,
@@ -333,7 +334,7 @@ export function texteTache(
     '  Écris donc une seule règle de hors champ par motif, sans la répéter ailleurs. Une entrée absente veut dire « inconnue », jamais « sans objet » : pour « sans objet », crée une variante.',
     '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, ajoute alors son identifiant ici.',
     '',
-    'RÈGLES : appuie-toi sur ce texte seul, jamais sur ta mémoire. N’ajoute aucune condition absente du texte. Une donnée inconnue ne vaut jamais « non ».',
+    'RÈGLES : appuie-toi sur ce texte et, s’ils sont fournis, sur les articles liés, jamais sur ta mémoire. N’ajoute aucune condition absente du texte. Une donnée inconnue ne vaut jamais « non ».',
     '',
     'EXEMPLE de formulaire (autre article) :',
     EXEMPLE,
@@ -1160,10 +1161,22 @@ async function remettre(
     return { etat: 'tache', bail, session, id, texte }
   }
   const candidate = await aCritiquer(tx, id, source.sha256)
+  // Deux lectures à comparer reçoivent les mêmes extraits, même si LEGI a changé entre-temps. Une fiche refusée en repart
+  // avec ceux du jour, et son critique reçoit ceux du correcteur.
+  const suiteDuCycle = candidate !== null || (!refusee && deja.length > 0)
+  let extraits = suiteDuCycle ? tache?.payload.lies : undefined
+  if (!extraits) {
+    extraits = await articlesLies(tx, source)
+    await tx
+      .update(deskTask)
+      .set({ payload: sql`jsonb_set(${deskTask.payload}, '{lies}', ${JSON.stringify(extraits)}::jsonb)` })
+      .where(eq(deskTask.id, id))
+  }
+  const lies = texteLies(extraits)
   if (candidate) {
     const parts = decouper(source.html)
     const restes = controler(candidate.form, parts, relever(parts))
-    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(
+    const texte = `${lies}${texteTache(source, consignes, null)}\n${texteCritique(
       candidate.form,
       restes,
       envoi(partiesDe(candidate.depot.id, candidate.form)),
@@ -1171,7 +1184,7 @@ async function remettre(
     return { etat: 'tache', bail, session, id, texte }
   }
   if (revision && !refusee) {
-    const texte = `${texteTache(source, consignes, null)}\n${texteRevision(revision, ficheFusionnee(source.legiarti)?.texte ?? '')}`
+    const texte = `${lies}${texteTache(source, consignes, null)}\n${texteRevision(revision, ficheFusionnee(source.legiarti)?.texte ?? '')}`
     return { etat: 'tache', bail, session, id, texte }
   }
   const [a, b] = deja.map((l) => l.form as FicheForm)
@@ -1179,6 +1192,7 @@ async function remettre(
     a && b ? { lectures: [a, b], ecarts: [...comparer(a, b), ...(deja[1]?.divergences ?? [])] } : null
   if (context.court && !refusee && !deja.length && !revision) {
     const texte = [
+      ...(lies ? [lies.trimEnd()] : []),
       court(source),
       ...consignes.map((c) => c.body),
       'Appelle deposer_travail avec le bail et formulaire = {"court": ton objet JSON}.',
@@ -1191,7 +1205,7 @@ async function remettre(
     context.lecture && a
       ? `\n\nTa lecture aveugle : ${JSON.stringify(context.lecture)}\n\n${texteConfrontation(a)}`
       : ''
-  return { etat: 'tache', bail, session, id, texte: `${texte}${suite}` }
+  return { etat: 'tache', bail, session, id, texte: `${lies}${texte}${suite}` }
 }
 
 export type Verdict =

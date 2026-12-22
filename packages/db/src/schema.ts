@@ -352,6 +352,20 @@ export const DESK_RELEASE_REASONS = [
   'other',
 ] as const
 
+/** Article en vigueur dont dépend une analyse, en extrait. */
+export interface ArticleLie {
+  legiarti: string
+  num: string
+  code: string
+  dateDebut: string | null
+  sha256: string
+  texte: string
+  /** `cite` : l'article y renvoie. `voisin` : un article de la même section renvoie à lui. */
+  lien: 'cite' | 'voisin'
+  /** Version que vise le lien LEGI, quand ce n'est pas celle en vigueur. */
+  vise?: string
+}
+
 export type DeskLeaseContext = {
   court?: boolean
   essaiCourt?: {
@@ -405,6 +419,8 @@ export type DeskTaskPayload = {
   blind_to: string[]
   allowed_paths: string[]
   /** Tâche `analyst` qui remplace une fiche fusionnée : version à écrire et défaut à corriger. */
+  /** Extraits joints au premier agent, gardés pour toutes les étapes d'une même fiche. */
+  lies?: ArticleLie[]
   /** `publie` : motif écrit dans la fiche quand `motif` est un signalement non vérifié, réservé au rédacteur. */
   revision?: { version: number; motif: string; publie?: string }
   /**
