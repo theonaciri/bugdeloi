@@ -81,7 +81,7 @@ est trouvé après, l'orchestrateur rouvre la tâche `translate-…` (`completed
 pour ces tâches. La reprise part de la version intégrée et de ce motif, et garde tous ses tests. Si l'article a été
 traduit hors du guichet, l'agent reçoit les tests du fichier publié et doit les rendre sous les mêmes noms. Le guichet note l'empreinte du fichier dont la
 reprise est partie. Si celui de main en diffère, ou si un test en ligne manque, l'intégrateur écarte le dépôt et la reprise
-recommence.
+recommence, dès que le site sert la version de main.
 
 ## Intégration
 

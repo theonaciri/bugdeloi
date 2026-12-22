@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
+  composer,
   decider,
   depassee,
   fichesEnErreur,
@@ -14,6 +15,7 @@ import {
   placeDuDepot,
   remettreAuDepart,
   requeteFusions,
+  siteAJour,
   type Train,
   viseLaFiche,
 } from './integrateur.ts'
@@ -218,4 +220,36 @@ test('une reprise ne remplace que le fichier exact dont elle est partie, sans pe
   expect(depassee(reprise, publie.replace('v1', 'v1 corrigée'), nouveau)).toBe(true)
   expect(depassee(reprise, publie, `règle v2\n\n${essai('Borne')}`)).toBe(true)
   expect(depassee({ motif: 'm' }, publie, nouveau)).toBe(true)
+})
+
+test('une reprise dépassée attend que le site serve la version de main', () => {
+  const version = mkdtempSync(join(tmpdir(), 'bdl-site-'))
+  try {
+    writeFileSync(join(version, 'article'), 'version 1\r\n')
+    expect(siteAJour('article', 'version 1\n', version)).toBe(true)
+    expect(siteAJour('article', 'version 2\n', version)).toBe(false)
+    expect(siteAJour('absent', 'version 1\n', version)).toBe(false)
+  } finally {
+    rmSync(version, { recursive: true, force: true })
+  }
+})
+
+test('des reprises en attente ne retiennent pas les dépôts suivants', () => {
+  const etats = {
+    a: 'attendre',
+    b: 'attendre',
+    c: 'attendre',
+    d: 'attendre',
+    e: 'partir',
+    f: 'recommencer',
+    g: 'abandonner',
+  } as const
+  const depots = Object.keys(etats) as (keyof typeof etats)[]
+  expect(composer(depots, (d) => etats[d], 4)).toEqual({
+    partent: ['e'],
+    attendent: ['a', 'b', 'c', 'd'],
+    recommencent: ['f'],
+    abandonnes: ['g'],
+  })
+  expect(composer(['1', '2', '3', '4', '5'], () => 'partir', 4).partent).toEqual(['1', '2', '3', '4'])
 })

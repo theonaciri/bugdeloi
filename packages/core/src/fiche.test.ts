@@ -432,6 +432,43 @@ test('« un » devant un nom de seuil est un article, pas le nombre 1', () => {
   expect(lire('La durée est supérieure à un mois.')).toEqual(['un mois'])
 })
 
+test('un nombre en lettres se lit en entier', () => {
+  const lire = (phrase: string) => relever(decouper(`<p>${phrase}</p>`)).map((m) => m.texte)
+  // L. 312-1-5 : le serveur relevait « huit mois ».
+  expect(lire('Il entre en vigueur dix-huit mois après la publication.')).toEqual(['dix-huit mois'])
+  for (const n of [
+    'vingt et un jours',
+    'vingt-et-un jours',
+    'soixante et onze ans',
+    'cent vingt jours',
+    'trois cent soixante-cinq jours',
+    'quatre-vingt-dix-neuf ans',
+    'deux mille heures',
+    'dix-sept semaines',
+  ])
+    expect(lire(`Le délai est de ${n}.`)).toEqual([n])
+  // Deux nombres voisins restent deux nombres.
+  expect(lire('Un délai de deux mois et trois jours, ou de dix ou douze ans.')).toEqual([
+    'deux mois',
+    'trois jours',
+    'douze ans',
+  ])
+  expect(lire('Le conseil comprend au moins vingt et un membres.')).toEqual(['au moins vingt et un'])
+  // Après un comparateur, le nombre reste entier lui aussi.
+  for (const n of [
+    'dix-huit mois',
+    'vingt et un jours',
+    'trois cent vingt jours',
+    'dix-huit années',
+    'cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf heures',
+  ])
+    expect(lire(`Il a travaillé au moins ${n}.`)).toEqual([n])
+  // Une longue suite de nombres ne ralentit pas la lecture.
+  const debut = performance.now()
+  lire(`${'cent '.repeat(5_000)}fin`)
+  expect(performance.now() - debut).toBeLessThan(1_000)
+})
+
 test('les noms s’écrivent partout comme dans la déclaration', () => {
   const lu = lireFormulaire({
     ...juste,
@@ -472,6 +509,13 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
     si: 'mention est D31258ConformiteAD312105 ou absente',
     alors: 'D312_58Autre',
   })
+  // Une variante exacte reste une variante, même si un champ s'écrit pareil en minuscules.
+  const jumeaux = lireFormulaire({
+    entrees: [{ nom: 'tempsplein', type: 'booléen', sens: 'Travail à temps plein.' }],
+    enumerations: [{ nom: 'Temps', variantes: [{ nom: 'TempsPlein' }, { nom: 'TempsPartiel' }] }],
+    regles: [{ segments: ['A1'], si: 'temps est TempsPlein et tempsplein est vrai', alors: 'rien' }],
+  })
+  expect(jumeaux.regles[0]?.si).toBe('temps est TempsPlein et tempsplein est vrai')
   // Deux champs qui ne diffèrent que par un accent restent distincts ; un nom approché entre les deux ne change pas.
   const champ = (nom: string) => ({ nom, type: 'date', sens: 'Date reçue du dossier.' })
   const proches = lireFormulaire({

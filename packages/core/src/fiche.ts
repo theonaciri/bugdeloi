@@ -108,8 +108,14 @@ export function decouper(html: string): Segment[] {
   return fins.length <= MAX_SEGMENTS ? fins : alineas.map((texte, i) => ({ id: `A${i + 1}`, texte }))
 }
 
-const MOT_NOMBRE =
-  '(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt(?:-(?:et-un|deux|trois|quatre|cinq|six|sept|huit|neuf))?|trente|quarante|quarante-huit|cinquante|soixante(?:-(?:douze|quinze|dix))?|quatre-vingts?(?:-dix)?|cent|deux cents|mille)'
+const MOT_SIMPLE =
+  '(?:une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|septante|huitante|octante|nonante|cents?|mille)(?!\\p{L})'
+const SUITE_DE_NOMBRE = `(?:\\s*[-‐‑–]\\s*|\\s+)(?:et(?:\\s*[-‐‑–]\\s*|\\s+)(?=une?(?!\\p{L})|onze))?${MOT_SIMPLE}`
+/**
+ * Nombre en lettres, lu en entier : « dix-huit mois » n'est pas « huit mois », ni « cent vingt jours » « vingt jours ». Il ne
+ * s'arrête jamais au milieu : dans « au moins dix-huit mois », « au moins dix » n'est pas un seuil.
+ */
+const MOT_NOMBRE = `${MOT_SIMPLE}(?:${SUITE_DE_NOMBRE}){0,20}(?!${SUITE_DE_NOMBRE})`
 /** « inférieur à un seuil » : « un » est un article, pas le nombre 1. « Au moins un membre » reste un seuil. */
 const ARTICLE =
   'une?\\s+(?:certaine?|seuil|plafond|plancher|montant|taux|niveau|minimum|maximum|pourcentage|nombre|chiffre|fraction|somme|durée|délai|valeur|coefficient|barème)(?![\\p{L}])'
@@ -120,7 +126,7 @@ const MESURES = new RegExp(
     `${NOMBRE}\\s*(?:millions? d')?(?:€|euros?|francs?|centimes?)`,
     `${NOMBRE}\\s*(?:%|pour cent|p\\. 100|‰)`,
     `(?:1er|\\d{1,2})\\s+${MOIS}(?:\\s+\\d{4})?`,
-    `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premiers?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?)(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
+    `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premiers?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|années?|ans?|semaines?|heures?|minutes?|trimestres?)(?!\\p{L})(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
     `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?!${ARTICLE})(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premiers?|derniers?)(?!\\p{L})))`,
     `(?:un tiers|deux tiers|la moitié|un quart|trois quarts|un dixième|un cinquième|le double|le triple)`,
   ].join('|'),
@@ -354,7 +360,8 @@ function aligner(form: FicheForm): FicheForm {
   // mot (« assuré ») reste de la prose.
   const serre = (t: string) => cle(t).replace(/_/g, '')
   const variantesParCle = new Map<string, string | null>()
-  for (const propre of new Set(form.enumerations.flatMap((e) => e.variantes.map((v) => nomType(v.nom))))) {
+  const variantesExactes = new Set(form.enumerations.flatMap((e) => e.variantes.map((v) => nomType(v.nom))))
+  for (const propre of variantesExactes) {
     const k = serre(propre)
     variantesParCle.set(k, variantesParCle.has(k) ? null : propre)
   }
@@ -367,7 +374,7 @@ function aligner(form: FicheForm): FicheForm {
         () => propre,
       )
     return suite.replace(/[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)*/gu, (mot) => {
-      if (exacts.has(mot) || !compose.test(mot)) return mot
+      if (exacts.has(mot) || variantesExactes.has(mot) || !compose.test(mot)) return mot
       return parCle.get(cle(mot)) ?? (/^\p{Lu}/u.test(mot) ? variantesParCle.get(serre(mot)) : null) ?? mot
     })
   }
