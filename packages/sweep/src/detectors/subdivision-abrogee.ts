@@ -15,6 +15,8 @@ const MARKER = /^((?:[IVX]+(?:\. ?-?| -)|\d+°|[a-z]\)) ?)\(abrogée?s?\) ?[.;,]
 // Il ne rend pas les lignes en cas de refus. Relire le même chemin avec les seules
 // mentions explicites numérotées pour retrouver la ligne, sans changer les titres.
 function passage(cited: string, lines: string[]) {
+  // Un titre cité peut ouvrir ou fermer un bloc dont la dernière ligne est hors citation.
+  if (paragraphsOutsideQuotes(lines).includes(null)) return null
   const ref = `prévu ${cited}`
   const result = localiser(ref, lines)
   if (result.ok || result.raison !== 'subdivision abrogée') return null
@@ -24,7 +26,7 @@ function passage(cited: string, lines: string[]) {
   const line = located.lignes[0] ?? ''
   const index = Number(/Repère (\d+)\.$/.exec(line)?.[1])
   if (numbered[index] !== line || lines[index] === line) return null
-  const text = paragraphsOutsideQuotes(lines)[index]
+  const text = lines[index]
   return text ? { paragraph: index + 1, text } : null
 }
 
@@ -37,6 +39,10 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
     if (options.only && !options.only.has(source.id)) continue
     if (options.codes && !options.codes.has(source.code)) continue
     articles++
+    if (!source.paragraphs.length) {
+      incomplete.add(source.id)
+      continue
+    }
     if (!source.contentText.includes("l'article") || isConcordanceTable(source.paragraphs)) continue
     const date = dates.get(source.textId) ?? ''
     for (const [index, { text, isQuoted }] of paragraphsWithQuoteState(
@@ -45,6 +51,10 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}): ScanResult {
       if (!text.includes("l'article")) continue
       const { references } = explicitReferencesIn(ctx, source, text, isQuoted, date, dates, incomplete)
       for (const { start, end, target, path } of references) {
+        if (!target.paragraphs.length) {
+          incomplete.add(source.id)
+          continue
+        }
         if (source.id === target.id || !/abrogé/i.test(target.contentText)) continue
         const citation = excerptAround(text, start, end)
         const removed = passage(citation.cited, target.paragraphs)

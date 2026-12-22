@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { CODES } from '@bugdeloi/core/legi'
-import { CODES_FIXTURE, ctxOf } from '../fixtures.ts'
+import { buildContext } from '../context.ts'
+import { art, CODES_FIXTURE, ctxOf } from '../fixtures.ts'
 import { DEFAULT_DETECTORS } from './index.ts'
 import { detector, scan } from './subdivision-abrogee.ts'
 
@@ -84,4 +85,34 @@ test('rédactions datées, transitions et autre code', () => {
     'pour les opérations conclues entre le 1er janvier 1996 et le 31 décembre 2015',
   ])
     expect(detect(text.replace(' est fixé', ` ${suffix} est fixé`), [marker])).toHaveLength(0)
+})
+
+test('un titre cité ne peut pas servir de parent à un numéro hors citation', () => {
+  expect(
+    detect(text.replace('au II', 'au 2° du I'), [
+      'II. Liste :',
+      'Extrait : «',
+      'I. Citation.',
+      'Fin. »',
+      '2° (Abrogé)',
+    ]),
+  ).toHaveLength(0)
+})
+
+test('lecture incomplète si la source ou la cible en vigueur manque de contenu', () => {
+  const from = art({ ...source, html: text })
+  const to = art({ ...target, html: marker })
+  for (const content of [from.content, to.content]) {
+    const ctx = buildContext({
+      codes: [code],
+      articles: [from.row, to.row],
+      contents: [content],
+      upcomingContents: [],
+      citations: [],
+      endOfLife: [],
+    })
+    const result = scan(ctx, { only: new Set([source.id]) })
+    expect(result.incomplete).toEqual([source.id])
+    expect(result.candidates).toHaveLength(0)
+  }
 })
