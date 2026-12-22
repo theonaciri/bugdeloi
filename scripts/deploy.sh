@@ -225,6 +225,8 @@ if [[ ! -d "$DEST" ]]; then
     nice -n 10 "$BUN" install --frozen-lockfile
     log "migrations de la base"
     "$BUN" run db:migrate
+    # Le service en lecture seule ne peut pas remplir lui-même le cache de Z3.
+    nice -n 10 "$BUN" -e 'import { installerSolveur } from "./packages/noyau/src/solveur.ts"; await installerSolveur()'
     log "construction du site"
     nice -n 10 "$BUN" run --filter @bugdeloi/web build
   )

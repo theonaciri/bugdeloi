@@ -27,7 +27,9 @@ const tools = [
           'Facultatif. anthropic, openai, google, mistral, meta, deepseek, qwen, ou local-autre pour tous les autres (SubQ compris).',
         ),
         pseudo: chaine('Pseudo GitHub du propriétaire. Facultatif.'),
-        role: chaine('Facultatif : « analyser » ou « traduire ». Vide : le guichet choisit.'),
+        role: chaine(
+          'Facultatif : « analyser », « traduire » ou « proposer » (modèles forts, sur demande uniquement). Vide : le guichet choisit.',
+        ),
         session: chaine('Identifiant de session déjà reçu. Vide au premier appel.'),
       },
       required: ['modele'],
@@ -45,6 +47,12 @@ const tools = [
           type: 'object',
           description: 'Le formulaire décrit dans la tâche.',
           properties: {
+            genre: chaine('valeur_fixée, limite ou aucune'),
+            grandeur: chaine('Citation exacte'),
+            mesure: chaine('Citation exacte avec unité'),
+            sens: chaine('maximum ou minimum'),
+            conditions: { type: 'array', items: { type: 'string' } },
+            raison: chaine('Motif prévu par la tâche'),
             segments: LISTE,
             mesures: LISTE,
             entrees: LISTE,
@@ -114,10 +122,13 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
   /** Un dépôt déjà validé garde son accusé même si l'attribution suivante échoue. */
   const suivant = async (identite: Identite) => {
     try {
-      return suite(await prendreTravail(database(), identite))
+      const remise = await prendreTravail(database(), identite)
+      if (identite.role === 'proposer' && remise.etat !== 'tache')
+        return 'SESSION TERMINÉE. Aucune proposition disponible pour ce modèle et cette session.'
+      return suite(remise)
     } catch (error) {
       console.error('[guichet MCP] attribution', error)
-      return `Le guichet est chargé. Rappelle prendre_travail avec session "${identite.session}" et ton modèle dans quelques secondes.`
+      return `Le guichet est chargé. Rappelle prendre_travail avec session "${identite.session}" et ton modèle${identite.role === 'proposer' ? ', role="proposer"' : ''} dans quelques secondes.`
     }
   }
   return {
@@ -131,8 +142,9 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
         brut && typeof brut === 'object' && !Array.isArray(brut) ? (brut as Record<string, unknown>) : {}
       const bail = typeof args.bail === 'string' ? args.bail.trim().toLowerCase() : ''
       if (name === 'prendre_travail') {
-        const reponse = await suivant(lireIdentite(args))
-        apres()
+        const identite = lireIdentite(args)
+        const reponse = await suivant(identite)
+        if (identite.role !== 'proposer') apres()
         return texte(reponse)
       }
       if (name !== 'deposer_travail' && name !== 'rendre_travail') return null
@@ -167,7 +179,7 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           `À CORRIGER (${verdict.erreurs.length} point${verdict.erreurs.length > 1 ? 's' : ''}) :\n${points.join('\n')}${reste > 0 ? `\n… et ${reste} autres.` : ''}\n\nCorrige tout, puis rappelle deposer_travail avec le même bail et le formulaire COMPLET, ou toutes tes modifications si tu corriges une fiche. Essais restants : ${verdict.restant}.`,
         )
       }
-      apres()
+      if (verdict.identite.role !== 'proposer') apres()
       const accuse =
         verdict.etat === 'accepte'
           ? 'ACCEPTÉ.'

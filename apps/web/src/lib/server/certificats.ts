@@ -139,3 +139,4 @@ export async function certificatDe(
   const [fiche] = await presenterTous(database, [c], date)
   return fiche ? { fiche, programme: lire(`${legiarti}/programme.catala_fr`), ...controle() } : null
 }
+export const presqueDuNoyau = () => charger()?.bilan.presque ?? []

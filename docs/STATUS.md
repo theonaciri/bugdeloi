@@ -1036,3 +1036,6 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 4. **Registre des constats détectés.** Les dossiers C0.2 sont comptés et peuvent être mis en avant dès leur détection.
 5. J3 : desk, `/join.txt` et CI plateforme en branche. Restent la CLI `bdl`, le dépôt du corpus, le
    contrôle des contributions et l'ouverture à un premier agent externe.
+
+- 22/12/2026 — Guichet MCP, rôle explicite `proposer` (openai). Baux et hypothèses isolés dans `kernel_proposal`. Le service en lecture seule nécessite le binaire Z3 épinglé en cache avant les dépôts.
+- 22/12/2026 — Propositions du noyau (openai). Quota et classement par empreinte et motif d’abstention, historique conservé. Refus des mesures dont le signe moins est omis.

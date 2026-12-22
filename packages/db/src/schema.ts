@@ -572,3 +572,24 @@ export const directive = pgTable('directive', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+/** Piste du noyau, isolée des fiches et des trains. Une ligne par bail, y compris les abandons. */
+export const kernelProposal = pgTable(
+  'kernel_proposal',
+  {
+    digest: text('digest').primaryKey(),
+    article: text('article').notNull(),
+    hash: text('hash').notNull(),
+    abstention: text('abstention').notNull(),
+    family: text('family').notNull(),
+    model: text('model').notNull(),
+    session: text('session').notNull(),
+    author: text('author').notNull(),
+    expires: timestamp('expires', { withTimezone: true }).notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    form: jsonb('form'),
+    outcome: text('outcome'),
+    reason: text('reason'),
+  },
+  (t) => [index('kernel_proposal_article').on(t.article), index('kernel_proposal_session').on(t.session)],
+)
