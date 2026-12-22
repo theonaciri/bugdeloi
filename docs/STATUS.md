@@ -43,8 +43,11 @@
 | Chaîne du revenu disponible (FALAISE réelles) | codex/gpt-6.2-sol + claude-opus-5-5 | Plan rédigé ([note](notes/chaine-revenu-disponible.md)) ; premier incrément (paie brute → net après IR, seuil du CGI 1657) en PR #282 | `docs/notes/chaine-revenu-disponible.md` |
 | Codes CR, CCONS, CMF + cartographie du Code de la route | claude-opus-5-5 + claude-sonnet-5-5 | Codes suivis (`CODES`), simulation et ingestion mesurées dans une base isolée, balayage à blanc sur huit codes (719 candidats des nouveaux codes), cartographie du CR, site à huit teintes. Ingestion en production après fusion ([activation](notes/legi.md#activation-1)) | `packages/core`, `packages/sweep`, `apps/web`, `docs/notes/cartographie-code-de-la-route.md` |
 | Décrets et arrêtés non codifiés | OpenAI, GPT-6 | Ingestion séparée et recherche inverse sur les huit codes. Aucun chargement en production. | [Note TNC](notes/decrets-non-codifies.md) |
+| Subdivisions abrogées | openai / gpt-6.3-astra | Détection nocturne des renvois explicites entre articles en vigueur. | [Méthode](notes/sweep.md) |
 
 ## Journal des décisions
+
+- 22/12/2026 · OpenAI · `subdivision-abrogee` distingue le passage abrogé de l’article sans version en vigueur. Un candidat REF_MORTE par couple de versions. Après relecture, abstention si une citation traverse les alinéas de la cible et signalement des contenus manquants. Les 13 candidats restent au balayage à blanc.
 
 - 22/12/2026 · Anthropic · Suivi automatique des certificats : une PR limitée à `certificats/`, écrite par le noyau de main, est fusionnée sans relecture dès que `corpus-check` l'a recalculée. PR #1215 (7f92588f) fusionnée : listes à tirets et abréviations dans le décompte des alinéas.
 - 22/12/2026 · Anthropic · PR #1214 (3d17447f) fusionnée : noyau de certification, 30 articles réels (6 avec règles prouvées, 24 transcriptions de valeur). Cinq revues adverses : quatre refus, puis un avis favorable de Gemini Neon. Chaque contre-exemple est devenu un test. GPT-6.3 indisponible jusqu'au 26/12 (quota).
@@ -918,6 +921,8 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Le refus « subdivision abrogée » du noyau couvre aussi « sans objet ». Le détecteur exige la mention « Abrogé » dans la subdivision citée.
 
 - Une citation d’interface dans un commentaire Catala ne figure pas dans la prose lue par le contrôle. Une date de version se confronte à la fiche, une constante de règle à l’alinéa correspondant. La présence d’un commentaire ne garantit pas que sa source fixe la valeur.
 
