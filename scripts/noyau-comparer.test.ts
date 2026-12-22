@@ -68,7 +68,10 @@ const juger = (corps: string, valeur = 12_000, unite: Unite = 'centime') =>
 describe('constantes', () => {
   test('lit les unités de Catala, pas les dates ni les noms', () => {
     expect(
-      constantes('x_D213_1 >= |2016-07-01| et 3 000 € et 120,50 € et 5 % et 15 jour et 6 mois et 60'),
+      constantes(
+        'date_d_application >= |2016-07-01| et x_D213_1 et 3 000 € et 120,50 € et 5 % et 15 jour et 6 mois et 60',
+        ['2016-07-01'],
+      ),
     ).toEqual([
       { valeur: 300_000, unite: 'centime' },
       { valeur: 12_050, unite: 'centime' },
@@ -80,7 +83,9 @@ describe('constantes', () => {
   })
   test('ignore les essais, les commentaires et les autres articles', () => {
     const s = section(traduction('définition montant égal à 120 €')[0]?.contenu ?? '', ID)
-    expect(constantes(sansTests(s?.code ?? ''))).toEqual([{ valeur: 12_000, unite: 'centime' }])
+    expect(constantes(sansTests(s?.code ?? ''), ['2016-07-01'])).toEqual([
+      { valeur: 12_000, unite: 'centime' },
+    ])
   })
   test('un nombre nu n’établit pas une durée', () => {
     const r = comparerConstantes([{ valeur: 5, unite: 'an' }], [{ valeur: 60, unite: 'entier' }])
