@@ -51,11 +51,12 @@ import {
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm'
 import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
 import { notaText, taskLabel } from './desk-catalog.ts'
-import { compiledCorpusArticles, frozenInterfaces, sectionTitles } from './interfaces.ts'
+import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import {
   chargerDeclarations,
   compiler,
   contratDe,
+  declarationPrise,
   erreurDe,
   fauteDuTesteur,
   ficheFusionnee,
@@ -448,17 +449,12 @@ async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
   return d ? { depot: d, form: d.form as FicheForm, tour: d.reviewRound } : null
 }
 
-let examen: Promise<void> | null = null
-/**
- * Une fois par version en ligne, hors de toute prise : met de côté les traductions dont la fiche ne déclare rien ou
- * reprend un nom du corpus, et remet en circulation celles qu'une fiche v2 a débloquées.
- */
-/** Traduction qui attend une nouvelle version de sa fiche, mise en cause par la relecture. */
-const ATTEND_FICHE = -2
+/** Traduction en pause : fiche à réécrire, fiche mise en cause par la relecture, article qui ne calcule rien. */
+const PAUSE = { obstacle: -1, attendFiche: -2, sansObjet: -3 } as const
 
 /** Ouvre la réécriture d'une fiche fusionnée, une seule fois par version. */
-async function ouvrirRevision(tx: Tx, traduction: { payload: Ligne['payload'] }, motif: string) {
-  const { node } = traduction.payload
+async function ouvrirRevision(tx: Tx, payload: Ligne['payload'], motif: string) {
+  const { node } = payload
   const version = (ficheFusionnee(node)?.version ?? 1) + 1
   await tx
     .insert(deskTask)
@@ -467,7 +463,7 @@ async function ouvrirRevision(tx: Tx, traduction: { payload: Ligne['payload'] },
       role: 'analyst',
       priority: 1,
       payload: {
-        ...traduction.payload,
+        ...payload,
         interface: null,
         blind_to: [],
         allowed_paths: [`analyses/${node}.v${version}.md`],
@@ -477,44 +473,85 @@ async function ouvrirRevision(tx: Tx, traduction: { payload: Ligne['payload'] },
     .onConflictDoNothing()
 }
 
-function examinerTraductions(database: Db): Promise<void> {
-  examen ??= (async () => {
-    const ouvertes = await database
-      .select({
-        id: deskTask.id,
-        payload: deskTask.payload,
-        priority: deskTask.priority,
-      })
-      .from(deskTask)
-      .where(and(eq(deskTask.role, 'translate'), isNull(deskTask.completedAt), lte(deskTask.priority, 0)))
-    const etat = ouvertes.map((t) => {
-      const { node } = t.payload
-      const interface_ = frozenInterfaces().get(node)?.interface ?? null
-      const raison = obstacle(node)
-      // Mise en cause par la relecture : la traduction repart quand une fiche plus récente est en ligne.
-      const nouvelle = interface_ !== null && interface_ !== t.payload.interface
-      const priority = raison ? -1 : t.priority === ATTEND_FICHE && !nouvelle ? ATTEND_FICHE : 0
-      return { ...t, raison, priority_: priority, interface_, nouvelle }
-    })
+type Ouverte = Pick<Ligne, 'id' | 'payload' | 'priority'>
+/** Ce que l'examen lit des fiches en ligne. */
+interface Fiches {
+  spec: (legiarti: string) => { interface: string } | undefined
+  obstacle: (legiarti: string) => string | null
+}
+const enLigne: Fiches = { spec: (legiarti) => frozenInterfaces().get(legiarti), obstacle }
+
+/** Prochain état d'une traduction non commencée, d'après la fiche en ligne. `null` : rien à changer. */
+function etatSelonFiche(
+  t: Ouverte,
+  fiches: Fiches,
+): { priority: number; motif?: string; interface_?: string } | null {
+  const spec = fiches.spec(t.payload.node)
+  // La fiche la plus récente classe l'article hors périmètre : il n'y a plus rien à traduire.
+  if (!spec) return t.priority === PAUSE.sansObjet ? null : { priority: PAUSE.sansObjet }
+  const nouvelle = spec.interface !== t.payload.interface
+  if (t.priority === PAUSE.attendFiche && !nouvelle) return null
+  const motif = fiches.obstacle(t.payload.node)
+  if (motif) return { priority: PAUSE.obstacle, motif }
+  return t.priority < 0 || nouvelle ? { priority: 0, interface_: spec.interface } : null
+}
+
+const LOT = 20
+let examen: Promise<void> | null = null
+/**
+ * Hors de toute prise, une fois par version en ligne : met en pause les traductions que leur fiche empêche, ouvre la
+ * réécriture de cette fiche, et relance celles qu'une nouvelle version a débloquées. Les fichiers sont lus avant ;
+ * chaque lot est une transaction courte qui ne touche qu'aux tâches encore dans l'état lu.
+ */
+export async function examinerTraductions(database: Db, fiches: Fiches = enLigne): Promise<void> {
+  const ouvertes = await database
+    .select({ id: deskTask.id, payload: deskTask.payload, priority: deskTask.priority })
+    .from(deskTask)
+    .where(and(eq(deskTask.role, 'translate'), isNull(deskTask.completedAt), lte(deskTask.priority, 0)))
+  const changements = ouvertes.flatMap((t) => {
+    const suite = etatSelonFiche(t, fiches)
+    return suite ? [{ t, suite }] : []
+  })
+  for (let i = 0; i < changements.length; i += LOT)
     await database.transaction(async (tx) => {
-      for (const t of etat) {
-        if (t.raison && t.priority !== -1)
-          await tx.update(deskTask).set({ priority: -1 }).where(eq(deskTask.id, t.id))
-        if (t.raison) await ouvrirRevision(tx, t, t.raison)
-        if (t.priority < 0 && t.priority_ === 0) {
-          // L'ancien code suivait l'ancienne interface : la traduction recommence.
-          await tx
-            .update(workSubmission)
-            .set({ status: 'ecartee' })
-            .where(and(eq(workSubmission.taskId, t.id), eq(workSubmission.status, 'refusee')))
+      for (const { t, suite } of changements.slice(i, i + LOT)) {
+        const inchangee = and(
+          eq(deskTask.id, t.id),
+          eq(deskTask.priority, t.priority),
+          isNull(deskTask.completedAt),
+          isNull(deskTask.leaseDigest),
+        )
+        if (suite.interface_) {
+          // Nouveau contrat, nouvelle tâche : les dépôts faits contre l'ancien restent sous l'ancien identifiant.
+          const id = translationTaskId({ legiarti: t.payload.node, interface: suite.interface_ })
+          const [prise] = id === t.id ? [] : await tx.select().from(deskTask).where(eq(deskTask.id, id))
+          if (prise) {
+            await tx.update(deskTask).set({ priority: PAUSE.sansObjet }).where(inchangee)
+            continue
+          }
           await tx
             .update(deskTask)
-            .set({ priority: 0, payload: { ...t.payload, interface: t.interface_ } })
-            .where(eq(deskTask.id, t.id))
+            .set({
+              id,
+              priority: suite.priority,
+              payload: { ...t.payload, interface: suite.interface_ },
+              releaseReason: null,
+            })
+            .where(inchangee)
+          continue
         }
+        const [mise] = await tx
+          .update(deskTask)
+          .set({ priority: suite.priority })
+          .where(inchangee)
+          .returning({ id: deskTask.id })
+        if (mise && suite.motif) await ouvrirRevision(tx, t.payload, suite.motif)
       }
     }, readWrite)
-  })().catch((error) => {
+}
+
+function examinerUneFois(database: Db): Promise<void> {
+  examen ??= examinerTraductions(database).catch((error) => {
     // Le prochain appel réessaie ; la prise contrôle de toute façon chaque fiche.
     examen = null
     console.error('[guichet MCP] examen des traductions', error)
@@ -531,7 +568,7 @@ function obstacle(legiarti: string): string | null {
 }
 
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
-  await examinerTraductions(database)
+  await examinerUneFois(database)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
   nomPris('')
@@ -577,12 +614,19 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         const claim = await claimOneInTx(tx, { handle: pseudo, role: travail, family: famille, context })
         if (!claim) break
         const { id, node } = claim.task
-        if (travail === 'translate' && obstacle(node)) {
-          // Fiche ancienne, sans déclaration Catala ou aux noms déjà pris : à reprendre en v2 avant de traduire.
+        const motif = travail === 'translate' ? obstacle(node) : null
+        if (motif) {
+          // Tâche créée après l'examen : même suite que lui, réécriture de la fiche comprise.
+          const calculable = frozenInterfaces().has(node)
           await tx
             .update(deskTask)
-            .set({ ...libre, priority: -1, releaseReason: 'interface_too_weak' })
+            .set({
+              ...libre,
+              priority: calculable ? PAUSE.obstacle : PAUSE.sansObjet,
+              releaseReason: 'interface_too_weak',
+            })
             .where(eq(deskTask.id, id))
+          if (calculable) await ouvrirRevision(tx, claim.task, motif)
           continue
         }
         const source = await lireArticle(tx, node)
@@ -918,6 +962,8 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
           revision && nom === ancienNom
             ? chargerDeclarations().has(`champ d'application ${nom}`)
             : nomPris(nom),
+        // L'interface qu'une v2 remplace n'a pas de code : seuls les noms du corpus compilé comptent.
+        collision: (texte) => declarationPrise(texte) !== null,
         ...(revision ? { revision } : {}),
         provenance: `Fiche rédigée par formulaire au guichet BugDeLoi : ${auteurs}. Contrôles mécaniques passés ; relecture indépendante en attente. L'interface est figée à la fusion.`,
       })

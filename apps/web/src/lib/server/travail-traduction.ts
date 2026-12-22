@@ -55,8 +55,13 @@ export function chargerDeclarations(): Set<string> {
 
 /** Un type de cette interface existe déjà dans le corpus : la fiche doit d'abord changer de noms, en v2. */
 export function nomDejaPris(d: Declaration): string | null {
+  return declarationPrise([d.types, ...d.champ].join('\n'))
+}
+
+/** Première déclaration de ce code qui existe déjà dans le corpus. */
+export function declarationPrise(code: string): string | null {
   const prises = chargerDeclarations()
-  return declarationsDe([d.types, ...d.champ].join('\n')).find((cle) => prises.has(cle)) ?? null
+  return declarationsDe(code).find((cle) => prises.has(cle)) ?? null
 }
 
 /** Dernière fiche fusionnée de l'article, en entier, et sa version. */

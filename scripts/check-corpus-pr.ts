@@ -33,7 +33,14 @@ import { cached, corpusSnapshot, remember } from './check-corpus-cache.ts'
 import { runN4Checks } from './check-n4.ts'
 import { indexSheets, interfaceTarget, readCorpusBase } from './corpus-interface-migration.ts'
 import { checkOracleRebinding, type OracleMigration } from './corpus-oracle-rebinding.ts'
-import { boundsVersion, citedText, interfaceBlock, RESERVED, sheetVersion } from './corpus-sheet.ts'
+import {
+  boundsVersion,
+  citedText,
+  interfaceBlock,
+  RESERVED,
+  sheetNeedsInterface,
+  sheetVersion,
+} from './corpus-sheet.ts'
 
 // Même lecture pour les fiches, les traductions et les déclarations utilisées par les oracles.
 function readCorpusText(path: string): string {
@@ -453,6 +460,9 @@ for (const file of v2Analyses) {
     process.exit(1)
   }
   const block = interfaceBlock(fiche)
+  const article = /LEGIARTI\d{12}/.exec(file)?.[0] ?? ''
+  // Une réécriture peut conclure que l'article ne calcule rien. Une traduction déjà fusionnée exige, elle, une interface.
+  if (!block && !sheetNeedsInterface(fiche) && !seenLegiarti.has(article)) continue
   if (!block) {
     console.error(`[N1 ECHEC] ${file} : une fiche v2+ doit déclarer son interface dans un bloc \`\`\`catala.`)
     process.exit(1)

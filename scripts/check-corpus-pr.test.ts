@@ -150,6 +150,25 @@ test('le contrôle global accepte le contrat N1 en attente et refuse N2 avant ap
     writeFileSync(catala, translation(2, 'décimal'))
     expect(check(first).stderr.toString()).toContain('Déposer la fiche séparément')
     writeFileSync(catala, translation(1, 'entier'))
+
+    // Une fiche v2 peut conclure que l'article ne calcule rien, sauf si une traduction en dépend déjà.
+    const autre = 'LEGIARTI000000000002'
+    const sansCalcul = (article: string) =>
+      writeFileSync(
+        join(corpus, 'analyses', `${article}.v2.md`),
+        `SHA-256 \`${sha256Hex('Exemple')}\`\n\n> Exemple\n\n## Classement\n\n- hors périmètre : simple renvoi.\n`,
+      )
+    writeFileSync(
+      join(corpus, 'analyses', `${autre}.md`),
+      sheet(1, 'entier').replaceAll('Exemple@', 'Autre@'),
+    )
+    sansCalcul(autre)
+    expect(check(first).exitCode).toBe(0)
+    rmSync(join(corpus, 'analyses', `${autre}.md`))
+    rmSync(join(corpus, 'analyses', `${autre}.v2.md`))
+    sansCalcul(id)
+    expect(check(first).stderr.toString()).toContain('doit déclarer son interface')
+    writeFileSync(v2, sheet(2, 'décimal'))
     const second = commit(dir)
 
     writeFileSync(catala, translation(1, 'entier') + '\nChangement sur le vieux contrat.')

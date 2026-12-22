@@ -14,13 +14,21 @@ import {
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { eq, like } from 'drizzle-orm'
+import { and, eq, like } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask } from './desk.ts'
+import { neededDeskTask } from './desk-catalog.ts'
 import { frozenInterfaces } from './interfaces.ts'
-import { DEPOTS_PAR_SESSION, lireIdentite, prendreTravail, REFUS_MAX, recoitEssai } from './travail.ts'
+import {
+  DEPOTS_PAR_SESSION,
+  examinerTraductions,
+  lireIdentite,
+  prendreTravail,
+  REFUS_MAX,
+  recoitEssai,
+} from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
-import { contratDe, fauteDuTesteur, nomDejaPris, resumer } from './travail-traduction.ts'
+import { contratDe, fauteDuTesteur, ficheFusionnee, nomDejaPris, resumer } from './travail-traduction.ts'
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
 setDefaultTimeout(30_000)
@@ -451,6 +459,161 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       tx.insert(workSubmission).values(Array.from({ length: DEPOTS_PAR_SESSION }, () => modele)),
     )
     expect((await prendreTravail(db, plein)).etat).toBe('relais')
+  })
+
+  test('l’examen suit la fiche en ligne : réécriture, attente, reprise sans l’ancien code, article sans calcul', async () => {
+    await vider()
+    const v1 = `translate-${id}-v1`
+    const v2 = `translate-${id}-v2`
+    const revisionId = `${taskId}-v2`
+    const [article] = await db.select().from(legalArticle).where(eq(legalArticle.id, id))
+    const lire = async (tache: string) =>
+      (await db.select().from(deskTask).where(eq(deskTask.id, tache)))[0] ?? null
+    const fiches = (interface_: string | null, motif: string | null = null) => ({
+      spec: () => (interface_ ? { interface: interface_ } : undefined),
+      obstacle: () => motif,
+    })
+    try {
+      await ecrire(async (tx) => {
+        await tx.insert(deskTask).values({
+          id: v1,
+          role: 'translate',
+          payload: {
+            node: id,
+            legal_units: [
+              {
+                legiarti: id,
+                date_debut: '2020-01-01',
+                date_fin: null,
+                text,
+                text_sha256: article?.textSha256 ?? '',
+                source_url: '',
+              },
+            ],
+            interface: 'Essai@v1',
+            context_pack: { objective: '', code_title: '', article_number: 'L1-1' },
+            blind_to: [],
+            allowed_paths: ['ct/article_l1-1.catala_fr'],
+          },
+        })
+        await tx.insert(workSubmission).values({
+          taskId: v1,
+          role: 'translate',
+          node: id,
+          textSha256: article?.textSha256 ?? '',
+          session: 'ancienne',
+          handle: 'a',
+          family: 'openai',
+          model: 'x',
+          status: 'lecture',
+          form: {},
+          path: 'x',
+          content: 'ancien code',
+          startedAt: new Date(),
+        })
+      })
+      // Fiche sans interface lisible : la traduction attend et la fiche se réécrit, une seule fois.
+      await examinerTraductions(db, fiches('Essai@v1', 'Nom déjà pris'))
+      await examinerTraductions(db, fiches('Essai@v1', 'Nom déjà pris'))
+      expect((await lire(v1))?.priority).toBe(-1)
+      expect((await lire(revisionId))?.payload.revision).toEqual({ version: 2, motif: 'Nom déjà pris' })
+      const comptees = await db
+        .select()
+        .from(deskTask)
+        .where(and(eq(deskTask.id, v1), neededDeskTask))
+      expect(comptees).toEqual([])
+
+      // Fiche mise en cause par la relecture : rien ne bouge tant que la v1 est en ligne.
+      await ecrire((tx) => tx.update(deskTask).set({ priority: -2 }).where(eq(deskTask.id, v1)))
+      await examinerTraductions(db, fiches('Essai@v1'))
+      expect((await lire(v1))?.priority).toBe(-2)
+      await examinerTraductions(db, fiches('Essai@v2'))
+      expect(await lire(v1)).toBeNull()
+      expect(await lire(v2)).toMatchObject({ priority: 0, payload: { interface: 'Essai@v2' } })
+      // L'ancien code reste attaché à l'ancienne tâche : la nouvelle repart d'une première traduction.
+      expect(await db.select().from(workSubmission).where(eq(workSubmission.taskId, v2))).toEqual([])
+      expect(await db.select().from(workSubmission).where(eq(workSubmission.taskId, v1))).toHaveLength(1)
+
+      // La nouvelle fiche conclut que rien ne se calcule : pas de v3, la traduction n'a plus d'objet.
+      await examinerTraductions(db, fiches(null))
+      expect((await lire(v2))?.priority).toBe(-3)
+      expect(await lire(`${taskId}-v3`)).toBeNull()
+
+      // Une tâche en main n'est jamais modifiée.
+      await ecrire((tx) =>
+        tx.update(deskTask).set({ priority: 0, leaseDigest: 'tenu' }).where(eq(deskTask.id, v2)),
+      )
+      await examinerTraductions(db, fiches(null))
+      expect((await lire(v2))?.priority).toBe(0)
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(eq(workSubmission.taskId, v1))
+        for (const t of [v1, v2, revisionId]) await tx.delete(deskTask).where(eq(deskTask.id, t))
+      })
+    }
+  })
+
+  test('une traduction inscrite après l’examen ouvre aussi la réécriture de sa fiche', async () => {
+    const spec = [...frozenInterfaces().values()].find((s) => s.analysisFile && !contratDe(s.legiarti))
+    if (!spec) return
+    const node = spec.legiarti
+    const tache = `translate-${node}-v1`
+    const version = (ficheFusionnee(node)?.version ?? 1) + 1
+    const revisionId = `analyst-${node}-v${version}`
+    try {
+      // Le premier appel du processus a déjà fait l'examen.
+      await appeler('prendre_travail', { modele: 'a', role: 'traduire' })
+      await ecrire(async (tx) => {
+        await tx.insert(legalArticle).values({
+          id: node,
+          textId: CODES.CT.id,
+          sectionId: section,
+          num: 'L9-8',
+          etat: 'VIGUEUR',
+          type: 'AUTONOME',
+          dateDebut: '2020-01-01',
+          contentHtml: '<p>Le droit est ouvert.</p>',
+          contentText: 'Le droit est ouvert.',
+          textSha256: sha256Hex('Le droit est ouvert.'),
+        })
+        await tx.insert(deskTask).values({
+          id: tache,
+          role: 'translate',
+          payload: {
+            node,
+            legal_units: [
+              {
+                legiarti: node,
+                date_debut: '2020-01-01',
+                date_fin: null,
+                text: 'Le droit est ouvert.',
+                text_sha256: sha256Hex('Le droit est ouvert.'),
+                source_url: '',
+              },
+            ],
+            interface: spec.interface,
+            context_pack: { objective: '', code_title: '', article_number: 'L9-8' },
+            blind_to: [],
+            allowed_paths: ['ct/article_l9-8.catala_fr'],
+          },
+        })
+      })
+      // L'agent venu traduire reçoit aussitôt la réécriture que cette traduction attend.
+      const suite = await appeler('prendre_travail', { modele: 'a', role: 'traduire' })
+      expect(suite.t).toContain('RÉVISION')
+      const [apres] = await db.select().from(deskTask).where(eq(deskTask.id, tache))
+      expect(apres?.priority).toBe(-1)
+      const [revision] = await db.select().from(deskTask).where(eq(deskTask.id, revisionId))
+      expect(revision?.payload.revision?.version).toBe(version)
+    } finally {
+      await ecrire(async (tx) => {
+        for (const t of [tache, revisionId]) {
+          await tx.delete(event).where(eq(event.subject, t))
+          await tx.delete(deskTask).where(eq(deskTask.id, t))
+        }
+        await tx.delete(legalArticle).where(eq(legalArticle.id, node))
+      })
+    }
   })
 
   test('traduction : compilation, tests aveugles, désaccord arbitré, puis fichier retenu', async () => {

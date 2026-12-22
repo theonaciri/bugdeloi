@@ -191,6 +191,13 @@ test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', ()
   ).toEqual([])
 })
 
+test('un type déjà pris ailleurs change le préfixe de toute l’interface', () => {
+  const collision = (texte: string) => texte.includes('énumération TravR5213_51IssueAide:')
+  const fiche = rendre(source, lireFormulaire(juste), { ...options, collision })
+  expect(fiche.interface).toBe('TravR5213_51V99990001@v1')
+  expect(collision(fiche.content)).toBe(false)
+})
+
 test('une liste reçue dit si elle est complète', () => {
   const form = lireFormulaire({
     ...juste,

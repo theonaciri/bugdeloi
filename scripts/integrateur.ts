@@ -365,7 +365,7 @@ async function rendreAuGuichet(depots: Depot[], notes: Map<string, string>, sour
           completedAt: null,
           submittedLeaseDigest: null,
           releaseReason: null,
-          // -2 : attend une nouvelle version de la fiche (ATTEND_FICHE dans travail.ts).
+          // -2 : attend une nouvelle version de la fiche (PAUSE.attendFiche dans travail.ts).
           priority: fiche ? -2 : 30,
           touchedAt: sql`now()`,
         })

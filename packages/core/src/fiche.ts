@@ -642,6 +642,8 @@ export function rendre(
   form: FicheForm,
   options: {
     pris: (nom: string) => boolean
+    /** Un type de cette déclaration existe déjà ailleurs : toute l'interface change alors de préfixe. */
+    collision?: (declaration: string) => boolean
     provenance: string
     /** Fiche qui en remplace une autre : version à écrire et défaut corrigé. */
     revision?: { version: number; motif: string }
@@ -692,7 +694,10 @@ export function rendre(
       '',
     )
   } else {
-    const scope = nomInterface(source, options.pris)
+    const court = nomInterface(source, options.pris)
+    const scope = options.collision?.(declaration(court, form).join('\n'))
+      ? nomInterface(source, () => true)
+      : court
     id = `${scope}@v${version}`
     out.push(`\`${id}\``, '', '```catala', ...declaration(scope, form), '```', '')
     out.push(
