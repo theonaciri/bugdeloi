@@ -1,0 +1,152 @@
+#### Article D412-85|LEGIARTI000006736835
+
+Le salaire servant de base au calcul des cotisations est égal au double du salaire annuel minimum prévu à l'article L. 434-16. Un arrêté du ministre chargé de la sécurité sociale peut fixer des cotisations forfaitaires. Le salaire servant de base au calcul des indemnités et des rentes est égal au double dudit salaire minimum, tel qu'il est en vigueur soit à la date de l'arrêt de travail résultant de l'accident, de la rechute ou de l'aggravation, soit, s'il n'y a pas eu d'arrêt de travail, à la date de constatation de l'incapacité permanente.
+
+Interface `AssietteAccidentsDuTravailSalariésSiégeant@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Le texte ne fixe pas la date de rattachement de l'assiette des cotisations : l'appelant la fournit avec le salaire annuel minimum en vigueur à cette date. La phrase permettant un arrêté de cotisations forfaitaires ne fixe aucun montant calculable dans cette interface.
+
+```catala
+déclaration structure AssietteAccidentsDuTravailSalariésSiégeantIndemnités:
+  donnée date_retenue contenu date
+  donnée salaire_annuel_minimum contenu argent
+  donnée salaire_de_base contenu argent
+
+déclaration énumération AssietteAccidentsDuTravailSalariésSiégeantIssue:
+  -- HorsChamp
+  -- DateDeRattachementInconnue
+  -- MinimumInconnu
+  -- Calculée contenu AssietteAccidentsDuTravailSalariésSiégeantIndemnités
+
+déclaration champ d'application AssietteAccidentsDuTravailSalariésSiégeant:
+  entrée date_d_application contenu date
+  entrée date_de_rattachement_de_l_assiette_des_cotisations contenu date
+  entrée salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations contenu argent
+  entrée accident_du_travail_en_cause contenu booléen
+  entrée arrêt_de_travail contenu booléen
+  entrée date_de_l_arrêt_de_travail contenu optionnel de date
+  entrée date_de_constatation_de_l_incapacité_permanente contenu optionnel de date
+  entrée salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail contenu optionnel de argent
+  entrée salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente contenu optionnel de argent
+  interne date_de_rattachement_retenue contenu optionnel de date
+  interne salaire_annuel_minimum_retenu contenu optionnel de argent
+  résultat salaire_de_base_des_cotisations contenu argent
+  résultat salaire_de_base_des_indemnités_et_rentes contenu AssietteAccidentsDuTravailSalariésSiégeantIssue
+
+champ d'application AssietteAccidentsDuTravailSalariésSiégeant:
+  # LEGIARTI000006736835, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article D412-85, phrase 1 : le salaire servant de base au calcul des cotisations est égal au double du salaire annuel minimum prévu à l'article L. 434-16.
+  définition salaire_de_base_des_cotisations égal à salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations * 2,0
+
+  # CSS, article D412-85, phrase 3 : le salaire minimum est en vigueur soit à la date de l'arrêt de travail résultant de l'accident, de la rechute ou de l'aggravation, soit, s'il n'y a pas eu d'arrêt de travail, à la date de constatation de l'incapacité permanente.
+  définition date_de_rattachement_retenue égal à si arrêt_de_travail alors date_de_l_arrêt_de_travail sinon date_de_constatation_de_l_incapacité_permanente
+
+  # CSS, article D412-85, phrase 3 : le salaire minimum est en vigueur soit à la date de l'arrêt de travail résultant de l'accident, de la rechute ou de l'aggravation, soit, s'il n'y a pas eu d'arrêt de travail, à la date de constatation de l'incapacité permanente.
+  définition salaire_annuel_minimum_retenu égal à si arrêt_de_travail alors salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail sinon salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente
+
+  # CSS, article D412-85, phrase 3 : salaire servant de base aux indemnités et aux rentes, hors champ, date ou minimum inconnus selon la date retenue.
+  définition salaire_de_base_des_indemnités_et_rentes égal à
+    selon date_de_rattachement_retenue sous forme
+    -- Présent contenu jour_retenu : (selon salaire_annuel_minimum_retenu sous forme
+      # CSS, article D412-85, phrase 3 : le salaire servant de base au calcul des indemnités et des rentes est égal au double dudit salaire minimum.
+      -- Présent contenu minimum_retenu : si non accident_du_travail_en_cause alors HorsChamp sinon Calculée contenu AssietteAccidentsDuTravailSalariésSiégeantIndemnités { -- date_retenue: jour_retenu -- salaire_annuel_minimum: minimum_retenu -- salaire_de_base: minimum_retenu * 2,0 }
+      -- Absent : si non accident_du_travail_en_cause alors HorsChamp sinon MinimumInconnu)
+    -- Absent : si non accident_du_travail_en_cause alors HorsChamp sinon DateDeRattachementInconnue
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantCalculéeAvecArrêt:
+  cas champ d'application AssietteAccidentsDuTravailSalariésSiégeant
+
+champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantCalculéeAvecArrêt:
+  # LEGIARTI000006736835, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations 2 x 12 000 € = 24 000 €, indemnités avec arrêt 2 x 13 000 € = 26 000 €.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |1986-03-01|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 12 000 €
+  définition cas.accident_du_travail_en_cause égal à vrai
+  définition cas.arrêt_de_travail égal à vrai
+  définition cas.date_de_l_arrêt_de_travail égal à Présent contenu |1986-04-10|
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |1986-05-20|
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Présent contenu 13 000 €
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Présent contenu 14 500 €
+  assertion cas.salaire_de_base_des_cotisations = 24 000 €
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = Calculée contenu AssietteAccidentsDuTravailSalariésSiégeantIndemnités { -- date_retenue: |1986-04-10| -- salaire_annuel_minimum: 13 000 € -- salaire_de_base: 26 000 € }
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantCalculéeSansArrêt:
+  cas champ d'application AssietteAccidentsDuTravailSalariésSiégeant
+
+champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantCalculéeSansArrêt:
+  # LEGIARTI000006736835, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations 2 x 15 000 € = 30 000 €, indemnités sans arrêt 2 x 16 500 € = 33 000 €.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |1987-01-05|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 15 000 €
+  définition cas.accident_du_travail_en_cause égal à vrai
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.date_de_l_arrêt_de_travail égal à Présent contenu |1987-02-01|
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |1987-03-15|
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Présent contenu 17 500 €
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Présent contenu 16 500 €
+  assertion cas.salaire_de_base_des_cotisations = 30 000 €
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = Calculée contenu AssietteAccidentsDuTravailSalariésSiégeantIndemnités { -- date_retenue: |1987-03-15| -- salaire_annuel_minimum: 16 500 € -- salaire_de_base: 33 000 € }
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantHorsChamp:
+  cas champ d'application AssietteAccidentsDuTravailSalariésSiégeant
+
+champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantHorsChamp:
+  # LEGIARTI000006736835, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations 2 x 9 000 € = 18 000 €, aucun accident en cause.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |1988-06-01|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 9 000 €
+  définition cas.accident_du_travail_en_cause égal à faux
+  définition cas.arrêt_de_travail égal à vrai
+  définition cas.date_de_l_arrêt_de_travail égal à Présent contenu |1988-07-01|
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |1988-08-02|
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Présent contenu 9 500 €
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Présent contenu 10 500 €
+  assertion cas.salaire_de_base_des_cotisations = 18 000 €
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = HorsChamp
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantDateDeRattachementInconnue:
+  cas champ d'application AssietteAccidentsDuTravailSalariésSiégeant
+
+champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantDateDeRattachementInconnue:
+  # LEGIARTI000006736835, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations 2 x 11 500 € = 23 000 €, date d'arrêt retenue absente.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |1989-01-10|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 11 500 €
+  définition cas.accident_du_travail_en_cause égal à vrai
+  définition cas.arrêt_de_travail égal à vrai
+  définition cas.date_de_l_arrêt_de_travail égal à Absent
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |1989-02-02|
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Présent contenu 11 000 €
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Présent contenu 12 000 €
+  assertion cas.salaire_de_base_des_cotisations = 23 000 €
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = DateDeRattachementInconnue
+
+#[test]
+déclaration champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantMinimumInconnu:
+  cas champ d'application AssietteAccidentsDuTravailSalariésSiégeant
+
+champ d'application TestAssietteAccidentsDuTravailSalariésSiégeantMinimumInconnu:
+  # LEGIARTI000006736835, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cotisations 2 x 14 000 € = 28 000 €, minimum à la constatation absent.
+  définition cas.date_de_rattachement_de_l_assiette_des_cotisations égal à |1990-01-20|
+  définition cas.salaire_annuel_minimum_à_la_date_de_rattachement_des_cotisations égal à 14 000 €
+  définition cas.accident_du_travail_en_cause égal à vrai
+  définition cas.arrêt_de_travail égal à faux
+  définition cas.date_de_l_arrêt_de_travail égal à Présent contenu |1990-03-03|
+  définition cas.date_de_constatation_de_l_incapacité_permanente égal à Présent contenu |1990-04-04|
+  définition cas.salaire_annuel_minimum_à_la_date_de_l_arrêt_de_travail égal à Présent contenu 13 500 €
+  définition cas.salaire_annuel_minimum_à_la_date_de_constatation_de_l_incapacité_permanente égal à Absent
+  assertion cas.salaire_de_base_des_cotisations = 28 000 €
+  assertion cas.salaire_de_base_des_indemnités_et_rentes = MinimumInconnu
+```
