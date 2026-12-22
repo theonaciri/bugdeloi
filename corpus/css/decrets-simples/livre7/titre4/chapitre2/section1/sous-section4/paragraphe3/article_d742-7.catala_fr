@@ -1,0 +1,287 @@
+#### Article D742-7|LEGIARTI000006739158
+
+Les cotisations sont payables d'avance à la caisse des Français de l'étranger dans les quinze premiers jours de chaque trimestre civil. Elles sont exigibles à compter du premier jour du trimestre civil qui suit la demande d'affiliation à l'assurance volontaire. Le règlement des cotisations donne lieu à l'envoi ou à la remise par la caisse des Français de l'étranger d'une quittance valant attestation de paiement. Les cotisations peuvent être réglées d'avance, pour l'année civile entière, à la demande des redevables.
+
+Interface `CotisationsAssuranceVolontaireCfe@v1`. Version applicable à compter du 1988-07-01, sans date de fin connue.
+
+```catala
+déclaration structure CotisationsAssuranceVolontaireCfeFenetre:
+  donnée premier_jour contenu date
+  donnée dernier_jour contenu date
+
+déclaration champ d'application CotisationsAssuranceVolontaireCfe:
+  entrée date_d_application contenu date
+  entrée date_de_la_demande_d_affiliation contenu date
+  entrée date_dans_le_trimestre_concerne contenu date
+  résultat date_exigibilite contenu date
+  résultat fenetre_de_paiement contenu CotisationsAssuranceVolontaireCfeFenetre
+  interne année_demande contenu entier
+  interne début_année_demande contenu date
+  interne suivant_1 contenu date
+  interne suivant_2 contenu date
+  interne suivant_3 contenu date
+  interne suivant_4 contenu date
+  interne année_trimestre contenu entier
+  interne début_année_trimestre contenu date
+  interne trimestre_2 contenu date
+  interne trimestre_3 contenu date
+  interne trimestre_4 contenu date
+  interne début_du_trimestre contenu date
+
+champ d'application CotisationsAssuranceVolontaireCfe:
+  # Article D742-7, LEGIARTI000006739158 : début de validité de la version.
+  assertion date_d_application >= |1988-07-01|
+
+  # Article D742-7, A1.2 : Les cotisations sont exigibles à compter du premier jour du trimestre civil qui suit la demande : le premier 1er janvier, avril, juillet ou octobre strictement postérieur à la demande.
+  définition année_demande égal à Date.accès_année de date_de_la_demande_d_affiliation
+
+  définition début_année_demande égal à Date.ajout_arrondi_inférieur de |2000-01-01|, ((année_demande - 2000) * 1 an)
+
+  # Article D742-7, A1.2 : Les cotisations sont exigibles à compter du premier jour du trimestre civil qui suit la demande : le premier 1er janvier, avril, juillet ou octobre strictement postérieur à la demande.
+  définition suivant_1 égal à Date.ajout_arrondi_inférieur de début_année_demande, 3 mois
+
+  définition suivant_2 égal à Date.ajout_arrondi_inférieur de début_année_demande, 6 mois
+
+  # Article D742-7, A1.2 : Les cotisations sont exigibles à compter du premier jour du trimestre civil qui suit la demande : le premier 1er janvier, avril, juillet ou octobre strictement postérieur à la demande.
+  définition suivant_3 égal à Date.ajout_arrondi_inférieur de début_année_demande, 9 mois
+
+  définition suivant_4 égal à Date.ajout_arrondi_inférieur de début_année_demande, 12 mois
+
+  # TODO juridique : une demande le premier jour d'un trimestre prend effet au trimestre suivant (lecture stricte).
+  définition date_exigibilite égal à
+    # Article D742-7, A1.2 : Les cotisations sont exigibles à compter du premier jour du trimestre civil qui suit la demande : le premier 1er janvier, avril, juillet ou octobre strictement postérieur à la demande.
+    si date_de_la_demande_d_affiliation < suivant_1 alors suivant_1
+    sinon si date_de_la_demande_d_affiliation < suivant_2 alors suivant_2
+    sinon si date_de_la_demande_d_affiliation < suivant_3 alors suivant_3
+    # Article D742-7, A1.2 : Les cotisations sont exigibles à compter du premier jour du trimestre civil qui suit la demande : le premier 1er janvier, avril, juillet ou octobre strictement postérieur à la demande.
+    sinon suivant_4
+
+  # Article D742-7, A1.1 : Les cotisations sont payables d'avance dans les quinze premiers jours de chaque trimestre civil : du premier au quinzième jour inclus du trimestre qui contient la date donnée.
+  définition année_trimestre égal à Date.accès_année de date_dans_le_trimestre_concerne
+
+  définition début_année_trimestre égal à Date.ajout_arrondi_inférieur de |2000-01-01|, ((année_trimestre - 2000) * 1 an)
+
+  # Article D742-7, A1.1 : Les cotisations sont payables d'avance dans les quinze premiers jours de chaque trimestre civil : du premier au quinzième jour inclus du trimestre qui contient la date donnée.
+  définition trimestre_2 égal à Date.ajout_arrondi_inférieur de début_année_trimestre, 3 mois
+
+  définition trimestre_3 égal à Date.ajout_arrondi_inférieur de début_année_trimestre, 6 mois
+
+  # Article D742-7, A1.1 : Les cotisations sont payables d'avance dans les quinze premiers jours de chaque trimestre civil : du premier au quinzième jour inclus du trimestre qui contient la date donnée.
+  définition trimestre_4 égal à Date.ajout_arrondi_inférieur de début_année_trimestre, 9 mois
+
+  définition début_du_trimestre égal à
+    # Article D742-7, A1.1 : Les cotisations sont payables d'avance dans les quinze premiers jours de chaque trimestre civil : du premier au quinzième jour inclus du trimestre qui contient la date donnée.
+    si date_dans_le_trimestre_concerne >= trimestre_4 alors trimestre_4
+    sinon si date_dans_le_trimestre_concerne >= trimestre_3 alors trimestre_3
+    sinon si date_dans_le_trimestre_concerne >= trimestre_2 alors trimestre_2
+    sinon début_année_trimestre
+
+  définition fenetre_de_paiement égal à CotisationsAssuranceVolontaireCfeFenetre {
+    -- premier_jour: début_du_trimestre
+    # Article D742-7, A1.1 : Les cotisations sont payables d'avance dans les quinze premiers jours de chaque trimestre civil : du premier au quinzième jour inclus du trimestre qui contient la date donnée.
+    -- dernier_jour: début_du_trimestre + 14 jour
+  }
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeFenêtrePremierTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeFenêtrePremierTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Une date en février 2026 : trimestre du 1er janvier, fenêtre du 1er au 15 janvier 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-02-15|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-02-10|
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-01-01| -- dernier_jour: |2026-01-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeFenêtreDeuxièmeTrimestrePremierJour:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeFenêtreDeuxièmeTrimestrePremierJour:
+  # Cas d'essai synthétique (Article D742-7) : Le 1er avril 2026 ouvre le deuxième trimestre : fenêtre du 1er au 15 avril.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-02-15|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-04-01|
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-04-01| -- dernier_jour: |2026-04-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeFenêtreFinDePremierTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeFenêtreFinDePremierTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Le 31 mars 2026 appartient encore au premier trimestre : fenêtre du 1er au 15 janvier.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-02-15|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-03-31|
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-01-01| -- dernier_jour: |2026-01-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeFenêtreTroisièmeTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeFenêtreTroisièmeTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Le 20 août 2026 : fenêtre du 1er au 15 juillet.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-02-15|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-08-20|
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-07-01| -- dernier_jour: |2026-07-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeFenêtreDernierTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeFenêtreDernierTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Le 31 décembre 2026 : fenêtre du 1er au 15 octobre.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-02-15|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-12-31|
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-10-01| -- dernier_jour: |2026-10-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeExigibilitéMilieuDeTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeExigibilitéMilieuDeTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 15 février 2026 : exigible à compter du 1er avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-02-15|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-02-10|
+  assertion (cas.date_exigibilite = (|2026-04-01|))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeExigibilitéPremierJourDeTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeExigibilitéPremierJourDeTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 1er avril 2026 : le trimestre de la demande n'est pas le suivant, exigible à compter du 1er juillet 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-04-01|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-04-01|
+  assertion (cas.date_exigibilite = (|2026-07-01|))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeExigibilitéVeilleDeTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeExigibilitéVeilleDeTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 31 mars 2026 : exigible à compter du 1er avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-03-31|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-03-31|
+  assertion (cas.date_exigibilite = (|2026-04-01|))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeExigibilitéFinDAnnée:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeExigibilitéFinDAnnée:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 15 novembre 2026 : exigible à compter du 1er janvier 2027.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-11-15|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-11-15|
+  assertion (cas.date_exigibilite = (|2027-01-01|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeAveugleCasCourant:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeAveugleCasCourant:
+  # Cas d'essai synthétique (Article D742-7) : Demande d'affiliation le 15 février 2026 : exigible le 1er avril 2026 ; fenêtre de paiement du deuxième trimestre (date du 20 mai) : du 1er au 15 avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-02-15|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-05-20|
+  assertion (cas.date_exigibilite = (|2026-04-01|))
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-04-01| -- dernier_jour: |2026-04-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeAveugleDernierJourDuTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeAveugleDernierJourDuTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 31 mars 2026, dernier jour du premier trimestre : exigible le 1er avril 2026 ; fenêtre du premier trimestre (date du 1er janvier) : du 1er au 15 janvier 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-03-31|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-01-01|
+  assertion (cas.date_exigibilite = (|2026-04-01|))
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-01-01| -- dernier_jour: |2026-01-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeAveuglePremierJourDuTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeAveuglePremierJourDuTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 1er avril 2026, premier jour d'un trimestre : le trimestre suivant est celui du 1er juillet 2026 (lecture stricte) ; fenêtre du quatrième trimestre (date du 31 décembre) : du 1er au 15 octobre 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-04-01|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-12-31|
+  assertion (cas.date_exigibilite = (|2026-07-01|))
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-10-01| -- dernier_jour: |2026-10-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeAveugleFinDAnnée:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeAveugleFinDAnnée:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 31 décembre 2026 : exigible le 1er janvier 2027.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-12-31|
+  définition cas.date_dans_le_trimestre_concerne égal à |2027-01-10|
+  assertion (cas.date_exigibilite = (|2027-01-01|))
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2027-01-01| -- dernier_jour: |2027-01-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeAveugleFinDuDeuxièmeTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeAveugleFinDuDeuxièmeTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 30 juin 2026 : exigible le 1er juillet 2026 ; fenêtre du troisième trimestre (date du 1er juillet) : du 1er au 15 juillet 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-06-30|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-07-01|
+  assertion (cas.date_exigibilite = (|2026-07-01|))
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-07-01| -- dernier_jour: |2026-07-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeAveuglePremierJanvier:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeAveuglePremierJanvier:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 1er janvier 2026 : exigible le 1er avril 2026 ; date du trimestre concerné le 31 mars : fenêtre du 1er au 15 janvier 2026, le trimestre est celui de la date donnée.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-01-01|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-03-31|
+  assertion (cas.date_exigibilite = (|2026-04-01|))
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-01-01| -- dernier_jour: |2026-01-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeAveugleFinDuTroisièmeTrimestre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeAveugleFinDuTroisièmeTrimestre:
+  # Cas d'essai synthétique (Article D742-7) : Demande le 30 septembre 2026 : exigible le 1er octobre 2026 ; fenêtre du quatrième trimestre (date du 1er octobre) : du 1er au 15 octobre 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-09-30|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-10-01|
+  assertion (cas.date_exigibilite = (|2026-10-01|))
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-10-01| -- dernier_jour: |2026-10-15| }))
+
+#[test]
+déclaration champ d'application TestCotisationsAssuranceVolontaireCfeAveugleDernierJourDuDeuxièmeTrimestrePourLaFenêtre:
+  cas champ d'application CotisationsAssuranceVolontaireCfe
+
+champ d'application TestCotisationsAssuranceVolontaireCfeAveugleDernierJourDuDeuxièmeTrimestrePourLaFenêtre:
+  # Cas d'essai synthétique (Article D742-7) : Date du trimestre concerné le 30 juin 2026 : la fenêtre est celle du deuxième trimestre, du 1er au 15 avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_la_demande_d_affiliation égal à |2026-02-01|
+  définition cas.date_dans_le_trimestre_concerne égal à |2026-06-30|
+  assertion (cas.date_exigibilite = (|2026-04-01|))
+  assertion (cas.fenetre_de_paiement = (CotisationsAssuranceVolontaireCfeFenetre { -- premier_jour: |2026-04-01| -- dernier_jour: |2026-04-15| }))
+
+```
