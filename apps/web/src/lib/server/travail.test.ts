@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { nomType } from '@bugdeloi/core/fiche'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import { DEBUT_AVEUGLES } from '@bugdeloi/core/traduction'
 import {
@@ -97,6 +98,14 @@ test('les tests d’une traduction publiée hors du guichet se retrouvent sous l
   expect(tests.map((t) => t.nom)).toContain('MentionManquante')
   expect(tests.every((t) => t.code.includes('assertion'))).toBe(true)
   expect(testsPublies(traductionPubliee('ct/absent.catala_fr'))).toEqual([])
+  // Deux agents ont nommé « même lieu » deux cas différents : chacun garde un nom à lui.
+  const homonymes = testsPublies(
+    traductionPubliee('cmf/livre1/titre3/chapitre1/section8/article_l131-56.catala_fr'),
+  )
+  const noms = homonymes.map((t) => nomType(t.nom))
+  expect(new Set(noms).size).toBe(noms.length)
+  expect(noms).toContain('MêmeLieu')
+  expect(noms).toContain('AveugleMêmeLieu')
 })
 
 test('un examen en échec attend la fin des autres', async () => {
@@ -1279,7 +1288,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(testsPublies(depots[2]?.content ?? '').map((t) => t.nom)).toContain('CasAveugle')
 
       // Refusée, corrigée, intégrée, puis rouverte : la reprise part de la version publiée et du nouveau défaut.
-      const rouvrir = (retraduction: { motif?: string }) =>
+      const rouvrir = (retraduction: { motif?: string; depuis?: string }, horsGuichet = false) =>
         ecrire(async (tx) => {
           const [a, b, c] = depots
           if (!a || !b || !c) throw new Error('Dépôts absents')
@@ -1287,7 +1296,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
             .update(workSubmission)
             .set({ status: 'refusee', note: 'ANCIENNE REMARQUE' })
             .where(eq(workSubmission.id, a.id))
-          await tx.update(workSubmission).set({ status: 'integree' }).where(eq(workSubmission.id, c.id))
+          await tx
+            .update(workSubmission)
+            .set({ status: horsGuichet ? 'ecartee' : 'integree' })
+            .where(eq(workSubmission.id, c.id))
           const [t] = await tx.select().from(deskTask).where(eq(deskTask.id, tache))
           if (!t) throw new Error('Tâche absente')
           await tx
@@ -1302,6 +1314,13 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(quatre.t).toContain('cas aveugle')
       const sansTest = await appeler('deposer_travail', { bail: quatre.bail, formulaire: code })
       expect(sansTest.t).toContain('Le test « cas aveugle »')
+      await appeler('rendre_travail', { bail: quatre.bail, motif: 'quota' })
+
+      // Même histoire, mais la correction a été publiée hors du guichet : l'ancien refus reste clos.
+      await rouvrir({ motif: 'DÉFAUT DU FICHIER', depuis: new Date(Date.now() + 1000).toISOString() }, true)
+      const cinq = await appeler('prendre_travail', { modele: 'e', role })
+      expect(cinq.t).toContain('DÉFAUT DU FICHIER')
+      expect(cinq.t).not.toContain('ANCIENNE REMARQUE')
     } finally {
       process.env.BUGDELOI_SANDBOX_URL = avant
       if (avant === undefined) delete process.env.BUGDELOI_SANDBOX_URL

@@ -358,6 +358,7 @@ async function ouvrirRevision(tx: Tx, d: Depot, note: string) {
         blind_to: [],
         allowed_paths: [`analyses/${d.node}.v${version}.md`],
         revision: { version, motif: note.slice(0, 4000) },
+        retraduction: undefined,
       },
     })
     .onConflictDoNothing()

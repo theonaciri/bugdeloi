@@ -28,6 +28,7 @@ import {
   LISTES_RECUES,
   lireFormulaire,
   modifier,
+  nomType,
   numeroter,
   PRIORITES,
   poseUneRegle,
@@ -39,8 +40,10 @@ import {
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import {
   accorder,
+  contenuDuTest,
   controlerTraduction,
   lireTraduction,
+  sansHomonymes,
   type TestForm,
   type TraductionForm,
   testsPerdus,
@@ -508,16 +511,28 @@ async function lectures(tx: Tx, taskId: string, sha256: string) {
 /**
  * Dernière fiche ou traduction refusée, tant que le texte n'a pas changé. Un refus antérieur à une fusion est clos : le
  * reprendre effacerait la correction publiée. Une traduction publiée qu'on rouvre repart d'elle-même, avec le nouveau motif.
+ * Quand la fusion s'est faite hors du guichet, seule la date de réouverture (`depuis`) sépare les refus des deux époques.
  */
 async function aCorriger(tx: Tx, taskId: string, sha256: string) {
+  const [tache] = await tx
+    .select({ role: deskTask.role, payload: deskTask.payload })
+    .from(deskTask)
+    .where(eq(deskTask.id, taskId))
+  const reprise = tache?.role === 'translate' ? tache.payload.retraduction : undefined
   const [d] = await tx
     .select()
     .from(workSubmission)
     .where(
       and(
         eq(workSubmission.taskId, taskId),
-        inArray(workSubmission.status, ['refusee', 'integree']),
         eq(workSubmission.textSha256, sha256),
+        or(
+          eq(workSubmission.status, 'integree'),
+          and(
+            eq(workSubmission.status, 'refusee'),
+            reprise?.depuis ? gt(workSubmission.createdAt, new Date(reprise.depuis)) : undefined,
+          ),
+        ),
       ),
     )
     .orderBy(desc(workSubmission.id))
@@ -525,9 +540,7 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
   if (!d) return null
   const lue = (note: string) => ({ id: d.id, form: d.form as FicheForm, remarque: note.slice(0, 4000) })
   if (d.status === 'refusee') return lue(d.note ?? '')
-  const [tache] = await tx.select({ payload: deskTask.payload }).from(deskTask).where(eq(deskTask.id, taskId))
-  const motif = tache?.payload.retraduction?.motif
-  return motif ? lue(motif) : null
+  return reprise?.motif ? lue(reprise.motif) : null
 }
 
 /**
@@ -617,6 +630,7 @@ async function ouvrirRevision(tx: Tx, payload: Ligne['payload'], motif: string) 
         blind_to: [],
         allowed_paths: [`analyses/${node}.v${version}.md`],
         revision: { version, motif },
+        retraduction: undefined,
       },
     })
     .onConflictDoNothing()
@@ -691,7 +705,7 @@ async function appliquerSuite(tx: Tx, t: Ouverte, suite: Suite, condition: SQL |
               interface: suite.interface_,
               // Article déjà publié : la nouvelle traduction remplace l'ancienne au lieu d'être jugée inutile.
               ...(compiledCorpusArticles().has(t.payload.node)
-                ? { retraduction: t.payload.retraduction ?? {} }
+                ? { retraduction: t.payload.retraduction ?? { depuis: new Date().toISOString() } }
                 : {}),
             },
           },
@@ -1012,17 +1026,26 @@ async function remettre(
     const etape = refusee
       ? {
           genre: 'corriger' as const,
-          code: refusee.form as unknown as TraductionForm,
+          code: nommee(refusee.form as unknown as TraductionGardee),
           remarque: refusee.remarque,
         }
       : code && tests
         ? {
             genre: 'arbitrer' as const,
             code: code.form as TraductionForm,
-            tests: (tests.form as TraductionForm).tests,
+            tests: sansHomonymes(
+              (code.form as TraductionForm).tests,
+              (tests.form as TraductionForm).tests,
+              contenuDuTest,
+            ),
             echecs: tests.divergences.join('\n'),
           }
         : { genre: code ? ('tester' as const) : ('traduire' as const) }
+    const connus = new Set(
+      etape.genre === 'corriger'
+        ? [...etape.code.tests, ...(etape.code.aveugles ?? [])].map((t) => nomType(t.nom))
+        : [],
+    )
     const texte = texteTraduction(
       source,
       contrat,
@@ -1031,7 +1054,10 @@ async function remettre(
       consignes.map((c) => c.body),
       tache?.payload.retraduction && {
         motif: tache.payload.retraduction.motif,
-        tests: testsPublies(traductionPubliee(tache.payload.allowed_paths[0] ?? '')),
+        // Un correcteur a déjà les tests du formulaire : il ne reçoit que ceux qui y manquent.
+        tests: testsPublies(traductionPubliee(tache.payload.allowed_paths[0] ?? '')).filter(
+          (t) => !connus.has(nomType(t.nom)),
+        ),
       },
       etape,
     )
@@ -1522,6 +1548,9 @@ async function deposerTraduction(database: Db, bail: string, formulaire: unknown
 
 /** Formulaire d'une traduction gardé en base, avec les tests du second agent quand il a déjà travaillé. */
 type TraductionGardee = TraductionForm & { aveugles?: TestForm[] }
+/** La même, où aucun test du second agent ne porte le nom d'un test du premier. */
+const nommee = (form: TraductionGardee): TraductionGardee =>
+  form.aveugles ? { ...form, aveugles: sansHomonymes(form.tests, form.aveugles, contenuDuTest) } : form
 
 /**
  * Traduction ou tests aveugles. La préparation et la compilation se font hors transaction ; l'écriture revérifie
@@ -1564,15 +1593,23 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
   const aveugle = Boolean(code) && !tests && !correction
   const form = accorder(lireTraduction(formulaire), contrat.declaration)
   const segments = decouper(source.html)
-  const gardee = correction?.form as unknown as TraductionGardee | undefined
+  const gardee = correction ? nommee(correction.form as unknown as TraductionGardee) : undefined
+  // Une traduction publiée hors du guichet n'a pas de formulaire : ses tests se lisent dans son fichier.
+  const publies = row.payload.retraduction ? testsPublies(traductionPubliee(path)) : []
   const attendus = gardee
-    ? [...gardee.tests, ...(gardee.aveugles ?? [])]
+    ? [...gardee.tests, ...(gardee.aveugles ?? []), ...publies]
     : code && tests
-      ? [...(code.form as TraductionForm).tests, ...(tests.form as TraductionForm).tests]
-      : // Une traduction publiée hors du guichet n'a pas de formulaire : ses tests se lisent dans son fichier.
-        !code && row.payload.retraduction
-        ? testsPublies(traductionPubliee(path))
-        : []
+      ? [
+          ...(code.form as TraductionForm).tests,
+          ...sansHomonymes(
+            (code.form as TraductionForm).tests,
+            (tests.form as TraductionForm).tests,
+            contenuDuTest,
+          ),
+        ]
+      : code
+        ? []
+        : publies
   const erreurs = [
     ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle),
     ...testsPerdus(form, attendus),

@@ -344,6 +344,32 @@ function blocTest(t: TestForm, d: Declaration, dateDebut: string, article: strin
 export const DEBUT_AVEUGLES =
   "Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface."
 
+/** Ce qu'un test essaie, sans son nom ni son explication, dans un ordre fixe. */
+export const contenuDuTest = (t: Pick<TestForm, 'entrees' | 'resultats'>): string =>
+  JSON.stringify(
+    [t.entrees, t.resultats].map((o) => Object.entries(o).sort(([a], [b]) => a.localeCompare(b))),
+  )
+
+/**
+ * Tests du second agent, renommés quand le premier a pris le même nom pour un autre cas : « même lieu » devient « aveugle
+ * même lieu ». Sinon un seul test répondrait pour deux, et rendre les deux serait refusé comme doublon. Un cas identique
+ * garde son nom : une fois suffit.
+ */
+export function sansHomonymes<T extends { nom: string }>(
+  tests: T[],
+  aveugles: T[],
+  contenu: (t: T) => string,
+): T[] {
+  const pris = new Map(tests.map((t) => [nomType(t.nom), contenu(t)]))
+  return aveugles.map((t) => {
+    const libre = (nom: string) => (pris.get(nomType(nom)) ?? contenu(t)) === contenu(t)
+    let nom = t.nom
+    for (let i = 1; !libre(nom); i++) nom = `aveugle ${t.nom}${i > 1 ? ` ${i}` : ''}`
+    pris.set(nomType(nom), contenu(t))
+    return nom === t.nom ? t : { ...t, nom }
+  })
+}
+
 /** Un arbitre ou un correcteur garde chaque test déjà écrit, au besoin corrigé : aucun ne disparaît en silence. */
 export function testsPerdus(form: TraductionForm, attendus: Pick<TestForm, 'nom' | 'sens'>[]): Erreur[] {
   const presents = new Set(form.tests.map((t) => nomType(t.nom)))

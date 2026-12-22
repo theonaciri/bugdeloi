@@ -15,6 +15,7 @@ import {
   DEBUT_AVEUGLES,
   type Declaration,
   lireDeclaration,
+  sansHomonymes,
   type TestForm,
   type TraductionForm,
 } from '@bugdeloi/core/traduction'
@@ -331,7 +332,7 @@ export function traductionPubliee(path: string): string {
 
 /** Tests d'un fichier publié, sous le nom court que porte un formulaire : « TestXMentionManquante » donne « MentionManquante ». */
 export function testsPublies(fichier: string): TestPublie[] {
-  return fichier
+  const lus = fichier
     .split(/^#\[test\]\s*$/m)
     .slice(1)
     .flatMap((bloc) => {
@@ -339,10 +340,15 @@ export function testsPublies(fichier: string): TestPublie[] {
       const complet = /^déclaration champ d'application (\S+?):/m.exec(code)?.[1]
       const teste = /^ {2}\S+ champ d'application (\S+)/m.exec(code)?.[1]
       if (!complet || !teste) return []
-      const nom = complet.replace(new RegExp(`^Test(?:${teste})?(?:Aveugle)?`), '') || complet
+      const [debut = '', aveugle] = new RegExp(`^Test(?:${teste})?(Aveugle)?`).exec(complet) ?? []
+      const nom = complet.slice(debut.length) || complet
       const sens = /# Cas d'essai synthétique[^:]*: (.+)/.exec(code)?.[1] ?? 'test déjà publié'
-      return [{ nom, sens, code }]
+      return [{ aveugle: Boolean(aveugle), test: { nom, sens, code } }]
     })
+  // Même cas : même code, une fois retirés le nom et l'explication.
+  const cas = (t: TestPublie) => t.code.replace(/^.*champ d'application Test.*$|^ *#.*$/gm, '')
+  const [premiers, seconds] = [false, true].map((v) => lus.filter((l) => l.aveugle === v).map((l) => l.test))
+  return [...(premiers ?? []), ...sansHomonymes(premiers ?? [], seconds ?? [], cas)]
 }
 
 export function texteTraduction(
@@ -412,7 +418,7 @@ export function texteTraduction(
   ]
   if (consignes.length)
     fin.push('', 'POINTS À VÉRIFIER avant de déposer :', ...consignes.map((c) => `- ${c}`))
-  if (etape.genre === 'traduire' && reprise?.tests.length)
+  if ((etape.genre === 'traduire' || etape.genre === 'corriger') && reprise?.tests.length)
     fin.push(
       '',
       `TESTS DÉJÀ PUBLIÉS : garde ces ${reprise.tests.length} cas, sous les noms ${reprise.tests.map((t) => `« ${t.nom} »`).join(', ')}, et ajoute un test qui montre le défaut. Si un résultat attendu est faux, corrige-le et dis pourquoi dans « sens ». Si l’interface a changé, écris le même cas avec les nouvelles entrées.`,
