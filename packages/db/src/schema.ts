@@ -400,9 +400,10 @@ export type DeskTaskPayload = {
   revision?: { version: number; motif: string }
   /**
    * Tâche `translate` dont l'article est déjà publié : la nouvelle traduction remplace l'ancienne. `depuis` : date de la
-   * réouverture ; les refus antérieurs sont clos.
+   * réouverture ; les dépôts antérieurs sont clos. `base` : empreinte du fichier publié dont la reprise est partie, écrite
+   * par le guichet ; l'intégrateur ne remplace que ce fichier-là.
    */
-  retraduction?: { motif?: string; depuis?: string }
+  retraduction?: { motif?: string; depuis?: string; base?: string }
 }
 
 /** Une ligne par tâche et au plus un bail actif. Le client seul reçoit l'identifiant brut du bail. */

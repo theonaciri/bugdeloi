@@ -14,6 +14,7 @@ import {
   type Segment,
   valeurChiffree,
 } from './fiche.ts'
+import { sha256Hex } from './legi.ts'
 
 export interface Declaration {
   /** Bloc de déclaration figé par la fiche, sans son champ d'application. */
@@ -400,11 +401,24 @@ export function testsPublies(fichier: string): TestPublie[] {
   return [...(premiers ?? []), ...sansHomonymes(premiers ?? [], seconds ?? [], cas)]
 }
 
-/** Tests en ligne que la nouvelle version n'a plus, sous aucun de leurs deux noms. */
+/** Empreinte d'un fichier publié, sans tenir compte des fins de ligne que Git réécrit. */
+export const empreinteFichier = (texte: string): string => sha256Hex(texte.replace(/\r/g, '').trim())
+
+/**
+ * Tests en ligne que la nouvelle version n'a plus. Chacun doit retrouver un test à lui, d'abord sous le nom écrit dans le
+ * fichier, puis sous son nom court : un test du second agent peut avoir rejoint ceux du premier.
+ */
 export function testsEffaces(publie: string, nouveau: string): string[] {
-  const gardes = new Set(testsPublies(nouveau).flatMap((t) => [nomType(t.nom), nomType(t.brut)]))
-  return testsPublies(publie)
-    .filter((t) => !gardes.has(nomType(t.nom)) && !gardes.has(nomType(t.brut)))
+  // Deux cas différents ont toujours deux noms courts ; le même nom veut dire le même cas, à garder une fois.
+  const attendus = [...new Map(testsPublies(publie).map((t) => [nomType(t.nom), t])).values()]
+  const libres = testsPublies(nouveau)
+  const prendre = (convient: (t: TestPublie) => boolean) => {
+    const i = libres.findIndex(convient)
+    return i >= 0 && libres.splice(i, 1).length > 0
+  }
+  return attendus
+    .filter((a) => !prendre((t) => nomType(t.brut) === nomType(a.brut)))
+    .filter((a) => !prendre((t) => nomType(t.nom) === nomType(a.nom)))
     .map((t) => t.nom)
 }
 

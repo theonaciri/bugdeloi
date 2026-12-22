@@ -42,6 +42,7 @@ import {
   accorder,
   contenuDuTest,
   controlerTraduction,
+  empreinteFichier,
   lireTraduction,
   sansHomonymes,
   type TestForm,
@@ -540,7 +541,12 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
     .orderBy(desc(workSubmission.id))
     .limit(1)
   if (!d) return null
-  const lue = (note: string) => ({ id: d.id, form: d.form as FicheForm, remarque: note.slice(0, 4000) })
+  const lue = (note: string) => ({
+    id: d.id,
+    form: d.form as FicheForm,
+    remarque: note.slice(0, 4000),
+    publiee: d.status === 'integree',
+  })
   if (d.status === 'refusee') return lue(d.note ?? '')
   if (!reprise?.motif) return null
   // Une autre PR a pu remplacer la version du guichet depuis : seul le fichier en ligne sert alors de référence.
@@ -1046,6 +1052,16 @@ async function remettre(
             echecs: tests.divergences.join('\n'),
           }
         : { genre: code ? ('tester' as const) : ('traduire' as const) }
+    // Le départ d'une reprise fixe le fichier qu'elle a le droit de remplacer. Une étape suivante part du travail déjà
+    // fait : elle garde ce point de départ.
+    const enLigne = tache?.payload.retraduction && traductionPubliee(tache.payload.allowed_paths[0] ?? '')
+    if (enLigne && (etape.genre === 'traduire' || refusee?.publiee))
+      await tx
+        .update(deskTask)
+        .set({
+          payload: sql`jsonb_set(${deskTask.payload}, '{retraduction,base}', to_jsonb(${empreinteFichier(enLigne)}::text))`,
+        })
+        .where(eq(deskTask.id, id))
     const connus = new Set(
       etape.genre === 'corriger'
         ? [...etape.code.tests, ...(etape.code.aveugles ?? [])].map((t) => nomType(t.nom))
@@ -1060,9 +1076,7 @@ async function remettre(
       tache?.payload.retraduction && {
         motif: tache.payload.retraduction.motif,
         // Un correcteur a déjà les tests du formulaire : il ne reçoit que ceux qui y manquent.
-        tests: testsPublies(traductionPubliee(tache.payload.allowed_paths[0] ?? '')).filter(
-          (t) => !connus.has(nomType(t.nom)),
-        ),
+        tests: testsPublies(enLigne || '').filter((t) => !connus.has(nomType(t.nom))),
       },
       etape,
     )

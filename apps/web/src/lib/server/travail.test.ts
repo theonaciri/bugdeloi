@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { nomType } from '@bugdeloi/core/fiche'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
-import { DEBUT_AVEUGLES, testsEffaces, testsPublies } from '@bugdeloi/core/traduction'
+import { DEBUT_AVEUGLES, empreinteFichier, testsEffaces, testsPublies } from '@bugdeloi/core/traduction'
 import {
   articleStatus,
   createSql,
@@ -109,6 +109,12 @@ test('les tests d’une traduction publiée hors du guichet se retrouvent sous l
   expect(testsEffaces(fichier, fichier)).toEqual([])
   const sansUn = fichier.replace(/^#\[test\]\n(déclaration champ d'application \S*AveugleMêmeLieu:)/m, '$1')
   expect(testsEffaces(fichier, sansUn).map(nomType)).toEqual(['AveugleMêmeLieu'])
+  const sansAutre = fichier.replace(
+    /^#\[test\]\n(déclaration champ d'application (?!\S*Aveugle)\S*MêmeLieu:)/m,
+    '$1',
+  )
+  expect(sansAutre).not.toBe(fichier)
+  expect(testsEffaces(fichier, sansAutre).map(nomType)).toEqual(['MêmeLieu'])
 })
 
 test('un examen en échec attend la fin des autres', async () => {
@@ -1329,11 +1335,27 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
             .set({ path })
             .where(eq(workSubmission.id, depots[2]?.id ?? 0)),
         )
+      const viser = (path: string) =>
+        ecrire((tx) =>
+          tx
+            .update(deskTask)
+            .set({
+              payload: sql`jsonb_set(${deskTask.payload}, '{allowed_paths}', ${JSON.stringify([path])}::jsonb)`,
+            })
+            .where(eq(deskTask.id, tache)),
+        )
+      const base = async () =>
+        (await db.select().from(deskTask).where(eq(deskTask.id, tache)))[0]?.payload.retraduction?.base
       await chemin(ailleurs)
+      await viser(ailleurs.replace('corpus/', ''))
+      expect(await base()).toBeUndefined()
       const remplacee = await appeler('prendre_travail', { modele: 'd2', role })
       expect(remplacee.t).toContain('NOUVEAU DÉFAUT')
       expect(remplacee.t).not.toContain('Pars du formulaire ci-dessous')
       await appeler('rendre_travail', { bail: remplacee.bail, motif: 'quota' })
+      // Elle ne pourra remplacer que le fichier que l'agent a reçu.
+      expect(await base()).toBe(empreinteFichier(traductionPubliee(ailleurs)))
+      await viser('ct/article_l9-9.catala_fr')
       await chemin(depots[2]?.path ?? '')
 
       // Même histoire, mais la correction a été publiée hors du guichet : l'ancien refus reste clos.

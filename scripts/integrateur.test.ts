@@ -2,9 +2,10 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
-  changeDepuis,
   decider,
+  depassee,
   fichesEnErreur,
   lireTrain,
   memeContenu,
@@ -193,11 +194,6 @@ test('un retrait sort le fichier de la PR même si main a avancé dessus', () =>
     ecrire('publie', 'v3')
     commit('main avance')
     git('update-ref', 'refs/remotes/origin/main', 'main')
-    // Une reprise ouverte avant ce changement ne doit pas l'écraser ; ouverte après, elle en part.
-    const minute = 60_000
-    expect(changeDepuis('publie', new Date(Date.now() - minute), depot)).toBe(true)
-    expect(changeDepuis('publie', new Date(Date.now() + minute), depot)).toBe(false)
-    expect(changeDepuis('absent', new Date(0), depot)).toBe(false)
     git('checkout', '--quiet', 'train')
     remettreAuDepart(['publie', 'nouveau'], depot)
     git('commit', '--quiet', '-m', 'retrait')
@@ -207,4 +203,19 @@ test('un retrait sort le fichier de la PR même si main a avancé dessus', () =>
   } finally {
     rmSync(depot, { recursive: true, force: true })
   }
+})
+
+test('une reprise ne remplace que le fichier exact dont elle est partie, sans perdre de test', () => {
+  const essai = (nom: string) =>
+    `#[test]\ndéclaration champ d'application TestX${nom}:\n  cas champ d'application X\n\nchamp d'application TestX${nom}:\n  assertion (cas.a = vrai)\n`
+  const publie = `règle v1\n\n${essai('Borne')}\n${essai('Veille')}`
+  const reprise = { motif: 'm', base: empreinteFichier(publie) }
+  const nouveau = publie.replace('v1', 'v2')
+  expect(depassee(reprise, publie, nouveau)).toBe(false)
+  // Fins de ligne réécrites par Git : même fichier.
+  expect(depassee(reprise, publie.replace(/\n/g, '\r\n'), nouveau)).toBe(false)
+  // Une autre PR a corrigé la règle sans toucher aux tests, et le guichet servait encore l'ancien fichier.
+  expect(depassee(reprise, publie.replace('v1', 'v1 corrigée'), nouveau)).toBe(true)
+  expect(depassee(reprise, publie, `règle v2\n\n${essai('Borne')}`)).toBe(true)
+  expect(depassee({ motif: 'm' }, publie, nouveau)).toBe(true)
 })

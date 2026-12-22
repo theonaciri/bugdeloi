@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { testsEffaces } from '../packages/core/src/traduction.ts'
+import { empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
@@ -439,17 +439,26 @@ export function remettreAuDepart(paths: string[], cwd = DEPOT) {
   if (nouveaux.length) commande(['git', 'rm', '--quiet', '--', ...nouveaux], cwd)
 }
 
-/** Le fichier de main a-t-il changé après cette date, par une autre PR ? */
-export function changeDepuis(path: string, date: Date, cwd = DEPOT): boolean {
-  const { sortie } = commande(['git', 'log', '-1', '--format=%cI', 'origin/main', '--', path], cwd)
-  return sortie !== '' && new Date(sortie) > date
+type Reprise = NonNullable<(typeof deskTask.$inferSelect)['payload']['retraduction']>
+
+/**
+ * Une reprise peut-elle remplacer le fichier de main ? Seulement si elle est partie de ce fichier exact, et si chaque test
+ * en ligne y est encore. Le guichet sert parfois un corpus en retard sur main : une date ne le verrait pas.
+ */
+export function depassee(reprise: Reprise, publie: string, nouveau: string): boolean {
+  return (
+    reprise.base !== empreinteFichier(publie) || testsEffaces(publie.replace(/\r/g, ''), nouveau).length > 0
+  )
 }
 
 /**
  * Dépôts dont une autre PR a publié ou corrigé le fichier entre-temps : ils effaceraient son travail. Une reprise
  * recommence depuis la version en ligne ; tout autre dépôt est écarté. Rend ceux qui restent valables.
  */
-export async function ecarterDepasses(depots: Depot[], depasse: (d: Depot, depuis: Date | null) => boolean) {
+export async function ecarterDepasses(
+  depots: Depot[],
+  depasse: (d: Depot, reprise: Reprise | undefined) => boolean,
+) {
   if (!depots.length) return depots
   const taches = await db
     .select({ id: deskTask.id, payload: deskTask.payload })
@@ -461,10 +470,7 @@ export async function ecarterDepasses(depots: Depot[], depasse: (d: Depot, depui
       ),
     )
   const reprises = new Map(taches.map((t) => [t.id, t.payload.retraduction]))
-  const perdus = depots.filter((d) => {
-    const reprise = reprises.get(d.taskId)
-    return depasse(d, reprise ? new Date(reprise.depuis ?? d.createdAt) : null)
-  })
+  const perdus = depots.filter((d) => depasse(d, reprises.get(d.taskId)))
   for (const d of perdus)
     await db.transaction(async (tx) => {
       await tx
@@ -479,7 +485,7 @@ export async function ecarterDepasses(depots: Depot[], depasse: (d: Depot, depui
             submittedLeaseDigest: null,
             releaseReason: null,
             priority: 30,
-            payload: sql`jsonb_set(${deskTask.payload}, '{retraduction,depuis}', to_jsonb(now()))`,
+            payload: sql`jsonb_set(${deskTask.payload} #- '{retraduction,base}', '{retraduction,depuis}', to_jsonb(now()))`,
             touchedAt: sql`now()`,
           })
           .where(eq(deskTask.id, d.taskId))
@@ -836,13 +842,12 @@ async function ouvrir(role: Role): Promise<boolean> {
 
   const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`
   placer(branche, 'origin/main')
-  // Une reprise recommence si le fichier a changé depuis sa réouverture, ou si elle effaçait un test en ligne.
-  depots = await ecarterDepasses(depots, (d, depuis) => {
+  depots = await ecarterDepasses(depots, (d, reprise) => {
     const fichier = join(DEPOT, d.path)
-    if (depuis === null || !existsSync(fichier)) return false
     return (
-      changeDepuis(d.path, depuis) ||
-      testsEffaces(readFileSync(fichier, 'utf8').replace(/\r/g, ''), d.content).length > 0
+      Boolean(reprise) &&
+      existsSync(fichier) &&
+      depassee(reprise ?? {}, readFileSync(fichier, 'utf8'), d.content)
     )
   })
   if (depots.length === 0) return false
