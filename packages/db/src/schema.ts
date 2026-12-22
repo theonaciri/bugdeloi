@@ -501,6 +501,8 @@ export const workSubmission = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     prNumber: integer('pr_number'),
+    /** Fusion constatée par l'intégrateur. `null` : pas encore fusionné, ou fusionné avant ce relevé. */
+    integratedAt: timestamp('integrated_at', { withTimezone: true }),
     /** Branche du train, écrite avant tout envoi à GitHub : elle permet de reprendre un passage interrompu. */
     train: text('train'),
     /** Empreinte du bail : un dépôt rejoué après une réponse perdue est reconnu. */

@@ -32,8 +32,9 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     model: string,
     status: (typeof schema.SUBMISSION_STATUSES)[number],
     content: string,
-    plus: Partial<typeof workSubmission.$inferInsert> = {},
+    plus: Partial<typeof workSubmission.$inferInsert> & { seconds?: number } = {},
   ) => {
+    const { seconds: _duree, ...reste } = plus
     minute++
     const createdAt = new Date(Date.UTC(2026, 0, 1, 0, minute))
     return {
@@ -50,11 +51,20 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
       form: { regles: [{}] },
       path: 'x',
       content,
-      startedAt: new Date(createdAt.getTime() - 30_000),
+      startedAt: new Date(createdAt.getTime() - (plus.seconds ?? 30) * 1000),
       createdAt,
-      ...plus,
+      ...reste,
     }
   }
+  const programme = (regle: string) => ({
+    role: 'translate' as const,
+    form: { internes: [], regles: [{ code: regle }], tests: [] },
+  })
+  const traduction = (tache: string, traducteur: string, arbitre: string, final: string) => [
+    depot(tache, 'traduction', traducteur, 'ecartee', `${tache}-1`, programme('v1')),
+    depot(tache, 'tests', 'essai-testeur', 'ecartee', `${tache}-2`, programme('rien')),
+    depot(tache, 'arbitrage', arbitre, 'integree', `${tache}-3`, programme(final)),
+  ]
   beforeAll(async () => {
     await nettoyer()
     await db.insert(workSubmission).values([
@@ -70,6 +80,25 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
       // Texte repris par un critique, encore en attente.
       depot('deux', 'revision', 'essai-petit', 'ecartee', 'w1'),
       depot('deux', 'critique', 'essai-fort', 'a_critiquer', 'w2'),
+      // Traduction reprise à l'arbitrage : le programme a changé.
+      ...traduction('quatre', 'essai-trad', 'essai-arbitre', 'corrigé'),
+      // Arbitrage qui ne touche qu'aux tests : la traduction est gardée, l'arbitre n'est pas jugé.
+      ...traduction('cinq', 'essai-juste', 'essai-tests', 'v1'),
+      // Traduction confirmée par les tests aveugles : le fichier change, pas le programme.
+      depot('six', 'traduction', 'essai-direct', 'ecartee', 'p1', programme('v1')),
+      depot('six', 'approbation', 'essai-direct', 'integree', 'p1 + tests', programme('v1')),
+      // Ancien dépôt sans étape : il ne crédite personne.
+      { ...depot('sept', 'lecture', 'essai-inconnu', 'integree', 'q1', programme('v1')), step: null },
+      // Durées très inégales : la médiane porte sur les dépôts, pas sur les médianes de chaque travail.
+      ...[10, 10, 10_000].map((seconds, i) =>
+        depot(`duree-${i}`, 'revision', 'essai-duree', 'integree', `d${i}`, { seconds }),
+      ),
+      depot('duree-3', 'correction', 'essai-duree', 'integree', 'd3', {
+        seconds: 1000,
+        integratedAt: new Date(),
+        createdAt: new Date(Date.now() - 30 * 3_600_000),
+        startedAt: new Date(Date.now() - 30 * 3_600_000 - 1_000_000),
+      }),
       // Nom de modèle inexploitable : jamais affiché.
       depot('trois', 'lecture', '<b>faux</b>', 'integree', 'z1', { prNumber: 3 }),
     ])
@@ -93,5 +122,26 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     })
     expect(de('essai-relecteur', 'validation')).toMatchObject({ family: 'openai', judged: 1, kept: 1 })
     expect(s.rows.some((r) => r.model.includes('<'))).toBe(false)
+    expect(s.rows.some((r) => r.model === 'essai-inconnu')).toBe(false)
+    expect(s.unclassified).toBeGreaterThanOrEqual(1)
+  })
+
+  test('une traduction est suivie par son programme, pas par ses tests', async () => {
+    const s = await computeWorkStats(db)
+    const de = (model: string) => s.rows.filter((r) => r.model === model && r.group !== 'all')
+    expect(de('essai-trad')).toMatchObject([{ group: 'traduction', judged: 1, kept: 0 }])
+    expect(de('essai-arbitre')).toMatchObject([{ group: 'traduction', judged: 1, kept: 1 }])
+    expect(de('essai-juste')).toMatchObject([{ group: 'traduction', judged: 1, kept: 1 }])
+    expect(de('essai-tests')).toMatchObject([{ group: 'traduction', deposits: 1, judged: 0 }])
+    expect(de('essai-direct')).toMatchObject([{ group: 'traduction', deposits: 1, judged: 1, kept: 1 }])
+    expect(de('essai-testeur')).toMatchObject([{ group: 'traduction', deposits: 2, judged: 0 }])
+  })
+
+  test('la médiane porte sur chaque dépôt, et le jour sur la fusion', async () => {
+    const s = await computeWorkStats(db)
+    const total = s.rows.find((r) => r.model === 'essai-duree' && r.group === 'all')
+    expect(total).toMatchObject({ timed: 4, medianSeconds: 505 })
+    // Déposé il y a 30 heures, fusionné à l'instant.
+    expect(s.integratedDay).toBeGreaterThanOrEqual(1)
   })
 })

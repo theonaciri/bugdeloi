@@ -5,18 +5,23 @@
 import type { Db } from '@bugdeloi/db'
 import { sql } from 'drizzle-orm'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
-import type { DirectiveRow, ErrorRow, ModelRow, PassageRow, StepGroup, WorkStats } from '#lib/model-stats.ts'
+import type { DirectiveRow, ErrorRow, ModelRow, PassageRow, WorkStats } from '#lib/model-stats.ts'
 
 /**
  * Un texte déposé, son auteur et son sort. Le même contenu recopié par une validation reste un seul texte : son sort
  * est celui de la dernière copie. Une lecture que la double lecture remplace n'est pas jugée : c'est le déroulé normal.
+ *
+ * Traduction : les tests d'un second agent s'ajoutent au code, ce qui change le fichier sans changer le programme. On
+ * suit donc le programme (`internes` et `regles`). S'il a changé à l'arbitrage, la traduction a été reprise. S'il est
+ * resté le même, elle garde le sort de l'arbitrage, et l'arbitre, qui n'a touché qu'aux tests, n'est pas jugé dessus.
  */
 const TEXTES = sql`
   depot as (
-    select id, task_id, node, role, family, model, status, refusals, directives, started_at, created_at,
-      coalesce(step, case when role = 'translate' then 'traduction' end) as step,
-      reviewer_family, reviewer_model, md5(content) as empreinte
-    from work_submission
+    select id, task_id, node, role, step, family, model, status, refusals, directives, started_at, created_at,
+      reviewer_family, reviewer_model, md5(content) as empreinte,
+      case when role = 'translate' then md5(coalesce(form->'internes', '[]')::text || (form->'regles')::text) end
+        as programme
+    from work_submission where step is not null
   ),
   contenu as (
     select task_id, empreinte, min(id) as id, (array_agg(status order by id desc))[1] as sort
@@ -24,27 +29,36 @@ const TEXTES = sql`
   ),
   suivi as (
     select d.*, c.sort,
-      lead(d.step) over (partition by d.task_id order by d.id) as etape_suivante,
-      lead(c.sort) over (partition by d.task_id order by d.id) as sort_suivant
+      lead(d.step) over apres as etape_suivante, lead(c.sort) over apres as sort_suivant,
+      lead(d.step, 2) over apres as etape_2, lead(c.sort, 2) over apres as sort_2, lead(d.programme, 2) over apres as programme_2,
+      lag(d.step, 2) over apres as etape_avant, lag(d.programme, 2) over apres as programme_avant
     from contenu c join depot d on d.id = c.id
+    window apres as (partition by d.task_id order by d.id)
   ),
   texte as (
     select *,
-      -- Les tests d'un second agent s'ajoutent au code validé : le programme, lui, n'a pas changé.
-      case when etape_suivante = 'approbation' then sort_suivant else sort end as issue
-    from suivi where step is not null and step <> 'approbation'
+      case
+        when role = 'translate' and step = 'tests' then null
+        when role = 'translate' and step = 'arbitrage' and etape_avant = 'traduction' and programme = programme_avant
+          then null
+        when role = 'translate' and etape_suivante = 'approbation' then sort_suivant
+        when role = 'translate' and step = 'traduction' and etape_suivante = 'tests' and etape_2 = 'arbitrage'
+          then case when programme = programme_2 then sort_2 else 'refusee' end
+        when sort = 'ecartee' and etape_suivante in ('critique', 'correction') then 'refusee'
+        else sort
+      end as issue
+    from suivi where step <> 'approbation'
   ),
   juge as (
-    select *,
-      issue in ('integree', 'refusee') or (issue = 'ecartee' and etape_suivante in ('critique', 'correction')) as connu,
-      issue = 'integree' as garde
+    select *, coalesce(issue in ('integree', 'refusee'), false) as connu, coalesce(issue = 'integree', false) as garde,
+      case
+        when role = 'translate' then 'traduction'
+        when step in ('correction', 'critique') then 'correction'
+        else 'redaction'
+      end as groupe
     from texte
   )`
 
-const GROUPE = sql`case
-  when step in ('lecture', 'seconde_lecture', 'arbitrage', 'revision') then 'redaction'
-  when step in ('correction', 'critique') then 'correction'
-  else 'traduction' end`
 const DUREE = sql`extract(epoch from created_at - started_at)`
 
 const entier = (v: unknown) => Number(v ?? 0)
@@ -57,11 +71,11 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
     async (tx) => {
       const lire = async (q: ReturnType<typeof sql>) => (await tx.execute(q)) as unknown as Ligne[]
       const textes = await lire(sql`with ${TEXTES}
-        select family, model, ${GROUPE} as groupe, count(*) as depots, count(*) filter (where refusals = 0) as propres,
+        select family, model, coalesce(groupe, 'all') as groupe, count(*) as depots, count(*) filter (where refusals = 0) as propres,
           count(*) filter (where connu) as juges, count(*) filter (where connu and garde) as gardes,
           percentile_cont(0.5) within group (order by ${DUREE}) filter (where started_at < created_at) as mediane,
           count(*) filter (where started_at < created_at) as chronometres, max(created_at) as dernier
-        from juge group by 1, 2, 3`)
+        from juge group by grouping sets ((family, model, groupe), (family, model))`)
       const validations = await lire(sql`with ${TEXTES}
         select reviewer_family as family, reviewer_model as model, 'validation' as groupe, count(*) as depots,
           count(*) filter (where refusals = 0) as propres,
@@ -73,15 +87,16 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
       const [total] = await lire(sql`
         with article as (
           select node, min(created_at) as debut, bool_or(status = 'integree') as integre,
-            max(created_at) filter (where status = 'integree') as fin,
-            count(*) filter (where pr_number is not null) as passages
+            max(integrated_at) as fusion, count(*) filter (where pr_number is not null) as passages
           from work_submission group by node
         )
         select count(*) as articles, count(*) filter (where integre) as integres,
-          count(*) filter (where integre and fin > now() - interval '24 hours') as jour,
+          count(*) filter (where fusion > now() - interval '24 hours') as jour,
           avg(passages) filter (where integre) as passages,
-          percentile_cont(0.5) within group (order by extract(epoch from fin - debut)) filter (where integre) as mediane,
-          (select count(*) from work_submission) as depots, (select min(created_at) from work_submission) as depuis
+          percentile_cont(0.5) within group (order by extract(epoch from fusion - debut)) filter (where fusion is not null)
+            as mediane,
+          (select count(*) from work_submission) as depots, (select min(created_at) from work_submission) as depuis,
+          (select count(*) from work_submission where step is null) as inconnus
         from article`)
       // Le modèle n'est connu que des tâches prises au guichet MCP.
       const actifs = await lire(sql`
@@ -121,7 +136,7 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         .map((r) => ({
           family: String(r.family),
           model: String(r.model),
-          group: r.groupe as StepGroup,
+          group: r.groupe as ModelRow['group'],
           deposits: entier(r.depots),
           clean: entier(r.propres),
           judged: entier(r.juges),
@@ -138,6 +153,7 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         articles: entier(total?.articles),
         integrated: entier(total?.integres),
         integratedDay: entier(total?.jour),
+        unclassified: entier(total?.inconnus),
         passagesPerArticle: ouNul(total?.passages),
         medianArticleSeconds: ouNul(total?.mediane),
         active: actifs

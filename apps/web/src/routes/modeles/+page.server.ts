@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
     console.error('[modeles] relevé du guichet', error)
     return null
   })
-  setHeaders({ 'cache-control': stats ? CACHE.data : CACHE.notFound })
+  setHeaders({ 'cache-control': stats ? CACHE.releve : CACHE.notFound })
   const anciens = modelStats(AGENT_STATS)
     .sort((a, b) => b.articles - a.articles)
     .map((s) => ({

@@ -6,6 +6,8 @@
 export const CACHE = {
   /** Compteurs et état : quasi temps réel (l'accueil se met à jour par SSE de toute façon). */
   live: 'public, max-age=0, s-maxage=5, stale-while-revalidate=30',
+  /** Relevé du travail en cours : une demi-minute au plus dans le cache public, en plus du cache interne. */
+  releve: 'public, max-age=0, s-maxage=30, stale-while-revalidate=30',
   /** Pages de données (carte, article) : changent à l'ingestion ou quand un niveau évolue. */
   data: 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
   /** Pages éditoriales (méthode, participer, soutenir…) : changent au déploiement. */

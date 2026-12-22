@@ -4,7 +4,7 @@ import { errorLabel, MIN_JUDGED, type ModelRow, summarize, wilsonFloor } from '.
 const ligne = (model: string, plus: Partial<ModelRow>): ModelRow => ({
   family: 'google',
   model,
-  group: 'redaction',
+  group: 'all',
   deposits: 10,
   clean: 9,
   judged: 10,
@@ -29,24 +29,15 @@ test('un petit échantillon parfait ne passe pas devant un taux bien établi', (
   expect(MIN_JUDGED).toBe(10)
 })
 
-test('le total d’un modèle additionne ses textes et laisse ses validations à part', () => {
+test('chaque travail a ses propres lignes', () => {
   const rows = [
-    ligne('a', { judged: 20, kept: 5, medianSeconds: 100, timed: 10 }),
-    ligne('a', {
-      group: 'correction',
-      judged: 10,
-      kept: 5,
-      medianSeconds: 40,
-      timed: 30,
-      lastAt: '2026-12-23T00:00:00.000Z',
-    }),
+    ligne('a', { judged: 30, kept: 10 }),
+    ligne('a', { group: 'correction', judged: 10, kept: 5 }),
     ligne('a', { group: 'validation', judged: 40, kept: 40 }),
   ]
-  expect(summarize(rows, 'all')).toMatchObject([
-    { judged: 30, kept: 10, deposits: 20, medianSeconds: 55, lastAt: '2026-12-23T00:00:00.000Z' },
-  ])
+  expect(summarize(rows, 'all')).toMatchObject([{ key: 'google/a', judged: 30, kept: 10 }])
   expect(summarize(rows, 'validation')).toMatchObject([{ judged: 40, kept: 40 }])
-  expect(summarize([ligne('b', { medianSeconds: null, timed: 0 })], 'all')[0]?.medianSeconds).toBeNull()
+  expect(summarize(rows, 'traduction')).toEqual([])
 })
 
 test('un code inconnu garde un libellé lisible', () => {

@@ -28,7 +28,8 @@ const EXPLICATIONS: Record<StepGroup | 'all', string> = {
   all: 'Tous les textes écrits par une IA : premières versions, corrections et traductions.',
   redaction: 'Lire l’article et écrire la première version de sa fiche.',
   correction: 'Reprendre une fiche après une remarque, ou parce qu’une relecture y a trouvé un défaut.',
-  traduction: 'Écrire le programme Catala d’un article, puis des tests sans voir ce programme.',
+  traduction:
+    'Écrire le programme Catala d’un article. Les tests écrits par une seconde IA comptent comme textes rendus, sans être jugés.',
   validation:
     'Relire une fiche et la déclarer sans défaut. Un texte est compté comme bon si la relecture finale l’a accepté ensuite.',
 }
@@ -70,7 +71,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
         {formatInt(stats.integratedDay)} dans les dernières 24 heures.
         {#if stats.passagesPerArticle !== null && stats.medianArticleSeconds !== null}
           Un article intégré est passé {decimal.format(stats.passagesPerArticle)} fois en relecture et a demandé
-          {formatDuration(stats.medianArticleSeconds)} du premier texte au dernier.
+          {formatDuration(stats.medianArticleSeconds)} du premier texte à la fusion.
         {/if}
       </p>
       <p class="text-body text-muted">
@@ -318,9 +319,13 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
           qui peut se tromper ou laisser passer un défaut.
         </li>
         <li>
-          Le temps des validations n’est relevé que depuis le 22 décembre 2026. Les premières traductions du guichet ne
-          disent pas quelle IA les a validées.
+          Le temps des validations n’est relevé que depuis le 22 décembre 2026.
+          {#if stats && stats.unclassified > 0}
+            {plural(stats.unclassified, 'ancien dépôt ne dit', 'anciens dépôts ne disent')} pas quel travail a été fait : ils
+            n’apparaissent dans aucune ligne.
+          {/if}
         </li>
+        <li>La page peut avoir jusqu’à deux minutes de retard. L’heure du relevé est écrite en haut.</li>
       </ul>
       <p>
         Le calcul est public : <a href={`${REPOSITORY_URL}/apps/web/src/lib/server/model-stats.ts`} rel="external noopener">voir les requêtes</a>.

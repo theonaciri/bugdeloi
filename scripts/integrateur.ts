@@ -480,7 +480,7 @@ async function consignerFusion(branche: string, numero: number, fichiers: string
     if (dedans.length)
       await tx
         .update(workSubmission)
-        .set({ status: 'integree', prNumber: numero })
+        .set({ status: 'integree', prNumber: numero, integratedAt: sql`now()` })
         .where(inArray(workSubmission.id, dedans))
     if (dehors.length)
       await tx

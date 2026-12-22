@@ -5,19 +5,19 @@
 
 /** Étapes regroupées pour la lecture : ce que fait l'agent, pas le nom interne du dépôt. */
 export const STEP_GROUPS = {
-  redaction: { label: 'Rédiger', steps: ['lecture', 'seconde_lecture', 'arbitrage', 'revision'] },
-  correction: { label: 'Corriger', steps: ['correction', 'critique'] },
-  traduction: { label: 'Traduire', steps: ['traduction', 'tests'] },
-  validation: { label: 'Valider', steps: ['approbation'] },
+  redaction: { label: 'Rédiger une fiche' },
+  correction: { label: 'Corriger une fiche' },
+  traduction: { label: 'Traduire' },
+  validation: { label: 'Valider' },
 } as const
 export type StepGroup = keyof typeof STEP_GROUPS
 export const STEP_GROUP_IDS = Object.keys(STEP_GROUPS) as StepGroup[]
 
-/** Compte d'un modèle pour un groupe d'étapes. */
+/** Compte d'un modèle pour un groupe d'étapes, ou pour tous ses textes (`all`, validations à part). */
 export interface ModelRow {
   family: string
   model: string
-  group: StepGroup
+  group: StepGroup | 'all'
   /** Dépôts acceptés par le guichet. */
   deposits: number
   /** Dépôts acceptés au premier envoi, sans point à corriger. */
@@ -70,11 +70,13 @@ export interface WorkStats {
   models: number
   articles: number
   integrated: number
-  /** Articles intégrés dans les dernières 24 heures. */
+  /** Articles dont la fusion a été constatée dans les dernières 24 heures. */
   integratedDay: number
+  /** Dépôts sans étape connue, absents des lignes par modèle. */
+  unclassified: number
   /** Passages en relecture par article intégré, en moyenne. */
   passagesPerArticle: number | null
-  /** Du premier dépôt à la dernière version intégrée, médiane en secondes. */
+  /** Du premier dépôt à la fusion constatée, médiane en secondes. */
   medianArticleSeconds: number | null
   active: ActiveRow[]
   rows: ModelRow[]
@@ -86,17 +88,8 @@ export interface WorkStats {
 /** Au-dessous, un taux ne dit rien : il est affiché, mais jamais classé devant un taux mieux établi. */
 export const MIN_JUDGED = 10
 
-export interface ModelSummary {
+export interface ModelSummary extends Omit<ModelRow, 'group'> {
   key: string
-  family: string
-  model: string
-  deposits: number
-  clean: number
-  judged: number
-  kept: number
-  medianSeconds: number | null
-  timed: number
-  lastAt: string
   /** Part de textes gardés, au plus bas de sa marge d'erreur : c'est elle qui classe. */
   floor: number
   small: boolean
@@ -113,41 +106,16 @@ export function wilsonFloor(kept: number, judged: number): number {
   return Math.max(0, (centre - marge) / d)
 }
 
-/** Une ligne par modèle, du plus fiable au moins fiable, pour un groupe d'étapes ou tous sauf la validation. */
+/** Une ligne par modèle, du plus fiable au moins fiable. */
 export function summarize(rows: readonly ModelRow[], group: StepGroup | 'all'): ModelSummary[] {
-  const parModele = new Map<string, ModelRow[]>()
-  for (const row of rows) {
-    // Valider n'écrit rien : ce taux-là ne se mélange pas aux textes produits.
-    if (group === 'all' ? row.group === 'validation' : row.group !== group) continue
-    const key = `${row.family}/${row.model}`
-    parModele.set(key, [...(parModele.get(key) ?? []), row])
-  }
-  const somme = (list: ModelRow[], k: 'deposits' | 'clean' | 'judged' | 'kept' | 'timed') =>
-    list.reduce((n, r) => n + r[k], 0)
-  return [...parModele]
-    .flatMap(([key, list]) => {
-      const premier = list[0]
-      if (!premier) return []
-      const [judged, kept, timed] = [somme(list, 'judged'), somme(list, 'kept'), somme(list, 'timed')]
-      // Moyenne des médianes, pondérée par le nombre de dépôts chronométrés.
-      const secondes = list.reduce((n, r) => n + (r.medianSeconds ?? 0) * r.timed, 0)
-      return [
-        {
-          key,
-          family: premier.family,
-          model: premier.model,
-          deposits: somme(list, 'deposits'),
-          clean: somme(list, 'clean'),
-          judged,
-          kept,
-          medianSeconds: timed > 0 ? secondes / timed : null,
-          timed,
-          lastAt: list.reduce((d, r) => (r.lastAt > d ? r.lastAt : d), premier.lastAt),
-          floor: wilsonFloor(kept, judged),
-          small: judged < MIN_JUDGED,
-        },
-      ]
-    })
+  return rows
+    .filter((r) => r.group === group)
+    .map(({ group: _groupe, ...r }) => ({
+      ...r,
+      key: `${r.family}/${r.model}`,
+      floor: wilsonFloor(r.kept, r.judged),
+      small: r.judged < MIN_JUDGED,
+    }))
     .sort(
       (a, b) =>
         Number(a.small) - Number(b.small) ||
