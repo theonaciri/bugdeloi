@@ -24,6 +24,7 @@ import { frozenInterfaces } from './interfaces.ts'
 import {
   DEPOTS_PAR_SESSION,
   examinerTraductions,
+  libererCritiques,
   lireIdentite,
   prendreTravail,
   REFUS_MAX,
@@ -430,6 +431,37 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       })
       await vider()
     }
+  })
+
+  test('une fiche que personne ne critique part à la relecture après deux heures', async () => {
+    await vider()
+    const un = await appeler('prendre_travail', { modele: 'a' })
+    await appeler('deposer_travail', { bail: un.bail, formulaire: form() })
+    const deux = await appeler('prendre_travail', { modele: 'b' })
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: form() })
+    await appeler('deposer_travail', { bail: deux.bail, formulaire: { ...form(), contradictions: [] } })
+    expect((await statuts()).at(-1)).toBe('a_critiquer')
+    // Trop tôt.
+    expect(await libererCritiques(db)).toBe(0)
+    const vieillir = (minutes: number) =>
+      ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ createdAt: new Date(Date.now() - minutes * 60_000) })
+          .where(and(eq(workSubmission.taskId, taskId), eq(workSubmission.status, 'a_critiquer'))),
+      )
+    await vieillir(121)
+    // Un critique la tient : elle reste à lui.
+    const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+    expect(critique.t).toContain('FICHE À CRITIQUER')
+    expect(await libererCritiques(db)).toBe(0)
+    await appeler('rendre_travail', { bail: critique.bail, motif: 'quota' })
+    expect(await libererCritiques(db)).toBe(1)
+    expect((await statuts()).at(-1)).toBe('retenue')
+    const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+    expect(tache?.completedAt).not.toBeNull()
+    expect(await libererCritiques(db)).toBe(0)
+    await vider()
   })
 
   test('un critique et un correcteur n’envoient que leurs changements', async () => {

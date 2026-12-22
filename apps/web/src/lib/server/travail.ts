@@ -698,10 +698,65 @@ export async function evaluerConsignes(database: Db): Promise<void> {
   }
 }
 
+/** Attente d'un critique au-delà de laquelle une fiche part à la relecture sans lui. */
+export const ATTENTE_CRITIQUE_MS = 2 * 60 * 60_000
+
+/**
+ * Les modèles forts ont des quotas : sans eux, les fiches s'accumuleraient. Une fiche qui attend depuis deux heures et
+ * passe tous les contrôles part donc à la relecture, qui reste obligatoire. La PR dit qu'aucun critique ne l'a vue.
+ */
+export async function libererCritiques(database: Db): Promise<number> {
+  const avant = new Date(Date.now() - ATTENTE_CRITIQUE_MS)
+  const attente = await database
+    .select({ depot: workSubmission, texte: legalArticle.contentHtml, sha256: legalArticle.textSha256 })
+    .from(workSubmission)
+    .innerJoin(legalArticle, eq(legalArticle.id, workSubmission.node))
+    .where(and(eq(workSubmission.status, 'a_critiquer'), lte(workSubmission.createdAt, avant)))
+    .orderBy(asc(workSubmission.id))
+    .limit(40)
+  let parties = 0
+  for (const { depot, texte, sha256 } of attente) {
+    const form = depot.form as FicheForm
+    const segments = decouper(texte)
+    if (sha256 !== depot.textSha256 || (form.lecture ?? 1) < LECTURE) continue
+    if (controler(form, segments, relever(segments)).length > 0) continue
+    const partie = await database.transaction(async (tx) => {
+      // La tâche doit être libre, et toujours en attente de critique : sinon un agent s'en occupe.
+      const [tache] = await tx
+        .update(deskTask)
+        .set({ ...libre, priority: 0, releaseReason: 'submitted', completedAt: now })
+        .where(
+          and(
+            eq(deskTask.id, depot.taskId),
+            eq(deskTask.priority, PRIORITE.critique),
+            isNull(deskTask.completedAt),
+            or(isNull(deskTask.leaseDigest), lte(deskTask.leaseExpiresAt, now)),
+          ),
+        )
+        .returning({ id: deskTask.id })
+      if (!tache) return false
+      const retenus = await tx
+        .update(workSubmission)
+        .set({ status: 'retenue' })
+        .where(and(eq(workSubmission.id, depot.id), eq(workSubmission.status, 'a_critiquer')))
+        .returning({ id: workSubmission.id })
+      if (retenus.length === 0) throw new Error(`Dépôt ${depot.id} changé pendant sa libération`)
+      return true
+    }, readWrite)
+    if (partie) parties++
+  }
+  if (parties > 0) console.log(`[guichet MCP] ${parties} fiche(s) parties sans critique après deux heures`)
+  return parties
+}
+
 async function examinerAuBesoin(database: Db): Promise<void> {
   // Un seul examen à la fois : le délai court depuis la fin du précédent.
   if (!examen && Date.now() - dernierExamen < EXAMEN_MS) return
-  examen ??= Promise.all([examinerTraductions(database), evaluerConsignes(database)])
+  examen ??= Promise.all([
+    examinerTraductions(database),
+    evaluerConsignes(database),
+    libererCritiques(database),
+  ])
     .then(() => {
       dernierExamen = Date.now()
     })

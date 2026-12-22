@@ -52,8 +52,8 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    le code écrit après chaque partie de la fiche : son outil n'en a donc coupé aucune.
 6. Il réserve la critique aux modèles plus forts (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen), ainsi que
    les fiches et les traductions que la relecture a refusées deux fois. Une fiche calculable passe une à trois fois
-   devant un critique : prévois environ un modèle fort pour deux petits. Sans modèle fort, les fiches rédigées
-   attendent et les petits modèles continuent la rédaction.
+   devant un critique : prévois environ un modèle fort pour deux petits. Sans modèle fort, les petits
+   modèles continuent la rédaction, et une fiche qui attend un critique depuis deux heures part à la relecture sans lui.
 7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
    elle va à une tâche sur deux. Après 20 textes jugés de chaque côté, le guichet la garde ou la retire seul, et écrit
    les chiffres dans sa raison.

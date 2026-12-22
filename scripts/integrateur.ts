@@ -817,6 +817,8 @@ export function parcours(d: {
   if (d.step === 'approbation')
     return `validée sans changement par un critique${d.reviewerModel ? ` (${d.reviewerModel})` : ''}${points}`
   if (d.step === 'critique') return `**non confirmée** : le dernier critique a encore corrigé${points}`
+  if (d.step === 'correction') return `corrigée après une remarque${points}. **Pas encore critiquée**`
+  if (d.step === 'revision') return `nouvelle version après un défaut${points}. **Jamais critiquée**`
   if (d.step === 'arbitrage') return `deux lectures, puis arbitrage${points}. **Jamais critiquée**`
   if (d.step === 'seconde_lecture') return `deux lectures concordantes${points}. **Jamais critiquée**`
   if (d.step === 'lecture') return 'une seule lecture, article sans règle'

@@ -115,5 +115,7 @@ test('la PR dit ce que chaque fiche a vraiment traversé', () => {
   expect(d('arbitrage')).toContain('Jamais critiquée')
   expect(d('seconde_lecture')).toContain('Jamais critiquée')
   expect(d('lecture')).toContain('sans règle')
+  expect(d('correction')).toContain('Pas encore critiquée')
+  expect(d('revision')).toContain('Jamais critiquée')
   expect(d(null)).toBe('parcours inconnu')
 })
