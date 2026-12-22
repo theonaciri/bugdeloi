@@ -225,6 +225,104 @@ const champ = (value: unknown): Champ => {
   return { nom: texteDe(o.nom), type: texteDe(o.type), sens: texteDe(o.sens) }
 }
 
+/** Découpe un texte en parties entières de `taille` caractères au plus, sans couper une ligne plus courte. */
+export function enParties(texte: string, taille: number): string[] {
+  const parties: string[] = []
+  let courante = ''
+  for (const ligne of texte
+    .split('\n')
+    .flatMap((l) => l.match(new RegExp(`.{1,${taille}}`, 'gsu')) ?? [''])) {
+    if (courante && courante.length + ligne.length + 1 > taille) {
+      parties.push(courante)
+      courante = ligne
+    } else courante = courante ? `${courante}\n${ligne}` : ligne
+  }
+  return [...parties, courante]
+}
+
+/** Fiche présentée ligne par ligne : chaque élément porte le numéro qu'une correction cite. */
+export function numeroter(form: FicheForm): string {
+  return LISTES.map((liste) => {
+    const lignes = form[liste].map((e, i) => `${i + 1}. ${JSON.stringify(e)}`)
+    return `${liste} :${lignes.length ? `\n${lignes.join('\n')}` : ' []'}`
+  }).join('\n')
+}
+
+/**
+ * Applique à une fiche les seules modifications envoyées : `remplacer` et `retirer` citent les numéros de `numeroter`,
+ * `ajouter` complète une liste. Les numéros sont ceux de la fiche reçue, quel que soit l'ordre des opérations.
+ */
+export function modifier(base: FicheForm, modifications: unknown): { form: unknown; erreurs: Erreur[] } {
+  const demande = objet(modifications)
+  const [remplacer, retirer, ajouter] = [demande.remplacer, demande.retirer, demande.ajouter].map(objet) as [
+    Record<string, unknown>,
+    Record<string, unknown>,
+    Record<string, unknown>,
+  ]
+  const erreurs: Erreur[] = []
+  const refuse = (message: string) => erreurs.push({ code: 'MODIFICATION_INVALIDE', message })
+  const permises = LISTES.join(', ')
+  // Une opération mal formée serait lue comme vide : l'agent croirait sa correction appliquée.
+  const estObjet = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v)
+  if (!estObjet(modifications))
+    refuse('modifications est un objet : {"remplacer": {…}, "retirer": {…}, "ajouter": {…}}.')
+  for (const operation of ['remplacer', 'retirer', 'ajouter'] as const) {
+    const valeur = demande[operation]
+    if (valeur === undefined) continue
+    if (!estObjet(valeur)) {
+      refuse(`modifications.${operation} est un objet dont les clés sont des listes de la fiche.`)
+      continue
+    }
+    for (const [liste, contenu] of Object.entries(objet(valeur)))
+      if (operation === 'remplacer' ? !estObjet(contenu) : !Array.isArray(contenu))
+        refuse(
+          operation === 'remplacer'
+            ? `modifications.remplacer.${liste} associe un numéro à son nouvel élément : {"3": {…}}.`
+            : `modifications.${operation}.${liste} est un tableau : [${operation === 'retirer' ? '3, 5' : '{…}'}].`,
+        )
+  }
+  for (const cleInconnue of Object.keys(demande).filter(
+    (k) => !['remplacer', 'retirer', 'ajouter'].includes(k),
+  ))
+    refuse(`modifications : « ${cleInconnue} » est inconnu. Emploie remplacer, retirer ou ajouter.`)
+  for (const liste of new Set([remplacer, retirer, ajouter].flatMap((o) => Object.keys(o))))
+    if (!(LISTES as readonly string[]).includes(liste))
+      refuse(`modifications : « ${liste} » n'est pas une liste de la fiche. Choix : ${permises}.`)
+  let nombre = 0
+  const form = Object.fromEntries(
+    LISTES.map((liste) => {
+      const elements: unknown[] = [...base[liste]]
+      const numero = (valeur: unknown) => {
+        // `true` ou `[1]` valent 1 pour JavaScript : seuls un entier ou son écriture exacte désignent une ligne.
+        const n =
+          typeof valeur === 'number' || /^[1-9]\d*$/.test(String(valeur)) ? Number(valeur) : Number.NaN
+        const cite = typeof valeur === 'number' || typeof valeur === 'string'
+        if (cite && Number.isInteger(n) && n >= 1 && n <= base[liste].length) return n
+        refuse(
+          `modifications : ${liste} n'a pas d'élément n° ${texteDe(valeur) || '(vide)'}. Il en a ${base[liste].length}.`,
+        )
+        return null
+      }
+      for (const [cite, valeur] of Object.entries(objet(remplacer[liste]))) {
+        const n = numero(cite)
+        if (n) elements[n - 1] = valeur
+        nombre++
+      }
+      const retires = new Set(listeDe(retirer[liste]).map(numero))
+      nombre += retires.size
+      for (const cite of Object.keys(objet(remplacer[liste])))
+        if (retires.has(Number(cite)))
+          refuse(`modifications : ${liste} n° ${cite} est à la fois remplacé et retiré. Choisis.`)
+      const ajouts = listeDe(ajouter[liste])
+      nombre += ajouts.length
+      return [liste, [...elements.filter((_, i) => !retires.has(i + 1)), ...ajouts]]
+    }),
+  )
+  if (nombre === 0 && erreurs.length === 0)
+    refuse('modifications ne change rien : cite au moins un élément à remplacer, à retirer ou à ajouter.')
+  return { form, erreurs }
+}
+
 const echapper = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**

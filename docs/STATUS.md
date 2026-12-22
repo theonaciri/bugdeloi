@@ -46,6 +46,7 @@
 
 ## Journal des décisions
 
+- 22/12/2026 · Anthropic · PR #1110 (1fcde378) et #1111 (ae97ff80) fusionnées : fins de ligne LEGI ignorées par l'intégrateur, noms écrits d'une seule façon, listes non reçues définies dans la convention de lecture. Un critique a validé une fiche que son outil avait coupée : il doit maintenant rendre le code écrit après chaque partie.
 - 22/12/2026 · Anthropic · PR #1106 fusionnée (12b775ba) : mêmes noms de lecture dans les règles et la déclaration, date d'application toujours connue, contrôles repassés avant de retenir une fiche. Le train #1107 est resté bloqué par un retour chariot invisible dans un titre de section LEGI : l'intégrateur ne le prend plus pour un changement.
 - 22/12/2026 · Anthropic · PR #1102 fusionnée (265e02cd) : critique réservée aux modèles forts, comparaisons gardées, mots réservés refusés. Premier lot produit après cette mise en ligne (#1105) : 4 fiches calculables acceptées sur 8. Trois des quatre refus tenaient à des noms de lecture différents entre les règles et la déclaration, ou à une date d'application supposée inconnue : le guichet les refuse maintenant avant la critique.
 - 22/12/2026 · Anthropic · PR #1097 fusionnée (cd76d9e6) : convention de lecture des règles dans chaque fiche. Relevé du même jour, selon le dernier modèle passé sur la fiche depuis #1085 : 10 acceptées sur 20 pour GPT-6.3, Gemini Neon et Sonnet 5.5, 7 sur 43 pour SubQ. La critique est réservée aux modèles forts. Le serveur effaçait « < » et « > » des formulaires depuis l'ouverture du guichet : corrigé.

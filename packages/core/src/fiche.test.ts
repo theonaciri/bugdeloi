@@ -5,8 +5,11 @@ import {
   comparer,
   controler,
   decouper,
+  enParties,
   lireFormulaire,
+  modifier,
   nomVariable,
+  numeroter,
   relever,
   rendre,
 } from './fiche.ts'
@@ -464,6 +467,56 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
   expect(proches.regles[0]?.si).toBe('date_début, date_debut et Date_Debut')
   // Un mot réservé garde son écriture : le contrôle doit le voir.
   expect(lireFormulaire({ entrees: [{ nom: 'Maximum' }] }).entrees[0]?.nom).toBe('Maximum')
+})
+
+test('une correction ne cite que ce qui change', () => {
+  const base = lireFormulaire(juste)
+  expect(numeroter(base)).toContain('regles :\n1. {"segments":["A1.1","A1.2"]')
+  expect(numeroter(base)).toContain('ambiguites : []')
+  const regle = { segments: ['A2'], si: 'recevable est vrai', alors: 'aide vaut 1 500 euros' }
+  const { form, erreurs } = modifier(base, {
+    remplacer: { regles: { 2: regle } },
+    retirer: { exemples: [1] },
+    ajouter: { exemples: [base.exemples[0]] },
+  })
+  expect(erreurs).toEqual([])
+  const lu = lireFormulaire(form)
+  expect(lu.regles).toEqual([base.regles[0] as (typeof base.regles)[0], regle])
+  expect(lu.exemples).toEqual([...base.exemples.slice(1), base.exemples[0] as (typeof base.exemples)[0]])
+  expect(lu.segments).toEqual(base.segments)
+  // La fiche reçue n'est jamais modifiée sur place.
+  expect(base).toEqual(lireFormulaire(juste))
+
+  const refus = (m: unknown) =>
+    modifier(base, m)
+      .erreurs.map((e) => e.message)
+      .join()
+  expect(refus({ remplacer: { regles: { 9: regle } } })).toContain("regles n'a pas d'élément n° 9")
+  expect(refus({ retirer: { règle: [1] } })).toContain("n'est pas une liste")
+  expect(refus({ changer: {} })).toContain('« changer » est inconnu')
+  expect(refus({})).toContain('ne change rien')
+  // Une opération mal formée fait refuser l'ensemble, même à côté d'une opération valide.
+  const ajout = { ajouter: { exemples: [base.exemples[0]] } }
+  expect(refus({ ...ajout, remplacer: { regles: [regle] } })).toContain('associe un numéro')
+  expect(refus({ ...ajout, retirer: { regles: 1 } })).toContain('est un tableau')
+  expect(refus({ remplacer: { regles: { 1: regle } }, ajouter: { exemples: base.exemples[0] } })).toContain(
+    'est un tableau',
+  )
+  expect(refus({ ...ajout, retirer: [1] })).toContain('modifications.retirer est un objet')
+  expect(refus([regle])).toContain('modifications est un objet')
+  for (const mauvais of [true, [1], '01', '1.0', 1.5, null])
+    expect(refus({ retirer: { exemples: [mauvais] } })).toContain("n'a pas d'élément")
+  expect(refus({ remplacer: { regles: { 1: regle } }, retirer: { regles: [1] } })).toContain(
+    'à la fois remplacé et retiré',
+  )
+})
+
+test('une longue fiche se découpe sans rien perdre', () => {
+  const texte = ['a'.repeat(30), 'b'.repeat(250), '', 'c'.repeat(60)].join('\n')
+  const parties = enParties(texte, 100)
+  expect(parties.every((p) => p.length <= 100)).toBe(true)
+  expect(parties.join('').replace(/\n/g, '')).toBe(texte.replace(/\n/g, ''))
+  expect(enParties('court', 100)).toEqual(['court'])
 })
 
 test('un retour chariot dans un titre de section ne passe pas dans la fiche', () => {

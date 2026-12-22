@@ -22,10 +22,13 @@ import {
   controler,
   decouper,
   type Erreur,
+  enParties,
   type FicheForm,
   LECTURE,
   LISTES_RECUES,
   lireFormulaire,
+  modifier,
+  numeroter,
   PRIORITES,
   poseUneRegle,
   relever,
@@ -243,7 +246,7 @@ function texteTache(
   source: ArticleSource,
   consignes: Consigne[],
   arbitrage: { lectures: FicheForm[]; ecarts: string[] } | null,
-  correction: { form: FicheForm; remarque: string } | null = null,
+  correction: { id: number; form: FicheForm; remarque: string } | null = null,
 ): string {
   const segments = decouper(source.html)
   const mesures = relever(segments)
@@ -317,9 +320,11 @@ function texteTache(
       'CORRECTION : une fiche existe déjà, et la relecture lui reproche ceci (à vérifier contre le texte) :',
       correction.remarque,
       '',
-      'Pars du formulaire ci-dessous et rends-le complet. Corrige ce que la remarque montre, et rien d’autre.',
+      'Pars de la fiche ci-dessous. Corrige ce que la remarque montre, et rien d’autre.',
+      (correction.form.lecture ?? 1) < LECTURE ? FICHE_ANCIENNE_A_CORRIGER : MODIFICATIONS,
       'N’ajoute ni choix, ni convention, ni règle tirée d’un autre texte : quand l’article se tait, le résultat est « à qualifier ». Fusionne les règles qui se répètent. Une fiche courte et juste vaut mieux qu’une fiche longue.',
-      JSON.stringify(correction.form),
+      'FICHE À CORRIGER :',
+      ...partiesDe(correction.id, correction.form).map((p) => p.texte),
     )
   }
   return lignes.filter((l, i) => l !== '' || lignes[i - 1] !== '').join('\n')
@@ -377,10 +382,17 @@ const GRILLE = [
   'Un douzième, une moitié ou un pourcentage sort-il en argent, donc arrondi ? Un montant théorique se rend en décimal, sans arrondi.',
 ]
 
-const FICHE_ANCIENNE =
-  'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
+/** Évite de renvoyer toute la fiche : moins long à écrire, et rien ne se perd en la recopiant. */
+const MODIFICATIONS =
+  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les numéros sont ceux de la fiche ci-dessous. Un élément remplacé s’écrit en entier. Tout le reste est gardé tel quel. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
 
-function texteCritique(candidate: FicheForm, restes: Erreur[]): string {
+const FICHE_ANCIENNE_A_CORRIGER =
+  'Rends le formulaire complet, pas seulement tes changements. Si ton outil a coupé une partie de la fiche, dépose {"lire_partie": 2} pour la recevoir seule. Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel.'
+
+const FICHE_ANCIENNE =
+  'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire, pas seulement tes changements. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
+
+function texteCritique(candidate: FicheForm, restes: Erreur[], parties: string[]): string {
   return [
     '',
     "CRITIQUE : d'autres agents ont rédigé la fiche ci-dessous. Ton travail est de la prendre en défaut avant la relecture finale. Ne la refais pas de zéro.",
@@ -388,11 +400,11 @@ function texteCritique(candidate: FicheForm, restes: Erreur[]): string {
     ...GRILLE.map((q, i) => `${i + 1}. ${q}`),
     '',
     'RÉPONDS avec deposer_travail. Deux cas seulement :',
-    '- aucun défaut trouvé : le formulaire est {"critiques": []}, rien d’autre ;',
-    '- au moins un défaut : le formulaire contient "critiques" ET toute la fiche corrigée.',
+    '- aucun défaut trouvé : le formulaire est {"critiques": [], "codes_lus": ["…"]}, avec le code écrit après chaque partie de la fiche. Une partie coupée te sera renvoyée ;',
+    '- au moins un défaut : le formulaire contient "critiques" et "modifications".',
     'Détail :',
     '- "critiques" : une entrée par défaut réel, [{"segment":"A1","cas":"données précises","fiche":"ce qu’elle conclut","texte":"ce que dit le texte"}]. Mets [] si tu n’en trouves aucun après avoir essayé toutes les questions. Une préférence de style n’est pas un défaut.',
-    '- si "critiques" n’est pas vide : tout le formulaire de la fiche, corrigé, avec un exemple par défaut trouvé.',
+    `- ${MODIFICATIONS} Ajoute un exemple par défaut trouvé.`,
     '',
     'Le serveur ajoute lui-même ces éléments, leur absence du formulaire n’est pas un défaut : une entrée « appréciation_lecture_N » par ambiguïté, « X_est_complète » pour chaque liste X, et les états « hors champ », « donnée manquante » et « à qualifier » de chaque résultat.',
     '',
@@ -404,7 +416,8 @@ function texteCritique(candidate: FicheForm, restes: Erreur[]): string {
           '',
         ]
       : []),
-    `FICHE À CRITIQUER : ${JSON.stringify({ ...candidate, lecture: undefined })}`,
+    'FICHE À CRITIQUER :',
+    ...parties,
   ].join('\n')
 }
 
@@ -470,7 +483,21 @@ async function aCorriger(tx: Tx, taskId: string, sha256: string) {
     )
     .orderBy(desc(workSubmission.id))
     .limit(1)
-  return d ? { form: d.form as FicheForm, remarque: (d.note ?? '').slice(0, 4000) } : null
+  return d ? { id: d.id, form: d.form as FicheForm, remarque: (d.note ?? '').slice(0, 4000) } : null
+}
+
+/**
+ * Certains outils coupent les longs messages. La fiche est donc remise en parties, chacune suivie d'un code : pour la
+ * valider, le critique rend tous les codes. Il reçoit de nouveau les seules parties dont le code manque.
+ */
+const TAILLE_PARTIE = 8_000
+function partiesDe(depotId: number, form: FicheForm): { code: string; texte: string }[] {
+  const parties = enParties(numeroter(form), TAILLE_PARTIE)
+  return parties.map((texte, i) => {
+    // Le code dépend du texte : une partie modifiée depuis ne peut pas passer pour lue.
+    const code = sha256Hex(`partie:${depotId}:${i}:${texte}`).slice(0, 6)
+    return { code, texte: `${texte}\nCODE DE LA PARTIE ${i + 1} SUR ${parties.length} : ${code}` }
+  })
 }
 
 /** Fiche rédigée qui attend un critique, avec le nombre de passages déjà faits. */
@@ -793,7 +820,11 @@ async function remettre(
   if (candidate) {
     const parts = decouper(source.html)
     const restes = controler(candidate.form, parts, relever(parts))
-    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(candidate.form, restes)}`
+    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(
+      candidate.form,
+      restes,
+      partiesDe(candidate.depot.id, candidate.form).map((p) => p.texte),
+    )}`
     return { etat: 'tache', bail, session, id, texte }
   }
   if (revision && !refusee) {
@@ -815,6 +846,8 @@ export type Verdict =
   | { etat: 'accepte'; suite: 'retenue' | 'seconde_lecture' | 'arbitrage' | 'critique'; identite: Identite }
   | { etat: 'refuse'; erreurs: Erreur[]; restant: number }
   | { etat: 'confronter'; texte: string }
+  /** Partie de la fiche redemandée par l'agent : ce n'est ni un dépôt ni un refus. */
+  | { etat: 'partie'; texte: string }
   | { etat: 'deja_accepte'; identite: Identite }
   | { etat: 'abandonne'; identite: Identite }
   | { etat: 'texte_change'; identite: Identite }
@@ -1024,6 +1057,21 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
     const { row, identite, source } = ouvert
     if (row.role !== 'analyst') return { etat: 'bail_clos' }
     const candidate = await aCritiquer(tx, row.id, source.sha256)
+    const refusee = candidate ? null : await aCorriger(tx, row.id, source.sha256)
+    const voulue = (formulaire as { lire_partie?: unknown } | null)?.lire_partie
+    const recue = candidate ? { id: candidate.depot.id, form: candidate.form } : refusee
+    if (recue && voulue !== undefined) {
+      const parties = partiesDe(recue.id, recue.form)
+      const partie = parties[Number(voulue) - 1]
+      return partie
+        ? { etat: 'partie', texte: partie.texte }
+        : refuser(tx, row, identite, [
+            {
+              code: 'PARTIE_INCONNUE',
+              message: `"lire_partie" est un numéro de 1 à ${parties.length}.`,
+            },
+          ])
+    }
     const critiques = candidate ? lireCritiques(formulaire) : null
     if (candidate && !critiques)
       return refuser(tx, row, identite, [
@@ -1033,6 +1081,32 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
             'Ajoute la liste "critiques" au formulaire : un défaut par entrée, ou [] si tu n’en as trouvé aucun après toutes les questions.',
         },
       ])
+    const demande = (formulaire as { modifications?: unknown } | null)?.modifications
+    if (candidate && critiques?.length === 0 && demande !== undefined)
+      return refuser(tx, row, identite, [
+        {
+          code: 'CRITIQUE_CONTRADICTOIRE',
+          message:
+            'Tu envoies des modifications sans aucun défaut. Décris dans "critiques" ce que chacune corrige, ou retire "modifications" si la fiche est juste.',
+        },
+      ])
+    if (candidate && critiques?.length === 0) {
+      const lus = new Set([(formulaire as { codes_lus?: unknown }).codes_lus].flat().map(String))
+      const parties = partiesDe(candidate.depot.id, candidate.form)
+      const manquantes = parties.filter((p) => !lus.has(p.code))
+      if (manquantes[0]) {
+        const erreurs = [
+          {
+            code: 'LECTURE_INCOMPLETE',
+            message: `Il manque ${manquantes.length} code(s) dans "codes_lus" : ton outil a peut-être coupé la fiche. Relis cette partie, puis dépose avec tous les codes, anciens et nouveaux.\n${manquantes[0].texte}`,
+          },
+        ]
+        // Un critique qui avance partie par partie ne fait pas d'erreur : seul un dépôt sans aucun code compte.
+        return lus.size > 0 && manquantes.length < parties.length
+          ? { etat: 'refuse', erreurs, restant: REFUS_MAX - (row.leaseContext?.refusals ?? 0) }
+          : refuser(tx, row, identite, erreurs)
+      }
+    }
     // Relue avant la version 2, la fiche a pu perdre des comparaisons : elle ne peut pas être retenue telle quelle.
     if (candidate && critiques?.length === 0 && (candidate.form.lecture ?? 1) < LECTURE)
       return refuser(tx, row, identite, [{ code: 'FICHE_ANCIENNE', message: FICHE_ANCIENNE }])
@@ -1045,7 +1119,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
           {
             code: 'FICHE_A_COMPLETER',
             message:
-              'Le serveur trouve encore les défauts suivants dans cette fiche. Décris-les dans "critiques" et renvoie tout le formulaire corrigé.',
+              'Le serveur trouve encore les défauts suivants dans cette fiche. Décris-les dans "critiques" et corrige-les dans "modifications".',
           },
           ...restes,
         ])
@@ -1058,7 +1132,16 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       })
     }
     const segments = decouper(source.html)
-    const form = lireFormulaire(formulaire)
+    const base = candidate?.form ?? refusee?.form
+    // Des changements isolés laisseraient les autres comparaisons perdues, sous une version de lecture à jour.
+    if (base && demande !== undefined && (base.lecture ?? 1) < LECTURE)
+      return refuser(tx, row, identite, [
+        { code: 'FICHE_ANCIENNE', message: candidate ? FICHE_ANCIENNE : FICHE_ANCIENNE_A_CORRIGER },
+      ])
+    // Un formulaire complet reste accepté : c'est le seul choix quand il n'y a pas encore de fiche.
+    const change = base && demande !== undefined ? modifier(base, demande) : null
+    if (change?.erreurs.length) return refuser(tx, row, identite, change.erreurs)
+    const form = lireFormulaire(change?.form ?? formulaire)
     const erreurs = controler(form, segments, relever(segments))
     if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
 
@@ -1104,7 +1187,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
           retenir(tx, row, identite, { ...suivant, reviewRound: tour })
         : soumettreAuCritique(tx, row, identite, suivant, tour)
     }
-    if (await aCorriger(tx, row.id, source.sha256))
+    if (refusee)
       return soumettreAuCritique(
         tx,
         row,
