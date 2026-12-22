@@ -265,11 +265,25 @@ export function controlerTraduction(
     if (!DEBUT.test(r.code))
       refuse('CODE_INVALIDE', `${ou} : le code commence par « définition … égal à … » ou « règle … ».`)
   }
+  const echappe = (nom: string) => nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const definit = (nom: string) =>
-    new RegExp(
-      `(?:définition|règle)\\s+${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_'])`,
-      'u',
-    ).test(toutCode)
+    new RegExp(`(?:définition|règle)\\s+${echappe(nom)}(?![\\p{L}\\p{N}_'])`, 'u').test(toutCode)
+  // Distinguer une lecture dans le code d’une simple mention dans la prose.
+  const lues = new Set(toutCode.replace(/#.*/g, '').match(/[\p{L}\p{N}_']+/gu))
+  const justifiees = new Set(
+    form.regles.flatMap((r) =>
+      Array.from(
+        abreger(commentaire(r.sens)).matchAll(/\bsans effet : ([\p{L}\p{N}_']+) car (.{10,}?)(?=[.!?]|$)/giu),
+        (m) => m[1],
+      ),
+    ),
+  )
+  for (const e of d.entrees)
+    if (e.nom !== 'date_d_application' && !lues.has(e.nom) && !justifiees.has(e.nom))
+      refuse(
+        'ENTREE_IGNOREE',
+        `L'entrée « ${e.nom} » n'est lue par aucune règle. Relis le texte : quelle condition, quelle date ou quelle incohérence dépend d'elle ? Écris-la et teste-la. Si elle ne change vraiment aucun résultat, écris « sans effet : ${e.nom} car … » avec le motif au début du « sens » d'une règle. Si l'analyse l'oublie alors que le texte en a besoin, dépose « alerte_fiche ».`,
+      )
   for (const r of d.resultats)
     if (!definit(r.nom)) refuse('RESULTAT_SANS_REGLE', `Aucune règle ne définit le résultat « ${r.nom} ».`)
   for (const nom of internes)

@@ -84,6 +84,23 @@ const juste = {
 const options = { pris: () => false, provenance: 'Fiche de test.' }
 const codes = (form: unknown) => controler(lireFormulaire(form), segments, mesures).map((e) => e.code)
 
+test('le classement nomme les appréciations reçues même sur un segment calculable', () => {
+  const form = lireFormulaire({
+    ...juste,
+    entrees: [
+      ...juste.entrees,
+      { nom: 'appréciation_validité', type: 'booléen', sens: 'Validité de la demande.' },
+    ],
+  })
+  const { path, content } = rendre(source, form, options)
+  expect(content.split('## Classement des alinéas')[1]).toContain(
+    'Les appréciations suivantes sont reçues en entrée : `appréciation_validité`',
+  )
+  expect(
+    sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
+  ).toEqual([])
+})
+
 test('découpe le texte et relève chaque mesure, sauf la date d’un texte cité', () => {
   expect(segments.map((s) => s.id)).toEqual(['A1.1', 'A1.2', 'A2', 'A3'])
   expect(mesures.map((m) => m.texte)).toEqual(['deux mois', '1 500 euros'])

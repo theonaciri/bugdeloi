@@ -83,6 +83,7 @@ import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
 import {
   claimOneInTx,
   depotDuCycle,
+  FICHE_RELUE,
   fortParDefaut,
   logDeskEvent,
   PRIORITE_CRITIQUE,
@@ -803,6 +804,28 @@ export async function examinerTraductions(database: Db, fiches: Fiches = enLigne
           ),
         )
     }, readWrite)
+  const version = sql`split_part(${deskTask.payload}->>'interface', '@v', 2)`
+  await database.transaction(
+    (tx) =>
+      tx
+        .update(deskTask)
+        .set({ priority: FICHE_RELUE })
+        .where(
+          and(
+            eq(deskTask.role, 'translate'),
+            eq(deskTask.priority, 0),
+            not(alreadyTranslatedTask),
+            isNull(deskTask.completedAt),
+            or(isNull(deskTask.leaseDigest), lte(deskTask.leaseExpiresAt, now)),
+            sql`exists (select 1 from ${workSubmission} where ${workSubmission.node} = ${deskTask.payload}->>'node'
+              and ${workSubmission.role} = 'analyst' and ${workSubmission.status} = 'integree'
+              and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256'
+              and ${workSubmission.path} = 'corpus/analyses/' || (${deskTask.payload}->>'node')
+                || case when ${version} = '1' then '' else '.v' || ${version} end || '.md')`,
+          ),
+        ),
+    readWrite,
+  )
 }
 
 /**

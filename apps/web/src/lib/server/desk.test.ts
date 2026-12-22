@@ -323,6 +323,22 @@ test.skipIf(!reachable)('une traduction déjà intégrée n’est plus distribu�
       expect(claim?.task.id ?? null).toBe(open ? taskId : null)
       if (claim) await updateLease(database, claim.lease, 'other')
     }
+    await setStatus('N1', {})
+    await database.update(deskTask).set({ priority: 5 }).where(eq(deskTask.id, taskId))
+    const prise = (session: string) =>
+      claimTask(database, {
+        handle: 'flotte',
+        role: 'translate',
+        family: 'openai',
+        context: { session, model: 'x', directives: [], refusals: 0 },
+      })
+    const premiere = await prise('s1')
+    expect(premiere?.task.id).toBe(taskId)
+    if (!premiere) throw new Error('Bail absent')
+    await updateLease(database, premiere.lease, 'other')
+    expect(await prise('s2')).toBeNull()
+    const lot = await claimTasks(database, { handle: 'autre', role: 'translate', family: 'openai', limit: 1 })
+    expect(lot.map((t) => t.task.id)).toEqual([taskId])
   } finally {
     try {
       await database.delete(event).where(eq(event.subject, taskId))
