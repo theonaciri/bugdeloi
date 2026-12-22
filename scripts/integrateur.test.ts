@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { decider, fichesEnErreur, messageCommit, type Train } from './integrateur.ts'
+import { decider, fichesEnErreur, messageCommit, type Train, viseLaFiche } from './integrateur.ts'
 
 const a = 'corpus/analyses/LEGIARTI000000000001.md'
 const b = 'corpus/analyses/LEGIARTI000000000002.md'
@@ -75,4 +75,10 @@ test('ne décide rien sur une PR tronquée, bloquée ou qui sort de corpus/analy
   expect(decider({ ...train, bloque: true }, 1).action).toBe('examiner')
   expect(decider({ ...train, alteres: [a] }, 1).action).toBe('examiner')
   expect(decider({ ...train, fichiers: [a, b, 'package.json'] }, 1).action).toBe('examiner')
+})
+
+test('distingue une remarque sur la fiche d’une remarque sur la traduction', () => {
+  expect(viseLaFiche('Fiche : **A2 — Date inconnue.** Cas.')).toBe(true)
+  expect(viseLaFiche('**A8 — Décision future.** Cas.\n\nFiche : **A8.2 — Champ.**')).toBe(true)
+  expect(viseLaFiche('**A1.** La fiche dit : 3 mois.')).toBe(false)
 })

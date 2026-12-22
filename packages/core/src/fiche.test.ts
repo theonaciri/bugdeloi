@@ -180,6 +180,24 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   expect(content).toContain('-- AideÀQualifier')
 })
 
+test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {
+  const revision = { version: 2, motif: 'La v1 confondait date inconnue et date erronée' }
+  const { path, content, interface: id } = rendre(source, lireFormulaire(juste), { ...options, revision })
+  expect(path).toBe(`corpus/analyses/${source.legiarti}.v2.md`)
+  expect(id).toBe('TravR5213_51@v2')
+  expect(content).toContain('## Motif de la v2')
+  expect(
+    sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
+  ).toEqual([])
+})
+
+test('un type déjà pris ailleurs change le préfixe de toute l’interface', () => {
+  const collision = (texte: string) => texte.includes('énumération TravR5213_51IssueAide:')
+  const fiche = rendre(source, lireFormulaire(juste), { ...options, collision })
+  expect(fiche.interface).toBe('TravR5213_51V99990001@v1')
+  expect(collision(fiche.content)).toBe(false)
+})
+
 test('une liste reçue dit si elle est complète', () => {
   const form = lireFormulaire({
     ...juste,

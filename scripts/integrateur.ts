@@ -308,6 +308,37 @@ export function lireTrain(pr: NoeudPr, attendus: string[]): Train {
 const { db, sql: client } = createDb()
 
 type Depot = typeof workSubmission.$inferSelect
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/** La relecture vise la fiche d'analyse, pas la traduction (« Fiche : … »). */
+export function viseLaFiche(note: string): boolean {
+  return /^[\s*_]*fiche[\s*_]*:/im.test(note)
+}
+
+/**
+ * Une traduction ne peut pas corriger la fiche qu'elle suit : elle attend, et une révision de la fiche s'ouvre avec
+ * la remarque. Le guichet la redistribue quand la nouvelle version est en ligne.
+ */
+async function ouvrirRevision(tx: Tx, d: Depot, note: string) {
+  const [tache] = await tx.select().from(deskTask).where(eq(deskTask.id, d.taskId))
+  if (!tache) return
+  const version = Number(/Interface `[^`]+@v(\d+)`/.exec(d.content)?.[1] ?? 1) + 1
+  await tx
+    .insert(deskTask)
+    .values({
+      id: `analyst-${d.node}-v${version}`,
+      role: 'analyst',
+      priority: 30,
+      payload: {
+        ...tache.payload,
+        interface: null,
+        blind_to: [],
+        allowed_paths: [`analyses/${d.node}.v${version}.md`],
+        revision: { version, motif: note.slice(0, 4000) },
+      },
+    })
+    .onConflictDoNothing()
+}
 
 /** Rend des fiches au guichet avec la remarque : la prochaine tâche servie est leur correction. */
 async function rendreAuGuichet(depots: Depot[], notes: Map<string, string>, source: 'relecture' | 'ci') {
@@ -315,6 +346,8 @@ async function rendreAuGuichet(depots: Depot[], notes: Map<string, string>, sour
   await db.transaction(async (tx) => {
     for (const d of depots) {
       const note = notes.get(d.path) ?? 'Fiche à reprendre.'
+      const fiche = d.role === 'translate' && source === 'relecture' && viseLaFiche(note)
+      if (fiche) await ouvrirRevision(tx, d, note)
       await tx.update(workSubmission).set({ status: 'refusee', note }).where(eq(workSubmission.id, d.id))
       await tx.insert(workError).values({
         source,
@@ -332,7 +365,8 @@ async function rendreAuGuichet(depots: Depot[], notes: Map<string, string>, sour
           completedAt: null,
           submittedLeaseDigest: null,
           releaseReason: null,
-          priority: 30,
+          // -2 : attend une nouvelle version de la fiche (PAUSE.attendFiche dans travail.ts).
+          priority: fiche ? -2 : 30,
           touchedAt: sql`now()`,
         })
         .where(eq(deskTask.id, d.taskId))

@@ -19,6 +19,7 @@ import {
   type TraductionForm,
 } from '@bugdeloi/core/traduction'
 import { runViaSandboxService } from '@bugdeloi/runner/client'
+import { type AnalysisEntry, getAnalysesSummary } from './analyses.ts'
 import { frozenInterfaces, resolveCorpusRoot } from './interfaces.ts'
 
 export interface Contrat {
@@ -55,8 +56,31 @@ export function chargerDeclarations(): Set<string> {
 
 /** Un type de cette interface existe déjà dans le corpus : la fiche doit d'abord changer de noms, en v2. */
 export function nomDejaPris(d: Declaration): string | null {
+  return declarationPrise([d.types, ...d.champ].join('\n'))
+}
+
+/** Première déclaration de ce code qui existe déjà dans le corpus. */
+export function declarationPrise(code: string): string | null {
   const prises = chargerDeclarations()
-  return declarationsDe([d.types, ...d.champ].join('\n')).find((cle) => prises.has(cle)) ?? null
+  return declarationsDe(code).find((cle) => prises.has(cle)) ?? null
+}
+
+let fiches: Map<string, AnalysisEntry> | null = null
+/** Dernière fiche en ligne de l'article, même quand son interface est illisible ou absente. */
+export function derniereFiche(legiarti: string): AnalysisEntry | undefined {
+  fiches ??= new Map(getAnalysesSummary().items.map((f) => [f.id, f]))
+  return fiches.get(legiarti)
+}
+
+/** Dernière fiche fusionnée de l'article, en entier, et sa version. */
+export function ficheFusionnee(legiarti: string): { version: number; texte: string } | null {
+  const file = derniereFiche(legiarti)?.file
+  const racine = resolveCorpusRoot()
+  if (!file || !racine) return null
+  const chemin = join(racine, file.replace(/^corpus\//, ''))
+  if (!existsSync(chemin)) return null
+  const version = Number(/\.v(\d+)\.md$/.exec(chemin)?.[1] ?? 1)
+  return { version, texte: readFileSync(chemin, 'utf8').replace(/\r/g, '') }
 }
 
 /** Interface figée et analyse de l'article. `null` si la fiche ne porte pas de déclaration Catala lisible. */
