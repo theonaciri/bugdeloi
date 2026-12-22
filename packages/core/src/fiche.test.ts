@@ -221,6 +221,7 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
     'appréciation_lecture_1 = « JourInclus » ou « JourExclu »',
     "appréciation_lecture_1 == 'JourInclus' ou 'JourExclu'",
     'appréciation_lecture_1 est égale à JourInclus, ou appréciation_lecture_1 est Présent JourExclu',
+    'appréciation_lecture_1 = Présent contenu JourInclus ou JourExclu',
   ])
     expect(lire(si)).toEqual([])
 
@@ -423,6 +424,13 @@ test('« un » devant un nom de seuil est un article, pas le nombre 1', () => {
   expect(lire('Les revenus sont inférieurs à un seuil fixé par décret.')).toEqual([])
   expect(lire('Le conseil comprend au moins un membre élu.')).toEqual(['au moins un'])
   expect(lire('La durée est supérieure à un mois.')).toEqual(['un mois'])
+})
+
+test('un retour chariot dans un titre de section ne passe pas dans la fiche', () => {
+  const titre = 'Paragraphe 2 : Qualité \r\ndes soins'
+  const { content } = rendre({ ...source, sections: ['Livre II', titre] }, lireFormulaire(juste), options)
+  expect(content).toContain('Hiérarchie LEGI : Livre II > Paragraphe 2 : Qualité des soins.')
+  expect(content).not.toContain('\r')
 })
 
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {
