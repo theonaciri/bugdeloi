@@ -23,6 +23,7 @@ import {
   decouper,
   type Erreur,
   type FicheForm,
+  LECTURE,
   lireFormulaire,
   PRIORITES,
   poseUneRegle,
@@ -373,6 +374,9 @@ const GRILLE = [
   'Un douzième, une moitié ou un pourcentage sort-il en argent, donc arrondi ? Un montant théorique se rend en décimal, sans arrondi.',
 ]
 
+const FICHE_ANCIENNE =
+  'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
+
 function texteCritique(candidate: FicheForm): string {
   return [
     '',
@@ -389,7 +393,8 @@ function texteCritique(candidate: FicheForm): string {
     '',
     'Le serveur ajoute lui-même ces éléments, leur absence du formulaire n’est pas un défaut : une entrée « appréciation_lecture_N » par ambiguïté, « X_est_complète » pour chaque liste X, et les états « hors champ », « donnée manquante » et « à qualifier » de chaque résultat.',
     '',
-    `FICHE À CRITIQUER : ${JSON.stringify(candidate)}`,
+    ...((candidate.lecture ?? 1) < LECTURE ? [FICHE_ANCIENNE, ''] : []),
+    `FICHE À CRITIQUER : ${JSON.stringify({ ...candidate, lecture: undefined })}`,
   ].join('\n')
 }
 
@@ -1016,6 +1021,9 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
             'Ajoute la liste "critiques" au formulaire : un défaut par entrée, ou [] si tu n’en as trouvé aucun après toutes les questions.',
         },
       ])
+    // Relue avant la version 2, la fiche a pu perdre des comparaisons : elle ne peut pas être retenue telle quelle.
+    if (candidate && critiques?.length === 0 && (candidate.form.lecture ?? 1) < LECTURE)
+      return refuser(tx, row, identite, [{ code: 'FICHE_ANCIENNE', message: FICHE_ANCIENNE }])
     if (candidate && critiques?.length === 0) {
       const { id: _id, createdAt: _date, prNumber: _pr, train: _train, ...reste } = candidate.depot
       // L'auteur reste l'auteur ; la session du critique est comptée pour son relais.

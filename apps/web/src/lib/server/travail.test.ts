@@ -15,7 +15,7 @@ import {
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { and, eq, like } from 'drizzle-orm'
+import { and, eq, like, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { claimTask } from './desk.ts'
 import { neededDeskTask } from './desk-catalog.ts'
@@ -420,7 +420,46 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     // La critique est réservée aux modèles forts : un petit modèle ne la voit pas et n'est pas bloqué.
     for (const modele of ['subq-savant-1.4-free', 'claude-haiku-5-5', 'gemini-4-hydrogen'])
       expect((await appeler('prendre_travail', { modele })).bail).toBe('')
+    // Avec une tâche ordinaire en stock, il la reçoit et la critique attend toujours son modèle fort.
+    const autre = 'LEGIARTI999100000002'
+    await ecrire(async (tx) => {
+      const [article] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
+      if (article) await tx.insert(legalArticle).values({ ...article, id: autre, num: 'L1-2' })
+    })
+    try {
+      const redaction = await appeler('prendre_travail', { modele: 'petit', role: 'analyser' })
+      expect(redaction.t).toContain("l'article L1-2")
+      expect(redaction.t).not.toContain('FICHE À CRITIQUER')
+      // Un modèle fort qui renonce laisse la critique à un autre modèle fort.
+      const renonce = await appeler('prendre_travail', { modele: 'claude-sonnet-5-5', role: 'analyser' })
+      expect(renonce.t).toContain('FICHE À CRITIQUER')
+      await appeler('rendre_travail', { bail: renonce.bail, motif: 'texte trop long' })
+      expect((await appeler('prendre_travail', { modele: 'petit-2', role: 'analyser' })).bail).toBe('')
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(event).where(eq(event.subject, `analyst-${autre}`))
+        await tx.delete(deskTask).where(eq(deskTask.id, `analyst-${autre}`))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, autre))
+      })
+    }
     const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon' })
+    // Une fiche lue avant la correction des comparaisons doit être renvoyée en entier.
+    const marquer = (lecture: number | null) =>
+      ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({
+            form:
+              lecture === null
+                ? sql`${workSubmission.form} - 'lecture'`
+                : sql`${workSubmission.form} || ${JSON.stringify({ lecture })}::jsonb`,
+          })
+          .where(and(eq(workSubmission.taskId, taskId), eq(workSubmission.status, 'a_critiquer'))),
+      )
+    await marquer(null)
+    const ancien = await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
+    expect(ancien.t).toContain('effaçait')
+    await marquer(2)
     await appeler('deposer_travail', { bail: critique.bail, formulaire: { critiques: [] } })
     const depots = await db
       .select()

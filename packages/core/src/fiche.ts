@@ -44,7 +44,12 @@ export interface Champ {
   type: string
   sens: string
 }
+/** Version de la lecture des formulaires. 2 : les comparaisons « < » et « > » sont gardées. */
+export const LECTURE = 2
+
 export interface FicheForm {
+  /** Absente sur les formulaires lus avant la version 2 : leurs comparaisons ont pu être perdues. */
+  lecture?: number
   segments: { id: string; classe: Classe; raison: string }[]
   mesures: { id: string; usage: Usage; explication: string }[]
   entrees: Champ[]
@@ -172,7 +177,10 @@ function objet(value: unknown): Record<string, unknown> {
 /** « 10 × prime > prix » garde son opérateur. Entouré d'espaces, un chevron n'ouvre jamais de balise. */
 export const comparaisons = (texte: string) =>
   texte
-    .replace(/[-=]+>/g, ' → ')
+    .replace(/<\s*>|!=/g, ' ≠ ')
+    .replace(/-+>/g, ' → ')
+    // « => » peut vouloir dire « donc » ou « ≥ » : il reste visible, sans être interprété.
+    .replace(/=+>/g, ' ⇒ ')
     .replace(/([<>])\s*=/g, (_, c) => (c === '<' ? ' ≤ ' : ' ≥ '))
     .replace(/[<>]/g, ' $& ')
 function texteDe(value: unknown): string {
@@ -229,6 +237,7 @@ export function lireFormulaire(input: unknown): FicheForm {
     unknown[]
   >
   return {
+    lecture: LECTURE,
     segments: l.segments.map((v) => {
       const s = objet(v)
       return { id: texteDe(s.id), classe: cle(s.classe) as Classe, raison: texteDe(s.raison) }
@@ -307,6 +316,8 @@ function mots(nom: string): string[] {
 }
 /** La fiche écrirait ce nom autrement que les règles : mieux vaut le faire changer par l'agent. */
 const nomReserve = (nom: string) => RESERVES.has(mots(nom).join('_').toLowerCase())
+const motReserve = (nom: string) =>
+  `« ${nom} » est un mot réservé de Catala : choisis un nom plus précis, comme « voix_pour » ou « part_maximum », et emploie-le aussi dans les règles et les exemples.`
 
 export function nomVariable(nom: string): string {
   const base = mots(nom).join('_').toLowerCase()
@@ -515,11 +526,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     for (const c of champs) {
       const nom = nomVariable(c.nom)
       if (!nom) refuse('NOM_INVALIDE', `Une ${liste} n'a pas de nom.`)
-      else if (nomReserve(c.nom))
-        refuse(
-          'NOM_RESERVE',
-          `« ${c.nom} » est un mot réservé de Catala : choisis un nom plus précis, comme « voix_pour » ou « part_maximum », et emploie-le aussi dans les règles et les exemples.`,
-        )
+      else if (nomReserve(c.nom)) refuse('NOM_RESERVE', motReserve(c.nom))
       else if (noms.has(nom)) refuse('NOM_DOUBLE', `« ${nom} » est donné deux fois.`)
       noms.add(nom)
       verifieType(`${liste} ${c.nom}`, c.type)
@@ -531,8 +538,18 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     }
   for (const e of form.enumerations)
     for (const v of e.variantes) if (v.type) verifieType(`variante ${v.nom}`, v.type, nomType(e.nom))
-  for (const s of form.structures)
-    for (const c of s.champs) verifieType(`champ ${s.nom}.${c.nom}`, c.type, nomType(s.nom))
+  for (const s of form.structures) {
+    const deja = new Set<string>()
+    for (const c of s.champs) {
+      const nom = nomVariable(c.nom)
+      if (!nom) refuse('NOM_INVALIDE', `La structure « ${s.nom} » a un champ sans nom.`)
+      else if (nomReserve(c.nom)) refuse('NOM_RESERVE', motReserve(c.nom))
+      else if (deja.has(nom))
+        refuse('NOM_DOUBLE', `Le champ « ${nom} » est donné deux fois dans la structure « ${s.nom} ».`)
+      deja.add(nom)
+      verifieType(`champ ${s.nom}.${c.nom}`, c.type, nomType(s.nom))
+    }
+  }
 
   // Couverture : chaque segment actif a une règle, chaque champ sert.
   const couverts = new Set(form.regles.flatMap((r) => r.segments))
