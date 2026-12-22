@@ -71,6 +71,13 @@ NOYAU_MUTATIONS=toutes bun test packages/noyau       # altère chaque règle : u
 La CI (`corpus-check`) lance `verifier`, `confronter` sur les certificats modifiés, puis Catala sur les programmes. Changer une ligne du noyau change son empreinte : tous les
 certificats doivent alors être régénérés dans la même PR.
 
+## Comparer aux anciennes traductions
+
+`bun scripts/noyau-comparer.ts` écrit `replications/noyau/comparaison.json` (`--verifier` : à jour ou non). Il compare les
+constantes et la version du texte, jamais les règles : **des valeurs identiques ne disent rien de leur équivalence**, et
+« non comparable » n'est pas un accord. L'ancien n'est ni modifié ni supprimé. La CI n'exige pas que ce fichier soit à jour :
+le suivi automatique ne change que `certificats/`, et sa PR échouerait.
+
 ## Suivi automatique de LEGI
 
 La minuterie `bugdeloi-noyau` lance `scripts/noyau-auto.ts` toutes les vingt minutes. Il régénère les certificats avec le noyau de
