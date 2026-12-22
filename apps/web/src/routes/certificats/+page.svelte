@@ -1,15 +1,13 @@
 <script lang="ts">
-import { motif } from '#lib/certificats.ts'
-import { formatInt, formatLegiDate, formatShare, plural } from '#lib/format.ts'
+import { garantie, motif } from '#lib/certificats.ts'
+import { formatDateTime, formatInt, formatLegiDate, plural } from '#lib/format.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
 const REPOSITORY_URL = 'https://github.com/theonaciri/bugdeloi/blob/main'
 const releve = $derived(data.releve)
-const valides = $derived(
-  releve ? releve.fiches.filter((f) => !f.perime && f.statut === 'certifié').length : 0,
-)
+const perimes = $derived(releve ? releve.fiches.filter((f) => f.perime).length : 0)
 const abstentions = $derived(
   releve ? Object.entries(releve.bilan.abstentions).sort((a, b) => b[1] - a[1]) : [],
 )
@@ -29,15 +27,23 @@ const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif ===
     <h1 id="certificats-title" class="text-display text-ink max-w-[24ch]">Articles certifiés par le noyau</h1>
     {#if releve}
       <p class="text-body text-muted">
-        <strong class="text-ink tabular">{plural(valides, 'article')}</strong> sur
-        {formatInt(releve.bilan.articles)} en vigueur {valides > 1 ? 'ont' : 'a'} un certificat valable
-        ({formatShare(valides, releve.bilan.articles)}). Pour les autres, le noyau s’est abstenu.
+        Le {formatLegiDate(releve.bilan.examines_le)}, le noyau a examiné
+        {plural(releve.bilan.articles, 'article en vigueur', 'articles en vigueur')}. Il en a certifié
+        <strong class="text-ink tabular">{formatInt(releve.bilan.certifies)}</strong> et s’est abstenu pour les autres.
+        {#if perimes}
+          Depuis, {plural(perimes, 'certificat a cessé', 'certificats ont cessé')} de valoir.
+        {:else}
+          Tous ces certificats valent encore.
+        {/if}
       </p>
       <p class="text-body text-muted">
-        Le noyau lit un article avec une grammaire fixe, en tire un programme et, quand il pose une règle, démontre que ses réponses restent justes si des données manquent. Un seul mot non compris, et il n’émet aucun certificat. Aucune IA n’écrit de règle.
+        Le noyau lit un article avec une grammaire fixe et en tire un programme. Un seul mot non compris, et il n’émet aucun
+        certificat. Aucune IA n’écrit de règle. Chaque article indique ce qui a été prouvé, et ce qui a seulement été
+        transcrit ou essayé.
       </p>
       <p class="text-small text-muted">
-        Articles examinés le {formatLegiDate(releve.bilan.examines_le)}. <a href="#limites">Lire ce qu’un certificat ne dit pas</a>.
+        État comparé à notre copie de LEGI le {formatDateTime(releve.controleLe)}.
+        <a href="#limites">Lire ce qu’un certificat ne dit pas</a>.
       </p>
     {:else}
       <p class="text-body text-muted">Le relevé n’est pas disponible pour le moment. Rechargez la page dans quelques instants.</p>
@@ -61,7 +67,7 @@ const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif ===
               {#if f.perime}
                 Certificat périmé : {f.perime}.
               {:else}
-                {f.preuves ? `${plural(f.preuves, 'preuve', 'preuves')} sur ses règles` : 'Valeur transcrite, sans règle à prouver'}. Valable depuis le {formatLegiDate(f.validite.debut)}{f
+                {garantie(f)}. Valable depuis le {formatLegiDate(f.validite.debut)}{f
                   .validite.fin
                   ? `, jusqu’au ${formatLegiDate(f.validite.fin)}`
                   : ''}.
@@ -121,7 +127,10 @@ const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif ===
           Il est indépendant des <a href="/methode">niveaux N0 à N4</a> : il n’en donne aucun et n’atteste rien sur les fiches
           écrites par des IA.
         </li>
-        <li>Il cesse de valoir dès que l’article, ou un article qu’il cite, change dans LEGI.</li>
+        <li>
+          Il cesse de valoir quand l’article, ou un article qu’il cite, change dans LEGI. Cette page le signale environ une
+          minute après l’arrivée du changement dans notre copie.
+        </li>
       </ul>
       <p>
         Chacun peut tout recalculer :

@@ -26,7 +26,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
   // L'attribution est secondaire : si sa requête échoue, la fiche s'affiche sans elle.
   const contributors = await optional(articleContributors(a.id), [], 'attribution de la fiche article')
   const certificat = await optional(certificatDe(db(), a.id), null, 'certificat du noyau')
-  setHeaders({ 'cache-control': CACHE.data })
+  // L'état d'un certificat dépend de LEGI : il ne reste pas une heure dans un cache.
+  setHeaders({ 'cache-control': certificat ? CACHE.releve : CACHE.data })
   const { contentHtml, notaHtml, ...rest } = a
   return {
     article: rest,

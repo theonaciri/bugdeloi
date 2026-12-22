@@ -8,6 +8,6 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
     console.error('[certificats] lecture impossible', error)
     return null
   })
-  setHeaders({ 'cache-control': releve ? CACHE.data : CACHE.notFound })
+  setHeaders({ 'cache-control': releve ? CACHE.releve : CACHE.notFound })
   return { releve }
 }

@@ -5,6 +5,7 @@ import { articleInForce, type Db, legalArticle } from '@bugdeloi/db'
 import { type Certificat, perime } from '@bugdeloi/noyau/certificat'
 import { and, inArray } from 'drizzle-orm'
 import { type BilanNoyau, type FicheCertificat, resumer } from '#lib/certificats.ts'
+import { deployment } from './deployment.ts'
 
 const DOSSIER = [resolve(process.cwd(), 'certificats'), resolve(process.cwd(), '../../certificats')].find(
   (d) => existsSync(join(d, 'bilan.json')),
@@ -49,12 +50,24 @@ function presenter(c: Certificat, raison: string | null): FicheCertificat {
     dependances: [
       ...new Map(c.dependances.map((d) => [d.legiarti, { num: d.num, legiarti: d.legiarti }])).values(),
     ],
+    nature: !c.preuves.length
+      ? 'transcription'
+      : c.representation.primitives.some((p) => p.genre === 'élection')
+        ? 'propriétés'
+        : 'règles',
     perime: raison,
   }
 }
 
-/** Compare chaque certificat aux textes en vigueur en base : un texte ou un renvoi modifié le périme aussitôt. */
-async function presenterTous(database: Db, liste: Certificat[]): Promise<FicheCertificat[]> {
+/** Jour civil en France : c'est lui qui décide de la version applicable. */
+export const jourFrance = (maintenant = new Date()) =>
+  new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(maintenant)
+
+/**
+ * Compare chaque certificat aux textes en base. La même date sert à choisir les versions et à juger le certificat : la date
+ * de projection de chaque code peut être en retard d'un jour et cacher une version déjà applicable.
+ */
+async function presenterTous(database: Db, liste: Certificat[], date: string): Promise<FicheCertificat[]> {
   if (!liste.length) return []
   const nums = [...new Set(liste.flatMap((c) => [c.article.num, ...c.dependances.map((d) => d.num)]))]
   const lignes = await database
@@ -66,29 +79,43 @@ async function presenterTous(database: Db, liste: Certificat[]): Promise<FicheCe
       nota: legalArticle.notaHtml,
     })
     .from(legalArticle)
-    .where(and(inArray(legalArticle.num, nums), articleInForce()))
+    .where(and(inArray(legalArticle.num, nums), articleInForce(date)))
   const actuels = lignes.map(({ nota, num, ...l }) => ({
     ...l,
     num: num ?? '',
     note: normalizeLegalText(nota ?? '') !== '',
   }))
-  const date = new Date().toISOString().slice(0, 10)
   return liste.map((c) => presenter(c, perime(c, actuels, date)))
 }
 
+export interface Controle {
+  /** Heure de la comparaison à LEGI, en ISO. */
+  controleLe: string
+  /** Révision du dépôt servie, pour citer exactement le certificat affiché. `null` hors production. */
+  revision: string | null
+}
+const controle = (): Controle => ({
+  controleLe: new Date().toISOString(),
+  revision: deployment()?.served ?? null,
+})
+
 export async function certificats(
   database: Db,
-): Promise<{ fiches: FicheCertificat[]; bilan: BilanNoyau } | null> {
+  date = jourFrance(),
+): Promise<({ fiches: FicheCertificat[]; bilan: BilanNoyau } & Controle) | null> {
   const tout = charger()
-  return tout && { fiches: await presenterTous(database, [...tout.certificats.values()]), bilan: tout.bilan }
+  // Une hypothèse n'est jamais listée parmi les articles certifiés, même si toutes ses preuves tiennent.
+  const publies = [...(tout?.certificats.values() ?? [])].filter((c) => c.statut === 'certifié')
+  return tout && { fiches: await presenterTous(database, publies, date), bilan: tout.bilan, ...controle() }
 }
 
 export async function certificatDe(
   database: Db,
   legiarti: string,
-): Promise<{ fiche: FicheCertificat; programme: string } | null> {
+  date = jourFrance(),
+): Promise<({ fiche: FicheCertificat; programme: string } & Controle) | null> {
   const c = charger()?.certificats.get(legiarti)
-  if (!c) return null
-  const [fiche] = await presenterTous(database, [c])
-  return fiche ? { fiche, programme: lire(`${legiarti}/programme.catala_fr`) } : null
+  if (c?.statut !== 'certifié') return null
+  const [fiche] = await presenterTous(database, [c], date)
+  return fiche ? { fiche, programme: lire(`${legiarti}/programme.catala_fr`), ...controle() } : null
 }

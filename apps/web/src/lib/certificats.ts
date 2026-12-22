@@ -15,9 +15,27 @@ export interface FicheCertificat {
   preuves: number
   validite: { debut: string; fin: string | null }
   dependances: { num: string; legiarti: string }[]
+  /**
+   * Ce que les preuves couvrent. `règles` : le programme lui-même. `propriétés` : la règle de départage d'une élection, dont
+   * le programme n'est contrôlé que par des essais. `transcription` : aucune règle, donc aucune preuve.
+   */
+  nature: 'règles' | 'propriétés' | 'transcription'
   /** Raison pour laquelle le certificat ne vaut plus. `null` : il vaut. */
   perime: string | null
 }
+
+/** Ce que la fiche peut affirmer, sans dépasser docs/NOYAU.md. */
+export function garantie(f: Pick<FicheCertificat, 'nature' | 'preuves'>): string {
+  const n = `${f.preuves} preuve${f.preuves > 1 ? 's' : ''}`
+  if (f.nature === 'transcription') return 'Valeur transcrite, sans règle à prouver'
+  if (f.nature === 'propriétés')
+    return `${n} sur la règle de départage ; le programme est contrôlé par des essais`
+  return `${n} sur les règles, données manquantes comprises`
+}
+
+/** « en cas d’urgence », « en cas de force majeure ». */
+export const enCasDe = (circonstance: string): string =>
+  `en cas ${/^[aeiouyhàâéèêîôû]/i.test(circonstance) ? 'd’' : 'de '}${circonstance}`
 
 export interface BilanNoyau {
   examines_le: string
@@ -66,9 +84,9 @@ export function resumer(p: Primitive): string | null {
     case 'limite':
       return `${p.objet.texte} : ${p.sens === 'maximum' ? 'au plus' : 'au moins'} ${mesure(p.mesure)}.`
     case 'délai':
-      return `${p.acte.texte} : dans les ${mesure(p.mesure)}, départ : ${p.depart.texte}${p.exception ? `, ou ${mesure(p.exception.mesure)} en cas d’${p.exception.circonstance.texte}` : ''}.`
+      return `${p.acte.texte} : dans les ${mesure(p.mesure)}, départ : ${p.depart.texte}${p.exception ? `, ou ${mesure(p.exception.mesure)} ${enCasDe(p.exception.circonstance.texte)}` : ''}.`
     case 'autorisation':
-      return `${p.acte.texte} : permis${p.circonstance ? ` en cas d’${p.circonstance.texte}` : ''}, après ${p.prealables.map((x) => x.texte).join(' et après ')}.`
+      return `${p.acte.texte} : permis${p.circonstance ? ` ${enCasDe(p.circonstance.texte)}` : ''}, après ${p.prealables.map((x) => x.texte).join(' et après ')}.`
     case 'élection':
       return 'Résultat d’un tour de scrutin : majorité absolue, puis relative au troisième tour, puis bénéfice de l’âge.'
     case 'sans_calcul':
