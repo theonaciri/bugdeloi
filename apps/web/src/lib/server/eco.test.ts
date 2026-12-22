@@ -72,3 +72,25 @@ test('une ligne en objet nommé et un cas commenté se lisent comme le tableau',
   expect(lire({ ...nomme, cas: 'limite', avis: 'x' })).toBeUndefined()
   expect(lire({ cas: 'limite' })).toBeUndefined()
 })
+
+test('un cas sans nom connu est courant', () => {
+  const envoi = { segments: [segment], exemples: [['retraite', [], 'données précises', 'résultat précis']] }
+  expect(analyserCourt(s, envoi).form?.exemples[0]?.cas).toBe('courant')
+})
+
+test('une lecture recopiée avec un mauvais type est retirée si les règles nomment chaque lecture', () => {
+  const lire = (variantes: string[], lectures: [string, string]) =>
+    analyserCourt(s, {
+      segments: [['A1', 'calculable', 'Désigne qui assure le secrétariat.']],
+      entrees: [['appréciation_lecture_1', 'Choix', 'Lecture choisie.']],
+      enumerations: [{ nom: 'Choix', variantes: variantes.map((nom) => ({ nom, sens: 'x' })) }],
+      ambiguites: [{ segment: 'A1', question: 'Laquelle ?', lectures: lectures.map((nom) => ({ nom })) }],
+      regles: [[['A1'], 'appréciation_lecture_1 est Un ou Deux', 'réponse']],
+    }).form
+  const retiree = lire(['Un', 'Deux', 'NonChoisie'], ['Un', 'Deux'])
+  expect(retiree?.entrees).toEqual([])
+  expect(retiree?.enumerations).toEqual([])
+  // Énumération juste, ou règles qui ne nomment pas les lectures : rien n'est retiré.
+  expect(lire(['Un', 'Deux'], ['Un', 'Deux'])?.entrees).toHaveLength(1)
+  expect(lire(['Trois', 'Quatre', 'Cinq'], ['Trois', 'Quatre'])?.entrees).toHaveLength(1)
+})

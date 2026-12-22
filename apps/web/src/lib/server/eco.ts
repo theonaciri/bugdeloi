@@ -8,6 +8,7 @@ import {
   type FicheForm,
   lireFormulaire,
   modifier,
+  nomType,
   relever,
   USAGES,
 } from '@bugdeloi/core/fiche'
@@ -50,12 +51,15 @@ const colonnes = {
   exemples: ['cas', 'mesures', 'donnees', 'resultat'],
 }
 const objet = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
-/** « Limite temporelle : … » se lit « limite ». Un libellé qui nomme deux cas, ou aucun, reste refusé. */
+/**
+ * « Limite temporelle : … » se lit « limite ». Un libellé qui n'en nomme aucun est un cas courant : les exemples exigés
+ * (inconnu, hors champ, limite) restent contrôlés. Un libellé qui en nomme deux est refusé.
+ */
 const lireCas = (cas: unknown) => {
   if (typeof cas !== 'string') return cas
   const mots = `_${cas.toLowerCase().replace(/[^a-zà-ÿ]+/g, '_')}_`
   const lus = CAS.filter((c) => mots.includes(`_${c}_`))
-  return lus.length === 1 ? lus[0] : cas
+  return lus.length > 1 ? cas : (lus[0] ?? 'courant')
 }
 /** Une ligne en objet nommé dit la même chose qu'en tableau. Une clé inconnue reste refusée. */
 function enTableau(row: unknown, k: string, keys: string[]): unknown {
@@ -65,6 +69,23 @@ function enTableau(row: unknown, k: string, keys: string[]): unknown {
   // Un « sauf » facultatif absent peut être représenté par null.
   if (k === 'regles' && r.length === 4 && r[3] == null) return r.slice(0, 3)
   return k === 'exemples' ? [lireCas(r[0]), ...r.slice(1)] : r
+}
+const LECTURE_SERVEUR = /^appr[ée]ciation_lecture_\d+$/
+/**
+ * Le serveur crée l'entrée de chaque lecture. Quand le modèle l'a recopiée avec un mauvais type, elle est retirée avec son
+ * énumération, à condition que les règles nomment déjà chaque lecture : sinon elles perdraient leur sens.
+ */
+function sansLecturesRecopiees(form: FicheForm): FicheForm | null {
+  const enTrop = form.entrees.filter((e) => LECTURE_SERVEUR.test(e.nom))
+  const regles = form.regles.map((r) => `${r.si} ${r.alors} ${r.sauf ?? ''}`).join('\n')
+  const noms = form.ambiguites.flatMap((a) => a.lectures.map((l) => l.nom))
+  if (!enTrop.length || !noms.length || !noms.every((n) => n && regles.includes(n))) return null
+  const entrees = form.entrees.filter((e) => !enTrop.includes(e))
+  const ailleurs = JSON.stringify([entrees, form.resultats, form.structures])
+  const enumerations = form.enumerations.filter(
+    (x) => !enTrop.some((e) => nomType(e.type) === nomType(x.nom)) || ailleurs.includes(`"${x.nom}"`),
+  )
+  return { ...form, entrees, enumerations }
 }
 export type Brouillon = { revision: string; form: FicheForm }
 export function analyserCourt(source: ArticleSource, input: unknown, base?: Brouillon) {
@@ -119,13 +140,22 @@ export function analyserCourt(source: ArticleSource, input: unknown, base?: Brou
       })
     }
   if (erreurs.length) return { erreurs }
-  const form = lireFormulaire(data)
+  let form = lireFormulaire(data)
   const segments = decouper(source.html)
   const mesures = relever(segments)
   for (const rows of [form.segments, form.mesures]) {
     if (new Set(rows.map((r) => r.id)).size !== rows.length) invalide('Identifiant dupliqué.')
   }
-  erreurs.push(...controler(form, segments, mesures))
+  let defauts = controler(form, segments, mesures)
+  if (!base && defauts.some((e) => e.message.startsWith('« appréciation_lecture_'))) {
+    const allege = sansLecturesRecopiees(form)
+    const restes = allege && controler(allege, segments, mesures)
+    if (allege && restes && restes.length < defauts.length) {
+      form = allege
+      defauts = restes
+    }
+  }
+  erreurs.push(...defauts)
   const revision = sha256Hex(JSON.stringify([source.legiarti, source.sha256, form]))
   return { form, erreurs, revision }
 }
