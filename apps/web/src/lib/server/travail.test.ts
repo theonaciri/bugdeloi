@@ -9,6 +9,7 @@ import {
   directive,
   event,
   legalArticle,
+  legalLink,
   legalSection,
   legalText,
   schema,
@@ -316,6 +317,67 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .where(eq(workSubmission.taskId, taskId))
         .orderBy(workSubmission.id)
     ).map(({ s }) => s)
+
+  test('l’agent reçoit en vigueur les articles cités et ceux de sa section qui le citent', async () => {
+    const article = (suffixe: string, num: string, texte: string, change: object = {}) => ({
+      id: `LEGIARTI9991000009${suffixe}`,
+      textId: CODES.CT.id,
+      sectionId: section,
+      num,
+      etat: 'VIGUEUR',
+      type: 'AUTONOME',
+      dateDebut: '2021-01-01',
+      contentHtml: `<p>${texte}</p>`,
+      contentText: texte,
+      textSha256: sha256Hex(texte),
+      ...change,
+    })
+    const autres = [
+      article('01', 'L1-2', 'ANCIENNE VERSION.', {
+        etat: 'MODIFIE',
+        dateDebut: '2019-01-01',
+        dateFin: '2021-01-01',
+      }),
+      article('02', 'L1-2', `CITÉ. ${'mot '.repeat(400)}`),
+      article('03', 'L1-3', 'VOISIN : le délai de l’article L. 1-1 est franc.'),
+      article('04', 'L9-9', 'LOINTAIN qui cite L. 1-1.', { sectionId: null }),
+    ]
+    const lien = (de: string, vers: string, typeLien = 'CITATION') => ({
+      articleId: de,
+      targetId: vers,
+      typeLien,
+      sens: 'source',
+    })
+    const [vieux, , voisin, lointain] = autres.map((a) => a.id) as [string, string, string, string]
+    try {
+      await ecrire(async (tx) => {
+        await tx.insert(legalArticle).values(autres)
+        await tx
+          .insert(legalLink)
+          .values([lien(id, vieux), lien(id, vieux, 'MODIFICATION'), lien(voisin, id), lien(lointain, id)])
+      })
+      const { t, bail } = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+      expect(t).toContain('- L1-2 (version du 2021-01-01), cité par l’article : CITÉ.')
+      expect(t).toContain('- L1-3 (version du 2021-01-01), renvoie à l’article : VOISIN')
+      expect(t).toContain('mot […]')
+      expect(t.split('CITÉ.')).toHaveLength(2)
+      for (const absent of ['ANCIENNE VERSION', 'LOINTAIN']) expect(t).not.toContain(absent)
+      await appeler('rendre_travail', { bail, motif: 'essai' })
+    } finally {
+      await ecrire((tx) =>
+        tx.delete(legalArticle).where(
+          inArray(
+            legalArticle.id,
+            autres.map((a) => a.id),
+          ),
+        ),
+      )
+      await vider()
+    }
+    const sans = await appeler('prendre_travail', { modele: 'b', pseudo: 'b', role: 'analyser' })
+    expect(sans.t).not.toContain('ARTICLES LIÉS')
+    await vider()
+  })
 
   test('format court sous bail : refus rejouable, correction ciblée et seconde lecture aveugle', async () => {
     const avant = process.env.BUGDELOI_ECO
