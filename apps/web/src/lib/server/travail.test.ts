@@ -341,6 +341,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       article('02', 'L1-2', `CITÉ. ${'mot '.repeat(400)}`),
       article('03', 'L1-3', 'VOISIN : le délai de l’article L. 1-1 est franc.'),
       article('04', 'L9-9', 'LOINTAIN qui cite L. 1-1.', { sectionId: null }),
+      article('05', 'L1-5', 'MODIFICATEUR sans citation.'),
     ]
     const lien = (de: string, vers: string, typeLien = 'CITATION') => ({
       articleId: de,
@@ -348,21 +349,45 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       typeLien,
       sens: 'source',
     })
-    const [vieux, , voisin, lointain] = autres.map((a) => a.id) as [string, string, string, string]
+    const [vieux, cite, voisin, lointain, modificateur] = autres.map((a) => a.id) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ]
     try {
       await ecrire(async (tx) => {
         await tx.insert(legalArticle).values(autres)
         await tx
           .insert(legalLink)
-          .values([lien(id, vieux), lien(id, vieux, 'MODIFICATION'), lien(voisin, id), lien(lointain, id)])
+          .values([
+            lien(id, vieux),
+            lien(id, modificateur, 'MODIFICATION'),
+            { ...lien(id, modificateur), sens: 'cible' },
+            lien(voisin, id),
+            lien(lointain, id),
+          ])
       })
       const { t, bail } = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
-      expect(t).toContain('- L1-2 (version du 2021-01-01), cité par l’article : CITÉ.')
-      expect(t).toContain('- L1-3 (version du 2021-01-01), renvoie à l’article : VOISIN')
+      const code = CODES.CT.title
+      expect(t).toContain(
+        `- L1-2, ${code} (${cite}, version du 2021-01-01), cité par l’article ; le lien officiel vise une autre version, ${vieux} : CITÉ.`,
+      )
+      expect(t).toContain(`- L1-3, ${code} (${voisin}, version du 2021-01-01), renvoie à l’article : VOISIN`)
       expect(t).toContain('mot […]')
       expect(t.split('CITÉ.')).toHaveLength(2)
-      for (const absent of ['ANCIENNE VERSION', 'LOINTAIN']) expect(t).not.toContain(absent)
-      await appeler('rendre_travail', { bail, motif: 'essai' })
+      for (const absent of ['ANCIENNE VERSION', 'LOINTAIN', 'MODIFICATEUR']) expect(t).not.toContain(absent)
+      // Le voisin change après la première lecture : la seconde compare sur les mêmes extraits, sans voir la première.
+      const suite = await appeler('deposer_travail', { bail, formulaire: form() })
+      expect(suite.t).toContain('ACCEPTÉ')
+      await ecrire((tx) =>
+        tx.update(legalArticle).set({ contentText: 'VOISIN MODIFIÉ.' }).where(eq(legalArticle.id, voisin)),
+      )
+      const deux = await appeler('prendre_travail', { modele: 'b', pseudo: 'b', role: 'analyser' })
+      expect(deux.t).toContain('VOISIN : le délai')
+      expect(deux.t).not.toContain('MODIFIÉ')
+      expect(deux.t).not.toContain('Durée maximale pour demander.')
     } finally {
       await ecrire((tx) =>
         tx.delete(legalArticle).where(

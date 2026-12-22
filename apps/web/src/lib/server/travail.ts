@@ -1160,8 +1160,19 @@ async function remettre(
     )
     return { etat: 'tache', bail, session, id, texte }
   }
-  const lies = texteLies(await articlesLies(tx, source))
   const candidate = await aCritiquer(tx, id, source.sha256)
+  // Deux lectures à comparer reçoivent les mêmes extraits, même si LEGI a changé entre-temps. Une fiche refusée en repart
+  // avec ceux du jour.
+  const suiteDuCycle = !refusee && (deja.length > 0 || candidate !== null)
+  let extraits = suiteDuCycle ? tache?.payload.lies : undefined
+  if (!extraits) {
+    extraits = await articlesLies(tx, source)
+    await tx
+      .update(deskTask)
+      .set({ payload: sql`jsonb_set(${deskTask.payload}, '{lies}', ${JSON.stringify(extraits)}::jsonb)` })
+      .where(eq(deskTask.id, id))
+  }
+  const lies = texteLies(extraits)
   if (candidate) {
     const parts = decouper(source.html)
     const restes = controler(candidate.form, parts, relever(parts))
@@ -1181,7 +1192,7 @@ async function remettre(
     a && b ? { lectures: [a, b], ecarts: [...comparer(a, b), ...(deja[1]?.divergences ?? [])] } : null
   if (context.court && !refusee && !deja.length && !revision) {
     const texte = [
-      lies.trimEnd(),
+      ...(lies ? [lies.trimEnd()] : []),
       court(source),
       ...consignes.map((c) => c.body),
       'Appelle deposer_travail avec le bail et formulaire = {"court": ton objet JSON}.',

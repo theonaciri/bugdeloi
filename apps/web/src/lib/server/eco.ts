@@ -171,7 +171,9 @@ function appliquerChamp(form: FicheForm, champ: Champ[]): FicheForm {
  */
 function controlerChamp(form: FicheForm, champ: Champ[], segments: Segment[], mesures: Mesure[]): Erreur[] {
   // Un fait sans nom ou qui cite un segment inconnu a déjà son message.
-  const valides = champ.filter((c) => c.nom && c.segments.every((id) => segments.some((x) => x.id === id)))
+  const valides = champ.filter(
+    (c) => c.nom && c.segments.length > 0 && c.segments.every((id) => segments.some((x) => x.id === id)),
+  )
   const premiere = form.regles[0]?.segments ?? []
   return controler(
     {
