@@ -1,0 +1,397 @@
+#### Article D634-2-4|LEGIARTI000006737968
+
+Le versement complémentaire mentionné à l'article L. 634-2-1 doit être effectué dans un délai de trois mois à compter de la notification du décompte de rachat à l'assuré par la caisse. Si le versement de rachat intervient après une première liquidation de la pension, la révision des droits prend effet à compter du premier jour du mois civil suivant ledit versement de la cotisation. Lorsque la totalité des cotisations dues au titre du rachat n'a pas été versée, celui-ci est annulé et les versements effectués sont remboursés à l'assuré.
+
+Interface `RachatPension@v1`. Version applicable à compter du 1995-02-17, sans date de fin connue.
+
+L’appelant fournit la date de notification du décompte, la date éventuelle du versement, les montants dus et versés, l’existence d’une première liquidation et, le cas échéant, les appréciations qui fixent le décompte des trois mois et l’arrondi du terme. La date limite est absente lorsque ces appréciations laissent subsister des lectures divergentes ; le versement est alors qualifié seulement s’il est hors de l’intervalle entre la plus tôt et la plus tardive de ces lectures. L’état du rachat ne dépend que des deux montants.
+
+```catala
+déclaration énumération RachatPensionDécompteDuDélai:
+  -- JourDeNotificationExclu
+  -- JourDeNotificationInclus
+
+déclaration énumération RachatPensionArrondiDuTerme:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération RachatPensionVersement:
+  -- DansLeDélai
+  -- HorsDélai
+  -- ÀQualifier
+  -- VersementInconnu
+
+déclaration énumération RachatPensionRévision:
+  -- SansObjet
+  -- Inconnue
+  -- DateDeRévision contenu date
+
+déclaration énumération RachatPensionÉtat:
+  -- Validé
+  -- Annulé
+
+déclaration champ d'application RachatPension:
+  entrée date_d_application contenu date
+  entrée date_de_notification_du_décompte contenu date
+  entrée date_du_versement_du_rachat contenu optionnel de date
+  entrée montant_total_des_cotisations_dues contenu argent
+  entrée montant_versé contenu argent
+  entrée première_liquidation_déjà_intervenue contenu booléen
+  entrée appréciation_décompte_du_délai_de_trois_mois contenu optionnel de RachatPensionDécompteDuDélai
+  entrée appréciation_arrondi_du_terme contenu optionnel de RachatPensionArrondiDuTerme
+  résultat date_limite_du_versement contenu optionnel de date
+  résultat versement contenu RachatPensionVersement
+  résultat révision_des_droits contenu RachatPensionRévision
+  résultat état_du_rachat contenu RachatPensionÉtat
+  interne date_base_dernier_jour contenu date
+  interne premier_jour_du_mois_de_notification contenu date
+  interne premier_jour_du_mois_de_la_limite_dernier_jour contenu date
+  interne décalage_de_jour_de_la_notification contenu entier
+  interne décalage_de_jour_de_la_limite_dernier_jour contenu entier
+  interne quantième_absent_dans_le_mois_cible contenu booléen
+  interne date_base_premier_jour contenu date
+  interne date_base_plus_tôt_possible contenu date
+  interne date_base_plus_tardive_possible contenu date
+  interne lecture_incluse_possible contenu booléen
+  interne lecture_exclue_possible contenu booléen
+  interne date_limite_plus_tôt_possible contenu date
+  interne date_limite_plus_tardive_possible contenu date
+  interne limite_déterminée contenu booléen
+
+champ d'application RachatPension:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1995-02-17|
+
+  # CSS, article D634-2-4, alinéa 1 : le versement complémentaire doit être effectué dans un délai de trois mois à compter de la notification du décompte de rachat.
+  définition date_base_dernier_jour égal à Date.ajout_arrondi_inférieur de date_de_notification_du_décompte, 3 mois
+  # CSS, article D634-2-4, alinéa 1 : la notification du décompte fixe le point de départ du délai de trois mois.
+  définition premier_jour_du_mois_de_notification égal à Date.depuis_année_mois_jour de (Date.accès_année de date_de_notification_du_décompte), (Date.accès_mois de date_de_notification_du_décompte), 1
+  # CSS, article D634-2-4, alinéa 1 : le terme du délai de trois mois se situe dans le mois cible suivant la notification.
+  définition premier_jour_du_mois_de_la_limite_dernier_jour égal à Date.depuis_année_mois_jour de (Date.accès_année de date_base_dernier_jour), (Date.accès_mois de date_base_dernier_jour), 1
+  # CSS, article D634-2-4, alinéa 1 : le délai de trois mois court à compter de la notification du décompte.
+  définition décalage_de_jour_de_la_notification égal à entier de ((date_de_notification_du_décompte - premier_jour_du_mois_de_notification) / 1 jour)
+  # CSS, article D634-2-4, alinéa 1 : le délai est de trois mois à compter de la notification du décompte.
+  définition décalage_de_jour_de_la_limite_dernier_jour égal à entier de ((date_base_dernier_jour - premier_jour_du_mois_de_la_limite_dernier_jour) / 1 jour)
+  # CSS, article D634-2-4, alinéa 1 : le terme de trois mois peut tomber sur un quantième absent du mois cible.
+  définition quantième_absent_dans_le_mois_cible égal à décalage_de_jour_de_la_limite_dernier_jour < décalage_de_jour_de_la_notification
+  # CSS, article D634-2-4, alinéa 1 : délai de trois mois à compter de la notification du décompte.
+  # TODO juridique : le texte ne fixe pas l’arrondi d’un quantième absent du mois cible ; cette branche ne vaut qu’avec l’appréciation PremierJourDuMoisSuivant.
+  définition date_base_premier_jour égal à si quantième_absent_dans_le_mois_cible alors date_base_dernier_jour + 1 jour sinon date_base_dernier_jour
+  # CSS, article D634-2-4, alinéa 1 : le terme est à trois mois de la notification, selon l’arrondi retenu pour un quantième absent.
+  définition date_base_plus_tôt_possible égal à si appréciation_arrondi_du_terme = Présent contenu PremierJourDuMoisSuivant alors date_base_premier_jour sinon date_base_dernier_jour
+  # CSS, article D634-2-4, alinéa 1 : le terme est à trois mois de la notification, selon l’arrondi retenu pour un quantième absent.
+  définition date_base_plus_tardive_possible égal à si appréciation_arrondi_du_terme = Présent contenu DernierJourDuMois alors date_base_dernier_jour sinon date_base_premier_jour
+  # CSS, article D634-2-4, alinéa 1 : le délai de trois mois court à compter de la notification, le jour de notification pouvant être exclu ou inclus.
+  définition lecture_incluse_possible égal à si appréciation_décompte_du_délai_de_trois_mois = Présent contenu JourDeNotificationExclu alors faux sinon vrai
+  # CSS, article D634-2-4, alinéa 1 : le délai de trois mois court à compter de la notification, le jour de notification pouvant être exclu ou inclus.
+  définition lecture_exclue_possible égal à si appréciation_décompte_du_délai_de_trois_mois = Présent contenu JourDeNotificationInclus alors faux sinon vrai
+  # CSS, article D634-2-4, alinéa 1 : avec le jour de notification inclus, la limite est la veille du terme de trois mois.
+  définition date_limite_plus_tôt_possible égal à si lecture_incluse_possible alors date_base_plus_tôt_possible - 1 jour sinon date_base_plus_tôt_possible
+  # CSS, article D634-2-4, alinéa 1 : avec le jour de notification exclusivement compté, la limite est le terme de trois mois lui-même.
+  définition date_limite_plus_tardive_possible égal à si lecture_exclue_possible alors date_base_plus_tardive_possible sinon date_base_plus_tardive_possible - 1 jour
+  # CSS, article D634-2-4, alinéa 1 : la limite n’est déterminée que si toutes les lectures retenues donnent la même date.
+  définition limite_déterminée égal à date_limite_plus_tôt_possible = date_limite_plus_tardive_possible
+
+  # CSS, article D634-2-4, alinéa 1 : le versement doit intervenir dans le délai de trois mois à compter de la notification du décompte.
+  définition date_limite_du_versement égal à si limite_déterminée alors Présent contenu date_limite_plus_tôt_possible sinon Absent
+
+  # CSS, article D634-2-4, alinéa 1 : le versement complémentaire doit être effectué dans le délai de trois mois ; le jour limite est inclus.
+  définition versement égal à
+    selon date_du_versement_du_rachat sous forme
+    -- Absent : VersementInconnu
+    -- Présent contenu jour_versement :
+        si jour_versement <= date_limite_plus_tôt_possible alors DansLeDélai
+        sinon si jour_versement > date_limite_plus_tardive_possible alors HorsDélai
+        sinon ÀQualifier
+
+  # CSS, article D634-2-4, alinéa 2 : si le versement intervient après une première liquidation, la révision prend effet au premier jour du mois civil suivant le versement.
+  définition révision_des_droits égal à
+    selon date_du_versement_du_rachat sous forme
+    -- Présent contenu jour_versement :
+        si non première_liquidation_déjà_intervenue alors SansObjet
+        # CSS, article D634-2-4, alinéa 2 : la révision prend effet à compter du premier jour du mois civil suivant le versement, y compris après un versement en décembre.
+        sinon si (Date.accès_mois de jour_versement) = 12 alors DateDeRévision contenu (Date.depuis_année_mois_jour de ((Date.accès_année de jour_versement) + 1), 1, 1)
+        # CSS, article D634-2-4, alinéa 2 : la révision prend effet à compter du premier jour du mois civil suivant le versement.
+        sinon DateDeRévision contenu (Date.depuis_année_mois_jour de (Date.accès_année de jour_versement), ((Date.accès_mois de jour_versement) + 1), 1)
+    -- Absent :
+        si non première_liquidation_déjà_intervenue alors SansObjet sinon Inconnue
+
+  # CSS, article D634-2-4, alinéa 3 : lorsque la totalité des cotisations dues au titre du rachat n’a pas été versée, le rachat est annulé et les versements sont remboursés.
+  définition état_du_rachat égal à si montant_versé < montant_total_des_cotisations_dues alors Annulé sinon Validé
+
+#[test]
+déclaration champ d'application TestRachatPensionExcluDernierBorneDansDelai:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionExcluDernierBorneDansDelai:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-15, limite attendue le 2020-04-15, versement ce jour-là.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-15|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-04-15|
+  définition cas.montant_total_des_cotisations_dues égal à 1 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 1 000 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationExclu
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_du_versement = Présent contenu |2020-04-15|
+  assertion cas.versement = DansLeDélai
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-05-01|
+  assertion cas.état_du_rachat = Validé
+
+#[test]
+déclaration champ d'application TestRachatPensionInclusDernierHorsDelai:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionInclusDernierHorsDelai:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-15, limite incluse attendue le 2020-04-14, versement le 2020-04-15.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-15|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-04-15|
+  définition cas.montant_total_des_cotisations_dues égal à 1 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 1 200 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationInclus
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_du_versement = Présent contenu |2020-04-14|
+  assertion cas.versement = HorsDélai
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-05-01|
+  assertion cas.état_du_rachat = Validé
+
+#[test]
+déclaration champ d'application TestRachatPensionExcluPremierSansObjetAnnule:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionExcluPremierSansObjetAnnule:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-15, limite attendue le 2020-04-15 sans débordement de quantième.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-15|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-04-10|
+  définition cas.montant_total_des_cotisations_dues égal à 1 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 900 €
+  définition cas.première_liquidation_déjà_intervenue égal à faux
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationExclu
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.date_limite_du_versement = Présent contenu |2020-04-15|
+  assertion cas.versement = DansLeDélai
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = SansObjet
+  assertion cas.état_du_rachat = Annulé
+
+#[test]
+déclaration champ d'application TestRachatPensionDecompteAbsentAQualifier:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionDecompteAbsentAQualifier:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lectures du 2020-04-14 au 2020-04-15, versement le 2020-04-15.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-15|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-04-15|
+  définition cas.montant_total_des_cotisations_dues égal à 2 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 2 500 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Absent
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_du_versement = Absent
+  assertion cas.versement = ÀQualifier
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-05-01|
+  assertion cas.état_du_rachat = Validé
+
+#[test]
+déclaration champ d'application TestRachatPensionDecompteAbsentVersementMinDansDelai:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionDecompteAbsentVersementMinDansDelai:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lectures du 2020-04-14 au 2020-04-15, versement à la plus tôt de ces lectures.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-15|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-04-14|
+  définition cas.montant_total_des_cotisations_dues égal à 2 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 2 500 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Absent
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_du_versement = Absent
+  assertion cas.versement = DansLeDélai
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-05-01|
+  assertion cas.état_du_rachat = Validé
+
+#[test]
+déclaration champ d'application TestRachatPensionArrondiAbsentSansDebordementHorsDelai:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionArrondiAbsentSansDebordementHorsDelai:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-15, limite attendue le 2020-04-15 malgré l’arrondi absent.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-15|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-04-16|
+  définition cas.montant_total_des_cotisations_dues égal à 500 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 600 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationExclu
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Absent
+  assertion cas.date_limite_du_versement = Présent contenu |2020-04-15|
+  assertion cas.versement = HorsDélai
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-05-01|
+  assertion cas.état_du_rachat = Validé
+
+#[test]
+déclaration champ d'application TestRachatPensionVersementAbsentRevisionInconnue:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionVersementAbsentRevisionInconnue:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-15, limite attendue le 2020-04-15, versement absent.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-15|
+  définition cas.date_du_versement_du_rachat égal à Absent
+  définition cas.montant_total_des_cotisations_dues égal à 1 500 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 1 500 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationExclu
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_du_versement = Présent contenu |2020-04-15|
+  assertion cas.versement = VersementInconnu
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = Inconnue
+  assertion cas.état_du_rachat = Validé
+
+#[test]
+déclaration champ d'application TestRachatPensionVersementAbsentSansLiquidation:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionVersementAbsentSansLiquidation:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-15, limite attendue le 2020-04-15, versement absent.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-15|
+  définition cas.date_du_versement_du_rachat égal à Absent
+  définition cas.montant_total_des_cotisations_dues égal à 1 500 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 1 200 €
+  définition cas.première_liquidation_déjà_intervenue égal à faux
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationExclu
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_du_versement = Présent contenu |2020-04-15|
+  assertion cas.versement = VersementInconnu
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = SansObjet
+  assertion cas.état_du_rachat = Annulé
+
+#[test]
+déclaration champ d'application TestRachatPensionDebordementExcluPremierBorneDansDelai:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionDebordementExcluPremierBorneDansDelai:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-31, limite attendue le 2020-05-01 par débordement au premier jour suivant.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-31|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-05-01|
+  définition cas.montant_total_des_cotisations_dues égal à 3 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 3 100 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationExclu
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.date_limite_du_versement = Présent contenu |2020-05-01|
+  assertion cas.versement = DansLeDélai
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-06-01|
+  assertion cas.état_du_rachat = Validé
+
+#[test]
+déclaration champ d'application TestRachatPensionDebordementInclusDernierHorsDelai:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionDebordementInclusDernierHorsDelai:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-31, limite incluse attendue le 2020-04-29, versement le 2020-04-30.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-31|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-04-30|
+  définition cas.montant_total_des_cotisations_dues égal à 3 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 2 000 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationInclus
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu DernierJourDuMois
+  assertion cas.date_limite_du_versement = Présent contenu |2020-04-29|
+  assertion cas.versement = HorsDélai
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-05-01|
+  assertion cas.état_du_rachat = Annulé
+
+#[test]
+déclaration champ d'application TestRachatPensionDebordementArrondiAbsentAQualifier:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionDebordementArrondiAbsentAQualifier:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lectures du 2020-04-30 au 2020-05-01 après notification le 2020-01-31, versement le 2020-05-01.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-31|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-05-01|
+  définition cas.montant_total_des_cotisations_dues égal à 3 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 2 900 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationExclu
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Absent
+  assertion cas.date_limite_du_versement = Absent
+  assertion cas.versement = ÀQualifier
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-06-01|
+  assertion cas.état_du_rachat = Annulé
+
+#[test]
+déclaration champ d'application TestRachatPensionDebordementInclusPremierDansDelai:
+  cas champ d'application RachatPension
+
+champ d'application TestRachatPensionDebordementInclusPremierDansDelai:
+  # LEGIARTI000006737968, version applicable du 1995-02-17 : le cas s’applique dès le premier jour de cette version.
+  définition cas.date_d_application égal à |1995-02-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; notification le 2020-01-31, limite incluse attendue le 2020-04-30 après débordement au 2020-05-01.
+  définition cas.date_de_notification_du_décompte égal à |2020-01-31|
+  définition cas.date_du_versement_du_rachat égal à Présent contenu |2020-04-30|
+  définition cas.montant_total_des_cotisations_dues égal à 4 000 €
+  # Cas d’essai synthétique : autres valeurs choisies pour le test, absentes du texte.
+  définition cas.montant_versé égal à 4 500 €
+  définition cas.première_liquidation_déjà_intervenue égal à vrai
+  définition cas.appréciation_décompte_du_délai_de_trois_mois égal à Présent contenu JourDeNotificationInclus
+  # Cas d’essai synthétique : appréciation choisie pour le test, absente du texte.
+  définition cas.appréciation_arrondi_du_terme égal à Présent contenu PremierJourDuMoisSuivant
+  assertion cas.date_limite_du_versement = Présent contenu |2020-04-30|
+  assertion cas.versement = DansLeDélai
+  # Résultats attendus calculés à la main pour ce cas d’essai synthétique.
+  assertion cas.révision_des_droits = DateDeRévision contenu |2020-05-01|
+  assertion cas.état_du_rachat = Validé
+```

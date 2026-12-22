@@ -1,0 +1,299 @@
+#### Article D757-4|LEGIARTI000006738651
+
+Les cotisations arriérées d'assurances sociales ne sont valables pour la détermination du droit à l'allocation aux vieux travailleurs salariés que si elles ont été acquittées dans le délai de cinq ans suivant leur exigibilité et avant le soixantième anniversaire de l'intéressé.
+
+Interface `ValiditéCotisationsArriéréesAVTS@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L'appelant fournit les dates d'exigibilité et d'acquittement des cotisations, la date de naissance lorsqu'elle est connue et, le cas échéant, la convention de borne du délai de cinq ans ; la sortie `validité` donne le motif pour lequel les cotisations valent ou ne valent pas pour le droit à l'allocation aux vieux travailleurs salariés.
+
+```catala
+déclaration énumération ValiditéCotisationsArriéréesAVTSConventionDélai:
+  -- JourAnniversaireInclus
+  -- JourAnniversaireExclu
+
+déclaration énumération ValiditéCotisationsArriéréesAVTSValidité:
+  -- Valables
+  -- HorsDélaiDeCinqAns
+  -- AprèsSoixantièmeAnniversaire
+  -- HorsDélaiEtAprèsSoixantièmeAnniversaire
+  -- DateDeNaissanceInconnue
+  -- DélaiÀQualifier
+
+déclaration champ d'application ValiditéCotisationsArriéréesAVTS:
+  entrée date_d_application contenu date
+  entrée date_d_exigibilité_des_cotisations contenu date
+  entrée date_d_acquittement_des_cotisations contenu date
+  entrée date_de_naissance_de_l_intéressé contenu optionnel de date
+  entrée convention_bornes_du_délai contenu optionnel de ValiditéCotisationsArriéréesAVTSConventionDélai
+  résultat validité contenu ValiditéCotisationsArriéréesAVTSValidité
+  interne limite_cinq_ans contenu date
+  interne lendemain_limite_cinq_ans contenu date
+  interne fevrier_28_annee_exigibilite contenu date
+  interne mars_1_annee_exigibilite contenu date
+  interne exigibilite_29_fevrier contenu booléen
+  interne paiement_a_limite_cinq_ans contenu booléen
+  interne paiement_a_lendemain_limite contenu booléen
+  interne fin_ouvert_29_fevrier contenu booléen
+  interne convention_absente contenu booléen
+  interne convention_inclut_jour_anniversaire contenu booléen
+  interne convention_exclut_jour_anniversaire contenu booléen
+  interne delai_cinq_ans_ambigu contenu booléen
+  interne dans_delai_cinq_ans_etabli contenu booléen
+  interne hors_delai_cinq_ans_etabli contenu booléen
+  interne naissance_connue contenu booléen
+  interne avant_soixantieme_anniversaire_etabli contenu booléen
+  interne apres_soixantieme_anniversaire_etabli contenu booléen
+
+champ d'application ValiditéCotisationsArriéréesAVTS:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-01-01|
+
+  # LEGIARTI000006738651, alinéa unique : acquittées dans le délai de cinq ans suivant leur exigibilité.
+  définition limite_cinq_ans égal à Date.ajout_arrondi_inférieur de date_d_exigibilité_des_cotisations, 5 an
+
+  # LEGIARTI000006738651, alinéa unique : pour une exigibilité le 29 février, la fin du délai de cinq ans peut être le 1er mars, lendemain du 28 février.
+  définition lendemain_limite_cinq_ans égal à limite_cinq_ans + 1 jour
+
+  # LEGIARTI000006738651, alinéa unique : pour une exigibilité le 29 février, la fin du délai de cinq ans peut être le 28 février.
+  définition fevrier_28_annee_exigibilite égal à Date.depuis_année_mois_jour de (Date.accès_année de date_d_exigibilité_des_cotisations), 2, 28
+
+  # LEGIARTI000006738651, alinéa unique : pour une exigibilité le 29 février, la fin du délai de cinq ans peut être le 1er mars.
+  définition mars_1_annee_exigibilite égal à Date.depuis_année_mois_jour de (Date.accès_année de date_d_exigibilité_des_cotisations), 3, 1
+
+  # LEGIARTI000006738651, alinéa unique : cas d'une exigibilité le 29 février.
+  définition exigibilite_29_fevrier égal à date_d_exigibilité_des_cotisations > fevrier_28_annee_exigibilite et date_d_exigibilité_des_cotisations < mars_1_annee_exigibilite
+
+  # LEGIARTI000006738651, alinéa unique : acquittement le jour où le délai de cinq ans arrive à échéance.
+  définition paiement_a_limite_cinq_ans égal à date_d_acquittement_des_cotisations = limite_cinq_ans
+
+  # LEGIARTI000006738651, alinéa unique : acquittement le lendemain de l'échéance de cinq ans.
+  définition paiement_a_lendemain_limite égal à date_d_acquittement_des_cotisations = lendemain_limite_cinq_ans
+
+  # LEGIARTI000006738651, alinéa unique : fin, le 28 février ou le 1er mars, d'un délai de cinq ans ouvert un 29 février.
+  définition fin_ouvert_29_fevrier égal à exigibilite_29_fevrier et (paiement_a_limite_cinq_ans ou paiement_a_lendemain_limite)
+
+  # LEGIARTI000006738651, alinéa unique : le texte ne dit pas si le jour anniversaire des cinq ans est inclus dans le délai.
+  définition convention_absente égal à convention_bornes_du_délai = Absent
+
+  # LEGIARTI000006738651, alinéa unique : convention retenant le jour anniversaire des cinq ans comme inclus dans le délai.
+  définition convention_inclut_jour_anniversaire égal à convention_bornes_du_délai = Présent contenu JourAnniversaireInclus
+
+  # LEGIARTI000006738651, alinéa unique : convention retenant le jour anniversaire des cinq ans comme exclu du délai.
+  définition convention_exclut_jour_anniversaire égal à convention_bornes_du_délai = Présent contenu JourAnniversaireExclu
+
+  # LEGIARTI000006738651, alinéa unique : délai de cinq ans dont la borne reste à qualifier, faute de convention ou en cas d'ouverture le 29 février.
+  définition delai_cinq_ans_ambigu égal à fin_ouvert_29_fevrier ou (paiement_a_limite_cinq_ans et convention_absente)
+
+  # LEGIARTI000006738651, alinéa unique : acquittées dans le délai de cinq ans suivant leur exigibilité.
+  définition dans_delai_cinq_ans_etabli égal à date_d_acquittement_des_cotisations < limite_cinq_ans ou (paiement_a_limite_cinq_ans et convention_inclut_jour_anniversaire et non exigibilite_29_fevrier)
+
+  # LEGIARTI000006738651, alinéa unique : acquittées hors du délai de cinq ans suivant leur exigibilité.
+  définition hors_delai_cinq_ans_etabli égal à (date_d_acquittement_des_cotisations > limite_cinq_ans et non fin_ouvert_29_fevrier) ou (paiement_a_limite_cinq_ans et convention_exclut_jour_anniversaire et non exigibilite_29_fevrier)
+
+  # LEGIARTI000006738651, alinéa unique : la date du soixantième anniversaire suppose la naissance de l'intéressé connue.
+  définition naissance_connue égal à
+    selon date_de_naissance_de_l_intéressé sous forme
+    -- Présent contenu naissance : vrai
+    -- Absent : faux
+
+  définition avant_soixantieme_anniversaire_etabli égal à
+    selon date_de_naissance_de_l_intéressé sous forme
+    # LEGIARTI000006738651, alinéa unique : acquittées avant le soixantième anniversaire de l'intéressé.
+    -- Présent contenu naissance : date_d_acquittement_des_cotisations < Date.ajout_arrondi_inférieur de naissance, 60 an
+    -- Absent : faux
+
+  définition apres_soixantieme_anniversaire_etabli égal à
+    selon date_de_naissance_de_l_intéressé sous forme
+    # LEGIARTI000006738651, alinéa unique : le jour du soixantième anniversaire n'est pas avant ce soixantième anniversaire.
+    -- Présent contenu naissance : date_d_acquittement_des_cotisations >= Date.ajout_arrondi_inférieur de naissance, 60 an
+    -- Absent : faux
+
+  # LEGIARTI000006738651, alinéa unique : les deux conditions sont cumulatives ; un motif établi sans la naissance inconnue ou sans la convention de borne prime sur le motif qui en dépend.
+  définition validité égal à
+    si hors_delai_cinq_ans_etabli et apres_soixantieme_anniversaire_etabli alors HorsDélaiEtAprèsSoixantièmeAnniversaire
+    sinon si hors_delai_cinq_ans_etabli alors HorsDélaiDeCinqAns
+    sinon si apres_soixantieme_anniversaire_etabli alors AprèsSoixantièmeAnniversaire
+    sinon si delai_cinq_ans_ambigu alors DélaiÀQualifier
+    sinon si dans_delai_cinq_ans_etabli et non naissance_connue alors DateDeNaissanceInconnue
+    sinon Valables
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSValables:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSValables:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2004-03-01, avant la limite du 2005-03-01 et avant le soixantième anniversaire du 2010-01-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2004-03-01|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1950-01-01|
+  # Cas d'essai synthétique : convention absente, sans effet avant la limite.
+  définition cas.convention_bornes_du_délai égal à Absent
+  assertion cas.validité = Valables
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSHorsDelaiApresLimite:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSHorsDelaiApresLimite:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2005-03-02, après la limite du 2005-03-01 et avant le soixantième anniversaire du 2010-01-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-03-02|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1950-01-01|
+  # Cas d'essai synthétique : convention choisie pour le test, sans effet après la limite.
+  définition cas.convention_bornes_du_délai égal à Présent contenu JourAnniversaireInclus
+  assertion cas.validité = HorsDélaiDeCinqAns
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSApresSoixantiemeAnniversaire:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSApresSoixantiemeAnniversaire:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2004-03-01 dans les cinq ans, mais le jour même du soixantième anniversaire du 2004-03-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2004-03-01|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1944-03-01|
+  # Cas d'essai synthétique : convention absente, sans effet avant la limite de cinq ans.
+  définition cas.convention_bornes_du_délai égal à Absent
+  assertion cas.validité = AprèsSoixantièmeAnniversaire
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSHorsDelaiEtApresSoixantiemeAnniversaire:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSHorsDelaiEtApresSoixantiemeAnniversaire:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2005-03-02, après la limite du 2005-03-01 et après le soixantième anniversaire du 2004-01-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-03-02|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1944-01-01|
+  # Cas d'essai synthétique : convention absente, sans effet après la limite.
+  définition cas.convention_bornes_du_délai égal à Absent
+  assertion cas.validité = HorsDélaiEtAprèsSoixantièmeAnniversaire
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSDateDeNaissanceInconnue:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSDateDeNaissanceInconnue:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2004-03-01, avant la limite du 2005-03-01, sans date de naissance.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2004-03-01|
+  définition cas.date_de_naissance_de_l_intéressé égal à Absent
+  # Cas d'essai synthétique : convention absente, sans effet avant la limite.
+  définition cas.convention_bornes_du_délai égal à Absent
+  assertion cas.validité = DateDeNaissanceInconnue
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSDelaiAQualifierSansConvention:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSDelaiAQualifierSansConvention:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2005-03-01, jour anniversaire des cinq ans, avant le soixantième anniversaire du 2010-01-01, sans convention.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-03-01|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1950-01-01|
+  # Cas d'essai synthétique : aucune convention de borne retenue.
+  définition cas.convention_bornes_du_délai égal à Absent
+  assertion cas.validité = DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSDelaiAQualifier29Fevrier28:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSDelaiAQualifier29Fevrier28:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exigibilité le 2000-02-29, acquittement le 2005-02-28, avant le soixantième anniversaire du 2010-01-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-02-29|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-02-28|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1950-01-01|
+  # Cas d'essai synthétique : convention qui ne tranche pas la fin du délai ouvert un 29 février.
+  définition cas.convention_bornes_du_délai égal à Présent contenu JourAnniversaireInclus
+  assertion cas.validité = DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSDelaiAQualifier29Fevrier1Mars:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSDelaiAQualifier29Fevrier1Mars:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exigibilité le 2000-02-29, acquittement le 2005-03-01, avant le soixantième anniversaire du 2010-01-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-02-29|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-03-01|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1950-01-01|
+  # Cas d'essai synthétique : convention qui ne tranche pas la fin du délai ouvert un 29 février.
+  définition cas.convention_bornes_du_délai égal à Présent contenu JourAnniversaireInclus
+  assertion cas.validité = DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSValablesJourAnniversaireInclus:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSValablesJourAnniversaireInclus:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2005-03-01, jour anniversaire des cinq ans, avant le soixantième anniversaire du 2010-01-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-03-01|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1950-01-01|
+  # Cas d'essai synthétique : jour anniversaire retenu comme inclus.
+  définition cas.convention_bornes_du_délai égal à Présent contenu JourAnniversaireInclus
+  assertion cas.validité = Valables
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSHorsDelaiJourAnniversaireExclu:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSHorsDelaiJourAnniversaireExclu:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2005-03-01, jour anniversaire des cinq ans, avant le soixantième anniversaire du 2010-01-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-03-01|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1950-01-01|
+  # Cas d'essai synthétique : jour anniversaire retenu comme exclu.
+  définition cas.convention_bornes_du_délai égal à Présent contenu JourAnniversaireExclu
+  assertion cas.validité = HorsDélaiDeCinqAns
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSHorsDelaiNaissanceInconnue:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSHorsDelaiNaissanceInconnue:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2005-03-02, après la limite du 2005-03-01, sans date de naissance.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-03-02|
+  définition cas.date_de_naissance_de_l_intéressé égal à Absent
+  # Cas d'essai synthétique : convention absente, sans effet après la limite.
+  définition cas.convention_bornes_du_délai égal à Absent
+  assertion cas.validité = HorsDélaiDeCinqAns
+
+#[test]
+déclaration champ d'application TestValiditéCotisationsArriéréesAVTSApresSoixantiemeDelaiAmbigu:
+  cas champ d'application ValiditéCotisationsArriéréesAVTS
+
+champ d'application TestValiditéCotisationsArriéréesAVTSApresSoixantiemeDelaiAmbigu:
+  # LEGIARTI000006738651, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acquittement le 2005-03-01, jour anniversaire des cinq ans sans convention, mais le jour même du soixantième anniversaire du 2005-03-01.
+  définition cas.date_d_exigibilité_des_cotisations égal à |2000-03-01|
+  définition cas.date_d_acquittement_des_cotisations égal à |2005-03-01|
+  définition cas.date_de_naissance_de_l_intéressé égal à Présent contenu |1945-03-01|
+  # Cas d'essai synthétique : aucune convention de borne retenue.
+  définition cas.convention_bornes_du_délai égal à Absent
+  assertion cas.validité = AprèsSoixantièmeAnniversaire
+```

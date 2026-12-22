@@ -1,0 +1,159 @@
+#### Article D757-3|LEGIARTI000006738647
+
+Pour l'application de l'article L. 811-8, en ce qui concerne les assurés ayant, au cours de tout ou partie d'une année déterminée, exercé leur activité dans l'un des départements mentionnés à l'article L. 751-1, le montant du salaire minimum de croissance à retenir est celui qui est en vigueur dans ledit département au 1er janvier de l'année considérée.
+
+Interface `SmicAVTSD757_3@v1`. Version applicable à compter du 2004-01-01, sans date de fin connue.
+
+L'appelant fournit l'année considérée, les départements d'activité dans l'année et les SMIC départementaux au 1er janvier. La sortie vaut `HorsChamp` sans département d'activité, `MontantInconnu` si le SMIC d'un département d'activité n'est pas fourni, `MontantRetenu` si un seul montant est déterminé, y compris lorsque plusieurs départements ont le même montant, et `PlusieursDépartementsÀQualifier` lorsque plusieurs montants distincts sont possibles.
+
+```catala
+déclaration énumération SmicAVTSD757_3Département:
+  -- Guadeloupe
+  -- Guyane
+  -- Martinique
+  -- LaRéunion
+  -- SaintBarthélemy
+  -- SaintMartin
+
+déclaration structure SmicAVTSD757_3SmicDépartemental:
+  donnée département contenu SmicAVTSD757_3Département
+  donnée montant_au_1er_janvier contenu argent
+
+déclaration structure SmicAVTSD757_3Sélection:
+  donnée départements contenu liste de SmicAVTSD757_3Département
+  donnée montants_au_1er_janvier contenu liste de SmicAVTSD757_3SmicDépartemental
+
+déclaration énumération SmicAVTSD757_3Résultat:
+  -- HorsChamp
+  -- MontantRetenu contenu argent
+  -- MontantInconnu contenu SmicAVTSD757_3Département
+  -- PlusieursDépartementsÀQualifier contenu SmicAVTSD757_3Sélection
+
+déclaration champ d'application SmicAVTSD757_3:
+  entrée date_d_application contenu date
+  entrée année_considérée contenu entier
+  entrée départements_d_activité_dans_l_année contenu liste de SmicAVTSD757_3Département
+  entrée smics_départementaux_au_1er_janvier contenu liste de SmicAVTSD757_3SmicDépartemental
+  résultat salaire_minimum_à_retenir contenu SmicAVTSD757_3Résultat
+  interne smics_correspondants contenu liste de SmicAVTSD757_3SmicDépartemental
+  interne départements_sans_smic contenu liste de SmicAVTSD757_3Département
+  interne premier_sans_smic contenu optionnel de SmicAVTSD757_3Département
+  interne premier_montant_retenu contenu optionnel de argent
+  interne montants_distincts contenu booléen
+
+champ d'application SmicAVTSD757_3:
+  # LEGIARTI000006738647, version applicable du 2004-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-01-01|
+
+  définition smics_correspondants égal à
+    liste de smic_proposé parmi smics_départementaux_au_1er_janvier tel que (existe département_d_activité parmi départements_d_activité_dans_l_année tel que département_d_activité = smic_proposé.département)
+
+  définition départements_sans_smic égal à
+    liste de département_d_activité parmi départements_d_activité_dans_l_année tel que non (existe smic_proposé parmi smics_départementaux_au_1er_janvier tel que smic_proposé.département = département_d_activité)
+
+  définition premier_sans_smic égal à
+    combine tout département_courant parmi départements_sans_smic
+    dans acc initialement Absent
+    avec (selon acc sous forme
+      -- Absent : Présent contenu département_courant
+      -- Présent contenu premier_département : Présent contenu premier_département)
+
+  définition premier_montant_retenu égal à
+    combine tout smic_correspondant parmi smics_correspondants
+    dans acc initialement Absent
+    avec (selon acc sous forme
+      -- Absent : Présent contenu smic_correspondant.montant_au_1er_janvier
+      -- Présent contenu premier_montant : Présent contenu premier_montant)
+
+  définition montants_distincts égal à
+    existe premier_smic parmi smics_correspondants tel que (existe second_smic parmi smics_correspondants tel que non (second_smic.montant_au_1er_janvier = premier_smic.montant_au_1er_janvier))
+
+  # LEGIARTI000006738647, alinéa unique : hors des départements mentionnés à l'article L. 751-1, l'article ne s'applique pas.
+  définition salaire_minimum_à_retenir sous condition (nombre de départements_d_activité_dans_l_année = 0) conséquence égal à HorsChamp
+
+  # LEGIARTI000006738647, alinéa unique : le montant est celui en vigueur dans ledit département au 1er janvier ; absent des entrées, il est inconnu.
+  définition salaire_minimum_à_retenir sous condition (nombre de départements_sans_smic > 0) conséquence égal à
+    selon premier_sans_smic sous forme
+    -- Présent contenu département_manquant : MontantInconnu contenu département_manquant
+    -- Absent : HorsChamp
+
+  # LEGIARTI000006738647, alinéa unique : le montant à retenir est celui en vigueur dans ledit département au 1er janvier de l'année considérée.
+  définition salaire_minimum_à_retenir sous condition ((nombre de départements_d_activité_dans_l_année > 0) et (nombre de départements_sans_smic = 0) et (non montants_distincts)) conséquence égal à
+    selon premier_montant_retenu sous forme
+    -- Présent contenu montant_retenu : MontantRetenu contenu montant_retenu
+    -- Absent : HorsChamp
+
+  # LEGIARTI000006738647, alinéa unique : le texte vise « ledit département » au singulier et ne tranche pas entre plusieurs montants distincts ; la sélection est rendue à qualifier.
+  définition salaire_minimum_à_retenir sous condition ((nombre de départements_sans_smic = 0) et montants_distincts) conséquence égal à
+    PlusieursDépartementsÀQualifier contenu SmicAVTSD757_3Sélection { -- départements: départements_d_activité_dans_l_année -- montants_au_1er_janvier: smics_correspondants }
+
+#[test]
+déclaration champ d'application TestSmicAVTSD757_3HorsChamp:
+  cas champ d'application SmicAVTSD757_3
+
+champ d'application TestSmicAVTSD757_3HorsChamp:
+  # LEGIARTI000006738647, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.année_considérée égal à 2004
+  définition cas.départements_d_activité_dans_l_année égal à []
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.smics_départementaux_au_1er_janvier égal à [SmicAVTSD757_3SmicDépartemental { -- département: Guyane -- montant_au_1er_janvier: 900,00 € }]
+  assertion cas.salaire_minimum_à_retenir = HorsChamp
+
+#[test]
+déclaration champ d'application TestSmicAVTSD757_3Retenu:
+  cas champ d'application SmicAVTSD757_3
+
+champ d'application TestSmicAVTSD757_3Retenu:
+  # LEGIARTI000006738647, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.année_considérée égal à 2004
+  définition cas.départements_d_activité_dans_l_année égal à [Guadeloupe]
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.smics_départementaux_au_1er_janvier égal à [SmicAVTSD757_3SmicDépartemental { -- département: Guyane -- montant_au_1er_janvier: 900,00 € }; SmicAVTSD757_3SmicDépartemental { -- département: Guadeloupe -- montant_au_1er_janvier: 1 100,00 € }]
+  assertion cas.salaire_minimum_à_retenir = MontantRetenu contenu 1 100,00 €
+
+#[test]
+déclaration champ d'application TestSmicAVTSD757_3Inconnu:
+  cas champ d'application SmicAVTSD757_3
+
+champ d'application TestSmicAVTSD757_3Inconnu:
+  # LEGIARTI000006738647, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.année_considérée égal à 2004
+  définition cas.départements_d_activité_dans_l_année égal à [Martinique]
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.smics_départementaux_au_1er_janvier égal à [SmicAVTSD757_3SmicDépartemental { -- département: Guadeloupe -- montant_au_1er_janvier: 1 100,00 € }]
+  assertion cas.salaire_minimum_à_retenir = MontantInconnu contenu Martinique
+
+#[test]
+déclaration champ d'application TestSmicAVTSD757_3Plusieurs:
+  cas champ d'application SmicAVTSD757_3
+
+champ d'application TestSmicAVTSD757_3Plusieurs:
+  # LEGIARTI000006738647, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.année_considérée égal à 2004
+  définition cas.départements_d_activité_dans_l_année égal à [Guadeloupe; LaRéunion]
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.smics_départementaux_au_1er_janvier égal à [SmicAVTSD757_3SmicDépartemental { -- département: Guadeloupe -- montant_au_1er_janvier: 1 100,00 € }; SmicAVTSD757_3SmicDépartemental { -- département: LaRéunion -- montant_au_1er_janvier: 1 000,00 € }]
+  assertion cas.salaire_minimum_à_retenir = PlusieursDépartementsÀQualifier contenu SmicAVTSD757_3Sélection { -- départements: [Guadeloupe; LaRéunion] -- montants_au_1er_janvier: [SmicAVTSD757_3SmicDépartemental { -- département: Guadeloupe -- montant_au_1er_janvier: 1 100,00 € }; SmicAVTSD757_3SmicDépartemental { -- département: LaRéunion -- montant_au_1er_janvier: 1 000,00 € }] }
+
+#[test]
+déclaration champ d'application TestSmicAVTSD757_3Identiques:
+  cas champ d'application SmicAVTSD757_3
+
+champ d'application TestSmicAVTSD757_3Identiques:
+  # LEGIARTI000006738647, version applicable du 2004-01-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.année_considérée égal à 2004
+  définition cas.départements_d_activité_dans_l_année égal à [Guadeloupe; LaRéunion]
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.smics_départementaux_au_1er_janvier égal à [SmicAVTSD757_3SmicDépartemental { -- département: Guadeloupe -- montant_au_1er_janvier: 1 100,00 € }; SmicAVTSD757_3SmicDépartemental { -- département: LaRéunion -- montant_au_1er_janvier: 1 100,00 € }]
+  assertion cas.salaire_minimum_à_retenir = MontantRetenu contenu 1 100,00 €
+```
