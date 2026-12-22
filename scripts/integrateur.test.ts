@@ -242,12 +242,14 @@ test('des reprises en attente ne retiennent pas les dépôts suivants', () => {
     d: 'attendre',
     e: 'partir',
     f: 'recommencer',
+    g: 'abandonner',
   } as const
   const depots = Object.keys(etats) as (keyof typeof etats)[]
   expect(composer(depots, (d) => etats[d], 4)).toEqual({
     partent: ['e'],
     attendent: ['a', 'b', 'c', 'd'],
     recommencent: ['f'],
+    abandonnes: ['g'],
   })
   expect(composer(['1', '2', '3', '4', '5'], () => 'partir', 4).partent).toEqual(['1', '2', '3', '4'])
 })

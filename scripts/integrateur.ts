@@ -526,7 +526,7 @@ async function sortirDepasses(branche: string) {
  */
 export function composer<T>(
   depots: T[],
-  etat: (d: T) => 'partir' | 'attendre' | 'recommencer',
+  etat: (d: T) => 'partir' | 'attendre' | 'recommencer' | 'abandonner',
   taille: number,
 ) {
   const tri = Map.groupBy(depots, etat)
@@ -534,6 +534,7 @@ export function composer<T>(
     partent: (tri.get('partir') ?? []).slice(0, taille),
     attendent: tri.get('attendre') ?? [],
     recommencent: tri.get('recommencer') ?? [],
+    abandonnes: tri.get('abandonner') ?? [],
   }
 }
 
@@ -874,7 +875,7 @@ export function placeDuDepot(
 }
 
 /** Dépôts lus pour composer un train : assez pour que des reprises en attente n'en cachent pas d'autres. */
-const CANDIDATS = 200
+const CANDIDATS = 1000
 
 async function ouvrir(role: Role): Promise<boolean> {
   const candidats = await db
@@ -896,12 +897,14 @@ async function ouvrir(role: Role): Promise<boolean> {
   const branche = `${BRANCHE}${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`
   placer(branche, 'origin/main')
   const reprises = await reprisesDe(candidats)
-  const { partent, attendent, recommencent } = composer(
+  const { partent, attendent, recommencent, abandonnes } = composer(
     candidats,
     (d) => {
       const reprise = reprises.get(d.taskId)
       const fichier = join(DEPOT, d.path)
-      if (!reprise || !existsSync(fichier)) return 'partir'
+      if (!reprise) return 'partir'
+      // La traduction publiée a été retirée de main : la reprise la remettrait en ligne.
+      if (!existsSync(fichier)) return 'abandonner'
       const publie = readFileSync(fichier, 'utf8')
       if (!depassee(reprise, publie, d.content)) return 'partir'
       // Rouverte avant le déploiement, elle repartirait de l'ancien fichier et serait écartée de nouveau.
@@ -910,6 +913,18 @@ async function ouvrir(role: Role): Promise<boolean> {
     taille,
   )
   await recommencer(recommencent)
+  if (abandonnes.length) {
+    await db
+      .update(workSubmission)
+      .set({ status: 'ecartee', note: 'La traduction publiée a été retirée de main : reprise abandonnée.' })
+      .where(
+        inArray(
+          workSubmission.id,
+          abandonnes.map((d) => d.id),
+        ),
+      )
+    log(`${abandonnes.length} reprise(s) abandonnée(s) : fichier retiré de main`)
+  }
   if (attendent.length) log(`${attendent.length} reprise(s) en attente du déploiement du site`)
   let depots = partent
   if (attendre(depots)) return false

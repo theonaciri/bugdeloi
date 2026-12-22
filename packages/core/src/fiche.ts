@@ -115,7 +115,7 @@ const SUITE_DE_NOMBRE = `(?:\\s*[-‐‑–]\\s*|\\s+)(?:et(?:\\s*[-‐‑–]\\
  * Nombre en lettres, lu en entier : « dix-huit mois » n'est pas « huit mois », ni « cent vingt jours » « vingt jours ». Il ne
  * s'arrête jamais au milieu : dans « au moins dix-huit mois », « au moins dix » n'est pas un seuil.
  */
-const MOT_NOMBRE = `${MOT_SIMPLE}(?:${SUITE_DE_NOMBRE}){0,8}(?!${SUITE_DE_NOMBRE})`
+const MOT_NOMBRE = `${MOT_SIMPLE}(?:${SUITE_DE_NOMBRE}){0,20}(?!${SUITE_DE_NOMBRE})`
 /** « inférieur à un seuil » : « un » est un article, pas le nombre 1. « Au moins un membre » reste un seuil. */
 const ARTICLE =
   'une?\\s+(?:certaine?|seuil|plafond|plancher|montant|taux|niveau|minimum|maximum|pourcentage|nombre|chiffre|fraction|somme|durée|délai|valeur|coefficient|barème)(?![\\p{L}])'
@@ -126,7 +126,7 @@ const MESURES = new RegExp(
     `${NOMBRE}\\s*(?:millions? d')?(?:€|euros?|francs?|centimes?)`,
     `${NOMBRE}\\s*(?:%|pour cent|p\\. 100|‰)`,
     `(?:1er|\\d{1,2})\\s+${MOIS}(?:\\s+\\d{4})?`,
-    `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premiers?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?)(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
+    `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premiers?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|années?|ans?|semaines?|heures?|minutes?|trimestres?)(?!\\p{L})(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
     `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?!${ARTICLE})(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premiers?|derniers?)(?!\\p{L})))`,
     `(?:un tiers|deux tiers|la moitié|un quart|trois quarts|un dixième|un cinquième|le double|le triple)`,
   ].join('|'),

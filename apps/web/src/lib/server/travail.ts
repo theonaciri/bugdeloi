@@ -296,7 +296,7 @@ function texteTache(
     'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON :',
     `- segments : chaque segment, avec sa classe (${CLASSES.join(' | ')}) et une raison.`,
     '  calculable = fixe une condition, un délai, un montant, un droit, une interdiction ou une sanction.',
-    '  appreciation = dépend d’une notion non définie (« motif légitime »). hors_perimetre = organisation, renvoi, définition sans effet.',
+    '  appreciation = dépend d’une notion non définie (« motif légitime ») : reçois-la dans une entrée dont le nom commence par « appréciation_ », et écris une règle qui cite ce segment. hors_perimetre = organisation, renvoi, définition sans effet. Un segment qui impose une obligation ou un délai n’est pas hors périmètre.',
     `- mesures : chaque mesure, avec son usage (${USAGES.join(' | ')}) et une explication.`,
     seulementHors
       ? '- Si aucun segment ne permet de décider ou de calculer quoi que ce soit, segments et mesures suffisent : laisse les autres listes vides, exemples compris.'
