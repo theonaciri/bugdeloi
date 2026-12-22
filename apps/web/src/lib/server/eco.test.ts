@@ -1,0 +1,60 @@
+import { expect, test } from 'bun:test'
+import { normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import { analyserCourt, court } from './eco.ts'
+
+const html = '<p>Le secrétariat est assuré par la commission.</p>'
+const text = normalizeLegalText(html)
+const s = {
+  html,
+  text,
+  sha256: sha256Hex(text),
+  textId: 'LEGITEXT000000000001',
+  legiarti: 'LEGIARTI000000000001',
+  num: '1',
+  dateDebut: '2020-01-01',
+  dateFin: null,
+  sections: [],
+  nota: null,
+}
+const segment = ['A1', 'hors_perimetre', 'Organisation interne du secrétariat.']
+test('format court : découpage, identifiants, classes et tuples stricts', () => {
+  expect(court(s)).toContain(text)
+  expect(analyserCourt(s, { segments: [segment] }).erreurs).toEqual([])
+  for (const input of [
+    {},
+    { segments: [segment, segment] },
+    { segments: [['A2', ...segment.slice(1)]] },
+    { segments: [['A1', '?', segment[2]]] },
+    { segments: [segment], extra: [] },
+    { segments: [segment], regles: [['A1', 'x', 'y']] },
+  ]) {
+    expect(analyserCourt(s, input).erreurs.length).toBeGreaterThan(0)
+  }
+})
+test('un correctif exige la révision du brouillon et repasse tous les contrôles', () => {
+  const r = analyserCourt(s, { segments: [['A1', 'hors_perimetre', 'court']] })
+  if (!r.form || !r.revision) throw Error('brouillon absent')
+  const base = { form: r.form, revision: r.revision }
+  const modifications = {
+    remplacer: { segments: { 1: { id: 'A1', classe: 'hors_perimetre', raison: segment[2] } } },
+  }
+  expect(analyserCourt(s, { revision: 'périmée', modifications }, base).erreurs.length).toBeGreaterThan(0)
+  expect(analyserCourt(s, { revision: r.revision, modifications }, base).erreurs).toEqual([])
+  expect(
+    analyserCourt(
+      s,
+      { revision: r.revision, modifications: { retirer: { segments: [1] } } },
+      base,
+    ).erreurs.map((e) => e.code),
+  ).toContain('SEGMENT_OUBLIE')
+  expect(base.form.segments[0]?.raison).toBe('court')
+})
+
+test('null ne remplace que le sauf facultatif', () => {
+  const codes = (si: unknown, sauf: unknown) =>
+    analyserCourt(s, { segments: [segment], regles: [[['A1'], si, 'réponse', sauf]] }).erreurs.map(
+      (e) => e.code,
+    )
+  expect(codes('condition', null)).toEqual(codes('condition', ''))
+  expect(codes(null, null)).toContain('FORMAT_COURT')
+})

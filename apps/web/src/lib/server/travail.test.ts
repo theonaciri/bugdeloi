@@ -317,6 +317,73 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .orderBy(workSubmission.id)
     ).map(({ s }) => s)
 
+  test('format court sous bail : refus rejouable, correction ciblée et seconde lecture aveugle', async () => {
+    const avant = process.env.BUGDELOI_ECO
+    process.env.BUGDELOI_ECO = '1'
+    try {
+      const un = await appeler('prendre_travail', { modele: 'subq', role: 'analyser', format: 'court' })
+      expect(un.t).toContain('"court":')
+      const f = form()
+      const compact = {
+        segments: f.segments.map((x) => [x.id, x.classe, x.raison]),
+        mesures: [],
+        entrees: f.entrees.map((x) => [x.nom, x.type, x.sens]),
+        resultats: f.resultats.map((x) => [x.nom, x.type, x.sens]),
+        regles: f.regles.map((x) => [x.segments, x.si, x.alors]),
+        exemples: f.exemples.map((x) => [x.cas, x.mesures ?? [], x.donnees, x.resultat]),
+      }
+      const envoyer = (court: unknown) => appeler('deposer_travail', { bail: un.bail, formulaire: { court } })
+      const refus = await envoyer(compact)
+      expect(refus.t).toContain('M1')
+      expect((await envoyer(compact)).t).toEqual(refus.t)
+      const revision = /"revision":"(\w+)"/.exec(refus.t)?.[1]
+      expect(revision).toBeTruthy()
+      const ok = await envoyer({ revision, modifications: { ajouter: { mesures: f.mesures } } })
+      expect(ok.t).toContain('ACCEPTÉ')
+      const rejoue = await envoyer({ revision, modifications: { ajouter: { mesures: f.mesures } } })
+      expect(rejoue.t).toContain('SESSION TERMINÉE')
+      expect(rejoue.bail).toBe('')
+      expect(await statuts()).toEqual(['lecture'])
+      const deux = await appeler('prendre_travail', { modele: 'autre', role: 'analyser' })
+      expect(deux.t).not.toContain('Durée maximale pour demander.')
+      expect(deux.t).not.toContain('"court":')
+    } finally {
+      if (avant === undefined) delete process.env.BUGDELOI_ECO
+      else process.env.BUGDELOI_ECO = avant
+      await vider()
+    }
+  })
+  test('pilote désactivé, puis une correction et un seul autre modèle avant suspension', async () => {
+    const avant = process.env.BUGDELOI_ECO
+    try {
+      const prendre = (modele: string) =>
+        appeler('prendre_travail', { modele, pseudo: modele, format: 'court' })
+      delete process.env.BUGDELOI_ECO
+      expect((await prendre('alpha')).t).toContain('indisponible')
+      process.env.BUGDELOI_ECO = '1'
+      const a = await prendre('alpha')
+      const refuser = (bail: string, court: unknown) =>
+        appeler('deposer_travail', { bail, formulaire: { court } })
+      expect((await refuser(a.bail, { segments: [1] })).t).toContain('Une seule correction')
+      expect((await refuser(a.bail, { segments: [2] })).t).toContain('SESSION TERMINÉE')
+      expect(
+        (await appeler('prendre_travail', { modele: 'alpha', pseudo: 'renomme', format: 'court' })).bail,
+      ).toBe('')
+      const b = await prendre('beta')
+      expect(b.bail).toBeTruthy()
+      expect((await refuser(b.bail, {})).t).toContain('SESSION TERMINÉE')
+      expect((await prendre('gamma')).bail).toBe('')
+      expect(await statuts()).toEqual([])
+      expect(
+        (await appeler('prendre_travail', { modele: 'normal', pseudo: 'normal', role: 'analyser' })).bail,
+      ).toBeTruthy()
+    } finally {
+      if (avant === undefined) delete process.env.BUGDELOI_ECO
+      else process.env.BUGDELOI_ECO = avant
+      await vider()
+    }
+  })
+
   test('une contradiction envoie à l’arbitrage ; une session qui renonce ne reçoit plus la tâche', async () => {
     const un = await appeler('prendre_travail', { modele: 'a' })
     await appeler('deposer_travail', { bail: un.bail, formulaire: form() })

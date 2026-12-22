@@ -145,9 +145,10 @@ async function reserveInTx(
   tx: Tx,
   { handle, role, family, context, fort }: Assignment,
 ): Promise<ClaimedTask | null> {
-  const urgent = context
-    ? await urgentTask(tx, role, context.session, fort ?? fortParDefaut(context.model))
-    : undefined
+  const urgent =
+    context && !context.court
+      ? await urgentTask(tx, role, context.session, fort ?? fortParDefaut(context.model))
+      : undefined
   const [available] = urgent
     ? [urgent]
     : await tx
@@ -160,6 +161,16 @@ async function reserveInTx(
             currentDeskTask,
             neededDeskTask,
             context ? pasRenoncee(context.session) : undefined,
+            // Le pilote ne prend que des premières lectures. Un second modèle peut dépanner une seule fois.
+            context?.court
+              ? sql`not (${deskTask.payload} ? 'revision')
+              and not exists (select 1 from ${workSubmission} where ${workSubmission.taskId}=${deskTask.id}
+                and ${workSubmission.textSha256}=${deskTask.payload}->'legal_units'->0->>'text_sha256')
+              and not exists (select 1 from ${workError} where ${workError.taskId}=${deskTask.id}
+                and ${workError.code}='ECO_REPRISE'
+                and ${workError.message}=${deskTask.payload}->'legal_units'->0->>'text_sha256'
+                having count(*)>=2 or bool_or(${workError.model}=${context.model}))`
+              : undefined,
             isNull(deskTask.completedAt),
             or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
             // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,

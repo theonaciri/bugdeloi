@@ -353,6 +353,14 @@ export const DESK_RELEASE_REASONS = [
 ] as const
 
 export type DeskLeaseContext = {
+  court?: boolean
+  essaiCourt?: {
+    empreinte: string
+    revision?: string
+    form?: unknown
+    erreurs: { code: string; message: string }[]
+  }
+
   session: string
   model: string
   directives: number[]
