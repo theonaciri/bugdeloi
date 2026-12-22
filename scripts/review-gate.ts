@@ -819,6 +819,16 @@ export async function treeChanges(
   return files
 }
 
+/**
+ * Nombre de fichiers attendu des arbres. Un renommage compte pour un chez GitHub et pour deux ici : l'écart ne dépasse donc jamais
+ * le nombre de paires suppression et ajout. Tout autre écart garde le compte de GitHub, qui ne concorde pas : la PR est refusée.
+ */
+export function expectedCount(files: PullState['files'], announced: number): number {
+  const count = (status: string) => files.filter((f) => f.status === status).length
+  const excess = files.length - announced
+  return excess >= 0 && excess <= Math.min(count('added'), count('removed')) ? files.length : announced
+}
+
 /** Ce que l'on sait d'une PR avant d'en avoir tout lu. */
 type Glimpse = Pick<Judged, 'id' | 'head' | 'autoMergeBy'>
 
@@ -958,8 +968,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     headDate: pr.commits.nodes.at(-1)?.commit.committedDate ?? new Date().toISOString(),
     autoMergeBy,
     files,
-    // Un renommage compte pour un fichier chez GitHub et pour deux dans les arbres. Une liste trop courte reste un refus.
-    changedFiles: large ? Math.max(pr.changedFiles, files.length) : pr.changedFiles,
+    changedFiles: large ? expectedCount(files, pr.changedFiles) : pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
       peerFamily:
         r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0

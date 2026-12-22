@@ -5,6 +5,7 @@ import {
   corpusOnly,
   evaluate as evaluateWith,
   eventTargets,
+  expectedCount,
   FIRST_THREADS,
   FULL_SCHEDULE,
   generatedCertificates,
@@ -1219,5 +1220,16 @@ describe('liste complète des fichiers par les arbres Git', () => {
     expect(dire(await treeChanges('base', 'tete', lire(arbres, ['d2+'])))).toEqual(attendu)
     expect(treeChanges('base', 'tete', lire(arbres, ['d2+', 'd2']))).rejects.toThrow('tronqué')
     expect(treeChanges('base', 'tete', lire(arbres, ['tete']))).rejects.toThrow('tronqué')
+  })
+  test('seuls des renommages expliquent un écart avec le compte de GitHub', () => {
+    const l = (a: number, r: number, m = 0) =>
+      [...Array(a).fill('added'), ...Array(r).fill('removed'), ...Array(m).fill('modified')].map(
+        (status, i) => ({ path: `${i}`, status }),
+      )
+    expect(expectedCount(l(302, 0), 302)).toBe(302)
+    expect(expectedCount(l(302, 0), 301)).toBe(301)
+    expect(expectedCount(l(302, 0), 303)).toBe(303)
+    expect(expectedCount(l(200, 2, 150), 350)).toBe(352)
+    expect(expectedCount(l(200, 2, 150), 349)).toBe(349)
   })
 })
