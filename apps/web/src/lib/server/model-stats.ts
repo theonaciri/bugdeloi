@@ -120,7 +120,7 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         from passage group by 1 order by 1`)
       const erreurs = await lire(sql`
         select code, count(*) as n, count(distinct model) as modeles
-        from work_error where ts > now() - interval '7 days' and code <> 'ABANDON'
+        from work_error where ts > now() - interval '7 days' and code not in ('ABANDON', 'ECO_PRISE')
         group by code order by n desc, code limit 8`)
       // Le tirage se fait par tâche : chaque tâche compte une fois, par son premier texte jugé. Compter tous ses textes
       // laisserait un seul article difficile peser plusieurs fois du même côté.

@@ -144,7 +144,6 @@ export const ERROR_LABELS: Record<string, string> = {
   SEGMENT_SANS_REGLE: 'Passage qui pose une règle, sans règle écrite',
   ENTREE_INUTILE: 'Donnée demandée mais jamais utilisée',
   LISTE_SANS_ETAT: 'Liste incomplète non prévue',
-  ECO_REPRISE: 'Première analyse compacte à reprendre',
   FORMAT_COURT: 'Formulaire compact invalide',
   MODIFICATION_INVALIDE: 'Correction mal désignée',
   NOM_DOUBLE: 'Même nom donné deux fois',

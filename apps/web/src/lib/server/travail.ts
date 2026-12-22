@@ -84,6 +84,7 @@ import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
 import {
   claimOneInTx,
   depotDuCycle,
+  ECO_PRISE,
   FICHE_RELUE,
   fortParDefaut,
   logDeskEvent,
@@ -1066,6 +1067,17 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
           ...(contrat ? { contrat } : {}),
         }
         await tx.update(deskTask).set({ leaseContext: avec }).where(eq(deskTask.id, id))
+        // Comptée à la prise : un dossier rendu ou laissé expirer a coûté autant qu'un dépôt refusé.
+        if (identite.court)
+          await tx.insert(workError).values({
+            source: 'guichet',
+            taskId: id,
+            role: travail,
+            session,
+            model: modele,
+            code: ECO_PRISE,
+            message: source.sha256,
+          })
         return remettre(tx, travail, id, claim.lease, session, source, avec)
       }
     }
@@ -1607,23 +1619,13 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
           : undefined,
       )
       if (!essai.form || essai.erreurs.length) {
-        if (!precedent)
-          await tx.insert(workError).values({
-            source: 'guichet',
-            taskId: row.id,
-            role: 'analyst',
-            session: identite.session,
-            model: identite.modele,
-            code: 'ECO_REPRISE',
-            message: source.sha256,
-          })
         const tentatives = await tx
           .select({ n: count() })
           .from(workError)
           .where(
             and(
               eq(workError.taskId, row.id),
-              eq(workError.code, 'ECO_REPRISE'),
+              eq(workError.code, ECO_PRISE),
               eq(workError.message, source.sha256),
             ),
           )

@@ -384,6 +384,34 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     }
   })
 
+  test('un dossier court rendu ou expiré compte comme un essai', async () => {
+    const avant = process.env.BUGDELOI_ECO
+    process.env.BUGDELOI_ECO = '1'
+    try {
+      const prendre = (modele: string, pseudo = modele) =>
+        appeler('prendre_travail', { modele, pseudo, format: 'court' })
+      const a = await prendre('alpha')
+      expect(a.bail).toBeTruthy()
+      await appeler('rendre_travail', { bail: a.bail, motif: 'trop long' })
+      expect((await prendre('alpha', 'renomme')).bail).toBe('')
+      const b = await prendre('beta')
+      expect(b.bail).toBeTruthy()
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({ leaseExpiresAt: new Date(Date.now() - 60_000) })
+          .where(eq(deskTask.id, taskId)),
+      )
+      expect((await prendre('gamma')).bail).toBe('')
+      const ordinaire = await appeler('prendre_travail', { modele: 'n', pseudo: 'n', role: 'analyser' })
+      expect(ordinaire.bail).toBeTruthy()
+    } finally {
+      if (avant === undefined) delete process.env.BUGDELOI_ECO
+      else process.env.BUGDELOI_ECO = avant
+      await vider()
+    }
+  })
+
   test('une contradiction envoie à l’arbitrage ; une session qui renonce ne reçoit plus la tâche', async () => {
     const un = await appeler('prendre_travail', { modele: 'a' })
     await appeler('deposer_travail', { bail: un.bail, formulaire: form() })

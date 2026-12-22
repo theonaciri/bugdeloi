@@ -99,6 +99,8 @@ const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workErr
  * (`peutCritiquer`). Sans modèle fort en ligne, ces fiches attendent et les autres agents continuent la rédaction.
  */
 const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
+/** Prise d'un dossier au format court : deux modèles au plus par article et par version du texte. */
+export const ECO_PRISE = 'ECO_PRISE'
 /** Priorité d'une fiche rédigée qui attend son critique. */
 export const PRIORITE_CRITIQUE = 25
 /** Une première traduction reste accessible par lots et respecte la pause du pseudo. */
@@ -200,7 +202,7 @@ async function reserveInTx(
               and not exists (select 1 from ${workSubmission} where ${workSubmission.taskId}=${deskTask.id}
                 and ${workSubmission.textSha256}=${deskTask.payload}->'legal_units'->0->>'text_sha256')
               and not exists (select 1 from ${workError} where ${workError.taskId}=${deskTask.id}
-                and ${workError.code}='ECO_REPRISE'
+                and ${workError.code}=${ECO_PRISE}
                 and ${workError.message}=${deskTask.payload}->'legal_units'->0->>'text_sha256'
                 having count(*)>=2 or bool_or(${workError.model}=${context.model}))`
                 : undefined,
