@@ -46,7 +46,8 @@ programme Catala est un gabarit : des essais le contrôlent, aucune preuve ne le
 
 Une peine (« Le fait de … est puni de … ») est une transcription. Les faits restent mot pour mot, conditions comprises, et leurs
 renvois sont résolus. Chaque mot des faits figure dans `lexique-faits.json`, et chaque verbe conjugué suit de près son propre « qui » ou
-« que » : sinon la phrase pose peut-être une seconde règle. Seuls l'emprisonnement, l'amende ou la classe de contravention sont lus, et la phrase doit finir avec eux.
+« que » : sinon la phrase pose peut-être une seconde règle. Un second sujet possible (« … et le professionnel est puni ») entraîne
+un refus, quel que soit le verbe. Seuls l'emprisonnement, l'amende ou la classe de contravention sont lus, et la phrase doit finir avec eux.
 
 ## Ce qu'il ne garantit pas
 

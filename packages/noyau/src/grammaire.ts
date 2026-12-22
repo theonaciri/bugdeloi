@@ -185,8 +185,21 @@ const DETERMINANTS = new Set(
   ),
 )
 
+/**
+ * Un second sujet : « … fausse la concurrence et le professionnel est puni ». Il s'accorde avec le participe, donc c'est un nom
+ * singulier, masculin devant « puni », qui suit « et », « ou », « mais » ou une virgule. Le contrôle ne dépend d'aucune liste de verbes.
+ */
+const SECOND_SUJET = {
+  puni: /(?:,| et| ou| mais| que),? (?:l'|(?:le|un|son|leur|ce(?! soit)|cet|celui|celui-ci|tout|chaque|chacun|aucun|il)(?!\p{L}))/giu,
+  punie:
+    /(?:,| et| ou| mais| que),? (?:l'|(?:la|une|sa|son|leur|cette|celle|celle-ci|toute|chaque|chacune|aucune|elle)(?!\p{L}))/giu,
+}
+/** Avant le premier infinitif, « pour le prêteur ou le bailleur » énumère les personnes : aucune règle n'a pu commencer. */
+const INFINITIF =
+  /(?<!\p{L})(?:(?:de|d'|à)(?: ne pas)? ?(?:se |s'|lui |leur |y )?|ne pas )\p{L}+(?:er|ir|re)(?!\p{L})/iu
+
 /** Description des faits, gardée mot pour mot. Seuls ses renvois sont lus ; un seul qui échappe, et le noyau s'abstient. */
-function faits(texte: string, decalage: number): Designation {
+function faits(texte: string, decalage: number, accord: 'puni' | 'punie'): Designation {
   const refus = (motif: Abstention, pourquoi: string) => new Refus(motif, `« ${texte} » ${pourquoi}`)
   if (texte.includes('§')) throw refus('designation_conditionnelle', 'contient un renvoi non lu')
   const renvois: Renvoi[] = []
@@ -228,12 +241,21 @@ function faits(texte: string, decalage: number): Designation {
     if (!CONNUS_FAITS.has(mot) || (/^[a-z]$/.test(mot) && !apostrophe && !/^[ay]$/.test(mot)))
       throw refus('mot_hors_lexique', `contient « ${mot} »`)
     const avant = mots[i - 1]?.[2] ?? ''
-    if (ouvre(mot, avant, mots[i + 1]?.[2] ?? '', mots[i + 2]?.[2] ?? '')) libre = i
+    if (ouvre(mot, avant, mots[i + 1]?.[2] ?? '', mots[i + 2]?.[2] ?? '')) {
+      if (libre !== null) throw refus('phrase_non_reconnue', 'a une proposition sans verbe reconnu')
+      libre = i
+    }
     if (!CONJUGUES.has(mot) && !(AMBIGUS.has(mot) && !DETERMINANTS.has(avant))) return
     if (libre === null || i - libre > PORTEE)
       throw refus('phrase_non_reconnue', `a peut-être une autre règle, par « ${mot} »`)
     libre = null
   })
+  if (libre !== null) throw refus('phrase_non_reconnue', 'a une proposition sans verbe reconnu')
+  if (!/^(?:la |toute |l'inobservation )/i.test(texte) !== (accord === 'puni'))
+    throw refus('phrase_non_reconnue', 'ne s’accorde pas avec la peine')
+  for (const m of reste.matchAll(SECOND_SUJET[accord]))
+    if (accord === 'punie' || INFINITIF.test(reste.slice(0, m.index)))
+      throw refus('phrase_non_reconnue', `a peut-être un second sujet : « ${m[0].trim()} »`)
   // « Le fait de F est interdit et est puni… » : une seconde règle, coupée au milieu.
   if (/(?:^|[ '])(?:et|ou|ni|mais|qui|que|ne|sinon|il|elle)$/u.test(reste.replace(/,$/, '')))
     throw refus('phrase_non_reconnue', 'n’est pas une description complète')
@@ -284,7 +306,7 @@ const FORMES: Forme[] = [
   ...PEINES.map(
     (peine): Forme => ({
       nom: 'peine',
-      motif: new RegExp(String.raw`^(?<faits>${FAITS}.+?),? est punie? ${peine}\.$`, 'u'),
+      motif: new RegExp(String.raw`^(?<faits>${FAITS}.+?),? est (?<accord>punie?) ${peine}\.$`, 'u'),
       lire: (g, ou, passage) => {
         const lue = (cle: string, lire: typeof lireMesure, unites: Unite[]): Mesure | null => {
           if (g[cle] === undefined) return null
@@ -296,7 +318,7 @@ const FORMES: Forme[] = [
         const p: Peine = {
           genre: 'peine',
           passage,
-          faits: faits(g.faits ?? '', ou('faits')),
+          faits: faits(g.faits ?? '', ou('faits'), g.accord as 'puni' | 'punie'),
           emprisonnement: lue('duree', lireMesure, ['mois', 'an']),
           amende: lue('amende', lireMesure, ['centime']) ?? lue('amende2', lireMesure, ['centime']),
           classe: lue('classe', lireClasse, ['classe']),

@@ -163,6 +163,14 @@ describe('peines', () => {
       `Le fait de ne fournir que des renseignements inexacts fait obstacle à l'agrément et le professionnel ${fin}`,
       `Le fait de ne remettre que des documents inexacts est illicite et le professionnel ${fin}`,
       `Le fait de ne remettre que celle-ci est illicite et le professionnel ${fin}`,
+      // Quatrième revue adverse : verbe oublié, « dont » sans verbe, pronom pris pour un article.
+      `Le fait de fournir des renseignements inexacts fausse la concurrence et le professionnel ${fin}`,
+      `Le fait de ne pas fournir les documents demandés, dont le contrat, fait obstacle à l'agrément et le professionnel ${fin}`,
+      `Le fait de diffuser des images du mineur sans son accord le menace et le professionnel ${fin}`,
+      `Le fait de fournir des documents inexacts fausse la concurrence dont l'employeur ${fin}`,
+      `Le fait pour l'employeur ou le bailleur de vendre fausse la concurrence, et tout professionnel ${fin}`,
+      `La violation des obligations fausse la concurrence et l'agence est punie d'une amende de 10 euros.`,
+      `La violation des obligations ${fin}`,
       `Le fait § de vendre ${fin}`,
       `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
     ])
