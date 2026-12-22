@@ -168,6 +168,11 @@ test('le contrôle global accepte le contrat N1 en attente et refuse N2 avant ap
     rmSync(join(corpus, 'analyses', `${autre}.v2.md`))
     sansCalcul(id)
     expect(check(first).stderr.toString()).toContain('doit déclarer son interface')
+    // La v3 rétablit le calcul : la v2 hors périmètre, historique, n'a pas à recevoir de déclaration.
+    const v3 = join(corpus, 'analyses', `${id}.v3.md`)
+    writeFileSync(v3, sheet(3, 'décimal'))
+    expect(check(first).stderr.toString()).not.toContain('doit déclarer son interface')
+    rmSync(v3)
     writeFileSync(v2, sheet(2, 'décimal'))
     const second = commit(dir)
 

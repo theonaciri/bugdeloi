@@ -465,6 +465,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     await vider()
     const v1 = `translate-${id}-v1`
     const v2 = `translate-${id}-v2`
+    const v3 = `translate-${id}-v3`
     const revisionId = `${taskId}-v2`
     const [article] = await db.select().from(legalArticle).where(eq(legalArticle.id, id))
     const lire = async (tache: string) =>
@@ -541,14 +542,28 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
 
       // Une tâche en main n'est jamais modifiée.
       await ecrire((tx) =>
-        tx.update(deskTask).set({ priority: 0, leaseDigest: 'tenu' }).where(eq(deskTask.id, v2)),
+        tx
+          .update(deskTask)
+          .set({ priority: 0, leaseDigest: 'tenu', leaseExpiresAt: new Date(Date.now() + 60_000) })
+          .where(eq(deskTask.id, v2)),
       )
       await examinerTraductions(db, fiches(null))
       expect((await lire(v2))?.priority).toBe(0)
+
+      // Bail expiré sur une correction : la tâche suit la nouvelle fiche et perd son ancien bail.
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({ priority: 30, leaseExpiresAt: new Date(Date.now() - 60_000) })
+          .where(eq(deskTask.id, v2)),
+      )
+      await examinerTraductions(db, fiches('Essai@v3'))
+      expect(await lire(v2)).toBeNull()
+      expect(await lire(v3)).toMatchObject({ priority: 0, leaseDigest: null })
     } finally {
       await ecrire(async (tx) => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, v1))
-        for (const t of [v1, v2, revisionId]) await tx.delete(deskTask).where(eq(deskTask.id, t))
+        for (const t of [v1, v2, v3, revisionId]) await tx.delete(deskTask).where(eq(deskTask.id, t))
       })
     }
   })
@@ -608,6 +623,89 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     } finally {
       await ecrire(async (tx) => {
         for (const t of [tache, revisionId]) {
+          await tx.delete(event).where(eq(event.subject, t))
+          await tx.delete(deskTask).where(eq(deskTask.id, t))
+        }
+        await tx.delete(legalArticle).where(eq(legalArticle.id, node))
+      })
+    }
+  })
+
+  test('une correction rendue après une nouvelle fiche ne rouvre pas l’ancien code', async () => {
+    const spec = [...frozenInterfaces().values()].find((s) => {
+      const c = contratDe(s.legiarti)
+      return c && s.interface.endsWith('@v2') && !nomDejaPris(c.declaration)
+    })
+    if (!spec) throw new Error('Aucune fiche v2 libre')
+    const node = spec.legiarti
+    const [v1, v2] = [`translate-${node}-v1`, `translate-${node}-v2`]
+    const loi = 'Le droit est ouvert.'
+    try {
+      await appeler('prendre_travail', { modele: 'a', role: 'traduire' })
+      await ecrire(async (tx) => {
+        await tx.insert(legalArticle).values({
+          id: node,
+          textId: CODES.CT.id,
+          sectionId: section,
+          num: 'L9-7',
+          etat: 'VIGUEUR',
+          type: 'AUTONOME',
+          dateDebut: '2020-01-01',
+          contentHtml: `<p>${loi}</p>`,
+          contentText: loi,
+          textSha256: sha256Hex(loi),
+        })
+        await tx.insert(deskTask).values({
+          id: v1,
+          role: 'translate',
+          priority: 30,
+          releaseReason: 'other',
+          payload: {
+            node,
+            legal_units: [
+              {
+                legiarti: node,
+                date_debut: '2020-01-01',
+                date_fin: null,
+                text: loi,
+                text_sha256: sha256Hex(loi),
+                source_url: '',
+              },
+            ],
+            interface: spec.interface.replace('@v2', '@v1'),
+            context_pack: { objective: '', code_title: '', article_number: 'L9-7' },
+            blind_to: [],
+            allowed_paths: ['ct/article_l9-7.catala_fr'],
+          },
+        })
+        await tx.insert(workSubmission).values({
+          taskId: v1,
+          role: 'translate',
+          node,
+          textSha256: sha256Hex(loi),
+          session: 'ancienne',
+          handle: 'a',
+          family: 'openai',
+          model: 'x',
+          status: 'refusee',
+          note: 'Remarque ancienne.',
+          form: { regles: [], tests: [] },
+          path: 'x',
+          content: 'x',
+          startedAt: new Date(),
+        })
+      })
+      const prise = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'traduire' })
+      expect(prise.t).toContain('INTERFACE FIGÉE')
+      expect(prise.t).not.toContain('Remarque ancienne')
+      expect(await db.select().from(deskTask).where(eq(deskTask.id, v1))).toEqual([])
+      const [apres] = await db.select().from(deskTask).where(eq(deskTask.id, v2))
+      expect(apres?.payload.interface).toBe(spec.interface)
+      expect(apres?.leaseDigest).not.toBeNull()
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(eq(workSubmission.node, node))
+        for (const t of [v1, v2]) {
           await tx.delete(event).where(eq(event.subject, t))
           await tx.delete(deskTask).where(eq(deskTask.id, t))
         }

@@ -461,8 +461,15 @@ for (const file of v2Analyses) {
   }
   const block = interfaceBlock(fiche)
   const article = /LEGIARTI\d{12}/.exec(file)?.[0] ?? ''
-  // Une réécriture peut conclure que l'article ne calcule rien. Une traduction déjà fusionnée exige, elle, une interface.
-  if (!block && !sheetNeedsInterface(fiche) && !seenLegiarti.has(article)) continue
+  // Une réécriture peut conclure que l'article ne calcule rien. Une traduction exige une interface dans la dernière
+  // fiche seulement : une version antérieure hors périmètre reste telle quelle.
+  const suivante = file.replace(/\.v(\d+)\.md$/, (_, n) => `.v${Number(n) + 1}.md`)
+  if (
+    !block &&
+    !sheetNeedsInterface(fiche) &&
+    (!seenLegiarti.has(article) || existsSync(join(workdir, suivante)))
+  )
+    continue
   if (!block) {
     console.error(`[N1 ECHEC] ${file} : une fiche v2+ doit déclarer son interface dans un bloc \`\`\`catala.`)
     process.exit(1)

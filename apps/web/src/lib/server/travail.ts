@@ -48,7 +48,22 @@ import {
   workError,
   workSubmission,
 } from '@bugdeloi/db'
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { claimOneInTx, logDeskEvent, type Tx } from './desk.ts'
 import { notaText, taskLabel } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
@@ -481,11 +496,14 @@ interface Fiches {
 }
 const enLigne: Fiches = { spec: (legiarti) => frozenInterfaces().get(legiarti), obstacle }
 
-/** Prochain état d'une traduction non commencée, d'après la fiche en ligne. `null` : rien à changer. */
-function etatSelonFiche(
-  t: Ouverte,
-  fiches: Fiches,
-): { priority: number; motif?: string; interface_?: string } | null {
+interface Suite {
+  priority: number
+  motif?: string
+  interface_?: string
+}
+
+/** Ce que la fiche en ligne impose à une traduction ouverte. `null` : rien à changer. */
+function suiteSelonFiche(t: Ouverte, fiches: Fiches): Suite | null {
   const spec = fiches.spec(t.payload.node)
   // La fiche la plus récente classe l'article hors périmètre : il n'y a plus rien à traduire.
   if (!spec) return t.priority === PAUSE.sansObjet ? null : { priority: PAUSE.sansObjet }
@@ -496,57 +514,72 @@ function etatSelonFiche(
   return t.priority < 0 || nouvelle ? { priority: 0, interface_: spec.interface } : null
 }
 
+/** Applique cette suite à la tâche, si `condition` tient encore, et lui retire son bail. */
+async function appliquerSuite(tx: Tx, t: Ouverte, suite: Suite, condition: SQL | undefined) {
+  const change = {
+    leaseDigest: null,
+    leaseExpiresAt: null,
+    leaseContext: null,
+    releaseReason: suite.interface_ ? null : ('interface_too_weak' as const),
+  }
+  if (!suite.interface_) {
+    const [mise] = await tx
+      .update(deskTask)
+      .set({ ...change, priority: suite.priority })
+      .where(condition)
+      .returning({ id: deskTask.id })
+    if (mise && suite.motif) await ouvrirRevision(tx, t.payload, suite.motif)
+    return
+  }
+  // Nouveau contrat, nouvelle tâche : les dépôts faits contre l'ancien restent sous l'ancien identifiant.
+  const id = translationTaskId({ legiarti: t.payload.node, interface: suite.interface_ })
+  const [prise] =
+    id === t.id ? [] : await tx.select({ id: deskTask.id }).from(deskTask).where(eq(deskTask.id, id))
+  await tx
+    .update(deskTask)
+    .set(
+      prise
+        ? { ...change, priority: PAUSE.sansObjet }
+        : {
+            ...change,
+            id,
+            priority: suite.priority,
+            payload: { ...t.payload, interface: suite.interface_ },
+          },
+    )
+    .where(condition)
+}
+
 const LOT = 20
 let examen: Promise<void> | null = null
 /**
  * Hors de toute prise, une fois par version en ligne : met en pause les traductions que leur fiche empêche, ouvre la
  * réécriture de cette fiche, et relance celles qu'une nouvelle version a débloquées. Les fichiers sont lus avant ;
- * chaque lot est une transaction courte qui ne touche qu'aux tâches encore dans l'état lu.
+ * chaque lot est une transaction courte qui ne touche qu'aux tâches libres, encore dans l'état lu.
  */
 export async function examinerTraductions(database: Db, fiches: Fiches = enLigne): Promise<void> {
   const ouvertes = await database
     .select({ id: deskTask.id, payload: deskTask.payload, priority: deskTask.priority })
     .from(deskTask)
-    .where(and(eq(deskTask.role, 'translate'), isNull(deskTask.completedAt), lte(deskTask.priority, 0)))
+    .where(and(eq(deskTask.role, 'translate'), isNull(deskTask.completedAt)))
   const changements = ouvertes.flatMap((t) => {
-    const suite = etatSelonFiche(t, fiches)
+    const suite = suiteSelonFiche(t, fiches)
     return suite ? [{ t, suite }] : []
   })
   for (let i = 0; i < changements.length; i += LOT)
     await database.transaction(async (tx) => {
-      for (const { t, suite } of changements.slice(i, i + LOT)) {
-        const inchangee = and(
-          eq(deskTask.id, t.id),
-          eq(deskTask.priority, t.priority),
-          isNull(deskTask.completedAt),
-          isNull(deskTask.leaseDigest),
+      for (const { t, suite } of changements.slice(i, i + LOT))
+        await appliquerSuite(
+          tx,
+          t,
+          suite,
+          and(
+            eq(deskTask.id, t.id),
+            eq(deskTask.priority, t.priority),
+            isNull(deskTask.completedAt),
+            or(isNull(deskTask.leaseDigest), lte(deskTask.leaseExpiresAt, now)),
+          ),
         )
-        if (suite.interface_) {
-          // Nouveau contrat, nouvelle tâche : les dépôts faits contre l'ancien restent sous l'ancien identifiant.
-          const id = translationTaskId({ legiarti: t.payload.node, interface: suite.interface_ })
-          const [prise] = id === t.id ? [] : await tx.select().from(deskTask).where(eq(deskTask.id, id))
-          if (prise) {
-            await tx.update(deskTask).set({ priority: PAUSE.sansObjet }).where(inchangee)
-            continue
-          }
-          await tx
-            .update(deskTask)
-            .set({
-              id,
-              priority: suite.priority,
-              payload: { ...t.payload, interface: suite.interface_ },
-              releaseReason: null,
-            })
-            .where(inchangee)
-          continue
-        }
-        const [mise] = await tx
-          .update(deskTask)
-          .set({ priority: suite.priority })
-          .where(inchangee)
-          .returning({ id: deskTask.id })
-        if (mise && suite.motif) await ouvrirRevision(tx, t.payload, suite.motif)
-      }
     }, readWrite)
 }
 
@@ -614,19 +647,11 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
         const claim = await claimOneInTx(tx, { handle: pseudo, role: travail, family: famille, context })
         if (!claim) break
         const { id, node } = claim.task
-        const motif = travail === 'translate' ? obstacle(node) : null
-        if (motif) {
-          // Tâche créée après l'examen : même suite que lui, réécriture de la fiche comprise.
-          const calculable = frozenInterfaces().has(node)
-          await tx
-            .update(deskTask)
-            .set({
-              ...libre,
-              priority: calculable ? PAUSE.obstacle : PAUSE.sansObjet,
-              releaseReason: 'interface_too_weak',
-            })
-            .where(eq(deskTask.id, id))
-          if (calculable) await ouvrirRevision(tx, claim.task, motif)
+        // Tâche créée, rendue ou restée sous bail après l'examen : la fiche en ligne décide avant toute remise.
+        const ouverte = { id, payload: claim.task, priority: 0 }
+        const suite = travail === 'translate' ? suiteSelonFiche(ouverte, enLigne) : null
+        if (suite) {
+          await appliquerSuite(tx, ouverte, suite, eq(deskTask.id, id))
           continue
         }
         const source = await lireArticle(tx, node)
