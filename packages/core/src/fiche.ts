@@ -367,6 +367,13 @@ function aligner(form: FicheForm): FicheForm {
     entrees: form.entrees.map(renommer),
     resultats: form.resultats.map(renommer),
     structures: form.structures.map((s) => ({ ...s, champs: s.champs.map(renommer) })),
+    // Sans cela, l'agent suivant lit « R271_1Personne » dans la liste et « R2711Personne » dans les règles.
+    enumerations: form.enumerations.map((e) => ({
+      ...e,
+      variantes: e.variantes.map((v) =>
+        /[\s_-]/.test(v.nom) && nomType(v.nom) ? { ...v, nom: nomType(v.nom) } : v,
+      ),
+    })),
     regles: form.regles.map((r) => ({
       ...r,
       si: texte(r.si),
@@ -1075,7 +1082,13 @@ export function rendre(
       '',
       '### Entrées',
       '',
-      ...form.entrees.map((c) => `- \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
+      // La traduction porte la même borne en assertion : sans cette ligne, la relecture demandait une règle pour ce cas.
+      `- \`date_d_application\` : date à laquelle le texte est appliqué. Cette fiche ne vaut que pour la version du ${source.dateDebut} : une date antérieure${
+        source.dateFin && !source.dateFin.startsWith('2999') ? `, ou à partir du ${source.dateFin},` : ''
+      } est refusée et ne donne aucun résultat.`,
+      ...form.entrees
+        .filter((c) => nomVariable(c.nom) !== 'date_d_application')
+        .map((c) => `- \`${nomVariable(c.nom)}\` : ${phrase(c.sens)}`),
       ...listesRecues(form).map(
         (nom) =>
           `- \`${nom}_est_complète\` : la liste contient tous les éléments concernés, sans doublon. Sinon, un résultat qui dépend de l'ensemble de la liste est une donnée manquante.`,

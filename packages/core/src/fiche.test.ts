@@ -190,6 +190,7 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   expect(codes({ ...form, ambiguites: [] })).toEqual(['LECTURE_SANS_AMBIGUITE'])
   const { path, content } = rendre(source, lireFormulaire(form), options)
   expect(content).toContain('-- FaitNonRenseigné')
+  expect(content).toContain(`ne vaut que pour la version du ${source.dateDebut} : une date antérieure`)
   expect(
     sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
   ).toEqual([])
@@ -457,6 +458,8 @@ test('les noms s’écrivent partout comme dans la déclaration', () => {
   expect(lu.regles.at(-1)?.alors).toBe('recevable est vrai pour un retraité')
   expect(lu.entrees.map((e) => e.nom)).toContain('mention_d344_5_8')
   expect(controler(lu, segments, mesures)).toEqual([])
+  // La liste des variantes suit : l'agent suivant ne lit pas deux noms pour une même valeur.
+  expect(lu.enumerations[0]?.variantes.map((v) => v.nom)).toEqual(['EnActivité', 'Retraité'])
   // Deux champs qui ne diffèrent que par un accent restent distincts ; un nom approché entre les deux ne change pas.
   const champ = (nom: string) => ({ nom, type: 'date', sens: 'Date reçue du dossier.' })
   const proches = lireFormulaire({

@@ -290,7 +290,7 @@ function texteTache(
     '  Un taux ou un pourcentage est un décimal en fraction : 80 % s’écrit 0,8. Écris l’unité de chaque nombre dans « sens ».',
     '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
     '  Pour chaque liste X, le serveur ajoute « X_est_complète ». Écris une règle pour le cas où ce n’est pas vrai : un total ou un maximum exact est alors une donnée manquante, mais ce qui est déjà certain le reste (120 € reçus suffisent à dépasser un plafond de 100 €).',
-    '  « date_d_application » choisit la version du texte : le serveur la fournit toujours. N’écris aucune règle où elle est inconnue.',
+    '  « date_d_application » choisit la version du texte : le serveur la fournit toujours et refuse une date hors de cette version. N’écris aucune règle pour une date inconnue ou antérieure.',
     '- enumerations : nom et variantes (deux au moins) [{nom, type?, sens}]. structures : nom et champs [{nom, type, sens}].',
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
     '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',
