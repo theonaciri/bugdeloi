@@ -432,6 +432,30 @@ test('« un » devant un nom de seuil est un article, pas le nombre 1', () => {
   expect(lire('La durée est supérieure à un mois.')).toEqual(['un mois'])
 })
 
+test('un nombre en lettres se lit en entier', () => {
+  const lire = (phrase: string) => relever(decouper(`<p>${phrase}</p>`)).map((m) => m.texte)
+  // L. 312-1-5 : le serveur relevait « huit mois ».
+  expect(lire('Il entre en vigueur dix-huit mois après la publication.')).toEqual(['dix-huit mois'])
+  for (const n of [
+    'vingt et un jours',
+    'vingt-et-un jours',
+    'soixante et onze ans',
+    'cent vingt jours',
+    'trois cent soixante-cinq jours',
+    'quatre-vingt-dix-neuf ans',
+    'deux mille heures',
+    'dix-sept semaines',
+  ])
+    expect(lire(`Le délai est de ${n}.`)).toEqual([n])
+  // Deux nombres voisins restent deux nombres.
+  expect(lire('Un délai de deux mois et trois jours, ou de dix ou douze ans.')).toEqual([
+    'deux mois',
+    'trois jours',
+    'douze ans',
+  ])
+  expect(lire('Le conseil comprend au moins vingt et un membres.')).toEqual(['au moins vingt et un'])
+})
+
 test('les noms s’écrivent partout comme dans la déclaration', () => {
   const lu = lireFormulaire({
     ...juste,
