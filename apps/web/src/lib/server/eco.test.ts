@@ -161,6 +161,8 @@ test('un fait de champ est nettoyé, booléen, unique et cite son segment', () =
     [fait('date_d_application')],
     [fait('visee'), fait('visee')],
     [fait('visee', [])],
+    [fait('visee', ['M1'])],
+    [fait('condition')],
     [['A1', 'visee', 'x']],
   ])
     expect(codes({ champ })).toContain('FORMAT_COURT')
@@ -195,6 +197,16 @@ test('une correction vise les lignes du modèle et garde champ', () => {
   ])
   const change = corriger({ modifications: { ajouter }, champ: [[['A1'], 'autre', 'Une autre condition.']] })
   expect(change.form?.entrees[0]?.nom).toBe('autre')
+
+  // Seul champ est à corriger : avec ou sans « modifications » vides.
+  const faux = analyserCourt(s, fiche({ champ: [[['A1', 'A99'], 'visee', 'La commission est visée.']] }))
+  expect(faux.erreurs[0]?.message).toContain('champ n°1 : A99')
+  if (!faux.brouillon || !faux.revision) throw Error('brouillon absent')
+  const { revision } = faux
+  const champ = [[['A1'], 'visee', 'La commission est visée.']]
+  for (const envoi of [{ champ }, { champ, modifications: {} }])
+    expect(analyserCourt(s, { revision, ...envoi }, { ...faux.brouillon, revision }).erreurs).toEqual([])
+  expect(analyserCourt(s, { revision }, { ...faux.brouillon, revision }).erreurs).not.toEqual([])
 })
 
 test('les libellés de cas au pluriel, accordés ou après un repère sont lus', () => {

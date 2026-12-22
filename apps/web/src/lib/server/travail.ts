@@ -1336,7 +1336,19 @@ async function ouvrirDepot(
       .limit(1)
     if (!fait) return { etat: 'bail_clos' }
     const { handle, family, model, session } = fait
-    return { etat: 'deja_accepte', identite: { pseudo: handle, famille: family, modele: model, session } }
+    // Une session courte s'arrête aussi quand sa réponse s'est perdue.
+    const [prise] = await tx
+      .select({ id: workError.id })
+      .from(workError)
+      .where(
+        and(eq(workError.taskId, fait.taskId), eq(workError.session, session), eq(workError.code, ECO_PRISE)),
+      )
+      .limit(1)
+    const court = prise ? { court: true } : {}
+    return {
+      etat: 'deja_accepte',
+      identite: { ...court, pseudo: handle, famille: family, modele: model, session },
+    }
   }
   const identite = identiteDuBail(row)
   const source = await lireArticle(tx, row.payload.node)
@@ -1494,7 +1506,7 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
 function correctionCourte(essai: NonNullable<DeskLeaseContext['essaiCourt']>) {
   const { form, champ } = (essai.brouillon ?? {}) as Partial<Brouillon>
   const consigne = essai.revision
-    ? `Renvoie uniquement {"revision":"${essai.revision}","modifications":{"remplacer":{"segments":{"1":{"id":"A1","classe":"…","raison":"…"}}}}}. Numéros dès 1. Éléments en objets nommés (segments: id/classe/raison, mesures: id/usage/explication, champs: nom/type/sens, regles: segments/si/alors/sauf, exemples: cas/mesures/donnees/resultat). ajouter prend des listes d’objets, retirer des listes de numéros. Pour changer champ, ajoute "champ" en entier à côté de "modifications". Les règles « hors champ » et « donnée manquante » restent écrites par le serveur.`
+    ? `Renvoie uniquement {"revision":"${essai.revision}","modifications":{"remplacer":{"segments":{"1":{"id":"A1","classe":"…","raison":"…"}}}}}. Numéros dès 1. Éléments en objets nommés (segments: id/classe/raison, mesures: id/usage/explication, champs: nom/type/sens, regles: segments/si/alors/sauf, exemples: cas/mesures/donnees/resultat). ajouter prend des listes d’objets, retirer des listes de numéros. Pour changer champ, envoie "champ" en entier, seul avec "revision" ou à côté de "modifications". Les règles « hors champ » et « donnée manquante » restent écrites par le serveur.`
     : 'Renvoie le formulaire court complet.'
   return [
     'Une seule correction avec le même bail dans formulaire.court.',

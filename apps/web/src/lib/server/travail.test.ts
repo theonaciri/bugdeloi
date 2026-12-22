@@ -342,6 +342,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(ok.t).toContain('ACCEPTÉ')
       const rejoue = await envoyer({ revision, modifications: { ajouter: { mesures: f.mesures } } })
       expect(rejoue.t).toContain('SESSION TERMINÉE')
+      // Rejoué sans l'enveloppe « court », le dépôt accepté ne donne pas non plus de tâche ordinaire.
+      const nu = await appeler('deposer_travail', { bail: un.bail, formulaire: compact })
+      expect(nu.t).toContain('SESSION TERMINÉE')
+      expect(nu.bail).toBe('')
       expect(rejoue.bail).toBe('')
       expect(await statuts()).toEqual(['lecture'])
       const deux = await appeler('prendre_travail', { modele: 'autre', role: 'analyser' })

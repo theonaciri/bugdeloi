@@ -187,13 +187,7 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
               : verdict.etat === 'fiche_en_cause'
                 ? 'ALERTE REÇUE. La fiche part en réécriture avec ton constat, et cette traduction attend.'
                 : 'Tâche rendue.'
-      if (
-        verdict.identite.court ||
-        (verdict.etat === 'deja_accepte' &&
-          args.formulaire &&
-          typeof args.formulaire === 'object' &&
-          'court' in args.formulaire)
-      )
+      if (verdict.identite.court)
         return texte(`${accuse} SESSION TERMINÉE. Un seul dossier par session courte.`)
       return texte(`${accuse} Tâche suivante :\n\n${await suivant(verdict.identite)}`)
     },

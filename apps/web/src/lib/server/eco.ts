@@ -129,7 +129,11 @@ const lireChamp = (brut: unknown): Champ[] =>
       si: c.nom,
       alors: c.sens,
     })),
-  }).regles.map((r) => ({ segments: r.segments, nom: nomVariable(r.si), sens: r.alors }))
+  }).regles.map((r) => {
+    const nom = nomVariable(r.si)
+    // Un mot réservé serait renommé ici sans l'être dans les règles du modèle : il est refusé plus bas.
+    return { segments: r.segments, nom: nom === `${r.si.toLowerCase()}_retenu` ? '' : nom, sens: r.alors }
+  })
 
 const avecFaits = (form: FicheForm, champ: Champ[]) => {
   const declares = new Set(form.entrees.map((e) => nomVariable(e.nom)))
@@ -197,11 +201,18 @@ export function analyserCourt(source: ArticleSource, input: unknown, base?: Brou
     )
       invalide('Révision ou modification invalide.')
     else {
-      const change = modifier(base.form, input.modifications ?? {})
-      erreurs.push(...change.erreurs)
-      Object.assign(data, change.form, { champ: base.champ })
+      const demande = input.modifications ?? {}
+      // Une correction peut ne porter que sur champ.
+      if (input.champ !== undefined && objet(demande) && !Object.keys(demande).length)
+        Object.assign(data, base.form)
+      else {
+        const change = modifier(base.form, demande)
+        erreurs.push(...change.erreurs)
+        Object.assign(data, change.form)
+      }
+      data.champ = base.champ
+      if (input.champ !== undefined) lireLignes({ champ: input.champ })
     }
-    if (input.champ !== undefined) lireLignes({ champ: input.champ })
   } else lireLignes(input)
   function lireLignes(envoi: Record<string, unknown>) {
     for (const [cle, rows] of Object.entries(envoi)) {
@@ -256,11 +267,16 @@ export function analyserCourt(source: ArticleSource, input: unknown, base?: Brou
   for (const [i, c] of champ.entries()) {
     const deja = form.entrees.find((e) => nomVariable(e.nom) === c.nom)
     if (!c.nom || c.nom === 'date_d_application' || form.resultats.some((r) => nomVariable(r.nom) === c.nom))
-      invalide(`champ n°${i + 1} : donne un nom de fait, distinct des résultats et de la date d’application.`)
+      invalide(
+        `champ n°${i + 1} : donne un nom de fait précis, distinct des résultats, de la date d’application et des mots réservés de Catala.`,
+      )
     else if (champ.findIndex((x) => x.nom === c.nom) !== i)
       invalide(`champ n°${i + 1} : « ${c.nom} » est donné deux fois.`)
-    else if (deja && !/^(?:optionnel de )?bool/i.test(deja.type))
+    else if (deja && !/^(?:optionnel(?:le)? de )?(?:bool(?:[ée]en|ean)?|oui[_ /]non)$/i.test(deja.type))
       invalide(`champ n°${i + 1} : « ${c.nom} » est un fait vrai ou faux, pas « ${deja.type} ».`)
+    const inconnus = c.segments.filter((id) => !segments.some((x) => x.id === id))
+    if (inconnus.length)
+      invalide(`champ n°${i + 1} : ${inconnus.join(', ')} n’est pas un segment. Cite l’un de ceux du texte.`)
     if (!c.segments.length) invalide(`champ n°${i + 1} : cite les segments qui posent cette condition.`)
   }
   const verifier = (f: FicheForm) =>
