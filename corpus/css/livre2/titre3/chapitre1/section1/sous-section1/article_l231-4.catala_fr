@@ -1,0 +1,388 @@
+#### Article L231-4|LEGIARTI000006741845
+
+En cas de dissolution du conseil ou du conseil d'administration d'un organisme du régime général de sécurité sociale au cours des quatre premières années suivant sa désignation, il est procédé à de nouvelles désignations pour la durée du mandat restant à courir jusqu'au renouvellement suivant de l'ensemble des conseils ou des conseils d'administration.
+
+Interface `NouvellesDésignationsAprèsDissolution@v1`. Version applicable à compter du 2004-08-17, sans date de fin connue.
+
+```catala
+déclaration énumération NouvellesDésignationsAprèsDissolutionBornesDeLaFenêtre:
+  -- JourAnniversaireInclus
+  -- JourAnniversaireExclu
+  -- ÀQualifier
+
+déclaration structure NouvellesDésignationsAprèsDissolutionMandatRestant:
+  donnée fin_du_mandat contenu date
+  donnée durée_restante contenu durée
+
+déclaration énumération NouvellesDésignationsAprèsDissolutionDécision:
+  -- NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant
+  -- AucuneNouvelleDésignation
+  -- ÀQualifierDécision
+
+déclaration champ d'application NouvellesDésignationsAprèsDissolution:
+  entrée date_d_application contenu date
+  entrée date_de_désignation_du_conseil contenu optionnel de date
+  entrée date_de_dissolution contenu optionnel de date
+  entrée date_du_renouvellement_suivant contenu optionnel de date
+  entrée appréciation_bornes_de_la_fenêtre contenu NouvellesDésignationsAprèsDissolutionBornesDeLaFenêtre
+  résultat nouvelles_désignations contenu NouvellesDésignationsAprèsDissolutionDécision
+  interne des_connue contenu booléen
+  interne dis_connue contenu booléen
+  interne ren_connue contenu booléen
+  interne des_val contenu date
+  interne dis_val contenu date
+  interne ren_val contenu date
+  interne fin_fenetre contenu date
+  interne decision_requise contenu NouvellesDésignationsAprèsDissolutionDécision
+
+champ d'application NouvellesDésignationsAprèsDissolution:
+  # Article L231-4, LEGIARTI000006741845 : début de validité de la version.
+  assertion date_d_application >= |2004-08-17|
+
+  # Article L231-4, A1 : Dates reçues de désignation, de dissolution et de renouvellement suivant ; fenêtre de quatre ans à partir de la désignation.
+  définition des_connue égal à
+    selon date_de_désignation_du_conseil sous forme
+    -- Présent contenu d : vrai
+    -- Absent : faux
+
+  définition dis_connue égal à
+    selon date_de_dissolution sous forme
+    -- Présent contenu d : vrai
+    -- Absent : faux
+
+  définition ren_connue égal à
+    selon date_du_renouvellement_suivant sous forme
+    -- Présent contenu d : vrai
+    -- Absent : faux
+
+  définition des_val égal à
+    selon date_de_désignation_du_conseil sous forme
+    -- Présent contenu d : d
+    # Article L231-4, A1 : Dates reçues de désignation, de dissolution et de renouvellement suivant ; fenêtre de quatre ans à partir de la désignation.
+    -- Absent : |2000-01-01|
+
+  définition dis_val égal à
+    selon date_de_dissolution sous forme
+    -- Présent contenu d : d
+    # Article L231-4, A1 : Dates reçues de désignation, de dissolution et de renouvellement suivant ; fenêtre de quatre ans à partir de la désignation.
+    -- Absent : |2000-01-01|
+
+  définition ren_val égal à
+    selon date_du_renouvellement_suivant sous forme
+    -- Présent contenu d : d
+    # Article L231-4, A1 : Dates reçues de désignation, de dissolution et de renouvellement suivant ; fenêtre de quatre ans à partir de la désignation.
+    -- Absent : |2000-01-01|
+
+  définition fin_fenetre égal à Date.ajout_arrondi_inférieur de des_val, 4 an
+
+  # Article L231-4, A1 : Dissolution dans la fenêtre : nouvelles désignations pour le mandat restant jusqu'au renouvellement suivant ; renouvellement inconnu ou antérieur à la dissolution : à qualifier.
+  définition decision_requise égal à
+    si non ren_connue alors ÀQualifierDécision
+    sinon si ren_val < dis_val alors ÀQualifierDécision
+    sinon NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant { -- fin_du_mandat: ren_val -- durée_restante: ren_val - dis_val }
+
+  # Article L231-4, A1 : Hors fenêtre (avant la désignation ou après les quatre ans), aucune nouvelle désignation ; au jour anniversaire, selon la borne choisie ; date manquante : à qualifier.
+  définition nouvelles_désignations égal à
+    si des_connue et dis_connue et dis_val < des_val alors AucuneNouvelleDésignation
+    sinon si des_connue et dis_connue et dis_val > fin_fenetre alors AucuneNouvelleDésignation
+    sinon si non des_connue ou non dis_connue alors ÀQualifierDécision
+    sinon si dis_val = fin_fenetre alors (selon appréciation_bornes_de_la_fenêtre sous forme
+      -- JourAnniversaireInclus : decision_requise
+      -- JourAnniversaireExclu : AucuneNouvelleDésignation
+      -- ÀQualifier : ÀQualifierDécision)
+    sinon decision_requise
+```
+
+```catala
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionMandatRestant:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionMandatRestant:
+  # Cas d'essai synthétique (Article L231-4) : Désignation 2020-01-01, dissolution 2022-01-01 dans les quatre ans, renouvellement 2023-01-01 : 365 jours restants.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2022-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2023-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant { -- fin_du_mandat: |2023-01-01| -- durée_restante: 365 jour }))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionBorneIncluse:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionBorneIncluse:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le quatrième anniversaire, lecture inclus : nouvelles désignations, 366 jours restants (2024 bissextile).
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2024-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à JourAnniversaireInclus
+  assertion (cas.nouvelles_désignations = (NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant { -- fin_du_mandat: |2025-01-01| -- durée_restante: 366 jour }))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionBorneExclue:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionBorneExclue:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le quatrième anniversaire, lecture exclu : fenêtre close, aucune nouvelle désignation.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2024-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à JourAnniversaireExclu
+  assertion (cas.nouvelles_désignations = (AucuneNouvelleDésignation))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionBorneNonQualifiée:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionBorneNonQualifiée:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le quatrième anniversaire, borne non choisie : à qualifier.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2024-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (ÀQualifierDécision))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionVeilleDeLaBorne:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionVeilleDeLaBorne:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le 31 décembre 2023, avant le quatrième anniversaire : dans la fenêtre sous toute lecture, 367 jours restants.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2023-12-31|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant { -- fin_du_mandat: |2025-01-01| -- durée_restante: 367 jour }))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionLendemainDeLaBorne:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionLendemainDeLaBorne:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le 2 janvier 2024, après la fenêtre sous toute lecture : aucune nouvelle désignation.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2024-01-02|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (AucuneNouvelleDésignation))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionDissolutionAvantDésignation:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionDissolutionAvantDésignation:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution la veille de la désignation : l'article ne s'applique pas.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2019-12-31|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (AucuneNouvelleDésignation))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionDissolutionLeJourDeLaDésignation:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionDissolutionLeJourDeLaDésignation:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le jour même de la désignation, début de la fenêtre : requise, 366 jours restants jusqu'au 2021-01-01.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2020-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2021-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant { -- fin_du_mandat: |2021-01-01| -- durée_restante: 366 jour }))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionRenouvellementInconnu:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionRenouvellementInconnu:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution dans la fenêtre mais renouvellement non reçu : durée inconnue, à qualifier.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2022-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Absent
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (ÀQualifierDécision))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionRenouvellementIncohérent:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionRenouvellementIncohérent:
+  # Cas d'essai synthétique (Article L231-4) : Renouvellement antérieur à la dissolution : incohérent, à qualifier.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2022-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2021-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (ÀQualifierDécision))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionDésignationInconnue:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionDésignationInconnue:
+  # Cas d'essai synthétique (Article L231-4) : Date de désignation non reçue : la fenêtre ne peut être évaluée, à qualifier.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Absent
+  définition cas.date_de_dissolution égal à Présent contenu |2022-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2023-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (ÀQualifierDécision))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionDissolutionInconnue:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionDissolutionInconnue:
+  # Cas d'essai synthétique (Article L231-4) : Date de dissolution non reçue : à qualifier.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Absent
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2023-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (ÀQualifierDécision))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionHorsFenêtreRenouvellementInconnu:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionHorsFenêtreRenouvellementInconnu:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution après la fenêtre : aucune nouvelle désignation, même sans date de renouvellement.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2025-06-01|
+  définition cas.date_du_renouvellement_suivant égal à Absent
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (AucuneNouvelleDésignation))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleDissolutionEnCoursDeFenetre:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleDissolutionEnCoursDeFenetre:
+  # Cas d'essai synthétique (Article L231-4) : Conseil désigné le 01/01/2020, dissous le 01/01/2021 (première année), renouvellement suivant le 01/01/2022 : nouvelles désignations pour 365 jours restants.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2021-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2022-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à JourAnniversaireInclus
+  assertion (cas.nouvelles_désignations = (NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant { -- fin_du_mandat: |2022-01-01| -- durée_restante: 365 jour }))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleVeilleDuQuatriemeAnniversaire:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleVeilleDuQuatriemeAnniversaire:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le 31/12/2023, veille des quatre ans de la désignation du 01/01/2020 : dans la fenêtre quelle que soit la lecture ; renouvellement le 31/01/2024, 31 jours restants.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2023-12-31|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2024-01-31|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant { -- fin_du_mandat: |2024-01-31| -- durée_restante: 31 jour }))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleJourAnniversaireInclus:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleJourAnniversaireInclus:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le 01/01/2024, quatrième anniversaire de la désignation du 01/01/2020, lecture jour inclus : encore dans la fenêtre ; renouvellement le 01/02/2024, 31 jours restants.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2024-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2024-02-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à JourAnniversaireInclus
+  assertion (cas.nouvelles_désignations = (NouvellesDésignationsRequises contenu NouvellesDésignationsAprèsDissolutionMandatRestant { -- fin_du_mandat: |2024-02-01| -- durée_restante: 31 jour }))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleJourAnniversaireExclu:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleJourAnniversaireExclu:
+  # Cas d'essai synthétique (Article L231-4) : Mêmes dates, lecture jour exclu : la fenêtre est close, aucune nouvelle désignation.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2024-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2024-02-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à JourAnniversaireExclu
+  assertion (cas.nouvelles_désignations = (AucuneNouvelleDésignation))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleJourAnniversaireNonQualifie:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleJourAnniversaireNonQualifie:
+  # Cas d'essai synthétique (Article L231-4) : Mêmes dates, borne non qualifiée : le texte ne tranche pas, à qualifier.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2024-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2024-02-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (ÀQualifierDécision))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleLendemainDeLAnniversaire:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleLendemainDeLAnniversaire:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le 02/01/2024, après les quatre premières années de la désignation du 01/01/2020 : aucune nouvelle désignation quelle que soit la lecture.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2024-01-02|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2024-02-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à ÀQualifier
+  assertion (cas.nouvelles_désignations = (AucuneNouvelleDésignation))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleDissolutionAvantDesignation:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleDissolutionAvantDesignation:
+  # Cas d'essai synthétique (Article L231-4) : Dissolution le 31/12/2019, avant la désignation du 01/01/2020 : hors fenêtre, aucune nouvelle désignation.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2019-12-31|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2022-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à JourAnniversaireInclus
+  assertion (cas.nouvelles_désignations = (AucuneNouvelleDésignation))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleDateDeDissolutionInconnue:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleDateDeDissolutionInconnue:
+  # Cas d'essai synthétique (Article L231-4) : Date de dissolution inconnue : on ne sait pas si elle tombe dans la fenêtre, à qualifier et non pas aucune désignation.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Absent
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2022-01-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à JourAnniversaireInclus
+  assertion (cas.nouvelles_désignations = (ÀQualifierDécision))
+
+#[test]
+déclaration champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleRenouvellementAvantDissolution:
+  cas champ d'application NouvellesDésignationsAprèsDissolution
+
+champ d'application TestNouvellesDésignationsAprèsDissolutionAveugleRenouvellementAvantDissolution:
+  # Cas d'essai synthétique (Article L231-4) : Renouvellement daté avant la dissolution : données incohérentes, à qualifier.
+  définition cas.date_d_application égal à |2004-08-17|
+  définition cas.date_de_désignation_du_conseil égal à Présent contenu |2020-01-01|
+  définition cas.date_de_dissolution égal à Présent contenu |2021-01-01|
+  définition cas.date_du_renouvellement_suivant égal à Présent contenu |2020-06-01|
+  définition cas.appréciation_bornes_de_la_fenêtre égal à JourAnniversaireInclus
+  assertion (cas.nouvelles_désignations = (ÀQualifierDécision))
+
+```

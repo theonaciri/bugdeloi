@@ -1,0 +1,263 @@
+#### Article L177-1|LEGIARTI000006741482
+
+Les caisses de sécurité sociale procèdent, au moins une fois par an, au contrôle, dans des conditions déterminées par décret, des associations et organismes chargés de l'exécution des prestations à caractère familial ou domestique dont elles assurent, en tout ou partie, le financement, afin de s'assurer de la régularité des opérations financières et comptables et d'apprécier la qualité des prestations servies.
+
+Interface `ContrôleAnnuelDesPrestationsFamiliales@v1`. Version applicable à compter du 1998-12-27, sans date de fin connue.
+
+```catala
+déclaration énumération LectureDeLaPériodicitéAnnuelle:
+  -- AnnéeCivile
+  -- PériodeGlissanteDeDouzeMois
+
+déclaration énumération ÉtatDuContrôleAnnuel:
+  -- AucunContrôleConnu
+  -- ContrôleDû
+  -- ContrôleNonDû
+
+déclaration champ d'application ContrôleAnnuelDesPrestationsFamiliales:
+  entrée date_d_application contenu date
+  entrée date_du_dernier_contrôle contenu optionnel de date
+  entrée lecture_de_la_périodicité contenu LectureDeLaPériodicitéAnnuelle
+  résultat état_du_contrôle_annuel contenu ÉtatDuContrôleAnnuel
+  interne dernier_connu contenu booléen
+  interne dernier_val contenu date
+  interne année_dernier contenu entier
+  interne année_application contenu entier
+  interne échéance_glissante contenu date
+
+champ d'application ContrôleAnnuelDesPrestationsFamiliales:
+  # Article L177-1, LEGIARTI000006741482 : début de validité de la version.
+  assertion date_d_application >= |1998-12-27|
+
+  # Article L177-1, A1 : Le dernier contrôle connu, ou son absence, fonde l'échéance annuelle.
+  définition dernier_connu égal à
+    selon date_du_dernier_contrôle sous forme
+    -- Présent contenu d : vrai
+    -- Absent : faux
+
+  définition dernier_val égal à
+    selon date_du_dernier_contrôle sous forme
+    -- Présent contenu d : d
+    # Article L177-1, A1 : Le dernier contrôle connu, ou son absence, fonde l'échéance annuelle.
+    -- Absent : |1900-01-01|
+
+  définition année_dernier égal à Date.accès_année de dernier_val
+
+  définition année_application égal à Date.accès_année de date_d_application
+
+  # Article L177-1, A1 : Le dernier contrôle connu, ou son absence, fonde l'échéance annuelle.
+  définition échéance_glissante égal à Date.ajout_arrondi_inférieur de dernier_val, 1 an
+
+  # Article L177-1, A1 : Au moins une fois par an : sans contrôle connu, aucun contrôle connu ; par année civile, dû s'il n'y en a pas eu dans l'année de la date d'application ; par période glissante, dû à partir d'un an après le dernier.
+  définition état_du_contrôle_annuel égal à
+    si non dernier_connu alors AucunContrôleConnu
+    sinon (selon lecture_de_la_périodicité sous forme
+      -- AnnéeCivile : (si année_dernier < année_application alors ContrôleDû sinon ContrôleNonDû)
+      -- PériodeGlissanteDeDouzeMois : (si date_d_application >= échéance_glissante alors ContrôleDû sinon ContrôleNonDû))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAucunContrôleConnu:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAucunContrôleConnu:
+  # Cas d'essai synthétique (Article L177-1) : Pas de dernier contrôle connu : aucun contrôle connu, quelle que soit la lecture.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Absent
+  définition cas.lecture_de_la_périodicité égal à AnnéeCivile
+  assertion (cas.état_du_contrôle_annuel = (AucunContrôleConnu))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAucunContrôleGlissante:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAucunContrôleGlissante:
+  # Cas d'essai synthétique (Article L177-1) : Idem sous la lecture glissante.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Absent
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (AucunContrôleConnu))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesLecturesDivergentesCivile:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesLecturesDivergentesCivile:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 31 décembre 1997, évaluation en 1998 : rien dans l'année civile 1998, dû.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |1997-12-31|
+  définition cas.lecture_de_la_périodicité égal à AnnéeCivile
+  assertion (cas.état_du_contrôle_annuel = (ContrôleDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesLecturesDivergentesGlissante:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesLecturesDivergentesGlissante:
+  # Cas d'essai synthétique (Article L177-1) : Même dernier contrôle : l'échéance glissante est le 31 décembre 1998, après le 27 décembre 1998, non dû.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |1997-12-31|
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (ContrôleNonDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesGlissanteVeilleDeLÉchéance:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesGlissanteVeilleDeLÉchéance:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 28 décembre 1997 : échéance le 28 décembre 1998, lendemain de l'évaluation, non dû.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |1997-12-28|
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (ContrôleNonDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesGlissanteJourDeLÉchéance:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesGlissanteJourDeLÉchéance:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 27 décembre 1997 : échéance le 27 décembre 1998, jour de l'évaluation, dû.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |1997-12-27|
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (ContrôleDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesGlissanteLendemainDeLÉchéance:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesGlissanteLendemainDeLÉchéance:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 26 décembre 1997 : échéance dépassée, dû.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |1997-12-26|
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (ContrôleDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesCivilePremierJanvier:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesCivilePremierJanvier:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 1er janvier 1998, évaluation en 1998 : un contrôle dans l'année, non dû.
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |1998-01-01|
+  définition cas.lecture_de_la_périodicité égal à AnnéeCivile
+  assertion (cas.état_du_contrôle_annuel = (ContrôleNonDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesCivile31Décembre:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesCivile31Décembre:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 31 décembre 1997 : année précédente, dû (rejoint le test des lectures).
+  définition cas.date_d_application égal à |1998-12-27|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |1997-12-31|
+  définition cas.lecture_de_la_périodicité égal à AnnéeCivile
+  assertion (cas.état_du_contrôle_annuel = (ContrôleDû))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleAucunControleAnneeCivile:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleAucunControleAnneeCivile:
+  # Cas d'essai synthétique (Article L177-1) : Aucun contrôle connu : l'état est aucun contrôle connu, lecture année civile.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_du_dernier_contrôle égal à Absent
+  définition cas.lecture_de_la_périodicité égal à AnnéeCivile
+  assertion (cas.état_du_contrôle_annuel = (AucunContrôleConnu))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleAucunControleGlissante:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleAucunControleGlissante:
+  # Cas d'essai synthétique (Article L177-1) : Aucun contrôle connu : même état avec la lecture période glissante.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_du_dernier_contrôle égal à Absent
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (AucunContrôleConnu))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleN31DecembreAnneeCivile:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleN31DecembreAnneeCivile:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 31/12/2025, appréciation le 01/01/2026 : aucun contrôle en 2026, contrôle dû en lecture année civile.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |2025-12-31|
+  définition cas.lecture_de_la_périodicité égal à AnnéeCivile
+  assertion (cas.état_du_contrôle_annuel = (ContrôleDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleN31DecembreGlissante:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleN31DecembreGlissante:
+  # Cas d'essai synthétique (Article L177-1) : Mêmes dates en lecture glissante : le contrôle de moins d'un an n'impose pas de nouveau contrôle.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |2025-12-31|
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (ContrôleNonDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleJuin2025AnneeCivile:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleJuin2025AnneeCivile:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 01/06/2025, appréciation le 01/02/2026 : rien en 2026, contrôle dû en année civile.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |2025-06-01|
+  définition cas.lecture_de_la_périodicité égal à AnnéeCivile
+  assertion (cas.état_du_contrôle_annuel = (ContrôleDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleJuin2025Glissante:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleJuin2025Glissante:
+  # Cas d'essai synthétique (Article L177-1) : Mêmes dates en lecture glissante : échéance au 01/06/2026, pas encore due.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |2025-06-01|
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (ContrôleNonDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleGlissanteVeilleEcheance:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleGlissanteVeilleEcheance:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 01/06/2025, appréciation le 31/05/2026, veille de l'échéance d'un an : pas encore dû.
+  définition cas.date_d_application égal à |2026-05-31|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |2025-06-01|
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (ContrôleNonDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleGlissanteLendemainEcheance:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleGlissanteLendemainEcheance:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 01/06/2025, appréciation le 02/06/2026, un an et un jour : contrôle dû.
+  définition cas.date_d_application égal à |2026-06-02|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |2025-06-01|
+  définition cas.lecture_de_la_périodicité égal à PériodeGlissanteDeDouzeMois
+  assertion (cas.état_du_contrôle_annuel = (ContrôleDû))
+
+#[test]
+déclaration champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleMemeAnneeCivile:
+  cas champ d'application ContrôleAnnuelDesPrestationsFamiliales
+
+champ d'application TestContrôleAnnuelDesPrestationsFamilialesAveugleMemeAnneeCivile:
+  # Cas d'essai synthétique (Article L177-1) : Dernier contrôle le 01/01/2026, appréciation le 31/12/2026 : un contrôle a eu lieu en 2026, pas dû en année civile.
+  définition cas.date_d_application égal à |2026-12-31|
+  définition cas.date_du_dernier_contrôle égal à Présent contenu |2026-01-01|
+  définition cas.lecture_de_la_périodicité égal à AnnéeCivile
+  assertion (cas.état_du_contrôle_annuel = (ContrôleNonDû))
+
+```
