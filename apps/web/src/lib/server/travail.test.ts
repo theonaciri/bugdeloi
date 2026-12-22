@@ -16,7 +16,7 @@ import {
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
-import { and, eq, like, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
 import { claimTask } from './desk.ts'
@@ -923,6 +923,31 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       await examinerTraductions(db, fiches('Essai@v2'))
       expect(await lire(v1)).toBeNull()
       expect(await lire(v2)).toMatchObject({ priority: 0, payload: { interface: 'Essai@v2' } })
+      // La v2 a été relue et fusionnée par ce guichet : sa traduction passe avant celles des anciennes fiches.
+      const relue = (path: string) =>
+        ecrire((tx) =>
+          tx.insert(workSubmission).values({
+            taskId: revisionId,
+            role: 'analyst',
+            node: id,
+            textSha256: article?.textSha256 ?? '',
+            session: 'fiche',
+            handle: 'a',
+            family: 'openai',
+            model: 'x',
+            status: 'integree',
+            form: {},
+            path,
+            content: 'x',
+            startedAt: new Date(),
+          }),
+        )
+      await relue(`corpus/analyses/${id}.md`)
+      await examinerTraductions(db, fiches('Essai@v2'))
+      expect((await lire(v2))?.priority).toBe(0)
+      await relue(`corpus/analyses/${id}.v2.md`)
+      await examinerTraductions(db, fiches('Essai@v2'))
+      expect((await lire(v2))?.priority).toBe(5)
       // L'ancien code reste attaché à l'ancienne tâche : la nouvelle repart d'une première traduction.
       expect(await db.select().from(workSubmission).where(eq(workSubmission.taskId, v2))).toEqual([])
       expect(await db.select().from(workSubmission).where(eq(workSubmission.taskId, v1))).toHaveLength(1)
@@ -958,7 +983,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(await lire(v3)).toMatchObject({ priority: 0, leaseDigest: null })
     } finally {
       await ecrire(async (tx) => {
-        await tx.delete(workSubmission).where(eq(workSubmission.taskId, v1))
+        await tx.delete(workSubmission).where(inArray(workSubmission.taskId, [v1, revisionId]))
         await tx.delete(articleStatus).where(eq(articleStatus.articleId, id))
         for (const t of [v1, v2, v3, revisionId]) await tx.delete(deskTask).where(eq(deskTask.id, t))
       })
@@ -1228,7 +1253,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       regles: [
         {
           segments: ['A1'],
-          sens: 'Le droit est ouvert dans tous les cas.',
+          sens: `${contrat.declaration.entrees
+            .filter((e) => e.nom !== 'date_d_application')
+            .map((e) => `sans effet : ${e.nom} car droit constant.`)
+            .join(' ')}`,
           code: `définition ${resultat} égal à Absent`,
         },
       ],

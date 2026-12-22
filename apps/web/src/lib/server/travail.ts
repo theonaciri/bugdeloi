@@ -620,6 +620,11 @@ async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
   return d ? { depot: d, form: d.form as FicheForm, tour: d.reviewRound } : null
 }
 
+/**
+ * Traduction dont la fiche vient de ce guichet, relue puis fusionnée : servie avant celles des anciennes fiches. Sur 42
+ * traductions d'anciennes fiches jugées au 22/12/2026, 17 ont été refusées à cause de la fiche elle-même.
+ */
+const FICHE_RELUE = 5
 /** Traduction en pause : fiche à réécrire, fiche mise en cause par la relecture, article qui ne calcule rien. */
 const PAUSE = { obstacle: -1, attendFiche: -2, sansObjet: -3 } as const
 
@@ -803,6 +808,28 @@ export async function examinerTraductions(database: Db, fiches: Fiches = enLigne
           ),
         )
     }, readWrite)
+  const version = sql`split_part(${deskTask.payload}->>'interface', '@v', 2)`
+  await database.transaction(
+    (tx) =>
+      tx
+        .update(deskTask)
+        .set({ priority: FICHE_RELUE })
+        .where(
+          and(
+            eq(deskTask.role, 'translate'),
+            eq(deskTask.priority, 0),
+            not(alreadyTranslatedTask),
+            isNull(deskTask.completedAt),
+            or(isNull(deskTask.leaseDigest), lte(deskTask.leaseExpiresAt, now)),
+            sql`exists (select 1 from ${workSubmission} where ${workSubmission.node} = ${deskTask.payload}->>'node'
+              and ${workSubmission.role} = 'analyst' and ${workSubmission.status} = 'integree'
+              and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256'
+              and ${workSubmission.path} = 'corpus/analyses/' || (${deskTask.payload}->>'node')
+                || case when ${version} = '1' then '' else '.v' || ${version} end || '.md')`,
+          ),
+        ),
+    readWrite,
+  )
 }
 
 /**

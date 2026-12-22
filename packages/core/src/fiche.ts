@@ -1137,6 +1137,14 @@ export function rendre(
   }
 
   out.push('## Classement des alinéas', '')
+  const appreciations = form.entrees
+    .map((e) => nomVariable(e.nom))
+    .filter((n) => n.startsWith('appréciation_'))
+  if (actif && appreciations.length)
+    out.push(
+      `Les appréciations suivantes sont reçues en entrée : ${appreciations.map((n) => `\`${n}\``).join(', ')}.`,
+      '',
+    )
   if (form.ambiguites.length)
     out.push(
       `Le choix entre les lectures possibles est reçu en entrée : ${form.ambiguites.map((_, i) => `\`${entreeLecture(form, i).nom}\``).join(', ')}. \`Absent\` signifie « lecture non choisie » : la sortie est alors à qualifier si les lectures divergent.`,
