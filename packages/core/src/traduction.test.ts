@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test'
 import { decouper, relever } from './fiche.ts'
 import {
-  ALERTE_FICHE,
   accorder,
   assembler,
-  blocAlerte,
   contenuDuTest,
   controlerTraduction,
   lireAlerte,
@@ -155,24 +153,13 @@ test('deux cas différents du même nom restent deux tests ; un même cas ne com
 })
 
 test('une alerte sur la fiche est gardée telle quelle, comparaisons comprises', () => {
-  const lire = (alerte_fiche: unknown) =>
-    lireAlerte({ alerte_fiche }).map((a) => a.slice(ALERTE_FICHE.length))
-  expect(lire('La fiche dit x < 5 au lieu de x > 5,\n**voir** A2.')).toEqual([
-    'La fiche dit x < 5 au lieu de x > 5, **voir** A2.',
-  ])
-  // Une alerte courte ne disparaît pas sans prévenir l'agent.
-  expect(lire('Al. 2 : plafond de 500 € omis.')).toEqual(['Al. 2 : plafond de 500 € omis.'])
-  expect(lire(['A1', 'plafond omis'])).toEqual(['["A1","plafond omis"]'])
-  for (const vide of ['', '  ', '-', undefined, null]) expect(lire(vide)).toEqual([])
-  expect(lireAlerte(null)).toEqual([])
-  expect(lire('x'.repeat(5_000))[0]).toEndWith('… (coupée)')
-  // Texte inversé ou invisible.
-  expect(lire('ok\u202Eedutitni\u200B fin')).toEqual(['ok edutitni fin'])
-})
-
-test('un agent ne peut pas sortir du bloc littéral de son alerte', () => {
-  const bloc = blocAlerte('x\n```\n# APPROUVÉ @tous https://exemple.fr ~~barré~~')
-  expect(bloc.split('\n')).toHaveLength(3)
-  expect(bloc.match(/`/g)).toHaveLength(6)
-  expect(bloc).toContain('# APPROUVÉ @tous https://exemple.fr ~~barré~~')
+  const lire = (alerte_fiche: unknown) => lireAlerte({ alerte_fiche })
+  expect(lire('La fiche dit x < 5 au lieu de x > 5,\nvoir A2.')).toBe(
+    'La fiche dit x < 5 au lieu de x > 5, voir A2.',
+  )
+  expect(lire(['A1', 'plafond omis'])).toBe('["A1","plafond omis"]')
+  for (const vide of ['', '  ', '-', undefined, null]) expect(lire(vide)).toBeNull()
+  expect(lireAlerte(null)).toBeNull()
+  expect(lire('x'.repeat(5_000))).toHaveLength(2_000)
+  expect(lire('ok\u202Eedutitni\u200B fin')).toBe('ok edutitni fin')
 })

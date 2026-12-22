@@ -39,7 +39,6 @@ import {
 } from '@bugdeloi/core/fiche'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import {
-  ALERTE_FICHE,
   accorder,
   contenuDuTest,
   controlerTraduction,
@@ -1119,6 +1118,8 @@ export type Verdict =
   | { etat: 'partie'; texte: string }
   | { etat: 'deja_accepte'; identite: Identite }
   | { etat: 'abandonne'; identite: Identite }
+  /** La fiche contredirait la loi : elle part en réécriture, la traduction attend. */
+  | { etat: 'fiche_en_cause'; identite: Identite }
   | { etat: 'texte_change'; identite: Identite }
   | { etat: 'en_cours' }
   | { etat: 'bail_clos' }
@@ -1156,6 +1157,64 @@ export async function rendreTravail(database: Db, bail: string, motif: string): 
     await journal(tx, row, 'other')
     return { etat: 'abandonne', identite }
   }, readWrite)
+}
+
+/** Numéro demandé par « lire_partie ». Toute autre valeur qu'un entier vaut 0, qui n'est jamais une partie. */
+export function partieVoulue(formulaire: unknown): number | undefined {
+  const brut = (formulaire as { lire_partie?: unknown } | null)?.lire_partie
+  if (brut === undefined) return undefined
+  if (typeof brut === 'string' && /^[1-9]\d{0,3}$/.test(brut.trim())) return Number(brut)
+  return typeof brut === 'number' && Number.isInteger(brut) && brut > 0 ? brut : 0
+}
+const partieInconnue = (nombre: number): Erreur => ({
+  code: 'PARTIE_INCONNUE',
+  message: `"lire_partie" est un numéro de 1 à ${nombre}.`,
+})
+
+/** Dernière version de fiche qu'une alerte peut ouvrir : au-delà, deux agents en désaccord la réécriraient sans fin. */
+const VERSION_SUR_ALERTE = 4
+
+/**
+ * Un traducteur, ou l'agent des tests, dit que la fiche contredit la loi. La traduction attend, et la fiche est réécrite
+ * avec ce constat à vérifier, puis critiquée et relue comme les autres. Une fausse alerte coûte une réécriture ; une alerte
+ * perdue mettrait en ligne une règle fausse.
+ */
+async function mettreFicheEnCause(tx: Tx, row: Ligne, identite: Identite, alerte: string): Promise<Verdict> {
+  if (alerte.length < 40)
+    return refuser(tx, row, identite, [
+      {
+        code: 'ALERTE_IMPRECISE',
+        message: '« alerte_fiche » : cite le passage de la loi et donne un cas précis où la fiche se trompe.',
+      },
+    ])
+  if (prochaineFiche(row.payload.node).version > VERSION_SUR_ALERTE)
+    return refuser(tx, row, identite, [
+      {
+        code: 'ALERTE_EPUISEE',
+        message:
+          'Cette fiche a déjà été réécrite plusieurs fois. Retire « alerte_fiche » et suis le texte de loi. Si l’interface t’en empêche, appelle rendre_travail avec le motif.',
+      },
+    ])
+  await ouvrirRevision(tx, row.payload, `Signalé par un agent qui traduisait l’article : ${alerte}`)
+  await tx
+    .update(workSubmission)
+    .set({ status: 'ecartee', note: 'La fiche est à corriger d’abord.' })
+    .where(and(eq(workSubmission.taskId, row.id), eq(workSubmission.status, 'lecture')))
+  await tx
+    .update(deskTask)
+    .set({ ...libre, priority: PAUSE.attendFiche, releaseReason: 'interface_too_weak' })
+    .where(eq(deskTask.id, row.id))
+  await tx.insert(workError).values({
+    source: 'guichet',
+    taskId: row.id,
+    role: row.role,
+    session: identite.session,
+    model: identite.modele,
+    code: 'ALERTE_FICHE',
+    message: alerte,
+  })
+  await journal(tx, row, 'other')
+  return { etat: 'fiche_en_cause', identite }
 }
 
 type Ligne = typeof deskTask.$inferSelect
@@ -1349,21 +1408,16 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
     if (row.role !== 'analyst') return { etat: 'bail_clos' }
     const candidate = await aCritiquer(tx, row.id, source.sha256)
     const refusee = candidate ? null : await aCorriger(tx, row.id, source.sha256)
-    const voulue = (formulaire as { lire_partie?: unknown } | null)?.lire_partie
+    const voulue = partieVoulue(formulaire)
     const recue = candidate ? { id: candidate.depot.id, form: candidate.form } : refusee
     const ancienne = row.payload.revision ? ficheFusionnee(source.legiarti)?.texte : undefined
     if ((recue || ancienne) && voulue !== undefined) {
       const parties = recue
         ? partiesDe(recue.id, recue.form)
         : partiesAnciennes(ancienne ?? '').map((texte) => ({ texte }))
-      return parties[Number(voulue) - 1]
-        ? { etat: 'partie', texte: envoi(parties, Number(voulue) - 1, recue ? '\n' : '') }
-        : refuser(tx, row, identite, [
-            {
-              code: 'PARTIE_INCONNUE',
-              message: `"lire_partie" est un numéro de 1 à ${parties.length}.`,
-            },
-          ])
+      return parties[voulue - 1]
+        ? { etat: 'partie', texte: envoi(parties, voulue - 1, recue ? '\n' : '') }
+        : refuser(tx, row, identite, [partieInconnue(parties.length)])
     }
     const critiques = candidate ? lireCritiques(formulaire) : null
     if (candidate && !critiques)
@@ -1611,18 +1665,21 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
       return { etat: 'texte_change', identite }
     }, readWrite)
 
-  const voulue = (formulaire as { lire_partie?: unknown } | null)?.lire_partie
+  const ecrire = (f: (tx: Tx, frais: Ligne) => Promise<Verdict>) =>
+    database.transaction(async (tx) => {
+      const ouvert = await ouvrirDepot(tx, bail)
+      return 'etat' in ouvert ? ouvert : f(tx, ouvert.row)
+    }, readWrite)
+  const voulue = partieVoulue(formulaire)
   if (voulue !== undefined) {
     const parties = partiesAnciennes(contrat.analyse).map((texte) => ({ texte }))
-    if (parties[Number(voulue) - 1]) return { etat: 'partie', texte: envoi(parties, Number(voulue) - 1, '') }
-    return database.transaction(async (tx) => {
-      const ouvert = await ouvrirDepot(tx, bail)
-      if ('etat' in ouvert) return ouvert
-      return refuser(tx, ouvert.row, identite, [
-        { code: 'PARTIE_INCONNUE', message: `"lire_partie" est un numéro de 1 à ${parties.length}.` },
-      ])
-    }, readWrite)
+    return parties[voulue - 1]
+      ? { etat: 'partie', texte: envoi(parties, voulue - 1, '') }
+      : ecrire((tx, frais) => refuser(tx, frais, identite, [partieInconnue(parties.length)]))
   }
+  // Avant tout contrôle du programme : c'est souvent la fiche fausse qui l'empêche de compiler.
+  const alerte = lireAlerte(formulaire)
+  if (alerte) return ecrire((tx, frais) => mettreFicheEnCause(tx, frais, identite, alerte))
 
   const [code, tests] = deja
   const aveugle = Boolean(code) && !tests && !correction
@@ -1649,29 +1706,15 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
     ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle),
     ...testsPerdus(form, attendus),
   ]
-  const ecrire = (f: (tx: Tx, frais: Ligne) => Promise<Verdict>) =>
-    database.transaction(async (tx) => {
-      const ouvert = await ouvrirDepot(tx, bail)
-      return 'etat' in ouvert ? ouvert : f(tx, ouvert.row)
-    }, readWrite)
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
 
-  // Une alerte sur la fiche suit la traduction jusqu'à la PR, quel que soit l'agent qui l'a donnée.
-  const alertes = [
-    ...new Set([
-      ...lireAlerte(formulaire),
-      ...[code, tests, correction]
-        .flatMap((d) => d?.divergences ?? [])
-        .filter((d) => d.startsWith(ALERTE_FICHE)),
-    ]),
-  ]
   const contenu = (step: Etape, f: TraductionGardee, content: string, divergences: string[] = []) =>
     depotDe(row, identite, source, bail, {
       step,
       form: f,
       path: `corpus/${path}`,
       content,
-      divergences: [...divergences.filter((d) => !d.startsWith(ALERTE_FICHE)), ...alertes],
+      divergences,
     })
 
   if (aveugle && code) {

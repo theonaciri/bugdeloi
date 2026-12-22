@@ -1,13 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { nomType } from '@bugdeloi/core/fiche'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
-import {
-  ALERTE_FICHE,
-  DEBUT_AVEUGLES,
-  empreinteFichier,
-  testsEffaces,
-  testsPublies,
-} from '@bugdeloi/core/traduction'
+import { DEBUT_AVEUGLES, empreinteFichier, testsEffaces, testsPublies } from '@bugdeloi/core/traduction'
 import {
   articleStatus,
   createSql,
@@ -36,6 +30,7 @@ import {
   libererCritiques,
   lireIdentite,
   partiesAnciennes,
+  partieVoulue,
   prendreTravail,
   REFUS_MAX,
   recoitEssai,
@@ -1283,7 +1278,6 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         bail: deux.bail,
         formulaire: {
           tests: [...tests, { ...tests[0], nom: 'cas aveugle' }],
-          alerte_fiche: 'L’interface ne distingue pas l’interdiction temporaire de la permanente (3°).',
         },
       })
 
@@ -1302,10 +1296,6 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .orderBy(workSubmission.id)
       expect(depots.map((d) => d.status)).toEqual(['ecartee', 'ecartee', 'retenue'])
       expect(depots[2]?.path).toBe('corpus/ct/article_l9-9.catala_fr')
-      // L'alerte du second agent suit la traduction jusqu'à sa PR.
-      expect(depots[2]?.divergences.filter((d) => d.startsWith(ALERTE_FICHE))).toEqual([
-        `${ALERTE_FICHE}L’interface ne distingue pas l’interdiction temporaire de la permanente (3°).`,
-      ])
       expect(un.t).toContain('alerte_fiche')
       expect(deux.t).toContain('alerte_fiche')
       expect(depots[2]?.content).toContain(`#### Article L9-9|${spec.legiarti}`)
@@ -1397,7 +1387,42 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
           .where(eq(workSubmission.id, depots[0]?.id ?? 0)),
       )
       await appeler('rendre_travail', { bail: six.bail, motif: 'quota' })
-      expect((await appeler('prendre_travail', { modele: 'g', role })).t).toContain('tu ne le vois pas')
+      const sept = await appeler('prendre_travail', { modele: 'g', role })
+      expect(sept.t).toContain('tu ne le vois pas')
+
+      // L'analyse se lit par numéro entier ; toute autre valeur est refusée, sans panne.
+      for (const lire_partie of [0, true, [1], '1e3', { valueOf: null, toString: null }])
+        expect(partieVoulue({ lire_partie })).toBe(0)
+      expect([1, ' 2 '].map((lire_partie) => partieVoulue({ lire_partie }))).toEqual([1, 2])
+      expect(partieVoulue({})).toBeUndefined()
+      const lue = await appeler('deposer_travail', { bail: sept.bail, formulaire: { lire_partie: 1 } })
+      expect(lue.t).not.toContain('À CORRIGER')
+
+      // L'agent des tests met la fiche en cause : elle est réécrite, la traduction attend, son ancien programme aussi.
+      const vague = await appeler('deposer_travail', {
+        bail: sept.bail,
+        formulaire: { alerte_fiche: 'plafond omis' },
+      })
+      expect(vague.t).toContain('cite le passage')
+      const constat = 'A1 : le 3° vise une interdiction temporaire ou permanente, la fiche les confond.'
+      const alerte = await appeler('deposer_travail', {
+        bail: sept.bail,
+        formulaire: { alerte_fiche: constat },
+      })
+      expect(alerte.t).toContain('ALERTE REÇUE')
+      const [attend] = await db.select().from(deskTask).where(eq(deskTask.id, tache))
+      expect(attend).toMatchObject({ priority: -2, leaseDigest: null, completedAt: null })
+      const revisions = await db
+        .select()
+        .from(deskTask)
+        .where(like(deskTask.id, `analyst-${spec.legiarti}-v%`))
+      expect(revisions).toHaveLength(1)
+      expect(revisions[0]?.payload.revision?.motif).toContain(constat)
+      const lectures = await db
+        .select()
+        .from(workSubmission)
+        .where(and(eq(workSubmission.taskId, tache), eq(workSubmission.status, 'lecture')))
+      expect(lectures).toEqual([])
     } finally {
       process.env.BUGDELOI_SANDBOX_URL = avant
       if (avant === undefined) delete process.env.BUGDELOI_SANDBOX_URL
@@ -1406,6 +1431,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, tache))
         await tx.delete(workError).where(eq(workError.taskId, tache))
         await tx.delete(event).where(eq(event.subject, tache))
+        await tx.delete(deskTask).where(like(deskTask.id, `analyst-${spec.legiarti}-v%`))
         await tx.delete(deskTask).where(eq(deskTask.id, tache))
         await tx.delete(legalArticle).where(eq(legalArticle.id, spec.legiarti))
       })

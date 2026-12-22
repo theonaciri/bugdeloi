@@ -324,7 +324,7 @@ export function traductionPubliee(path: string): string {
 }
 
 const ALERTE =
-  '- « alerte_fiche » (facultatif, à côté des autres champs) : si l’analyse ou l’interface contredit le texte de loi, ou ne permet pas de distinguer deux cas qu’il distingue, dis-le ici avec le passage et un cas précis. La relecture le vérifiera avant toute fusion. Ne le garde pas pour ton rapport : personne ne le lirait.'
+  '- Si l’analyse ou l’interface contredit le texte de loi, ou ne permet pas de séparer deux cas qu’il sépare, n’écris pas de programme ni de test : dépose seulement {"alerte_fiche": "…"}, avec le passage de la loi et un cas précis où la fiche se trompe. La fiche sera réécrite. Une tournure maladroite ou un choix discutable n’est pas une alerte. Ne garde pas le constat pour ton rapport : personne ne le lirait.'
 
 export function texteTraduction(
   source: ArticleSource,
@@ -371,7 +371,6 @@ export function texteTraduction(
       ? [
           'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire qui contient "tests" (quatre au moins), sans programme :',
           ...REGLES_TESTS,
-          '- Si l’analyse contredit le texte, suis le texte.',
           ALERTE,
         ]
       : [
@@ -383,7 +382,6 @@ export function texteTraduction(
           ...TEMOINS.map((t) => `  - ${t}`),
           '  Une donnée inconnue ne vaut jamais « non ». Si sa valeur peut changer l’issue, rends la variante « donnée manquante » de l’interface. Sinon, garde la réponse certaine.',
           ...REGLES_TESTS,
-          '- Si l’interface ne permet pas d’écrire ce que dit le texte, appelle rendre_travail et dis précisément ce qui manque.',
           ALERTE,
         ]
   const fin: string[] = [
