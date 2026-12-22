@@ -1,0 +1,134 @@
+#### Article D412-76|LEGIARTI000006736826
+
+Le salaire servant de base au calcul des indemnités dues en cas d'incapacité temporaire est égal au salaire minimum de croissance tel qu'il est en vigueur à la date de l'accident ou de la rechute.
+
+Interface `MonnaieSocialD412_76@v1`. Version applicable à compter du 2005-02-27, sans date de fin connue.
+
+```catala
+déclaration énumération MonnaieSocialD412_76Rechute:
+  -- RechuteSurvenueLe contenu date
+  -- RechuteSurvenueÀDateInconnue
+  -- AucuneRechute
+  -- ExistenceInconnue
+
+déclaration énumération MonnaieSocialD412_76Salaire:
+  -- SalaireConnu contenu argent
+  -- ÀQualifier
+
+déclaration champ d'application MonnaieSocialD412_76:
+  entrée date_d_application contenu date
+  entrée date_de_l_accident contenu date
+  entrée rechute contenu MonnaieSocialD412_76Rechute
+  entrée salaire_minimum_de_croissance_à_la_date_de_l_accident contenu argent
+  entrée salaire_minimum_de_croissance_à_la_date_de_la_rechute contenu argent
+  résultat date_retenue contenu optionnel de date
+  résultat salaire_de_base_des_indemnités contenu MonnaieSocialD412_76Salaire
+
+champ d'application MonnaieSocialD412_76:
+  # LEGIARTI000006736826, version applicable du 2005-02-27 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-02-27|
+
+  # Article D412-76, alinéa unique : la date retenue est celle de la rechute si elle est connue, sinon celle de l’accident.
+  définition date_retenue égal à
+    selon rechute sous forme
+    # Article D412-76, alinéa unique : rechute survenue à une date connue.
+    -- RechuteSurvenueLe contenu date_de_la_rechute : Présent contenu date_de_la_rechute
+    # Article D412-76, alinéa unique : rechute survenue, mais date inconnue ; aucune date n’est supposée.
+    -- RechuteSurvenueÀDateInconnue : Absent
+    # Article D412-76, alinéa unique : aucune rechute ; la date de l’accident est retenue.
+    -- AucuneRechute : Présent contenu date_de_l_accident
+    # Article D412-76, alinéa unique : existence d’une rechute inconnue ; aucune date n’est retenue.
+    -- ExistenceInconnue : Absent
+
+  # Article D412-76, alinéa unique : le salaire de base est le salaire minimum de croissance en vigueur à la date retenue.
+  définition salaire_de_base_des_indemnités égal à
+    selon rechute sous forme
+    # Article D412-76, alinéa unique : en cas de rechute datée, le SMIC en vigueur à cette date.
+    -- RechuteSurvenueLe contenu date_de_la_rechute : SalaireConnu contenu salaire_minimum_de_croissance_à_la_date_de_la_rechute
+    # Article D412-76, alinéa unique : date de rechute manquante, le salaire de base reste à qualifier.
+    -- RechuteSurvenueÀDateInconnue : ÀQualifier
+    # Article D412-76, alinéa unique : sans rechute, le SMIC en vigueur à la date de l’accident.
+    -- AucuneRechute : SalaireConnu contenu salaire_minimum_de_croissance_à_la_date_de_l_accident
+    # Article D412-76, alinéa unique : existence d’une rechute inconnue, le salaire de base reste à qualifier.
+    -- ExistenceInconnue : ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_76RechuteConnue:
+  cas champ d'application MonnaieSocialD412_76
+
+champ d'application TestMonnaieSocialD412_76RechuteConnue:
+  # LEGIARTI000006736826, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : date d’accident choisie pour le test, absente du texte.
+  définition cas.date_de_l_accident égal à |2024-01-10|
+  # Cas d’essai synthétique : rechute datée choisie pour le test, absente du texte.
+  définition cas.rechute égal à RechuteSurvenueLe contenu |2024-03-10|
+  # Cas d’essai synthétique : SMIC à la date de l’accident, choisi pour le test.
+  définition cas.salaire_minimum_de_croissance_à_la_date_de_l_accident égal à 20,00 €
+  # Cas d’essai synthétique : SMIC à la date de la rechute, choisi pour le test.
+  définition cas.salaire_minimum_de_croissance_à_la_date_de_la_rechute égal à 25,00 €
+  # Article D412-76, alinéa unique : la rechute datée est retenue.
+  assertion cas.date_retenue = Présent contenu |2024-03-10|
+  # Article D412-76, alinéa unique : le SMIC de la rechute est le salaire de base.
+  assertion cas.salaire_de_base_des_indemnités = SalaireConnu contenu 25,00 €
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_76RechuteSansDate:
+  cas champ d'application MonnaieSocialD412_76
+
+champ d'application TestMonnaieSocialD412_76RechuteSansDate:
+  # LEGIARTI000006736826, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : date d’accident choisie pour le test, absente du texte.
+  définition cas.date_de_l_accident égal à |2024-01-10|
+  # Cas d’essai synthétique : la rechute a eu lieu, sa date n’est pas connue.
+  définition cas.rechute égal à RechuteSurvenueÀDateInconnue
+  # Cas d’essai synthétique : SMIC à la date de l’accident, choisi pour le test.
+  définition cas.salaire_minimum_de_croissance_à_la_date_de_l_accident égal à 20,00 €
+  # Cas d’essai synthétique : SMIC à la date de la rechute, choisi pour le test.
+  définition cas.salaire_minimum_de_croissance_à_la_date_de_la_rechute égal à 25,00 €
+  # Article D412-76, alinéa unique : une date de rechute manquante ne se suppose pas.
+  assertion cas.date_retenue = Absent
+  # Article D412-76, alinéa unique : le salaire de base dépend de cette date, il reste à qualifier.
+  assertion cas.salaire_de_base_des_indemnités = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_76AucuneRechute:
+  cas champ d'application MonnaieSocialD412_76
+
+champ d'application TestMonnaieSocialD412_76AucuneRechute:
+  # LEGIARTI000006736826, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : date d’accident choisie pour le test, absente du texte.
+  définition cas.date_de_l_accident égal à |2024-01-10|
+  # Cas d’essai synthétique : aucune rechute, valeur choisie pour le test.
+  définition cas.rechute égal à AucuneRechute
+  # Cas d’essai synthétique : SMIC à la date de l’accident, choisi pour le test.
+  définition cas.salaire_minimum_de_croissance_à_la_date_de_l_accident égal à 20,00 €
+  # Cas d’essai synthétique : SMIC à la date de la rechute, choisi pour le test.
+  définition cas.salaire_minimum_de_croissance_à_la_date_de_la_rechute égal à 25,00 €
+  # Article D412-76, alinéa unique : sans rechute, la date de l’accident est retenue.
+  assertion cas.date_retenue = Présent contenu |2024-01-10|
+  # Article D412-76, alinéa unique : le SMIC de l’accident est le salaire de base.
+  assertion cas.salaire_de_base_des_indemnités = SalaireConnu contenu 20,00 €
+
+#[test]
+déclaration champ d'application TestMonnaieSocialD412_76ExistenceInconnue:
+  cas champ d'application MonnaieSocialD412_76
+
+champ d'application TestMonnaieSocialD412_76ExistenceInconnue:
+  # LEGIARTI000006736826, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-02-27|
+  # Cas d’essai synthétique : date d’accident choisie pour le test, absente du texte.
+  définition cas.date_de_l_accident égal à |2024-01-10|
+  # Cas d’essai synthétique : on ignore si une rechute a eu lieu.
+  définition cas.rechute égal à ExistenceInconnue
+  # Cas d’essai synthétique : SMIC à la date de l’accident, choisi pour le test.
+  définition cas.salaire_minimum_de_croissance_à_la_date_de_l_accident égal à 20,00 €
+  # Cas d’essai synthétique : SMIC à la date de la rechute, choisi pour le test.
+  définition cas.salaire_minimum_de_croissance_à_la_date_de_la_rechute égal à 25,00 €
+  # Article D412-76, alinéa unique : l’existence d’une rechute étant inconnue, aucune date n’est retenue.
+  assertion cas.date_retenue = Absent
+  # Article D412-76, alinéa unique : le salaire de base ne peut être déterminé.
+  assertion cas.salaire_de_base_des_indemnités = ÀQualifier
+```

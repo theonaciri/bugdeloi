@@ -1,0 +1,114 @@
+#### Article D382-21|LEGIARTI000006736690
+
+La durée maximale du détachement prévue à l'article L. 382-16 est de trois ans renouvelable une fois.
+
+Interface `MonnaieSocialD382_21@v1`. Version applicable à compter du 2006-11-01, sans date de fin connue.
+
+L'appelant indique si un renouvellement du détachement a été accordé et, le cas échéant, sa durée effective en années entières ; la sortie donne la durée maximale du détachement, trois ans renouvelables une fois, ou signale un renouvellement de durée inconnue ou supérieur à trois ans. Le texte ne fixe ni point de départ ni fin du détachement : seules les durées sont traduites.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération MonnaieSocialD382_21DuréeMaximaleDuDétachement:
+  -- DuréeConnue contenu entier
+  -- RenouvellementDeDuréeInconnue
+  -- RenouvellementSupérieurÀTroisAnsInvalide
+
+déclaration champ d'application MonnaieSocialD382_21:
+  entrée date_d_application contenu date
+  entrée renouvellement_accordé contenu booléen
+  entrée durée_effective_du_renouvellement_en_années contenu optionnel de entier
+  résultat durée_maximale_du_détachement_en_années contenu MonnaieSocialD382_21DuréeMaximaleDuDétachement
+
+# Corps : l'assertion de date va en premier, puis les règles.
+champ d'application MonnaieSocialD382_21:
+  # LEGIARTI000006736690, version applicable du 2006-11-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2006-11-01|
+
+  # Article D382-21, alinéa unique : « La durée maximale du détachement prévue à l'article L. 382-16 est de trois ans renouvelable une fois. »
+  définition durée_maximale_du_détachement_en_années égal à
+    selon durée_effective_du_renouvellement_en_années sous forme
+    -- Absent :
+      si renouvellement_accordé alors RenouvellementDeDuréeInconnue
+      # Article D382-21 : sans renouvellement, la durée maximale est de trois ans.
+      sinon DuréeConnue contenu 3
+    -- Présent contenu durée_effective :
+      si non renouvellement_accordé alors
+        # Article D382-21 : sans renouvellement, la durée maximale est de trois ans.
+        DuréeConnue contenu 3
+      # Article D382-21 : le renouvellement est au plus de trois ans ; au-delà, l'entrée est hors domaine.
+      sinon si durée_effective > 3 alors RenouvellementSupérieurÀTroisAnsInvalide
+      # Article D382-21 : trois ans de base, renouvelés une fois pour la durée effective.
+      sinon DuréeConnue contenu (3 + durée_effective)
+
+#[test]
+déclaration champ d'application TestSansRenouvellement:
+  cas champ d'application MonnaieSocialD382_21
+
+champ d'application TestSansRenouvellement:
+  # LEGIARTI000006736690, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : aucun renouvellement accordé, durée non fournie ; la durée maximale est celle des trois ans de base.
+  définition cas.renouvellement_accordé égal à faux
+  définition cas.durée_effective_du_renouvellement_en_années égal à Absent
+  assertion cas.durée_maximale_du_détachement_en_années = DuréeConnue contenu 3
+
+#[test]
+déclaration champ d'application TestRenouvellementSansDuréeConnue:
+  cas champ d'application MonnaieSocialD382_21
+
+champ d'application TestRenouvellementSansDuréeConnue:
+  # LEGIARTI000006736690, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : renouvellement accordé sans durée connue ; la durée maximale n'est pas chiffrable.
+  définition cas.renouvellement_accordé égal à vrai
+  définition cas.durée_effective_du_renouvellement_en_années égal à Absent
+  assertion cas.durée_maximale_du_détachement_en_années = RenouvellementDeDuréeInconnue
+
+#[test]
+déclaration champ d'application TestRenouvellementDuréeConnue:
+  cas champ d'application MonnaieSocialD382_21
+
+champ d'application TestRenouvellementDuréeConnue:
+  # LEGIARTI000006736690, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : renouvellement accordé de un an ; 3 + 1 = 4 ans.
+  définition cas.renouvellement_accordé égal à vrai
+  définition cas.durée_effective_du_renouvellement_en_années égal à Présent contenu 1
+  assertion cas.durée_maximale_du_détachement_en_années = DuréeConnue contenu 4
+
+#[test]
+déclaration champ d'application TestRenouvellementDuréeNulle:
+  cas champ d'application MonnaieSocialD382_21
+
+champ d'application TestRenouvellementDuréeNulle:
+  # LEGIARTI000006736690, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : renouvellement accordé de zéro an ; 3 + 0 = 3 ans.
+  définition cas.renouvellement_accordé égal à vrai
+  définition cas.durée_effective_du_renouvellement_en_années égal à Présent contenu 0
+  assertion cas.durée_maximale_du_détachement_en_années = DuréeConnue contenu 3
+
+#[test]
+déclaration champ d'application TestRenouvellementDuréeMaximale:
+  cas champ d'application MonnaieSocialD382_21
+
+champ d'application TestRenouvellementDuréeMaximale:
+  # LEGIARTI000006736690, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : renouvellement accordé de trois ans, borne incluse ; 3 + 3 = 6 ans.
+  définition cas.renouvellement_accordé égal à vrai
+  définition cas.durée_effective_du_renouvellement_en_années égal à Présent contenu 3
+  assertion cas.durée_maximale_du_détachement_en_années = DuréeConnue contenu 6
+
+#[test]
+déclaration champ d'application TestRenouvellementSupérieurÀTroisAns:
+  cas champ d'application MonnaieSocialD382_21
+
+champ d'application TestRenouvellementSupérieurÀTroisAns:
+  # LEGIARTI000006736690, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : renouvellement accordé de quatre ans, au-delà du maximum légal ; entrée hors domaine.
+  définition cas.renouvellement_accordé égal à vrai
+  définition cas.durée_effective_du_renouvellement_en_années égal à Présent contenu 4
+  assertion cas.durée_maximale_du_détachement_en_années = RenouvellementSupérieurÀTroisAnsInvalide
+```

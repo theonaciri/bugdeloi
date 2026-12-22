@@ -1,0 +1,132 @@
+#### Article D382-30|LEGIARTI000006736699
+
+La pension est liquidée sur demande formulée par l'assuré. L'entrée en jouissance de la pension allouée pour incapacité totale et définitive ne peut être fixée à une date antérieure au premier jour du mois civil suivant la date à partir de laquelle l'incapacité a été reconnue.
+
+Interface `EntréeEnJouissanceInvaliditéD382_30@v1`. Version applicable à compter du 2006-11-01, sans date de fin connue.
+
+```catala
+déclaration énumération EntréeEnJouissanceInvaliditéD382_30État:
+  -- NonLiquidéeFauteDeDemande
+  -- DateDeReconnaissanceInconnue
+  -- DateInconnue
+  -- Conforme
+  -- AntérieureÀLaDateMinimale
+
+déclaration champ d'application EntréeEnJouissanceInvaliditéD382_30:
+  entrée date_d_application contenu date
+  entrée demande_formulée_par_l_assuré contenu booléen
+  entrée date_de_reconnaissance_de_l_incapacité_totale_et_définitive contenu optionnel de date
+  entrée date_d_entrée_en_jouissance_retenue contenu optionnel de date
+  résultat date_d_entrée_en_jouissance_au_plus_tôt contenu optionnel de date
+  résultat état_de_l_entrée_en_jouissance contenu EntréeEnJouissanceInvaliditéD382_30État
+  interne date_retenue_est_conforme contenu booléen
+
+champ d'application EntréeEnJouissanceInvaliditéD382_30:
+  # LEGIARTI000006736699, version applicable du 2006-11-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-11-01|
+
+  # Article D382-30, premier alinéa, première phrase : sans demande de l'assuré, aucune entrée en jouissance n'est fixée.
+  définition date_d_entrée_en_jouissance_au_plus_tôt sous condition non demande_formulée_par_l_assuré conséquence égal à Absent
+
+  # Article D382-30, premier alinéa, seconde phrase : avec demande, la date minimale dépend de la reconnaissance de l'incapacité.
+  définition date_d_entrée_en_jouissance_au_plus_tôt sous condition demande_formulée_par_l_assuré conséquence égal à
+    selon date_de_reconnaissance_de_l_incapacité_totale_et_définitive sous forme
+    -- Absent : Absent
+    -- Présent contenu date_de_reconnaissance :
+      # Article D382-30, premier alinéa, seconde phrase : le premier jour du mois civil suivant s'obtient en ajoutant un jour au dernier jour du mois de reconnaissance.
+      Présent contenu (Date.ajout_arrondi_inférieur de (Date.dernier_jour_du_mois de date_de_reconnaissance), 1 jour)
+
+  # Article D382-30, premier alinéa, seconde phrase : la date retenue est conforme si elle n'est pas antérieure à la date minimale.
+  définition date_retenue_est_conforme égal à
+    selon date_d_entrée_en_jouissance_retenue sous forme
+    -- Absent : faux
+    -- Présent contenu date_retenue :
+      (selon date_d_entrée_en_jouissance_au_plus_tôt sous forme
+       -- Absent : faux
+       -- Présent contenu date_minimale : date_retenue >= date_minimale)
+
+  # Article D382-30, premier alinéa, première phrase : sans demande, l'état est NonLiquidéeFauteDeDemande.
+  définition état_de_l_entrée_en_jouissance sous condition non demande_formulée_par_l_assuré conséquence égal à NonLiquidéeFauteDeDemande
+
+  # Article D382-30, premier alinéa, seconde phrase : avec demande mais sans date de reconnaissance, la date minimale n'est pas déterminable.
+  définition état_de_l_entrée_en_jouissance sous condition demande_formulée_par_l_assuré et (date_de_reconnaissance_de_l_incapacité_totale_et_définitive = Absent) conséquence égal à DateDeReconnaissanceInconnue
+
+  # Article D382-30, premier alinéa, seconde phrase : avec demande et reconnaissance, mais sans date retenue, l'état est DateInconnue.
+  définition état_de_l_entrée_en_jouissance sous condition demande_formulée_par_l_assuré et (non (date_de_reconnaissance_de_l_incapacité_totale_et_définitive = Absent)) et (date_d_entrée_en_jouissance_retenue = Absent) conséquence égal à DateInconnue
+
+  # Article D382-30, premier alinéa, seconde phrase : la date retenue au moins égale à la date minimale est conforme.
+  définition état_de_l_entrée_en_jouissance sous condition demande_formulée_par_l_assuré et (non (date_de_reconnaissance_de_l_incapacité_totale_et_définitive = Absent)) et (non (date_d_entrée_en_jouissance_retenue = Absent)) et date_retenue_est_conforme conséquence égal à Conforme
+
+  # Article D382-30, premier alinéa, seconde phrase : la date retenue antérieure à la date minimale ne respecte pas la borne légale.
+  définition état_de_l_entrée_en_jouissance sous condition demande_formulée_par_l_assuré et (non (date_de_reconnaissance_de_l_incapacité_totale_et_définitive = Absent)) et (non (date_d_entrée_en_jouissance_retenue = Absent)) et (non date_retenue_est_conforme) conséquence égal à AntérieureÀLaDateMinimale
+
+#[test]
+déclaration champ d'application TestEntréeEnJouissanceInvaliditéD382_30SansDemande:
+  cas champ d'application EntréeEnJouissanceInvaliditéD382_30
+
+champ d'application TestEntréeEnJouissanceInvaliditéD382_30SansDemande:
+  # LEGIARTI000006736699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans demande, la date retenue n'est pas examinée.
+  définition cas.demande_formulée_par_l_assuré égal à faux
+  définition cas.date_de_reconnaissance_de_l_incapacité_totale_et_définitive égal à Présent contenu |2024-01-15|
+  définition cas.date_d_entrée_en_jouissance_retenue égal à Présent contenu |2000-01-01|
+  assertion cas.date_d_entrée_en_jouissance_au_plus_tôt = Absent
+  assertion cas.état_de_l_entrée_en_jouissance = NonLiquidéeFauteDeDemande
+
+#[test]
+déclaration champ d'application TestEntréeEnJouissanceInvaliditéD382_30ReconnaissanceInconnue:
+  cas champ d'application EntréeEnJouissanceInvaliditéD382_30
+
+champ d'application TestEntréeEnJouissanceInvaliditéD382_30ReconnaissanceInconnue:
+  # LEGIARTI000006736699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la date de reconnaissance manque.
+  définition cas.demande_formulée_par_l_assuré égal à vrai
+  définition cas.date_de_reconnaissance_de_l_incapacité_totale_et_définitive égal à Absent
+  définition cas.date_d_entrée_en_jouissance_retenue égal à Présent contenu |2024-02-01|
+  assertion cas.date_d_entrée_en_jouissance_au_plus_tôt = Absent
+  assertion cas.état_de_l_entrée_en_jouissance = DateDeReconnaissanceInconnue
+
+#[test]
+déclaration champ d'application TestEntréeEnJouissanceInvaliditéD382_30DateInconnue:
+  cas champ d'application EntréeEnJouissanceInvaliditéD382_30
+
+champ d'application TestEntréeEnJouissanceInvaliditéD382_30DateInconnue:
+  # LEGIARTI000006736699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; reconnaissance le 2024-12-15, donc dernier jour de décembre plus un jour = 2025-01-01.
+  définition cas.demande_formulée_par_l_assuré égal à vrai
+  définition cas.date_de_reconnaissance_de_l_incapacité_totale_et_définitive égal à Présent contenu |2024-12-15|
+  définition cas.date_d_entrée_en_jouissance_retenue égal à Absent
+  assertion cas.date_d_entrée_en_jouissance_au_plus_tôt = Présent contenu |2025-01-01|
+  assertion cas.état_de_l_entrée_en_jouissance = DateInconnue
+
+#[test]
+déclaration champ d'application TestEntréeEnJouissanceInvaliditéD382_30Conforme:
+  cas champ d'application EntréeEnJouissanceInvaliditéD382_30
+
+champ d'application TestEntréeEnJouissanceInvaliditéD382_30Conforme:
+  # LEGIARTI000006736699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; reconnaissance le 2024-01-15, date minimale 2024-02-01, date retenue égale.
+  définition cas.demande_formulée_par_l_assuré égal à vrai
+  définition cas.date_de_reconnaissance_de_l_incapacité_totale_et_définitive égal à Présent contenu |2024-01-15|
+  définition cas.date_d_entrée_en_jouissance_retenue égal à Présent contenu |2024-02-01|
+  assertion cas.date_d_entrée_en_jouissance_au_plus_tôt = Présent contenu |2024-02-01|
+  assertion cas.état_de_l_entrée_en_jouissance = Conforme
+
+#[test]
+déclaration champ d'application TestEntréeEnJouissanceInvaliditéD382_30Antérieure:
+  cas champ d'application EntréeEnJouissanceInvaliditéD382_30
+
+champ d'application TestEntréeEnJouissanceInvaliditéD382_30Antérieure:
+  # LEGIARTI000006736699, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-11-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; reconnaissance le 2024-01-15, date minimale 2024-02-01, date retenue la veille.
+  définition cas.demande_formulée_par_l_assuré égal à vrai
+  définition cas.date_de_reconnaissance_de_l_incapacité_totale_et_définitive égal à Présent contenu |2024-01-15|
+  définition cas.date_d_entrée_en_jouissance_retenue égal à Présent contenu |2024-01-31|
+  assertion cas.date_d_entrée_en_jouissance_au_plus_tôt = Présent contenu |2024-02-01|
+  assertion cas.état_de_l_entrée_en_jouissance = AntérieureÀLaDateMinimale
+```
