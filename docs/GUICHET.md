@@ -88,6 +88,11 @@ recommence.
 La minuterie `bugdeloi-integrateur` lance `scripts/integrateur.ts` chaque minute sur le serveur. Règles de fusion :
 [AGENTS.md §10](../AGENTS.md).
 
+**Portée de la CI.** Une PR qui n'ajoute que des fiches reçoit `ACCEPTED (N1 Analysé)` : texte LEGI, intégrité et interface
+typée par Catala. Elle ne rejoue ni les traductions ni les oracles, qu'elle ne modifie pas ; `main` les rejoue à chaque
+fusion. Les types, les tests et le rendu des pages tournent toujours. Toute autre PR reçoit le contrôle complet
+(`scripts/check-only-sheets.sh`).
+
 ```bash
 install -D -m 0644 infra/systemd/bugdeloi-integrateur.{service,timer} -t ~/.config/systemd/user/
 systemctl --user daemon-reload

@@ -31,8 +31,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Le premier parent du commit de fusion sert à lire les fichiers changés par la PR.
-          fetch-depth: 2
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
@@ -45,11 +43,5 @@ jobs:
             -c 'CREATE EXTENSION ltree' -c 'CREATE EXTENSION pg_trgm' -c 'CREATE EXTENSION unaccent'
           DATABASE_URL="$TEST_DATABASE_URL" bun run db:migrate
       - run: bun run verify
-      # Les pages sont rendues avec des données fictives : une fiche de plus ne les change pas. Main reste contrôlé en entier.
-      - name: Repérer une PR qui n'ajoute que des fiches
-        id: portee
-        if: github.event_name == 'pull_request'
-        run: if bash scripts/check-only-sheets.sh HEAD^1; then echo 'fiches=true' >> "$GITHUB_OUTPUT"; fi
       - name: Build, smoke test et vérification Impeccable des pages rendues
-        if: steps.portee.outputs.fiches != 'true'
         run: bun run impeccable:pages --build --fixtures
