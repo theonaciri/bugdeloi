@@ -93,8 +93,8 @@ const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workErr
   where ${workError.taskId} = ${deskTask.id} and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`
 
 /**
- * Modèles qui écrivent, corrigent, critiquent et traduisent. Les autres ne font que classer. Relevé du 22/12/2026 : 6 dépôts
- * par fiche intégrée quand un de ces modèles écrit l'interface, 28 sinon. Pour la critique, après 20 validations jugées, le
+ * Modèles qui écrivent, corrigent, critiquent et traduisent. Les autres ne font que classer (décision du mainteneur du
+ * 22/12/2026). Coût par fiche intégrée : `/modeles`. Pour la critique, après 20 validations jugées, le
  * propre résultat du modèle décide (`peutCritiquer`).
  */
 const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
@@ -140,7 +140,13 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: 
         pasRenoncee(session),
       ),
     )
-    .orderBy(desc(deskTask.priority), asc(deskTask.touchedAt), asc(deskTask.id))
+    // Une fiche écrite passe devant une fiche à reprendre : finir avant de commencer.
+    .orderBy(
+      desc(sql`${deskTask.priority} = ${PRIORITE_CRITIQUE}`),
+      desc(deskTask.priority),
+      asc(deskTask.touchedAt),
+      asc(deskTask.id),
+    )
     .limit(1)
     .for('update', { skipLocked: true })
   return row

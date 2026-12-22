@@ -48,6 +48,21 @@ export interface PassageRow {
   total: number
 }
 
+/** Ce qu'ont coûté les fiches qui posent une règle, selon le modèle qui en a écrit le premier texte. */
+export interface CostRow {
+  family: string
+  model: string
+  /** Articles dont une fiche a été jugée au moins une fois par la relecture finale. */
+  articles: number
+  integrated: number
+  /** Dépôts de tous les modèles sur ces articles : classement, textes, critiques et validations. */
+  deposits: number
+  /** Passages en relecture finale. */
+  reviews: number
+  /** Passages en relecture finale qui ont fini par un refus. */
+  refusals: number
+}
+
 export interface ErrorRow {
   code: string
   count: number
@@ -83,6 +98,7 @@ export interface WorkStats {
   active: ActiveRow[]
   rows: ModelRow[]
   passages: PassageRow[]
+  costs: CostRow[]
   errors: ErrorRow[]
   directives: DirectiveRow[]
 }

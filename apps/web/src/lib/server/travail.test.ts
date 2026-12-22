@@ -499,7 +499,16 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
 
     for (const modele of ['petit', 'claude-opus-5-6'])
       expect((await appeler('prendre_travail', { modele, pseudo: 'c', role: 'analyser' })).bail).toBe('')
-    const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+    // Une correction en attente, même plus prioritaire, laisse passer la fiche déjà écrite.
+    const reprise = `${taskId}-reprise`
+    const [tache] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+    if (!tache) throw new Error('Tâche absente')
+    await ecrire((tx) =>
+      tx.insert(deskTask).values({ ...tache, id: reprise, priority: 30, touchedAt: new Date(0) }),
+    )
+    const critique = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' }).finally(
+      () => ecrire((tx) => tx.delete(deskTask).where(eq(deskTask.id, reprise))),
+    )
     expect(critique.t).toContain('FICHE À CRITIQUER')
     await appeler('deposer_travail', { bail: critique.bail, formulaire: approuver(critique.t) })
     expect(await statuts()).toEqual(['ecartee', 'ecartee', 'retenue'])

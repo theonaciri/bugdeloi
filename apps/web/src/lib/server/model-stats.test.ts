@@ -141,6 +141,58 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     expect(s.unclassified).toBeGreaterThanOrEqual(1)
   })
 
+  test('le coût suit l’article, du classement au refus, et revient à qui a commencé la fiche', async () => {
+    const ligne = async (model: string) => (await computeWorkStats(db)).costs.find((c) => c.model === model)
+    // « un » : quatre dépôts de deux modèles, un refus, une intégration. « deux » n'est jamais passé en relecture.
+    const avant = { articles: 1, integrated: 1, deposits: 4, reviews: 2, refusals: 1 }
+    expect(await ligne('essai-petit')).toMatchObject(avant)
+    expect(await ligne('essai-fort')).toBeUndefined()
+    const taskId = `${PREFIXE}-cout`
+    try {
+      await db
+        .insert(workSubmission)
+        .values([
+          depot('cout', 'tri', 'essai-tri', 'lecture', '', { path: '', form: {} }),
+          depot('cout', 'lecture', 'essai-petit', 'refusee', 'c1', { prNumber: 9 }),
+        ])
+      // Un article refusé et jamais intégré pèse sur le coût des autres.
+      expect(await ligne('essai-petit')).toMatchObject({
+        articles: 2,
+        integrated: 1,
+        deposits: 6,
+        reviews: 3,
+        refusals: 2,
+      })
+      expect(await ligne('essai-tri')).toBeUndefined()
+      // Brouillon écarté avec une règle, puis fiche jugée sans aucune : elle n'entre pas dans le calcul.
+      await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await db
+        .insert(workSubmission)
+        .values([
+          depot('cout', 'lecture', 'essai-petit', 'ecartee', 'c2'),
+          depot('cout', 'correction', 'essai-petit', 'refusee', 'c3', { prNumber: 10, form: { regles: [] } }),
+        ])
+      expect(await ligne('essai-petit')).toMatchObject(avant)
+      // Fiche avec règle refusée, puis article intégré sans règle : le travail compte, pas une fiche intégrée.
+      await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await db
+        .insert(workSubmission)
+        .values([
+          depot('cout', 'lecture', 'essai-petit', 'refusee', 'c4', { prNumber: 11 }),
+          depot('cout', 'correction', 'essai-fort', 'integree', 'c5', { prNumber: 12, form: { regles: [] } }),
+        ])
+      expect(await ligne('essai-petit')).toMatchObject({
+        articles: 2,
+        integrated: 1,
+        deposits: 6,
+        reviews: 4,
+        refusals: 2,
+      })
+    } finally {
+      await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+    }
+  })
+
   test('un classement et une prise du pilote retiré ne comptent ni comme texte ni comme erreur', async () => {
     const avant = await computeWorkStats(db)
     const taskId = `${PREFIXE}-tri`

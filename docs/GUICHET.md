@@ -46,8 +46,8 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
 4. Il répartit le travail selon le modèle. **Un petit modèle classe** : une classe et une raison par passage, un usage par
    mesure, rien d'autre. Un article sans aucune règle part alors à la relecture. **Un modèle fort écrit** l'interface, les
    règles et les exemples, avec ce classement à vérifier (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen). Il
-   prend aussi les articles non classés, les corrections, les révisions et les traductions. Relevé du 22/12/2026 : 28
-   dépôts par fiche intégrée quand un petit modèle écrivait l'interface, 6 avec un modèle fort.
+   prend aussi les articles non classés, les corrections, les révisions et les traductions. Le travail
+   par fiche intégrée et ses limites sont sur [`/modeles`](https://bugdeloi.theonaciri.fr/modeles).
 5. Toute fiche avec interface passe devant un critique, modèle fort d'une **autre famille** que l'auteur. Il cherche des
    contre-exemples avec une grille de questions tirées des relectures et corrige ce qu'il trouve. Un second critique repasse
    après une correction. Critique et correcteur n'envoient que leurs changements, par numéro d'élément. Sans défaut trouvé,
