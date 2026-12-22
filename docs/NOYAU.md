@@ -102,8 +102,9 @@ systemctl --user list-timers bugdeloi-noyau.timer
 5. Régénérer. Tous les certificats existants doivent rester identiques, empreinte du noyau mise à part.
 
 Un défaut trouvé après coup devient un test avant d'être corrigé. S'il touche un certificat déjà publié sur `main`, il est aussi
-noté dans [`noyau-defauts.json`](noyau-defauts.json) (`date`, `legiarti`, `constat`, `correctif` : numéro de PR, `test`), que
-`/certificats` affiche. Les défauts trouvés en relecture avant fusion n'y vont pas. Une forme qu'on ne sait pas justifier reste dehors : le noyau
+noté, dès sa découverte, dans [`noyau-defauts.json`](noyau-defauts.json), que `/certificats` affiche. Champs : `id`, `date`,
+`legiarti`, `programme_sha256` (`empreintes.programme` du certificat fautif), `constat`, `temoin` (`entree`, `resultat` faux) et
+`etat` (`ouvert` ou `corrigé`). `correctif` (numéro de PR) et `test` sont obligatoires une fois le défaut corrigé. Les défauts trouvés en relecture avant fusion n'y vont pas. Une forme qu'on ne sait pas justifier reste dehors : le noyau
 s'abstient, et le taux de reconnaissance baisse. Ce taux n'est jamais une raison d'assouplir un contrôle.
 
 ## Contre-exemples historiques

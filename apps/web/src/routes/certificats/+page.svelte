@@ -13,6 +13,7 @@ const abstentions = $derived(
 )
 const natures = $derived(repartition(releve?.fiches ?? []))
 const reconnue = $derived(releve ? part(releve.bilan.certifies, releve.bilan.articles) : null)
+const corriges = $derived(releve?.defauts?.filter((d) => d.etat === 'corrigé').length ?? 0)
 const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif === 'renvoi_non_resolu') : [])
 </script>
 
@@ -153,14 +154,25 @@ const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif ===
           {#if !releve.defauts}
             <p class="text-small text-ink">Le registre des défauts n’est pas lisible pour le moment.</p>
           {:else}
-            <p class="text-small text-ink tabular">{formatInt(releve.defauts.length)} relevé{releve.defauts.length > 1 ? 's' : ''}.</p>
+            <p class="text-small text-ink tabular">
+              {#if releve.defauts.length}
+                {plural(releve.defauts.length, 'défaut découvert', 'défauts découverts')}, dont
+                {plural(corriges, 'corrigé', 'corrigés')}.
+              {:else}
+                0 relevé.
+              {/if}
+            </p>
             {#if releve.defauts.length}
               <ul class="text-small text-ink">
-                {#each releve.defauts as d, i (i)}
+                {#each releve.defauts as d (d.id)}
                   <li>
-                    {formatLegiDate(d.date)}, <a href={`/article/${d.legiarti}`}>{d.legiarti}</a> : {d.constat}
-                    <a href={`https://github.com/theonaciri/bugdeloi/pull/${d.correctif}`} rel="external noopener">Correctif #{d.correctif}</a>.
-                    Test : {d.test}.
+                    {d.id}, {d.etat}, découvert le {formatLegiDate(d.date)},
+                    <a href={`/article/${d.legiarti}`}>{d.legiarti}</a> : {d.constat}
+                    Témoin : {d.temoin.entree} → {d.temoin.resultat}.
+                    {#if d.etat === 'corrigé'}
+                      <a href={`https://github.com/theonaciri/bugdeloi/pull/${d.correctif}`} rel="external noopener">Correctif #{d.correctif}</a>.
+                      Test : {d.test}.
+                    {/if}
                   </li>
                 {/each}
               </ul>
@@ -169,7 +181,7 @@ const renvois = $derived(releve ? releve.bilan.presque.filter((p) => p.motif ===
             {/if}
           {/if}
           <p class="text-small text-muted">
-            Méthode : défauts trouvés après fusion dans un certificat publié, notés à la main. Ceux trouvés en relecture avant
+            Méthode : défauts trouvés après fusion dans un certificat publié, notés à la main dès leur découverte. Ceux trouvés en relecture avant
             fusion n’y sont pas.
             <a href={`${depot}/docs/noyau-defauts.json`} rel="external noopener">Lire le registre</a>.
           </p>

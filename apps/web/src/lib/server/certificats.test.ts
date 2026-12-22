@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createSql, schema } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { enCasDe, garantie, lireDefauts, mesure, part, repartition } from '#lib/certificats.ts'
-import { certificatDe, certificats, jourFrance } from './certificats.ts'
+import { certificatDe, certificats, defautsEchappes, jourFrance } from './certificats.ts'
 
 const joignable = await testDatabaseReachable()
 
@@ -39,28 +40,66 @@ test('les mesures se comptent sur les certificats, sans arrondir un taux faible 
   })
   expect(part(30, 37_860)?.replace(/\s/g, ' ')).toBe('0,079 %')
   expect(part(0, 0)).toBeNull()
+  const lu = (n: number, total: number) => part(n, total)?.replace(/\s/g, ' ')
+  expect([lu(999, 1000), lu(1000, 1000), lu(29, 100), lu(0, 10)]).toEqual(['99 %', '100 %', '29 %', '0 %'])
+  expect(lu(1, 10_000_000)).toBe('0,00001 %')
 })
 
-test('le registre des défauts échappés suit son schéma', () => {
+const ouvert = {
+  id: 'D-1',
+  date: '2026-12-22',
+  legiarti: 'LEGIARTI000006748668',
+  programme_sha256: 'a'.repeat(64),
+  constat: 'Essai.',
+  temoin: { entree: 'aucun suffrage', resultat: 'un élu' },
+  etat: 'ouvert',
+}
+const corrige = { ...ouvert, id: 'D-2', etat: 'corrigé', correctif: 1, test: 'noyau.test.ts' }
+
+test('le registre des défauts accepte un défaut dès sa découverte', () => {
   const fichier = resolve(import.meta.dir, '../../../../../docs/noyau-defauts.json')
   expect(() => lireDefauts(JSON.parse(readFileSync(fichier, 'utf8')))).not.toThrow()
-  const bon = {
-    date: '2026-12-22',
-    legiarti: 'LEGIARTI000006748668',
-    constat: 'Essai.',
-    correctif: 1,
-    test: 'noyau.test.ts',
-  }
-  expect(lireDefauts([bon])).toEqual([bon])
+  expect(lireDefauts([ouvert, corrige]).map((d) => d.etat)).toEqual(['ouvert', 'corrigé'])
+  expect(lireDefauts([{ ...ouvert, correctif: null, test: null }])).toHaveLength(1)
   for (const faux of [
     { date: '2026-02-30' },
     { legiarti: 'x' },
+    { programme_sha256: 'abc' },
     { constat: ' ' },
+    { temoin: { entree: 'x' } },
+    { etat: 'clos' },
+    { correctif: null },
+    { test: null },
     { correctif: '1' },
     { autre: 1 },
   ])
-    expect(() => lireDefauts([{ ...bon, ...faux }])).toThrow()
+    expect(() => lireDefauts([{ ...corrige, ...faux }])).toThrow()
+  expect(() => lireDefauts([ouvert, ouvert])).toThrow('id en double')
   expect(() => lireDefauts({})).toThrow()
+})
+
+test('un registre illisible ou absent ne vaut jamais zéro défaut', () => {
+  const dossier = mkdtempSync(resolve(tmpdir(), 'defauts-'))
+  const fichier = resolve(dossier, 'noyau-defauts.json')
+  const muet = console.error
+  console.error = () => {}
+  try {
+    expect(defautsEchappes(fichier)).toBeNull()
+    for (const contenu of [
+      '{',
+      '{}',
+      '[null]',
+      JSON.stringify([ouvert, { ...ouvert, id: 'D-3', etat: 'x' }]),
+    ]) {
+      writeFileSync(fichier, contenu)
+      expect(defautsEchappes(fichier)).toBeNull()
+    }
+    writeFileSync(fichier, JSON.stringify([ouvert]))
+    expect(defautsEchappes(fichier)).toHaveLength(1)
+  } finally {
+    console.error = muet
+    rmSync(dossier, { recursive: true, force: true })
+  }
 })
 
 describe.skipIf(!joignable)('certificats publiés', () => {

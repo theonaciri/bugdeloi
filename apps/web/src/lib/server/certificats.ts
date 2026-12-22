@@ -32,9 +32,9 @@ const DEFAUTS = ['docs/noyau-defauts.json', '../../docs/noyau-defauts.json']
   .map((f) => resolve(process.cwd(), f))
   .find((f) => existsSync(f))
 /** `null` : registre absent ou illisible, à ne pas confondre avec un registre vide. */
-function defautsEchappes(): Defaut[] | null {
+export function defautsEchappes(fichier = DEFAUTS): Defaut[] | null {
   try {
-    return DEFAUTS ? lireDefauts(JSON.parse(readFileSync(DEFAUTS, 'utf8'))) : null
+    return fichier ? lireDefauts(JSON.parse(readFileSync(fichier, 'utf8'))) : null
   } catch (error) {
     console.error('[certificats] registre des défauts illisible', error)
     return null

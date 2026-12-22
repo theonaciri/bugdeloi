@@ -54,47 +54,69 @@ export function repartition(
   return n
 }
 
-/** Part à deux chiffres significatifs : un taux très faible ne doit pas être arrondi vers le haut. */
+/** Part à deux chiffres significatifs, toujours tronquée : « 100 % » veut dire tous, et une part non nulle ne s’annule pas. */
 export function part(nombre: number, total: number): string | null {
   if (total <= 0) return null
-  return new Intl.NumberFormat('fr-FR', { style: 'percent', maximumSignificantDigits: 2 }).format(
-    nombre / total,
-  )
+  return new Intl.NumberFormat('fr-FR', {
+    style: 'percent',
+    maximumSignificantDigits: 2,
+    roundingMode: 'trunc',
+  }).format(nombre / total)
 }
 
-/** Défaut trouvé après fusion dans un certificat publié (docs/noyau-defauts.json). */
+/** Défaut trouvé après fusion dans un certificat publié (docs/noyau-defauts.json), noté dès sa découverte. */
 export interface Defaut {
+  id: string
+  /** Jour de la découverte. */
   date: string
   legiarti: string
+  /** `empreintes.programme` du certificat fautif. */
+  programme_sha256: string
   constat: string
-  /** Numéro de la PR qui corrige. */
-  correctif: number
-  /** Test qui empêche le retour du défaut. */
-  test: string
+  /** Une entrée et le résultat faux qu’elle produit. */
+  temoin: { entree: string; resultat: string }
+  etat: 'ouvert' | 'corrigé'
+  /** Numéro de la PR qui corrige. Obligatoire si corrigé. */
+  correctif?: number | null
+  /** Test qui empêche le retour du défaut. Obligatoire si corrigé. */
+  test?: string | null
 }
 
+type Objet = Record<string, unknown>
 const texte = (v: unknown) => typeof v === 'string' && v.trim() !== ''
-const CHAMPS: Record<keyof Defaut, (v: unknown) => boolean> = {
+const forme = (motif: RegExp) => (v: unknown) => typeof v === 'string' && motif.test(v)
+const absent = (v: unknown) => v === undefined || v === null
+const CHAMPS: Record<keyof Defaut, (v: unknown, entree: Objet) => boolean> = {
+  id: texte,
   date: (v) => {
-    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+    if (!forme(/^\d{4}-\d{2}-\d{2}$/)(v)) return false
     const jour = new Date(`${v}T00:00:00Z`)
-    return !Number.isNaN(jour.getTime()) && jour.toISOString().startsWith(v)
+    return !Number.isNaN(jour.getTime()) && jour.toISOString().startsWith(v as string)
   },
-  legiarti: (v) => typeof v === 'string' && /^LEGIARTI\d{12}$/.test(v),
+  legiarti: forme(/^LEGIARTI\d{12}$/),
+  programme_sha256: forme(/^[0-9a-f]{64}$/),
   constat: texte,
-  correctif: (v) => Number.isInteger(v) && (v as number) > 0,
-  test: texte,
+  temoin: (v) => {
+    const t = (v ?? {}) as Objet
+    return Object.keys(t).length === 2 && texte(t.entree) && texte(t.resultat)
+  },
+  etat: (v) => v === 'ouvert' || v === 'corrigé',
+  correctif: (v, e) => (e.etat !== 'corrigé' && absent(v)) || (Number.isInteger(v) && (v as number) > 0),
+  test: (v, e) => (e.etat !== 'corrigé' && absent(v)) || texte(v),
 }
 
 /** Refuse tout écart au schéma : un fichier mal écrit ne doit pas s'afficher comme « 0 relevé ». */
 export function lireDefauts(json: unknown): Defaut[] {
   if (!Array.isArray(json)) throw new Error('noyau-defauts : une liste est attendue')
+  const vus = new Set<unknown>()
   return json.map((d, i) => {
-    const e = (d ?? {}) as Record<string, unknown>
+    const e = (d ?? {}) as Objet
     const faux = [
-      ...Object.entries(CHAMPS).flatMap(([champ, valide]) => (valide(e[champ]) ? [] : [champ])),
-      ...Object.keys(e).filter((champ) => !(champ in CHAMPS)),
+      ...Object.entries(CHAMPS).flatMap(([champ, valide]) => (valide(e[champ], e) ? [] : [champ])),
+      ...Object.keys(e).filter((champ) => !Object.hasOwn(CHAMPS, champ)),
+      ...(vus.has(e.id) ? ['id en double'] : []),
     ]
+    vus.add(e.id)
     if (faux.length) throw new Error(`noyau-defauts, entrée ${i + 1} : ${faux.join(', ')}`)
     return e as unknown as Defaut
   })
