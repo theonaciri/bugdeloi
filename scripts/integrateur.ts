@@ -452,6 +452,13 @@ export function depassee(reprise: Reprise, publie: string, nouveau: string): boo
 }
 
 /**
+ * Une reprise écartée deux fois en une heure attend son tour : le site sert sans doute encore l'ancien fichier, et la servir
+ * aussitôt ferait travailler les agents pour rien.
+ */
+export const prioriteReprise = (depuis: string | undefined, maintenant: number) =>
+  depuis && maintenant - Date.parse(depuis) < 60 * 60_000 ? 1 : 30
+
+/**
  * Dépôts dont une autre PR a publié ou corrigé le fichier entre-temps : ils effaceraient son travail. Une reprise
  * recommence depuis la version en ligne ; tout autre dépôt est écarté. Rend ceux qui restent valables.
  */
@@ -484,7 +491,7 @@ export async function ecarterDepasses(
             completedAt: null,
             submittedLeaseDigest: null,
             releaseReason: null,
-            priority: 30,
+            priority: prioriteReprise(reprises.get(d.taskId)?.depuis, Date.now()),
             payload: sql`jsonb_set(${deskTask.payload} #- '{retraduction,base}', '{retraduction,depuis}', to_jsonb(now()))`,
             touchedAt: sql`now()`,
           })

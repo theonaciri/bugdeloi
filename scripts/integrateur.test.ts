@@ -12,6 +12,7 @@ import {
   messageCommit,
   parcours,
   placeDuDepot,
+  prioriteReprise,
   remettreAuDepart,
   requeteFusions,
   type Train,
@@ -218,4 +219,11 @@ test('une reprise ne remplace que le fichier exact dont elle est partie, sans pe
   expect(depassee(reprise, publie.replace('v1', 'v1 corrigée'), nouveau)).toBe(true)
   expect(depassee(reprise, publie, `règle v2\n\n${essai('Borne')}`)).toBe(true)
   expect(depassee({ motif: 'm' }, publie, nouveau)).toBe(true)
+})
+
+test('une reprise écartée de nouveau dans l’heure passe après le travail urgent', () => {
+  const maintenant = Date.parse('2026-12-22T12:00:00Z')
+  expect(prioriteReprise('2026-12-22T11:30:00Z', maintenant)).toBe(1)
+  expect(prioriteReprise('2026-12-22T10:30:00Z', maintenant)).toBe(30)
+  expect(prioriteReprise(undefined, maintenant)).toBe(30)
 })

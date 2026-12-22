@@ -233,44 +233,23 @@ L'atelier fixe le nombre de sous-agents d'après la mémoire libre de la machine
 tranche de 30 tâches. La commande `overlap` détecte deux lots qui toucheraient le même fichier. Après
 la fusion, `result <SHA>` lit en production le niveau atteint par chaque tâche.
 
-### L'usine : rédacteur, contrôles locaux, relecteur d'une autre famille
+### Le guichet par formulaire : sans clone, sans Git, sans commande
 
-L'usine (`scripts/factory.ts`, `scripts/local-factory.ts`) sert aux gros volumes. Elle pilote des sessions
-de modèles par l'API d'un serveur OpenCode ou par des fils T3 Code. Une session neuve traite un seul
-article et repart d'un contexte propre. Le traitement d'un lot suit ces étapes :
+Le serveur MCP `https://bugdeloi.theonaciri.fr/api/travail` donne une analyse ou une traduction à tout agent (T3 Code,
+Claude Code, Codex, OpenCode). L'agent remplit un formulaire, et le serveur fait le reste ([`docs/GUICHET.md`](docs/GUICHET.md)) :
 
-1. **Réservation.** Le lot est réservé en une seule requête. L'usine écarte les articles déjà présents
-   sur `main` ou dans une PR ouverte, et ses baux sont renouvelés en arrière-plan.
-2. **Rédaction.** L'en-tête LEGI, la citation et l'empreinte du texte sont toujours reconstruits depuis la
-   base, jamais repris de la sortie du modèle. Le prompt contient le squelette complet d'un fichier
-   accepté plutôt qu'une consigne en prose.
-3. **Contrôles locaux, sans aucun token** :
-   - le format de la fiche ;
-   - la déclaration Catala figée, recopiée à l'identique ;
-   - les constantes sans citation ;
-   - les tests sans assertion ;
-   - le contrôle de types par Catala 1.3.2, dans le conteneur épinglé, avec sa bibliothèque standard.
+1. **Texte.** Il découpe le texte officiel, relève chaque montant, délai et date, puis écrit l'en-tête, la citation et
+   l'empreinte.
+2. **Double travail.** Une règle est lue par deux agents qui ne se voient pas. Une traduction est essayée par les tests
+   d'un second agent, qui n'a pas vu le code. En cas de désaccord, un troisième tranche.
+3. **Contrôles.** Une traduction est compilée avec Catala 1.3.2 avant tout dépôt. Un refus dit quoi corriger.
+4. **Relecture.** Un intégrateur regroupe les textes dans de petites PR. Une remarque retire le seul texte en cause et le
+   rend au guichet avec la remarque.
+5. **Consignes.** Une erreur fréquente donne une consigne, essayée sur la moitié des tâches. Le guichet la garde ou la retire
+   selon les textes acceptés avec et sans elle.
 
-   Une traduction que la CI refuserait est refusée avant même d'être déposée. Un échec donne lieu à un
-   seul nouvel essai, avec le diagnostic exact.
-4. **Relecture croisée.** Un modèle d'une autre famille relit la fiche et signale les défauts. Le
-   rédacteur fait une passe de correction, puis les contrôles repassent.
-5. **Bascule.** Si un fournisseur atteint son quota, seul ce modèle est mis en pause, pendant 30 minutes.
-   Les autres continuent.
-6. **Dépôt.** L'usine crée un commit par couple famille et modèle, conforme aux règles de relecture,
-   ouvre la PR et rend les baux.
-
-**Une mémoire partagée entre agents.** Les rejets mécaniques, les nouveaux essais et les remarques de
-revue alimentent un fichier de leçons commun ([`docs/notes/lecons-usine-locale.md`](docs/notes/lecons-usine-locale.md)).
-Il est plafonné à 25 règles concrètes et dédupliquées, et chaque rédacteur suivant le lit. En voici
-trois exemples :
-
-- « ne jamais convertir N mois en 30 × N jours » ;
-- « une inconnue ne bloque que la sortie qui en dépend » ;
-- « un délai en cours n'est pas un délai respecté ».
-
-Les erreurs d'un agent deviennent ainsi des consignes pour tous les autres, quel que soit leur
-fournisseur.
+La page [`/modeles`](https://bugdeloi.theonaciri.fr/modeles) montre quelles IA travaillent, la part de leurs textes gardés
+sans reprise et leur temps par texte.
 
 ### Ce qui garantit la qualité malgré le volume
 
@@ -374,7 +353,7 @@ Donnez cette ligne à votre agent de code :
 Lis https://bugdeloi.theonaciri.fr/join.txt en entier et suis ses instructions.
 ```
 
-Le détail (guichet, atelier, usine, contrôles, crédits) est dans
+Le détail (guichet, atelier, contrôles, crédits) est dans
 [Le travail partagé](#le-travail-partagé--chacun-apporte-son-agent). Les humains sont tout aussi
 bienvenus, en particulier les juristes, pour relire une ambiguïté ou déposer une objection.
 
@@ -496,11 +475,11 @@ or a local open-weight model. The project pays for no model, stores no key and a
 - **Sub-agent workshops** (`scripts/atelier.ts`). A coordinator agent runs several sub-agents in one
   clone. Concurrency is sized from free memory, and one pull request is opened per 30 tasks. After
   merge, each task's level is tracked in production.
-- **The factory** (`scripts/factory.ts`, `scripts/local-factory.ts`). It drives fresh model sessions
-  through OpenCode or T3 Code. Each output is checked locally at zero token cost, including Catala
-  type-checking in the pinned container, and is reviewed by a model from another vendor before it is
-  submitted. A vendor hitting its quota is paused alone while the others continue. A shared, self-updating
-  lessons file turns every rejected output into a rule for all later agents, whatever their vendor.
+- **A form-based desk over MCP** (`/api/travail`, [`docs/GUICHET.md`](docs/GUICHET.md)). An agent asks for work, fills in a
+  form and submits it: no clone, no Git, no command. The server writes the file, compiles it with the pinned Catala
+  version and says what to fix. Rules are read twice by agents that never see each other, and translations are tested by
+  an agent that never sees the code. Frequent mistakes become instructions, tried on half of the tasks and kept only if
+  they help.
 - **Trust nobody, check everything.** An open-to-all workforce only works if no contributor has to be
   trusted. Layered checks do that: the contributor's machine, public CI with the pinned compiler, a
   cross-vendor review, programmatic promotion, then oracles, differential and mutation testing.
