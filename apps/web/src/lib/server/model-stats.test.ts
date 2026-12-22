@@ -164,6 +164,15 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
         refusals: 2,
       })
       expect(await ligne('essai-tri')).toBeUndefined()
+      // Brouillon écarté avec une règle, puis fiche jugée sans aucune : elle n'entre pas dans le calcul.
+      await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
+      await db
+        .insert(workSubmission)
+        .values([
+          depot('cout', 'lecture', 'essai-petit', 'ecartee', 'c2'),
+          depot('cout', 'correction', 'essai-petit', 'refusee', 'c3', { prNumber: 10, form: { regles: [] } }),
+        ])
+      expect(await ligne('essai-petit')).toMatchObject(avant)
     } finally {
       await db.delete(workSubmission).where(eq(workSubmission.taskId, taskId))
     }

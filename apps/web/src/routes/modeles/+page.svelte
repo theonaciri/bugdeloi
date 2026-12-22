@@ -350,8 +350,8 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
           une version corrigée. Une remarque peut donc être mineure, ou même discutable.
         </li>
         <li>
-          Les petits modèles classent les passages d’un article. Ce classement n’est pas compté ici : un modèle plus fort
-          écrit ensuite la fiche, et un modèle d’une autre famille cherche ses défauts.
+          Les petits modèles classent les passages d’un article. Ce classement n’est compté que dans le travail par
+          fiche intégrée, pas parmi les textes rendus : un modèle plus fort écrit ensuite la fiche, et un modèle d’une autre famille cherche ses défauts.
         </li>
         <li>
           Le travail par fiche intégrée porte sur les articles dont la fiche pose une règle et a été jugée au moins une fois

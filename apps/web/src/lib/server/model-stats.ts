@@ -131,8 +131,9 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
             bool_or(status = 'integree') as integre
           from work_submission where role = 'analyst'
           group by node
-          having bool_or(jsonb_array_length(coalesce(form->'regles', '[]')) > 0)
-            and bool_or(status in ('integree', 'refusee') and pr_number is not null)
+          -- La fiche jugée est celle qui pose une règle : un brouillon écarté ne suffit pas.
+          having bool_or(jsonb_array_length(coalesce(form->'regles', '[]')) > 0
+            and status in ('integree', 'refusee') and pr_number is not null)
         )
         select family, model, count(*) as articles, count(*) filter (where integre) as integres,
           sum(depots) as depots, sum(relectures) as relectures, sum(refus) as refus
