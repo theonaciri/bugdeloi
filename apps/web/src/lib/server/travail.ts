@@ -28,6 +28,7 @@ import {
   poseUneRegle,
   relever,
   rendre,
+  TEMOINS,
   USAGES,
 } from '@bugdeloi/core/fiche'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
@@ -283,6 +284,8 @@ function texteTache(
     '  à qualifier : tous les faits sont connus, mais le texte admet deux lectures.',
     '- LECTURE DES RÈGLES, écrite aussi dans la fiche :',
     ...PRIORITES.map((p) => `  ${p}`),
+    '  Témoins :',
+    ...TEMOINS.map((t) => `  - ${t}`),
     '  Écris donc une seule règle de hors champ par motif, sans la répéter ailleurs. Une entrée absente veut dire « inconnue », jamais « sans objet » : pour « sans objet », crée une variante.',
     '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, ajoute alors son identifiant ici.',
     '',

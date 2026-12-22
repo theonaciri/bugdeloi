@@ -684,11 +684,21 @@ export interface FicheRendue {
  * alinéas qui se contredisent restent un conflit visible (AGENTS.md §7).
  */
 export const PRIORITES = [
-  'Une règle s’applique seulement si les faits de son « si » sont connus et remplis, et si son « sauf » est établi comme non rempli. « Sinon » veut dire : faits connus, condition non remplie.',
+  'Une donnée inconnue peut avoir n’importe laquelle de ses valeurs possibles. Une condition est établie quand elle est vraie pour toutes : « A ou B » est établi dès que A est vrai, même si B est inconnu. « Sinon » demande une condition établie fausse. Une règle peut aussi tester l’état lui-même : « X est inconnu ».',
   'Un hors champ établi l’emporte sur toutes les autres règles, pour les résultats qu’il nomme.',
-  'Ensuite, la réponse d’une règle qui s’applique l’emporte sur « donnée manquante » et sur « à qualifier ».',
-  'Sans réponse, un fait inconnu dont dépend l’issue donne « donnée manquante ». Si tous les faits utiles sont connus et que le texte ne tranche pas, le résultat est « à qualifier ».',
-  'Deux règles qui donnent deux réponses différentes dans le même cas se contredisent : c’est un conflit à signaler, aucune ne l’emporte.',
+  'Une réponse est certaine quand elle reste la même pour toutes les valeurs possibles des données inconnues et pour toutes les lectures non choisies, champ et exclusions compris. Elle l’emporte alors sur « donnée manquante » et sur « à qualifier ». Une exclusion inconnue qui changerait la réponse l’empêche d’être certaine, même si une règle rédigée trop largement la donne.',
+  'Sans réponse certaine : si l’issue dépend d’un fait inconnu, le résultat est « donnée manquante » ; si tous les faits utiles sont connus et que seule la lecture du texte la change, il est « à qualifier ».',
+  'Deux règles qui donnent deux réponses différentes, toutes deux établies, se contredisent : c’est un conflit à signaler, aucune ne l’emporte.',
+] as const
+
+/** Cas témoins de cette lecture, donnés aux agents qui rédigent, critiquent et traduisent. */
+export const TEMOINS = [
+  'exclusion établie, autres faits inconnus : l’exclusion décide ;',
+  'action vraie, exclusion inconnue qui la ferait tomber : donnée manquante, jamais vrai ;',
+  'le texte demande « A ou B », A vrai, B inconnu : la condition est remplie ;',
+  'le texte demande « A ou B », A faux, B inconnu : donnée manquante, jamais faux ;',
+  'lecture non choisie, les deux lectures donnent 1er mai et 2 mai : à qualifier ; au 10 mai, les deux donnent « dépassé » : dépassé ;',
+  'deux alinéas imposent deux montants différents dans le même cas : conflit à signaler, pas de choix.',
 ] as const
 
 /** Même normalisation que le nom écrit dans la fiche : accents, espaces et séparateurs répétés ne comptent pas. */
