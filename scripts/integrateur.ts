@@ -767,22 +767,22 @@ export function oublies(trains: Train[], now: number, oubliMs = REGLAGES.oubliMs
   )
 }
 
-/** Le train relu juste avant de le fermer est-il toujours oublié ? Une revue ou une remarque a pu arriver entre-temps. */
-export function toujoursOublie(avant: Train, frais: Train, now: number): boolean {
-  const decision = decider(frais, now)
-  return (
-    frais.head === avant.head &&
-    frais.relectures.length === 0 &&
-    decision.action === 'attendre' &&
-    decision.raison === ATTEND_RELECTURE
-  )
+/**
+ * Dernière réponse de GitHub avant de fermer un train oublié : toujours ouvert, au même commit, sans aucune revue, même
+ * courte, ni remarque. Le reste a été contrôlé pendant le passage.
+ */
+export function toujoursOublie(avant: Train, pr: NoeudPr | undefined, now: number): boolean {
+  if (pr?.state !== 'OPEN' || pr.headRefOid !== avant.head || pr.reviews.totalCount > 0) return false
+  const decision = decider({ ...lireTrain(pr, avant.attendus, avant.rendus), alteres: avant.alteres }, now)
+  return decision.action === 'attendre' && decision.raison === ATTEND_RELECTURE
 }
 
-/** La relecture ne vient qu'à l'ouverture d'une PR : le passage suivant remet ces fichiers dans un nouveau train. */
-async function rouvrirAilleurs(train: Train) {
-  const pr = lirePr(train.branch)
-  if (pr?.state !== 'OPEN') return
-  if (!toujoursOublie(train, await etatDuTrain(train.branch, pr), Date.now())) return
+/**
+ * La relecture ne vient qu'à l'ouverture d'une PR : le passage suivant remet ces fichiers dans un nouveau train. Rien ne
+ * s'intercale entre la lecture de GitHub et la fermeture.
+ */
+function rouvrirAilleurs(train: Train) {
+  if (!toujoursOublie(train, lirePr(train.branch), Date.now())) return
   fermer(
     train,
     'Relecture jamais venue, alors que des PR plus récentes ont eu la leur : ces fichiers repartent dans une nouvelle PR.',
@@ -1259,7 +1259,7 @@ async function passage() {
   if (!dryRun)
     for (const train of oublies(attendent, Date.now())) {
       try {
-        await rouvrirAilleurs(train)
+        rouvrirAilleurs(train)
       } catch (error) {
         console.error(`[intégrateur] ${train.branch} :`, error instanceof Error ? error.message : error)
         process.exitCode = 1

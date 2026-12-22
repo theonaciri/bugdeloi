@@ -296,19 +296,40 @@ test('un contrôle en échec est relancé une seule fois, et seulement sur la br
 })
 
 test('un train relu pendant le passage n’est pas fermé', () => {
+  type Pr = Parameters<typeof lireTrain>[0]
+  const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
+  const ouvert = '2026-12-22T00:00:00Z'
+  const checks = Object.keys(vert).map((name) => ({
+    __typename: 'CheckRun',
+    name,
+    status: 'COMPLETED',
+    conclusion: 'SUCCESS',
+  }))
+  const pr = {
+    number: 1,
+    state: 'OPEN',
+    headRefOid: 'x',
+    headRefName: 'train/1',
+    createdAt: ouvert,
+    commits: { nodes: [{ commit: { statusCheckRollup: { contexts: page(checks) } } }] },
+    files: page([a, b].map((path) => ({ path, changeType: 'ADDED' }))),
+    reviews: page([]),
+    reviewThreads: page([]),
+  } as unknown as Pr
   const avant = { ...train, relectures: [] }
-  expect(toujoursOublie(avant, avant, 1)).toBe(true)
-  expect(toujoursOublie(avant, train, 1)).toBe(false)
-  expect(
-    toujoursOublie(
-      avant,
-      { ...avant, remarques: [{ thread: 't', path: a, body: 'Cas faux.', robot: false }] },
-      1,
-    ),
-  ).toBe(false)
-  expect(toujoursOublie(avant, { ...avant, bloque: true }, 1)).toBe(false)
-  expect(toujoursOublie(avant, { ...avant, checks: {} }, 1)).toBe(false)
-  expect(toujoursOublie(avant, { ...avant, head: 'autre' }, 1)).toBe(false)
+  const reste = (change: object, t: Train = avant) =>
+    toujoursOublie(t, { ...pr, ...change } as Pr, Date.parse(ouvert) + 1)
+  expect(reste({})).toBe(true)
+  // Arrivées après l'état lu au début du passage : une approbation, même courte, ou une remarque.
+  const revue = { authorAssociation: 'OWNER', state: 'APPROVED', body: 'ok', commit: { oid: 'x' } }
+  expect(reste({ reviews: page([revue]) })).toBe(false)
+  const fil = { id: 't', path: a, isResolved: false, comments: { nodes: [{ body: 'Cas faux.' }] } }
+  expect(reste({ reviewThreads: page([fil]) })).toBe(false)
+  expect(reste({ headRefOid: 'autre' })).toBe(false)
+  expect(reste({ state: 'MERGED' })).toBe(false)
+  expect(reste({ commits: { nodes: [] } })).toBe(false)
+  expect(reste({}, { ...avant, alteres: [a] })).toBe(false)
+  expect(toujoursOublie(avant, undefined, 1)).toBe(false)
 })
 
 test('un train oublié par la relecture repart, sauf si la relecture est en panne', () => {
