@@ -178,6 +178,40 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
   ).toEqual([])
   expect(content).toContain('entrée appréciation_lecture_1 contenu optionnel de TravR5213_51Lecture1')
   expect(content).toContain('-- AideÀQualifier')
+
+  // L'agent déclare lui-même l'entrée, avec ses variantes : elle n'est écrite qu'une fois.
+  for (const nom of ['appréciation_lecture_1', 'appreciation_lecture_1']) {
+    const sienne = {
+      ...form,
+      entrees: [...juste.entrees, { nom, type: 'LectureDuDélai', sens: 'Lecture retenue du dernier jour.' }],
+      enumerations: [
+        {
+          nom: 'LectureDuDélai',
+          variantes: [
+            { nom: 'JourInclus', sens: 'Le dernier jour compte.' },
+            { nom: 'JourExclu', sens: 'Le dernier jour ne compte pas.' },
+          ],
+        },
+      ],
+      regles: form.regles.map((r) => ({ ...r, si: r.si.replace('appréciation_lecture_1', nom) })),
+    }
+    expect(codes(sienne)).toEqual([])
+    const texte = rendre(source, lireFormulaire(sienne), options).content
+    expect(texte.match(/^ {2}entrée appr[ée]ciation_lecture_1 contenu/gm)).toHaveLength(1)
+    expect(texte).toContain(`entrée ${nom} contenu optionnel de TravR5213_51LectureDuDélai`)
+    expect(texte).not.toContain('Lecture1Choix1')
+  }
+})
+
+test('une citation de segment un peu bavarde est comprise ; une mesure seule est expliquée', () => {
+  const cite = (segments: unknown) =>
+    lireFormulaire({ ...juste, regles: [{ segments, si: 'x', alors: 'y' }] })
+  expect(cite(['A1.1 (mesure M1)', 'A2 et A3', 'M1']).regles[0]?.segments).toEqual(['A1.1', 'A2', 'A3'])
+  expect(cite(['M1']).regles[0]?.segments).toEqual(['M1'])
+  const seule = { ...juste, regles: [...juste.regles, { ...juste.regles[0], segments: ['M1'] }] }
+  const segments = decouper(source.html)
+  const refus = controler(lireFormulaire(seule), segments, relever(segments))
+  expect(refus.map((e) => e.message).join()).toContain('M1 est une mesure')
 })
 
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {

@@ -188,6 +188,12 @@ function listeDe(value: unknown): unknown[] {
   return value === undefined || value === null || value === '' ? [] : [value]
 }
 const textes = (value: unknown) => listeDe(value).map(texteDe).filter(Boolean)
+/** Segments cités : « A1.1 (mesure M1) » ou « A2 et A3 » désignent des segments. Une mesure seule reste à corriger. */
+function segmentsCites(value: unknown): string[] {
+  const lus = textes(value).flatMap((t) => t.match(/\bA\d+(?:\.\d+)?\b/g) ?? [t])
+  const segments = lus.filter((id) => !/^M\d+$/.test(id))
+  return [...new Set(segments.length ? segments : lus)]
+}
 /** Une clé sans accent, tolérante aux variantes qu'un modèle écrit (`délai`, `Hors périmètre`). */
 function cle(value: unknown): string {
   return texteDe(value)
@@ -246,7 +252,7 @@ export function lireFormulaire(input: unknown): FicheForm {
       const r = objet(v)
       const sauf = texteDe(r.sauf)
       return {
-        segments: textes(r.segments ?? r.segment),
+        segments: segmentsCites(r.segments ?? r.segment),
         si: texteDe(r.si),
         alors: texteDe(r.alors),
         ...(sauf ? { sauf } : {}),
@@ -264,7 +270,7 @@ export function lireFormulaire(input: unknown): FicheForm {
     ambiguites: l.ambiguites.map((v) => {
       const a = objet(v)
       return {
-        segment: texteDe(a.segment),
+        segment: segmentsCites(a.segment)[0] ?? '',
         question: texteDe(a.question),
         lectures: listeDe(a.lectures).map((w) => {
           const r = objet(w)
@@ -514,7 +520,15 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
         `Règle ${i + 1} : remplis « si » et « alors » avec les noms des entrées et des résultats.`,
       )
     for (const id of r.segments)
-      if (!texteSegment.has(id)) refuse('SEGMENT_INCONNU', `Règle ${i + 1} : ${id} n'existe pas.`)
+      if (!texteSegment.has(id)) {
+        const mesure = mesures.find((m) => m.id === id)
+        refuse(
+          'SEGMENT_INCONNU',
+          mesure
+            ? `Règle ${i + 1} : ${id} est une mesure. Cite dans « segments » le segment qui la contient, ${mesure.segment}.`
+            : `Règle ${i + 1} : le segment ${id} n'existe pas.`,
+        )
+      }
   }
   const contient = (textes: string[], nom: string) => {
     const cible = nomVariable(nom)
@@ -614,7 +628,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     if (!regles.some((r) => new RegExp(`lecture[ _]${numero}(?!\\d)`, 'i').test(r)))
       refuse(
         'LECTURE_SANS_EFFET',
-        `Ambiguïté ${numero} : aucune règle ne dit ce que devient le résultat selon la lecture choisie. Écris une règle par lecture (« si appréciation_lecture_${numero} est … »), et une règle « à qualifier » quand aucune n'est choisie.`,
+        `Ambiguïté ${numero} : aucune règle ne dit ce que devient le résultat selon la lecture choisie. Le serveur fournit l'entrée « appréciation_lecture_${numero} ». Écris une règle par lecture (« si appréciation_lecture_${numero} est … »), et une règle « à qualifier » quand aucune n'est choisie.`,
       )
     const issues = new Set(a.lectures.map((l) => cle(l.resultat)).filter(Boolean))
     if (a.lectures.length < 2 || a.lectures.some((l) => !l.lecture || !l.exemple) || issues.size < 2)
@@ -633,6 +647,14 @@ export interface FicheRendue {
   content: string
   /** `Nom@v1`, ou `null` pour un article hors périmètre. */
   interface: string | null
+}
+
+/** Entrée qui reçoit la lecture choisie. Quand l'agent l'a déclarée avec ses propres variantes, le serveur la garde. */
+function entreeLecture(form: FicheForm, i: number): { nom: string; declaree: boolean } {
+  const sienne = form.entrees.find((e) => cle(e.nom) === `appreciation_lecture_${i + 1}`)
+  return sienne
+    ? { nom: nomVariable(sienne.nom), declaree: true }
+    : { nom: `appréciation_lecture_${i + 1}`, declaree: false }
 }
 
 const phrase = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`)
@@ -734,7 +756,7 @@ export function rendre(
   out.push('## Classement des alinéas', '')
   if (form.ambiguites.length)
     out.push(
-      `Le choix entre les lectures possibles est reçu en entrée : ${form.ambiguites.map((_, i) => `\`appréciation_lecture_${i + 1}\``).join(', ')}. \`Absent\` signifie « lecture non choisie » : la sortie est alors à qualifier si les lectures divergent.`,
+      `Le choix entre les lectures possibles est reçu en entrée : ${form.ambiguites.map((_, i) => `\`${entreeLecture(form, i).nom}\``).join(', ')}. \`Absent\` signifie « lecture non choisie » : la sortie est alors à qualifier si les lectures divergent.`,
       '',
     )
   const classes = new Map(form.segments.map((s) => [s.id, s]))
@@ -872,6 +894,7 @@ export function declaration(scope: string, form: FicheForm): string[] {
   }
   if (form.ambiguites.length) {
     form.ambiguites.forEach((a, i) => {
+      if (entreeLecture(form, i).declaree) return
       out.push(`déclaration énumération ${scope}Lecture${i + 1}:`)
       a.lectures.forEach((_, j) => {
         out.push(`  -- Lecture${i + 1}Choix${j + 1}`)
@@ -887,7 +910,8 @@ export function declaration(scope: string, form: FicheForm): string[] {
   // Une liste reçue peut être partielle : sans cet état, un maximum ou une somme se tromperait en silence.
   for (const nom of listesRecues(form)) out.push(`  entrée ${nom}_est_complète contenu optionnel de booléen`)
   form.ambiguites.forEach((_, i) => {
-    out.push(`  entrée appréciation_lecture_${i + 1} contenu optionnel de ${scope}Lecture${i + 1}`)
+    const { nom, declaree } = entreeLecture(form, i)
+    if (!declaree) out.push(`  entrée ${nom} contenu optionnel de ${scope}Lecture${i + 1}`)
   })
   for (const r of resultats) out.push(`  résultat ${r.propre} contenu ${scope}Issue${r.court}`)
   return out
