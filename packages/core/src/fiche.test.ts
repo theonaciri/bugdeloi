@@ -460,6 +460,8 @@ test('un nombre en lettres se lit en entier', () => {
     'vingt et un jours',
     'trois cent vingt jours',
     'dix-huit années',
+    'trois dernières années',
+    'deux premières semaines',
     'cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf heures',
   ])
     expect(lire(`Il a travaillé au moins ${n}.`)).toEqual([n])

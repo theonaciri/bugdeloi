@@ -16,6 +16,7 @@ import {
   remettreAuDepart,
   requeteFusions,
   siteAJour,
+  sortDuDepot,
   type Train,
   viseLaFiche,
 } from './integrateur.ts'
@@ -252,4 +253,27 @@ test('des reprises en attente ne retiennent pas les dépôts suivants', () => {
     abandonnes: ['g'],
   })
   expect(composer(['1', '2', '3', '4', '5'], () => 'partir', 4).partent).toEqual(['1', '2', '3', '4'])
+})
+
+test('le sort d’une reprise dépend du fichier de main et de celui que le site sert', () => {
+  const main = mkdtempSync(join(tmpdir(), 'bdl-main-'))
+  const site = mkdtempSync(join(tmpdir(), 'bdl-site-'))
+  const d = { path: 'article', content: 'règle v2' }
+  const reprise = { motif: 'm', base: empreinteFichier('règle v1') }
+  const sort = () => sortDuDepot(d, reprise, main, site)
+  try {
+    // Fichier retiré de main : la reprise ne le remet pas en ligne. Une première traduction, elle, part.
+    expect(sort()).toBe('abandonner')
+    expect(sortDuDepot(d, undefined, main, site)).toBe('partir')
+    writeFileSync(join(main, 'article'), 'règle v1')
+    expect(sort()).toBe('partir')
+    writeFileSync(join(main, 'article'), 'règle corrigée ailleurs')
+    writeFileSync(join(site, 'article'), 'règle v1')
+    expect(sort()).toBe('attendre')
+    writeFileSync(join(site, 'article'), 'règle corrigée ailleurs')
+    expect(sort()).toBe('recommencer')
+  } finally {
+    rmSync(main, { recursive: true, force: true })
+    rmSync(site, { recursive: true, force: true })
+  }
 })

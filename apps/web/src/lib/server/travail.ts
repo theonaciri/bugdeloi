@@ -307,7 +307,7 @@ function texteTache(
     '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
     '  Pour chaque liste X, le serveur ajoute « X_est_complète ». Écris une règle pour le cas où ce n’est pas vrai : un total ou un maximum exact est alors une donnée manquante, mais ce qui est déjà certain le reste (120 € reçus suffisent à dépasser un plafond de 100 €).',
     '  « date_d_application » choisit la version du texte, ce n’est pas une date d’observation : le serveur la fournit toujours et refuse une date hors de cette version. N’écris aucune règle pour une date inconnue ou antérieure.',
-    '- enumerations : nom et variantes (deux au moins) [{nom, type?, sens}]. structures : nom et champs [{nom, type, sens}].',
+    '- enumerations : [{nom, variantes: [{nom, type?, sens}]}], deux variantes au moins. structures : [{nom, champs: [{nom, type, sens}]}].',
     '- regles : segments, si, alors, sauf. Nomme les entrées dans « si », les résultats dans « alors ». « sauf » dit seulement quand la règle ne s’applique pas ; ce qui se passe alors est une autre règle.',
     '  Si une donnée manque mais que toutes ses valeurs possibles mènent à la même issue, donne cette issue.',
     `- exemples : cas (${CAS.join(' | ')}), mesures, donnees, resultat. Il en faut au moins un « courant », un « inconnu » (une donnée manque) et un « hors_champ » (une situation que l’article ne règle pas), plus un « limite » exactement à chaque seuil ou délai.`,

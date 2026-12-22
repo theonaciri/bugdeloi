@@ -874,6 +874,23 @@ export function placeDuDepot(
     : 'ecarter'
 }
 
+/** Un dépôt retenu peut-il partir ? `depot` et `version` : le clone de main et la version que le site sert. */
+export function sortDuDepot(
+  d: { path: string; content: string },
+  reprise: Reprise | undefined,
+  depot = DEPOT,
+  version?: string,
+): 'partir' | 'attendre' | 'recommencer' | 'abandonner' {
+  if (!reprise) return 'partir'
+  const fichier = join(depot, d.path)
+  // La traduction publiée a été retirée de main : la reprise la remettrait en ligne.
+  if (!existsSync(fichier)) return 'abandonner'
+  const publie = readFileSync(fichier, 'utf8')
+  if (!depassee(reprise, publie, d.content)) return 'partir'
+  // Rouverte avant le déploiement, elle repartirait de l'ancien fichier et serait écartée de nouveau.
+  return siteAJour(d.path, publie, version) ? 'recommencer' : 'attendre'
+}
+
 /** Dépôts lus pour composer un train : assez pour que des reprises en attente n'en cachent pas d'autres. */
 const CANDIDATS = 1000
 
@@ -899,17 +916,7 @@ async function ouvrir(role: Role): Promise<boolean> {
   const reprises = await reprisesDe(candidats)
   const { partent, attendent, recommencent, abandonnes } = composer(
     candidats,
-    (d) => {
-      const reprise = reprises.get(d.taskId)
-      const fichier = join(DEPOT, d.path)
-      if (!reprise) return 'partir'
-      // La traduction publiée a été retirée de main : la reprise la remettrait en ligne.
-      if (!existsSync(fichier)) return 'abandonner'
-      const publie = readFileSync(fichier, 'utf8')
-      if (!depassee(reprise, publie, d.content)) return 'partir'
-      // Rouverte avant le déploiement, elle repartirait de l'ancien fichier et serait écartée de nouveau.
-      return siteAJour(d.path, publie) ? 'recommencer' : 'attendre'
-    },
+    (d) => sortDuDepot(d, reprises.get(d.taskId)),
     taille,
   )
   await recommencer(recommencent)
