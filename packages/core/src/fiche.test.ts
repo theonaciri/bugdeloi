@@ -217,7 +217,12 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
     'LECTURE_SANS_EFFET',
   ])
   expect(lire('appréciation_lecture_1 est JourInclus')).toEqual(['LECTURE_SANS_EFFET'])
-  expect(lire('appréciation_lecture_1 = « JourInclus » ou « JourExclu »')).toEqual([])
+  for (const si of [
+    'appréciation_lecture_1 = « JourInclus » ou « JourExclu »',
+    "appréciation_lecture_1 == 'JourInclus' ou 'JourExclu'",
+    'appréciation_lecture_1 est égale à JourInclus, ou appréciation_lecture_1 est Présent JourExclu',
+  ])
+    expect(lire(si)).toEqual([])
 
   // L'agent déclare lui-même l'entrée, avec ses variantes : elle n'est écrite qu'une fois.
   const declarer = (nom: string) => {
@@ -244,6 +249,7 @@ test('une ambiguïté ajoute la lecture en entrée et l’état « à qualifier 
     expect(texte.match(/^ {2}entrée appr[ée]ciation_lecture_1 contenu/gm)).toHaveLength(1)
     expect(texte).toContain(`entrée ${nomVariable(nom)} contenu optionnel de TravR5213_51LectureDuDélai`)
     expect(texte).not.toContain('Lecture1Choix1')
+    expect(texte).toContain('  -- JourInclus\n  -- JourExclu\n')
   }
 
   // Son type doit couvrir chaque lecture : ni booléen, ni fait daté, ni énumération incomplète, ni doublon.
@@ -407,9 +413,16 @@ test('la date d’application est toujours connue ; un taux s’essaie en pource
       parts,
       relever(parts),
     ).map((e) => e.code)
-  for (const donnees of ['taux de 105 %', 'taux = 1,05'])
+  for (const donnees of ['taux de 105 %', 'taux = 1,05', 'taux = 1,050'])
     expect(essai(donnees)).not.toContain('BORNE_INEXACTE')
   expect(essai('taux = 1,06')).toContain('BORNE_INEXACTE')
+})
+
+test('« un » devant un nom de seuil est un article, pas le nombre 1', () => {
+  const lire = (phrase: string) => relever(decouper(`<p>${phrase}</p>`)).map((m) => m.texte)
+  expect(lire('Les revenus sont inférieurs à un seuil fixé par décret.')).toEqual([])
+  expect(lire('Le conseil comprend au moins un membre élu.')).toEqual(['au moins un'])
+  expect(lire('La durée est supérieure à un mois.')).toEqual(['un mois'])
 })
 
 test('une fiche v2 dit ce qu’elle change et passe le contrôle du dépôt', () => {

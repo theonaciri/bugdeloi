@@ -378,7 +378,7 @@ const GRILLE = [
 const FICHE_ANCIENNE =
   'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
 
-function texteCritique(candidate: FicheForm): string {
+function texteCritique(candidate: FicheForm, restes: Erreur[]): string {
   return [
     '',
     "CRITIQUE : d'autres agents ont rédigé la fiche ci-dessous. Ton travail est de la prendre en défaut avant la relecture finale. Ne la refais pas de zéro.",
@@ -395,6 +395,13 @@ function texteCritique(candidate: FicheForm): string {
     'Le serveur ajoute lui-même ces éléments, leur absence du formulaire n’est pas un défaut : une entrée « appréciation_lecture_N » par ambiguïté, « X_est_complète » pour chaque liste X, et les états « hors champ », « donnée manquante » et « à qualifier » de chaque résultat.',
     '',
     ...((candidate.lecture ?? 1) < LECTURE ? [FICHE_ANCIENNE, ''] : []),
+    ...(restes.length
+      ? [
+          'DÉFAUTS DÉJÀ TROUVÉS PAR LE SERVEUR, à corriger et à décrire dans "critiques" :',
+          ...restes.map((e) => `- ${e.message}`),
+          '',
+        ]
+      : []),
     `FICHE À CRITIQUER : ${JSON.stringify({ ...candidate, lecture: undefined })}`,
   ].join('\n')
 }
@@ -782,7 +789,9 @@ async function remettre(
   }
   const candidate = await aCritiquer(tx, id, source.sha256)
   if (candidate) {
-    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(candidate.form)}`
+    const parts = decouper(source.html)
+    const restes = controler(candidate.form, parts, relever(parts))
+    const texte = `${texteTache(source, consignes, null)}\n${texteCritique(candidate.form, restes)}`
     return { etat: 'tache', bail, session, id, texte }
   }
   if (revision && !refusee) {

@@ -110,6 +110,9 @@ export function decouper(html: string): Segment[] {
 
 const MOT_NOMBRE =
   '(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt(?:-(?:et-un|deux|trois|quatre|cinq|six|sept|huit|neuf))?|trente|quarante|quarante-huit|cinquante|soixante(?:-(?:douze|quinze|dix))?|quatre-vingts?(?:-dix)?|cent|deux cents|mille)'
+/** « inférieur à un seuil » : « un » est un article, pas le nombre 1. « Au moins un membre » reste un seuil. */
+const ARTICLE =
+  'une?\\s+(?:certaine?|seuil|plafond|plancher|montant|taux|niveau|minimum|maximum|pourcentage|nombre|chiffre|fraction|somme|durée|délai|valeur|coefficient|barème)(?![\\p{L}])'
 const NOMBRE = `(?:\\d{1,3}(?:[ .]\\d{3})+|\\d+)(?:,\\d+)?`
 const MOIS = '(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)'
 const MESURES = new RegExp(
@@ -118,7 +121,7 @@ const MESURES = new RegExp(
     `${NOMBRE}\\s*(?:%|pour cent|p\\. 100|‰)`,
     `(?:1er|\\d{1,2})\\s+${MOIS}(?:\\s+\\d{4})?`,
     `(?:${NOMBRE}|${MOT_NOMBRE})\\s+(?:premiers?\\s+|derni(?:er|ère)s?\\s+)?(?:jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?)(?:\\s+(?:ouvrables?|ouvrés?|francs?|calendaires?|révolus?))?`,
-    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premiers?|derniers?)(?!\\p{L})))`,
+    `(?:au moins|au plus|plus de|moins de|jusqu'à|supérieure?s? (?:ou égale?s? )?à|inférieure?s? (?:ou égale?s? )?à|égale?s? à)\\s+(?!${ARTICLE})(?:${NOMBRE}|${MOT_NOMBRE})(?![\\p{L}\\p{N}])(?!\\s*\\d)(?!\\s*(?:€|%|‰|(?:euros?|francs?|centimes?|millions?|pour cent|p\\. 100|jours?|mois|ans?|années?|semaines?|heures?|minutes?|trimestres?|premiers?|derniers?)(?!\\p{L})))`,
     `(?:un tiers|deux tiers|la moitié|un quart|trois quarts|un dixième|un cinquième|le double|le triple)`,
   ].join('|'),
   'giu',
@@ -413,7 +416,8 @@ export function nombres(texte: string): string[] {
     n
       .replace(/[ .\u00a0\u202f](?=\d{3}(?!\d))/g, '')
       .replace('.', ',')
-      .replace(/,0+$/, ''),
+      .replace(/(,\d*?)0+$/, '$1')
+      .replace(/,$/, ''),
   )
 }
 
@@ -719,7 +723,10 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
         )
       nommees = choix.map((v) => nomType(v.nom))
       const decrites = a.lectures.map((l) => l.nom ?? '')
-      if (nommees.some((nom) => !decrites.includes(nom)) || decrites.some((nom) => !nommees.includes(nom)))
+      if (
+        nommees.length &&
+        (nommees.some((nom) => !decrites.includes(nom)) || decrites.some((nom) => !nommees.includes(nom)))
+      )
         refuse(
           'LECTURE_SANS_NOM',
           `Ambiguïté ${numero} : le « nom » de chaque lecture reprend exactement une variante de ton énumération (${nommees.join(', ')}).`,
@@ -747,7 +754,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
     // Le nom doit suivre l'entrée : « à qualifier (JourInclus ou JourExclu) » ne donne aucune réponse par lecture.
     const noms = nommees.join('|') || '(?!)'
     const choisies = new RegExp(
-      `lecture[ _]${numero}\\s*(?:est|=|vaut)?\\s*[«"(]?\\s*((?:${noms})(?:\\s*[»")]?\\s*(?:,|/|ou)\\s*[«"(]?\\s*(?:${noms}))*)(?![\\p{L}\\p{N}_])`,
+      `lecture[ _]${numero}\\s*(?:(?:est |vaut )?égale? à|est|vaut|={1,2}|:)?\\s*(?:Présent\\s*(?:de\\s*)?)?[«"'(]?\\s*((?:${noms})(?:\\s*[»"')]?\\s*(?:,|/|ou)\\s*[«"'(]?\\s*(?:${noms}))*)(?![\\p{L}\\p{N}_])`,
       'giu',
     )
     const employees = new Set(
@@ -1018,7 +1025,12 @@ export function declaration(scope: string, form: FicheForm): string[] {
   // Les variantes du serveur sont prises d'avance : celles de l'agent reçoivent un suffixe en cas de rencontre.
   const variantes = new Set<string>([
     ...variantesDesResultats(form),
-    ...form.ambiguites.flatMap((a, i) => a.lectures.map((l, j) => l.nom ?? `Lecture${i + 1}Choix${j + 1}`)),
+    // Déclarées par l'agent, elles sont déjà dans ses énumérations : les réserver les ferait renommer.
+    ...form.ambiguites.flatMap((a, i) =>
+      entreeLecture(form, i).declaree
+        ? []
+        : a.lectures.map((l, j) => l.nom ?? `Lecture${i + 1}Choix${j + 1}`),
+    ),
   ])
   const variante = (nom: string, type: string) => {
     let unique = variantes.has(nom) ? `${nom}${type}` : nom
