@@ -7,6 +7,7 @@ import {
   eventTargets,
   FIRST_THREADS,
   FULL_SCHEDULE,
+  generatedCertificates,
   HOLD_REASON,
   hidesHistory,
   holdSuccesses,
@@ -1078,6 +1079,61 @@ describe('règles en vigueur depuis le 14/12/2026', () => {
       changedFiles: 2,
     })
     expect(evaluateWith(mixed, POLICY).state).toBe('pending')
+  })
+
+  test('des certificats ne passent sans revue que signés par le suivi automatique', () => {
+    const certificat = { path: 'certificats/LEGIARTI000032807208/certificat.json', status: 'modified' }
+    const signature = {
+      state: 'success',
+      description: null,
+      author: 'theonaciri',
+      bot: false,
+      createdAt: '2026-12-22T20:00:00Z',
+    }
+    const signee = corpus({
+      files: [certificat, { path: 'certificats/bilan.json', status: 'modified' }],
+      changedFiles: 2,
+      generatedStatuses: [signature],
+    })
+    expect(evaluateWith(signee, POLICY).state).toBe('success')
+    expect(evaluateWith({ ...signee, base: 'autre' }, POLICY).state).toBe('pending')
+    expect(evaluateWith({ ...signee, truncated: true }, POLICY).state).toBe('failure')
+    const refusees: Partial<PullState>[] = [
+      // Écrite à la main, elle peut retirer un certificat encore valable : personne ne le verrait.
+      { generatedStatuses: undefined },
+      { generatedStatuses: [{ ...signature, author: 'inconnu' }] },
+      { generatedStatuses: [{ ...signature, bot: true }] },
+      { generatedStatuses: [{ ...signature, state: 'pending' }] },
+      {
+        generatedStatuses: [signature, { ...signature, state: 'failure', createdAt: '2026-12-22T20:01:00Z' }],
+      },
+      { threads: [{ openedBy: 'theonaciri', resolved: false, resolvedBy: null }] },
+      {
+        reviews: [
+          {
+            author: 'x',
+            bot: false,
+            state: 'CHANGES_REQUESTED',
+            commit: null,
+            submittedAt: '2026-12-22T20:02:00Z',
+          },
+        ],
+      },
+      { files: [certificat, { path: 'packages/noyau/src/grammaire.ts', status: 'modified' }] },
+      { files: [certificat, { path: '.github/workflows/corpus-check.yml', status: 'modified' }] },
+      { files: [{ ...certificat, status: 'renamed', previousPath: 'scripts/noyau.ts' }], changedFiles: 1 },
+      { files: [{ path: 'certificats.ts', status: 'added' }], changedFiles: 1 },
+    ]
+    for (const change of refusees) {
+      const pr = { ...signee, ...change }
+      expect(generatedCertificates(pr)).toBe(false)
+      expect(evaluateWith(pr, POLICY).state).toBe('pending')
+    }
+    expect(
+      requiresCodeRabbit(
+        corpus({ files: [{ path: 'infra/systemd/bugdeloi-noyau.service', status: 'modified' }] }),
+      ),
+    ).toBe(true)
   })
 
   test('une PR de contrôle attend la revue « garde-fous approuvés », pas CodeRabbit', () => {

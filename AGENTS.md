@@ -127,7 +127,9 @@ Le noyau ([docs/NOYAU.md](docs/NOYAU.md)) engendre un programme depuis une gramm
 règles. Son certificat est **indépendant des niveaux** : il ne donne ni ne retire N0 à N4, et ne dit rien des anciennes fiches.
 On écrit « certifié par le noyau, dans son périmètre », jamais « article prouvé ». La correspondance proposée par un agent reste
 une **hypothèse**, même quand toutes ses preuves tiennent. Personne n'écrit un fichier de `certificats/` à la main : la CI
-recalcule tout et refuse le moindre écart.
+recalcule tout et refuse le moindre écart. Le suivi automatique (`scripts/noyau-auto.ts`) signe ses commits, et la garde n'exempte
+de relecture que ces commits-là, limités à `certificats/`. Une PR de certificats écrite à la main reste relue : la CI ne sait pas
+dire qu'un certificat encore valable a été retiré.
 
 ### 4.2 Ce qui n'est jamais un marqueur
 

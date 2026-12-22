@@ -88,6 +88,8 @@ export interface PullState {
     bot: boolean
     createdAt: string
   }[]
+  /** Statuts du contexte `bugdeloi/noyau-auto` : le programme de suivi y signe le commit qu'il a engendré. */
+  generatedStatuses?: PullState['localStatuses']
   threads: { openedBy: string; resolved: boolean; resolvedBy: string | null }[]
   /** Commentaires et corps de revue, avec leurs versions antérieures. */
   comments: { author: string; bodies: string[]; createdAt: string }[]
@@ -132,7 +134,7 @@ export const VERIFICATION_PATHS = [
   'apps/web/src/lib/server/c03-verifications*.ts',
   'scripts/review-*',
   'scripts/check-*',
-  'scripts/noyau.ts',
+  'scripts/noyau*.ts',
   'scripts/audit-*',
   'scripts/corpus-sheet.ts',
   'scripts/*-corpus.ts',
@@ -152,6 +154,7 @@ export const VERIFICATION_PATHS = [
   'infra/mlang/**',
   'infra/systemd/bugdeloi-review-*',
   'infra/systemd/bugdeloi-guidance.*',
+  'infra/systemd/bugdeloi-noyau.*',
   'corpus/README.md',
   'corpus/CATALA.md',
   'corpus/clerk.toml',
@@ -185,6 +188,9 @@ const CORRECTION_ROLE = /^BugDeLoi-Role:\s*correction\s*$/im
  * rien.
  */
 export const LOCAL_REVIEW_CONTEXT = 'bugdeloi/local-review'
+
+/** Signature d'un commit engendré par `scripts/noyau-auto.ts`, depuis le compte d'un mainteneur. */
+export const GENERATED_CONTEXT = 'bugdeloi/noyau-auto'
 
 /** Décision retenue par la garde ; « localFamily » ne vient que d'un statut `bugdeloi/local-review`. */
 type Decision = PullState['reviews'][number] & { localFamily?: string }
@@ -317,6 +323,29 @@ export function corpusOnly(pull: PullState): boolean {
   )
 }
 
+/**
+ * PR de certificats engendrée par le programme de suivi : tous ses fichiers, anciens chemins compris, sont sous
+ * `certificats/`, et le statut le plus récent du contexte `bugdeloi/noyau-auto`, posé par un compte de confiance, réussit sur
+ * ce commit. `corpus-check` recalcule les certificats présents mais ne peut pas dire qu'il en manque : une PR écrite à la main
+ * reste donc soumise à la revue. Une demande de changements ou un fil ouvert suspendent l'exemption.
+ */
+export function generatedCertificates(pull: PullState): boolean {
+  const dedans = (path: string) => path.startsWith('certificats/')
+  const [last, previous] = [...(pull.generatedStatuses ?? [])].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  )
+  return (
+    pull.files.length > 0 &&
+    pull.files.every((f) => dedans(f.path) && (f.previousPath === undefined || dedans(f.previousPath))) &&
+    last?.state === 'success' &&
+    last.createdAt !== previous?.createdAt &&
+    !last.bot &&
+    TRUSTED.has(last.author.toLowerCase()) &&
+    pull.threads.every((t) => t.resolved) &&
+    !pull.reviews.some((r) => r.state === 'CHANGES_REQUESTED')
+  )
+}
+
 /** Commande qui obtient une approbation ou clôt des remarques sans que la revue le décide. */
 const OVERRIDE = /^\s*@coderabbit(?:ai)?\s+(?:approve|resolve)\b/im
 
@@ -345,6 +374,13 @@ export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
   if (!policy.corpusReview && corpusOnly(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
     return { state: 'success', reason: 'PR du corpus : vérifiée et fusionnée à la main, sans revue exigée.' }
+  }
+  if (generatedCertificates(pull)) {
+    if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
+    return {
+      state: 'success',
+      reason: 'Certificats engendrés et signés par le suivi automatique, recalculés par corpus-check.',
+    }
   }
   if (!requiresCodeRabbit(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La revue indépendante vise main.')
@@ -836,6 +872,16 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
       .sort((a, b) => a.started_at.localeCompare(b.started_at))
       .at(-1)
   }
+  const signed = (context: string) =>
+    statuses.nodes
+      .filter((s) => s.context === context)
+      .map((s) => ({
+        state: s.state,
+        description: s.description,
+        author: s.creator?.login ?? '',
+        bot: s.creator?.type !== 'User',
+        createdAt: s.created_at,
+      }))
   const run = await latestRun('CodeRabbit', REVIEWER_APP_ID)
   const corpus = await latestRun('corpus-check', ACTIONS_APP_ID)
   return {
@@ -872,15 +918,8 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
       commit: r.commit?.oid ?? null,
       submittedAt: r.submittedAt,
     })),
-    localStatuses: statuses.nodes
-      .filter((s) => s.context === LOCAL_REVIEW_CONTEXT)
-      .map((s) => ({
-        state: s.state,
-        description: s.description,
-        author: s.creator?.login ?? '',
-        bot: s.creator?.type !== 'User',
-        createdAt: s.created_at,
-      })),
+    localStatuses: signed(LOCAL_REVIEW_CONTEXT),
+    generatedStatuses: signed(GENERATED_CONTEXT),
     threads: threads.nodes.map((t) => ({
       openedBy: t.comments.nodes[0]?.author?.login ?? '',
       resolved: t.isResolved,

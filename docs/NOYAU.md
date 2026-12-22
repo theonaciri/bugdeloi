@@ -71,6 +71,25 @@ NOYAU_MUTATIONS=toutes bun test packages/noyau       # altère chaque règle : u
 La CI (`corpus-check`) lance `verifier`, `confronter` sur les certificats modifiés, puis Catala sur les programmes. Changer une ligne du noyau change son empreinte : tous les
 certificats doivent alors être régénérés dans la même PR.
 
+## Suivi automatique de LEGI
+
+La minuterie `bugdeloi-noyau` lance `scripts/noyau-auto.ts` toutes les vingt minutes. Il régénère les certificats avec le noyau de
+`main`. Si l'un d'eux change, il ouvre une PR limitée à `certificats/`, puis la fusionne quand `corpus-check` l'a recalculée.
+
+- Il signe son commit par le statut `bugdeloi/noyau-auto`. La garde n'exempte de relecture que ce commit, et lui ne fusionne que lui. Une remarque, un échec ou un autre auteur l'arrêtent, et le service échoue
+  visiblement (`systemctl --user status bugdeloi-noyau`).
+- Un certificat qui ne vaut plus est retiré ; Git garde son historique. Entre-temps, le site l'annonce périmé.
+- Si plus d'un certificat sur cinq disparaît d'un coup, rien n'est publié : la base LEGI est à vérifier.
+
+Installation, une fois par serveur (le déploiement ne pose pas cette minuterie). Il faut la base LEGI, `unzip`, et `gh` connecté au
+compte d'un mainteneur :
+
+```bash
+cp ~/.local/share/bugdeloi/current/infra/systemd/bugdeloi-noyau.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now bugdeloi-noyau.timer
+systemctl --user list-timers bugdeloi-noyau.timer
+```
+
 ## Étendre la grammaire
 
 `certificats/bilan.json` liste les articles presque reconnus (`presque`), avec leur motif : c'est la file de travail.

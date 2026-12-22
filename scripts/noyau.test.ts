@@ -1,5 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { legalTextHash } from '../packages/core/src/legi.ts'
@@ -79,6 +88,9 @@ describe('falsifications', () => {
     renameSync(join(d, ID, 'certificat.json'), join(d, 'ailleurs.json'))
     symlinkSync('../ailleurs.json', join(d, ID, 'certificat.json'))
     expect((await verifier(d)).erreurs.join()).toContain('lien ou fichier spécial')
+    const e = copie()
+    chmodSync(join(e, ID, 'programme.catala_fr'), 0o755)
+    expect((await verifier(e)).erreurs.join()).toContain('exécutable')
   })
 
   test('un texte faux mais cohérent, ou une ancienne version, ne passe pas la comparaison à LEGI', () => {
