@@ -1,0 +1,855 @@
+#### Article R174-8|LEGIARTI000006747930
+
+Dans le cas où le montant de la dotation globale annuelle n'a pas été arrêté avant le 1er janvier de l'exercice en cause et jusqu'à l'intervention de l'arrêté le fixant, la caisse chargée du versement de la dotation globale règle des acomptes mensuels égaux au douzième de la dotation de l'exercice antérieur.
+
+Interface `CssR174_8@v1`. Version applicable à compter du 2006-06-02, sans date de fin connue.
+
+```catala
+déclaration énumération CssR174_8FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CssR174_8IssueAcomptesDus:
+  -- AcomptesDusDéterminé contenu booléen
+  -- AcomptesDusHorsChamp
+  -- AcomptesDusDonnéeManquante
+  -- AcomptesDusÀQualifier
+
+déclaration énumération CssR174_8IssueAcompteMensuel:
+  -- AcompteMensuelDéterminé contenu décimal
+  -- AcompteMensuelHorsChamp
+  -- AcompteMensuelDonnéeManquante
+  -- AcompteMensuelÀQualifier
+
+déclaration champ d'application CssR174_8:
+  entrée date_d_application contenu date
+  entrée caisse_chargee_du_versement contenu optionnel de booléen
+  entrée exercice contenu optionnel de entier
+  entrée date_observation contenu optionnel de date
+  entrée arrete_fixant_dotation contenu CssR174_8FaitDaté
+  entrée dotation_exercice_anterieur contenu optionnel de argent
+  entrée arrete_deja_intervenu_a_observation contenu optionnel de booléen
+  résultat acomptes_dus contenu CssR174_8IssueAcomptesDus
+  résultat acompte_mensuel contenu CssR174_8IssueAcompteMensuel
+  interne caisse_faux contenu booléen
+  interne caisse_vrai contenu booléen
+  interne annee_obs contenu optionnel de entier
+  interne obs_hors contenu booléen
+  interne obs_dans contenu booléen
+  interne hors_champ contenu booléen
+  interne champ_inconnu contenu booléen
+  interne arrete_non_accompli contenu booléen
+  interne d_lt_obs contenu booléen
+  interne d_gt_obs contenu booléen
+  interne d_eq_obs contenu booléen
+  interne flag_vrai contenu booléen
+  interne flag_faux contenu booléen
+  interne acomptes_opt contenu optionnel de booléen
+  interne acomptes_vrai contenu booléen
+  interne acomptes_faux contenu booléen
+  interne dotation_zero contenu booléen
+
+champ d'application CssR174_8:
+  # Article R174-8, LEGIARTI000006747930 : début de validité de la version.
+  assertion date_d_application >= |2006-06-02|
+
+  # Article R174-8, A1 : Champ : caisse chargée du versement, observation dans l'exercice en cause ; hors champ si l'un est établi faux ; donnée manquante si un fait du champ manque.
+  définition caisse_faux égal à
+    selon caisse_chargee_du_versement sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  définition caisse_vrai égal à
+    selon caisse_chargee_du_versement sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  définition annee_obs égal à
+    selon date_observation sous forme
+    -- Présent contenu o : Présent contenu (Date.accès_année de o)
+    -- Absent : Absent
+
+  définition obs_hors égal à
+    selon annee_obs sous forme
+    -- Présent contenu a : (selon exercice sous forme
+      -- Présent contenu e : non (a = e)
+      -- Absent : faux)
+    -- Absent : faux
+
+  définition obs_dans égal à
+    selon annee_obs sous forme
+    -- Présent contenu a : (selon exercice sous forme
+      -- Présent contenu e : a = e
+      -- Absent : faux)
+    -- Absent : faux
+
+  définition hors_champ égal à
+    caisse_faux ou obs_hors
+
+  définition champ_inconnu égal à
+    non caisse_vrai ou non obs_dans
+
+  # Article R174-8, A1 : Position de l'arrêté fixant la dotation par rapport à la date d'observation.
+  définition arrete_non_accompli égal à
+    selon arrete_fixant_dotation sous forme
+    -- FaitNonAccompli : vrai
+    -- n'importe quel : faux
+
+  définition d_lt_obs égal à
+    selon arrete_fixant_dotation sous forme
+    -- FaitLe contenu d : (selon date_observation sous forme
+      -- Présent contenu o : d < o
+      -- Absent : faux)
+    -- n'importe quel : faux
+
+  définition d_gt_obs égal à
+    selon arrete_fixant_dotation sous forme
+    -- FaitLe contenu d : (selon date_observation sous forme
+      -- Présent contenu o : d > o
+      -- Absent : faux)
+    -- n'importe quel : faux
+
+  définition d_eq_obs égal à
+    selon arrete_fixant_dotation sous forme
+    -- FaitLe contenu d : (selon date_observation sous forme
+      -- Présent contenu o : d = o
+      -- Absent : faux)
+    -- n'importe quel : faux
+
+  définition flag_vrai égal à
+    selon arrete_deja_intervenu_a_observation sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  définition flag_faux égal à
+    selon arrete_deja_intervenu_a_observation sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  # Article R174-8, A1 : Les acomptes sont dus tant que l'arrêté n'est pas intervenu ; un arrêté antérieur à l'observation (y compris avant le 1er janvier) y met fin ; le jour même, l'ordre décide ; arrêté à date inconnue ou non renseigné : inconnu.
+  définition acomptes_opt égal à
+    si arrete_non_accompli ou d_gt_obs alors Présent contenu vrai
+    sinon si d_lt_obs alors Présent contenu faux
+    sinon si d_eq_obs et flag_vrai alors Présent contenu faux
+    sinon si d_eq_obs et flag_faux alors Présent contenu vrai
+    sinon Absent
+
+  définition acomptes_vrai égal à
+    selon acomptes_opt sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  définition acomptes_faux égal à
+    selon acomptes_opt sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  définition dotation_zero égal à
+    selon dotation_exercice_anterieur sous forme
+    # Article R174-8, A1 : Les acomptes sont dus tant que l'arrêté n'est pas intervenu ; un arrêté antérieur à l'observation (y compris avant le 1er janvier) y met fin ; le jour même, l'ordre décide ; arrêté à date inconnue ou non renseigné : inconnu.
+    -- Présent contenu d : d = 0 €
+    -- Absent : faux
+
+  # Article R174-8, A1 : Acomptes dus selon le champ et la position de l'arrêté.
+  définition acomptes_dus égal à
+    si hors_champ alors AcomptesDusHorsChamp
+    sinon si champ_inconnu alors AcomptesDusDonnéeManquante
+    sinon si acomptes_vrai alors AcomptesDusDéterminé contenu vrai
+    sinon si acomptes_faux alors AcomptesDusDéterminé contenu faux
+    sinon AcomptesDusDonnéeManquante
+
+  # Article R174-8, A1 : Chaque acompte mensuel vaut le douzième de la dotation de l'exercice antérieur, sans arrondi ; 0 sans acomptes dus ; si les acomptes sont inconnus, une dotation nulle donne 0 dans les deux cas.
+  définition acompte_mensuel égal à
+    si hors_champ alors AcompteMensuelHorsChamp
+    sinon si champ_inconnu alors AcompteMensuelDonnéeManquante
+    # Article R174-8, A1 : Chaque acompte mensuel vaut le douzième de la dotation de l'exercice antérieur, sans arrondi ; 0 sans acomptes dus ; si les acomptes sont inconnus, une dotation nulle donne 0 dans les deux cas.
+    sinon si acomptes_faux alors AcompteMensuelDéterminé contenu 0,0
+    sinon si acomptes_vrai alors (selon dotation_exercice_anterieur sous forme
+      -- Présent contenu d : AcompteMensuelDéterminé contenu ((d / 1 €) / 12,0)
+      -- Absent : AcompteMensuelDonnéeManquante)
+    # Article R174-8, A1 : Chaque acompte mensuel vaut le douzième de la dotation de l'exercice antérieur, sans arrondi ; 0 sans acomptes dus ; si les acomptes sont inconnus, une dotation nulle donne 0 dans les deux cas.
+    sinon si dotation_zero alors AcompteMensuelDéterminé contenu 0,0
+    sinon AcompteMensuelDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_8AcomptesEnJanvierSansArrêté:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AcomptesEnJanvierSansArrêté:
+  # Cas d'essai synthétique (Article R174-8) : Observation le 15 janvier 2007, arrêté non intervenu, dotation 1200 € : acomptes dus de 100 €.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéFutur:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéFutur:
+  # Cas d'essai synthétique (Article R174-8) : Observation le 15 février, arrêté intervenu le 1er mars : acomptes dus jusqu'à l'arrêté.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-02-15|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéDéjàIntervenu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéDéjàIntervenu:
+  # Cas d'essai synthétique (Article R174-8) : Observation le 15 mars, arrêté du 1er mars : plus d'acompte.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-03-15|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu faux))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéAvantLe1erJanvier:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéAvantLe1erJanvier:
+  # Cas d'essai synthétique (Article R174-8) : Arrêté du 15 décembre 2006, observation le 15 janvier 2007 : dotation arrêtée avant le 1er janvier, pas d'acompte.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2006-12-15|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu faux))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ObservationLePremierJanvier:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ObservationLePremierJanvier:
+  # Cas d'essai synthétique (Article R174-8) : Observation exactement le 1er janvier 2007, arrêté non intervenu : acomptes dus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-01|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ObservationLe31Décembre:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ObservationLe31Décembre:
+  # Cas d'essai synthétique (Article R174-8) : Dernier jour de l'exercice : encore dans le champ, acomptes dus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-12-31|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ObservationAprèsLExercice:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ObservationAprèsLExercice:
+  # Cas d'essai synthétique (Article R174-8) : Observation le 1er janvier 2008 pour l'exercice 2007 : hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2008-01-01|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusHorsChamp))
+  assertion (cas.acompte_mensuel = (AcompteMensuelHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_8ObservationAvantLExercice:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ObservationAvantLExercice:
+  # Cas d'essai synthétique (Article R174-8) : Observation le 31 décembre 2006 pour l'exercice 2007, caisse inconnue : l'exercice n'a pas commencé, hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Absent
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2006-12-31|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusHorsChamp))
+  assertion (cas.acompte_mensuel = (AcompteMensuelHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéLeJourMêmeDéjàIntervenu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéLeJourMêmeDéjàIntervenu:
+  # Cas d'essai synthétique (Article R174-8) : Arrêté du 1er mars, observation le 1er mars, déjà intervenu à l'instant observé : pas d'acompte.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-03-01|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Présent contenu vrai
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu faux))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéLeJourMêmePasEncoreIntervenu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéLeJourMêmePasEncoreIntervenu:
+  # Cas d'essai synthétique (Article R174-8) : Même jour, arrêté pas encore intervenu à l'instant observé : acomptes dus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-03-01|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Présent contenu faux
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéLeJourMêmeOrdreInconnu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéLeJourMêmeOrdreInconnu:
+  # Cas d'essai synthétique (Article R174-8) : Même jour, ordre non établi : donnée manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-03-01|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8DotationInconnue:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8DotationInconnue:
+  # Cas d'essai synthétique (Article R174-8) : Acomptes dus mais dotation antérieure non reçue : montant inconnu.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Absent
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéÀDateInconnue:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéÀDateInconnue:
+  # Cas d'essai synthétique (Article R174-8) : Arrêté intervenu à date inconnue : on ignore s'il est antérieur à l'observation.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitÀDateInconnue
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéNonRenseigné:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéNonRenseigné:
+  # Cas d'essai synthétique (Article R174-8) : On ignore si un arrêté existe : donnée manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonRenseigné
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8ArrêtéInconnuDotationNulle:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ArrêtéInconnuDotationNulle:
+  # Cas d'essai synthétique (Article R174-8) : Acomptes inconnus mais dotation antérieure nulle : acompte de 0 dans les deux cas.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitÀDateInconnue
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 0 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8ObservationInconnue:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ObservationInconnue:
+  # Cas d'essai synthétique (Article R174-8) : Date d'observation non reçue : donnée manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Absent
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8ExerciceInconnu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8ExerciceInconnu:
+  # Cas d'essai synthétique (Article R174-8) : Exercice non reçu, observation en 2007 : on ignore le rattachement, donnée manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Absent
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2006-12-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8CaisseNonChargéeDuVersement:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8CaisseNonChargéeDuVersement:
+  # Cas d'essai synthétique (Article R174-8) : La caisse n'est pas chargée du versement : hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu faux
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusHorsChamp))
+  assertion (cas.acompte_mensuel = (AcompteMensuelHorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_8AveugleAcomptesCourantJanvier:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleAcomptesCourantJanvier:
+  # Cas d'essai synthétique (Article R174-8) : Exercice 2007, observation le 15 janvier, arrete non intervenu, dotation anterieure 1200 euros : acomptes dus, 100 euros par mois.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleObservationLePremierJanvier:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleObservationLePremierJanvier:
+  # Cas d'essai synthétique (Article R174-8) : Observation exactement le 1er janvier 2007, arrete non intervenu : le montant n'a pas ete arrete avant le 1er janvier, acomptes dus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-01|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleObservationVeilleDeLExercice:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleObservationVeilleDeLExercice:
+  # Cas d'essai synthétique (Article R174-8) : Observation le 31 decembre 2006, avant l'exercice 2007 : hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2006-12-31|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusHorsChamp))
+  assertion (cas.acompte_mensuel = (AcompteMensuelHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleObservationDernierJourDeLExercice:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleObservationDernierJourDeLExercice:
+  # Cas d'essai synthétique (Article R174-8) : Observation le 31 decembre 2007, encore dans l'exercice, arrete non intervenu : acomptes dus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-12-31|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleObservationLendemainDeLExercice:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleObservationLendemainDeLExercice:
+  # Cas d'essai synthétique (Article R174-8) : Observation le 1er janvier 2008, hors de l'exercice 2007 : hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2008-01-01|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusHorsChamp))
+  assertion (cas.acompte_mensuel = (AcompteMensuelHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleObservationLaVeilleDeLArrete:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleObservationLaVeilleDeLArrete:
+  # Cas d'essai synthétique (Article R174-8) : Arrete le 1er mars 2007, observation le 28 fevrier : l'arrete n'est pas encore intervenu, acomptes dus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-02-28|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleObservationApresLArrete:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleObservationApresLArrete:
+  # Cas d'essai synthétique (Article R174-8) : Arrete le 1er mars 2007, observation le 15 mars : l'arrete est intervenu, plus d'acomptes, montant 0 euro.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-03-15|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu faux))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleArreteLeJourDeLObservationDejaIntervenu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleArreteLeJourDeLObservationDejaIntervenu:
+  # Cas d'essai synthétique (Article R174-8) : Arrete et observation le 1er mars 2007, arrete deja intervenu a l'instant observe : acomptes non dus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-03-01|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Présent contenu vrai
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu faux))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleArreteLeJourDeLObservationPasEncoreIntervenu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleArreteLeJourDeLObservationPasEncoreIntervenu:
+  # Cas d'essai synthétique (Article R174-8) : Meme jour, arrete pas encore intervenu a l'instant observe : acomptes dus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-03-01|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Présent contenu faux
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 100,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleArreteLeJourDeLObservationOrdreInconnu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleArreteLeJourDeLObservationOrdreInconnu:
+  # Cas d'essai synthétique (Article R174-8) : Meme jour, ordre non etabli : acomptes en donnee manquante, et montant en donnee manquante car la dotation anterieure n'est pas nulle.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-03-01|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2007-03-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleArreteAvantLePremierJanvier:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleArreteAvantLePremierJanvier:
+  # Cas d'essai synthétique (Article R174-8) : Arrete du 15 decembre 2006, observation le 15 janvier 2007 : le montant etait arrete avant le 1er janvier, pas d'acompte.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2006-12-15|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu faux))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleDouziemeExactPetiteDotation:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleDouziemeExactPetiteDotation:
+  # Cas d'essai synthétique (Article R174-8) : Dotation anterieure de 12 euros : acompte mensuel de 1 euro.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 12 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 1,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleDotationAnterieureNulle:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleDotationAnterieureNulle:
+  # Cas d'essai synthétique (Article R174-8) : Dotation anterieure 0 euro, acomptes dus : acompte mensuel 0 euro.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 0 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleDotationAnterieureInconnue:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleDotationAnterieureInconnue:
+  # Cas d'essai synthétique (Article R174-8) : Acomptes dus mais dotation de l'exercice anterieur non recue : le montant est en donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Absent
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDéterminé contenu vrai))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleArreteADateInconnue:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleArreteADateInconnue:
+  # Cas d'essai synthétique (Article R174-8) : Arrete intervenu a une date inconnue : on ignore s'il precede l'observation, acomptes en donnee manquante, montant manquant.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitÀDateInconnue
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleArreteADateInconnueDotationNulle:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleArreteADateInconnueDotationNulle:
+  # Cas d'essai synthétique (Article R174-8) : Arrete a date inconnue mais dotation anterieure nulle : l'acompte vaut 0 euro dans les deux cas, acomptes en donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitÀDateInconnue
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 0 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDéterminé contenu 0,0))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleArreteNonRenseigne:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleArreteNonRenseigne:
+  # Cas d'essai synthétique (Article R174-8) : On ignore s'il y a eu un arrete : donnee manquante pour les deux resultats.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonRenseigné
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleObservationInconnue:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleObservationInconnue:
+  # Cas d'essai synthétique (Article R174-8) : Date d'observation non recue : donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Absent
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleExerciceInconnu:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleExerciceInconnu:
+  # Cas d'essai synthétique (Article R174-8) : Exercice non recu, observation en janvier 2007, arrete non intervenu : on ne peut rattacher l'observation a l'exercice, donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Absent
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleExerciceInconnuArreteAncien:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleExerciceInconnuArreteAncien:
+  # Cas d'essai synthétique (Article R174-8) : Exercice non recu, arrete du 1er decembre 2006, observation le 15 janvier 2007 : si l'exercice est 2007 aucun acompte, si 2008 l'article ne s'applique pas encore ; donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu vrai
+  définition cas.exercice égal à Absent
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitLe contenu |2006-12-01|
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleCaisseNonChargeeDuVersement:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleCaisseNonChargeeDuVersement:
+  # Cas d'essai synthétique (Article R174-8) : La caisse examinee n'est pas chargee du versement : hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu faux
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusHorsChamp))
+  assertion (cas.acompte_mensuel = (AcompteMensuelHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleCaisseFauxObservationInconnue:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleCaisseFauxObservationInconnue:
+  # Cas d'essai synthétique (Article R174-8) : Caisse non chargee du versement, observation inconnue : l'exclusion etablie decide, hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Présent contenu faux
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Absent
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Absent
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusHorsChamp))
+  assertion (cas.acompte_mensuel = (AcompteMensuelHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleCaisseInconnue:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleCaisseInconnue:
+  # Cas d'essai synthétique (Article R174-8) : On ignore si la caisse est chargee du versement, observation dans l'exercice : donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Absent
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2007-01-15|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusDonnéeManquante))
+  assertion (cas.acompte_mensuel = (AcompteMensuelDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_8AveugleCaisseInconnueHorsExercice:
+  cas champ d'application CssR174_8
+
+champ d'application TestCssR174_8AveugleCaisseInconnueHorsExercice:
+  # Cas d'essai synthétique (Article R174-8) : Caisse inconnue mais observation le 20 decembre 2006, avant l'exercice 2007 : hors champ quelle que soit la caisse.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.caisse_chargee_du_versement égal à Absent
+  définition cas.exercice égal à Présent contenu 2007
+  définition cas.date_observation égal à Présent contenu |2006-12-20|
+  définition cas.arrete_fixant_dotation égal à FaitNonAccompli
+  définition cas.dotation_exercice_anterieur égal à Présent contenu 1200 €
+  définition cas.arrete_deja_intervenu_a_observation égal à Absent
+  assertion (cas.acomptes_dus = (AcomptesDusHorsChamp))
+  assertion (cas.acompte_mensuel = (AcompteMensuelHorsChamp))
+
+```

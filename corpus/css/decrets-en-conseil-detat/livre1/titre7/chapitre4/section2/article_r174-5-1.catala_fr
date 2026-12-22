@@ -1,0 +1,400 @@
+#### Article R174-5-1|LEGIARTI000006747932
+
+Le montant du forfait journalier applicable en cas d'hospitalisation dans un service de psychiatrie d'un établissement de santé ne peut excéder 75 % du montant du forfait fixé en application de l'article R. 174-5.
+
+Interface `CssR174_5_1@v1`. Version applicable à compter du 2006-06-02, sans date de fin connue.
+
+```catala
+déclaration énumération CssR174_5_1IssuePlafondForfaitPsychiatrie:
+  -- PlafondForfaitPsychiatrieDéterminé contenu décimal
+  -- PlafondForfaitPsychiatrieHorsChamp
+  -- PlafondForfaitPsychiatrieDonnéeManquante
+
+déclaration énumération CssR174_5_1IssueForfaitPsychiatrieConforme:
+  -- ForfaitPsychiatrieConformeDéterminé contenu booléen
+  -- ForfaitPsychiatrieConformeHorsChamp
+  -- ForfaitPsychiatrieConformeDonnéeManquante
+
+déclaration champ d'application CssR174_5_1:
+  entrée date_d_application contenu date
+  entrée forfait_journalier_r174_5 contenu optionnel de argent
+  entrée hospitalisation_psychiatrie contenu optionnel de booléen
+  entrée forfait_journalier_psychiatrie_appliqué contenu optionnel de argent
+  résultat plafond_forfait_psychiatrie contenu CssR174_5_1IssuePlafondForfaitPsychiatrie
+  résultat forfait_psychiatrie_conforme contenu CssR174_5_1IssueForfaitPsychiatrieConforme
+  interne psy_faux contenu booléen
+  interne psy_vrai contenu booléen
+
+champ d'application CssR174_5_1:
+  # Article R174-5-1, LEGIARTI000006747932 : début de validité de la version.
+  assertion date_d_application >= |2006-06-02|
+
+  # Article R174-5-1, A1 : L'article ne règle que l'hospitalisation dans un service de psychiatrie.
+  définition psy_faux égal à
+    selon hospitalisation_psychiatrie sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  définition psy_vrai égal à
+    selon hospitalisation_psychiatrie sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article R174-5-1, A1 : Le plafond est 75 % exactement du forfait fixé en application de R. 174-5, sans arrondi.
+  définition plafond_forfait_psychiatrie égal à
+    si psy_faux alors PlafondForfaitPsychiatrieHorsChamp
+    sinon si non psy_vrai alors PlafondForfaitPsychiatrieDonnéeManquante
+    # Article R174-5-1, A1 : Le plafond est 75 % exactement du forfait fixé en application de R. 174-5, sans arrondi.
+    sinon (selon forfait_journalier_r174_5 sous forme
+      -- Présent contenu f : PlafondForfaitPsychiatrieDéterminé contenu ((f / 1 €) * 0,75)
+      -- Absent : PlafondForfaitPsychiatrieDonnéeManquante)
+
+  # Article R174-5-1, A1 : Le forfait appliqué ne peut excéder 75 % du forfait R. 174-5 : 4 fois le montant appliqué est au plus 3 fois le forfait R. 174-5 ; l'égalité est permise.
+  définition forfait_psychiatrie_conforme égal à
+    si psy_faux alors ForfaitPsychiatrieConformeHorsChamp
+    sinon si non psy_vrai alors ForfaitPsychiatrieConformeDonnéeManquante
+    # Article R174-5-1, A1 : Le forfait appliqué ne peut excéder 75 % du forfait R. 174-5 : 4 fois le montant appliqué est au plus 3 fois le forfait R. 174-5 ; l'égalité est permise.
+    sinon (selon forfait_journalier_r174_5 sous forme
+      -- Présent contenu f : (selon forfait_journalier_psychiatrie_appliqué sous forme
+        -- Présent contenu a : ForfaitPsychiatrieConformeDéterminé contenu (a + a + a + a <= f + f + f)
+        -- Absent : ForfaitPsychiatrieConformeDonnéeManquante)
+      -- Absent : ForfaitPsychiatrieConformeDonnéeManquante)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_5_1PsychiatrieSousLePlafond:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1PsychiatrieSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait 20 €, appliqué 12 € : plafond 15 €, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 12 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1PsychiatrieAuDessusDuPlafond:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1PsychiatrieAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait 20 €, appliqué 18 € : excède 15 €, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 18 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1PsychiatrieExactement75PourCent:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1PsychiatrieExactement75PourCent:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait 20 €, appliqué 15 € : ne peut excéder permet l'égalité.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 15 €
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1PsychiatrieUnCentimeAuDessus:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1PsychiatrieUnCentimeAuDessus:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait 20 €, appliqué 15,01 € : 60,04 > 60, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 15,01 €
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1PsychiatrieUnCentimeEnDessous:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1PsychiatrieUnCentimeEnDessous:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait 20 €, appliqué 14,99 € : 59,96 ≤ 60, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 14,99 €
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1PlafondNonReprésentableEnCentimes:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1PlafondNonReprésentableEnCentimes:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait 20,01 € : plafond exact 15,0075 € ; appliqué 15,01 € : 60,04 > 60,03, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20,01 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 15,01 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0075))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1PlafondNonReprésentableConforme:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1PlafondNonReprésentableConforme:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait 20,01 €, appliqué 15,00 € : 60,00 ≤ 60,03, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20,01 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 15 €
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1ForfaitDeRéférenceInconnu:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1ForfaitDeRéférenceInconnu:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait R. 174-5 non reçu : plafond et conformité inconnus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 12 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDonnéeManquante))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1MontantAppliquéInconnu:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1MontantAppliquéInconnu:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait 20 € connu, montant appliqué non reçu : plafond 15 €, conformité inconnue.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Absent
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1HospitalisationInconnue:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1HospitalisationInconnue:
+  # Cas d'essai synthétique (Article R174-5-1) : On ignore si l'hospitalisation est en psychiatrie : donnée manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Absent
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 12 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDonnéeManquante))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1HorsPsychiatrie:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1HorsPsychiatrie:
+  # Cas d'essai synthétique (Article R174-5-1) : Hospitalisation hors service de psychiatrie : hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu faux
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 12 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieHorsChamp))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1HorsPsychiatrieForfaitInconnu:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1HorsPsychiatrieForfaitInconnu:
+  # Cas d'essai synthétique (Article R174-5-1) : Hors psychiatrie et forfait R. 174-5 inconnu : l'exclusion établie décide, hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu faux
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Absent
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieHorsChamp))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeHorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleForfaitSousLePlafond:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleForfaitSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait R. 174-5 de 20 euros, plafond 75 % = 15 euros ; montant applique 12 euros : conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 12 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleForfaitAuDessusDuPlafond:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleForfaitAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R174-5-1) : Meme base, montant applique 18 euros : excede 15 euros, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 18 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleForfaitEgalAuPlafond:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleForfaitEgalAuPlafond:
+  # Cas d'essai synthétique (Article R174-5-1) : Montant applique 15 euros, exactement 75 % de 20 euros : ne peut exceder permet l'egalite, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 15 €
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleForfaitJusteSousLePlafond:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleForfaitJusteSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5-1) : Montant applique 14,99 euros pour un plafond de 15 euros : conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 14,99 €
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleForfaitJusteAuDessusDuPlafond:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleForfaitJusteAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R174-5-1) : Montant applique 15,01 euros pour un plafond de 15 euros : un centime au dessus, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 15,01 €
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveuglePlafondFractionDeCentimeDepasse:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveuglePlafondFractionDeCentimeDepasse:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait de 20,01 euros : plafond exact 15,0075 euros, non arrondi ; montant 15,01 euros : 4 x 1501 = 6004 > 3 x 2001 = 6003, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20,01 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 15,01 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0075))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveuglePlafondFractionDeCentimeRespecte:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveuglePlafondFractionDeCentimeRespecte:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait de 20,01 euros, montant 15,00 euros : 4 x 1500 = 6000 inferieur a 6003, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20,01 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 15 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0075))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleForfaitDeBaseInconnu:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleForfaitDeBaseInconnu:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait R. 174-5 non recu : la base du pourcentage manque, plafond et conformite en donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 12 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDonnéeManquante))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleMontantAppliqueInconnu:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleMontantAppliqueInconnu:
+  # Cas d'essai synthétique (Article R174-5-1) : Montant applique non recu : le plafond est 15 euros, la conformite en donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Absent
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 15,0))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleServiceInconnu:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleServiceInconnu:
+  # Cas d'essai synthétique (Article R174-5-1) : On ignore si l'hospitalisation est en psychiatrie : sans savoir si l'article s'applique, donnee manquante pour les deux resultats.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Absent
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 12 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDonnéeManquante))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleHorsPsychiatrie:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleHorsPsychiatrie:
+  # Cas d'essai synthétique (Article R174-5-1) : Hospitalisation hors service de psychiatrie : l'article ne regle rien, hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu faux
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 18 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieHorsChamp))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleHorsPsychiatrieForfaitInconnu:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleHorsPsychiatrieForfaitInconnu:
+  # Cas d'essai synthétique (Article R174-5-1) : Hospitalisation hors psychiatrie et forfait R. 174-5 inconnu : l'exclusion etablie decide, hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu faux
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Absent
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieHorsChamp))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleForfaitNul:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleForfaitNul:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait R. 174-5 nul : plafond 0 euro ; montant applique 0 euro : conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 0 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 0 €
+  assertion (cas.plafond_forfait_psychiatrie = (PlafondForfaitPsychiatrieDéterminé contenu 0,0))
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_1AveugleForfaitNulMontantUnCentime:
+  cas champ d'application CssR174_5_1
+
+champ d'application TestCssR174_5_1AveugleForfaitNulMontantUnCentime:
+  # Cas d'essai synthétique (Article R174-5-1) : Forfait R. 174-5 nul, montant 0,01 euro : depasse le plafond nul, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 0 €
+  définition cas.hospitalisation_psychiatrie égal à Présent contenu vrai
+  définition cas.forfait_journalier_psychiatrie_appliqué égal à Présent contenu 0,01 €
+  assertion (cas.forfait_psychiatrie_conforme = (ForfaitPsychiatrieConformeDéterminé contenu faux))
+
+```
