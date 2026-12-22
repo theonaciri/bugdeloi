@@ -7,6 +7,7 @@ const ligne = (model: string, plus: Partial<ModelRow>): ModelRow => ({
   group: 'all',
   deposits: 10,
   clean: 9,
+  sent: 10,
   judged: 10,
   kept: 5,
   medianSeconds: 60,

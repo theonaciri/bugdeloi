@@ -14,10 +14,14 @@ import type { DirectiveRow, ErrorRow, ModelRow, PassageRow, WorkStats } from '#l
  * Traduction : les tests d'un second agent s'ajoutent au code, ce qui change le fichier sans changer le programme. On
  * suit donc le programme (`internes` et `regles`). S'il a changé à l'arbitrage, la traduction a été reprise. S'il est
  * resté le même, elle garde le sort de l'arbitrage, et l'arbitre, qui n'a touché qu'aux tests, n'est pas jugé dessus.
+ * Des tests qui passent du premier coup approuvent la traduction : ils comptent alors comme un texte du testeur, sans
+ * jugement, comme ceux qui mènent à un arbitrage.
  */
 const TEXTES = sql`
   depot as (
-    select id, task_id, node, role, step, family, model, status, refusals, directives, started_at, created_at,
+    select id, task_id, node, role, step, status, refusals, directives, started_at, created_at,
+      case when role = 'translate' and step = 'approbation' then reviewer_family else family end as family,
+      case when role = 'translate' and step = 'approbation' then reviewer_model else model end as model,
       reviewer_family, reviewer_model, md5(content) as empreinte,
       case when role = 'translate' then md5(coalesce(form->'internes', '[]')::text || (form->'regles')::text) end
         as programme
@@ -38,7 +42,7 @@ const TEXTES = sql`
   texte as (
     select *,
       case
-        when role = 'translate' and step = 'tests' then null
+        when role = 'translate' and step in ('tests', 'approbation') then null
         when role = 'translate' and step = 'arbitrage' and etape_avant = 'traduction' and programme = programme_avant
           then null
         when role = 'translate' and etape_suivante = 'approbation' then sort_suivant
@@ -47,7 +51,7 @@ const TEXTES = sql`
         when sort = 'ecartee' and etape_suivante in ('critique', 'correction') then 'refusee'
         else sort
       end as issue
-    from suivi where step <> 'approbation'
+    from suivi where step <> 'approbation' or (role = 'translate' and model is not null)
   ),
   juge as (
     select *, coalesce(issue in ('integree', 'refusee'), false) as connu, coalesce(issue = 'integree', false) as garde,
@@ -71,19 +75,20 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
     async (tx) => {
       const lire = async (q: ReturnType<typeof sql>) => (await tx.execute(q)) as unknown as Ligne[]
       const textes = await lire(sql`with ${TEXTES}
-        select family, model, coalesce(groupe, 'all') as groupe, count(*) as depots, count(*) filter (where refusals = 0) as propres,
+        select family, model, coalesce(groupe, 'all') as groupe, count(*) as depots, count(*) filter (where refusals = 0) as propres, count(*) as envois,
           count(*) filter (where connu) as juges, count(*) filter (where connu and garde) as gardes,
           percentile_cont(0.5) within group (order by ${DUREE}) filter (where started_at < created_at) as mediane,
           count(*) filter (where started_at < created_at) as chronometres, max(created_at) as dernier
         from juge group by grouping sets ((family, model, groupe), (family, model))`)
       const validations = await lire(sql`with ${TEXTES}
         select reviewer_family as family, reviewer_model as model, 'validation' as groupe, count(*) as depots,
-          count(*) filter (where refusals = 0) as propres,
+          count(*) filter (where refusals = 0 and started_at < created_at) as propres,
+          count(*) filter (where started_at < created_at) as envois,
           count(*) filter (where status in ('integree', 'refusee')) as juges,
           count(*) filter (where status = 'integree') as gardes,
           percentile_cont(0.5) within group (order by ${DUREE}) filter (where started_at < created_at) as mediane,
           count(*) filter (where started_at < created_at) as chronometres, max(created_at) as dernier
-        from depot where step = 'approbation' and reviewer_model is not null group by 1, 2`)
+        from depot where step = 'approbation' and role = 'analyst' and reviewer_model is not null group by 1, 2`)
       const [total] = await lire(sql`
         with article as (
           select node, min(created_at) as debut, bool_or(status = 'integree') as integre,
@@ -139,6 +144,7 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
           group: r.groupe as ModelRow['group'],
           deposits: entier(r.depots),
           clean: entier(r.propres),
+          sent: entier(r.envois),
           judged: entier(r.juges),
           kept: entier(r.gardes),
           medianSeconds: ouNul(r.mediane),

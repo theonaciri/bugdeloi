@@ -77,6 +77,14 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
         reviewerFamily: 'openai',
         reviewerModel: 'essai-relecteur',
       }),
+      // Validation reprise de l'ancien relevé : ni sa durée ni ses refus ne sont les siens.
+      depot('huit', 'correction', 'essai-ancien', 'ecartee', 'h1', { refusals: 3 }),
+      depot('huit', 'approbation', 'essai-ancien', 'integree', 'h1', {
+        refusals: 3,
+        seconds: 0,
+        reviewerFamily: 'openai',
+        reviewerModel: 'essai-reprise',
+      }),
       // Texte repris par un critique, encore en attente.
       depot('deux', 'revision', 'essai-petit', 'ecartee', 'w1'),
       depot('deux', 'critique', 'essai-fort', 'a_critiquer', 'w2'),
@@ -86,7 +94,11 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
       ...traduction('cinq', 'essai-juste', 'essai-tests', 'v1'),
       // Traduction confirmée par les tests aveugles : le fichier change, pas le programme.
       depot('six', 'traduction', 'essai-direct', 'ecartee', 'p1', programme('v1')),
-      depot('six', 'approbation', 'essai-direct', 'integree', 'p1 + tests', programme('v1')),
+      depot('six', 'approbation', 'essai-direct', 'integree', 'p1 + tests', {
+        ...programme('v1'),
+        reviewerFamily: 'openai',
+        reviewerModel: 'essai-verificateur',
+      }),
       // Ancien dépôt sans étape : il ne crédite personne.
       { ...depot('sept', 'lecture', 'essai-inconnu', 'integree', 'q1', programme('v1')), step: null },
       // Durées très inégales : la médiane porte sur les dépôts, pas sur les médianes de chaque travail.
@@ -121,6 +133,8 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
       medianSeconds: 30,
     })
     expect(de('essai-relecteur', 'validation')).toMatchObject({ family: 'openai', judged: 1, kept: 1 })
+    expect(de('essai-relecteur', 'validation')).toMatchObject({ clean: 1, sent: 1 })
+    expect(de('essai-reprise', 'validation')).toMatchObject({ deposits: 1, clean: 0, sent: 0, kept: 1 })
     expect(s.rows.some((r) => r.model.includes('<'))).toBe(false)
     expect(s.rows.some((r) => r.model === 'essai-inconnu')).toBe(false)
     expect(s.unclassified).toBeGreaterThanOrEqual(1)
@@ -135,6 +149,10 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     expect(de('essai-tests')).toMatchObject([{ group: 'traduction', deposits: 1, judged: 0 }])
     expect(de('essai-direct')).toMatchObject([{ group: 'traduction', deposits: 1, judged: 1, kept: 1 }])
     expect(de('essai-testeur')).toMatchObject([{ group: 'traduction', deposits: 2, judged: 0 }])
+    // Des tests qui passent ne sont ni une validation de fiche, ni un texte jugé.
+    expect(de('essai-verificateur')).toMatchObject([
+      { family: 'openai', group: 'traduction', deposits: 1, judged: 0, kept: 0 },
+    ])
   })
 
   test('la médiane porte sur chaque dépôt, et le jour sur la fusion', async () => {

@@ -168,7 +168,7 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
                     {/if}
                   </td>
                   <td class="tabular">{duree(s)}</td>
-                  <td class="tabular">{formatShare(s.clean, s.deposits)}</td>
+                  <td class="tabular">{formatShare(s.clean, s.sent) ?? 'non mesuré'}</td>
                   <td class="tabular">{formatInt(s.deposits)}</td>
                   <td>{relativeTime(s.lastAt, Date.parse(stats.at))}</td>
                 </tr>

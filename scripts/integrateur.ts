@@ -172,6 +172,7 @@ type NoeudPr = {
   number: number
   state: 'OPEN' | 'CLOSED' | 'MERGED'
   headRefOid: string
+  mergedAt: string | null
   headRefName: string
   baseRefName: string
   isCrossRepository: boolean
@@ -208,7 +209,7 @@ type NoeudPr = {
   }>
 }
 
-const CHAMPS = `number state headRefOid headRefName baseRefName isCrossRepository createdAt
+const CHAMPS = `number state headRefOid mergedAt headRefName baseRefName isCrossRepository createdAt
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
     ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path changeType}}
@@ -470,8 +471,11 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   }
 }
 
-/** Fiches réellement fusionnées : intégrées. Les autres, absentes de la PR, repartent en attente. */
-async function consignerFusion(branche: string, numero: number, fichiers: string[]) {
+/**
+ * Fiches réellement fusionnées : intégrées, à la date de la fusion et non du constat. Les autres, absentes de la PR,
+ * repartent en attente.
+ */
+async function consignerFusion(branche: string, numero: number, fichiers: string[], fusion: Date) {
   const depots = await depotsDuTrain(branche)
   const [dedans, dehors] = [true, false].map((v) =>
     depots.filter((d) => fichiers.includes(d.path) === v).map((d) => d.id),
@@ -480,7 +484,7 @@ async function consignerFusion(branche: string, numero: number, fichiers: string
     if (dedans.length)
       await tx
         .update(workSubmission)
-        .set({ status: 'integree', prNumber: numero, integratedAt: sql`now()` })
+        .set({ status: 'integree', prNumber: numero, integratedAt: fusion })
         .where(inArray(workSubmission.id, dedans))
     if (dehors.length)
       await tx
@@ -530,7 +534,7 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
     ],
     RACINE,
   )
-  await consignerFusion(branche, train.number, train.fichiers)
+  await consignerFusion(branche, train.number, train.fichiers, new Date())
   log(`train #${train.number} fusionné`)
   const motif =
     attendue === 'fusionner'
@@ -638,6 +642,7 @@ async function reconcilier(branche: string, pr: NoeudPr | undefined) {
       branche,
       pr.number,
       pr.files.nodes.map((f) => f.path),
+      pr.mergedAt ? new Date(pr.mergedAt) : new Date(),
     )
     return log(`${branche} : fusion constatée`)
   }

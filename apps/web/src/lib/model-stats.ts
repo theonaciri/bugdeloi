@@ -22,6 +22,8 @@ export interface ModelRow {
   deposits: number
   /** Dépôts acceptés au premier envoi, sans point à corriger. */
   clean: number
+  /** Dépôts dont les refus sont connus. Les validations reprises de l'ancien relevé portaient ceux de l'auteur. */
+  sent: number
   /** Textes dont le sort est connu : intégrés, ou repris ensuite. */
   judged: number
   /** Textes intégrés tels quels. Pour une validation : textes validés puis acceptés par la relecture. */
