@@ -16,6 +16,7 @@ import {
   type GateContext,
   type GateState,
   inert,
+  judgedFiles,
   latestVerdict,
   MARKER,
   MAX_COMMENT_CHARS,
@@ -27,6 +28,7 @@ import {
   prMode,
   publishPlan,
   type ReviewVerdict,
+  readSections,
   renderComment,
   renderWithdrawal,
   requiredConsignes,
@@ -387,6 +389,73 @@ describe('porte', () => {
     expect(evaluate(state({ truncated: true }), ctx).state).toBe('failure')
     expect(evaluate(state({ changedFiles: 2 }), ctx).state).toBe('failure')
     expect(evaluate(state({ isDraft: true }), ctx).state).toBe('pending')
+  })
+
+  test('plus de 300 fichiers : liste lue dans les arbres, garde-fou compris ; compte incohérent refusé', async () => {
+    const blobs = [...Array.from({ length: 300 }, (_, i) => `f${i}.json`), 'AGENTS.md']
+    const read = async (sha: string) => ({
+      truncated: false,
+      tree: sha === head ? blobs.map((path) => ({ path, mode: '100644', type: 'blob', sha: path })) : [],
+    })
+    const section = (p: string) =>
+      `diff --git a/${p} b/${p}\n@@ -0,0 +1,2 @@\n+@@ -1 +1 @@\n+diff --git x y\n`
+    const diff = blobs.map(section).join('')
+    const announced = { changedFiles: 301, additions: 602, deletions: 0 }
+    // La comparaison n'en donne que 300 : le garde-fou n'y est pas.
+    const compared = { merge_base_commit: { sha: base }, files: [{ filename: 'f0.json' }] }
+    const whole = await judgedFiles(compared, head, announced, diff, read)
+    expect(whole).toMatchObject({ changedFiles: 301, truncated: false })
+    expect(privileged(whole.files).length).toBeGreaterThan(0)
+    expect(evaluate(state(whole), ctx).reason).not.toContain('trop grande')
+    const without = diff.slice(0, diff.lastIndexOf('diff --git a/'))
+    for (const [count, text] of [
+      [{ ...announced, changedFiles: 302 }, diff],
+      // Dernière ligne, puis dernière section supprimées ; section répétée à la place d'une autre.
+      [announced, diff.slice(0, -'+diff --git x y\n'.length)],
+      [announced, without],
+      [announced, without + section('f0.json')],
+      // Coupe juste après l'en-tête de la dernière section, ou avant un bloc entier.
+      [announced, `${without}diff --git a/AGENTS.md b/AGENTS.md\n`],
+      [{ ...announced, additions: 603 }, diff],
+    ] as const) {
+      expect(evaluate(state(await judgedFiles(compared, head, count, text, read)), ctx)).toMatchObject({
+        state: 'failure',
+        reason: 'PR trop grande pour être contrôlée en entier.',
+      })
+    }
+    // Jusqu'à 300 fichiers, rien ne change : la comparaison fait foi et les arbres ne sont pas lus.
+    const small = await judgedFiles(compared, head, { ...announced, changedFiles: 1 }, '', () =>
+      Promise.reject(new Error('lu')),
+    )
+    expect(small).toEqual({
+      files: [{ path: 'f0.json', previousPath: undefined }],
+      changedFiles: 1,
+      truncated: false,
+    })
+  })
+
+  test('sections sans bloc : binaire, renommage pur, mode et fichier vide ; chemins échappés', () => {
+    const diff = [
+      'diff --git a/i.png b/i.png\nindex 1111111..2222222 100644\nBinary files a/i.png and b/i.png differ\n',
+      'diff --git a/a b b/c d\nsimilarity index 100%\nrename from a b\nrename to c d\n',
+      'diff --git a/x y.sh b/x y.sh\nold mode 100644\nnew mode 100755\n',
+      'diff --git a/v b/v\nnew file mode 100644\nindex 0000000..e69de29\n',
+      'diff --git "a/\\303\\251.md" "b/\\303\\251.md"\n@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+b\n\\ No newline at end of file\n',
+    ].join('')
+    expect(readSections(diff)).toEqual({
+      paths: ['i.png', 'a b', 'c d', 'x y.sh', 'v', 'é.md'],
+      count: 5,
+      additions: 1,
+      deletions: 1,
+    })
+    for (const cut of [
+      'diff --git a/x b/x\nindex 1111111..2222222 100644\n',
+      'diff --git a/x b/x\nold mode 100644\n',
+      'diff --git a/x b/y\nsimilarity index 100%\nrename from x\n',
+      'diff --git a/x b/x\n@@ -1,2 +1 @@\n-a\n',
+      'diff --git a/x b/x\n@@ -1 +1 @@\n-a\n+b',
+    ])
+      expect(readSections(cut)).toBeNull()
   })
 
   test('CI rouge ou en cours', () => {
