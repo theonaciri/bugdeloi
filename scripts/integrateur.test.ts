@@ -9,6 +9,7 @@ import {
   decider,
   depassee,
   fichesEnErreur,
+  fichiersRelus,
   lireTrain,
   memeContenu,
   messageCommit,
@@ -334,6 +335,19 @@ test('un train relu pendant le passage n’est pas fermé', () => {
   expect(relu('Relecture du commit abcdef0123 reportée à demain. Je n’ai examiné aucun changement.')).toEqual(
     [],
   )
+  // Le train porte deux fiches : une relecture en cours, partielle ou sans nombre ne le couvre pas.
+  expect(relu('Relecture statique des fiches au SHA abcdef0123 en cours. Je poursuis.')).toEqual([])
+  expect(relu('Relecture statique des deux fiches au SHA abcdef0123 en cours.')).toEqual([])
+  expect(relu('Relecture statique de la première fiche au SHA abcdef0123. La seconde suivra.')).toEqual([])
+  const seule = { body: 'Relecture statique de la fiche au SHA abcdef0123.', commit: { oid: 'abcdef0123' } }
+  expect(fichiersRelus(seule)).toBe(1)
+  expect(relu(seule.body)).toEqual([])
+  expect(relu('Relecture statique des quatre fiches v2 au SHA `abcdef0123`, comparées à LEGI.')).toEqual([
+    'abcdef0123',
+  ])
+  expect(relu('Relecture terminée au SHA abcdef0123. Aucun défaut sur le report des déficits.')).toEqual([
+    'abcdef0123',
+  ])
   expect(relu('Relecture statique impossible, commit abcdef0123 inaccessible.')).toEqual([])
   expect(relu('Relecture statique des fiches au SHA abcdef0123 : je n’ai pas pu les lire.')).toEqual([])
   const fil = { id: 't', path: a, isResolved: false, comments: { nodes: [{ body: 'Cas faux.' }] } }

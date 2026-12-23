@@ -72,20 +72,30 @@ export type Decision =
   | { action: 'examiner'; raison: string }
   | { action: 'attendre'; raison: string }
 
+const EN_LETTRES = ['une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix']
+
 /**
- * Une relecture s'annonce comme faite, dès son début, et nomme le commit lu (docs/review/consignes-corpus.md). Un commentaire
- * quelconque, ou qui dit que la relecture n'a pas eu lieu, ne compte pas.
+ * Nombre de fichiers qu'une revue dit avoir lus, 0 si elle n'annonce aucune relecture achevée (docs/review/consignes-corpus.md) :
+ * « Relecture terminée au SHA … » vaut pour toute la PR, « Relecture statique des quatre fiches au SHA … » pour quatre fichiers.
+ * Le SHA est celui du commit commenté. Un compte rendu en cours, partiel ou sans nombre ne compte pas.
  */
-export function estRelecture({ body, commit }: { body: string; commit: { oid: string } | null }): boolean {
+export function fichiersRelus({ body, commit }: { body: string; commit: { oid: string } | null }): number {
   const annonce =
-    /^[\s#*>]*(?:relecture terminée|(?:relecture|revue) statique [^.:]{1,160}?)(?: au|,| \()? ?SHA `?([0-9a-f]{7,40})`?(?![0-9a-z])/i.exec(
+    /^[\s#*>]*(?:relecture (terminée)|(?:relecture|revue) statique (?:des (\p{L}+|\d+)|de la|du|d['’]une?) [^.:;]{1,60}?)(?: au|,| \()? ?SHA `?([0-9a-f]{7,40})`?(?:\)| ?[.,:;]|\s*$)/iu.exec(
       body,
     )
-  if (!commit || !annonce || !commit.oid.startsWith((annonce[1] ?? '').toLowerCase())) return false
+  if (!commit || !annonce || !commit.oid.startsWith((annonce[3] ?? '').toLowerCase())) return 0
   // Filet, au cas où la suite dirait que rien n'a été lu.
-  return !/impossible|inaccessible|incompl|partielle|interrompue|report|demain|pas (?:re)?lu|pas pu (?:l[ae]s? |tout )?(?:re)?lire|aucun (?:des )?(?:fichier|changement)/i.test(
-    body.slice(0, 400),
+  if (
+    /impossible|inaccessible|incompl[eè]t|partielle|interrompue|reportée|en cours de relecture|reste(?:nt)? à (?:lire|relire|examiner)|pas (?:re)?lu|pas pu (?:l[ae]s? |tout )?(?:re)?lire/i.test(
+      body.slice(0, 400),
+    )
   )
+    return 0
+  if (annonce[1]) return Number.POSITIVE_INFINITY
+  // « de la fiche », « d'une traduction » : un seul fichier.
+  const nombre = annonce[2] ?? '1'
+  return /^\d+$/.test(nombre) ? Number(nombre) : EN_LETTRES.indexOf(nombre.toLowerCase()) + 1
 }
 const ATTEND_RELECTURE = 'relecture en cours'
 
@@ -311,7 +321,11 @@ export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []
     createdAt: Date.parse(pr.createdAt),
     checks,
     relectures: duDepot
-      .filter((r) => (r.state === 'COMMENTED' || r.state === 'APPROVED') && estRelecture(r))
+      .filter(
+        (r) =>
+          (r.state === 'COMMENTED' || r.state === 'APPROVED') &&
+          fichiersRelus(r) >= Math.max(1, pr.files.totalCount),
+      )
       .flatMap((r) => (r.commit ? [r.commit.oid] : [])),
     // Le dernier avis tranché de chaque relecteur compte, pas ceux qu'il a remplacés.
     bloque: [...avis.values()].includes('CHANGES_REQUESTED'),
