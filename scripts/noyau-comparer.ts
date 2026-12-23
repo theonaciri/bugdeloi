@@ -11,13 +11,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative, resolve } from 'node:path'
 import { CODES, normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import type { Certificat } from '../packages/noyau/src/certificat.ts'
-import type { Unite } from '../packages/noyau/src/ir.ts'
+import type { Mesure, Primitive, Unite } from '../packages/noyau/src/ir.ts'
 
 const RACINE = resolve(import.meta.dir, '..')
 export const SORTIE = 'replications/noyau/comparaison.json'
 
 export const AVERTISSEMENT =
-  "Comparaison mécanique des constantes et de la version. Des valeurs identiques ne disent rien de l'équivalence des règles. « Non comparable » n'est pas un accord."
+  "Comparaison mécanique des constantes et de la version. Elle porte sur un ensemble de constantes : deux valeurs interverties ou répétées ne sont pas vues. Des valeurs identiques ne disent rien de l'équivalence des règles. « Non comparable » n'est pas un accord."
 
 export type Verdict =
   | 'valeurs_identiques'
@@ -146,7 +146,98 @@ const uniques = (l: Constante[]) =>
     (a, b) => a.unite.localeCompare(b.unite) || a.valeur - b.valeur,
   )
 /** Unités que Catala écrit avec un nombre nu. */
-const SANS_SIGNE = new Set<Unite>(['jour', 'mois', 'an', 'heure', 'point', 'unité'])
+const SANS_SIGNE = new Set<Unite>(['jour', 'mois', 'an', 'heure', 'point', 'unité', 'classe'])
+
+/** Forme connue d'une donnée du certificat : une valeur simple, un objet aux champs connus, ou une liste. */
+type Forme = 'simple' | { [champ: string]: Forme } | [Forme]
+const PASSAGE: Forme = { debut: 'simple', fin: 'simple' }
+const MESURE: Forme = { valeur: 'simple', unite: 'simple', passage: PASSAGE }
+const DESIGNATION: Forme = {
+  texte: 'simple',
+  passage: PASSAGE,
+  renvois: [{ num: 'simple', code: 'simple', passage: PASSAGE, liste: 'simple' }],
+}
+/** Champs connus de chaque primitive. Un champ de plus, à tout niveau, peut porter une constante : il interdit de conclure. */
+const CHAMPS: Record<Primitive['genre'], { [champ: string]: Forme }> = {
+  valeur_fixée: { objet: DESIGNATION, mesure: MESURE },
+  limite: { objet: DESIGNATION, sens: 'simple', mesure: MESURE },
+  peine: { faits: DESIGNATION, emprisonnement: MESURE, amende: MESURE, classe: MESURE },
+  délai: {
+    depart: DESIGNATION,
+    acte: DESIGNATION,
+    mesure: MESURE,
+    depart_discute: 'simple',
+    exception: { circonstance: DESIGNATION, mesure: MESURE, passage: PASSAGE },
+    exclusion: DESIGNATION,
+  },
+  autorisation: { acte: DESIGNATION, circonstance: DESIGNATION, prealables: [DESIGNATION] },
+  élection: { fonction: DESIGNATION, tours_absolus: 'simple' },
+  sans_calcul: { motif: 'simple' },
+}
+
+/** Tout ce qui s'écarte de la forme connue, avec son chemin. `null` est admis partout : la donnée est absente du texte. */
+function ecartsDeForme(x: unknown, forme: Forme, ou: string): string[] {
+  if (x === null || x === undefined) return []
+  if (forme === 'simple') return typeof x === 'object' ? [`donnée inconnue dans ${ou}`] : []
+  if (Array.isArray(forme))
+    return Array.isArray(x) ? x.flatMap((y) => ecartsDeForme(y, forme[0], ou)) : [`liste attendue dans ${ou}`]
+  if (typeof x !== 'object' || Array.isArray(x)) return [`objet attendu dans ${ou}`]
+  return Object.entries(x).flatMap(([champ, y]) =>
+    Object.hasOwn(forme, champ)
+      ? ecartsDeForme(y, forme[champ] as Forme, `${ou}.${champ}`)
+      : [`champ inconnu « ${champ} » de ${ou}`],
+  )
+}
+
+function mesures(p: Primitive): (Mesure | Constante | null)[] {
+  switch (p.genre) {
+    case 'valeur_fixée':
+    case 'limite':
+      return [p.mesure]
+    case 'peine':
+      return [p.emprisonnement, p.amende, p.classe]
+    case 'délai':
+      return p.exception ? [p.mesure, p.exception.mesure] : [p.mesure]
+    case 'élection':
+      return [{ valeur: p.tours_absolus, unite: 'unité' }]
+    case 'autorisation':
+    case 'sans_calcul':
+      return []
+  }
+}
+
+const UNITES: Record<Unite, true> = {
+  centime: true,
+  millionième: true,
+  jour: true,
+  mois: true,
+  an: true,
+  heure: true,
+  point: true,
+  unité: true,
+  classe: true,
+}
+
+/** Toutes les constantes du certificat, et ce que le comparateur ne sait pas y lire, à tous les niveaux. */
+export function constantesDuCertificat(primitives: Primitive[]) {
+  const lues: Constante[] = []
+  const inconnus: string[] = []
+  for (const p of primitives) {
+    if (!Object.hasOwn(CHAMPS, p.genre)) {
+      inconnus.push(`primitive inconnue « ${p.genre} »`)
+      continue
+    }
+    const ou = `« ${p.genre} »`
+    inconnus.push(...ecartsDeForme(p, { genre: 'simple', passage: PASSAGE, ...CHAMPS[p.genre] }, ou))
+    for (const m of mesures(p)) {
+      if (!m) continue
+      if (!Number.isSafeInteger(m.valeur) || !Object.hasOwn(UNITES, m.unite))
+        inconnus.push(`mesure illisible de ${ou} : ${m.valeur} ${m.unite}`)
+      lues.push({ valeur: m.valeur, unite: m.unite })
+    }
+  }
+  return { lues, inconnus }
+}
 
 export function comparerConstantes(certificat: Constante[], ancienne: Constante[]) {
   const anciennes = uniques(ancienne)
@@ -158,7 +249,11 @@ export function comparerConstantes(certificat: Constante[], ancienne: Constante[
   for (const c of certifiees) {
     // Un nombre nu n'établit aucune unité : ni un décompte, ni des jours, des mois ou des années.
     if (presentes.has(cle(c))) continue
-    if (SANS_SIGNE.has(c.unite as Unite) && anciennes.some((a) => a.unite === 'entier'))
+    // Catala n'a pas de littéral de classe : sans nombre, elle peut être écrite dans un nom, qui n'est pas lu.
+    if (
+      c.unite === 'classe' ||
+      (SANS_SIGNE.has(c.unite as Unite) && anciennes.some((a) => a.unite === 'entier'))
+    )
       unite_non_etablie.push(c)
     else absentes.push(c)
   }
@@ -228,14 +323,8 @@ export function comparer(cert: Certificat, fiches: Fiche[], traductions: Traduct
   })
   if (!fiche && !trouvees.length && !autres.length) return null
 
-  const certifiees = uniques(
-    cert.representation.primitives.flatMap((p) => [
-      ...('mesure' in p ? [{ valeur: p.mesure.valeur, unite: p.mesure.unite }] : []),
-      ...('exception' in p && p.exception
-        ? [{ valeur: p.exception.mesure.valeur, unite: p.exception.mesure.unite }]
-        : []),
-    ]),
-  )
+  const { lues, inconnus } = constantesDuCertificat(cert.representation.primitives)
+  const certifiees = uniques(lues)
   const declaree = fiche && /Empreinte normalisée SHA-256 `([0-9a-f]{64})`/.exec(fiche.contenu)?.[1]
   const traduction = trouvees[0]
   const r: Resultat = {
@@ -265,6 +354,7 @@ export function comparer(cert: Certificat, fiches: Fiche[], traductions: Traduct
   }
   const refuser = (raison: string): Resultat => ({ ...r, raison })
 
+  if (inconnus.length) return refuser(inconnus.join(' ; '))
   if (!fiche && !traduction) return refuser("seule une fiche d'un autre LEGIARTI existe")
   if (trouvees.length > 1)
     return refuser(`plusieurs traductions : ${trouvees.map((t) => t.chemin).join(', ')}`)
@@ -292,7 +382,9 @@ export function comparer(cert: Certificat, fiches: Fiche[], traductions: Traduct
   r.en_plus_dans_l_ancienne = ecarts.en_plus
   if (ecarts.absentes.length) r.verdict = 'valeur_absente_de_l_ancienne'
   else if (ecarts.unite_non_etablie.length)
-    r.raison = "l'ancienne écrit des nombres sans unité : leur unité n'est pas établie"
+    r.raison = (litteraux as Constante[]).some((l) => l.unite === 'entier')
+      ? "l'ancienne écrit des nombres sans unité : leur unité n'est pas établie"
+      : "aucun nombre ne porte la classe : elle peut être écrite dans un nom, qui n'est pas lu"
   else r.verdict = ecarts.en_plus.length ? 'constante_en_plus_dans_l_ancienne' : 'valeurs_identiques'
   return r
 }

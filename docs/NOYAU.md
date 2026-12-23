@@ -80,8 +80,11 @@ certificats doivent alors être régénérés dans la même PR.
 ## Comparer aux anciennes traductions
 
 `bun scripts/noyau-comparer.ts` écrit `replications/noyau/comparaison.json` (`--verifier` : à jour ou non). Il compare les
-constantes et la version du texte, jamais les règles : **des valeurs identiques ne disent rien de leur équivalence**, et
-« non comparable » n'est pas un accord. L'ancien n'est ni modifié ni supprimé. La CI n'exige pas que ce fichier soit à jour :
+constantes et la version du texte, jamais les règles : **des valeurs identiques ne disent rien de leur équivalence**. La
+comparaison porte sur un **ensemble** de constantes : deux valeurs interverties ou répétées ne sont pas vues. Et
+« non comparable » n'est pas un accord. Toutes les constantes du certificat sont lues, peines, exceptions aux délais et tours
+d'élection compris ; une primitive ou un champ inconnu, à tout niveau, donne « non comparable ». Catala n'a pas de littéral de classe : une
+classe de contravention sans nombre dans l'ancienne n'est jamais dite absente. L'ancien n'est ni modifié ni supprimé. La CI n'exige pas que ce fichier soit à jour :
 le suivi automatique ne change que `certificats/`, et sa PR échouerait.
 
 ## Suivi automatique de LEGI
