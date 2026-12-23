@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { exclusionRelue } from '@bugdeloi/core/fiche'
 import { latestAnalysisFilenames } from './analyses.ts'
 import {
   catalaPath,
@@ -131,7 +132,11 @@ describe('classement des fiches d’analyse', () => {
       '',
       'Calculable ailleurs.',
     ].join('\n')
-    expect(classifyAnalysis(hors)).toBe('hors_perimetre')
+    expect(classifyAnalysis(hors)).toBe('a_relire')
+    const relue = `${hors}\n\n## Provenance\n\n${exclusionRelue('gpt-6', 'openai')}\n`
+    expect(classifyAnalysis(relue)).toBe('hors_perimetre')
+    const effet = '## Classement des alinéas\n\n- **A1, règle non chiffrée.** x\n- **A2, hors périmètre.** y'
+    expect(classifyAnalysis(effet)).toBe('non_chiffre')
 
     const mixteAcrossPara = [
       '# Article test paragraphe',
@@ -161,7 +166,7 @@ describe('classement des fiches d’analyse', () => {
       '',
       '- Hors périmètre : disposition non-calculable.',
     ].join('\n')
-    expect(classifyAnalysis(horsNonCalculableTirete)).toBe('hors_perimetre')
+    expect(classifyAnalysis(horsNonCalculableTirete)).toBe('a_relire')
 
     const avecEntree = [
       '# Article test',

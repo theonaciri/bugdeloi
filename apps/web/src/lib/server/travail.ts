@@ -2,7 +2,8 @@
  * Guichet MCP : une tâche complète à la fois, un formulaire à rendre, un verdict immédiat et la tâche suivante.
  *
  * Parcours d'une analyse :
- * 1. un petit modèle classe les passages. Un article sans aucune règle est alors fini ;
+ * 1. un petit modèle classe les passages et relève les règles non chiffrées. S'il ne voit rien à calculer, sa fiche passe
+ *    devant le critique du point 3 : aucun modèle n'exclut seul un article du corpus ;
  * 2. sinon un modèle fort écrit la fiche, avec ce classement à vérifier. Il peut aussi prendre un article non classé ;
  * 3. un critique fort d'une autre famille cherche des contre-exemples et corrige ; un second critique passe après lui ;
  * 4. si la relecture met la fiche en cause, l'intégrateur la rend et un modèle fort la corrige avec la remarque, puis elle
@@ -21,6 +22,8 @@ import {
   decouper,
   type Erreur,
   enParties,
+  estExclusion,
+  exclusionRelue,
   type FicheForm,
   LECTURE,
   LISTES_RECUES,
@@ -32,10 +35,11 @@ import {
   poseUneRegle,
   relever,
   rendre,
+  sansInterface,
   TEMOINS,
   USAGES,
 } from '@bugdeloi/core/fiche'
-import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
+import { CODES, legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import {
   accorder,
   contenuDuTest,
@@ -56,10 +60,13 @@ import {
   deskTask,
   directive,
   legalArticle,
+  legalLink,
+  legalText,
   type WORK_STEPS,
   workError,
   workSubmission,
 } from '@bugdeloi/db'
+import { articleInForce } from '@bugdeloi/db/predicates'
 import {
   and,
   asc,
@@ -79,6 +86,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
+import { exclusionsNonRelues } from './analyses.ts'
 import { articlesLies, texteLies } from './articles-lies.ts'
 import {
   claimOneInTx,
@@ -89,7 +97,14 @@ import {
   PRIORITE_CRITIQUE,
   type Tx,
 } from './desk.ts'
-import { alreadyTranslatedTask, currentDeskTask, notaText, taskLabel } from './desk-catalog.ts'
+import {
+  alreadyTranslatedTask,
+  currentDeskTask,
+  newDeskTask,
+  notaText,
+  taskArticle,
+  taskLabel,
+} from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces, sectionTitles, translationTaskId } from './interfaces.ts'
 import { computeWorkStats, workStats } from './model-stats.ts'
 import { proposer, terminerProposition } from './travail-proposition.ts'
@@ -106,7 +121,7 @@ import {
   texteTraduction,
   traductionPubliee,
 } from './travail-traduction.ts'
-import { texteClassement, texteTri } from './travail-tri.ts'
+import { CLASSES_SANS_CALCUL, texteClassement, texteTri } from './travail-tri.ts'
 
 const readWrite = { accessMode: 'read write' } as const
 const now = sql`statement_timestamp()`
@@ -291,7 +306,7 @@ export function texteTache(
 ): string {
   const segments = decouper(source.html)
   const mesures = relever(segments)
-  const seulementHors = !segments.some((s) => poseUneRegle(s.texte)) && mesures.length === 0
+  const peutEtreSansCalcul = mesures.length === 0
   const lignes = [
     `TÂCHE : dire ce que l'article ${source.num ?? source.legiarti} permet de calculer ou de décider.`,
     source.sections.length ? `Place dans le code : ${source.sections.join(' > ')}` : '',
@@ -308,10 +323,11 @@ export function texteTache(
     'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON :',
     `- segments : chaque segment, avec sa classe (${CLASSES.join(' | ')}) et une raison.`,
     '  calculable = fixe une condition, un délai, un montant, un droit, une interdiction ou une sanction.',
-    '  appreciation = dépend d’une notion non définie (« motif légitime ») : reçois-la dans une entrée dont le nom commence par « appréciation_ », et écris une règle qui cite ce segment. hors_perimetre = organisation, renvoi, définition sans effet. Un segment qui impose une obligation ou un délai n’est pas hors périmètre.',
+    '  appreciation = dépend d’une notion non définie (« motif légitime ») : reçois-la dans une entrée dont le nom commence par « appréciation_ », et écris une règle qui cite ce segment. ',
+    ...CLASSES_SANS_CALCUL,
     `- mesures : chaque mesure, avec son usage (${USAGES.join(' | ')}) et une explication.`,
-    seulementHors
-      ? '- Si aucun segment ne permet de décider ou de calculer quoi que ce soit, segments et mesures suffisent : laisse les autres listes vides, exemples compris.'
+    peutEtreSansCalcul
+      ? '- Si aucun segment n’est calculable ou appreciation, segments, mesures et effets suffisent : laisse les autres listes vides, exemples compris.'
       : '',
     '- entrees et resultats : nom, type, sens. Types : booléen, argent, entier, décimal, date, durée, fait_date, « liste TYPE », ou un type que tu déclares.',
     '  fait_date = un événement daté : il gère seul quatre états, à traiter tous dans les règles : accompli à une date ; non accompli ; accompli, date inconnue ; on ignore s’il a eu lieu.',
@@ -407,9 +423,19 @@ const GRILLE = [
   'Un douzième, une moitié ou un pourcentage sort-il en argent, donc arrondi ? Un montant théorique se rend en décimal, sans arrondi.',
 ]
 
+/** Questions pour une fiche sans calcul : ce qu'elle oublie disparaît du corpus, personne ne le relira en traduisant. */
+const GRILLE_SANS_CALCUL = [
+  'Quelqu’un doit-il, peut-il ou ne peut-il pas faire quelque chose à cause de ce passage ? Le présent de l’indicatif suffit à obliger : « sont enfermés dans des récipients clos ».',
+  'Une personne ou une chose est-elle traitée comme une autre (« est assimilé », « est considéré comme »), même pour quelques articles seulement ?',
+  'Le passage rend-il d’autres dispositions applicables à une population, à une période ou à une situation ? Ce renvoi est une règle : qui, sous quelle condition, quelles dispositions exactement ?',
+  'Fixe-t-il un nombre, une séparation, une liste limitative ou une affectation (qui paie, sur quel compte) que l’on pourrait constater non respectée ?',
+  'Une sanction, un point de départ, une fin de procédure ou une exception se cache-t-elle dans une subordonnée ?',
+  'Un effet relevé oublie-t-il une catégorie de personnes, une condition ou une exception du texte ? Un passage classé « effet » permet-il en réalité de décider ou de calculer un résultat précis ?',
+]
+
 /** Évite de renvoyer toute la fiche : moins long à écrire, et rien ne se perd en la recopiant. */
 const MODIFICATIONS =
-  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les listes sont celles de la fiche : segments, mesures, entrees, resultats, enumerations, structures, regles, exemples, ambiguites, confirmations. Les numéros sont ceux écrits devant chaque ligne, à partir de 1 : ils valent pour toute la fiche, même coupée en parties. Un élément remplacé s’écrit en entier, avec tous ses champs. Un élément ajouté n’a pas de numéro et se place à la fin : une ambiguïté ajoutée à une fiche qui en a une devient « appréciation_lecture_2 », et le serveur crée son entrée et ses variantes. Si tu retires une ambiguïté, les suivantes changent de numéro dans les règles. Tout le reste est gardé tel quel : si tu ajoutes une ambiguïté, remplace aussi les règles et les exemples qui supposaient une seule lecture. Si la fiche continue ou si ton outil l’a coupée, dépose {"lire_partie": 2} pour la recevoir à partir de la partie 2. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
+  'Le formulaire ne contient que tes changements, dans "modifications" : {"remplacer": {"regles": {"3": {…}}}, "retirer": {"exemples": [5]}, "ajouter": {"regles": [{…}], "exemples": [{…}]}}. Les listes sont celles de la fiche : segments, mesures, entrees, resultats, enumerations, structures, regles, exemples, ambiguites, confirmations, effets. Les numéros sont ceux écrits devant chaque ligne, à partir de 1 : ils valent pour toute la fiche, même coupée en parties. Un élément remplacé s’écrit en entier, avec tous ses champs. Un élément ajouté n’a pas de numéro et se place à la fin : une ambiguïté ajoutée à une fiche qui en a une devient « appréciation_lecture_2 », et le serveur crée son entrée et ses variantes. Si tu retires une ambiguïté, les suivantes changent de numéro dans les règles. Tout le reste est gardé tel quel : si tu ajoutes une ambiguïté, remplace aussi les règles et les exemples qui supposaient une seule lecture. Si la fiche continue ou si ton outil l’a coupée, dépose {"lire_partie": 2} pour la recevoir à partir de la partie 2. Le serveur contrôle ensuite la fiche complète. S’il refuse, renvoie toutes tes modifications, corrigées : le premier envoi n’est pas gardé.'
 
 const FICHE_ANCIENNE_A_CORRIGER =
   'Rends le formulaire complet, pas seulement tes changements. Si la fiche continue ou si ton outil l’a coupée, dépose {"lire_partie": 2} pour la recevoir à partir de la partie 2. Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel.'
@@ -418,18 +444,23 @@ const FICHE_ANCIENNE =
   'Cette fiche date d’une version du serveur qui effaçait « < » et « > ». Reprends chaque comparaison sur le texte officiel, puis renvoie "critiques" et tout le formulaire, pas seulement tes changements. Si rien ne manquait, écris dans "critiques" : « Comparaisons relues sur le texte, aucune ne manquait. »'
 
 function texteCritique(candidate: FicheForm, restes: Erreur[], fiche: string): string {
+  const sansCalcul = sansInterface(candidate)
   return [
     '',
     "CRITIQUE : d'autres agents ont rédigé la fiche ci-dessous. Ton travail est de la prendre en défaut avant la relecture finale. Ne la refais pas de zéro.",
-    'Cherche des cas concrets où elle conclut autrement que le texte. Pose-toi ces questions, une par une :',
-    ...GRILLE.map((q, i) => `${i + 1}. ${q}`),
+    sansCalcul
+      ? 'Cette fiche dit que l’article ne calcule rien. Ce qu’elle classe hors_perimetre sort du corpus : cherche d’abord la règle qu’elle fait disparaître. Pour chaque segment, pose-toi ces questions :'
+      : 'Cherche des cas concrets où elle conclut autrement que le texte. Pose-toi ces questions, une par une :',
+    ...(sansCalcul ? GRILLE_SANS_CALCUL : GRILLE).map((q, i) => `${i + 1}. ${q}`),
     '',
     'RÉPONDS avec deposer_travail. Deux cas seulement :',
     '- aucun défaut trouvé : le formulaire est {"critiques": [], "codes_lus": ["…"]}, avec le code écrit après chaque partie de la fiche. Une partie coupée te sera renvoyée. Ces codes ne servent que dans ce cas ;',
     '- au moins un défaut : le formulaire contient "critiques" et "modifications".',
     'Détail :',
     '- "critiques" : une entrée par défaut réel, [{"segment":"A1","cas":"données précises","fiche":"ce qu’elle conclut","texte":"ce que dit le texte"}]. Mets [] si tu n’en trouves aucun après avoir essayé toutes les questions. Une préférence de style n’est pas un défaut.',
-    `- ${MODIFICATIONS} Ajoute un exemple par défaut trouvé.`,
+    sansCalcul
+      ? `- ${MODIFICATIONS} Un passage mal exclu se remplace dans "segments" par la classe « effet », avec un élément ajouté à "effets" ; ou par la classe « calculable », avec alors entrees, resultats, regles et exemples.`
+      : `- ${MODIFICATIONS} Ajoute un exemple par défaut trouvé.`,
     '',
     'Le serveur ajoute lui-même ces éléments, leur absence du formulaire n’est pas un défaut : une entrée « appréciation_lecture_N » par ambiguïté, « X_est_complète » pour chaque liste X, et les états « hors champ », « donnée manquante » et « à qualifier » de chaque résultat.',
     '',
@@ -645,6 +676,8 @@ export async function signalerFiche(tx: Tx, payload: Ligne['payload'], constat: 
         ...deja.payload,
         revision: {
           ...revision,
+          // Un défaut signalé demande un modèle fort dès le départ.
+          exclusion: undefined,
           motif: `${revision.motif}\n${constat}`,
           publie: revision.publie ?? revision.motif,
         },
@@ -871,6 +904,8 @@ async function liberer(database: Db, { depot, texte, sha256 }: EnAttente): Promi
   const form = depot.form as FicheForm
   const segments = decouper(texte)
   if (sha256 !== depot.textSha256 || (form.lecture ?? 1) < LECTURE) return false
+  // Une fiche qui n'a pas d'interface retire l'article de la file de traduction : elle attend toujours un critique.
+  if (sansInterface(form)) return false
   // La relecture finale est faite par ChatGPT : une interface d'un petit modèle, ou de la même famille, attend un critique.
   if (!fortParDefaut(depot.model) || depot.family === 'openai') return false
   if (controler(form, segments, relever(segments)).length > 0) return false
@@ -901,6 +936,104 @@ async function liberer(database: Db, { depot, texte, sha256 }: EnAttente): Promi
   }, readWrite)
 }
 
+/** Reprises ouvertes à la fois : le reste du corpus et les quotas passent avant ces 5 400 fiches. */
+const REPRISES_OUVERTES = 8
+const MOTIF_EXCLUSION =
+  'l’article avait été classé hors périmètre par une seule lecture. Il est relu pour y chercher une règle, une obligation ou un renvoi conditionnel.'
+
+/**
+ * Remet en lecture les anciennes exclusions, quelques-unes à la fois. L'ancienne fiche reste en ligne jusqu'à la fusion de
+ * la suivante. Passent d'abord celles que citent les articles d'impôt, puis les plus citées, puis celles dont le texte porte une
+ * tournure de règle.
+ */
+export async function reprendreExclusions(
+  database: Db,
+  fiches: () => { id: string }[] = exclusionsNonRelues,
+  ouvertes = REPRISES_OUVERTES,
+): Promise<number> {
+  const enCours = await database
+    .select({ n: count() })
+    .from(deskTask)
+    .where(
+      and(
+        isNull(deskTask.completedAt),
+        sql`${deskTask.payload}->'revision'->>'exclusion' = 'true'`,
+        currentDeskTask,
+      ),
+    )
+  const places = ouvertes - (enCours[0]?.n ?? 0)
+  const ids = places > 0 ? fiches().map((f) => f.id) : []
+  if (ids.length === 0) return 0
+  const cite = database
+    .select({
+      id: legalLink.targetId,
+      impots: sql<number>`count(*) filter (where ${legalArticle.textId} = ${CODES.CGI.id})`.as('impots'),
+      total: sql<number>`count(*)`.as('total'),
+    })
+    .from(legalLink)
+    .innerJoin(legalArticle, eq(legalArticle.id, legalLink.articleId))
+    .where(
+      and(
+        sql`${legalLink.targetId} in (select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`,
+        eq(legalLink.sens, 'source'),
+        eq(legalLink.typeLien, 'CITATION'),
+        articleInForce(),
+      ),
+    )
+    .groupBy(legalLink.targetId)
+    .as('cite')
+  const articles = await database
+    .select({ ...taskArticle, impots: cite.impots, total: cite.total })
+    .from(legalArticle)
+    .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
+    .leftJoin(cite, eq(cite.id, legalArticle.id))
+    .where(
+      and(
+        sql`${legalArticle.id} in (select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`,
+        articleInForce(),
+        // Une version suivante déjà ouverte, quel qu'en soit le motif, relit aussi l'exclusion.
+        sql`not exists (select 1 from ${deskTask} where ${deskTask.role} = 'analyst'
+          and ${deskTask.payload}->>'node' = ${legalArticle.id} and ${deskTask.payload} ? 'revision'
+          and ${deskTask.payload}->'legal_units'->0->>'text_sha256' = ${legalArticle.textSha256})`,
+      ),
+    )
+  const rang = articles
+    .map((a) => ({
+      a,
+      impots: Number(a.impots ?? 0),
+      total: Number(a.total ?? 0),
+      regle: poseUneRegle(a.text),
+    }))
+    .sort(
+      (x, y) =>
+        y.impots - x.impots ||
+        y.total - x.total ||
+        Number(y.regle) - Number(x.regle) ||
+        x.a.id.localeCompare(y.a.id),
+    )
+    .slice(0, places)
+  if (rang.length === 0) return 0
+  await database.transaction(async (tx) => {
+    for (const { a } of rang) {
+      const { payload } = newDeskTask(a, 'analyst', undefined, [], await sectionTitles(tx, a.sectionId))
+      const { id, version } = prochaineFiche(a.id)
+      await tx
+        .insert(deskTask)
+        .values({
+          id,
+          role: 'analyst',
+          payload: {
+            ...payload,
+            allowed_paths: [`analyses/${a.id}.v${version}.md`],
+            revision: { version, motif: MOTIF_EXCLUSION, exclusion: true },
+          },
+        })
+        .onConflictDoNothing()
+    }
+  }, readWrite)
+  return rang.length
+}
+
 /** Attend la fin de chaque travail, même si un autre échoue : le suivant ne doit pas démarrer à côté d'un ancien. */
 export async function toutFinir(travaux: Record<string, () => Promise<unknown>>): Promise<boolean> {
   const noms = Object.keys(travaux)
@@ -918,6 +1051,7 @@ async function examinerAuBesoin(database: Db): Promise<void> {
     traductions: () => examinerTraductions(database),
     consignes: () => evaluerConsignes(database),
     critiques: () => libererCritiques(database),
+    exclusions: () => reprendreExclusions(database),
   })
     .then((reussi) => {
       // En cas d'échec, le prochain appel réessaie ; la prise contrôle de toute façon chaque fiche.
@@ -1299,7 +1433,7 @@ async function horsRole(tx: Tx, row: Ligne, identite: Identite): Promise<boolean
     if (candidate?.depot.family === identite.famille) return true
   }
   if (fortParDefaut(identite.modele)) return false
-  if (row.role === 'translate' || row.payload.revision) return true
+  if (row.role === 'translate' || (row.payload.revision && !row.payload.revision.exclusion)) return true
   const [depot] = await tx
     .select({ id: workSubmission.id })
     .from(workSubmission)
@@ -1470,7 +1604,7 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
     : deposerAnalyse(database, bail, formulaire)
 }
 
-/** Classement d'un petit modèle. Sans aucune règle, l'article est fini ; sinon un modèle fort écrit la fiche. */
+/** Classement d'un petit modèle. Sans rien à calculer, un critique le contrôle ; sinon un modèle fort écrit la fiche. */
 async function deposerTri(
   tx: Tx,
   row: Ligne,
@@ -1479,8 +1613,8 @@ async function deposerTri(
   bail: string,
   formulaire: unknown,
 ): Promise<Verdict> {
-  const { segments, mesures, confirmations } = lireFormulaire(formulaire)
-  const form = lireFormulaire({ segments, mesures, confirmations })
+  const { segments, mesures, confirmations, effets } = lireFormulaire(formulaire)
+  const form = lireFormulaire({ segments, mesures, confirmations, effets })
   const parts = decouper(source.html)
   const doubles = [form.segments, form.mesures].flatMap((l) =>
     l.map((e) => e.id).filter((id, i, tous) => tous.indexOf(id) !== i),
@@ -1489,19 +1623,32 @@ async function deposerTri(
     return refuser(tx, row, identite, [
       { code: 'ELEMENT_DOUBLE', message: `Garde une seule ligne pour ${[...new Set(doubles)].join(', ')}.` },
     ])
-  const erreurs = controlerClassement(form, parts, relever(parts)).map((e) =>
+  const seul = sansInterface(form)
+  // Quand un modèle fort écrit ensuite la fiche, les effets relevés ici ne sont qu'une aide.
+  const erreurs = (seul ? controler : controlerClassement)(form, parts, relever(parts)).map((e) =>
     e.code === 'REGLE_ECARTEE'
-      ? { ...e, message: e.message.replace('Donne-lui une entrée et une règle.', 'Classe-le calculable.') }
+      ? {
+          ...e,
+          message: e.message.replace(
+            /Donne-lui une entrée et une règle, .*? sans rien calculer\./,
+            'Classe-le calculable. S’il change le droit sans rien calculer, classe-le effet.',
+          ),
+        }
       : e,
   )
   if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
-  if (form.segments.every((s) => s.classe === 'hors_perimetre') && form.confirmations.length === 0) {
+  if (seul) {
+    const { revision } = row.payload
     const { path, content } = rendre(source, form, {
       pris: nomPris,
+      lies: await articlesLies(tx, source),
+      ...(revision
+        ? { revision: { version: revision.version, motif: revision.publie ?? revision.motif } }
+        : {}),
       provenance: `Classement par formulaire au guichet BugDeLoi : ${identite.modele} (famille ${identite.famille}). Contrôles mécaniques passés ; relecture indépendante en attente.`,
     })
     const contenu = { step: 'lecture' as const, form, path, content, divergences: [] }
-    return retenir(tx, row, identite, depotDe(row, identite, source, bail, contenu))
+    return soumettreAuCritique(tx, row, identite, depotDe(row, identite, source, bail, contenu), 0)
   }
   const contenu = { step: 'tri' as const, form, path: '', content: '', divergences: [] }
   await attendre(tx, depotDe(row, identite, source, bail, contenu), PRIORITE.redaction)
@@ -1582,6 +1729,11 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       // L'auteur reste l'auteur ; la session du critique est comptée pour son relais.
       return retenir(tx, row, identite, {
         ...reste,
+        ...(estExclusion(candidate.form)
+          ? {
+              content: `${reste.content.trimEnd()}\n\n${exclusionRelue(identite.modele, identite.famille)}\n`,
+            }
+          : {}),
         step: 'approbation',
         reviewerFamily: identite.famille,
         reviewerModel: identite.modele,
@@ -1598,7 +1750,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       return refuser(tx, row, identite, [
         { code: 'FICHE_ANCIENNE', message: candidate ? FICHE_ANCIENNE : FICHE_ANCIENNE_A_CORRIGER },
       ])
-    if (!fortParDefaut(identite.modele) && !base && !row.payload.revision)
+    if (!fortParDefaut(identite.modele) && !base && (!row.payload.revision || row.payload.revision.exclusion))
       return deposerTri(tx, row, identite, source, bail, formulaire)
     // Un formulaire complet reste accepté : c'est le seul choix quand il n'y a pas encore de fiche.
     const change = base && demande !== undefined ? modifier(base, demande) : null
@@ -1619,6 +1771,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
             : nomPris(nom),
         // L'interface qu'une v2 remplace n'a pas de code : seuls les noms du corpus compilé comptent.
         collision: (texte) => declarationPrise(texte, source.legiarti) !== null,
+        lies: row.payload.lies,
         ...(revision
           ? { revision: { version: revision.version, motif: revision.publie ?? revision.motif } }
           : {}),
@@ -1669,10 +1822,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         0,
       )
 
-    const sansRegle = form.segments.every((s) => s.classe === 'hors_perimetre')
-    return sansRegle && form.confirmations.length === 0
-      ? retenir(tx, row, identite, depot('lecture', form, auteur))
-      : soumettreAuCritique(tx, row, identite, depot('lecture', form, auteur), 0)
+    return soumettreAuCritique(tx, row, identite, depot('lecture', form, auteur), 0)
   }, readWrite)
 }
 

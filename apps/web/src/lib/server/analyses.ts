@@ -2,19 +2,24 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { CODES } from '@bugdeloi/core'
 
-export type AnalysisCategory = 'calculable' | 'mixte' | 'hors_perimetre' | 'autre'
+export type AnalysisCategory =
+  'calculable' | 'mixte' | 'non_chiffre' | 'hors_perimetre' | 'a_relire' | 'autre'
 
 export const ANALYSIS_CATEGORIES: readonly AnalysisCategory[] = [
   'calculable',
   'mixte',
+  'non_chiffre',
   'hors_perimetre',
+  'a_relire',
   'autre',
 ] as const
 
 export const ANALYSIS_CATEGORY_LABEL: Record<AnalysisCategory, string> = {
   calculable: 'Calculable',
   mixte: 'Mixte',
-  hors_perimetre: 'Hors périmètre',
+  non_chiffre: 'Règle non chiffrée',
+  hors_perimetre: 'Hors périmètre, relu',
+  a_relire: 'Exclusion à relire',
   autre: 'À préciser',
 }
 
@@ -93,10 +98,12 @@ export function classifyAnalysis(content: string): AnalysisCategory {
     .some((segment) => /(?<!\bnon[\s-]+)\bcalculable\b/.test(segment.replace(/[*`]+/g, '')))
   const hasApp = /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(plain)
   const hasHors = /hors[_\s-]p[ée]rim[èe]tre/.test(section)
+  if (!hasCalc && !hasApp && /règle non chiffrée/.test(section)) return 'non_chiffre'
   const matches = [hasCalc, hasApp, hasHors].filter(Boolean).length
   if (matches > 1) return 'mixte'
   if (hasCalc) return 'calculable'
-  if (hasHors) return 'hors_perimetre'
+  // Une seule lecture ne suffit pas à exclure un article : sans la ligne du serveur, l'exclusion reste à relire.
+  if (hasHors) return /^Exclusion relue par \S/m.test(content) ? 'hors_perimetre' : 'a_relire'
   if (hasApp) return 'mixte'
   return 'autre'
 }
@@ -124,7 +131,9 @@ export function getAnalysesSummary(): AnalysesSummary {
   const byCategory: Record<AnalysisCategory, number> = {
     calculable: 0,
     mixte: 0,
+    non_chiffre: 0,
     hors_perimetre: 0,
+    a_relire: 0,
     autre: 0,
   }
   const items: AnalysisEntry[] = []
@@ -152,4 +161,9 @@ export function getAnalysesSummary(): AnalysesSummary {
 
   cachedSummary = { total: items.length, byCategory, items }
   return cachedSummary
+}
+
+/** Articles classés hors périmètre par une seule lecture, dans leur fiche la plus récente. */
+export function exclusionsNonRelues(): AnalysisEntry[] {
+  return getAnalysesSummary().items.filter((a) => a.category === 'a_relire')
 }

@@ -114,7 +114,9 @@ Concentre ta revue en un seul tour sur :
 ## `corpus/analyses/*.md`
 
 Une fiche d'analyse fusionnée fige l'interface que traduira l'agent suivant. Une fiche classée entièrement
-« hors périmètre » ou « à préciser » n'ouvre aucune traduction et n'a pas besoin de bloc `catala` factice.
+« hors périmètre », « règle non chiffrée » ou « à préciser » n'ouvre aucune traduction et n'a pas besoin de bloc `catala` factice.
+Une exclusion à tort fait disparaître une règle du corpus : cherche dans tout passage « hors périmètre » une obligation, une
+assimilation, une affectation, une séparation, une sanction ou un renvoi conditionnel, et signale-les avec un cas concret.
 Pour toute fiche « calculable » ou « mixte », vérifie que « ## Interface proposée » donne pour chaque entrée et
 sortie un type Catala (`booléen`, `entier`, `décimal`, `argent`, `date`, `durée`, `optionnel de …`, `liste de …`,
 ou une structure ou énumération dont les champs ou les cas sont listés). Un type décrit seulement en mots

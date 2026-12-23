@@ -94,7 +94,8 @@ export function sheetNeedsInterface(sheet: string): boolean {
   if (hasCalculableClassification(section) || hasAppreciationInput(plain)) {
     return true
   }
-  if (/hors[_\s-]p[ée]rim[èe]tre/.test(section) || /[àa]\s+pr[ée]ciser/.test(section)) return false
+  if (/hors[_\s-]p[ée]rim[èe]tre|règle non chiffrée/.test(section) || /[àa]\s+pr[ée]ciser/.test(section))
+    return false
   return true
 }
 

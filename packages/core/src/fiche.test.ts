@@ -5,12 +5,15 @@ import {
   controler,
   decouper,
   enParties,
+  estExclusion,
   lireFormulaire,
   modifier,
   nomVariable,
   numeroter,
+  poseUneRegle,
   relever,
   rendre,
+  sansInterface,
 } from './fiche.ts'
 import { CODES, normalizeLegalText, sha256Hex } from './legi.ts'
 
@@ -662,4 +665,74 @@ test('une liste reçue dit si elle est complète', () => {
   expect(
     sheetErrors(path, content, { textSha256: source.sha256, dateDebut: source.dateDebut }, true),
   ).toEqual([])
+})
+
+test('un renvoi conditionnel et une assimilation restent dans la fiche, sans interface', () => {
+  const h =
+    "<p>Pour l'application des articles R. 243-59 et R. 244-3, le débiteur de la pension est assimilé à l'employeur.</p>"
+  const parts = decouper(h)
+  const t = normalizeLegalText(h)
+  const effet = {
+    segment: 'A1',
+    genre: 'assimilation',
+    personnes: 'Le débiteur de la pension',
+    condition: "pour l'application de ces deux articles",
+    effet: "Il est traité comme l'employeur.",
+    articles: ['R243-59', 'R. 244-3'],
+  }
+  const avec = (classe: string, effets: object[], reste: object = {}) =>
+    lireFormulaire({
+      segments: [{ id: 'A1', classe, raison: "Assimile le débiteur à l'employeur." }],
+      effets,
+      ...reste,
+    })
+  const refus = (f: ReturnType<typeof avec>) => controler(f, parts, []).map((e) => e.code)
+  expect(refus(avec('hors_perimetre', []))).toEqual(['REGLE_ECARTEE'])
+  expect(refus(avec('effet', []))).toEqual(['EFFET_ABSENT'])
+  expect(refus(avec('hors_perimetre', [effet], { confirmations: ['A1'] }))).toEqual(['EFFET_INVALIDE'])
+  // Une disposition que le texte ne nomme pas, ou une extension sans cible, est refusée.
+  expect(refus(avec('effet', [{ ...effet, articles: ['R. 243-60'] }]))).toEqual(['EFFET_INVALIDE'])
+  expect(refus(avec('effet', [{ ...effet, genre: 'extension', articles: [] }]))).toEqual(['EFFET_INVALIDE'])
+  const form = avec('effet', [effet])
+  expect(refus(form)).toEqual([])
+  expect(sansInterface(form)).toBe(true)
+  expect(estExclusion(form)).toBe(false)
+
+  const s = { ...source, html: h, text: t, sha256: sha256Hex(t) }
+  const lie = (legiarti: string, num: string, code: string) => ({
+    legiarti,
+    num,
+    code,
+    dateDebut: '2020-01-01',
+    lien: 'cite',
+  })
+  const lies = [
+    lie('LEGIARTI000000000001', 'R243-59', 'CSS'),
+    // Même numéro dans deux codes : l'identifiant serait un pari.
+    lie('LEGIARTI000000000002', 'R244-3', 'CSS'),
+    lie('LEGIARTI000000000003', 'R244-3', 'CT'),
+  ]
+  const fiche = rendre(s, form, { ...options, lies })
+  expect(fiche.interface).toBeNull()
+  expect(
+    sheetErrors(fiche.path, fiche.content, { textSha256: s.sha256, dateDebut: s.dateDebut }, true),
+  ).toEqual([])
+  expect(fiche.content).toContain('« R243-59 » (R243-59 = LEGIARTI000000000001, version du 2020-01-01)')
+  expect(fiche.content).not.toContain('LEGIARTI000000000002')
+  // Un formulaire déposé avant cette liste se relit et se corrige sans erreur.
+  const { effets: _, ...ancien } = form
+  expect(numeroter(ancien)).toContain('effets : []')
+  expect(modifier(ancien, { ajouter: { effets: [effet] } }).erreurs).toEqual([])
+})
+
+test('les tournures relevées sur les exclusions à tort demandent une confirmation', () => {
+  for (const phrase of [
+    'Les dispositions de la présente section sont applicables aux salariés.',
+    'Le fait de méconnaître cet article est puni de l’amende prévue pour la troisième classe.',
+    'Le fonds comporte des comptes distincts.',
+    'La section spéciale supporte les dépenses en capital.',
+    'Le décès du professionnel met fin à la procédure.',
+  ])
+    expect(poseUneRegle(phrase)).toBe(true)
+  expect(poseUneRegle('Un décret en Conseil d’Etat fixe les modalités de la présente section.')).toBe(false)
 })

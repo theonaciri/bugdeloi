@@ -116,6 +116,10 @@ const verdicts = [
         Les analyses indiquent quelles dispositions se prêtent à une traduction en programme.
         <a href="#pourquoi-separer">Voir comment l’analyse prépare la traduction et les tests</a>.
       </p>
+      <p class="text-sm leading-relaxed text-muted">
+        Une exclusion à relire vient d’une seule lecture : l’article peut contenir une règle oubliée. Elle devient
+        « hors périmètre, relu » quand un modèle d’une autre famille y a cherché une règle sans en trouver.
+      </p>
       <div class="flex flex-wrap gap-2 text-xs">
         <a
           href="/travail?niveau=analyses&categorie=calculable"
@@ -130,10 +134,22 @@ const verdicts = [
           Mixte · {formatInt(data.analyses.byCategory.mixte)}
         </a>
         <a
+          href="/travail?niveau=analyses&categorie=non_chiffre"
+          class="rounded-full border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
+        >
+          Règle non chiffrée · {formatInt(data.analyses.byCategory.non_chiffre)}
+        </a>
+        <a
           href="/travail?niveau=analyses&categorie=hors_perimetre"
           class="rounded-full border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
         >
-          Hors périmètre · {formatInt(data.analyses.byCategory.hors_perimetre)}
+          Hors périmètre, relu · {formatInt(data.analyses.byCategory.hors_perimetre)}
+        </a>
+        <a
+          href="/travail?niveau=analyses&categorie=a_relire"
+          class="rounded-full border border-line bg-bg px-3 py-1 font-medium text-ink no-underline hover:border-brand tabular"
+        >
+          Exclusion à relire · {formatInt(data.analyses.byCategory.a_relire)}
         </a>
         {#if data.analyses.byCategory.autre > 0}
           <a

@@ -8,12 +8,37 @@
  */
 import { CODES, legifranceArticleUrl, normalizeLegalText } from './legi.ts'
 
-export const CLASSES = ['calculable', 'appreciation', 'hors_perimetre'] as const
+/**
+ * `effet` : le passage change le droit sans rien calculer (obligation, assimilation, extension à d'autres personnes…).
+ * `hors_perimetre` est une exclusion : elle n'est acquise qu'après relecture par une autre famille de modèles.
+ */
+export const CLASSES = ['calculable', 'appreciation', 'effet', 'hors_perimetre'] as const
 export type Classe = (typeof CLASSES)[number]
 export const USAGES = ['seuil', 'taux', 'montant', 'delai', 'date', 'nombre', 'hors_perimetre'] as const
 export type Usage = (typeof USAGES)[number]
 export const CAS = ['courant', 'limite', 'inconnu', 'hors_champ'] as const
 export type Cas = (typeof CAS)[number]
+export const GENRES = [
+  'obligation',
+  'interdiction',
+  'autorisation',
+  'assimilation',
+  'extension',
+  'affectation',
+  'sanction',
+  'autre',
+] as const
+export type Genre = (typeof GENRES)[number]
+/** Règle non chiffrée ou renvoi conditionnel, gardé tel que le texte le pose. */
+export interface Effet {
+  segment: string
+  genre: Genre
+  personnes: string
+  condition: string
+  effet: string
+  /** Dispositions visées, recopiées du segment. */
+  articles: string[]
+}
 
 export interface Segment {
   id: string
@@ -58,6 +83,8 @@ export interface FicheForm {
   structures: { nom: string; champs: Champ[] }[]
   regles: { segments: string[]; si: string; alors: string; sauf?: string }[]
   exemples: { cas: Cas; mesures: string[]; donnees: string; resultat: string }[]
+  /** Absente des formulaires déposés avant le 23/12/2026. */
+  effets?: Effet[]
   ambiguites: {
     segment: string
     question: string
@@ -158,12 +185,29 @@ export function relever(segments: Segment[]): Mesure[] {
   return mesures
 }
 
-/** Tournures qui posent souvent une condition : les classer « hors périmètre » demande une confirmation. */
+/** Le passage pose une règle que l'interface doit porter. */
+const estActif = (classe: Classe) => classe === 'calculable' || classe === 'appreciation'
+/** La fiche ne calcule rien : elle n'a pas d'interface. */
+export const sansInterface = (form: Pick<FicheForm, 'segments'>) =>
+  !form.segments.some((s) => estActif(s.classe))
+/** La fiche dit que l'article entier n'a aucun effet : il sortirait du corpus. */
+export const estExclusion = (form: Pick<FicheForm, 'segments'>) =>
+  form.segments.length > 0 && form.segments.every((s) => s.classe === 'hors_perimetre')
+
+/** Ligne écrite par le serveur quand une autre famille de modèles a cherché une règle dans une exclusion, sans en trouver. */
+export const exclusionRelue = (modele: string, famille: string) =>
+  `Exclusion relue par ${modele} (famille ${famille}), qui n'y a trouvé aucune règle. Elle reste contestable.`
+
+/** Tournures qui posent souvent une règle : les classer « hors périmètre » demande une confirmation. */
 const REGLE =
   /(?<![\p{L}\p{N}_])(?:lorsqu[e']|en cas d[e']|sous réserve|à défaut|à condition|sauf|sans délai|préalablement|au plus tard|dans (?:un|le) délai|au moins|supérieure?s?|inférieure?s?|excède|atteint|doit|doivent|ne peu(?:t|vent)|à peine de|au prorata|proportionnel|réparti|calculée?s?|fixée? à|égale?s? à|a droit|ont droit|est (?:due?|versée?|accordée?|attribuée?|refusée?|suspendue?|supprimée?|prononcée?)|est (?:interdit|exonéré|exclu|réputé|dispensé))/iu
 
+/** Effets sans calcul que la première liste ne voyait pas : extension, assimilation, affectation, séparation, sanction. */
+const EFFET =
+  /(?<![\p{L}\p{N}_])(?:assimil\p{L}*|applicables?|s['’]appliqu\p{L}*|étend(?:u|ue|us|ues|ent)?|supporte(?:nt)?|incombe(?:nt)?|à la charge d|tenue?s? d|considérée?s? comme|regardée?s? comme|punie?s? d|distincte?s?|met(?:tent)? fin|bénéficie(?:nt)?|est assurée?|sont assurée?s)/iu
+
 export function poseUneRegle(texte: string): boolean {
-  return REGLE.test(texte)
+  return REGLE.test(texte) || EFFET.test(texte)
 }
 
 // ─── Lecture du formulaire ──────────────────────────────────────────────────────────────────────
@@ -179,6 +223,7 @@ const LISTES = [
   'exemples',
   'ambiguites',
   'confirmations',
+  'effets',
 ] as const
 
 function objet(value: unknown): Record<string, unknown> {
@@ -249,7 +294,7 @@ export function enParties(texte: string, taille: number): string[] {
 /** Fiche présentée ligne par ligne : chaque élément porte le numéro qu'une correction cite. */
 export function numeroter(form: FicheForm): string {
   return LISTES.map((liste) => {
-    const lignes = form[liste].map((e, i) => `${i + 1}. ${JSON.stringify(e)}`)
+    const lignes = (form[liste] ?? []).map((e, i) => `${i + 1}. ${JSON.stringify(e)}`)
     return `${liste} :${lignes.length ? `\n${lignes.join('\n')}` : ' []'}`
   }).join('\n')
 }
@@ -297,15 +342,16 @@ export function modifier(base: FicheForm, modifications: unknown): { form: unkno
   let nombre = 0
   const form = Object.fromEntries(
     LISTES.map((liste) => {
-      const elements: unknown[] = [...base[liste]]
+      const elements: unknown[] = [...(base[liste] ?? [])]
+      const total = elements.length
       const numero = (valeur: unknown) => {
         // `true` ou `[1]` valent 1 pour JavaScript : seuls un entier ou son écriture exacte désignent une ligne.
         const n =
           typeof valeur === 'number' || /^[1-9]\d*$/.test(String(valeur)) ? Number(valeur) : Number.NaN
         const cite = typeof valeur === 'number' || typeof valeur === 'string'
-        if (cite && Number.isInteger(n) && n >= 1 && n <= base[liste].length) return n
+        if (cite && Number.isInteger(n) && n >= 1 && n <= total) return n
         refuse(
-          `modifications : ${liste} n'a pas d'élément n° ${texteDe(valeur) || '(vide)'}. Il en a ${base[liste].length}.`,
+          `modifications : ${liste} n'a pas d'élément n° ${texteDe(valeur) || '(vide)'}. Il en a ${total}.`,
         )
         return null
       }
@@ -464,6 +510,17 @@ export function lireFormulaire(input: unknown): FicheForm {
         mesures: textes(e.mesures),
         donnees: texteDe(e.donnees),
         resultat: texteDe(e.resultat),
+      }
+    }),
+    effets: l.effets.map((v) => {
+      const e = objet(v)
+      return {
+        segment: segmentsCites(e.segment).join(' et '),
+        genre: cle(e.genre) as Genre,
+        personnes: texteDe(e.personnes),
+        condition: texteDe(e.condition),
+        effet: texteDe(e.effet),
+        articles: textes(e.articles),
       }
     }),
     ambiguites: l.ambiguites.map((v) => {
@@ -643,7 +700,7 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
     if (s.classe === 'hors_perimetre' && poseUneRegle(texteSegment.get(s.id) ?? '') && !confirmes.has(s.id))
       refuse(
         'REGLE_ECARTEE',
-        `${s.id} contient une condition, une obligation ou un seuil (« ${(texteSegment.get(s.id) ?? '').slice(0, 140)} »). Donne-lui une entrée et une règle. S'il ne décide vraiment rien, explique-le dans sa raison et ajoute "${s.id}" à confirmations.`,
+        `${s.id} contient une condition, une obligation ou un seuil (« ${(texteSegment.get(s.id) ?? '').slice(0, 140)} »). Donne-lui une entrée et une règle, ou classe-le « effet » s'il change le droit sans rien calculer. S'il ne décide vraiment rien, explique-le dans sa raison et ajoute "${s.id}" à confirmations.`,
       )
   }
 
@@ -671,18 +728,60 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
   return erreurs
 }
 
+/** Une citation peut différer du texte par ses espaces, ses points et ses apostrophes, jamais par ses mots. */
+const serrer = (t: string) =>
+  t
+    .replace(/[’‘]/g, "'")
+    .replace(/[\s.]+/g, '')
+    .toLowerCase()
+
+function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
+  const erreurs: Erreur[] = []
+  const refuse = (code: string, message: string) => erreurs.push({ code, message })
+  const texteSegment = new Map(segments.map((s) => [s.id, s.texte]))
+  const classes = new Map(form.segments.map((s) => [s.id, s.classe]))
+  const effets = form.effets ?? []
+  for (const [i, e] of effets.entries()) {
+    const ou = `effets n° ${i + 1}`
+    const texte = texteSegment.get(e.segment)
+    if (texte === undefined) {
+      refuse('EFFET_INVALIDE', `${ou} : cite un seul segment du texte.`)
+      continue
+    }
+    if (classes.get(e.segment) === 'hors_perimetre')
+      refuse('EFFET_INVALIDE', `${ou} : ${e.segment} a un effet, il ne peut pas être hors_perimetre.`)
+    if (!GENRES.includes(e.genre))
+      refuse('EFFET_INVALIDE', `${ou} : genre « ${e.genre} » inconnu. Choix : ${GENRES.join(', ')}.`)
+    if (e.effet.length < 15) refuse('EFFET_INVALIDE', `${ou} : écris ce que le passage impose ou change.`)
+    if (e.personnes.length < 3)
+      refuse('EFFET_INVALIDE', `${ou} : dis qui est visé dans "personnes", avec les mots du texte.`)
+    if (e.genre === 'extension' && e.articles.length === 0)
+      refuse('EFFET_INVALIDE', `${ou} : recopie dans "articles" les dispositions que le passage étend.`)
+    for (const a of e.articles)
+      if (!serrer(texte).includes(serrer(a)))
+        refuse(
+          'EFFET_INVALIDE',
+          `${ou} : « ${a} » n'est pas dans ${e.segment}. Recopie les dispositions visées telles que le texte les nomme.`,
+        )
+  }
+  for (const s of form.segments)
+    if (s.classe === 'effet' && texteSegment.has(s.id) && !effets.some((e) => e.segment === s.id))
+      refuse('EFFET_ABSENT', `${s.id} est classé « effet » : décris cet effet dans la liste "effets".`)
+  return erreurs
+}
+
 export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[]): Erreur[] {
-  const erreurs = controlerClassement(form, segments, mesures)
+  const erreurs = [...controlerClassement(form, segments, mesures), ...controlerEffets(form, segments)]
   const refuse = (code: string, message: string) => erreurs.push({ code, message })
   const texteSegment = new Map(segments.map((s) => [s.id, s.texte]))
   const usages = new Map(form.mesures.map((m) => [m.id, m]))
-  const actifs = form.segments.filter((s) => s.classe === 'calculable' || s.classe === 'appreciation')
+  const actifs = form.segments.filter((s) => estActif(s.classe))
 
   if (actifs.length === 0) {
     if (form.entrees.length + form.resultats.length + form.regles.length > 0)
       refuse(
         'INTERFACE_SANS_REGLE',
-        'Tout est classé hors_perimetre, mais tu donnes des entrées, résultats ou règles. Reclasse les segments concernés, ou vide ces listes.',
+        'Aucun segment n’est classé calculable ou appreciation, mais tu donnes des entrées, résultats ou règles. Reclasse les segments concernés, ou vide ces listes.',
       )
     return erreurs
   }
@@ -1048,12 +1147,15 @@ export function rendre(
     provenance: string
     /** Fiche qui en remplace une autre : version à écrire et défaut corrigé. */
     revision?: { version: number; motif: string }
+    /** Articles en vigueur que LEGI rattache à ce texte : ils donnent la version des dispositions visées par un effet. */
+    lies?: { legiarti: string; num: string; code: string; dateDebut: string | null; lien: string }[]
   },
 ): FicheRendue {
   const version = options.revision?.version ?? 1
   const segments = decouper(source.html)
   const mesures = relever(segments)
-  const actif = form.segments.some((s) => s.classe !== 'hors_perimetre')
+  const actif = !sansInterface(form)
+  const effets = form.effets ?? []
   // Le guichet lit le mot « calculable » pour ouvrir une traduction : il n'apparaît que là où il est vrai.
   const neutre = (t: string) =>
     t
@@ -1097,7 +1199,9 @@ export function rendre(
   out.push('## Interface proposée', '')
   if (!actif) {
     out.push(
-      "Aucune interface proposée : l'article est entièrement hors périmètre, comme l'explique le classement.",
+      effets.length
+        ? "Aucune interface proposée : l'article ne calcule rien. Il pose des règles non chiffrées, décrites plus bas."
+        : "Aucune interface proposée : l'article est entièrement hors périmètre, comme l'explique le classement.",
       '',
     )
   } else {
@@ -1162,17 +1266,39 @@ export function rendre(
   const libelle = {
     calculable: 'calculable',
     appreciation: "entrée d'appréciation",
+    effet: 'règle non chiffrée',
     hors_perimetre: 'hors périmètre',
   }
   for (const s of segments) {
     const c = classes.get(s.id)
     if (!c) continue
-    const raison = c.classe === 'hors_perimetre' ? neutre(c.raison) : c.raison
+    const raison = estActif(c.classe) ? c.raison : neutre(c.raison)
     out.push(
       `- **${s.id}, ${libelle[c.classe]}.** « ${s.texte.length > 220 ? `${s.texte.slice(0, 217)}…` : s.texte} » ${phrase(raison)}`,
     )
   }
   out.push('')
+
+  if (effets.length) {
+    out.push('## Règles non chiffrées et renvois', '')
+    for (const e of effets) {
+      const vises = e.articles.map((a) => {
+        const cibles = articlesCites(a).flatMap((n) => {
+          const lus = (options.lies ?? []).filter((l) => l.lien === 'cite' && articlesCites(l.num)[0] === n)
+          // Le même numéro existe dans plusieurs codes : sans certitude, aucun identifiant n'est écrit.
+          const [cible] = lus
+          return cible && lus.length === 1
+            ? [`${cible.num} = ${cible.legiarti}${cible.dateDebut ? `, version du ${cible.dateDebut}` : ''}`]
+            : []
+        })
+        return `« ${a} »${cibles.length ? ` (${cibles.join(' ; ')})` : ''}`
+      })
+      out.push(
+        `- **${e.segment}, ${e.genre}.** Personnes : ${phrase(neutre(e.personnes))} Condition : ${phrase(neutre(e.condition) || 'aucune écrite dans ce passage')} Effet : ${phrase(neutre(e.effet))}${vises.length ? ` Dispositions visées : ${vises.join(', ')}.` : ''}`,
+      )
+    }
+    out.push('')
+  }
 
   if (mesures.length) {
     const lus = new Map(form.mesures.map((m) => [m.id, m]))
@@ -1224,6 +1350,14 @@ export function rendre(
     interface: id,
   }
 }
+
+/** Numéros d'articles d'une citation : « R. 331-5 » et « R331-5 » donnent « R331-5 ». */
+const articlesCites = (texte: string) =>
+  [
+    ...texte.matchAll(
+      /(?<![\p{L}\p{N}])(?:(LO|[LRDA])\s*\.?\s*(?:\*\s*)?)?(\d+(?:-\d+)*)(?![\p{L}\p{N}])/giu,
+    ),
+  ].map((m) => `${(m[1] ?? '').toUpperCase()}${m[2]}`)
 
 const estListe = (type: string) => /^(?:optionnel(?:le)?\s+(?:de\s+)?)?liste\b/i.test(type.trim())
 /** Listes reçues dont le serveur déclare l'état « complète ». Un champ explicite du même nom est réutilisé. */

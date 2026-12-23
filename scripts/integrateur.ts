@@ -10,8 +10,8 @@
  * Une PR qui ne correspond pas exactement à un train enregistré n'est jamais touchée. Un passage fait, dans l'ordre :
  * 1. pour chaque train ouvert, retirer les fiches que la relecture ou la CI met en cause et les rendre au guichet
  *    avec la remarque. Les autres fiches du train ne l'attendent pas ;
- * 2. fusionner un train vert et relu, au SHA contrôlé (AGENTS.md §10). Sans relecture après DELAI_RELECTURE_MS,
- *    les fiches sans interface partent, les fiches calculables repassent dans un train suivant ;
+ * 2. fusionner un train vert et relu, au SHA contrôlé (AGENTS.md §10). Aucune fiche ne part sans relecture : une exclusion
+ *    à tort retire une règle du corpus sans que rien ne le montre ;
  * 3. ouvrir un nouveau train quand assez de fiches attendent.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -34,7 +34,6 @@ export const REGLAGES = {
   attenteMs: 10 * 60_000,
   trainsOuverts: 8,
   trainsBloques: 3,
-  relectureMs: 2 * 60 * 60_000,
   /** La relecture vient en deux minutes. Au-delà de ce délai, si une PR plus récente a eu la sienne, ce train a été oublié. */
   oubliMs: 20 * 60_000,
 }
@@ -70,14 +69,13 @@ export type Decision =
   | { action: 'detacher'; paths: string[] }
   | { action: 'clore' }
   | { action: 'fusionner' }
-  | { action: 'delester' }
   | { action: 'examiner'; raison: string }
   | { action: 'attendre'; raison: string }
 
 const ATTEND_RELECTURE = 'relecture en cours'
 
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
-export function decider(train: Train, now: number, relectureMs = REGLAGES.relectureMs): Decision {
+export function decider(train: Train): Decision {
   if (train.tronque)
     return { action: 'examiner', raison: 'trop de fils, de fichiers ou de contrôles pour décider' }
   const attendus = new Set(train.attendus)
@@ -103,9 +101,7 @@ export function decider(train: Train, now: number, relectureMs = REGLAGES.relect
   if (etats.includes('failure')) return { action: 'examiner', raison: 'un contrôle exigé a échoué' }
   if (etats.includes('pending')) return { action: 'attendre', raison: 'contrôles en cours' }
   if (train.relectures.length > 0) return { action: 'fusionner' }
-  return now - train.createdAt >= relectureMs
-    ? { action: 'delester' }
-    : { action: 'attendre', raison: ATTEND_RELECTURE }
+  return { action: 'attendre', raison: ATTEND_RELECTURE }
 }
 
 /** Fiches citées par les diagnostics de check-corpus-pr et check-sheets. */
@@ -656,8 +652,8 @@ async function consignerFusion(branche: string, numero: number, fichiers: string
   })
 }
 
-/** Fusionne si l'état relu à l'instant donne encore `attendue`. Rien ne s'intercale entre la lecture et la fusion. */
-async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
+/** Fusionne si l'état relu à l'instant le permet encore. Rien ne s'intercale entre la lecture et la fusion. */
+async function fusionner(branche: string) {
   const avant = lirePr(branche)
   if (avant?.state !== 'OPEN') return
   // Contrôles lents d'abord (base, Git), puis une dernière lecture de GitHub juste avant la fusion. `gh` refuse en
@@ -666,15 +662,12 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
   const pr = lirePr(branche)
   if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head) return
   const frais = lireTrain(pr, train.attendus, train.rendus)
-  const decision = decider(
-    {
-      ...frais,
-      relectures: frais.relectures.filter((r) => train.relectures.includes(r)),
-      alteres: train.alteres,
-    },
-    Date.now(),
-  )
-  if (decision.action !== attendue)
+  const decision = decider({
+    ...frais,
+    relectures: frais.relectures.filter((r) => train.relectures.includes(r)),
+    alteres: train.alteres,
+  })
+  if (decision.action !== 'fusionner')
     return log(
       `train #${train.number} : état changé avant la fusion (${decision.action}), revu au prochain passage`,
     )
@@ -698,10 +691,6 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
   )
   await consignerFusion(branche, train.number, train.fichiers, new Date())
   log(`train #${train.number} fusionné`)
-  const motif =
-    attendue === 'fusionner'
-      ? 'relecture reçue'
-      : 'fiches sans interface seulement, aucune relecture dans le délai'
   commande(
     [
       'gh',
@@ -711,7 +700,7 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
       '--repo',
       REPO,
       '--body',
-      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, ${motif}, aucun fil ouvert.`,
+      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, relecture reçue, aucun fil ouvert.`,
     ],
     RACINE,
     true,
@@ -771,9 +760,9 @@ export function oublies(trains: Train[], now: number, oubliMs = REGLAGES.oubliMs
  * Dernière réponse de GitHub avant de fermer un train oublié : toujours ouvert, au même commit, sans aucune revue, même
  * courte, ni remarque. Le reste a été contrôlé pendant le passage.
  */
-export function toujoursOublie(avant: Train, pr: NoeudPr | undefined, now: number): boolean {
+export function toujoursOublie(avant: Train, pr: NoeudPr | undefined): boolean {
   if (pr?.state !== 'OPEN' || pr.headRefOid !== avant.head || pr.reviews.totalCount > 0) return false
-  const decision = decider({ ...lireTrain(pr, avant.attendus, avant.rendus), alteres: avant.alteres }, now)
+  const decision = decider({ ...lireTrain(pr, avant.attendus, avant.rendus), alteres: avant.alteres })
   return decision.action === 'attendre' && decision.raison === ATTEND_RELECTURE
 }
 
@@ -782,7 +771,7 @@ export function toujoursOublie(avant: Train, pr: NoeudPr | undefined, now: numbe
  * s'intercale entre la lecture de GitHub et la fermeture.
  */
 function rouvrirAilleurs(train: Train) {
-  if (!toujoursOublie(train, lirePr(train.branch), Date.now())) return
+  if (!toujoursOublie(train, lirePr(train.branch))) return
   fermer(
     train,
     'Relecture jamais venue, alors que des PR plus récentes ont eu la leur : ces fichiers repartent dans une nouvelle PR.',
@@ -1117,6 +1106,8 @@ function corpsTraductions(
 
 Contrôles déjà passés : texte officiel et interface recopiés par le serveur, compilation et tests avec Catala 1.3.2, constantes citées. Un second agent, qui n'avait que le texte et l'interface, a écrit des tests ; en cas de désaccord, un troisième a tranché. Ces tests d'agents ne valent pas un oracle N3.
 
+**Exclusions.** Une ligne « exclusion » retire l'article du corpus calculé : cherche-y d'abord une obligation, une assimilation, une affectation ou un renvoi conditionnel oublié.
+
 **Relecture.** Une remarque posée sur une traduction la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres ne l'attendent pas. Si le défaut vient de la fiche d'analyse, commencer la remarque par « Fiche : ».
 
 | Article | Identifiant | Tests | Second agent | Modèle final |
@@ -1160,11 +1151,13 @@ function corpsPr(
   const ligne = (d: (typeof depots)[number]) => {
     const titre = /^# Article (.+)$/m.exec(d.content)?.[1] ?? d.node
     const lecture = parcours(d)
-    return `| ${titre} | \`${d.node}\` | ${/```catala/.test(d.content) ? 'avec interface' : 'hors périmètre'} | ${lecture} | ${d.model} |`
+    return `| ${titre} | \`${d.node}\` | ${/```catala/.test(d.content) ? 'avec interface' : /^## Règles non chiffrées/m.test(d.content) ? 'règle non chiffrée' : '**exclusion**'} | ${lecture} | ${d.model} |`
   }
   return `${depots.length} fiches N1 écrites par formulaire au guichet, dont ${calculables} avec une interface à relire en priorité.
 
 Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Le tableau dit, fiche par fiche, qui l'a relue avant cette PR.
+
+**Exclusions.** Une ligne « exclusion » retire l'article du corpus calculé : cherche-y d'abord une obligation, une assimilation, une affectation ou un renvoi conditionnel oublié.
 
 **Relecture.** Une remarque posée sur une fiche la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres fiches ne l'attendent pas. Une bonne remarque cite le segment et donne un cas concret où la fiche conclut à tort.
 
@@ -1186,21 +1179,6 @@ async function detacher(branche: string, paths: string[]) {
         inArray(workSubmission.path, paths),
       ),
     )
-}
-
-/** Sans relecture dans le délai : seules les fiches sans interface partent. GitHub d'abord : `detacher` reprend. */
-async function delester(train: Train) {
-  const calculables = (await depotsDuTrain(train.branch))
-    .filter((d) => /```catala/.test(d.content))
-    .map((d) => d.path)
-  if (calculables.length === 0) return fusionner(train.branch, 'delester')
-  retirerDeLaBranche(
-    train,
-    calculables,
-    'Aucune relecture reçue dans le délai : ces fiches repartent dans un train suivant.',
-  )
-  await detacher(train.branch, calculables)
-  log(`train #${train.number} : ${calculables.length} fiche(s) calculable(s) reportée(s)`)
 }
 
 async function passage() {
@@ -1235,21 +1213,20 @@ async function passage() {
       ouverts++
       if (!dryRun) await sortirDepasses(branche)
       const train = await etatDuTrain(branche, pr)
-      const decision = decider(train, Date.now())
+      const decision = decider(train)
       const raison = 'raison' in decision ? `, ${decision.raison}` : ''
       log(`train #${train.number} (${train.fichiers.length} fiches) : ${decision.action}${raison}`)
       attendent.push(train)
       if (dryRun) continue
       if (decision.action === 'retirer') await retirer(train, decision.paths)
       else if (decision.action === 'clore') clore(train)
-      else if (decision.action === 'delester') await delester(train)
       else if (decision.action === 'examiner') {
         await examiner(train, decision.raison)
         // Un train bloqué ne retient pas les départs, tant qu'il reste rare.
         ouverts--
         bloques++
       } else if (decision.action === 'detacher') await detacher(branche, decision.paths)
-      else if (decision.action === 'fusionner') await fusionner(branche, 'fusionner')
+      else if (decision.action === 'fusionner') await fusionner(branche)
     } catch (error) {
       // Un train en panne n'arrête pas les autres. Le passage suivant repart de l'état réel sur GitHub.
       console.error(`[intégrateur] ${branche} :`, error instanceof Error ? error.message : error)

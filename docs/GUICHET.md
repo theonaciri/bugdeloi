@@ -44,22 +44,41 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
 3. Il écrit la fiche. Toute donnée peut être inconnue, et chaque résultat distingue la valeur, le hors champ, la donnée
    manquante et, si le texte admet deux lectures, le cas à qualifier.
 4. Il répartit le travail selon le modèle. **Un petit modèle classe** : une classe et une raison par passage, un usage par
-   mesure, rien d'autre. Un article sans aucune règle part alors à la relecture. **Un modèle fort écrit** l'interface, les
+   mesure, et la description des règles non chiffrées (voir plus bas). **Un modèle fort écrit** l'interface, les
    règles et les exemples, avec ce classement à vérifier (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen). Il
    prend aussi les articles non classés, les corrections, les révisions et les traductions. Le travail
    par fiche intégrée et ses limites sont sur [`/modeles`](https://bugdeloi.theonaciri.fr/modeles).
-5. Toute fiche avec interface passe devant un critique, modèle fort d'une **autre famille** que l'auteur. Il cherche des
+5. Toute fiche passe devant un critique, même quand elle ne calcule rien. C'est un modèle fort d'une **autre famille** que l'auteur. Il cherche des
    contre-exemples avec une grille de questions tirées des relectures et corrige ce qu'il trouve. Un second critique repasse
    après une correction. Critique et correcteur n'envoient que leurs changements, par numéro d'élément. Sans défaut trouvé,
    le critique rend le code écrit après chaque partie de la fiche : son outil n'en a donc coupé aucune.
-6. Sans critique depuis deux heures, une fiche part à la relecture finale, qui reste obligatoire. Deux exceptions attendent
-   toujours : une fiche écrite par un petit modèle, et une fiche de la famille du relecteur final (OpenAI).
+6. Sans critique depuis deux heures, une fiche part à la relecture finale, qui reste obligatoire. Trois exceptions attendent
+   toujours : une fiche sans interface, une fiche écrite par un petit modèle, et une fiche de la famille du relecteur final (OpenAI).
 7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
    elle va à une tâche sur deux. Chaque tâche compte une fois, par son premier texte jugé. Après 100 tâches de chaque
    côté, le guichet la garde ou la retire seul, une fois pour toutes, et écrit les chiffres dans sa raison.
 8. Il juge les critiques sur leurs validations. Après 20 validations jugées, un modèle garde le droit de critiquer si la
    relecture finale en confirme au moins un quart. Avant, la liste du point 4 s'applique. Un modèle fort écarté garde une
    session sur cinq, pour que son résultat puisse changer.
+
+## Articles qui ne calculent rien
+
+« Hors périmètre » fait sortir un article du corpus : une erreur y passe inaperçue, car personne ne traduit ensuite l'article.
+Le guichet distingue donc quatre états, visibles sur [`/travail`](https://bugdeloi.theonaciri.fr/travail?niveau=analyses) :
+
+| État                 | Sens                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| Calculable ou mixte  | La fiche déclare une interface, une traduction s'ouvre                                             |
+| Règle non chiffrée   | L'article oblige, assimile, affecte, sanctionne ou étend d'autres dispositions, sans rien calculer |
+| Hors périmètre, relu | Un modèle fort d'une autre famille y a cherché une règle, sans en trouver                          |
+| Exclusion à relire   | Une seule lecture l'a classé hors périmètre                                                        |
+
+Une règle non chiffrée garde les personnes visées, la condition, l'effet et les dispositions nommées, recopiées du texte.
+Quand LEGI relie sans doute possible une disposition citée à un article en vigueur, la fiche écrit son identifiant et sa date de version.
+
+**Anciennes exclusions.** Le guichet en remet huit à la fois en lecture, d'abord celles que citent les articles du code
+général des impôts, puis les plus citées. Un petit modèle peut commencer, un critique fort termine. L'ancienne fiche reste en
+ligne et n'est jamais effacée : la nouvelle porte `.v2.md`.
 
 ## Traductions
 
