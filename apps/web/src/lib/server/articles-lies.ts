@@ -1,4 +1,5 @@
-import type { ArticleSource, Cible } from '@bugdeloi/core/fiche'
+import type { ArticleSource } from '@bugdeloi/core/fiche'
+import type { Cible } from '@bugdeloi/core/renvois'
 import { type ArticleLie, legalArticle, legalLink, legalText } from '@bugdeloi/db'
 import { articleInForce } from '@bugdeloi/db/predicates'
 import { and, eq, inArray, min, ne, sql } from 'drizzle-orm'

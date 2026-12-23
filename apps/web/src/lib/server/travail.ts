@@ -75,6 +75,7 @@ import {
   desc,
   eq,
   gt,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -134,6 +135,8 @@ export const REFUS_MAX = 6
 const PRIORITE = { redaction: 5, seconde: 10, arbitrage: 20, critique: PRIORITE_CRITIQUE } as const
 /** Passages de critique avant la PR, si chacun trouve encore un défaut. */
 export const TOURS_DE_CRITIQUE = 3
+/** Passages au-delà desquels des critiques qui se contredisent sur une fiche sans interface la mettent en pause. */
+export const TOURS_DE_DESACCORD = 6
 
 type Famille = (typeof DESK_FAMILIES)[number]
 type Role = 'analyst' | 'translate'
@@ -627,8 +630,8 @@ async function aCritiquer(tx: Tx, taskId: string, sha256: string) {
   return d ? { depot: d, form: d.form as FicheForm, tour: d.reviewRound } : null
 }
 
-/** Traduction en pause : fiche à réécrire, fiche mise en cause par la relecture, article qui ne calcule rien. */
-const PAUSE = { obstacle: -1, attendFiche: -2, sansObjet: -3 } as const
+/** Traduction en pause : fiche à réécrire, fiche mise en cause par la relecture, article qui ne calcule rien. Fiche : critiques en désaccord. */
+const PAUSE = { obstacle: -1, attendFiche: -2, sansObjet: -3, desaccord: -4 } as const
 
 function prochaineFiche(node: string) {
   const version = (ficheFusionnee(node)?.version ?? 1) + 1
@@ -958,6 +961,7 @@ export async function reprendreExclusions(
       .where(
         and(
           isNull(deskTask.completedAt),
+          gte(deskTask.priority, 0),
           sql`${deskTask.payload}->'revision'->>'exclusion' = 'true'`,
           currentDeskTask,
         ),
@@ -1797,6 +1801,15 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       })
       return depotDe(row, identite, source, bail, { step, form: f, path, content, divergences })
     }
+    // Sans changement, la même critique ferait tourner la fiche d'un modèle à l'autre sans rien apporter.
+    if (candidate && sansInterface(form) && numeroter(form) === numeroter(candidate.form))
+      return refuser(tx, row, identite, [
+        {
+          code: 'CRITIQUE_SANS_CHANGEMENT',
+          message:
+            'Tes critiques ne changent rien à la fiche. Corrige-la dans "modifications", ou approuve-la avec "critiques": [] et les codes lus.',
+        },
+      ])
     if (candidate && critiques) {
       // Le registre garde chaque défaut : les plus fréquents deviennent des consignes.
       await tx.insert(workError).values(
@@ -1816,6 +1829,15 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         ...candidate.depot.divergences,
         ...critiques,
       ])
+      if (tour >= TOURS_DE_DESACCORD && sansInterface(form)) {
+        // Ni publiée ni exclue : l'article garde son état, et le dossier attend l'orchestrateur avec toutes les critiques.
+        const verdict = await soumettreAuCritique(tx, row, identite, suivant, tour)
+        await tx.update(deskTask).set({ priority: PAUSE.desaccord }).where(eq(deskTask.id, row.id))
+        console.warn(
+          `[guichet MCP] ${row.id} : critiques en désaccord après ${tour} passages, fiche en pause`,
+        )
+        return verdict
+      }
       // Une fiche sans interface ne part jamais sur la parole du dernier critique : un autre doit encore l'approuver.
       return tour >= TOURS_DE_CRITIQUE && !sansInterface(form)
         ? // Dernier passage : la fiche part quand même, signalée dans la PR comme non confirmée.

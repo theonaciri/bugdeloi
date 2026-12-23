@@ -77,6 +77,9 @@ Une règle non chiffrée garde les personnes visées, la condition, l'effet et l
 Quand LEGI relie sans doute possible une disposition citée à un article en vigueur, la fiche écrit son identifiant et sa date de version.
 Au moindre doute (deux codes possibles, version passée), elle écrit « renvoi non résolu ».
 
+Si des critiques se contredisent six fois de suite sur une telle fiche, elle est mise en pause (`priority` -4) : ni publiée, ni
+exclue. L'orchestrateur tranche en relisant les critiques, gardées dans `work_error`.
+
 **Anciennes exclusions.** Le guichet en remet huit à la fois en lecture, d'abord celles que citent les articles du code
 général des impôts, puis les plus citées. Un petit modèle peut commencer, un critique fort termine. L'ancienne fiche reste en
 ligne et n'est jamais effacée : la nouvelle porte `.v2.md`.

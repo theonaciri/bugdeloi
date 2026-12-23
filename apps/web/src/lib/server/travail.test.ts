@@ -677,6 +677,31 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         },
       })
       expect((await depots(sujet)).at(-1)).toMatchObject({ status: 'a_critiquer', reviewRound: 3 })
+      // Des critiques qui se contredisent s'arrêtent : la fiche n'est ni publiée ni servie de nouveau.
+      const suivant = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
+      const critiques = [{ segment: 'A1.2', cas: 'chiffons usagés', texte: 'le passage est mal expliqué' }]
+      const meme = await appeler('deposer_travail', {
+        bail: suivant.bail,
+        formulaire: {
+          ...exclu,
+          critiques,
+          segments: [
+            exclu.segments[0],
+            { id: 'A1.2', classe: 'hors_perimetre', raison: 'Simple description.' },
+          ],
+        },
+      })
+      expect(meme.t).toContain('ne changent rien')
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ reviewRound: 5 })
+          .where(and(eq(workSubmission.taskId, sujet), eq(workSubmission.status, 'a_critiquer'))),
+      )
+      await appeler('deposer_travail', { bail: suivant.bail, formulaire: { ...exclu, critiques } })
+      expect((await depots(sujet)).at(-1)).toMatchObject({ status: 'a_critiquer', reviewRound: 6 })
+      const pause = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+      expect(pause.t).toContain('Aucune tâche libre')
       await purger()
 
       // Sans règle trouvée, l'exclusion est retenue avec le nom de son critique.
@@ -697,7 +722,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       expect(await rappelerExclusions(db)).toBe(1)
       expect((await depots(sujet)).at(-1)).toMatchObject({
         status: 'a_critiquer',
-        train: null,
+        train: 'train/x',
         prNumber: null,
       })
       const [rouverte] = await db.select().from(deskTask).where(eq(deskTask.id, sujet))

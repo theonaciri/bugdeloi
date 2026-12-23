@@ -76,10 +76,20 @@ export type Decision =
  * Une relecture s'annonce comme faite, dès son début, et nomme le commit lu (docs/review/consignes-corpus.md). Un commentaire
  * quelconque, ou qui dit que la relecture n'a pas eu lieu, ne compte pas.
  */
-const estRelecture = (r: { body: string; commit: { oid: string } | null }) =>
-  /^[\s#*>]*(?:relecture|revue)\s+(?:statique|terminée)(?=[\s:.*])/i.test(r.body) &&
-  r.commit !== null &&
-  r.body.includes(r.commit.oid.slice(0, 7))
+export function estRelecture({ body, commit }: { body: string; commit: { oid: string } | null }): boolean {
+  if (!commit || !/^[\s#*>]*(?:relecture|revue)\s+(?:(?:statique|terminée)\s+)?(?:au|des?|du)\s/i.test(body))
+    return false
+  // L'annonce est la première phrase, SHA compris : elle ne dit pas à la fois que la relecture est faite et qu'elle manque.
+  const annonce = body.slice(0, 400)
+  if (
+    /impossible|inaccessible|incompl|partielle|interrompue|pas (?:re)?lu|pas pu (?:l[ae]s? |tout )?(?:re)?lire|aucun (?:des )?fichier/i.test(
+      annonce,
+    )
+  )
+    return false
+  const cites = body.match(/(?<![0-9a-z])[0-9a-f]{7,40}(?![0-9a-z])/gi) ?? []
+  return cites.some((sha) => commit.oid.startsWith(sha.toLowerCase()))
+}
 const ATTEND_RELECTURE = 'relecture en cours'
 
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
@@ -1198,7 +1208,8 @@ export async function rappelerExclusions(base: Pick<typeof db, 'transaction'> = 
     async (tx) => {
       const rappelees = await tx
         .update(workSubmission)
-        .set({ status: 'a_critiquer', train: null, prNumber: null })
+        // La branche reste notée : le passage retrouve ainsi une PR qui vient de perdre sa dernière fiche, et la ferme.
+        .set({ status: 'a_critiquer', prNumber: null })
         .where(
           and(
             eq(workSubmission.role, 'analyst'),

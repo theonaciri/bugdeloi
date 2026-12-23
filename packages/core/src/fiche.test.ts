@@ -772,3 +772,22 @@ test('un montant ou un délai ne se cache pas dans une règle non chiffrée', ()
   })
   expect(controler(form, parts, relever(parts)).map((e) => e.code)).toEqual(['MESURE_INCOHERENTE'])
 })
+
+test('« il a 5 ans » et « article 1er » ne demandent aucune citation impossible', () => {
+  const parts = decouper(
+    "<p>L'enfant qui a 5 enfants à charge est assimilé au bénéficiaire de l'article 1er.</p>",
+  )
+  const form = lireFormulaire({
+    segments: [{ id: 'A1', classe: 'effet', raison: 'Assimile cet enfant au bénéficiaire.' }],
+    effets: [
+      {
+        segment: 'A1',
+        genre: 'assimilation',
+        personnes: "l'enfant",
+        effet: 'Il est traité en bénéficiaire.',
+        articles: ['1er'],
+      },
+    ],
+  })
+  expect(controler(form, parts, []).map((e) => e.code)).toEqual([])
+})

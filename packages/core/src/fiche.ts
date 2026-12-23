@@ -7,6 +7,7 @@
  * erreur de compréhension reste possible : la seconde lecture et la relecture s'en chargent.
  */
 import { CODES, legifranceArticleUrl, normalizeLegalText } from './legi.ts'
+import { articlesNommes, type Cible, estCitee, resoudre } from './renvois.ts'
 
 /**
  * `effet` : le passage change le droit sans rien calculer (obligation, assimilation, extension à d'autres personnes…).
@@ -741,31 +742,6 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
   return erreurs
 }
 
-/** Une citation peut différer du texte par ses espaces, ses points et ses apostrophes, jamais par ses mots. */
-const uniforme = (t: string) =>
-  t
-    .replace(/[’‘]/g, "'")
-    .replace(/(?<![\p{L}\p{N}])(LO|[LRDA])\s*\.?\s*(?:\*\s*)?(?=\d)/giu, '$1')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase()
-/** « R331-5 » n'est pas cité par un texte qui nomme « R331-50 » ou « R331-5-1 ». */
-const nomme = (texte: string, citation: string) =>
-  /[\p{L}\p{N}]/u.test(citation) &&
-  new RegExp(`(?<![\\p{L}\\p{N}-])${echapper(uniforme(citation))}(?![\\p{L}\\p{N}]|-\\d)`, 'u').test(
-    uniforme(texte),
-  )
-/** Articles que le texte nomme : « L. 1-2 », « article 197 ». Une plage donne ses deux bornes. */
-const articlesNommes = (texte: string) => [
-  ...new Set(
-    [
-      ...uniforme(texte).matchAll(
-        /(?<![\p{L}\p{N}-])(?:(?:lo|[lrda])\d+(?:-\d+)*|(?<=articles? )\d+(?:-\d+)*)/gu,
-      ),
-    ].map((m) => m[0].toUpperCase()),
-  ),
-]
-
 function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
   const erreurs: Erreur[] = []
   const refuse = (code: string, message: string) => erreurs.push({ code, message })
@@ -789,7 +765,7 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
     if (e.genre === 'extension' && e.articles.length === 0)
       refuse('EFFET_INVALIDE', `${ou} : recopie dans "articles" les dispositions que le passage étend.`)
     for (const a of e.articles)
-      if (!nomme(texte, a))
+      if (!estCitee(texte, a))
         refuse(
           'EFFET_INVALIDE',
           `${ou} : « ${a} » n'est pas dans ${e.segment}. Recopie les dispositions visées telles que le texte les nomme.`,
@@ -800,7 +776,7 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
       refuse('EFFET_ABSENT', `${s.id} est classé « effet » : décris cet effet dans la liste "effets".`)
     else if (s.classe === 'effet') {
       const cites = new Set(
-        effets.filter((e) => e.segment === s.id).flatMap((e) => e.articles.flatMap(articlesCites)),
+        effets.filter((e) => e.segment === s.id).flatMap((e) => e.articles.flatMap(articlesNommes)),
       )
       const oublies = articlesNommes(texteSegment.get(s.id) ?? '').filter((a) => !cites.has(a))
       if (oublies.length > 0)
@@ -1179,29 +1155,6 @@ function entreeLecture(form: FicheForm, i: number): { nom: string; declaree: boo
 
 const phrase = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`)
 
-/** Article en vigueur que LEGI rattache au texte lu. */
-export interface Cible {
-  legiarti: string
-  num: string
-  textId: string
-  code: string
-  dateDebut: string | null
-}
-
-/**
- * Article désigné par un numéro, ou `null` au moindre doute : même numéro dans deux codes, autre code nommé par le passage,
- * version passée ou datée. Une identité fausse serait pire qu'un renvoi non résolu.
- */
-function resoudre(numero: string, texte: string, textId: string, cibles: Cible[]): Cible | null {
-  const lues = cibles.filter((c) => articlesCites(c.num)[0] === numero)
-  const [cible] = lues
-  if (!cible || lues.length > 1) return null
-  const t = uniforme(texte)
-  if (/rédaction|dans sa version|en vigueur (?:au|avant|jusqu)|antérieur/.test(t)) return null
-  const autres = t.replace(/(?:présent|même) code/g, '').includes('code ')
-  return cible.textId === textId ? (autres ? null : cible) : t.includes(uniforme(cible.code)) ? cible : null
-}
-
 export function rendre(
   source: ArticleSource,
   form: FicheForm,
@@ -1350,7 +1303,7 @@ export function rendre(
     for (const e of effets) {
       const vises = e.articles.map((a) => {
         const texte = segments.find((s) => s.id === e.segment)?.texte ?? ''
-        const cibles = articlesCites(a).map((n) => {
+        const cibles = articlesNommes(a).map((n) => {
           const cible = resoudre(n, texte, source.textId, options.cibles ?? [])
           return cible
             ? `${cible.num} = ${cible.legiarti}${cible.dateDebut ? `, version du ${cible.dateDebut}` : ''}`
@@ -1415,14 +1368,6 @@ export function rendre(
     interface: id,
   }
 }
-
-/** Numéros d'articles d'une citation : « R. 331-5 » et « R331-5 » donnent « R331-5 ». */
-const articlesCites = (texte: string) =>
-  [
-    ...texte.matchAll(
-      /(?<![\p{L}\p{N}])(?:(LO|[LRDA])\s*\.?\s*(?:\*\s*)?)?(\d+(?:-\d+)*)(?![\p{L}\p{N}])/giu,
-    ),
-  ].map((m) => `${(m[1] ?? '').toUpperCase()}${m[2]}`)
 
 const estListe = (type: string) => /^(?:optionnel(?:le)?\s+(?:de\s+)?)?liste\b/i.test(type.trim())
 /** Listes reçues dont le serveur déclare l'état « complète ». Un champ explicite du même nom est réutilisé. */
