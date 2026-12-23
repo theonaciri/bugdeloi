@@ -1127,6 +1127,8 @@ interface PullData {
   headRefOid: string
   baseRefOid: string
   changedFiles: number
+  additions: number
+  deletions: number
   commits: { totalCount: number; nodes: { commit: { message: string; parents: { totalCount: number } } }[] }
   comments: {
     nodes: {
@@ -1171,28 +1173,125 @@ export interface Compared {
   files?: { filename: string; previous_filename?: string }[]
 }
 
+/** Chemin tel que Git l'écrit : entre guillemets, ses octets hors ASCII sont échappés en octal. */
+function unquote(written: string): string {
+  if (!written.startsWith('"')) return written
+  const escapes: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 }
+  const bytes: number[] = []
+  for (const [part, octal, letter] of written.slice(1, -1).matchAll(/\\([0-7]{3})|\\(.)|[^\\]+/g)) {
+    if (octal) bytes.push(Number.parseInt(octal, 8))
+    else if (letter) bytes.push(escapes[letter] ?? 0)
+    else bytes.push(...new TextEncoder().encode(part))
+  }
+  return new TextDecoder().decode(new Uint8Array(bytes))
+}
+
+/** Lignes d'en-tête qu'une section peut porter avant son premier bloc. */
+const SECTION_HEADER =
+  /^(?:(?:old|new) mode|(?:new|deleted) file mode|(?:dis)?similarity index|(?:rename|copy) (?:from|to)|index|---|\+\+\+) |^Binary files .+ differ$/
+/** Fichier vide ajouté ou supprimé : Git n'écrit aucun bloc. */
+const EMPTY_FILE = /^index (?:0+\.\.e69de29[0-9a-f]*|e69de29[0-9a-f]*\.\.0+)(?: \d+)?$/
+
+/**
+ * Chemins et lignes changées d'un diff Git, ou `null` s'il n'est pas entier : chaque bloc a le nombre de lignes que son
+ * en-tête annonce, et une section sans bloc est un binaire, un renommage pur, un changement de mode ou un fichier vide.
+ */
+export function readSections(
+  diff: string,
+): { paths: string[]; count: number; additions: number; deletions: number } | null {
+  if (!diff.startsWith('diff --git ') || !diff.endsWith('\n')) return null
+  const lines = diff.slice(0, -1).split('\n')
+  const paths: string[] = []
+  let [count, additions, deletions, i] = [0, 0, 0, 0]
+  while (i < lines.length) {
+    const title = lines[i++] as string
+    if (!title.startsWith('diff --git ')) return null
+    const header: string[] = []
+    while (i < lines.length && !/^(?:@@ |diff --git )/.test(lines[i] as string)) {
+      const line = lines[i++] as string
+      if (!SECTION_HEADER.test(line)) return null
+      header.push(line)
+    }
+    let hunks = 0
+    while (lines[i]?.startsWith('@@ ')) {
+      const range = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(lines[i++] as string)
+      if (!range) return null
+      let [before, after] = [Number(range[1] ?? 1), Number(range[2] ?? 1)]
+      while (before > 0 || after > 0) {
+        const mark = lines[i++]?.[0]
+        if (mark === ' ') [before, after] = [before - 1, after - 1]
+        else if (mark === '-') [before, deletions] = [before - 1, deletions + 1]
+        else if (mark === '+') [after, additions] = [after - 1, additions + 1]
+        else if (mark !== '\\') return null
+      }
+      if (before < 0 || after < 0) return null
+      if (lines[i]?.startsWith('\\')) i++
+      hunks++
+    }
+    const value = (key: string) => header.find((l) => l.startsWith(`${key} `))?.slice(key.length + 1)
+    const [from, to, copied] = [value('rename from'), value('rename to'), value('copy to')]
+    if (!hunks) {
+      const binary = header.some((l) => l.startsWith('Binary files '))
+      const moved = header.includes('similarity index 100%') && ((from && to) || copied)
+      const mode = value('old mode') && value('new mode') && !value('index')
+      const empty =
+        (value('new file mode') || value('deleted file mode')) && header.some((l) => EMPTY_FILE.test(l))
+      if (!binary && !moved && !mode && !empty) return null
+    }
+    if (from && to) paths.push(unquote(from), unquote(to))
+    else if (copied) paths.push(unquote(copied))
+    else {
+      // Le même chemin des deux côtés ; il peut contenir des espaces, la coupe se fait donc au milieu.
+      const rest = title.slice('diff --git '.length)
+      const half = rest.slice(0, (rest.length - 1) / 2)
+      const path = unquote(half).slice(2)
+      if (unquote(rest.slice(half.length + 1)) !== `b/${path}` || unquote(half) !== `a/${path}`) return null
+      paths.push(path)
+    }
+    count++
+  }
+  return { paths, count, additions, deletions }
+}
+
+/** Ce que GitHub annonce de la PR. */
+export interface Announced {
+  changedFiles: number
+  additions: number
+  deletions: number
+}
+
 /**
  * Fichiers jugés et leur nombre attendu. Au-delà de 300, ils sont lus dans les arbres Git de la base de fusion et de la
- * tête, et le diff doit avoir une section par fichier annoncé, sinon la PR est tenue pour tronquée.
+ * tête. Le diff doit alors être entier, porter sur ces chemins exactement et avoir les comptes annoncés de fichiers, de
+ * lignes ajoutées et de lignes retirées, sinon la PR est tenue pour tronquée.
  */
 export async function judgedFiles(
   compared: Compared,
   head: string,
-  announced: number,
+  announced: Announced,
   diff: string,
   read: (sha: string, recursive: boolean) => Promise<GitTree>,
 ): Promise<{ files: ChangedFile[]; changedFiles: number; truncated: boolean }> {
-  if (announced <= COMPARE_LIMIT) {
+  const { changedFiles } = announced
+  if (changedFiles <= COMPARE_LIMIT) {
     const files = (compared.files ?? []).map((f) => ({ path: f.filename, previousPath: f.previous_filename }))
-    return { files, changedFiles: announced, truncated: false }
+    return { files, changedFiles, truncated: false }
   }
   const files = await treeChanges(compared.merge_base_commit.sha, head, read)
-  const sections = diff.match(/^diff --git /gm)?.length ?? 0
-  return { files, changedFiles: expectedCount(files, announced), truncated: sections !== announced }
+  const sections = readSections(diff)
+  const covered = new Set(sections?.paths)
+  const whole =
+    sections !== null &&
+    sections.count === changedFiles &&
+    sections.additions === announced.additions &&
+    sections.deletions === announced.deletions &&
+    covered.size === files.length &&
+    files.every((f) => covered.has(f.path))
+  return { files, changedFiles: expectedCount(files, changedFiles), truncated: !whole }
 }
 
 /** Diff relu : fichiers, base de fusion et texte du diff entre la base visée et la tête. */
-async function readDiff(base: string, head: string, announced: number) {
+async function readDiff(base: string, head: string, announced: Announced) {
   const path = `/repos/${repository}/compare/${base}...${head}`
   const compared = await api<Compared>(path)
   const diff = await request(path, { accept: 'application/vnd.github.diff' })
@@ -1208,7 +1307,7 @@ async function readState(
 ): Promise<{ state: GateState; current: GateVerdict | null; diff: string }> {
   const data = await graphql<{ repository: { pullRequest: PullData } }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-      isDraft body headRefOid baseRefOid changedFiles
+      isDraft body headRefOid baseRefOid changedFiles additions deletions
       commits(first:100){totalCount nodes{commit{message parents{totalCount}}}}
       comments(last:100){nodes{authorAssociation body createdAt lastEditedAt isMinimized}}
       timelineItems(itemTypes:[COMMENT_DELETED_EVENT],last:100){nodes{... on CommentDeletedEvent{
@@ -1226,11 +1325,7 @@ async function readState(
   // Les contrôles lus doivent porter sur la révision jugée elle-même.
   if (headCommit?.oid !== pr.headRefOid) throw new Error('Commit de tête changé pendant la lecture.')
   // Fichiers et diff du commit jugé, par comparaison entre SHA ; au-delà de 300 fichiers, voir `judgedFiles`.
-  const { mergeBase, files, changedFiles, truncated, diff } = await readDiff(
-    pr.baseRefOid,
-    pr.headRefOid,
-    pr.changedFiles,
-  )
+  const { mergeBase, files, changedFiles, truncated, diff } = await readDiff(pr.baseRefOid, pr.headRefOid, pr)
   const rollup = headCommit.statusCheckRollup?.contexts
   const guardApprovals: GateState['guardApprovals'] = []
   for (const review of pr.reviews.nodes) {
@@ -1513,6 +1608,9 @@ const headOf = async (number: number) =>
 
 async function bundle(number: number, requested?: string) {
   const { state, diff } = await readState(number)
+  // Un dossier incomplet serait refusé par la porte : il n'est pas préparé.
+  if (state.truncated || state.files.length !== state.changedFiles)
+    throw new Error('PR trop grande pour être contrôlée en entier.')
   const needed = requiredConsignes(state.files)
   const consigne = (requested ?? (needed.length === 1 ? needed[0] : undefined)) as Consigne | undefined
   if (!consigne || !CONSIGNES.includes(consigne))
