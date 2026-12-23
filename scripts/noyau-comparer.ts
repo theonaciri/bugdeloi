@@ -11,13 +11,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative, resolve } from 'node:path'
 import { CODES, normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import type { Certificat } from '../packages/noyau/src/certificat.ts'
-import type { Mesure, Primitive, Unite } from '../packages/noyau/src/ir.ts'
+import type { Designation, Mesure, Primitive, Unite } from '../packages/noyau/src/ir.ts'
 
 const RACINE = resolve(import.meta.dir, '..')
 export const SORTIE = 'replications/noyau/comparaison.json'
 
 export const AVERTISSEMENT =
-  "Comparaison mécanique des constantes et de la version. Des valeurs identiques ne disent rien de l'équivalence des règles. « Non comparable » n'est pas un accord."
+  "Comparaison mécanique des constantes et de la version. Elle porte sur un ensemble de constantes : deux valeurs interverties ou répétées ne sont pas vues. Des valeurs identiques ne disent rien de l'équivalence des règles. « Non comparable » n'est pas un accord."
 
 export type Verdict =
   | 'valeurs_identiques'
@@ -176,26 +176,71 @@ function mesures(p: Primitive): (Mesure | Constante | null)[] {
   }
 }
 
-/** Toutes les constantes du certificat, et ce que le comparateur ne sait pas y lire. */
+const UNITES: Record<Unite, true> = {
+  centime: true,
+  millionième: true,
+  jour: true,
+  mois: true,
+  an: true,
+  heure: true,
+  point: true,
+  unité: true,
+  classe: true,
+}
+const PASSAGE = ['debut', 'fin']
+const DESIGNATION = ['texte', 'passage', 'renvois']
+const DESIGNATIONS = [
+  'objet',
+  'faits',
+  'depart',
+  'acte',
+  'circonstance',
+  'exclusion',
+  'fonction',
+  'prealables',
+]
+
+/** Toutes les constantes du certificat, et ce que le comparateur ne sait pas y lire, à tous les niveaux. */
 export function constantesDuCertificat(primitives: Primitive[]) {
   const lues: Constante[] = []
   const inconnus: string[] = []
+  const controler = (objet: object | null | undefined, admis: string[], ou: string) => {
+    for (const champ of Object.keys(objet ?? {}))
+      if (!admis.includes(champ)) inconnus.push(`champ inconnu « ${champ} » de ${ou}`)
+  }
   for (const p of primitives) {
     if (!Object.hasOwn(CHAMPS, p.genre)) {
       inconnus.push(`primitive inconnue « ${p.genre} »`)
       continue
     }
-    const admis = ['genre', 'passage', ...CHAMPS[p.genre]]
-    const exception = p.genre === 'délai' ? p.exception : null
-    inconnus.push(
-      ...Object.keys(p)
-        .filter((c) => !admis.includes(c))
-        .map((c) => `champ inconnu « ${c} » de « ${p.genre} »`),
-      ...Object.keys(exception ?? {})
-        .filter((c) => !['circonstance', 'mesure', 'passage'].includes(c))
-        .map((c) => `champ inconnu « ${c} » d’une exception`),
-    )
-    for (const m of mesures(p)) if (m) lues.push({ valeur: m.valeur, unite: m.unite })
+    const ou = `« ${p.genre} »`
+    controler(p, ['genre', 'passage', ...CHAMPS[p.genre]], ou)
+    controler(p.passage, PASSAGE, `${ou}.passage`)
+    for (const [cle, valeur] of Object.entries(p)) {
+      if (!DESIGNATIONS.includes(cle)) continue
+      for (const d of [valeur].flat() as (Designation | null)[]) {
+        controler(d, DESIGNATION, `${ou}.${cle}`)
+        controler(d?.passage, PASSAGE, `${ou}.${cle}.passage`)
+        for (const r of d?.renvois ?? []) {
+          controler(r, ['num', 'code', 'passage', 'liste'], `${ou}.${cle}.renvois`)
+          controler(r.passage, PASSAGE, `${ou}.${cle}.renvois.passage`)
+        }
+      }
+    }
+    if (p.genre === 'délai' && p.exception) {
+      controler(p.exception, ['circonstance', 'mesure', 'passage'], `${ou}.exception`)
+      controler(p.exception.passage, PASSAGE, `${ou}.exception.passage`)
+      controler(p.exception.circonstance, DESIGNATION, `${ou}.exception.circonstance`)
+      controler(p.exception.circonstance?.passage, PASSAGE, `${ou}.exception.circonstance.passage`)
+    }
+    for (const m of mesures(p)) {
+      if (!m) continue
+      controler(m, ['valeur', 'unite', 'passage'], `la mesure de ${ou}`)
+      controler('passage' in m ? m.passage : null, PASSAGE, `la mesure de ${ou}, passage`)
+      if (!Number.isSafeInteger(m.valeur) || !Object.hasOwn(UNITES, m.unite))
+        inconnus.push(`mesure illisible de ${ou} : ${m.valeur} ${m.unite}`)
+      lues.push({ valeur: m.valeur, unite: m.unite })
+    }
   }
   return { lues, inconnus }
 }

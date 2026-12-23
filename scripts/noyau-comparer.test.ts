@@ -256,6 +256,12 @@ describe('constantes de toutes les primitives', () => {
     const champ = avec({ ...peine, jours_amende: m(90, 'jour') }, 'définition p égal à 6 mois et 3 750 €')
     expect(champ?.verdict).toBe('non_comparable')
     expect(champ?.raison).toContain('jours_amende')
+    for (const profond of [
+      { ...peine, amende: { ...peine.amende, majoration: { valeur: 300, unite: 'centime' } } },
+      { ...peine, faits: { texte: '', renvois: [], seuil: 3 } },
+      { ...peine, amende: m(375_000, 'franc' as Unite) },
+    ])
+      expect(avec(profond, 'définition p égal à 6 mois et 3 750 €')?.verdict).toBe('non_comparable')
   })
 })
 
