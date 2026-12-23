@@ -87,7 +87,7 @@ import {
 } from 'drizzle-orm'
 import { jugerConsigne, peutCritiquer } from '#lib/model-stats.ts'
 import { exclusionsNonRelues } from './analyses.ts'
-import { articlesLies, texteLies } from './articles-lies.ts'
+import { articlesLies, ciblesDe, texteLies } from './articles-lies.ts'
 import {
   claimOneInTx,
   depotDuCycle,
@@ -951,17 +951,20 @@ export async function reprendreExclusions(
   fiches: () => { id: string }[] = exclusionsNonRelues,
   ouvertes = REPRISES_OUVERTES,
 ): Promise<number> {
-  const enCours = await database
-    .select({ n: count() })
-    .from(deskTask)
-    .where(
-      and(
-        isNull(deskTask.completedAt),
-        sql`${deskTask.payload}->'revision'->>'exclusion' = 'true'`,
-        currentDeskTask,
-      ),
-    )
-  const places = ouvertes - (enCours[0]?.n ?? 0)
+  const libres = async (base: Pick<Db, 'select'>) => {
+    const [enCours] = await base
+      .select({ n: count() })
+      .from(deskTask)
+      .where(
+        and(
+          isNull(deskTask.completedAt),
+          sql`${deskTask.payload}->'revision'->>'exclusion' = 'true'`,
+          currentDeskTask,
+        ),
+      )
+    return ouvertes - (enCours?.n ?? 0)
+  }
+  const places = await libres(database)
   const ids = places > 0 ? fiches().map((f) => f.id) : []
   if (ids.length === 0) return 0
   const cite = database
@@ -991,13 +994,20 @@ export async function reprendreExclusions(
       and(
         sql`${legalArticle.id} in (select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`,
         articleInForce(),
-        // Une version suivante déjà ouverte, quel qu'en soit le motif, relit aussi l'exclusion.
-        sql`not exists (select 1 from ${deskTask} where ${deskTask.role} = 'analyst'
-          and ${deskTask.payload}->>'node' = ${legalArticle.id} and ${deskTask.payload} ? 'revision'
-          and ${deskTask.payload}->'legal_units'->0->>'text_sha256' = ${legalArticle.textSha256})`,
       ),
     )
+  // La version suivante existe déjà : ouverte, ou finie et pas encore en ligne. Une version plus ancienne ne compte pas, même
+  // si elle a gardé l'exclusion.
+  const suivantes = new Map(articles.map((a) => [prochaineFiche(a.id).id, a.id]))
+  const inscrites = await database
+    .select({ id: deskTask.id })
+    .from(deskTask)
+    .where(
+      sql`${deskTask.id} in (select jsonb_array_elements_text(${JSON.stringify([...suivantes.keys()])}::jsonb))`,
+    )
+  const dejaOuverts = new Set(inscrites.map((t) => suivantes.get(t.id)))
   const rang = articles
+    .filter((a) => !dejaOuverts.has(a.id))
     .map((a) => ({
       a,
       impots: Number(a.impots ?? 0),
@@ -1013,11 +1023,16 @@ export async function reprendreExclusions(
     )
     .slice(0, places)
   if (rang.length === 0) return 0
-  await database.transaction(async (tx) => {
+  return database.transaction(async (tx) => {
+    // Deux examens simultanés compteraient les mêmes places : le compte se refait seul, juste avant d'ouvrir.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('reprises-exclusions'))`)
+    const places = await libres(tx)
+    let faites = 0
     for (const { a } of rang) {
+      if (faites >= places) break
       const { payload } = newDeskTask(a, 'analyst', undefined, [], await sectionTitles(tx, a.sectionId))
       const { id, version } = prochaineFiche(a.id)
-      await tx
+      const [creee] = await tx
         .insert(deskTask)
         .values({
           id,
@@ -1029,9 +1044,11 @@ export async function reprendreExclusions(
           },
         })
         .onConflictDoNothing()
+        .returning({ id: deskTask.id })
+      if (creee) faites++
     }
+    return faites
   }, readWrite)
-  return rang.length
 }
 
 /** Attend la fin de chaque travail, même si un autre échoue : le suivant ne doit pas démarrer à côté d'un ancien. */
@@ -1641,7 +1658,7 @@ async function deposerTri(
     const { revision } = row.payload
     const { path, content } = rendre(source, form, {
       pris: nomPris,
-      lies: await articlesLies(tx, source),
+      cibles: await ciblesDe(tx, source),
       ...(revision
         ? { revision: { version: revision.version, motif: revision.publie ?? revision.motif } }
         : {}),
@@ -1762,6 +1779,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
     const auteur = `${identite.modele} (famille ${identite.famille})`
     const { revision } = row.payload
     const ancienNom = frozenInterfaces().get(source.legiarti)?.interface.split('@')[0]
+    const cibles = form.effets?.length ? await ciblesDe(tx, source) : []
     const depot = (step: Etape, f: FicheForm, auteurs: string, divergences: string[] = []) => {
       const { path, content } = rendre(source, f, {
         // Une v2 garde le nom de l'interface qu'elle remplace, sauf s'il est pris par du code du corpus.
@@ -1771,7 +1789,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
             : nomPris(nom),
         // L'interface qu'une v2 remplace n'a pas de code : seuls les noms du corpus compilé comptent.
         collision: (texte) => declarationPrise(texte, source.legiarti) !== null,
-        lies: row.payload.lies,
+        cibles,
         ...(revision
           ? { revision: { version: revision.version, motif: revision.publie ?? revision.motif } }
           : {}),
@@ -1798,7 +1816,8 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         ...candidate.depot.divergences,
         ...critiques,
       ])
-      return tour >= TOURS_DE_CRITIQUE
+      // Une fiche sans interface ne part jamais sur la parole du dernier critique : un autre doit encore l'approuver.
+      return tour >= TOURS_DE_CRITIQUE && !sansInterface(form)
         ? // Dernier passage : la fiche part quand même, signalée dans la PR comme non confirmée.
           retenir(tx, row, identite, { ...suivant, reviewRound: tour })
         : soumettreAuCritique(tx, row, identite, suivant, tour)

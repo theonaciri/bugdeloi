@@ -16,6 +16,7 @@ export const CLASSES = ['calculable', 'appreciation', 'effet', 'hors_perimetre']
 export type Classe = (typeof CLASSES)[number]
 export const USAGES = ['seuil', 'taux', 'montant', 'delai', 'date', 'nombre', 'hors_perimetre'] as const
 export type Usage = (typeof USAGES)[number]
+const CHIFFRES: Usage[] = ['seuil', 'taux', 'montant', 'delai']
 export const CAS = ['courant', 'limite', 'inconnu', 'hors_champ'] as const
 export type Cas = (typeof CAS)[number]
 export const GENRES = [
@@ -193,6 +194,9 @@ export const sansInterface = (form: Pick<FicheForm, 'segments'>) =>
 /** La fiche dit que l'article entier n'a aucun effet : il sortirait du corpus. */
 export const estExclusion = (form: Pick<FicheForm, 'segments'>) =>
   form.segments.length > 0 && form.segments.every((s) => s.classe === 'hors_perimetre')
+
+/** Seule l'étiquette que `rendre` écrit devant un segment compte : une raison peut citer les mêmes mots pour les nier. */
+export const ETIQUETTE_EFFET = /^- \*\*A[\d.]+, règle non chiffrée\.\*\*/im
 
 /** Ligne écrite par le serveur quand une autre famille de modèles a cherché une règle dans une exclusion, sans en trouver. */
 export const exclusionRelue = (modele: string, famille: string) =>
@@ -721,6 +725,15 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
         `${m.id} « ${m.texte} » sert à la règle, mais son segment ${m.segment} est classé hors_perimetre.`,
       )
   }
+  // Un effet n'a ni entrée, ni règle, ni exemple à la borne : un montant ou un délai y perdrait tout contrôle.
+  for (const m of mesures) {
+    const usage = usages.get(m.id)?.usage
+    if (parId.get(m.segment)?.classe === 'effet' && usage && CHIFFRES.includes(usage))
+      refuse(
+        'MESURE_INCOHERENTE',
+        `${m.id} « ${m.texte} » (${usage}) sert à une règle, mais ${m.segment} est classé effet. Classe ce segment calculable.`,
+      )
+  }
   for (const id of usages.keys())
     if (!mesures.some((m) => m.id === id)) refuse('MESURE_INCONNUE', `${id} n'existe pas dans ce texte.`)
   if (URL_RE.test(JSON.stringify(form)))
@@ -729,11 +742,29 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
 }
 
 /** Une citation peut différer du texte par ses espaces, ses points et ses apostrophes, jamais par ses mots. */
-const serrer = (t: string) =>
+const uniforme = (t: string) =>
   t
     .replace(/[’‘]/g, "'")
-    .replace(/[\s.]+/g, '')
+    .replace(/(?<![\p{L}\p{N}])(LO|[LRDA])\s*\.?\s*(?:\*\s*)?(?=\d)/giu, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
     .toLowerCase()
+/** « R331-5 » n'est pas cité par un texte qui nomme « R331-50 » ou « R331-5-1 ». */
+const nomme = (texte: string, citation: string) =>
+  /[\p{L}\p{N}]/u.test(citation) &&
+  new RegExp(`(?<![\\p{L}\\p{N}-])${echapper(uniforme(citation))}(?![\\p{L}\\p{N}]|-\\d)`, 'u').test(
+    uniforme(texte),
+  )
+/** Articles que le texte nomme : « L. 1-2 », « article 197 ». Une plage donne ses deux bornes. */
+const articlesNommes = (texte: string) => [
+  ...new Set(
+    [
+      ...uniforme(texte).matchAll(
+        /(?<![\p{L}\p{N}-])(?:(?:lo|[lrda])\d+(?:-\d+)*|(?<=articles? )\d+(?:-\d+)*)/gu,
+      ),
+    ].map((m) => m[0].toUpperCase()),
+  ),
+]
 
 function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
   const erreurs: Erreur[] = []
@@ -758,7 +789,7 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
     if (e.genre === 'extension' && e.articles.length === 0)
       refuse('EFFET_INVALIDE', `${ou} : recopie dans "articles" les dispositions que le passage étend.`)
     for (const a of e.articles)
-      if (!serrer(texte).includes(serrer(a)))
+      if (!nomme(texte, a))
         refuse(
           'EFFET_INVALIDE',
           `${ou} : « ${a} » n'est pas dans ${e.segment}. Recopie les dispositions visées telles que le texte les nomme.`,
@@ -767,6 +798,17 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
   for (const s of form.segments)
     if (s.classe === 'effet' && texteSegment.has(s.id) && !effets.some((e) => e.segment === s.id))
       refuse('EFFET_ABSENT', `${s.id} est classé « effet » : décris cet effet dans la liste "effets".`)
+    else if (s.classe === 'effet') {
+      const cites = new Set(
+        effets.filter((e) => e.segment === s.id).flatMap((e) => e.articles.flatMap(articlesCites)),
+      )
+      const oublies = articlesNommes(texteSegment.get(s.id) ?? '').filter((a) => !cites.has(a))
+      if (oublies.length > 0)
+        refuse(
+          'EFFET_INCOMPLET',
+          `${s.id} nomme aussi ${oublies.join(', ')} : ajoute ces dispositions dans "articles" d'un effet, telles que le texte les écrit.`,
+        )
+    }
   return erreurs
 }
 
@@ -1137,6 +1179,29 @@ function entreeLecture(form: FicheForm, i: number): { nom: string; declaree: boo
 
 const phrase = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`)
 
+/** Article en vigueur que LEGI rattache au texte lu. */
+export interface Cible {
+  legiarti: string
+  num: string
+  textId: string
+  code: string
+  dateDebut: string | null
+}
+
+/**
+ * Article désigné par un numéro, ou `null` au moindre doute : même numéro dans deux codes, autre code nommé par le passage,
+ * version passée ou datée. Une identité fausse serait pire qu'un renvoi non résolu.
+ */
+function resoudre(numero: string, texte: string, textId: string, cibles: Cible[]): Cible | null {
+  const lues = cibles.filter((c) => articlesCites(c.num)[0] === numero)
+  const [cible] = lues
+  if (!cible || lues.length > 1) return null
+  const t = uniforme(texte)
+  if (/rédaction|dans sa version|en vigueur (?:au|avant|jusqu)|antérieur/.test(t)) return null
+  const autres = t.replace(/(?:présent|même) code/g, '').includes('code ')
+  return cible.textId === textId ? (autres ? null : cible) : t.includes(uniforme(cible.code)) ? cible : null
+}
+
 export function rendre(
   source: ArticleSource,
   form: FicheForm,
@@ -1147,8 +1212,8 @@ export function rendre(
     provenance: string
     /** Fiche qui en remplace une autre : version à écrire et défaut corrigé. */
     revision?: { version: number; motif: string }
-    /** Articles en vigueur que LEGI rattache à ce texte : ils donnent la version des dispositions visées par un effet. */
-    lies?: { legiarti: string; num: string; code: string; dateDebut: string | null; lien: string }[]
+    /** Tous les articles en vigueur que LEGI rattache à ce texte. Absent : aucune disposition visée n'est résolue. */
+    cibles?: Cible[]
   },
 ): FicheRendue {
   const version = options.revision?.version ?? 1
@@ -1161,6 +1226,7 @@ export function rendre(
     t
       .replace(/\bcalculables?\b/gi, 'chiffrable')
       .replace(/entr[ée]es? d['’]appr[ée]ciation/gi, 'appréciation')
+      .replace(/appr[ée]ciation_(?=[\p{L}\p{N}_])/giu, 'appréciation ')
   const code = Object.values(CODES).find((c) => c.id === source.textId)
   const out: string[] = [
     `# Article ${source.num ?? source.legiarti} (${code?.title ?? 'Texte officiel'})`,
@@ -1283,15 +1349,14 @@ export function rendre(
     out.push('## Règles non chiffrées et renvois', '')
     for (const e of effets) {
       const vises = e.articles.map((a) => {
-        const cibles = articlesCites(a).flatMap((n) => {
-          const lus = (options.lies ?? []).filter((l) => l.lien === 'cite' && articlesCites(l.num)[0] === n)
-          // Le même numéro existe dans plusieurs codes : sans certitude, aucun identifiant n'est écrit.
-          const [cible] = lus
-          return cible && lus.length === 1
-            ? [`${cible.num} = ${cible.legiarti}${cible.dateDebut ? `, version du ${cible.dateDebut}` : ''}`]
-            : []
+        const texte = segments.find((s) => s.id === e.segment)?.texte ?? ''
+        const cibles = articlesCites(a).map((n) => {
+          const cible = resoudre(n, texte, source.textId, options.cibles ?? [])
+          return cible
+            ? `${cible.num} = ${cible.legiarti}${cible.dateDebut ? `, version du ${cible.dateDebut}` : ''}`
+            : `${n} : renvoi non résolu`
         })
-        return `« ${a} »${cibles.length ? ` (${cibles.join(' ; ')})` : ''}`
+        return `« ${a} » (${cibles.length ? cibles.join(' ; ') : 'renvoi non résolu'})`
       })
       out.push(
         `- **${e.segment}, ${e.genre}.** Personnes : ${phrase(neutre(e.personnes))} Condition : ${phrase(neutre(e.condition) || 'aucune écrite dans ce passage')} Effet : ${phrase(neutre(e.effet))}${vises.length ? ` Dispositions visées : ${vises.join(', ')}.` : ''}`,

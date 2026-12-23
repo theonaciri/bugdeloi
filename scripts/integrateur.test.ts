@@ -320,8 +320,16 @@ test('un train relu pendant le passage n’est pas fermé', () => {
   const reste = (change: object, t: Train = avant) => toujoursOublie(t, { ...pr, ...change } as Pr)
   expect(reste({})).toBe(true)
   // Arrivées après l'état lu au début du passage : une approbation, même courte, ou une remarque.
-  const revue = { authorAssociation: 'OWNER', state: 'APPROVED', body: 'ok', commit: { oid: 'x' } }
+  const revue = { authorAssociation: 'OWNER', state: 'APPROVED', body: 'ok', commit: { oid: 'abcdef0123' } }
   expect(reste({ reviews: page([revue]) })).toBe(false)
+  // Seule une relecture annoncée comme faite autorise la fusion, quelle que soit la longueur du commentaire.
+  const relu = (body: string) =>
+    lireTrain({ ...pr, reviews: page([{ ...revue, state: 'COMMENTED', body }]) } as Pr, [a, b]).relectures
+  expect(relu('Je ne peux pas faire la relecture de cette PR cette semaine.')).toEqual([])
+  expect(relu('Relecture impossible : quota atteint, je reviendrai plus tard.')).toEqual([])
+  expect(relu('Relecture terminée au SHA abcdef0123 : aucun défaut retenu.')).toEqual(['abcdef0123'])
+  expect(relu('Revue statique des deux fiches au SHA `abcdef0`.')).toEqual(['abcdef0123'])
+  expect(relu('Relecture terminée au SHA 9999999 : aucun défaut.')).toEqual([])
   const fil = { id: 't', path: a, isResolved: false, comments: { nodes: [{ body: 'Cas faux.' }] } }
   expect(reste({ reviewThreads: page([fil]) })).toBe(false)
   expect(reste({ headRefOid: 'autre' })).toBe(false)

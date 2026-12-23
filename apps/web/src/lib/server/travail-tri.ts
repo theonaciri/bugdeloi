@@ -10,9 +10,9 @@ import {
 
 /** Ce que deviennent les passages qui ne calculent rien, dit de la même façon à tous les modèles. */
 export const CLASSES_SANS_CALCUL = [
-  '  effet = change le droit sans rien calculer : obligation, interdiction, assimilation, affectation d’une charge, séparation imposée, sanction, ou renvoi qui rend d’autres dispositions applicables à des personnes ou à une situation.',
+  '  effet = change le droit sans rien calculer : obligation, interdiction, assimilation, affectation d’une charge, séparation imposée, sanction, ou renvoi qui rend d’autres dispositions applicables à des personnes ou à une situation. Un passage qui fixe un montant, un taux, un seuil ou un délai est calculable, pas effet.',
   '  hors_perimetre = aucun effet : annonce, habilitation nue (« un décret fixe les modalités »), présentation. Un renvoi conditionnel n’est jamais hors_perimetre. En cas de doute, ce n’est pas hors_perimetre.',
-  `- effets : un élément ou plus par segment « effet » : {"segment":"A2","genre":"extension","personnes":"qui est visé","condition":"quand, ou vide si le texte n’en pose aucune","effet":"ce que cela impose ou change","articles":["R. 331-5"]}. genre : ${GENRES.join(' | ')}. articles : les dispositions visées, recopiées mot pour mot du segment, ou [].`,
+  `- effets : un élément ou plus par segment « effet » : {"segment":"A2","genre":"extension","personnes":"qui est visé","condition":"quand, ou vide si le texte n’en pose aucune","effet":"ce que cela impose ou change","articles":["R. 331-5"]}. genre : ${GENRES.join(' | ')}. articles : les dispositions visées, recopiées mot pour mot du segment, ou []. Chaque article que le segment nomme doit y figurer.`,
 ]
 
 /**

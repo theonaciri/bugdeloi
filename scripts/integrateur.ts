@@ -72,6 +72,14 @@ export type Decision =
   | { action: 'examiner'; raison: string }
   | { action: 'attendre'; raison: string }
 
+/**
+ * Une relecture s'annonce comme faite, dès son début, et nomme le commit lu (docs/review/consignes-corpus.md). Un commentaire
+ * quelconque, ou qui dit que la relecture n'a pas eu lieu, ne compte pas.
+ */
+const estRelecture = (r: { body: string; commit: { oid: string } | null }) =>
+  /^[\s#*>]*(?:relecture|revue)\s+(?:statique|terminée)(?=[\s:.*])/i.test(r.body) &&
+  r.commit !== null &&
+  r.body.includes(r.commit.oid.slice(0, 7))
 const ATTEND_RELECTURE = 'relecture en cours'
 
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
@@ -296,7 +304,7 @@ export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []
     createdAt: Date.parse(pr.createdAt),
     checks,
     relectures: duDepot
-      .filter((r) => (r.state === 'COMMENTED' || r.state === 'APPROVED') && r.body.trim().length > 40)
+      .filter((r) => (r.state === 'COMMENTED' || r.state === 'APPROVED') && estRelecture(r))
       .flatMap((r) => (r.commit ? [r.commit.oid] : [])),
     // Le dernier avis tranché de chaque relecteur compte, pas ceux qu'il a remplacés.
     bloque: [...avis.values()].includes('CHANGES_REQUESTED'),
@@ -1181,8 +1189,47 @@ async function detacher(branche: string, paths: string[]) {
     )
 }
 
+/**
+ * Une fiche sans interface que personne n'a critiquée retourne au guichet, même retenue ou partie dans un train avant cette
+ * règle (23/12/2026). Sa PR la perd au passage : la base ne l'attend plus.
+ */
+export async function rappelerExclusions(base: Pick<typeof db, 'transaction'> = db): Promise<number> {
+  return base.transaction(
+    async (tx) => {
+      const rappelees = await tx
+        .update(workSubmission)
+        .set({ status: 'a_critiquer', train: null, prNumber: null })
+        .where(
+          and(
+            eq(workSubmission.role, 'analyst'),
+            inArray(workSubmission.status, ['retenue', 'en_pr']),
+            isNull(workSubmission.reviewerFamily),
+            sql`${workSubmission.content} !~ '\`\`\`catala'`,
+          ),
+        )
+        .returning({ taskId: workSubmission.taskId })
+      if (rappelees.length > 0)
+        await tx
+          .update(deskTask)
+          .set({ completedAt: null, releaseReason: null, priority: PRIORITE_CRITIQUE })
+          .where(
+            inArray(
+              deskTask.id,
+              rappelees.map((d) => d.taskId),
+            ),
+          )
+      return rappelees.length
+    },
+    { accessMode: 'read write' },
+  )
+}
+/** Même valeur que `PRIORITE_CRITIQUE` du guichet (apps/web/src/lib/server/desk.ts). */
+const PRIORITE_CRITIQUE = 25
+
 async function passage() {
   preparerDepot()
+  const rappelees = dryRun ? 0 : await rappelerExclusions()
+  if (rappelees > 0) log(`${rappelees} fiche(s) sans interface rappelée(s) pour critique`)
   const branches = await db
     .selectDistinct({ train: workSubmission.train })
     .from(workSubmission)

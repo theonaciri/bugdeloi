@@ -691,34 +691,58 @@ test('un renvoi conditionnel et une assimilation restent dans la fiche, sans int
   expect(refus(avec('effet', []))).toEqual(['EFFET_ABSENT'])
   expect(refus(avec('hors_perimetre', [effet], { confirmations: ['A1'] }))).toEqual(['EFFET_INVALIDE'])
   // Une disposition que le texte ne nomme pas, ou une extension sans cible, est refusée.
-  expect(refus(avec('effet', [{ ...effet, articles: ['R. 243-60'] }]))).toEqual(['EFFET_INVALIDE'])
-  expect(refus(avec('effet', [{ ...effet, genre: 'extension', articles: [] }]))).toEqual(['EFFET_INVALIDE'])
+  expect(refus(avec('effet', [{ ...effet, articles: ['R. 243-60'] }]))).toEqual([
+    'EFFET_INVALIDE',
+    'EFFET_INCOMPLET',
+  ])
+  for (const a of ['R. 243-5', 'R243-59-1', '.', '59'])
+    expect(refus(avec('effet', [{ ...effet, articles: ['R243-59', 'R244-3', a] }]))).toEqual([
+      'EFFET_INVALIDE',
+    ])
+  // Un article nommé par le texte ne disparaît pas en silence.
+  expect(refus(avec('effet', [{ ...effet, articles: ['R243-59'] }]))).toEqual(['EFFET_INCOMPLET'])
+  expect(refus(avec('effet', [{ ...effet, genre: 'extension', articles: [] }]))).toEqual([
+    'EFFET_INVALIDE',
+    'EFFET_INCOMPLET',
+  ])
   const form = avec('effet', [effet])
   expect(refus(form)).toEqual([])
   expect(sansInterface(form)).toBe(true)
   expect(estExclusion(form)).toBe(false)
 
   const s = { ...source, html: h, text: t, sha256: sha256Hex(t) }
-  const lie = (legiarti: string, num: string, code: string) => ({
+  const lie = (legiarti: string, num: string, code: 'CSS' | 'CT') => ({
     legiarti,
     num,
-    code,
+    textId: CODES[code].id,
+    code: CODES[code].title,
     dateDebut: '2020-01-01',
-    lien: 'cite',
   })
-  const lies = [
-    lie('LEGIARTI000000000001', 'R243-59', 'CSS'),
+  const cibles = [
+    lie('LEGIARTI000000000001', 'R243-59', 'CT'),
     // Même numéro dans deux codes : l'identifiant serait un pari.
     lie('LEGIARTI000000000002', 'R244-3', 'CSS'),
     lie('LEGIARTI000000000003', 'R244-3', 'CT'),
   ]
-  const fiche = rendre(s, form, { ...options, lies })
+  const fiche = rendre(s, form, { ...options, cibles })
   expect(fiche.interface).toBeNull()
   expect(
     sheetErrors(fiche.path, fiche.content, { textSha256: s.sha256, dateDebut: s.dateDebut }, true),
   ).toEqual([])
   expect(fiche.content).toContain('« R243-59 » (R243-59 = LEGIARTI000000000001, version du 2020-01-01)')
   expect(fiche.content).not.toContain('LEGIARTI000000000002')
+  expect(fiche.content).toContain('« R. 244-3 » (R244-3 : renvoi non résolu)')
+  // Autre code nommé, ou version passée : aucun identifiant.
+  for (const fin of [' du code de la sécurité sociale', ' dans leur rédaction antérieure']) {
+    const autre = h.replace(', le débiteur', `${fin}, le débiteur`)
+    expect(rendre({ ...s, html: autre }, form, { ...options, cibles }).content).not.toContain('= LEGIARTI')
+  }
+  // Une raison qui nie une appréciation ne doit pas ouvrir de traduction.
+  const nie = {
+    ...form,
+    segments: [{ id: 'A1', classe: 'effet' as const, raison: 'Ne donne aucune appréciation_externe.' }],
+  }
+  expect(rendre(s, nie, options).content).not.toContain('appréciation_')
   // Un formulaire déposé avant cette liste se relit et se corrige sans erreur.
   const { effets: _, ...ancien } = form
   expect(numeroter(ancien)).toContain('effets : []')
@@ -735,4 +759,16 @@ test('les tournures relevées sur les exclusions à tort demandent une confirmat
   ])
     expect(poseUneRegle(phrase)).toBe(true)
   expect(poseUneRegle('Un décret en Conseil d’Etat fixe les modalités de la présente section.')).toBe(false)
+})
+
+test('un montant ou un délai ne se cache pas dans une règle non chiffrée', () => {
+  const parts = decouper("<p>L'indemnité est fixée à 100 euros.</p>")
+  const form = lireFormulaire({
+    segments: [{ id: 'A1', classe: 'effet', raison: "Fixe l'indemnité à verser." }],
+    mesures: [{ id: 'M1', usage: 'montant', explication: "Montant de l'indemnité." }],
+    effets: [
+      { segment: 'A1', genre: 'autre', personnes: 'bénéficiaire', effet: "L'indemnité est de cent euros." },
+    ],
+  })
+  expect(controler(form, parts, relever(parts)).map((e) => e.code)).toEqual(['MESURE_INCOHERENTE'])
 })

@@ -20,6 +20,7 @@ import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
+import { rappelerExclusions } from '../../../../../scripts/integrateur.ts'
 import { claimTask, nouvelleTraductionRelue } from './desk.ts'
 import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
@@ -650,8 +651,32 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         },
       })
       const retabli = (await depots(sujet)).at(-1)
+      // Au dernier tour, une exclusion rétablie par un seul critique attend encore l'accord d'un autre.
       expect(retabli).toMatchObject({ status: 'a_critiquer', step: 'critique' })
       expect(retabli?.content).toContain('A1.2, obligation')
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ reviewRound: 2 })
+          .where(and(eq(workSubmission.taskId, sujet), eq(workSubmission.status, 'a_critiquer'))),
+      )
+      const dernier = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+      expect(dernier.t).toContain('FICHE À CRITIQUER')
+      await appeler('deposer_travail', {
+        bail: dernier.bail,
+        formulaire: {
+          critiques: [
+            { segment: 'A1.2', cas: 'chiffons usagés', texte: 'simple description, sans aucun effet' },
+          ],
+          modifications: {
+            remplacer: {
+              segments: { '2': { id: 'A1.2', classe: 'hors_perimetre', raison: 'Simple description.' } },
+            },
+            retirer: { effets: [1] },
+          },
+        },
+      })
+      expect((await depots(sujet)).at(-1)).toMatchObject({ status: 'a_critiquer', reviewRound: 3 })
       await purger()
 
       // Sans règle trouvée, l'exclusion est retenue avec le nom de son critique.
@@ -661,11 +686,38 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       const retenue = (await depots(sujet)).at(-1)
       expect(retenue).toMatchObject({ status: 'retenue', step: 'approbation' })
       expect(retenue?.content).toContain('Exclusion relue par gpt-6.3-astra (famille openai)')
+      // L'intégrateur rend au guichet une exclusion retenue avant cette règle, et elle seule.
+      expect(await rappelerExclusions(db)).toBe(0)
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ status: 'en_pr', train: 'train/x', prNumber: 1, reviewerFamily: null })
+          .where(and(eq(workSubmission.taskId, sujet), eq(workSubmission.status, 'retenue'))),
+      )
+      expect(await rappelerExclusions(db)).toBe(1)
+      expect((await depots(sujet)).at(-1)).toMatchObject({
+        status: 'a_critiquer',
+        train: null,
+        prNumber: null,
+      })
+      const [rouverte] = await db.select().from(deskTask).where(eq(deskTask.id, sujet))
+      expect(rouverte).toMatchObject({ priority: 25, completedAt: null })
       await purger()
 
       // Une ancienne exclusion en ligne se rouvre une fois, et un petit modèle peut la reprendre.
       await ecrire((tx) => tx.insert(articleStatus).values({ articleId: sans, level: 'N1' }))
       expect(await reprendreExclusions(db, () => [{ id: sans }], 0)).toBe(0)
+      // Deux examens au même instant n'ouvrent qu'une reprise.
+      const deux = [sans, id].map((x) => reprendreExclusions(db, () => [{ id: x }], 1))
+      expect((await Promise.all(deux)).sort()).toEqual([0, 1])
+      await ecrire((tx) => tx.delete(deskTask).where(like(deskTask.id, 'analyst-LEGIARTI99910000000%-v2')))
+      // Une version plus ancienne, finie sans relecture de l'exclusion, ne ferme pas la porte.
+      await ecrire(async (tx) => {
+        const [t] = await tx.select().from(deskTask).where(eq(deskTask.id, taskId))
+        if (!t) throw new Error('Tâche absente')
+        const payload = { ...t.payload, node: sans, revision: { version: 1, motif: 'ancienne révision' } }
+        await tx.insert(deskTask).values({ id: sujet, role: 'analyst', payload, completedAt: new Date() })
+      })
       expect(await reprendreExclusions(db, () => [{ id: sans }], 5)).toBe(1)
       expect(await reprendreExclusions(db, () => [{ id: sans }], 5)).toBe(0)
       await exclure()

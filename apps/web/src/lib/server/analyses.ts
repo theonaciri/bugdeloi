@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { CODES } from '@bugdeloi/core'
+import { ETIQUETTE_EFFET } from '@bugdeloi/core/fiche'
 
 export type AnalysisCategory =
   'calculable' | 'mixte' | 'non_chiffre' | 'hors_perimetre' | 'a_relire' | 'autre'
@@ -98,7 +99,7 @@ export function classifyAnalysis(content: string): AnalysisCategory {
     .some((segment) => /(?<!\bnon[\s-]+)\bcalculable\b/.test(segment.replace(/[*`]+/g, '')))
   const hasApp = /\bentr[ée]es?\s+d['’]appr[ée]ciation\b|\bappr[ée]ciation_[\p{L}\p{N}_]+/u.test(plain)
   const hasHors = /hors[_\s-]p[ée]rim[èe]tre/.test(section)
-  if (!hasCalc && !hasApp && /règle non chiffrée/.test(section)) return 'non_chiffre'
+  if (!hasCalc && !hasApp && ETIQUETTE_EFFET.test(section)) return 'non_chiffre'
   const matches = [hasCalc, hasApp, hasHors].filter(Boolean).length
   if (matches > 1) return 'mixte'
   if (hasCalc) return 'calculable'
