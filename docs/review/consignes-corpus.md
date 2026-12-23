@@ -1,6 +1,6 @@
 # Consignes de relecture du corpus
 
-Commence ta revue par « Relecture terminée au SHA … » ou « Relecture statique … au SHA … ». L'intégrateur du guichet ne fusionne pas sans
+Commence ta revue par « Relecture terminée au SHA … » ou « Relecture statique des … au SHA … », dans la première phrase. L'intégrateur du guichet ne fusionne pas sans
 ces mots et ce SHA : un autre commentaire ne vaut pas relecture. Si tu n'as pas pu relire, dis-le sans les employer.
 
 La garde et les critères de fusion sont décrits dans [la procédure](../notes/review-gate.md).

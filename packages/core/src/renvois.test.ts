@@ -11,6 +11,8 @@ test('chaque article nommé garde son préfixe, son astérisque et son suffixe',
     ['article R. *123-4 et R.* 123-5', ['R*123-4', 'R*123-5']],
     ["L'enfant qui a 5 ans. A 5 ans, le 1° de l'article 7.", ['7']],
     ["l'article 4, 3 euros", ['4']],
+    ["aux dispositions de l'article 4 B.", ['4 B']],
+    ["de l'article 4 bis. L. 5", ['4 bis', 'L5']],
   ]
   for (const [texte, attendus] of cas) expect(articlesNommes(texte).sort()).toEqual([...attendus].sort())
 })
@@ -43,6 +45,12 @@ test('aucun identifiant n’est attribué au moindre doute', () => {
   expect(lire('L12', "l'article L. 12 du code civil", civil('L12'))).toBe('LEGI-L12')
   expect(lire('L12', 'articles L. 12 du présent code et L. 13 du code civil', civil('L12'))).toBeNull()
   expect(lire('L12', "l'article L. 12 du code civil", cible('L12'))).toBeNull()
+  expect(lire('L12', 'articles L. 12 et L. 13 du code civil.', civil('L12'))).toBe('LEGI-L12')
+  expect(lire('L12', "l'article L. 12 du code civil local", civil('L12'))).toBeNull()
+  expect(lire('L12', "l'article L. 12 du présent code.", cible('L12'))).toBe('LEGI-L12')
+  expect(lire('1', "l'article 1er de la Constitution", cible('1'))).toBeNull()
+  expect(lire('1', "l'article 1er de cette charte", cible('1'))).toBeNull()
+  expect(lire('4', "l'article 4 B.", cible('4'))).toBeNull()
   expect(lire('4', "l'article 4 de la loi n° 78-17", cible('4'))).toBeNull()
   expect(lire('4', "l'article 4, dans sa rédaction antérieure", cible('4'))).toBeNull()
 })

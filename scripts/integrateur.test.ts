@@ -331,6 +331,9 @@ test('un train relu pendant le passage n’est pas fermé', () => {
   expect(relu('Revue statique des deux fiches au SHA `abcdef0`.')).toEqual(['abcdef0123'])
   expect(relu('Relecture terminée au SHA 9999999 : aucun défaut.')).toEqual([])
   expect(relu('Relecture terminée au SHA abcdef0999 : aucun défaut.')).toEqual([])
+  expect(relu('Relecture du commit abcdef0123 reportée à demain. Je n’ai examiné aucun changement.')).toEqual(
+    [],
+  )
   expect(relu('Relecture statique impossible, commit abcdef0123 inaccessible.')).toEqual([])
   expect(relu('Relecture statique des fiches au SHA abcdef0123 : je n’ai pas pu les lire.')).toEqual([])
   const fil = { id: 't', path: a, isResolved: false, comments: { nodes: [{ body: 'Cas faux.' }] } }

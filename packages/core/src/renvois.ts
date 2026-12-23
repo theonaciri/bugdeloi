@@ -5,7 +5,7 @@
 const NUM = String.raw`\d+(?:-\d+)*`
 const PREFIXE = String.raw`(?:L\.?\s?O|[LRDA])(?:\s*\.\s*\*?\s*|\s*\*\s*|(?=\d)|\s(?=\d+-\d))`
 const RANG = String.raw`(?:bis|ter|\p{Ll}*quater|\p{Ll}*(?:quinqu|sex|sept|oct|non|dec|vic|tric)ies)`
-const SUFFIXE = String.raw`(?:\s(?:${RANG}|[A-Z]{1,3}(?:-\d+)?)(?![\p{L}\p{N}'.]))*`
+const SUFFIXE = String.raw`(?:\s(?:${RANG}|[A-Z]{1,3}(?:-\d+)?)(?![\p{L}\p{N}']))*`
 const REF = String.raw`(?:${PREFIXE})?${NUM}(?:er)?${SUFFIXE}(?![\p{L}\p{N}°]|-\d)`
 const SUITE = String.raw`(?:(?:\s?,\s?(?:et\s|ou\s)?|\s(?:et|ou|à|au)\s)${REF})*`
 const DEBUT = String.raw`(?<![\p{L}\p{N}-])`
@@ -68,20 +68,36 @@ export interface Cible {
   dateDebut: string | null
 }
 
+/** Mots qui peuvent suivre le nom complet d'un code. Tout autre mot peut le prolonger : « code du travail maritime ». */
+const FIN_DE_NOM =
+  /^(?:$|[.,;:)]|\s(?:et|ou|est|sont|ne|n'|se|s'|à|au|aux|dans|pour|par|qui|que|lorsqu|sous|sans|sauf)(?![\p{L}]))/u
+const AUTRE_TEXTE =
+  /(?<!\p{L})(?:lois?|décrets?|ordonnances?|arrêtés?|directives?|règlements?|constitution|traités?|conventions?|accords?|annexes?|statuts?)(?!\p{L})/u
+const TEXTE_PASSE = /rédaction|version|en vigueur (?:au|avant|jusqu)|antérieur|ancien/
+
 /**
- * Article désigné par une clé, ou `null` au moindre doute : même numéro dans deux textes, plusieurs textes nommés par le
- * passage, version passée ou datée. Une identité fausse serait pire qu'un renvoi non résolu.
+ * Article désigné par une clé, ou `null` au moindre doute. Il faut une seule cible, et que chaque mention du passage soit
+ * suivie d'une fin sans équivoque : rien ou « du présent code » pour un article du même code, le nom exact du code sinon.
+ * Une identité fausse serait pire qu'un renvoi non résolu.
  */
 export function resoudre(cle: string, texte: string, textId: string, cibles: Cible[]): Cible | null {
   const lues = cibles.filter((c) => articlesNommes(c.num)[0] === cle)
   const [cible] = lues
-  if (!cible || lues.length > 1) return null
-  const t = propre(texte).toLowerCase()
-  if (/rédaction|dans sa version|en vigueur (?:au|avant|jusqu)|antérieur/.test(t)) return null
-  if (/(?:loi|décret|ordonnance|arrêté|directive|règlement)s? (?:\([^)]*\) )?(?:n|du \d|modifié)/.test(t))
-    return null
-  const ici = /(?:présent|même) code/.test(t)
-  const codes = t.replace(/(?:présent|même) code/g, '').match(/(?<!\p{L})codes?(?!\p{L})/gu)?.length ?? 0
-  if (cible.textId === textId) return codes === 0 ? cible : null
-  return !ici && codes === 1 && t.includes(propre(cible.code).toLowerCase()) ? cible : null
+  const t = propre(texte)
+  const bas = t.toLowerCase()
+  if (!cible || lues.length > 1 || AUTRE_TEXTE.test(bas) || TEXTE_PASSE.test(bas)) return null
+  const code = propre(cible.code).toLowerCase()
+  const memeCode = cible.textId === textId
+  const mentions = [...t.matchAll(UNE)].filter((m) => cles(m[0])[0] === cle)
+  const sures = mentions.every((m) => {
+    // Une énumération partage ce qui la suit : « L. 1, L. 2 et L. 3 du code civil ».
+    const suite = t
+      .slice(m.index + m[0].length)
+      .replace(new RegExp(`^${SUITE}`, 'u'), '')
+      .toLowerCase()
+    if (suite.startsWith(' du présent code')) return memeCode && FIN_DE_NOM.test(suite.slice(16))
+    if (!memeCode) return suite.startsWith(` du ${code}`) && FIN_DE_NOM.test(suite.slice(4 + code.length))
+    return !/^\s(?:du|de|des|d')(?!\p{L})|^\sd'/u.test(suite) && !/(?<!\p{L})codes?(?!\p{L})/u.test(bas)
+  })
+  return mentions.length > 0 && sures ? cible : null
 }

@@ -77,18 +77,15 @@ export type Decision =
  * quelconque, ou qui dit que la relecture n'a pas eu lieu, ne compte pas.
  */
 export function estRelecture({ body, commit }: { body: string; commit: { oid: string } | null }): boolean {
-  if (!commit || !/^[\s#*>]*(?:relecture|revue)\s+(?:(?:statique|terminée)\s+)?(?:au|des?|du)\s/i.test(body))
-    return false
-  // L'annonce est la première phrase, SHA compris : elle ne dit pas à la fois que la relecture est faite et qu'elle manque.
-  const annonce = body.slice(0, 400)
-  if (
-    /impossible|inaccessible|incompl|partielle|interrompue|pas (?:re)?lu|pas pu (?:l[ae]s? |tout )?(?:re)?lire|aucun (?:des )?fichier/i.test(
-      annonce,
+  const annonce =
+    /^[\s#*>]*(?:relecture terminée|(?:relecture|revue) statique [^.:]{1,160}?)(?: au|,| \()? ?SHA `?([0-9a-f]{7,40})`?(?![0-9a-z])/i.exec(
+      body,
     )
+  if (!commit || !annonce || !commit.oid.startsWith((annonce[1] ?? '').toLowerCase())) return false
+  // Filet, au cas où la suite dirait que rien n'a été lu.
+  return !/impossible|inaccessible|incompl|partielle|interrompue|report|demain|pas (?:re)?lu|pas pu (?:l[ae]s? |tout )?(?:re)?lire|aucun (?:des )?(?:fichier|changement)/i.test(
+    body.slice(0, 400),
   )
-    return false
-  const cites = body.match(/(?<![0-9a-z])[0-9a-f]{7,40}(?![0-9a-z])/gi) ?? []
-  return cites.some((sha) => commit.oid.startsWith(sha.toLowerCase()))
 }
 const ATTEND_RELECTURE = 'relecture en cours'
 
