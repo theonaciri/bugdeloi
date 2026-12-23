@@ -412,7 +412,8 @@ export type DeskTaskPayload = {
   /** Extraits joints au premier agent, gardés pour toutes les étapes d'une même fiche. */
   lies?: ArticleLie[]
   /** `publie` : motif écrit dans la fiche quand `motif` est un signalement non vérifié, réservé au rédacteur. */
-  revision?: { version: number; motif: string; publie?: string }
+  /** `exclusion` : relecture d'un ancien classement hors périmètre. Un petit modèle peut la commencer. */
+  revision?: { version: number; motif: string; publie?: string; exclusion?: boolean }
   /**
    * Tâche `translate` dont l'article est déjà publié : la nouvelle traduction remplace l'ancienne. `depuis` : date de la
    * réouverture ; les dépôts antérieurs sont clos. `base` : empreinte du fichier publié dont la reprise est partie, écrite

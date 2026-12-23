@@ -206,7 +206,7 @@ async function reserveInTx(
               neededDeskTask,
               context ? pasRenoncee(context.session) : undefined,
               petit
-                ? sql`not (${deskTask.payload} ? 'revision') and not exists (select 1 from ${workSubmission}
+                ? sql`(not (${deskTask.payload} ? 'revision') or ${deskTask.payload}->'revision'->>'exclusion' = 'true') and not exists (select 1 from ${workSubmission}
                     where ${workSubmission.taskId} = ${deskTask.id}
                       and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256')`
                 : undefined,

@@ -20,6 +20,7 @@ import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
 import { and, eq, inArray, like, ne, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
+import { rappelerExclusions } from '../../../../../scripts/integrateur.ts'
 import { claimTask, nouvelleTraductionRelue } from './desk.ts'
 import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
@@ -35,6 +36,7 @@ import {
   prendreTravail,
   REFUS_MAX,
   recoitEssai,
+  reprendreExclusions,
   signalerFiche,
   toutFinir,
 } from './travail.ts'
@@ -569,29 +571,188 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     await vider()
   })
 
-  test('un article sans règle est fini dès son classement', async () => {
+  test('une exclusion attend un critique d’une autre famille, qui la confirme ou rétablit la règle', async () => {
     const sans = 'LEGIARTI999100000002'
-    const phrase = 'Le conseil comprend des membres.'
+    const phrase =
+      'Le conseil comprend des membres. Les chiffons usagés sont enfermés dans un récipient clos.'
     await ecrire(async (tx) => {
       const [article] = await tx.select().from(legalArticle).where(eq(legalArticle.id, id))
       const contenu = { contentHtml: `<p>${phrase}</p>`, contentText: phrase, textSha256: sha256Hex(phrase) }
       if (article) await tx.insert(legalArticle).values({ ...article, id: sans, num: 'L1-2', ...contenu })
     })
     const sujet = `analyst-${sans}`
+    const suite = `${sujet}-v2`
+    const exclu = {
+      segments: ['A1.1', 'A1.2'].map((s) => ({
+        id: s,
+        classe: 'hors_perimetre',
+        raison: 'Composition générale du conseil.',
+      })),
+    }
+    const depots = (tache: string) =>
+      db.select().from(workSubmission).where(eq(workSubmission.taskId, tache)).orderBy(workSubmission.id)
+    const purger = () =>
+      ecrire(async (tx) => {
+        for (const t of [sujet, suite]) {
+          await tx.delete(workSubmission).where(eq(workSubmission.taskId, t))
+          await tx.delete(workError).where(eq(workError.taskId, t))
+          await tx.delete(event).where(eq(event.subject, t))
+          await tx.delete(deskTask).where(eq(deskTask.id, t))
+        }
+      })
     try {
-      await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
-      const un = await appeler('prendre_travail', { modele: 'petit', pseudo: 'petit' })
-      expect(un.t).toContain("l'article L1-2")
-      const segments = [{ id: 'A1', classe: 'hors_perimetre', raison: 'Composition générale du conseil.' }]
-      await appeler('deposer_travail', { bail: un.bail, formulaire: { segments } })
-      const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, sujet))
-      expect(depots).toMatchObject([{ status: 'retenue', step: 'lecture' }])
-      expect(depots[0]?.content).not.toContain('```catala')
-    } finally {
+      // L'autre article est occupé : il ne reste que celui-ci.
+      const occupe = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+      expect(occupe.t).toContain("l'article L1-1")
+      const exclure = async () => {
+        const un = await appeler('prendre_travail', { modele: 'petit', pseudo: 'petit', role: 'analyser' })
+        expect(un.t).toContain("l'article L1-2")
+        await appeler('deposer_travail', { bail: un.bail, formulaire: exclu })
+      }
+      await exclure()
+      expect(await depots(sujet)).toMatchObject([{ status: 'a_critiquer', step: 'lecture' }])
+      // Ni le temps, ni un petit modèle ne remplacent ce critique.
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ createdAt: new Date(0), model: 'claude-opus-5-6', family: 'anthropic' })
+          .where(eq(workSubmission.taskId, sujet)),
+      )
+      expect(await libererCritiques(db)).toBe(0)
+      const memeFamille = await appeler('prendre_travail', { modele: 'b', role: 'analyser' })
+      expect(memeFamille.t).toContain('Aucune tâche libre')
+      const critique = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
+      expect(critique.t).toContain('sort du corpus')
+      await appeler('deposer_travail', {
+        bail: critique.bail,
+        formulaire: {
+          critiques: [
+            {
+              segment: 'A1.2',
+              cas: 'chiffons laissés dans un bac ouvert',
+              texte: 'récipient clos obligatoire',
+            },
+          ],
+          modifications: {
+            remplacer: {
+              segments: { '2': { id: 'A1.2', classe: 'effet', raison: 'Impose un récipient clos.' } },
+            },
+            ajouter: {
+              effets: [
+                {
+                  segment: 'A1.2',
+                  genre: 'obligation',
+                  personnes: 'détenteur des chiffons usagés',
+                  effet: 'Les chiffons usagés sont enfermés dans un récipient clos.',
+                },
+              ],
+            },
+          },
+        },
+      })
+      const retabli = (await depots(sujet)).at(-1)
+      // Au dernier tour, une exclusion rétablie par un seul critique attend encore l'accord d'un autre.
+      expect(retabli).toMatchObject({ status: 'a_critiquer', step: 'critique' })
+      expect(retabli?.content).toContain('A1.2, obligation')
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ reviewRound: 2 })
+          .where(and(eq(workSubmission.taskId, sujet), eq(workSubmission.status, 'a_critiquer'))),
+      )
+      const dernier = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+      expect(dernier.t).toContain('FICHE À CRITIQUER')
+      await appeler('deposer_travail', {
+        bail: dernier.bail,
+        formulaire: {
+          critiques: [
+            { segment: 'A1.2', cas: 'chiffons usagés', texte: 'simple description, sans aucun effet' },
+          ],
+          modifications: {
+            remplacer: {
+              segments: { '2': { id: 'A1.2', classe: 'hors_perimetre', raison: 'Simple description.' } },
+            },
+            retirer: { effets: [1] },
+          },
+        },
+      })
+      expect((await depots(sujet)).at(-1)).toMatchObject({ status: 'a_critiquer', reviewRound: 3 })
+      // Des critiques qui se contredisent s'arrêtent : la fiche n'est ni publiée ni servie de nouveau.
+      const suivant = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
+      const critiques = [{ segment: 'A1.2', cas: 'chiffons usagés', texte: 'le passage est mal expliqué' }]
+      const meme = await appeler('deposer_travail', {
+        bail: suivant.bail,
+        formulaire: {
+          ...exclu,
+          critiques,
+          segments: [
+            exclu.segments[0],
+            { id: 'A1.2', classe: 'hors_perimetre', raison: 'Simple description.' },
+          ],
+        },
+      })
+      expect(meme.t).toContain('ne changent rien')
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ reviewRound: 5 })
+          .where(and(eq(workSubmission.taskId, sujet), eq(workSubmission.status, 'a_critiquer'))),
+      )
+      await appeler('deposer_travail', { bail: suivant.bail, formulaire: { ...exclu, critiques } })
+      expect((await depots(sujet)).at(-1)).toMatchObject({ status: 'a_critiquer', reviewRound: 6 })
+      const pause = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+      expect(pause.t).toContain('Aucune tâche libre')
+      await purger()
+
+      // Sans règle trouvée, l'exclusion est retenue avec le nom de son critique.
+      await exclure()
+      const accord = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
+      await appeler('deposer_travail', { bail: accord.bail, formulaire: approuver(accord.t) })
+      const retenue = (await depots(sujet)).at(-1)
+      expect(retenue).toMatchObject({ status: 'retenue', step: 'approbation' })
+      expect(retenue?.content).toContain('Exclusion relue par gpt-6.3-astra (famille openai)')
+      // L'intégrateur rend au guichet une exclusion retenue avant cette règle, et elle seule.
+      expect(await rappelerExclusions(db)).toBe(0)
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ status: 'en_pr', train: 'train/x', prNumber: 1, reviewerFamily: null })
+          .where(and(eq(workSubmission.taskId, sujet), eq(workSubmission.status, 'retenue'))),
+      )
+      expect(await rappelerExclusions(db)).toBe(1)
+      expect((await depots(sujet)).at(-1)).toMatchObject({
+        status: 'a_critiquer',
+        train: 'train/x',
+        prNumber: null,
+      })
+      const [rouverte] = await db.select().from(deskTask).where(eq(deskTask.id, sujet))
+      expect(rouverte).toMatchObject({ priority: 25, completedAt: null })
+      await purger()
+
+      // Une ancienne exclusion en ligne se rouvre une fois, et un petit modèle peut la reprendre.
+      await ecrire((tx) => tx.insert(articleStatus).values({ articleId: sans, level: 'N1' }))
+      expect(await reprendreExclusions(db, () => [{ id: sans }], 0)).toBe(0)
+      // Deux examens au même instant n'ouvrent qu'une reprise.
+      const deux = [sans, id].map((x) => reprendreExclusions(db, () => [{ id: x }], 1))
+      expect((await Promise.all(deux)).sort()).toEqual([0, 1])
+      await ecrire((tx) => tx.delete(deskTask).where(like(deskTask.id, 'analyst-LEGIARTI99910000000%-v2')))
+      // Une version plus ancienne, finie sans relecture de l'exclusion, ne ferme pas la porte.
       await ecrire(async (tx) => {
-        await tx.delete(workSubmission).where(eq(workSubmission.taskId, sujet))
-        await tx.delete(event).where(eq(event.subject, sujet))
-        await tx.delete(deskTask).where(eq(deskTask.id, sujet))
+        const [t] = await tx.select().from(deskTask).where(eq(deskTask.id, taskId))
+        if (!t) throw new Error('Tâche absente')
+        const payload = { ...t.payload, node: sans, revision: { version: 1, motif: 'ancienne révision' } }
+        await tx.insert(deskTask).values({ id: sujet, role: 'analyst', payload, completedAt: new Date() })
+      })
+      expect(await reprendreExclusions(db, () => [{ id: sans }], 5)).toBe(1)
+      expect(await reprendreExclusions(db, () => [{ id: sans }], 5)).toBe(0)
+      await exclure()
+      const [reprise] = await depots(suite)
+      expect(reprise).toMatchObject({ status: 'a_critiquer', path: `corpus/analyses/${sans}.v2.md` })
+      expect(reprise?.content).toContain('## Motif de la v2')
+    } finally {
+      await purger()
+      await ecrire(async (tx) => {
+        await tx.delete(articleStatus).where(eq(articleStatus.articleId, sans))
         await tx.delete(legalArticle).where(eq(legalArticle.id, sans))
       })
       await vider()
