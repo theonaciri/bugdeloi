@@ -211,6 +211,10 @@ const declRe = /^\s*déclaration\s+(structure|énumération|champ d'application)
 const fieldRe =
   /^\s*(donnée|entrée|résultat|interne|contexte)\s+(?:(?:entrée|résultat)\s+)?([^\s]+)\s+contenu\b/gm
 
+// Catala compile aussi les blocs `catala-metadata` : un module y déclare son interface. Ils sont contrôlés comme les autres.
+const CODE_BLOCK = /```catala(?:-metadata)?[ \t]*\n([\s\S]*?)```/g
+const isModule = (raw: string) => /^> Module \S+/m.test(raw)
+
 // AGENTS.md §8 : une constante de la règle (montant, taux, seuil, durée, date, rang) est précédée, dans
 // les trois lignes au-dessus (ou sur sa ligne), d'un commentaire qui cite sa source. Les champs
 // d'application de test en sont dispensés : leurs valeurs sont annoncées comme synthétiques.
@@ -218,7 +222,7 @@ const numberRe = /(?<![\p{L}\p{N}_])\d/u
 const citationRe = /#.*(CGI|CSS|CCH|LEGIARTI|[Aa]rticle|Source|interface)/
 function uncitedConstants(raw: string): { line: number; text: string }[] {
   const found: { line: number; text: string }[] = []
-  for (const block of raw.matchAll(/```catala\n([\s\S]*?)```/g)) {
+  for (const block of raw.matchAll(CODE_BLOCK)) {
     const first = raw.slice(0, block.index).split('\n').length + 1
     const lines = (block[1] ?? '').split('\n')
     let inTest = false
@@ -264,7 +268,7 @@ for (const file of files) {
     report(`[N1 ECHEC] En-tête LEGIARTI introuvable dans ${file}`)
   }
 
-  const codeBlocks = [...raw.matchAll(/```catala\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
+  const codeBlocks = [...raw.matchAll(CODE_BLOCK)].map((m) => m[1] ?? '')
   const hasCatalaCode = codeBlocks.some((b) =>
     /\b(déclaration|champ d'application|définition|règle|assertion)\b/.test(b),
   )
@@ -316,7 +320,8 @@ for (const file of files) {
       if (!kind || !name || name.startsWith('Test')) continue
       const key = `${kind} ${name}`
       const prev = seenSymbols.get(key)
-      if (prev && prev !== file) {
+      // Deux modules ont chacun leur espace de noms : le même nom y désigne deux choses sans se confondre.
+      if (prev && prev !== file && !(isModule(raw) && isModule(readCorpusText(join(workdir, prev))))) {
         report(`[N1 DOUBLON] "${key}" est déjà défini dans ${prev} et redéfini dans ${file}.`)
       }
       seenSymbols.set(key, file)
