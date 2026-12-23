@@ -80,16 +80,18 @@ const EN_LETTRES = ['une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'hu
  * Le SHA est celui du commit commenté. Un compte rendu en cours, partiel ou sans nombre ne compte pas.
  */
 export function fichiersRelus({ body, commit }: { body: string; commit: { oid: string } | null }): number {
+  // Forme fermée : le nombre porte sur des fichiers, et rien ne s'intercale entre l'annonce, le SHA et la ponctuation.
   const annonce =
-    /^[\s#*>]*(?:relecture (terminée)|(?:relecture|revue) statique (?:des (\p{L}+|\d+)|de la|du|d['’]une?) [^.:;]{1,60}?)(?: au|,| \()? ?SHA `?([0-9a-f]{7,40})`?(?:\)| ?[.,:;]|\s*$)/iu.exec(
+    /^[\s#*>]*(?:relecture (terminée)|(?:relecture|revue) statique (?:des (\p{L}+|\d+) (?:fichiers|fiches|traductions|analyses)|de la (?:fiche|traduction)|du fichier)(?: N[12]| v\d+)*) au SHA `?([0-9a-f]{7,40})`?(?=\s?[.,:]|\s*$)([^.;]*)/iu.exec(
       body,
     )
   if (!commit || !annonce || !commit.oid.startsWith((annonce[3] ?? '').toLowerCase())) return 0
   // Filet, au cas où la suite dirait que rien n'a été lu.
   if (
-    /impossible|inaccessible|incompl[eè]t|partielle|interrompue|reportée|en cours de relecture|reste(?:nt)? à (?:lire|relire|examiner)|pas (?:re)?lu|pas pu (?:l[ae]s? |tout )?(?:re)?lire/i.test(
+    /impossible|inaccessible|incompl[eè]t|partielle|interrompue|reportée|je (?:poursuis|continue|passe)|reste(?:nt)? à (?:lire|relire|examiner)|pas (?:re)?lu|pas pu (?:l[ae]s? |tout )?(?:re)?lire/i.test(
       body.slice(0, 400),
-    )
+    ) ||
+    /en cours|à suivre/i.test(annonce[4] ?? '')
   )
     return 0
   if (annonce[1]) return Number.POSITIVE_INFINITY

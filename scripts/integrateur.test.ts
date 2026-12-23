@@ -338,6 +338,17 @@ test('un train relu pendant le passage n’est pas fermé', () => {
   // Le train porte deux fiches : une relecture en cours, partielle ou sans nombre ne le couvre pas.
   expect(relu('Relecture statique des fiches au SHA abcdef0123 en cours. Je poursuis.')).toEqual([])
   expect(relu('Relecture statique des deux fiches au SHA abcdef0123 en cours.')).toEqual([])
+  for (const partielle of [
+    'Relecture statique des deux fiches (SHA abcdef0123) en cours. Première fiche relue, je poursuis sur la seconde.',
+    'Relecture statique des deux fiches au SHA abcdef0123, en cours.',
+    'Relecture statique des deux fiches au SHA abcdef0123. Première relue, je passe à la seconde.',
+    'Relecture statique des deux alinéas de la première fiche au SHA abcdef0123. Je passe à la seconde fiche.',
+    'Relecture statique des deux premières fiches au SHA abcdef0123.',
+  ])
+    expect(relu(partielle)).toEqual([])
+  expect(
+    relu('Relecture statique des deux fiches N1 au SHA abcdef0123, textes LEGI compris. CI en cours.'),
+  ).toEqual(['abcdef0123'])
   expect(relu('Relecture statique de la première fiche au SHA abcdef0123. La seconde suivra.')).toEqual([])
   const seule = { body: 'Relecture statique de la fiche au SHA abcdef0123.', commit: { oid: 'abcdef0123' } }
   expect(fichiersRelus(seule)).toBe(1)
