@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { sha256Hex } from '../packages/core/src/legi.ts'
@@ -9,6 +9,7 @@ import {
   comparer,
   comparerConstantes,
   constantes,
+  constantesDuCertificat,
   type Fiche,
   produire,
   sansTests,
@@ -263,6 +264,30 @@ describe('constantes de toutes les primitives', () => {
     ])
       expect(avec(profond, 'définition p égal à 6 mois et 3 750 €')?.verdict).toBe('non_comparable')
   })
+})
+
+test('un champ ajouté à n’importe quel niveau d’un certificat réel est signalé', () => {
+  const dossier = join(import.meta.dir, '../certificats')
+  let essais = 0
+  // R224-5 et R200-3 portent des délais, une exception, une exclusion et une autorisation ; R221-3 une élection.
+  for (const id of readdirSync(dossier).filter((x) => x.startsWith('LEGIARTI'))) {
+    const { representation } = JSON.parse(readFileSync(join(dossier, id, 'certificat.json'), 'utf8'))
+    const { primitives } = representation as Certificat['representation']
+    expect(constantesDuCertificat(primitives).inconnus).toEqual([])
+    const visiter = (x: unknown) => {
+      if (!x || typeof x !== 'object') return
+      if (!Array.isArray(x)) {
+        const objet = x as Record<string, unknown>
+        objet.seuil = { valeur: 5, unite: 'jour' }
+        expect(constantesDuCertificat(primitives).inconnus.length).toBeGreaterThan(0)
+        delete objet.seuil
+        essais++
+      }
+      Object.values(x).forEach(visiter)
+    }
+    visiter(primitives)
+  }
+  expect(essais).toBeGreaterThan(500)
 })
 
 test('aucun chiffre n’échappe à la lecture', () => {

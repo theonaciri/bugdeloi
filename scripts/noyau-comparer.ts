@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative, resolve } from 'node:path'
 import { CODES, normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 import type { Certificat } from '../packages/noyau/src/certificat.ts'
-import type { Designation, Mesure, Primitive, Unite } from '../packages/noyau/src/ir.ts'
+import type { Mesure, Primitive, Unite } from '../packages/noyau/src/ir.ts'
 
 const RACINE = resolve(import.meta.dir, '..')
 export const SORTIE = 'replications/noyau/comparaison.json'
@@ -148,15 +148,45 @@ const uniques = (l: Constante[]) =>
 /** Unités que Catala écrit avec un nombre nu. */
 const SANS_SIGNE = new Set<Unite>(['jour', 'mois', 'an', 'heure', 'point', 'unité', 'classe'])
 
-/** Champs connus de chaque primitive. Un champ de plus peut porter une constante : il interdit de conclure. */
-const CHAMPS: Record<Primitive['genre'], string[]> = {
-  valeur_fixée: ['objet', 'mesure'],
-  limite: ['objet', 'sens', 'mesure'],
-  peine: ['faits', 'emprisonnement', 'amende', 'classe'],
-  délai: ['depart', 'acte', 'mesure', 'depart_discute', 'exception', 'exclusion'],
-  autorisation: ['acte', 'circonstance', 'prealables'],
-  élection: ['fonction', 'tours_absolus'],
-  sans_calcul: ['motif'],
+/** Forme connue d'une donnée du certificat : une valeur simple, un objet aux champs connus, ou une liste. */
+type Forme = 'simple' | { [champ: string]: Forme } | [Forme]
+const PASSAGE: Forme = { debut: 'simple', fin: 'simple' }
+const MESURE: Forme = { valeur: 'simple', unite: 'simple', passage: PASSAGE }
+const DESIGNATION: Forme = {
+  texte: 'simple',
+  passage: PASSAGE,
+  renvois: [{ num: 'simple', code: 'simple', passage: PASSAGE, liste: 'simple' }],
+}
+/** Champs connus de chaque primitive. Un champ de plus, à tout niveau, peut porter une constante : il interdit de conclure. */
+const CHAMPS: Record<Primitive['genre'], { [champ: string]: Forme }> = {
+  valeur_fixée: { objet: DESIGNATION, mesure: MESURE },
+  limite: { objet: DESIGNATION, sens: 'simple', mesure: MESURE },
+  peine: { faits: DESIGNATION, emprisonnement: MESURE, amende: MESURE, classe: MESURE },
+  délai: {
+    depart: DESIGNATION,
+    acte: DESIGNATION,
+    mesure: MESURE,
+    depart_discute: 'simple',
+    exception: { circonstance: DESIGNATION, mesure: MESURE, passage: PASSAGE },
+    exclusion: DESIGNATION,
+  },
+  autorisation: { acte: DESIGNATION, circonstance: DESIGNATION, prealables: [DESIGNATION] },
+  élection: { fonction: DESIGNATION, tours_absolus: 'simple' },
+  sans_calcul: { motif: 'simple' },
+}
+
+/** Tout ce qui s'écarte de la forme connue, avec son chemin. `null` est admis partout : la donnée est absente du texte. */
+function ecartsDeForme(x: unknown, forme: Forme, ou: string): string[] {
+  if (x === null || x === undefined) return []
+  if (forme === 'simple') return typeof x === 'object' ? [`donnée inconnue dans ${ou}`] : []
+  if (Array.isArray(forme))
+    return Array.isArray(x) ? x.flatMap((y) => ecartsDeForme(y, forme[0], ou)) : [`liste attendue dans ${ou}`]
+  if (typeof x !== 'object' || Array.isArray(x)) return [`objet attendu dans ${ou}`]
+  return Object.entries(x).flatMap(([champ, y]) =>
+    Object.hasOwn(forme, champ)
+      ? ecartsDeForme(y, forme[champ] as Forme, `${ou}.${champ}`)
+      : [`champ inconnu « ${champ} » de ${ou}`],
+  )
 }
 
 function mesures(p: Primitive): (Mesure | Constante | null)[] {
@@ -187,56 +217,20 @@ const UNITES: Record<Unite, true> = {
   unité: true,
   classe: true,
 }
-const PASSAGE = ['debut', 'fin']
-const DESIGNATION = ['texte', 'passage', 'renvois']
-const DESIGNATIONS = [
-  'objet',
-  'faits',
-  'depart',
-  'acte',
-  'circonstance',
-  'exclusion',
-  'fonction',
-  'prealables',
-]
 
 /** Toutes les constantes du certificat, et ce que le comparateur ne sait pas y lire, à tous les niveaux. */
 export function constantesDuCertificat(primitives: Primitive[]) {
   const lues: Constante[] = []
   const inconnus: string[] = []
-  const controler = (objet: object | null | undefined, admis: string[], ou: string) => {
-    for (const champ of Object.keys(objet ?? {}))
-      if (!admis.includes(champ)) inconnus.push(`champ inconnu « ${champ} » de ${ou}`)
-  }
   for (const p of primitives) {
     if (!Object.hasOwn(CHAMPS, p.genre)) {
       inconnus.push(`primitive inconnue « ${p.genre} »`)
       continue
     }
     const ou = `« ${p.genre} »`
-    controler(p, ['genre', 'passage', ...CHAMPS[p.genre]], ou)
-    controler(p.passage, PASSAGE, `${ou}.passage`)
-    for (const [cle, valeur] of Object.entries(p)) {
-      if (!DESIGNATIONS.includes(cle)) continue
-      for (const d of [valeur].flat() as (Designation | null)[]) {
-        controler(d, DESIGNATION, `${ou}.${cle}`)
-        controler(d?.passage, PASSAGE, `${ou}.${cle}.passage`)
-        for (const r of d?.renvois ?? []) {
-          controler(r, ['num', 'code', 'passage', 'liste'], `${ou}.${cle}.renvois`)
-          controler(r.passage, PASSAGE, `${ou}.${cle}.renvois.passage`)
-        }
-      }
-    }
-    if (p.genre === 'délai' && p.exception) {
-      controler(p.exception, ['circonstance', 'mesure', 'passage'], `${ou}.exception`)
-      controler(p.exception.passage, PASSAGE, `${ou}.exception.passage`)
-      controler(p.exception.circonstance, DESIGNATION, `${ou}.exception.circonstance`)
-      controler(p.exception.circonstance?.passage, PASSAGE, `${ou}.exception.circonstance.passage`)
-    }
+    inconnus.push(...ecartsDeForme(p, { genre: 'simple', passage: PASSAGE, ...CHAMPS[p.genre] }, ou))
     for (const m of mesures(p)) {
       if (!m) continue
-      controler(m, ['valeur', 'unite', 'passage'], `la mesure de ${ou}`)
-      controler('passage' in m ? m.passage : null, PASSAGE, `la mesure de ${ou}, passage`)
       if (!Number.isSafeInteger(m.valeur) || !Object.hasOwn(UNITES, m.unite))
         inconnus.push(`mesure illisible de ${ou} : ${m.valeur} ${m.unite}`)
       lues.push({ valeur: m.valeur, unite: m.unite })
