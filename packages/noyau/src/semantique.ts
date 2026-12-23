@@ -24,7 +24,17 @@ import {
   v,
   val,
 } from './formule.ts'
-import type { Autorisation, Delai, Designation, Limite, Mesure, Primitive, Unite, ValeurFixee } from './ir.ts'
+import type {
+  Autorisation,
+  Delai,
+  Designation,
+  Limite,
+  Mesure,
+  Peine,
+  Primitive,
+  Unite,
+  ValeurFixee,
+} from './ir.ts'
 
 export interface Issue {
   nom: string
@@ -64,7 +74,7 @@ export interface Constante {
   nom: string
   titre: string
   mesure: Mesure
-  primitive: ValeurFixee
+  primitive: ValeurFixee | Peine
 }
 
 export interface Programme {
@@ -151,6 +161,7 @@ const UNITE_NOM: Record<Unite, string> = {
   heure: 'heures',
   point: 'points',
   unité: '',
+  classe: 'classe',
 }
 export function ecrireMesure(m: Mesure): string {
   const x = m.unite === 'centime' ? m.valeur / 100 : m.unite === 'millionième' ? m.valeur / 10_000 : m.valeur
@@ -621,7 +632,25 @@ export function programmer(primitives: Primitive[]): Programme {
         mesure: p.mesure,
         primitive: p,
       })
-    else if (p.genre === 'élection')
+    else if (p.genre === 'peine') {
+      const peines: [string, string, Mesure | null][] = [
+        [
+          `emprisonnement_en_${p.emprisonnement?.unite === 'an' ? 'ans' : 'mois'}`,
+          'Emprisonnement',
+          p.emprisonnement,
+        ],
+        ['amende', 'Amende', p.amende],
+        ['classe_de_contravention', "Classe de contravention dont l'amende s'applique", p.classe],
+      ]
+      for (const [nom, titre, mesure] of peines)
+        if (mesure)
+          prog.constantes.push({
+            nom: nommer(nom, { ...p.faits, texte: '' }, pris).replace(/_$/, ''),
+            titre: `${titre} prévu${titre === 'Emprisonnement' ? '' : 'e'} pour : ${p.faits.texte}`,
+            mesure,
+            primitive: p,
+          })
+    } else if (p.genre === 'élection')
       prog.elections.push({ nom: nommer('élection', p.fonction, pris), primitive: p })
   }
   return prog

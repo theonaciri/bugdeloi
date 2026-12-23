@@ -99,6 +99,16 @@ const FORMES: { suffixe: string; unite: Unite; echelle: bigint }[] = [
   { suffixe: '', unite: 'unité', echelle: 1n },
 ]
 
+const CLASSES = ['première', 'deuxième', 'troisième', 'quatrième', 'cinquième']
+/** « quatrième classe », « 4e classe », « 5 e classe » : cinq classes de contraventions, pas une de plus. */
+export function lireClasse(texte: string, decalage: number): Mesure | null {
+  const m = /^(?:([1-5]) ?(?:e|ème|re)|(\p{L}+)) classe$/u.exec(texte)
+  if (!m) return null
+  const valeur = m[1] ? Number(m[1]) : CLASSES.indexOf(m[2] ?? '') + 1
+  if (!valeur || /re classe$/.test(texte) !== (valeur === 1)) return null
+  return { valeur, unite: 'classe', passage: { debut: decalage, fin: decalage + texte.length } }
+}
+
 /** Lit `texte` en entier comme une mesure. `decalage` est sa position dans l'article. */
 export function lireMesure(texte: string, decalage: number): Mesure | null {
   for (const { suffixe, unite, echelle } of FORMES) {
@@ -171,9 +181,16 @@ const NOMS_UNITES: Record<Unite, string[]> = {
   heure: [' heures', ' heure'],
   point: [' points', ' point'],
   unité: [''],
+  classe: [' classe'],
 }
 /** Toutes les écritures admises d'une mesure. */
 export function ecrireMots(m: Mesure): string[] {
+  if (m.unite === 'classe') {
+    const n = m.valeur
+    const suffixes = n === 1 ? ['re', ' re'] : ['e', ' e', 'ème', ' ème']
+    const rang = { 1: 'première', 2: 'deuxième', 3: 'troisième', 4: 'quatrième', 5: 'cinquième' }[n]
+    return [...(rang ? [`${rang} classe`] : []), ...suffixes.map((s) => `${n}${s} classe`)]
+  }
   const echelle = m.unite === 'centime' ? 100 : m.unite === 'millionième' ? 10_000 : 1
   const [entiere, reste] = [Math.floor(m.valeur / echelle), m.valeur % echelle]
   const groupes = String(entiere).replace(/\B(?=(\d{3})+$)/g, ' ')

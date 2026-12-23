@@ -67,6 +67,148 @@ describe('nombres', () => {
   })
 })
 
+describe('peines', () => {
+  const FAIT = "Le fait de ne pas remettre le document prévu à l'article L. 1"
+  const lire = (t: string) => {
+    const r = reconnaitre(t)
+    if (!r.ok) return r.motif
+    const [p] = r.representation.primitives
+    if (p?.genre !== 'peine') return p?.genre
+    const m = (x: { valeur: number; unite: string } | null) => (x ? `${x.valeur} ${x.unite}` : '-')
+    return [m(p.emprisonnement), m(p.amende), m(p.classe), ...p.faits.renvois.map((x) => x.num)].join(' | ')
+  }
+  test('chaque écriture admise donne la peine du texte', () => {
+    const cas: [string, string][] = [
+      [`${FAIT} est puni d'une amende de 3 750 euros.`, '- | 375000 centime | - | L1'],
+      [`${FAIT}, est puni de 15 000 € d'amende.`, '- | 1500000 centime | - | L1'],
+      [
+        `${FAIT} est puni d'un emprisonnement d'un an et d'une amende de 3 750 euros.`,
+        '1 an | 375000 centime | - | L1',
+      ],
+      [
+        "La violation des interdictions prévues au II de l'article L. 2 est punie d'une peine d'emprisonnement de deux ans et d'une amende de 300 000 euros.",
+        '2 an | 30000000 centime | - | L2',
+      ],
+      [
+        `${FAIT} est puni de six mois d'emprisonnement et de 6 000 euros d'amende.`,
+        '6 mois | 600000 centime | - | L1',
+      ],
+      [
+        `${FAIT} est puni de l'amende prévue pour les contraventions de la quatrième classe.`,
+        '- | - | 4 classe | L1',
+      ],
+      [
+        `${FAIT} est puni de la peine d'amende prévue pour les contraventions de la 5 e classe.`,
+        '- | - | 5 classe | L1',
+      ],
+      [
+        "Le fait de méconnaître les dispositions des articles R. 1, R. 2-3 et D. 4 bis, sauf accord, est puni d'une amende de 10 euros.",
+        '- | 1000 centime | - | R1 | R2-3 | D4bis',
+      ],
+    ]
+    for (const [t, attendu] of cas) expect([t, lire(t)]).toEqual([t, attendu])
+  })
+  test('une conséquence cachée, une peine modulée ou un renvoi non lu sont refusés', () => {
+    const fin = "est puni d'une amende de 10 euros."
+    for (const t of [
+      // La peine ne finit pas la phrase.
+      `${FAIT} est puni d'une amende de 10 euros, prononcée autant de fois qu'il y a de salariés concernés.`,
+      `${FAIT} est puni d'une amende de 10 euros par salarié.`,
+      `${FAIT} est puni d'une amende de 10 euros. En cas de récidive, l'amende est doublée.`,
+      `${FAIT} est puni d'une amende de 10 euros ou d'un emprisonnement d'un an.`,
+      `${FAIT} est puni d'une amende pouvant atteindre 10 euros.`,
+      `${FAIT} est puni d'un emprisonnement de dix jours et d'une amende de 10 euros.`,
+      `${FAIT} est puni de l'amende prévue pour les contraventions de la sixième classe.`,
+      `${FAIT} n'${fin}`,
+      `${FAIT} peut être puni d'une amende de 10 euros.`,
+      // Une seconde règle est glissée dans la description.
+      `${FAIT} est interdit et ${fin}`,
+      `${FAIT} est puni d'un blâme et ${fin}`,
+      `Le fait de vendre, sans préjudice des peines encourues, ${fin}`,
+      `Le fait de vendre en récidive ${fin}`,
+      `En cas de récidive, le contrevenant ${fin}`,
+      // Un renvoi échappe à la lecture.
+      `Le fait de méconnaître les dispositions des articles L. 1 à L. 4 ${fin}`,
+      `Le fait de méconnaître les articles L. 1, L. 2 et L. 3 à L. 5 ${fin}`,
+      `Le fait de méconnaître les dispositions des 1° et 2° de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître les dispositions des I et II de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître le cinquième et le sixième alinéa de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître les dispositions des a et b de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître les dispositions de l'article L. 1 du code du travail ${fin}`,
+      `Le fait de méconnaître les dispositions des articles L. 1 et L. 2 du code du travail ${fin}`,
+      `Le fait de méconnaître l'article précédent ${fin}`,
+      `Le fait de méconnaître l'article L. 1-A ${fin}`,
+      `Le fait de méconnaître un décret ${fin}`,
+      `Le fait de méconnaître la loi ${fin}`,
+      // Revue adverse de #1222.
+      `Le fait de ne pas remettre le document prévu au I bis des articles L. 1 et L. 2 ${fin}`,
+      `Le fait de ne pas remettre le document prévu au a des articles L. 1 et L. 2 ${fin}`,
+      `Le fait de ne pas remettre le document prévu à l'article L. 1 undecies ${fin}`,
+      `Le fait de ne pas remettre le document prévu aux articles L. 1 et L. 2 et suivants ${fin}`,
+      `Le fait de ne pas remettre le document prévu à l'article L. 1, II ${fin}`,
+      `Le fait de ne pas remettre le document prévu à l'article L. 1, dans sa rédaction antérieure ${fin}`,
+      `Le fait de méconnaître les dispositions du I ainsi que du II de l'article L. 1 ${fin}`,
+      `Le fait de méconnaître les dispositions du I, et du II de l'article L. 1 ${fin}`,
+      `Le fait de vendre malgré le retrait constitue l'article L. 1 ${fin}`,
+      `Le fait de frauder entraîne le retrait de l'agrément et son auteur ${fin}`,
+      `Le fait de vendre fait obstacle à l'agrément et l'employeur ${fin}`,
+      `Le fait de vendre comporte retrait de l'agrément et l'employeur ${fin}`,
+      `Le fait de vendre menace la sécurité et le conducteur ${fin}`,
+      // Seconde revue adverse.
+      `Le fait de vendre sans autorisation demeure illicite et le professionnel ${fin}`,
+      `Le fait de diffuser des images ainsi que des messages sans autorisation fait obstacle à l'agrément et le professionnel ${fin}`,
+      `Le fait de vendre des documents autres que ceux de l'employeur est illicite et le professionnel ${fin}`,
+      `Le fait de vendre à une personne qui exerce est illicite et le professionnel ${fin}`,
+      // Troisième revue adverse : « ne … que » n'ouvre aucune proposition.
+      `Le fait de ne fournir que des renseignements inexacts fait obstacle à l'agrément et le professionnel ${fin}`,
+      `Le fait de ne remettre que des documents inexacts est illicite et le professionnel ${fin}`,
+      `Le fait de ne remettre que celle-ci est illicite et le professionnel ${fin}`,
+      // Quatrième revue adverse : verbe oublié, « dont » sans verbe, pronom pris pour un article.
+      `Le fait de fournir des renseignements inexacts fausse la concurrence et le professionnel ${fin}`,
+      `Le fait de ne pas fournir les documents demandés, dont le contrat, fait obstacle à l'agrément et le professionnel ${fin}`,
+      `Le fait de diffuser des images du mineur sans son accord le menace et le professionnel ${fin}`,
+      `Le fait de fournir des documents inexacts fausse la concurrence dont l'employeur ${fin}`,
+      `Le fait pour l'employeur ou le bailleur de vendre fausse la concurrence, et tout professionnel ${fin}`,
+      `La violation des obligations fausse la concurrence et l'agence est punie d'une amende de 10 euros.`,
+      `La violation des obligations ${fin}`,
+      // Cinquième revue adverse : l'exception du préambule ne se déduit pas d'une absence d'infinitif.
+      `Le fait de ne fournir que des renseignements inexacts fausse la concurrence et le professionnel ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et le professionnel ${fin}`,
+      `Le défaut de déclaration fausse la concurrence, et le professionnel ${fin}`,
+      `Le fait d'avoir vendu fausse la concurrence et le professionnel ${fin}`,
+      // Sixième revue adverse : un complément sépare « et » du second sujet.
+      `Le fait de fournir des renseignements inexacts fausse la concurrence et en cas de fraude le professionnel ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et dans ce cas le professionnel ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et en cas de refus de vendre, le professionnel ${fin}`,
+      `Le non-respect des conditions fausse la concurrence et en cas de fraude dans l'activité qu'il exerce le professionnel ${fin}`,
+      `Le non-respect des conditions prévues à l'article L. 1 fausse la concurrence et en application de l'article L. 2 le professionnel ${fin}`,
+      // Septième revue adverse : un seul sujet, deux verbes.
+      `Le fait de fournir des renseignements inexacts fausse la concurrence et, en cas de fraude, ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et en cas de fraude ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et à ce titre ${fin}`,
+      `Le non-respect des conditions de vente fausse la concurrence et de ce fait ${fin}`,
+      `Le fait de vendre à perte ou, sans autorisation, ${fin}`,
+      // Huitième revue adverse : verbes homographes trouvés en lisant tout le vocabulaire.
+      `Le défaut de paiement des cotisations légitime la suspension des droits et à compter de la mise en demeure ${fin}`,
+      `Le défaut de paiement des cotisations légitime la suspension des droits au terme des délais et des formalités ${fin}`,
+      `Le défaut de paiement prescrit la restitution des sommes et des droits ${fin}`,
+      // Neuvième revue adverse : un pronom devant un verbe homographe.
+      `Le fait de diffuser des images de personnes sans leur accord les menace et à la demande de ces personnes ${fin}`,
+      `Le fait de diffuser des images d'une personne sans son accord la menace et à la demande de cette personne ${fin}`,
+      `Le fait § de vendre ${fin}`,
+      `${FAIT} ${fin} ${FAIT.replace('L. 1', 'L. 2')} ${fin}`,
+    ])
+      expect([t, typeof lire(t) === 'string' && !lire(t)?.includes('|')]).toEqual([t, true])
+  })
+  test('la classe se relit, et une classe faussée est attrapée', () => {
+    const texte = "Le fait de vendre est puni de l'amende prévue pour les contraventions de la 5e classe."
+    const [p] = primitives(texte)
+    if (p?.genre !== 'peine' || !p.classe) throw new Error('classe non lue')
+    expect(relue(p.classe, texte)).toBe(true)
+    expect(relue({ ...p.classe, valeur: 4 }, texte)).toBe(false)
+  })
+})
+
 describe('grammaire', () => {
   test('une phrase dont un seul morceau n’est pas compris est refusée', () => {
     const refus: [string, string][] = [
@@ -393,6 +535,20 @@ describe('certificat', () => {
     expect(autre('mentionné au I de', ['I.- Le taux.', 'I quinquies.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné au I de', ['I.- Le taux. II.- Le montant.'])).toContain('incertain')
     expect(autre('mentionné à', ['Le montant.'])).toBe('Le montant.')
+    expect(autre('mentionné au I de', ['I. Un ; II. Deux.'])).toContain('incertain')
+    expect(autre('mentionné au I de', ['I. Un, II. Deux.'])).toContain('incertain')
+    expect(autre('mentionné au 1° de', ['1° Un, visé au 2° et aux 3° et 4° ;'])).toContain('Un')
+    // Revue adverse de #1222 : titres collés à la ponctuation.
+    for (const suite of [
+      ';2°) Deux.',
+      ' ; 2 °) Deux.',
+      ', 2°) Deux.',
+      ';2° Deux.',
+      '. 2°) Deux.',
+      ', 2° Deux.',
+      ' 2° Deux.',
+    ])
+      expect(autre('mentionné au 1° de', [`1° Un${suite}`])).toContain('incertain')
     // L3142-88 : LEGI coupe une phrase en deux lignes.
     const coupe = [
       "Le salarié informe l'employeur, prévu aux articles L. 2123-9,",
