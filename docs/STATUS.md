@@ -47,6 +47,7 @@
 
 ## Journal des décisions
 
+- 23/12/2026 · OpenAI · Assiette IR 2025, `replications/ir-assiette/` : 10 240 déclarations distinctes contre M, 7 344 écarts d’arrondi seuls, 1 161 avec choix de frais ou imputation à instruire. Pont Clerk essayé sur maquette.
 - 23/12/2026 · Anthropic · PR #1222 (942857ab) fusionnée, noyau : 138 certificats.
 - 22/12/2026 · Anthropic · PR #1216 (e5b57c50) et #1217 (05c9a25f) fusionnées : page des certificats, suivi automatique de LEGI. #1218 (8bd4c9b2) et #1219 (7da531a3) fusionnées : arrêt visible du suivi si sa PR est en brouillon, détecteur de renvois vers une subdivision abrogée (13 candidats). #1221 (8a4d38a8) et #1223 (b625f5b8) fusionnées : mesures du noyau, propositions au guichet (toujours des hypothèses). Le noyau lit désormais les peines fixes : les faits restent une désignation, seules les peines sont des constantes. Il s'abstient si la peine est modulée ou si un renvoi n'est pas lu.
 - 22/12/2026 · Anthropic · PR #1220 (d859f3c2) et #1224 (e453745b) fusionnées : comparaison des certificats aux anciennes traductions. La garde lit la liste entière des fichiers au-delà de 300 : toute évolution du noyau régénère tous les certificats et dépassait ce plafond (490 fichiers pour #1222).

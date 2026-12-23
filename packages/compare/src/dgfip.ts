@@ -68,7 +68,7 @@ export function dgfipInputs(scenario: Scenario, mapping: DgfipMapping) {
   return fields
 }
 
-async function runM(inputs: Record<string, number>[], outputs: string[], executablePath: string) {
+export async function runM(inputs: Record<string, number>[], outputs: string[], executablePath: string) {
   const binary = Bun.file(executablePath)
   if (!(await binary.exists())) throw new Error('Construire le moteur DGFiP avec infra/mlang/build.sh.')
   const executable = await binary.bytes()
