@@ -203,6 +203,62 @@ test('sortie déterministe, sur un dépôt minimal', () => {
   }
 })
 
+describe('constantes de toutes les primitives', () => {
+  const m = (valeur: number, unite: Unite) => ({ valeur, unite, passage: { debut: 0, fin: 0 } })
+  const avec = (p: object, corps: string) => {
+    const c = certificat(0, 'centime')
+    c.representation.primitives = [p] as never
+    return comparer(c, [], traduction(corps))
+  }
+  const peine = {
+    genre: 'peine',
+    emprisonnement: m(6, 'mois'),
+    amende: m(375_000, 'centime'),
+    classe: null,
+  }
+
+  test('peine : emprisonnement et amende', () => {
+    expect(avec(peine, 'définition p égal à 6 mois et 3 750 €')?.verdict).toBe('valeurs_identiques')
+    expect(avec(peine, 'définition p égal à 3 750 €')?.absentes_de_l_ancienne).toEqual([
+      { valeur: 6, unite: 'mois' },
+    ])
+    expect(avec(peine, 'définition p égal à 6 et 3 750 €')?.verdict).toBe('non_comparable')
+  })
+  test('classe en nombre nu : unité non établie', () => {
+    const p = { genre: 'peine', emprisonnement: null, amende: null, classe: m(5, 'classe') }
+    const r = avec(p, 'définition classe égal à 5')
+    expect(r?.verdict).toBe('non_comparable')
+    expect(r?.unite_non_etablie).toEqual([{ valeur: 5, unite: 'classe' }])
+  })
+  test('classe écrite dans un nom : ni absente ni identique', () => {
+    const p = { genre: 'peine', emprisonnement: null, amende: null, classe: m(5, 'classe') }
+    const r = avec(p, 'définition q égal à CinquièmeClasse')
+    expect(r?.verdict).toBe('non_comparable')
+    expect(r?.raison).toContain('dans un nom')
+    expect(r?.absentes_de_l_ancienne).toEqual([])
+  })
+  test('délai et son exception', () => {
+    const p = { genre: 'délai', mesure: m(8, 'jour'), exception: { mesure: m(3, 'jour') } }
+    expect(avec(p, 'définition d égal à 8 jour')?.absentes_de_l_ancienne).toEqual([
+      { valeur: 3, unite: 'jour' },
+    ])
+    expect(avec(p, 'définition d égal à si u alors 3 jour sinon 8 jour')?.verdict).toBe('valeurs_identiques')
+  })
+  test('nombre de tours d’une élection', () => {
+    const r = avec({ genre: 'élection', tours_absolus: 2 }, 'définition tour égal à 2')
+    expect(r?.verdict).toBe('non_comparable')
+    expect(r?.unite_non_etablie).toEqual([{ valeur: 2, unite: 'unité' }])
+  })
+  test('primitive ou champ inconnu : non comparable, avec sa raison', () => {
+    const nouvelle = avec({ genre: 'taux_progressif' }, 'définition p égal à 6 mois')
+    expect(nouvelle?.verdict).toBe('non_comparable')
+    expect(nouvelle?.raison).toBe('primitive inconnue « taux_progressif »')
+    const champ = avec({ ...peine, jours_amende: m(90, 'jour') }, 'définition p égal à 6 mois et 3 750 €')
+    expect(champ?.verdict).toBe('non_comparable')
+    expect(champ?.raison).toContain('jours_amende')
+  })
+})
+
 test('aucun chiffre n’échappe à la lecture', () => {
   const lire = (code: string) => constantes(code, ['2016-07-01']).map((c) => c.valeur)
   // La borne de version est une assertion sur `date_d_application`, pas un nom qui lui ressemble.
