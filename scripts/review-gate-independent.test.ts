@@ -16,6 +16,7 @@ import {
   type GateContext,
   type GateState,
   inert,
+  judgedFiles,
   latestVerdict,
   MARKER,
   MAX_COMMENT_CHARS,
@@ -387,6 +388,37 @@ describe('porte', () => {
     expect(evaluate(state({ truncated: true }), ctx).state).toBe('failure')
     expect(evaluate(state({ changedFiles: 2 }), ctx).state).toBe('failure')
     expect(evaluate(state({ isDraft: true }), ctx).state).toBe('pending')
+  })
+
+  test('plus de 300 fichiers : liste lue dans les arbres, garde-fou compris ; compte incohérent refusé', async () => {
+    const blobs = [...Array.from({ length: 300 }, (_, i) => `f${i}.json`), 'AGENTS.md']
+    const read = async (sha: string) => ({
+      truncated: false,
+      tree: sha === head ? blobs.map((path) => ({ path, mode: '100644', type: 'blob', sha: path })) : [],
+    })
+    const diff = blobs.map((p) => `diff --git a/${p} b/${p}\n+diff --git x y\n`).join('')
+    // La comparaison n'en donne que 300 : le garde-fou n'y est pas.
+    const compared = { merge_base_commit: { sha: base }, files: [{ filename: 'f0.json' }] }
+    const whole = await judgedFiles(compared, head, 301, diff, read)
+    expect(whole.files).toHaveLength(301)
+    expect(privileged(whole.files).length).toBeGreaterThan(0)
+    expect(evaluate(state(whole), ctx).reason).not.toContain('trop grande')
+    for (const bad of [
+      await judgedFiles(compared, head, 302, diff, read),
+      await judgedFiles(compared, head, 301, diff.slice(diff.indexOf('diff --git a/f1.json')), read),
+    ]) {
+      expect(evaluate(state(bad), ctx)).toMatchObject({
+        state: 'failure',
+        reason: 'PR trop grande pour être contrôlée en entier.',
+      })
+    }
+    // Jusqu'à 300 fichiers, rien ne change : la comparaison fait foi et les arbres ne sont pas lus.
+    const small = await judgedFiles(compared, head, 1, '', () => Promise.reject(new Error('lu')))
+    expect(small).toEqual({
+      files: [{ path: 'f0.json', previousPath: undefined }],
+      changedFiles: 1,
+      truncated: false,
+    })
   })
 
   test('CI rouge ou en cours', () => {

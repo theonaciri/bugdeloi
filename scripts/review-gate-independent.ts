@@ -16,7 +16,15 @@
  * Le relecteur ne voit que la consigne et le diff ; il ne publie rien lui-même, l'orchestrateur dépose son verdict.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { GUARD_PHRASE, isGuardFile, isGuardReview, strictest } from './review-gate.ts'
+import {
+  expectedCount,
+  type GitTree,
+  GUARD_PHRASE,
+  isGuardFile,
+  isGuardReview,
+  strictest,
+  treeChanges,
+} from './review-gate.ts'
 
 export const CONTEXT = 'independent-review-gate'
 export const CONSIGNES = ['corpus', 'plateforme'] as const
@@ -1155,19 +1163,43 @@ interface PullData {
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
-/** Diff relu : fichiers, base de fusion et texte du diff entre la base visée et la tête. */
-async function readDiff(base: string, head: string) {
-  const path = `/repos/${repository}/compare/${base}...${head}`
-  const compared = await api<{
-    merge_base_commit: { sha: string }
-    files?: { filename: string; previous_filename?: string }[]
-  }>(path)
-  const diff = await request(path, { accept: 'application/vnd.github.diff' })
-  return {
-    mergeBase: compared.merge_base_commit.sha,
-    files: (compared.files ?? []).map((f) => ({ path: f.filename, previousPath: f.previous_filename })),
-    diff,
+/** Au-delà, l'API de comparaison ne donne pas tous les fichiers. */
+const COMPARE_LIMIT = 300
+
+export interface Compared {
+  merge_base_commit: { sha: string }
+  files?: { filename: string; previous_filename?: string }[]
+}
+
+/**
+ * Fichiers jugés et leur nombre attendu. Au-delà de 300, ils sont lus dans les arbres Git de la base de fusion et de la
+ * tête, et le diff doit avoir une section par fichier annoncé, sinon la PR est tenue pour tronquée.
+ */
+export async function judgedFiles(
+  compared: Compared,
+  head: string,
+  announced: number,
+  diff: string,
+  read: (sha: string, recursive: boolean) => Promise<GitTree>,
+): Promise<{ files: ChangedFile[]; changedFiles: number; truncated: boolean }> {
+  if (announced <= COMPARE_LIMIT) {
+    const files = (compared.files ?? []).map((f) => ({ path: f.filename, previousPath: f.previous_filename }))
+    return { files, changedFiles: announced, truncated: false }
   }
+  const files = await treeChanges(compared.merge_base_commit.sha, head, read)
+  const sections = diff.match(/^diff --git /gm)?.length ?? 0
+  return { files, changedFiles: expectedCount(files, announced), truncated: sections !== announced }
+}
+
+/** Diff relu : fichiers, base de fusion et texte du diff entre la base visée et la tête. */
+async function readDiff(base: string, head: string, announced: number) {
+  const path = `/repos/${repository}/compare/${base}...${head}`
+  const compared = await api<Compared>(path)
+  const diff = await request(path, { accept: 'application/vnd.github.diff' })
+  const judged = await judgedFiles(compared, head, announced, diff, (sha, recursive) =>
+    api<GitTree>(`/repos/${repository}/git/trees/${sha}${recursive ? '?recursive=1' : ''}`),
+  )
+  return { mergeBase: compared.merge_base_commit.sha, ...judged, diff }
 }
 
 /** État d'une PR, statut actuel de la porte sur son commit et texte du diff. */
@@ -1193,8 +1225,12 @@ async function readState(
   const headCommit = pr.head.nodes[0]?.commit
   // Les contrôles lus doivent porter sur la révision jugée elle-même.
   if (headCommit?.oid !== pr.headRefOid) throw new Error('Commit de tête changé pendant la lecture.')
-  // Fichiers et diff du commit jugé, par comparaison entre SHA (300 fichiers au plus : au-delà, refus).
-  const { mergeBase, files, diff } = await readDiff(pr.baseRefOid, pr.headRefOid)
+  // Fichiers et diff du commit jugé, par comparaison entre SHA ; au-delà de 300 fichiers, voir `judgedFiles`.
+  const { mergeBase, files, changedFiles, truncated, diff } = await readDiff(
+    pr.baseRefOid,
+    pr.headRefOid,
+    pr.changedFiles,
+  )
   const rollup = headCommit.statusCheckRollup?.contexts
   const guardApprovals: GateState['guardApprovals'] = []
   for (const review of pr.reviews.nodes) {
@@ -1226,8 +1262,12 @@ async function readState(
     description: pr.body ?? '',
     isDraft: pr.isDraft,
     files,
-    changedFiles: pr.changedFiles,
-    truncated: pr.commits.totalCount > 100 || (rollup?.totalCount ?? 0) > 100 || pr.reviews.totalCount > 100,
+    changedFiles,
+    truncated:
+      truncated ||
+      pr.commits.totalCount > 100 ||
+      (rollup?.totalCount ?? 0) > 100 ||
+      pr.reviews.totalCount > 100,
     commits: pr.commits.nodes.map((n) => ({
       message: n.commit.message,
       merge: n.commit.parents.totalCount > 1,
