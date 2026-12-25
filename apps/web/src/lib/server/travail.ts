@@ -355,7 +355,7 @@ export function texteTache(
     '  Témoins :',
     ...TEMOINS.map((t) => `  - ${t}`),
     '  Écris donc une seule règle de hors champ par motif, sans la répéter ailleurs. Une entrée absente veut dire « inconnue », jamais « sans objet » : pour « sans objet », crée une variante.',
-    '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, ajoute alors son identifiant ici.',
+    '- confirmations : laisse [], avec une exception dès le premier envoi : une habilitation nue classée hors_perimetre qui contient des mots de condition ou d’obligation (« Sauf disposition contraire, … sont fixées par décret »). Explique-le dans sa raison et mets son identifiant. Sinon, n’ajoute un identifiant que si le serveur le demande.',
     '',
     'RÈGLES : appuie-toi sur ce texte et, s’ils sont fournis, sur les articles liés, jamais sur ta mémoire. N’ajoute aucune condition absente du texte. Une donnée inconnue ne vaut jamais « non ».',
     '',

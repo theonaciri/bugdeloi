@@ -12,7 +12,7 @@ import {
 export const CLASSES_SANS_CALCUL = [
   '  effet = change le droit sans rien calculer : obligation, interdiction, assimilation, affectation d’une charge, séparation imposée, sanction, ou renvoi qui rend d’autres dispositions applicables à des personnes ou à une situation. Un passage qui fixe un montant, un taux, un seuil ou un délai est calculable, pas effet.',
   '  hors_perimetre = aucun effet : annonce, habilitation nue (« un décret fixe les modalités »), présentation. Un renvoi conditionnel n’est jamais hors_perimetre. En cas de doute, ce n’est pas hors_perimetre.',
-  `- effets : un élément ou plus par segment « effet » : {"segment":"A2","genre":"extension","personnes":"qui est visé","condition":"quand, ou vide si le texte n’en pose aucune","effet":"ce que cela impose ou change","articles":["R. 331-5"]}. genre : ${GENRES.join(' | ')}. articles : les dispositions visées, recopiées mot pour mot du segment, ou []. Chaque article que le segment nomme doit y figurer.`,
+  `- effets : un élément ou plus par segment « effet » : {"segment":"A2","genre":"extension","personnes":"qui est visé","condition":"quand, ou vide si le texte n’en pose aucune","effet":"ce que cela impose ou change","articles":["R. 331-5"]}. genre : ${GENRES.join(' | ')}. articles : les dispositions visées, recopiées mot pour mot du segment, ou []. Chaque article que le segment nomme doit y figurer. Pour le genre « extension », la liste n’est jamais vide : sans numéro d’article, recopie les mots qui désignent les dispositions étendues (« la section 4 du chapitre 2 du présent titre », « les mêmes dispositions »).`,
 ]
 
 /**
@@ -40,7 +40,7 @@ export function texteTri(source: ArticleSource): string {
       ? `- mesures : [{id, usage, explication}], une par mesure : ${mesures.map((m) => `${m.id} = « ${m.texte} » (${m.segment})`).join(' ; ')}. usage : ${USAGES.join(' | ')}.`
       : '- mesures : [], le texte n’en contient aucune.',
     ...CLASSES_SANS_CALCUL,
-    '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, ajoute alors son identifiant.',
+    '- confirmations : laisse [], avec une exception dès le premier envoi : une habilitation nue classée hors_perimetre qui contient des mots de condition ou d’obligation (« Sauf disposition contraire, … sont fixées par décret »). Explique-le dans sa raison et mets son identifiant. Sinon, n’ajoute un identifiant que si le serveur le demande.',
     '',
     'Appuie-toi sur ce texte seul, jamais sur ta mémoire.',
   ].join('\n')
