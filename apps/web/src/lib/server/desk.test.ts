@@ -19,6 +19,7 @@ import { newDeskTaskFilter, notaText, sectionPathField } from './desk-catalog.ts
 import { createDeskRateLimiter, DEFAULT_MAX_REQUESTS } from './desk-http.ts'
 import { deskInput, parseBeatBatch, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
 import { frozenInterfaces } from './interfaces.ts'
+import { taskJourney } from './work.ts'
 
 const leaseId = '78dd2fef-c09b-4fd6-9d8c-ad2b495347fb'
 
@@ -253,6 +254,115 @@ test.skipIf(!reachable)(
           },
           { accessMode: 'read write' },
         )
+      } finally {
+        await client.end()
+      }
+    }
+  },
+)
+
+test.skipIf(!reachable)(
+  'une analyse rendue n’est plus distribuée quand son article a dépassé N0',
+  async () => {
+    const client = createSql(url, { max: 1 })
+    const database = drizzle(client, { schema })
+    const textId = 'LEGITEXT999000000003'
+    const id = 'LEGIARTI999000000031'
+    const taskId = `analyst-${id}`
+    const text = 'Disposition fictive.'
+    const setLevel = async (level: 'N0' | 'N1' | 'N2' | 'REF' | null) => {
+      await database.delete(articleStatus).where(eq(articleStatus.articleId, id))
+      if (level)
+        await database.insert(articleStatus).values({ articleId: id, level, flags: [], evidence: {} })
+    }
+    const cases = [
+      { level: null, open: true },
+      { level: 'N0', open: true },
+      { level: 'N1', open: false },
+      { level: 'N2', open: false },
+      { level: 'REF', open: false },
+    ] as const
+    try {
+      await database.insert(legalText).values({ id: textId, title: 'Code fictif' })
+      await database.insert(legalArticle).values({
+        id,
+        textId,
+        num: '1',
+        etat: 'VIGUEUR',
+        type: 'AUTONOME',
+        dateDebut: '2000-01-01',
+        contentText: text,
+        textSha256: sha256Hex(text),
+      })
+      await database.insert(deskTask).values({
+        id: taskId,
+        role: 'analyst',
+        payload: {
+          node: id,
+          legal_units: [
+            {
+              legiarti: id,
+              date_debut: '2000-01-01',
+              date_fin: null,
+              text,
+              text_sha256: sha256Hex(text),
+              source_url: '',
+            },
+          ],
+          interface: null,
+          context_pack: { objective: 'Donnée de test', code_title: '', article_number: null },
+          blind_to: [],
+          allowed_paths: [`analyses/${id}.md`],
+        },
+      })
+      for (const [index, { level, open }] of cases.entries()) {
+        await setLevel(level)
+        const claim = await claimTask(database, {
+          handle: `analyste-${index}`,
+          role: 'analyst',
+          family: 'openai',
+        })
+        expect(claim?.task.id ?? null).toBe(open ? taskId : null)
+        if (claim) await updateLease(database, claim.lease, 'other')
+        const detail = await taskJourney(taskId, database)
+        expect(detail?.column).toBe(open || level === 'REF' ? 'todo' : 'done')
+        if (open) expect(detail?.position).toBe(1)
+        else expect(detail?.position).toBeNull()
+        if (level === 'REF') expect(detail?.blockedReason).toContain('référence externe')
+        else expect(detail?.blockedReason).toBeNull()
+      }
+      // Une révision demandée reste distribuable même après N1 ; une reprise suspendue n'a pas de rang.
+      await setLevel('N1')
+      const [initial] = await database.select().from(deskTask).where(eq(deskTask.id, taskId))
+      if (!initial) throw new Error('Tâche initiale manquante')
+      const revisionId = taskId + '-v2'
+      await database.insert(deskTask).values({
+        id: revisionId,
+        role: 'analyst',
+        payload: { ...initial.payload, revision: { version: 2, motif: 'Contre-exemple' } },
+      })
+      try {
+        expect(await taskJourney(revisionId, database)).toMatchObject({
+          column: 'todo',
+          position: 1,
+          blockedReason: null,
+        })
+        await database.update(deskTask).set({ priority: -4 }).where(eq(deskTask.id, revisionId))
+        expect(await taskJourney(revisionId, database)).toMatchObject({
+          column: 'todo',
+          position: null,
+          blockedReason: 'La tâche est suspendue : le guichet ne la distribue pas pour l’instant.',
+        })
+      } finally {
+        await database.delete(deskTask).where(eq(deskTask.id, revisionId))
+      }
+    } finally {
+      try {
+        await database.delete(event).where(eq(event.subject, taskId))
+        await database.delete(deskTask).where(eq(deskTask.id, taskId))
+        await database.delete(articleStatus).where(eq(articleStatus.articleId, id))
+        await database.delete(legalArticle).where(eq(legalArticle.textId, textId))
+        await database.delete(legalText).where(eq(legalText.id, textId))
       } finally {
         await client.end()
       }
