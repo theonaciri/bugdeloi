@@ -375,6 +375,8 @@ export type DeskLeaseContext = {
   contrat?: string
   /** Travail demandé par l'agent. */
   role?: 'analyst' | 'translate'
+  /** Classement seul demandé explicitement ; false pour les nouveaux baux de rédaction. */
+  tri?: boolean
   /** Pseudo déclaré d'un dépôt reçu par /api/traductions, sans compte. */
   origine?: string
 }

@@ -12,6 +12,8 @@ réactiver plus tard. Les règles actives sont la constante `POLICY` de [la gard
 - Une PR hors corpus garde la relecture indépendante décrite plus bas.
 - Une PR qui modifie les garde-fous attend toujours la revue administrateur « garde-fous approuvés »
   sur son SHA de tête, qui remplace l'approbation de CodeRabbit.
+- Les branches `reception/…` ne peuvent jamais être fusionnées : propositions publiques, même si le brouillon
+  est marqué prêt. Seul le train distinct passe les contrôles d'intégration.
 - La garde ne demande plus aucune revue à CodeRabbit : la minuterie locale devient sans effet.
 - Au-delà de 300 fichiers, l'API de comparaison est incomplète : la garde lit alors la liste entière dans les arbres Git
   des deux commits.

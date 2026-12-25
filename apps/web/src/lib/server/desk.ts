@@ -35,8 +35,8 @@ type Assignment = {
   family: NonNullable<TaskRow['leaseFamily']>
   /** Guichet MCP : bail plus long sans battement, et accès aux suites d'un travail commencé. */
   context?: DeskLeaseContext
-  /** Ce modèle peut critiquer et reprendre les fiches difficiles. Absent : décidé d'après son nom. */
-  fort?: boolean
+  /** Droit de tenter une critique selon les validations observées, jamais selon le nom du modèle. */
+  critique?: boolean
 }
 type BatchAssignment = {
   handle: string
@@ -94,18 +94,14 @@ export async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<Clai
 const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workError}
   where ${workError.taskId} = ${deskTask.id} and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`
 
-/**
- * Modèles qui écrivent, corrigent, critiquent et traduisent. Les autres ne font que classer (décision du mainteneur du
- * 22/12/2026). Coût par fiche intégrée : `/modeles`. Pour la critique, après 20 validations jugées, le
- * propre résultat du modèle décide (`peutCritiquer`).
- */
-const MODELES_FORTS = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
 /** Priorité d'une fiche rédigée qui attend son critique. */
 export const PRIORITE_CRITIQUE = 25
 /** Une première traduction reste accessible par lots et respecte la pause du pseudo. */
 export const FICHE_RELUE = 5
-const REFUS_AVANT_MODELE_FORT = 2
-export const fortParDefaut = (model: string) => MODELES_FORTS.test(model)
+/** Baux antérieurs au 25/12 : conserver le formulaire déjà remis, pas une habilitation par modèle. */
+const ANCIEN_MODE_REDACTION = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
+export const classementDuBail = (context: DeskLeaseContext) =>
+  context.tri ?? (!ANCIEN_MODE_REDACTION.test(context.model) && context.role !== 'translate')
 
 /**
  * Dépôt fait depuis la réouverture d'une traduction publiée. Une lecture ou un refus plus ancien porte sur un programme
@@ -116,7 +112,7 @@ export const depotDuCycle = sql`${workSubmission.createdAt} > coalesce((
 ), '-infinity')`
 
 /** Suite d'un travail commencé, à servir avant tout autre, jamais à une session qui a déjà travaillé sur l'article. */
-async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: boolean, family: string) {
+async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, critique: boolean, family: string) {
   const [row] = await tx
     .select({ id: deskTask.id })
     .from(deskTask)
@@ -132,11 +128,11 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, fort: 
         sql`not (${deskTask.priority} = ${PRIORITE_CRITIQUE} and exists (select 1 from ${workSubmission}
           where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.status} = 'a_critiquer'
             and ${workSubmission.family} = ${family}))`,
-        fort
-          ? undefined
-          : sql`${deskTask.priority} <> ${PRIORITE_CRITIQUE} and (select count(*) from ${workSubmission} where ${workSubmission.taskId} = ${deskTask.id}
-              and ${workSubmission.status} = 'refusee' and ${depotDuCycle}
-              and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256') < ${REFUS_AVANT_MODELE_FORT}`,
+        // Les tests aveugles viennent d'une autre famille déclarée et d'une autre session.
+        sql`not (${deskTask.role} = 'translate' and ${deskTask.priority} = 10 and exists (select 1 from ${workSubmission}
+          where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.status} = 'lecture'
+            and ${depotDuCycle} and ${workSubmission.family} = ${family}))`,
+        critique ? undefined : ne(deskTask.priority, PRIORITE_CRITIQUE),
         sql`not exists (select 1 from ${workSubmission}
           where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.session} = ${session})`,
         pasRenoncee(session),
@@ -185,13 +181,13 @@ export async function nouvelleTraductionRelue(tx: Tx) {
 
 async function reserveInTx(
   tx: Tx,
-  { handle, role, family, context, fort, node }: Assignment,
+  { handle, role, family, context, critique, node }: Assignment,
 ): Promise<ClaimedTask | null> {
-  // Un petit modèle classe des articles neufs ; écrire, corriger et critiquer reviennent aux autres.
-  const petit = context ? !fortParDefaut(context.model) : false
+  // Le classement est une tâche explicite et facultative, accessible à tous les modèles.
+  const tri = context?.tri === true
   const urgent =
-    context && !petit && !node
-      ? await urgentTask(tx, role, context.session, fort ?? fortParDefaut(context.model), family)
+    context && !tri && !node
+      ? await urgentTask(tx, role, context.session, critique ?? true, family)
       : undefined
   let relue =
     !urgent && !node && context && role === 'translate' ? await nouvelleTraductionRelue(tx) : undefined
@@ -209,7 +205,7 @@ async function reserveInTx(
               currentDeskTask,
               neededDeskTask,
               context ? pasRenoncee(context.session) : undefined,
-              petit
+              tri
                 ? sql`(not (${deskTask.payload} ? 'revision') or ${deskTask.payload}->'revision'->>'exclusion' = 'true') and not exists (select 1 from ${workSubmission}
                     where ${workSubmission.taskId} = ${deskTask.id}
                       and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256')`

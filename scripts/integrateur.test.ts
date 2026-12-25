@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
   aRelancer,
+  brancheReception,
   composer,
   corpsOrigines,
   decider,
@@ -17,6 +18,7 @@ import {
   oublies,
   parcours,
   placeDuDepot,
+  receptionEnAttente,
   remettreAuDepart,
   requeteFusions,
   resteAuteur,
@@ -414,4 +416,14 @@ test('un train oublié par la relecture repart, sauf si la relecture est en pann
   expect(numeros([t(1, 0, true), t(2, 5, true)], 60)).toEqual([])
   expect(numeros([t(1, 5, false), t(2, 0, true)], 60)).toEqual([])
   expect(numeros([t(1, 0, false), t(2, 5, false)], 60)).toEqual([])
+})
+
+test('une réception est exclusivement un dépôt externe compilé qui attend les tests aveugles', () => {
+  const d = { role: 'translate', step: 'traduction', status: 'lecture', handle: 'api:marie' } as const
+  expect(brancheReception(42)).toBe('reception/42')
+  expect(receptionEnAttente(d)).toBe(true)
+  expect(receptionEnAttente({ ...d, status: 'retenue' })).toBe(false)
+  expect(receptionEnAttente({ ...d, status: 'ecartee' })).toBe(false)
+  expect(receptionEnAttente({ ...d, handle: 'agent' })).toBe(false)
+  expect(receptionEnAttente({ ...d, step: 'tests' })).toBe(false)
 })

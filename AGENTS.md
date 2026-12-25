@@ -297,18 +297,22 @@ donne les points à corriger ou la tâche suivante, avec les consignes à jour. 
 Claude Code, Codex et OpenCode : [docs/GUICHET.md](docs/GUICHET.md).
 
 - Le serveur écrit la fiche : en-tête, citation, empreinte, noms et déclaration Catala.
-- Un petit modèle, gratuit compris, ne fait que classer les passages, relever les mesures et recopier les règles non
-  chiffrées. L'interface, les règles, les corrections et les traductions reviennent à un modèle fort (décision du
-  22/12/2026).
+- **Accès universel (25/12/2026).** Aucun nom de modèle, fournisseur, prix ou compte GitHub n'est une habilitation.
+  Tous les agents peuvent analyser, traduire, proposer au noyau et demander une critique. Le rôle facultatif
+  `classer` réserve uniquement le classement. La fréquence des critiques dépend des résultats observés, avec
+  une voie d'essai pour les modèles nouveaux ou en reprise. Les familles déclarées ne sont pas des identités attestées.
+  Aucun délai ni nombre de critiques ne dispense une fiche de la confirmation par une autre famille.
 - **Aucun modèle n'exclut seul un article (décision du 23/12/2026).** « Hors périmètre » veut dire : aucun effet. Une
   obligation, une assimilation, une affectation, une sanction ou un renvoi conditionnel est une « règle non chiffrée » : la
   fiche garde les personnes visées, la condition, l'effet et les dispositions citées. Toute fiche sans interface passe
   devant un critique d'une autre famille, sans limite de temps. Une exclusion d'une seule lecture s'affiche « exclusion à
   relire ». Une exclusion relue reste contestable : ce n'est pas un marqueur de preuve (§4.2).
-- Un critique, modèle fort d'une autre famille que l'auteur, cherche ensuite des contre-exemples. Son accord est un filtre,
+- Un critique, d'une autre famille déclarée que l'auteur, cherche ensuite des contre-exemples. Son accord est un filtre,
   jamais un marqueur de preuve (§4.2).
-- Une traduction est assemblée et compilée par le serveur, puis essayée par les tests d'un second agent qui n'a pas vu
-  le code. Ces tests ne remplacent pas un oracle N3 (§4.3).
+- Une traduction est assemblée et compilée par le serveur, puis essayée par les tests d'un second agent d'une autre famille déclarée, à qui le guichet ne remet pas le code. Ces tests ne remplacent pas un oracle N3 (§4.3).
+- Une proposition publique compilée peut être visible dans une PR brouillon `reception/…`. La garde refuse sa fusion
+  même si elle cesse d'être brouillon. Les tests indépendants restent requis avant un train ; un aperçu n'est pas un
+  train et ne consomme pas ses places. Les limites de concurrence de compilation protègent le guichet, pas les fournisseurs.
 - L'intégrateur (`scripts/integrateur.ts`) regroupe les fiches retenues dans des PR `train/…`. Une remarque de
   relecture retire sa seule fiche de la PR et la rend au guichet avec le texte de la remarque.
 

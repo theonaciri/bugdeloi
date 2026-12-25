@@ -76,6 +76,14 @@ const pull = (over: Partial<PullState> = {}): PullState => ({
   truncated: false,
   ...over,
 })
+test('une réception publique ne peut être fusionnée même si le brouillon est marqué prêt', () => {
+  for (const isDraft of [true, false]) {
+    const verdict = evaluateWith(pull({ branch: 'reception/123', isDraft }), POLICY)
+    expect(verdict.state).toBe('failure')
+    expect(verdict.reason).toContain('Proposition publique')
+  }
+})
+
 const comment = (author: string, ...bodies: string[]) => ({
   author,
   bodies,
