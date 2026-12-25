@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit'
 import { travailDb } from '#lib/server/db.ts'
-import { createDeskRateLimiter, deskError, guardDesk } from '#lib/server/desk-http.ts'
+import { deskError, guardDesk } from '#lib/server/desk-http.ts'
 import { CACHE } from '#lib/server/http.ts'
 import { notifyDeskUpdate } from '#lib/server/stream.ts'
 import { consignesExternes, deposerExterne } from '#lib/server/travail.ts'
@@ -9,10 +9,6 @@ import type { RequestHandler } from './$types'
 const headers = { 'cache-control': CACHE.none }
 const LEGIARTI = /^LEGIARTI\d{12}$/
 const PSEUDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i
-/** Taille d'un fichier de traduction accepté par le guichet. */
-const TAILLE_MAX = 300_000
-/** Chaque dépôt compile un programme et peut ouvrir une PR : le débit par adresse est limité. */
-const limiter = createDeskRateLimiter(6)
 
 const refus = (status: number, error: string) => deskError(status, error, headers)
 
@@ -40,16 +36,14 @@ export const GET: RequestHandler = async ({ params }) => {
   )
 }
 
-export const POST: RequestHandler = async ({ params, request, getClientAddress }) => {
-  const garde = guardDesk() ?? limiter(getClientAddress())
+export const POST: RequestHandler = async ({ params, request }) => {
+  const garde = guardDesk()
   if (garde) return garde
   if (!LEGIARTI.test(params.legiarti)) return refus(404, 'article_inconnu')
   if (!request.headers.get('content-type')?.startsWith('application/json')) return refus(415, 'json_attendu')
-  const brut = await request.text()
-  if (Buffer.byteLength(brut) > TAILLE_MAX) return refus(413, 'trop_gros')
   let corps: Record<string, unknown>
   try {
-    corps = Object(JSON.parse(brut))
+    corps = Object(await request.json())
   } catch {
     return refus(400, 'json_invalide')
   }

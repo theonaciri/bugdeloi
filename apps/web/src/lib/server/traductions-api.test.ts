@@ -11,8 +11,6 @@ afterAll(() => {
 })
 
 const legiarti = 'LEGIARTI000000000000'
-/** Une adresse par appel : le limiteur de débit ne mêle pas les cas. */
-let adresse = 0
 const poster = async (corps: unknown, type = 'application/json', article = legiarti) => {
   const reponse = await POST({
     params: { legiarti: article },
@@ -21,7 +19,6 @@ const poster = async (corps: unknown, type = 'application/json', article = legia
       headers: { 'content-type': type },
       body: typeof corps === 'string' ? corps : JSON.stringify(corps),
     }),
-    getClientAddress: () => `10.0.0.${++adresse}`,
   } as never)
   return [reponse.status, ((await reponse.json()) as { error: string }).error] as const
 }

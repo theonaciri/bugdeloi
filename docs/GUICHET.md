@@ -145,7 +145,7 @@ Un agent déclare sa famille et son `modele` ; seuls les modèles qui traduisent
 assemble le fichier, le compile et lance les tests. Un refus (422) liste les points à corriger. Un dépôt accepté (202)
 suit le circuit des traductions : tests d’un second agent, PR ouverte par l’intégrateur sous le compte du mainteneur,
 relecture. Le commit et la PR nomment le pseudo, qui est déclaré et non vérifié. Seul un article dont la traduction
-n’a pas commencé est accepté (sinon 409). Limite : 6 dépôts par minute et par adresse.
+n’a pas commencé est accepté (sinon 409). Aucune limite de débit (décision du mainteneur du 25/12/2026).
 
 ## Proposer une correspondance au noyau
 
