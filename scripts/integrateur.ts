@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, like, sql } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
@@ -151,7 +151,14 @@ const VERBES = { analyst: 'Analyser', translate: 'Traduire' } as const
 type Role = keyof typeof VERBES
 
 export function messageCommit(
-  depots: { taskId: string; family: string; model: string; role: string }[],
+  depots: {
+    taskId: string
+    family: string
+    model: string
+    role: string
+    auteur?: string | undefined
+    remaniee?: boolean
+  }[],
 ): string {
   const [premier] = depots
   if (!premier) throw new Error('Commit sans dépôt')
@@ -159,6 +166,17 @@ export function messageCommit(
     `${VERBES[premier.role as Role]} ${depots.length} article${depots.length > 1 ? 's' : ''} au guichet (${premier.model})`,
     '',
     ...depots.map((d) => `BugDeLoi-Task: ${d.taskId}`),
+    ...depots.flatMap((d) =>
+      d.auteur
+        ? [
+            d.remaniee
+              ? `BugDeLoi-Origine: ${d.taskId}, proposition initiale de « ${d.auteur} » par /api/traductions, corrigée ou arbitrée au guichet`
+              : `BugDeLoi-Origine: ${d.taskId}, dépôt externe par /api/traductions, auteur « ${d.auteur} »`,
+          ]
+        : [],
+    ),
+    // Gardé par la fusion en un seul commit : l'auteur reste nommé sur main.
+    ...[...new Set(depots.flatMap((d) => (d.auteur ? [`Co-authored-by: ${signature(d.auteur)}`] : [])))],
     `BugDeLoi-Role: ${premier.role}`,
     `BugDeLoi-Family: ${premier.family}`,
     `BugDeLoi-Model: ${premier.model}`,
@@ -1037,11 +1055,14 @@ async function ouvrir(role: Role): Promise<boolean> {
     const reprise = reprises.get(d.taskId)
     return Boolean(reprise) && (!reprise?.depuis || d.createdAt > new Date(reprise.depuis))
   }
+  const origines = await originesExternes(depots.map((d) => d.taskId))
   const places = new Map(
     depots.map((d) => {
       const fichier = join(DEPOT, d.path)
       const publie = existsSync(fichier) ? readFileSync(fichier, 'utf8') : null
-      return [d.id, placeDuDepot(d, publie, reprend(d))]
+      const place = placeDuDepot(d, publie, reprend(d))
+      // Un dépôt externe ne fait qu'ajouter au corpus : il ne remplace jamais un fichier de main.
+      return [d.id, origines.has(d.taskId) && place !== 'ajouter' ? 'ecarter' : place]
     }),
   )
   const deja = depots.filter((d) => places.get(d.id) === 'ecarter')
@@ -1085,12 +1106,31 @@ async function ouvrir(role: Role): Promise<boolean> {
   depots = depots.filter((d) => pris.some((p) => p.id === d.id))
   if (depots.length === 0) return false
 
-  const groupes = Map.groupBy(depots, (d) => `${d.family}\n${d.model}`)
+  const groupes = Map.groupBy(depots, (d) => {
+    const auteur = origines.get(d.taskId)?.auteur ?? ''
+    return `${d.family}\n${d.model}\n${auteur}\n${resteAuteur(d.handle, auteur)}`
+  })
   for (const groupe of groupes.values()) {
     git('add', '--', ...groupe.map((d) => d.path))
-    git('commit', '--quiet', '-m', messageCommit(groupe))
+    const auteur = origines.get(groupe[0]?.taskId ?? '')?.auteur
+    const signe = auteur !== undefined && resteAuteur(groupe[0]?.handle ?? '', auteur)
+    git(
+      'commit',
+      '--quiet',
+      ...(signe ? [`--author=${signature(auteur)}`] : []),
+      '-m',
+      messageCommit(groupe.map((d) => ({ ...d, auteur, remaniee: !signe }))),
+    )
   }
   git('push', '--quiet', 'origin', `HEAD:refs/heads/${branche}`)
+  const externes = new Map(
+    depots.flatMap((d) => {
+      const origine = origines.get(d.taskId)
+      return origine
+        ? [[d.taskId, { ...origine, remaniee: !resteAuteur(d.handle, origine.auteur) }] as const]
+        : []
+    }),
+  )
   const calculables = depots.filter((d) => /```catala/.test(d.content)).length
   const url = commande(
     [
@@ -1104,9 +1144,11 @@ async function ouvrir(role: Role): Promise<boolean> {
       '--head',
       branche,
       '--title',
-      `${VERBES[role]} ${depots.length} articles (guichet)`,
+      `${externes.size ? '[Auteur externe] ' : ''}${VERBES[role]} ${depots.length} articles (guichet)`,
       '--body',
-      role === 'translate' ? corpsTraductions(depots) : corpsPr(depots, calculables),
+      role === 'translate'
+        ? corpsOrigines(externes) + corpsTraductions(depots)
+        : corpsPr(depots, calculables),
     ],
     RACINE,
   ).sortie
@@ -1122,6 +1164,51 @@ async function ouvrir(role: Role): Promise<boolean> {
     )
   log(`train #${numero} ouvert : ${depots.length} fiches, dont ${calculables} avec interface`)
   return true
+}
+
+/**
+ * Tâches dont un auteur a déposé sans compte GitHub. La recherche porte sur la tâche : après un arbitrage ou une
+ * correction, le dépôt publié est celui d'un autre agent.
+ */
+async function originesExternes(taches: string[]): Promise<Map<string, { auteur: string }>> {
+  if (taches.length === 0) return new Map()
+  const lignes = await db
+    .select({ taskId: workSubmission.taskId, handle: workSubmission.handle })
+    .from(workSubmission)
+    .where(
+      and(
+        inArray(workSubmission.taskId, taches),
+        like(workSubmission.handle, 'api:%'),
+        // Une traduction rouverte est corrigée par le guichet : elle remplace le fichier et ne garde pas cette origine.
+        sql`not exists (select 1 from ${deskTask}
+          where ${deskTask.id} = ${workSubmission.taskId} and ${deskTask.payload} ? 'retraduction')`,
+      ),
+    )
+  return new Map(lignes.map((l) => [l.taskId, { auteur: l.handle.slice(4) }]))
+}
+
+/** Auteur Git d'un dépôt externe. Le domaine `.invalid` ne désigne aucune personne ni aucun compte. */
+/**
+ * Le dépôt externe n'est l'auteur que si la version retenue est restée la sienne. Après un arbitrage ou une correction,
+ * le guichet a pu réécrire les règles : le déposant garde le crédit de la proposition, pas la signature.
+ */
+export const resteAuteur = (handle: string, auteur: string) => handle === `api:${auteur}`
+
+export const signature = (auteur: string) => `${auteur} (dépôt externe) <${auteur}@depot-externe.invalid>`
+
+export function corpsOrigines(origines: Map<string, { auteur: string; remaniee?: boolean }>): string {
+  if (origines.size === 0) return ''
+  const lignes = [...origines].map(([tache, o]) =>
+    o.remaniee
+      ? `> - \`${tache}\` : proposé par « ${o.auteur} », puis corrigé ou arbitré au guichet.`
+      : `> - \`${tache}\` : écrit par « ${o.auteur} ».`,
+  )
+  return `> [!IMPORTANT]
+> **Le titulaire du compte qui ouvre cette PR n'est pas l'auteur des traductions ci-dessous.** Elles ont été
+> déposées sans compte GitHub par \`/api/traductions\`. Les pseudos sont déclarés et non vérifiés.
+${lignes.join('\n')}
+
+`
 }
 
 function corpsTraductions(

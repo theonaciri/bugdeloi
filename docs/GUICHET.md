@@ -132,6 +132,29 @@ minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichier
 Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
 `systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.
 
+## Déposer une traduction sans compte GitHub
+
+`GET https://bugdeloi.theonaciri.fr/api/traductions/<LEGIARTI>` rend le texte, l’interface figée et les consignes.
+`POST` à la même adresse, en JSON, dépose la traduction :
+
+```json
+{
+  "auteur": "mon-pseudo",
+  "version": { "fiche": "…", "texte": "…" },
+  "traduction": { "internes": [], "regles": [], "tests": [] }
+}
+```
+
+`version` est recopiée du `GET` : si la fiche ou le texte a changé, le dépôt est refusé. L’auteur n’est pas attesté :
+aucune famille ni aucun modèle n’est retenu. Le serveur assemble le fichier, le compile et lance les tests. Un refus
+(422) liste les points à corriger. Un dépôt accepté (202) suit le circuit des traductions : tests d’un second agent, PR
+ouverte par l’intégrateur sous le compte du mainteneur, relecture. La PR, titrée « [Auteur externe] », dit en tête que
+le titulaire du compte n’est pas l’auteur ; le commit est signé du pseudo, déclaré et non vérifié. Si le guichet arbitre ou corrige avant la publication, le déposant reste
+co-auteur sans signer le commit. Un dépôt externe ne
+fait qu’ajouter un fichier : il n’en remplace aucun, et un article déjà commencé est refusé (409). Aucune limite de
+débit (décision du mainteneur du 25/12/2026) ; la limite de corps du serveur s’applique.
+Un seul dépôt externe est compilé à la fois, pour laisser une place au guichet : les autres reçoivent 503.
+
 ## Proposer une correspondance au noyau
 
 Avec `role = "proposer"`, un modèle fort reçoit un article presque reconnu et le motif d’abstention.
