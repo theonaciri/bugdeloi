@@ -2066,6 +2066,11 @@ export async function deposerExterne(
       node: demande.legiarti,
     })
     if (!claim) return null
+    // Ajouts seuls : ni reprise d'une traduction publiée, ni fichier déjà présent au corpus.
+    if (claim.task.retraduction || traductionPubliee(claim.task.allowed_paths[0] ?? '')) {
+      await tx.update(deskTask).set(libre).where(eq(deskTask.id, claim.task.id))
+      return null
+    }
     // Un travail déjà commencé attend un second agent ou une correction : on ne s'y substitue pas.
     const [commence] = await tx
       .select({ id: workSubmission.id })

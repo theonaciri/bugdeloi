@@ -88,11 +88,20 @@ test('le commit déclare la tâche, le rôle, la famille et le modèle', () => {
   expect(message).toContain('BugDeLoi-Family: deepseek')
 })
 
-test('un dépôt reçu sans compte GitHub garde son origine dans le commit et la PR', () => {
-  const origine = 'dépôt de « marie » par /api/traductions, sans compte GitHub'
-  const depot = { taskId: 'translate-1', family: 'humain', model: 'humain', role: 'translate', origine }
-  expect(messageCommit([depot])).toContain(`BugDeLoi-Origine: translate-1, ${origine}`)
-  expect(corpsOrigines(new Map([['translate-1', origine]]))).toContain('Pseudo déclaré, non vérifié')
+test('un dépôt reçu sans compte GitHub nomme son auteur dans le commit et la PR', () => {
+  const depot = {
+    taskId: 'translate-1',
+    family: 'humain',
+    model: 'humain',
+    role: 'translate',
+    auteur: 'marie',
+  }
+  const message = messageCommit([depot])
+  expect(message).toContain('BugDeLoi-Origine: translate-1')
+  expect(message).toContain('Co-authored-by: marie (dépôt externe) <marie@depot-externe.invalid>')
+  const corps = corpsOrigines(new Map([['translate-1', { auteur: 'marie' }]]))
+  expect(corps).toContain("n'est pas l'auteur")
+  expect(corps).toContain('écrit par « marie »')
   expect(corpsOrigines(new Map())).toBe('')
 })
 
