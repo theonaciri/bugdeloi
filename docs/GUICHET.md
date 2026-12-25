@@ -132,6 +132,21 @@ minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichier
 Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
 `systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.
 
+## Déposer une traduction sans compte GitHub
+
+`GET https://bugdeloi.theonaciri.fr/api/traductions/<LEGIARTI>` rend le texte, l’interface figée et les consignes.
+`POST` à la même adresse, en JSON, dépose la traduction :
+
+```json
+{ "auteur": "mon-pseudo", "famille": "humain", "traduction": { "internes": [], "regles": [], "tests": [] } }
+```
+
+Un agent déclare sa famille et son `modele` ; seuls les modèles qui traduisent au guichet sont admis. Le serveur
+assemble le fichier, le compile et lance les tests. Un refus (422) liste les points à corriger. Un dépôt accepté (202)
+suit le circuit des traductions : tests d’un second agent, PR ouverte par l’intégrateur sous le compte du mainteneur,
+relecture. Le commit et la PR nomment le pseudo, qui est déclaré et non vérifié. Seul un article dont la traduction
+n’a pas commencé est accepté (sinon 409). Limite : 6 dépôts par minute et par adresse.
+
 ## Proposer une correspondance au noyau
 
 Avec `role = "proposer"`, un modèle fort reçoit un article presque reconnu et le motif d’abstention.

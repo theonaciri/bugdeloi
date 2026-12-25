@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, like, sql } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
@@ -151,7 +151,7 @@ const VERBES = { analyst: 'Analyser', translate: 'Traduire' } as const
 type Role = keyof typeof VERBES
 
 export function messageCommit(
-  depots: { taskId: string; family: string; model: string; role: string }[],
+  depots: { taskId: string; family: string; model: string; role: string; origine?: string }[],
 ): string {
   const [premier] = depots
   if (!premier) throw new Error('Commit sans dépôt')
@@ -159,6 +159,7 @@ export function messageCommit(
     `${VERBES[premier.role as Role]} ${depots.length} article${depots.length > 1 ? 's' : ''} au guichet (${premier.model})`,
     '',
     ...depots.map((d) => `BugDeLoi-Task: ${d.taskId}`),
+    ...depots.flatMap((d) => (d.origine ? [`BugDeLoi-Origine: ${d.taskId}, ${d.origine}`] : [])),
     `BugDeLoi-Role: ${premier.role}`,
     `BugDeLoi-Family: ${premier.family}`,
     `BugDeLoi-Model: ${premier.model}`,
@@ -1085,10 +1086,16 @@ async function ouvrir(role: Role): Promise<boolean> {
   depots = depots.filter((d) => pris.some((p) => p.id === d.id))
   if (depots.length === 0) return false
 
+  const origines = await originesExternes(depots.map((d) => d.taskId))
   const groupes = Map.groupBy(depots, (d) => `${d.family}\n${d.model}`)
   for (const groupe of groupes.values()) {
     git('add', '--', ...groupe.map((d) => d.path))
-    git('commit', '--quiet', '-m', messageCommit(groupe))
+    git(
+      'commit',
+      '--quiet',
+      '-m',
+      messageCommit(groupe.map((d) => ({ ...d, origine: origines.get(d.taskId) }))),
+    )
   }
   git('push', '--quiet', 'origin', `HEAD:refs/heads/${branche}`)
   const calculables = depots.filter((d) => /```catala/.test(d.content)).length
@@ -1106,7 +1113,9 @@ async function ouvrir(role: Role): Promise<boolean> {
       '--title',
       `${VERBES[role]} ${depots.length} articles (guichet)`,
       '--body',
-      role === 'translate' ? corpsTraductions(depots) : corpsPr(depots, calculables),
+      role === 'translate'
+        ? corpsTraductions(depots) + corpsOrigines(origines)
+        : corpsPr(depots, calculables),
     ],
     RACINE,
   ).sortie
@@ -1122,6 +1131,31 @@ async function ouvrir(role: Role): Promise<boolean> {
     )
   log(`train #${numero} ouvert : ${depots.length} fiches, dont ${calculables} avec interface`)
   return true
+}
+
+/**
+ * Tâches dont un auteur a déposé sans compte GitHub. La recherche porte sur la tâche : après un arbitrage ou une
+ * correction, le dépôt publié est celui d'un autre agent.
+ */
+async function originesExternes(taches: string[]): Promise<Map<string, string>> {
+  const lignes = await db
+    .select({ taskId: workSubmission.taskId, handle: workSubmission.handle })
+    .from(workSubmission)
+    .where(and(inArray(workSubmission.taskId, taches), like(workSubmission.handle, 'api:%')))
+  return new Map(
+    lignes.map((l) => [
+      l.taskId,
+      `dépôt de « ${l.handle.slice(4)} » par /api/traductions, sans compte GitHub`,
+    ]),
+  )
+}
+
+export function corpsOrigines(origines: Map<string, string>): string {
+  if (origines.size === 0) return ''
+  const lignes = [...origines].map(
+    ([tache, origine]) => `- \`${tache}\` : ${origine}. Pseudo déclaré, non vérifié.`,
+  )
+  return `\n\n**Origine.**\n${lignes.join('\n')}`
 }
 
 function corpsTraductions(

@@ -28,6 +28,8 @@ import { catalaPath, compiledCorpusArticles, frozenInterfaces, sectionTitles } f
 
 type TaskRow = typeof deskTask.$inferSelect
 type Assignment = {
+  /** Article demandé nommément : aucune autre tâche n'est réservée. */
+  node?: string
   handle: string
   role: TaskRow['role']
   family: NonNullable<TaskRow['leaseFamily']>
@@ -183,15 +185,16 @@ export async function nouvelleTraductionRelue(tx: Tx) {
 
 async function reserveInTx(
   tx: Tx,
-  { handle, role, family, context, fort }: Assignment,
+  { handle, role, family, context, fort, node }: Assignment,
 ): Promise<ClaimedTask | null> {
   // Un petit modèle classe des articles neufs ; écrire, corriger et critiquer reviennent aux autres.
   const petit = context ? !fortParDefaut(context.model) : false
   const urgent =
-    context && !petit
+    context && !petit && !node
       ? await urgentTask(tx, role, context.session, fort ?? fortParDefaut(context.model), family)
       : undefined
-  let relue = !urgent && context && role === 'translate' ? await nouvelleTraductionRelue(tx) : undefined
+  let relue =
+    !urgent && !node && context && role === 'translate' ? await nouvelleTraductionRelue(tx) : undefined
   const [available] =
     urgent || relue
       ? [urgent]
@@ -201,6 +204,7 @@ async function reserveInTx(
           .where(
             and(
               eq(deskTask.role, role),
+              node ? sql`${deskTask.payload}->>'node' = ${node}` : undefined,
               role === 'translate' ? inArray(deskTask.priority, [0, FICHE_RELUE]) : eq(deskTask.priority, 0),
               currentDeskTask,
               neededDeskTask,
@@ -287,7 +291,7 @@ async function reserveInTx(
           .select(taskArticle)
           .from(legalArticle)
           .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
-          .where(newDeskTaskFilter(role))
+          .where(and(newDeskTaskFilter(role), node ? eq(legalArticle.id, node) : undefined))
           .orderBy(legalArticle.id)
           .limit(1)
           .for('update', { of: legalArticle, skipLocked: true })

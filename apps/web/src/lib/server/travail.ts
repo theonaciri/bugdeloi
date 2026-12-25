@@ -133,6 +133,8 @@ export const DEPOTS_PAR_SESSION = 12
 export const REFUS_MAX = 6
 /** `redaction` : article trié par un petit modèle, à écrire par un modèle fort. `seconde` et `arbitrage` : traductions. */
 const PRIORITE = { redaction: 5, seconde: 10, arbitrage: 20, critique: PRIORITE_CRITIQUE } as const
+/** Préfixe du pseudo d'un dépôt reçu sans compte GitHub. */
+export const ORIGINE_API = 'api:'
 /** Passages de critique avant la PR, si chacun trouve encore un défaut. */
 export const TOURS_DE_CRITIQUE = 3
 /** Passages au-delà desquels des critiques qui se contredisent sur une fiche sans interface la mettent en pause. */
@@ -1453,7 +1455,9 @@ async function horsRole(tx: Tx, row: Ligne, identite: Identite): Promise<boolean
     const candidate = await aCritiquer(tx, row.id, sha256)
     if (candidate?.depot.family === identite.famille) return true
   }
-  if (fortParDefaut(identite.modele)) return false
+  // Une personne sans compte GitHub dépose sa propre traduction par /api/traductions.
+  if (fortParDefaut(identite.modele) || (row.role === 'translate' && identite.famille === 'humain'))
+    return false
   if (row.role === 'translate' || (row.payload.revision && !row.payload.revision.exclusion)) return true
   const [depot] = await tx
     .select({ id: workSubmission.id })
@@ -2013,4 +2017,93 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
     await attendre(tx, contenu('traduction', form, content), PRIORITE.seconde)
     return { etat: 'accepte', suite: 'seconde_lecture', identite }
   })
+}
+
+// ─── Dépôt sans compte GitHub (/api/traductions) ────────────────────────────────────────────────
+
+export type DepotExterne =
+  | { etat: 'indisponible' }
+  | { etat: 'modele_refuse' }
+  | { etat: 'refuse'; erreurs: Erreur[] }
+  | { etat: 'accepte'; suite: string; tache: string }
+
+/** Ce qu'il faut pour écrire la traduction d'un article ; `null` sans interface figée. */
+export async function consignesExternes(database: Db, legiarti: string): Promise<string | null> {
+  const contrat = contratDe(legiarti)
+  if (!contrat) return null
+  const source = await database.transaction((tx) => lireArticle(tx, legiarti))
+  const segments = decouper(source.html)
+  return texteTraduction(source, contrat, segments, relever(segments), [], undefined, { genre: 'traduire' })
+}
+
+/**
+ * Prend la traduction d'un article encore vierge et la dépose dans la même requête, avec les contrôles du guichet.
+ * Rien n'est gardé sous bail : après un refus, l'auteur corrige et renvoie. L'intégrateur publie ensuite la PR.
+ */
+export async function deposerExterne(
+  database: Db,
+  demande: { legiarti: string; auteur: string; modele: string; famille: string; traduction: unknown },
+): Promise<DepotExterne> {
+  const contrat = contratDe(demande.legiarti)
+  if (!contrat || nomDejaPris(contrat.declaration, demande.legiarti)) return { etat: 'indisponible' }
+  const identite = lireIdentite({ modele: demande.modele, famille: demande.famille })
+  if (identite.famille !== 'humain' && !fortParDefaut(identite.modele)) return { etat: 'modele_refuse' }
+  nomPris('')
+
+  const prise = await database.transaction(async (tx) => {
+    const context: DeskLeaseContext = {
+      session: identite.session,
+      model: identite.modele,
+      directives: [],
+      refusals: 0,
+      contrat: contrat.empreinte,
+    }
+    const claim = await claimOneInTx(tx, {
+      handle: identite.pseudo,
+      role: 'translate',
+      family: identite.famille,
+      context,
+      node: demande.legiarti,
+    })
+    if (!claim) return null
+    // Un travail déjà commencé attend un second agent ou une correction : on ne s'y substitue pas.
+    const [commence] = await tx
+      .select({ id: workSubmission.id })
+      .from(workSubmission)
+      .where(eq(workSubmission.taskId, claim.task.id))
+      .limit(1)
+    if (commence) {
+      await tx.update(deskTask).set(libre).where(eq(deskTask.id, claim.task.id))
+      return null
+    }
+    return { bail: claim.lease, tache: claim.task.id }
+  }, readWrite)
+  if (!prise) return { etat: 'indisponible' }
+
+  const lacher = () =>
+    database.transaction(
+      (tx) =>
+        tx
+          .update(deskTask)
+          .set(libre)
+          .where(eq(deskTask.leaseDigest, sha256Hex(prise.bail))),
+      readWrite,
+    )
+  try {
+    const verdict = await deposerTravail(database, prise.bail, demande.traduction)
+    if (verdict.etat === 'refuse') return { etat: 'refuse', erreurs: verdict.erreurs }
+    if (verdict.etat !== 'accepte') return { etat: 'indisponible' }
+    // L'origine reste lisible dans la base, puis dans le commit et la PR.
+    await database.transaction(
+      (tx) =>
+        tx
+          .update(workSubmission)
+          .set({ handle: `${ORIGINE_API}${demande.auteur}` })
+          .where(eq(workSubmission.leaseDigest, sha256Hex(prise.bail))),
+      readWrite,
+    )
+    return { etat: 'accepte', suite: verdict.suite, tache: prise.tache }
+  } finally {
+    await lacher()
+  }
 }

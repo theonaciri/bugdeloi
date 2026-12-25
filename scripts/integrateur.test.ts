@@ -6,6 +6,7 @@ import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
   aRelancer,
   composer,
+  corpsOrigines,
   decider,
   depassee,
   fichesEnErreur,
@@ -85,6 +86,14 @@ test('le commit déclare la tâche, le rôle, la famille et le modèle', () => {
   const message = messageCommit([{ taskId: 'analyst-1', family: 'deepseek', model: 'm', role: 'analyst' }])
   expect(message).toContain('BugDeLoi-Task: analyst-1')
   expect(message).toContain('BugDeLoi-Family: deepseek')
+})
+
+test('un dépôt reçu sans compte GitHub garde son origine dans le commit et la PR', () => {
+  const origine = 'dépôt de « marie » par /api/traductions, sans compte GitHub'
+  const depot = { taskId: 'translate-1', family: 'humain', model: 'humain', role: 'translate', origine }
+  expect(messageCommit([depot])).toContain(`BugDeLoi-Origine: translate-1, ${origine}`)
+  expect(corpsOrigines(new Map([['translate-1', origine]]))).toContain('Pseudo déclaré, non vérifié')
+  expect(corpsOrigines(new Map())).toBe('')
 })
 
 test('reprend un retrait interrompu, puis clôt les fils des fiches parties', () => {
