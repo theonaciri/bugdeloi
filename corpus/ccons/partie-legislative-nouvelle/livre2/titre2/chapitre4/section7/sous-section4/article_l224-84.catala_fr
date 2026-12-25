@@ -1,0 +1,313 @@
+#### Article L224-84|LEGIARTI000032226517
+
+Le professionnel ne peut, directement ou indirectement, faire supporter au consommateur qui exerce son droit de rétractation aucun coût, y compris ceux afférents à d'éventuels services fournis avant l'exercice de son droit de rétractation.
+
+Interface `ConsoL224_84@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit les conditions de champ, les coûts mis à la charge et restitués, ainsi que la lecture retenue lorsqu’elle est choisie. La sortie `manquement` qualifie le manquement et `coûts_encore_supportés_par_le_consommateur` donne, lorsqu’il est connu, le coût resté à la charge du consommateur.
+
+```catala
+déclaration énumération ConsoL224_84LectureRestitution:
+  -- ConsoL224_84LectureChargeDéfinitive
+  -- ConsoL224_84LectureCoûtImposé
+
+déclaration énumération ConsoL224_84Manquement:
+  -- ConsoL224_84HorsChamp
+  -- ConsoL224_84ApplicationInconnue
+  -- ConsoL224_84AucunManquement
+  -- ConsoL224_84ManquementCaractérisé
+  -- ConsoL224_84CoûtsInconnus
+  -- ConsoL224_84ManquementÀQualifier
+
+déclaration champ d'application ConsoL224_84:
+  entrée date_d_application contenu date
+  entrée contrat_soumis_à_la_section contenu optionnel de booléen
+  entrée droit_de_rétractation_exercé contenu optionnel de booléen
+  entrée coûts_mis_à_la_charge_du_consommateur contenu optionnel de argent
+  entrée coûts_restitués_au_consommateur contenu optionnel de argent
+  entrée appréciation_lecture_restitution contenu optionnel de ConsoL224_84LectureRestitution
+  résultat manquement contenu ConsoL224_84Manquement
+  résultat coûts_encore_supportés_par_le_consommateur contenu optionnel de argent
+  interne hors_champ contenu booléen
+  interne application_inconnue contenu booléen
+  interne dans_le_champ contenu booléen
+  interne coûts_absents contenu booléen
+  interne coûts_nuls contenu booléen
+  interne coûts_positifs contenu booléen
+  interne restitution_présente contenu booléen
+  interne lecture_coût_imposé contenu booléen
+  interne lecture_charge_définitive contenu booléen
+  interne reste_calculé contenu optionnel de argent
+  interne restitution_totale contenu booléen
+  interne restitution_partielle contenu booléen
+  interne coûts_mis_non_négatif contenu booléen
+  interne coûts_restitués_non_négatifs contenu booléen
+  interne restitution_ne_dépasse_pas_les_coûts contenu booléen
+
+champ d'application ConsoL224_84:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Cohérence des entrées : un coût mis à la charge ou restitué ne peut pas être négatif, et la restitution ne dépasse pas le coût mis à la charge.
+  assertion coûts_mis_non_négatif
+  assertion coûts_restitués_non_négatifs
+  assertion restitution_ne_dépasse_pas_les_coûts
+
+  définition coûts_mis_non_négatif égal à
+    selon coûts_mis_à_la_charge_du_consommateur sous forme
+    -- Absent : vrai
+    # Article L224-84 : aucun coût ne peut être supporté ; un coût présent est donc au moins égal à 0 €.
+    -- Présent contenu montant_coûts : montant_coûts >= 0 €
+
+  définition coûts_restitués_non_négatifs égal à
+    selon coûts_restitués_au_consommateur sous forme
+    -- Absent : vrai
+    # Article L224-84 : aucun coût ne peut être supporté ; un coût restitué est donc au moins égal à 0 €.
+    -- Présent contenu montant_restitué : montant_restitué >= 0 €
+
+  définition restitution_ne_dépasse_pas_les_coûts égal à
+    selon coûts_mis_à_la_charge_du_consommateur sous forme
+    -- Absent : vrai
+    -- Présent contenu montant_coûts : (selon coûts_restitués_au_consommateur sous forme
+      -- Absent : vrai
+      -- Présent contenu montant_restitué : montant_restitué <= montant_coûts)
+
+  # Article L224-84 : l’article ne vise que le consommateur qui exerce son droit de rétractation pour un contrat de la section.
+  définition hors_champ égal à
+    (contrat_soumis_à_la_section = Présent contenu faux) ou (droit_de_rétractation_exercé = Présent contenu faux)
+
+  définition application_inconnue égal à
+    (non hors_champ) et ((contrat_soumis_à_la_section = Absent) ou (droit_de_rétractation_exercé = Absent))
+
+  définition dans_le_champ égal à
+    (contrat_soumis_à_la_section = Présent contenu vrai) et (droit_de_rétractation_exercé = Présent contenu vrai)
+
+  définition coûts_absents égal à
+    coûts_mis_à_la_charge_du_consommateur = Absent
+
+  # Article L224-84 : « aucun coût » ; le coût mis à la charge est nul lorsqu’il vaut 0 €.
+  définition coûts_nuls égal à
+    coûts_mis_à_la_charge_du_consommateur = Présent contenu 0 €
+
+  définition coûts_positifs égal à
+    selon coûts_mis_à_la_charge_du_consommateur sous forme
+    -- Absent : faux
+    # Article L224-84 : « aucun coût » ; un coût mis à la charge est positif lorsqu’il dépasse 0 €.
+    -- Présent contenu montant_coûts : montant_coûts > 0 €
+
+  définition restitution_présente égal à
+    non (coûts_restitués_au_consommateur = Absent)
+
+  définition lecture_coût_imposé égal à
+    appréciation_lecture_restitution = Présent contenu ConsoL224_84LectureCoûtImposé
+
+  définition lecture_charge_définitive égal à
+    appréciation_lecture_restitution = Présent contenu ConsoL224_84LectureChargeDéfinitive
+
+  # Article L224-84 : le reste supporté est le coût mis à la charge diminué du coût restitué, lorsque ces montants sont connus.
+  définition reste_calculé égal à
+    selon coûts_mis_à_la_charge_du_consommateur sous forme
+    -- Absent : Absent
+    # Article L224-84 : « aucun coût » ; lorsque le montant présent est nul, le reste est 0 €.
+    -- Présent contenu montant_coûts : si montant_coûts = 0 € alors Présent contenu 0 € sinon (selon coûts_restitués_au_consommateur sous forme
+      -- Absent : Absent
+      -- Présent contenu montant_restitué : Présent contenu (montant_coûts - montant_restitué))
+
+  # Article L224-84 : coût positif intégralement restitué ; le reste calculé est alors 0 €.
+  définition restitution_totale égal à
+    coûts_positifs et restitution_présente et (reste_calculé = Présent contenu 0 €)
+
+  définition restitution_partielle égal à
+    selon reste_calculé sous forme
+    -- Absent : faux
+    # Article L224-84 : si une partie du coût reste supportée, le reste présent dépasse 0 €.
+    -- Présent contenu montant_restant : montant_restant > 0 €
+
+  # Article L224-84 : aucun coût ne peut être mis à la charge du consommateur qui exerce son droit de rétractation ; le champ est tranché avant les coûts, puis le coût mis à la charge, puis la restitution et la lecture retenue.
+  définition manquement égal à
+    si hors_champ alors ConsoL224_84HorsChamp
+    sinon si application_inconnue alors ConsoL224_84ApplicationInconnue
+    sinon si coûts_absents alors ConsoL224_84CoûtsInconnus
+    sinon si coûts_nuls alors ConsoL224_84AucunManquement
+    sinon si (non restitution_présente) et lecture_coût_imposé alors ConsoL224_84ManquementCaractérisé
+    sinon si non restitution_présente alors ConsoL224_84CoûtsInconnus
+    sinon si restitution_partielle alors ConsoL224_84ManquementCaractérisé
+    sinon si restitution_totale et lecture_charge_définitive alors ConsoL224_84AucunManquement
+    sinon si restitution_totale et lecture_coût_imposé alors ConsoL224_84ManquementCaractérisé
+    # Article L224-84 : lorsque le coût est intégralement restitué sans lecture choisie, le manquement reste à qualifier.
+    sinon ConsoL224_84ManquementÀQualifier
+
+  # Article L224-84 : le coût encore supporté est le reste calculé dans le champ, et Absent hors du champ ou lorsque l’application n’est pas établie.
+  définition coûts_encore_supportés_par_le_consommateur égal à
+    si dans_le_champ alors reste_calculé sinon Absent
+
+#[test]
+déclaration champ d'application TestConsoL224_84HorsChamp:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84HorsChamp:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu faux
+  définition cas.droit_de_rétractation_exercé égal à Absent
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat hors section, donc hors champ quel que soit l’autre fait.
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 100 €
+  définition cas.coûts_restitués_au_consommateur égal à Absent
+  définition cas.appréciation_lecture_restitution égal à Absent
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, hors champ malgré le fait inconnu.
+  assertion cas.manquement = ConsoL224_84HorsChamp
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Absent
+
+#[test]
+déclaration champ d'application TestConsoL224_84ApplicationInconnue:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84ApplicationInconnue:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Absent
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune condition de champ écartée, mais l’exercice du droit de rétractation est inconnu.
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 100 €
+  définition cas.coûts_restitués_au_consommateur égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_restitution égal à Absent
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, application inconnue.
+  assertion cas.manquement = ConsoL224_84ApplicationInconnue
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Absent
+
+#[test]
+déclaration champ d'application TestConsoL224_84CoûtsAbsents:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84CoûtsAbsents:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Présent contenu vrai
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le coût mis à la charge est inconnu.
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Absent
+  définition cas.coûts_restitués_au_consommateur égal à Absent
+  définition cas.appréciation_lecture_restitution égal à Absent
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, coûts inconnus.
+  assertion cas.manquement = ConsoL224_84CoûtsInconnus
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Absent
+
+#[test]
+déclaration champ d'application TestConsoL224_84AucunCoût:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84AucunCoût:
+  # LEGIARTI000032226517, version applicable 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Présent contenu vrai
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun coût mis à la charge.
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 0 €
+  définition cas.coûts_restitués_au_consommateur égal à Absent
+  définition cas.appréciation_lecture_restitution égal à Absent
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, aucun manquement et reste nul.
+  assertion cas.manquement = ConsoL224_84AucunManquement
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL224_84CoûtImposéSansRestitutionConnue:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84CoûtImposéSansRestitutionConnue:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Présent contenu vrai
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; coût positif, restitution inconnue et lecture « coût imposé ».
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 300 €
+  définition cas.coûts_restitués_au_consommateur égal à Absent
+  définition cas.appréciation_lecture_restitution égal à Présent contenu ConsoL224_84LectureCoûtImposé
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, manquement caractérisé et reste inconnu.
+  assertion cas.manquement = ConsoL224_84ManquementCaractérisé
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Absent
+
+#[test]
+déclaration champ d'application TestConsoL224_84RestitutionInconnue:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84RestitutionInconnue:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Présent contenu vrai
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; coût positif, restitution inconnue et lecture « charge définitive ».
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 300 €
+  définition cas.coûts_restitués_au_consommateur égal à Absent
+  définition cas.appréciation_lecture_restitution égal à Présent contenu ConsoL224_84LectureChargeDéfinitive
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, coûts inconnus.
+  assertion cas.manquement = ConsoL224_84CoûtsInconnus
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Absent
+
+#[test]
+déclaration champ d'application TestConsoL224_84RestitutionPartielle:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84RestitutionPartielle:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Présent contenu vrai
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 300 € − 120 € = 180 €.
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 300 €
+  définition cas.coûts_restitués_au_consommateur égal à Présent contenu 120 €
+  définition cas.appréciation_lecture_restitution égal à Absent
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, manquement caractérisé et reste de 180 €.
+  assertion cas.manquement = ConsoL224_84ManquementCaractérisé
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Présent contenu 180 €
+
+#[test]
+déclaration champ d'application TestConsoL224_84RestitutionTotaleChargeDéfinitive:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84RestitutionTotaleChargeDéfinitive:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Présent contenu vrai
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; coût de 300 € intégralement restitué, lecture « charge définitive ».
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 300 €
+  définition cas.coûts_restitués_au_consommateur égal à Présent contenu 300 €
+  définition cas.appréciation_lecture_restitution égal à Présent contenu ConsoL224_84LectureChargeDéfinitive
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, aucun manquement en lecture « charge définitive ».
+  assertion cas.manquement = ConsoL224_84AucunManquement
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL224_84RestitutionTotaleCoûtImposé:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84RestitutionTotaleCoûtImposé:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Présent contenu vrai
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; coût de 300 € intégralement restitué, lecture « coût imposé ».
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 300 €
+  définition cas.coûts_restitués_au_consommateur égal à Présent contenu 300 €
+  définition cas.appréciation_lecture_restitution égal à Présent contenu ConsoL224_84LectureCoûtImposé
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, manquement caractérisé en lecture « coût imposé » et reste nul.
+  assertion cas.manquement = ConsoL224_84ManquementCaractérisé
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL224_84RestitutionTotaleSansLecture:
+  cas champ d'application ConsoL224_84
+
+champ d'application TestConsoL224_84RestitutionTotaleSansLecture:
+  # LEGIARTI000032226517, version applicable du 2016-07-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  définition cas.contrat_soumis_à_la_section égal à Présent contenu vrai
+  définition cas.droit_de_rétractation_exercé égal à Présent contenu vrai
+  # LEGIARTI000032226517 — Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; coût de 300 € intégralement restitué, sans lecture choisie.
+  définition cas.coûts_mis_à_la_charge_du_consommateur égal à Présent contenu 300 €
+  définition cas.coûts_restitués_au_consommateur égal à Présent contenu 300 €
+  définition cas.appréciation_lecture_restitution égal à Absent
+  # LEGIARTI000032226517 — Cas d’essai synthétique : résultat attendu calculé à la main, manquement à qualifier et reste nul.
+  assertion cas.manquement = ConsoL224_84ManquementÀQualifier
+  assertion cas.coûts_encore_supportés_par_le_consommateur = Présent contenu 0 €
+```

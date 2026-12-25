@@ -1,0 +1,125 @@
+#### Article L224-21|LEGIARTI000032226687
+
+Tout professionnel proposant les contrats mentionnés à l'article L. 224-17 est tenu à une obligation d'information du consommateur sur la sécurité pendant la durée d'exécution du contrat, dans des conditions définies par arrêté conjoint des ministres chargés de la consommation, de l'énergie et de la sécurité des équipements sous pression.
+
+Interface `InformationSecuriteConsoL224_21@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit le jour d'évaluation, les deux conditions de champ (professionnel proposant les contrats de l'article L. 224-17, contrat en cours d'exécution), l'information sur la sécurité effectivement fournie, et le respect — éventuellement inconnu — des conditions de l'arrêté conjoint non reproduit. La sortie qualifie l'obligation d'information : hors champ, non respectée, à qualifier ou respectée.
+
+```catala
+déclaration énumération IssueObligationInformationSecuriteConsoL224_21:
+  -- IssueObligationInformationSecuriteConsoL224_21ObligationRespectee
+  -- IssueObligationInformationSecuriteConsoL224_21ObligationNonRespectee
+  -- IssueObligationInformationSecuriteConsoL224_21HorsChamp
+  -- IssueObligationInformationSecuriteConsoL224_21ÀQualifier
+
+déclaration champ d'application InformationSecuriteConsoL224_21:
+  entrée date_d_application contenu date
+  entrée professionnel_proposant_contrats_l224_17 contenu booléen
+  entrée contrat_l224_17_en_cours_d_execution contenu booléen
+  entrée information_securite_du_consommateur_fournie contenu booléen
+  entrée respect_des_conditions_de_l_arrete contenu optionnel de booléen
+  résultat issue_obligation_information_securite contenu IssueObligationInformationSecuriteConsoL224_21
+
+champ d'application InformationSecuriteConsoL224_21:
+  # LEGIARTI000032226687, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L224-21 : le champ suppose un professionnel proposant les contrats de l'article L. 224-17 et un contrat en cours d'exécution.
+  définition issue_obligation_information_securite sous condition non (professionnel_proposant_contrats_l224_17 et contrat_l224_17_en_cours_d_execution) conséquence égal à IssueObligationInformationSecuriteConsoL224_21HorsChamp
+
+  # Article L224-21 : dans le champ, l'obligation d'information sur la sécurité est due ; faute d'information, elle n'est pas respectée, avant toute inconnue sur l'arrêté.
+  définition issue_obligation_information_securite sous condition professionnel_proposant_contrats_l224_17 et contrat_l224_17_en_cours_d_execution et non information_securite_du_consommateur_fournie conséquence égal à IssueObligationInformationSecuriteConsoL224_21ObligationNonRespectee
+
+  # Article L224-21 : l'information est fournie ; les conditions de l'arrêté conjoint non reproduit décident alors de l'issue.
+  définition issue_obligation_information_securite sous condition professionnel_proposant_contrats_l224_17 et contrat_l224_17_en_cours_d_execution et information_securite_du_consommateur_fournie conséquence égal à
+    selon respect_des_conditions_de_l_arrete sous forme
+    # Article L224-21 : le contenu de l'arrêté n'est pas connu ou n'est pas fourni, la solution reste à qualifier.
+    -- Absent : IssueObligationInformationSecuriteConsoL224_21ÀQualifier
+    # Article L224-21 : les conditions de l'arrêté sont établies comme respectées ou non.
+    -- Présent contenu respecte : si respecte alors IssueObligationInformationSecuriteConsoL224_21ObligationRespectee sinon IssueObligationInformationSecuriteConsoL224_21ObligationNonRespectee
+
+#[test]
+déclaration champ d'application TestInformationSecuriteConsoL224_21ObligationRespectee:
+  cas champ d'application InformationSecuriteConsoL224_21
+
+champ d'application TestInformationSecuriteConsoL224_21ObligationRespectee:
+  # LEGIARTI000032226687, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : professionnel proposant les contrats, contrat en cours, information fournie et conditions de l'arrêté respectées ; l'obligation est respectée.
+  définition cas.professionnel_proposant_contrats_l224_17 égal à vrai
+  définition cas.contrat_l224_17_en_cours_d_execution égal à vrai
+  définition cas.information_securite_du_consommateur_fournie égal à vrai
+  définition cas.respect_des_conditions_de_l_arrete égal à Présent contenu vrai
+  assertion cas.issue_obligation_information_securite = IssueObligationInformationSecuriteConsoL224_21ObligationRespectee
+
+#[test]
+déclaration champ d'application TestInformationSecuriteConsoL224_21HorsChampProfessionnel:
+  cas champ d'application InformationSecuriteConsoL224_21
+
+champ d'application TestInformationSecuriteConsoL224_21HorsChampProfessionnel:
+  # LEGIARTI000032226687, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : le professionnel ne propose pas les contrats de l'article L. 224-17 ; hors champ, les autres entrées restent sans effet.
+  définition cas.professionnel_proposant_contrats_l224_17 égal à faux
+  définition cas.contrat_l224_17_en_cours_d_execution égal à vrai
+  définition cas.information_securite_du_consommateur_fournie égal à vrai
+  définition cas.respect_des_conditions_de_l_arrete égal à Présent contenu vrai
+  assertion cas.issue_obligation_information_securite = IssueObligationInformationSecuriteConsoL224_21HorsChamp
+
+#[test]
+déclaration champ d'application TestInformationSecuriteConsoL224_21HorsChampContrat:
+  cas champ d'application InformationSecuriteConsoL224_21
+
+champ d'application TestInformationSecuriteConsoL224_21HorsChampContrat:
+  # LEGIARTI000032226687, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : le contrat n'est pas en cours d'exécution ; hors champ, les autres entrées restent sans effet.
+  définition cas.professionnel_proposant_contrats_l224_17 égal à vrai
+  définition cas.contrat_l224_17_en_cours_d_execution égal à faux
+  définition cas.information_securite_du_consommateur_fournie égal à vrai
+  définition cas.respect_des_conditions_de_l_arrete égal à Présent contenu vrai
+  assertion cas.issue_obligation_information_securite = IssueObligationInformationSecuriteConsoL224_21HorsChamp
+
+#[test]
+déclaration champ d'application TestInformationSecuriteConsoL224_21InformationManquante:
+  cas champ d'application InformationSecuriteConsoL224_21
+
+champ d'application TestInformationSecuriteConsoL224_21InformationManquante:
+  # LEGIARTI000032226687, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : information non fournie ; l'absence de l'arrêté ne change rien, l'obligation n'est pas respectée.
+  définition cas.professionnel_proposant_contrats_l224_17 égal à vrai
+  définition cas.contrat_l224_17_en_cours_d_execution égal à vrai
+  définition cas.information_securite_du_consommateur_fournie égal à faux
+  définition cas.respect_des_conditions_de_l_arrete égal à Absent
+  assertion cas.issue_obligation_information_securite = IssueObligationInformationSecuriteConsoL224_21ObligationNonRespectee
+
+#[test]
+déclaration champ d'application TestInformationSecuriteConsoL224_21ArreteNonRespecte:
+  cas champ d'application InformationSecuriteConsoL224_21
+
+champ d'application TestInformationSecuriteConsoL224_21ArreteNonRespecte:
+  # LEGIARTI000032226687, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : information fournie mais conditions de l'arrêté établies comme non respectées ; l'obligation n'est pas respectée.
+  définition cas.professionnel_proposant_contrats_l224_17 égal à vrai
+  définition cas.contrat_l224_17_en_cours_d_execution égal à vrai
+  définition cas.information_securite_du_consommateur_fournie égal à vrai
+  définition cas.respect_des_conditions_de_l_arrete égal à Présent contenu faux
+  assertion cas.issue_obligation_information_securite = IssueObligationInformationSecuriteConsoL224_21ObligationNonRespectee
+
+#[test]
+déclaration champ d'application TestInformationSecuriteConsoL224_21ArreteAbsent:
+  cas champ d'application InformationSecuriteConsoL224_21
+
+champ d'application TestInformationSecuriteConsoL224_21ArreteAbsent:
+  # LEGIARTI000032226687, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : information fournie mais contenu de l'arrêté inconnu ; la solution reste à qualifier.
+  définition cas.professionnel_proposant_contrats_l224_17 égal à vrai
+  définition cas.contrat_l224_17_en_cours_d_execution égal à vrai
+  définition cas.information_securite_du_consommateur_fournie égal à vrai
+  définition cas.respect_des_conditions_de_l_arrete égal à Absent
+  assertion cas.issue_obligation_information_securite = IssueObligationInformationSecuriteConsoL224_21ÀQualifier
+```

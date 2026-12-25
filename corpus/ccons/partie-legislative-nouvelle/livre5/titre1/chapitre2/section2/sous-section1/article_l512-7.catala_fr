@@ -1,0 +1,154 @@
+#### Article L512-7|LEGIARTI000032225117
+
+Lorsque l'établissement de la preuve de l'infraction ou du manquement en dépend et qu'elle ne peut être établie autrement, les agents habilités peuvent ne décliner leur qualité qu'au moment où ils informent la personne contrôlée de la constatation d'une infraction ou d'un manquement.
+
+Interface `ConsoL512_7@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date de version et les trois états à trois valeurs qui décrivent la constatation et les deux conditions cumulatives. La sortie nomme la faculté de ne décliner sa qualité qu’au moment de l’information, pas une obligation de la différer ni une déclaration effectivement faite.
+
+```catala
+déclaration énumération ConsoL512_7EtatFait:
+  -- ConsoL512_7FaitEtabli
+  -- ConsoL512_7FaitNonEtabli
+  -- ConsoL512_7FaitInconnu
+
+déclaration énumération ConsoL512_7IssueDeclarationTardive:
+  -- ConsoL512_7DeclarationTardivePossible
+  -- ConsoL512_7DeclarationTardiveNonOuverteParCetArticle
+  -- ConsoL512_7DeclarationTardiveHorsChamp
+  -- ConsoL512_7DeclarationTardiveAQualifier
+
+déclaration champ d'application ConsoL512_7:
+  entrée date_d_application contenu date
+  entrée constatation_d_une_infraction_ou_d_un_manquement contenu ConsoL512_7EtatFait
+  entrée etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend contenu ConsoL512_7EtatFait
+  entrée preuve_ne_peut_pas_etre_etablie_autrement contenu ConsoL512_7EtatFait
+  résultat declaration_tardive_de_qualite_possible contenu ConsoL512_7IssueDeclarationTardive
+
+champ d'application ConsoL512_7:
+  # LEGIARTI000032225117, version applicable du 2016-07-01 : la version analysée ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-7 : sans constatation établie, l’article est hors champ ; une constatation inconnue reste à qualifier. Lorsque la constatation est établie, les deux conditions sont cumulatives : une condition non établie ferme la faculté, une condition inconnue la laisse à qualifier.
+  définition declaration_tardive_de_qualite_possible égal à
+    selon constatation_d_une_infraction_ou_d_un_manquement sous forme
+    -- ConsoL512_7FaitNonEtabli : ConsoL512_7DeclarationTardiveHorsChamp
+    -- ConsoL512_7FaitInconnu : ConsoL512_7DeclarationTardiveAQualifier
+    -- ConsoL512_7FaitEtabli :
+      (selon etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend sous forme
+      -- ConsoL512_7FaitNonEtabli : ConsoL512_7DeclarationTardiveNonOuverteParCetArticle
+      -- ConsoL512_7FaitInconnu :
+        (selon preuve_ne_peut_pas_etre_etablie_autrement sous forme
+        -- ConsoL512_7FaitNonEtabli : ConsoL512_7DeclarationTardiveNonOuverteParCetArticle
+        -- ConsoL512_7FaitInconnu : ConsoL512_7DeclarationTardiveAQualifier
+        -- ConsoL512_7FaitEtabli : ConsoL512_7DeclarationTardiveAQualifier)
+      -- ConsoL512_7FaitEtabli :
+        (selon preuve_ne_peut_pas_etre_etablie_autrement sous forme
+        -- ConsoL512_7FaitNonEtabli : ConsoL512_7DeclarationTardiveNonOuverteParCetArticle
+        -- ConsoL512_7FaitInconnu : ConsoL512_7DeclarationTardiveAQualifier
+        -- ConsoL512_7FaitEtabli : ConsoL512_7DeclarationTardivePossible))
+
+#[test]
+déclaration champ d'application TestConsoL512_7Possible:
+  cas champ d'application ConsoL512_7
+
+champ d'application TestConsoL512_7Possible:
+  # LEGIARTI000032225117, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation établie et deux conditions cumulatives établies.
+  définition cas.constatation_d_une_infraction_ou_d_un_manquement égal à ConsoL512_7FaitEtabli
+  définition cas.etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend égal à ConsoL512_7FaitEtabli
+  définition cas.preuve_ne_peut_pas_etre_etablie_autrement égal à ConsoL512_7FaitEtabli
+  assertion cas.declaration_tardive_de_qualite_possible = ConsoL512_7DeclarationTardivePossible
+
+#[test]
+déclaration champ d'application TestConsoL512_7HorsChamp:
+  cas champ d'application ConsoL512_7
+
+champ d'application TestConsoL512_7HorsChamp:
+  # LEGIARTI000032225117, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune constatation établie.
+  définition cas.constatation_d_une_infraction_ou_d_un_manquement égal à ConsoL512_7FaitNonEtabli
+  définition cas.etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend égal à ConsoL512_7FaitEtabli
+  définition cas.preuve_ne_peut_pas_etre_etablie_autrement égal à ConsoL512_7FaitEtabli
+  assertion cas.declaration_tardive_de_qualite_possible = ConsoL512_7DeclarationTardiveHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL512_7ConstatationInconnue:
+  cas champ d'application ConsoL512_7
+
+champ d'application TestConsoL512_7ConstatationInconnue:
+  # LEGIARTI000032225117, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation inconnue.
+  définition cas.constatation_d_une_infraction_ou_d_un_manquement égal à ConsoL512_7FaitInconnu
+  définition cas.etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend égal à ConsoL512_7FaitEtabli
+  définition cas.preuve_ne_peut_pas_etre_etablie_autrement égal à ConsoL512_7FaitEtabli
+  assertion cas.declaration_tardive_de_qualite_possible = ConsoL512_7DeclarationTardiveAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_7PremiereConditionNonEtablie:
+  cas champ d'application ConsoL512_7
+
+champ d'application TestConsoL512_7PremiereConditionNonEtablie:
+  # LEGIARTI000032225117, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; première condition non établie.
+  définition cas.constatation_d_une_infraction_ou_d_un_manquement égal à ConsoL512_7FaitEtabli
+  définition cas.etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend égal à ConsoL512_7FaitNonEtabli
+  définition cas.preuve_ne_peut_pas_etre_etablie_autrement égal à ConsoL512_7FaitEtabli
+  assertion cas.declaration_tardive_de_qualite_possible = ConsoL512_7DeclarationTardiveNonOuverteParCetArticle
+
+#[test]
+déclaration champ d'application TestConsoL512_7SecondeConditionNonEtablie:
+  cas champ d'application ConsoL512_7
+
+champ d'application TestConsoL512_7SecondeConditionNonEtablie:
+  # LEGIARTI000032225117, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seconde condition non établie.
+  définition cas.constatation_d_une_infraction_ou_d_un_manquement égal à ConsoL512_7FaitEtabli
+  définition cas.etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend égal à ConsoL512_7FaitEtabli
+  définition cas.preuve_ne_peut_pas_etre_etablie_autrement égal à ConsoL512_7FaitNonEtabli
+  assertion cas.declaration_tardive_de_qualite_possible = ConsoL512_7DeclarationTardiveNonOuverteParCetArticle
+
+#[test]
+déclaration champ d'application TestConsoL512_7PremiereConditionInconnue:
+  cas champ d'application ConsoL512_7
+
+champ d'application TestConsoL512_7PremiereConditionInconnue:
+  # LEGIARTI000032225117, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; première condition inconnue.
+  définition cas.constatation_d_une_infraction_ou_d_un_manquement égal à ConsoL512_7FaitEtabli
+  définition cas.etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend égal à ConsoL512_7FaitInconnu
+  définition cas.preuve_ne_peut_pas_etre_etablie_autrement égal à ConsoL512_7FaitEtabli
+  assertion cas.declaration_tardive_de_qualite_possible = ConsoL512_7DeclarationTardiveAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_7SecondeConditionInconnue:
+  cas champ d'application ConsoL512_7
+
+champ d'application TestConsoL512_7SecondeConditionInconnue:
+  # LEGIARTI000032225117, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seconde condition inconnue.
+  définition cas.constatation_d_une_infraction_ou_d_un_manquement égal à ConsoL512_7FaitEtabli
+  définition cas.etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend égal à ConsoL512_7FaitEtabli
+  définition cas.preuve_ne_peut_pas_etre_etablie_autrement égal à ConsoL512_7FaitInconnu
+  assertion cas.declaration_tardive_de_qualite_possible = ConsoL512_7DeclarationTardiveAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_7ConditionNonEtabliePrioritaire:
+  cas champ d'application ConsoL512_7
+
+champ d'application TestConsoL512_7ConditionNonEtabliePrioritaire:
+  # LEGIARTI000032225117, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une condition non établie l’emporte sur l’autre inconnue.
+  définition cas.constatation_d_une_infraction_ou_d_un_manquement égal à ConsoL512_7FaitEtabli
+  définition cas.etablissement_de_la_preuve_de_l_infraction_ou_du_manquement_en_depend égal à ConsoL512_7FaitInconnu
+  définition cas.preuve_ne_peut_pas_etre_etablie_autrement égal à ConsoL512_7FaitNonEtabli
+  assertion cas.declaration_tardive_de_qualite_possible = ConsoL512_7DeclarationTardiveNonOuverteParCetArticle
+```

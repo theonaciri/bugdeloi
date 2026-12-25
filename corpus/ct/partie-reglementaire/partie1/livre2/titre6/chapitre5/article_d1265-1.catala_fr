@@ -1,0 +1,226 @@
+#### Article D1265-1|LEGIARTI000031356466
+
+Le salarié est informé de l'action en justice envisagée par l'organisation syndicale représentative en application de l'article L. 1265-1 par tout moyen permettant de conférer date certaine. Cette information précise la nature et l'objet de l'action envisagée par l'organisation syndicale et indique que : 1° Le salarié peut faire connaître à l'organisation syndicale son opposition à l'action envisagée dans un délai de quinze jours à compter de la date de réception de la lettre ; 2° L'organisation syndicale peut exercer elle-même les voies de recours ; 3° Le salarié peut, à tout moment, intervenir dans l'instance engagée par l'organisation syndicale.
+
+Interface `InformationActionSyndicaleD1265_1@v1`. Version applicable à compter du 2015-10-24, sans date de fin connue.
+
+L'appelant fournit les dates de réception et d'opposition éventuelles et l'état des mentions ; le champ calcule la date limite d'opposition, la recevabilité de l'opposition et la complétude de l'information.
+
+```catala
+déclaration énumération MentionD1265_1:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération OppositionD1265_1:
+  -- OppositionRecevable
+  -- OppositionTardive
+  -- AucuneOpposition
+  -- OppositionDonnéeInconnue
+
+déclaration énumération InformationD1265_1:
+  -- InformationComplète
+  -- InformationIncomplète
+  -- InformationDonnéeInconnue
+
+déclaration champ d'application InformationActionSyndicaleD1265_1:
+  entrée date_d_application contenu date
+  entrée date_de_réception_de_la_lettre contenu optionnel de date
+  entrée date_de_l_opposition_du_salarié contenu optionnel de date
+  entrée moyen_conférant_date_certaine contenu MentionD1265_1
+  entrée mention_de_la_nature_et_de_l_objet_de_l_action contenu MentionD1265_1
+  entrée mention_du_délai_de_quinze_jours_pour_s_opposer contenu MentionD1265_1
+  entrée mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours contenu MentionD1265_1
+  entrée mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment contenu MentionD1265_1
+  résultat date_limite_d_opposition contenu optionnel de date
+  résultat opposition_recevable contenu OppositionD1265_1
+  résultat information_complète contenu InformationD1265_1
+
+champ d'application InformationActionSyndicaleD1265_1:
+  # LEGIARTI000031356466, version applicable du 2015-10-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-24|
+
+  # Article D1265-1, 1° : quinze jours à compter de la réception de la lettre.
+  définition date_limite_d_opposition égal à
+    selon date_de_réception_de_la_lettre sous forme
+    -- Présent contenu date_réception : Présent contenu (Date.ajout_arrondi_inférieur de date_réception, 15 jour)
+    -- Absent : Absent
+
+  # Article D1265-1, 1° : l'opposition est recevable si elle est exprimée au plus tard à la date limite.
+  définition opposition_recevable égal à
+    selon date_de_l_opposition_du_salarié sous forme
+    -- Absent : AucuneOpposition
+    -- Présent contenu date_opposition :
+      (selon date_limite_d_opposition sous forme
+        -- Absent : OppositionDonnéeInconnue
+        -- Présent contenu date_limite :
+          (si date_opposition <= date_limite alors OppositionRecevable sinon OppositionTardive))
+
+  # Article D1265-1, première et deuxième phrases : l'information doit comporter le mode conférant date certaine et les quatre mentions exigées.
+  définition information_complète égal à
+    si moyen_conférant_date_certaine = MentionManquante ou mention_de_la_nature_et_de_l_objet_de_l_action = MentionManquante ou mention_du_délai_de_quinze_jours_pour_s_opposer = MentionManquante ou mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours = MentionManquante ou mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment = MentionManquante alors InformationIncomplète
+    sinon si moyen_conférant_date_certaine = MentionPrésente et mention_de_la_nature_et_de_l_objet_de_l_action = MentionPrésente et mention_du_délai_de_quinze_jours_pour_s_opposer = MentionPrésente et mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours = MentionPrésente et mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment = MentionPrésente alors InformationComplète
+    sinon InformationDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestDateLimiteEtOppositionAbsente:
+  cas champ d'application InformationActionSyndicaleD1265_1
+
+champ d'application TestDateLimiteEtOppositionAbsente:
+  # LEGIARTI000031356466, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : lettre reçue le 10 janvier 2024.
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2024-01-10|
+  # Cas d'essai synthétique : aucune opposition exprimée.
+  définition cas.date_de_l_opposition_du_salarié égal à Absent
+  # Cas d'essai synthétique : les cinq mentions sont présentes.
+  définition cas.moyen_conférant_date_certaine égal à MentionPrésente
+  définition cas.mention_de_la_nature_et_de_l_objet_de_l_action égal à MentionPrésente
+  définition cas.mention_du_délai_de_quinze_jours_pour_s_opposer égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment égal à MentionPrésente
+  # Cas d'essai synthétique : 10 janvier 2024 + quinze jours = 25 janvier 2024.
+  assertion cas.date_limite_d_opposition = Présent contenu |2024-01-25|
+  assertion cas.opposition_recevable = AucuneOpposition
+  assertion cas.information_complète = InformationComplète
+
+#[test]
+déclaration champ d'application TestOppositionRecevableALaLimite:
+  cas champ d'application InformationActionSyndicaleD1265_1
+
+champ d'application TestOppositionRecevableALaLimite:
+  # LEGIARTI000031356466, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : lettre reçue le 10 janvier 2024.
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2024-01-10|
+  # Cas d'essai synthétique : opposition le jour même de la date limite.
+  définition cas.date_de_l_opposition_du_salarié égal à Présent contenu |2024-01-25|
+  # Cas d'essai synthétique : les cinq mentions sont présentes.
+  définition cas.moyen_conférant_date_certaine égal à MentionPrésente
+  définition cas.mention_de_la_nature_et_de_l_objet_de_l_action égal à MentionPrésente
+  définition cas.mention_du_délai_de_quinze_jours_pour_s_opposer égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment égal à MentionPrésente
+  # Cas d'essai synthétique : la date limite est le 25 janvier 2024.
+  assertion cas.date_limite_d_opposition = Présent contenu |2024-01-25|
+  assertion cas.opposition_recevable = OppositionRecevable
+
+#[test]
+déclaration champ d'application TestOppositionTardive:
+  cas champ d'application InformationActionSyndicaleD1265_1
+
+champ d'application TestOppositionTardive:
+  # LEGIARTI000031356466, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : lettre reçue le 10 janvier 2024.
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2024-01-10|
+  # Cas d'essai synthétique : opposition un jour après la date limite.
+  définition cas.date_de_l_opposition_du_salarié égal à Présent contenu |2024-01-26|
+  # Cas d'essai synthétique : les cinq mentions sont présentes.
+  définition cas.moyen_conférant_date_certaine égal à MentionPrésente
+  définition cas.mention_de_la_nature_et_de_l_objet_de_l_action égal à MentionPrésente
+  définition cas.mention_du_délai_de_quinze_jours_pour_s_opposer égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment égal à MentionPrésente
+  # Cas d'essai synthétique : la date limite est le 25 janvier 2024.
+  assertion cas.date_limite_d_opposition = Présent contenu |2024-01-25|
+  assertion cas.opposition_recevable = OppositionTardive
+
+#[test]
+déclaration champ d'application TestOppositionDateInconnue:
+  cas champ d'application InformationActionSyndicaleD1265_1
+
+champ d'application TestOppositionDateInconnue:
+  # LEGIARTI000031356466, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : date de réception inconnue.
+  définition cas.date_de_réception_de_la_lettre égal à Absent
+  # Cas d'essai synthétique : opposition exprimée le 25 janvier 2024.
+  définition cas.date_de_l_opposition_du_salarié égal à Présent contenu |2024-01-25|
+  # Cas d'essai synthétique : les cinq mentions sont présentes.
+  définition cas.moyen_conférant_date_certaine égal à MentionPrésente
+  définition cas.mention_de_la_nature_et_de_l_objet_de_l_action égal à MentionPrésente
+  définition cas.mention_du_délai_de_quinze_jours_pour_s_opposer égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment égal à MentionPrésente
+  # Cas d'essai synthétique : sans réception, la date limite est inconnue.
+  assertion cas.date_limite_d_opposition = Absent
+  assertion cas.opposition_recevable = OppositionDonnéeInconnue
+  assertion cas.information_complète = InformationComplète
+
+#[test]
+déclaration champ d'application TestInformationIncomplete:
+  cas champ d'application InformationActionSyndicaleD1265_1
+
+champ d'application TestInformationIncomplete:
+  # LEGIARTI000031356466, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : lettre reçue le 10 janvier 2024.
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2024-01-10|
+  # Cas d'essai synthétique : aucune opposition exprimée.
+  définition cas.date_de_l_opposition_du_salarié égal à Absent
+  # Cas d'essai synthétique : une mention obligatoire manque.
+  définition cas.moyen_conférant_date_certaine égal à MentionPrésente
+  définition cas.mention_de_la_nature_et_de_l_objet_de_l_action égal à MentionPrésente
+  définition cas.mention_du_délai_de_quinze_jours_pour_s_opposer égal à MentionManquante
+  définition cas.mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment égal à MentionPrésente
+  assertion cas.information_complète = InformationIncomplète
+
+#[test]
+déclaration champ d'application TestInformationDonneeInconnue:
+  cas champ d'application InformationActionSyndicaleD1265_1
+
+champ d'application TestInformationDonneeInconnue:
+  # LEGIARTI000031356466, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : lettre reçue le 10 janvier 2024.
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2024-01-10|
+  # Cas d'essai synthétique : aucune opposition exprimée.
+  définition cas.date_de_l_opposition_du_salarié égal à Absent
+  # Cas d'essai synthétique : une mention est inconnue, aucune ne manque.
+  définition cas.moyen_conférant_date_certaine égal à MentionPrésente
+  définition cas.mention_de_la_nature_et_de_l_objet_de_l_action égal à MentionInconnue
+  définition cas.mention_du_délai_de_quinze_jours_pour_s_opposer égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment égal à MentionPrésente
+  assertion cas.information_complète = InformationDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestMoyenManquant:
+  cas champ d'application InformationActionSyndicaleD1265_1
+
+champ d'application TestMoyenManquant:
+  # LEGIARTI000031356466, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : lettre reçue le 10 janvier 2024.
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2024-01-10|
+  # Cas d'essai synthétique : aucune opposition exprimée.
+  définition cas.date_de_l_opposition_du_salarié égal à Absent
+  # Cas d'essai synthétique : le mode conférant date certaine manque.
+  définition cas.moyen_conférant_date_certaine égal à MentionManquante
+  définition cas.mention_de_la_nature_et_de_l_objet_de_l_action égal à MentionPrésente
+  définition cas.mention_du_délai_de_quinze_jours_pour_s_opposer égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment égal à MentionPrésente
+  assertion cas.information_complète = InformationIncomplète
+
+#[test]
+déclaration champ d'application TestMoyenInconnu:
+  cas champ d'application InformationActionSyndicaleD1265_1
+
+champ d'application TestMoyenInconnu:
+  # LEGIARTI000031356466, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : lettre reçue le 10 janvier 2024.
+  définition cas.date_de_réception_de_la_lettre égal à Présent contenu |2024-01-10|
+  # Cas d'essai synthétique : aucune opposition exprimée.
+  définition cas.date_de_l_opposition_du_salarié égal à Absent
+  # Cas d'essai synthétique : le mode conférant date certaine est inconnu.
+  définition cas.moyen_conférant_date_certaine égal à MentionInconnue
+  définition cas.mention_de_la_nature_et_de_l_objet_de_l_action égal à MentionPrésente
+  définition cas.mention_du_délai_de_quinze_jours_pour_s_opposer égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_l_organisation_d_exercer_les_voies_de_recours égal à MentionPrésente
+  définition cas.mention_de_la_possibilité_pour_le_salarié_d_intervenir_à_tout_moment égal à MentionPrésente
+  assertion cas.information_complète = InformationDonnéeInconnue
+```

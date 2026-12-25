@@ -1,0 +1,66 @@
+#### Article R443-22|LEGIARTI000031571953
+
+Les montants maximaux de redevance définis en application des articles R. 443-21 et R. 443-21-1 sont révisés chaque année au 1er janvier conformément au mode de calcul prévu à l'article L. 353-9-2.
+
+Interface `RévisionMontantsMaximauxRedevanceR443_22@v1`. Version applicable à compter du 2010-01-01, sans date de fin connue.
+
+Le montant maximal de redevance issu des articles R. 443-21 ou R. 443-21-1 et le coefficient de révision prévu à l'article L. 353-9-2 sont reçus en entrées ; la sortie est leur produit, ou `Absent` si l'un des deux est inconnu. Le mode de calcul de l'article L. 353-9-2 n'est pas reproduit ici.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application RévisionMontantsMaximauxRedevanceR443_22:
+  entrée date_d_application contenu date
+  entrée montant_maximal_de_redevance_avant_révision contenu optionnel de argent
+  entrée coefficient_de_révision_prévu_à_L353_9_2 contenu optionnel de décimal
+  résultat montant_maximal_de_redevance_révisé contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application RévisionMontantsMaximauxRedevanceR443_22:
+  # LEGIARTI000031571953, version applicable du 2010-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2010-01-01|
+  # Article R443-22, alinéa unique : révision annuelle au 1er janvier des montants maximaux de redevance selon le mode de calcul prévu à l'article L. 353-9-2, reçu ici comme coefficient.
+  # TODO juridique : le produit d'un argent par un décimal est arrondi au centime par Catala ; le texte ne fixe pas d'arrondi, l'écart possible reste inférieur à 1 €.
+  définition montant_maximal_de_redevance_révisé égal à
+    selon montant_maximal_de_redevance_avant_révision sous forme
+    -- Présent contenu montant :
+      (selon coefficient_de_révision_prévu_à_L353_9_2 sous forme
+      -- Présent contenu coefficient : Présent contenu (montant * coefficient)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestRévisionMontantsMaximauxRedevanceR443_22:
+  cas champ d'application RévisionMontantsMaximauxRedevanceR443_22
+
+champ d'application TestRévisionMontantsMaximauxRedevanceR443_22:
+  # LEGIARTI000031571953, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 500,00 € × 1,02 = 510,00 €.
+  définition cas.montant_maximal_de_redevance_avant_révision égal à Présent contenu 500,00 €
+  définition cas.coefficient_de_révision_prévu_à_L353_9_2 égal à Présent contenu 1,02
+  assertion cas.montant_maximal_de_redevance_révisé = Présent contenu 510,00 €
+
+#[test]
+déclaration champ d'application TestRévisionMontantsMaximauxRedevanceR443_22MontantAbsent:
+  cas champ d'application RévisionMontantsMaximauxRedevanceR443_22
+
+champ d'application TestRévisionMontantsMaximauxRedevanceR443_22MontantAbsent:
+  # LEGIARTI000031571953, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : montant avant révision inconnu, absent du texte ; la sortie reste Absent.
+  définition cas.montant_maximal_de_redevance_avant_révision égal à Absent
+  définition cas.coefficient_de_révision_prévu_à_L353_9_2 égal à Présent contenu 1,02
+  assertion cas.montant_maximal_de_redevance_révisé = Absent
+
+#[test]
+déclaration champ d'application TestRévisionMontantsMaximauxRedevanceR443_22CoefficientAbsent:
+  cas champ d'application RévisionMontantsMaximauxRedevanceR443_22
+
+champ d'application TestRévisionMontantsMaximauxRedevanceR443_22CoefficientAbsent:
+  # LEGIARTI000031571953, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2010-01-01|
+  # Cas d'essai synthétique : coefficient de révision inconnu, absent du texte ; la sortie reste Absent.
+  définition cas.montant_maximal_de_redevance_avant_révision égal à Présent contenu 500,00 €
+  définition cas.coefficient_de_révision_prévu_à_L353_9_2 égal à Absent
+  assertion cas.montant_maximal_de_redevance_révisé = Absent
+```

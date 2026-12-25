@@ -1,0 +1,217 @@
+#### Article L312-8|LEGIARTI000032226192
+
+Dans toute publicité écrite, quel que soit le support utilisé, les informations relatives au taux annuel effectif global, à sa nature fixe, variable ou révisable, au montant total dû par l'emprunteur et au montant des échéances, ainsi que la mention indiquée à l'article L. 312-5, figurent dans une taille de caractère plus importante que celle utilisée pour indiquer toute autre information relative aux caractéristiques du financement, notamment le taux promotionnel, et s'inscrivent dans le corps principal du texte publicitaire.
+
+Interface `ConsoL312_8@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation, la présence d'une publicité écrite, l'état de chacune des cinq mentions exigées (TAEG, nature du taux, montant total dû, montant des échéances, mention de l'article L. 312-5) et les deux conditions de forme. La sortie vaut `Absent` hors du champ de la publicité écrite, sinon `IssuePubliciteL312_8Conforme`, `IssuePubliciteL312_8NonConforme` ou `IssuePubliciteL312_8AQualifier`.
+
+```catala
+déclaration énumération EtatMentionL312_8:
+  -- MentionL312_8Presente
+  -- MentionL312_8Manquante
+  -- MentionL312_8Inconnue
+  -- MentionL312_8SansObjet
+
+déclaration énumération IssuePubliciteL312_8:
+  -- IssuePubliciteL312_8Conforme
+  -- IssuePubliciteL312_8NonConforme
+  -- IssuePubliciteL312_8AQualifier
+
+déclaration champ d'application ConsoL312_8:
+  entrée date_d_application contenu date
+  entrée publicite_ecrite contenu booléen
+  entrée etat_mention_taeg contenu EtatMentionL312_8
+  entrée etat_mention_nature_taux contenu EtatMentionL312_8
+  entrée etat_mention_montant_total_du contenu EtatMentionL312_8
+  entrée etat_mention_montant_echeances contenu EtatMentionL312_8
+  entrée etat_mention_l312_5 contenu EtatMentionL312_8
+  entrée taille_informations_requises_superieure_autres_infos contenu booléen
+  entrée informations_dans_corps_principal_texte_publicitaire contenu booléen
+  résultat issue_publicite_ecrite contenu optionnel de IssuePubliciteL312_8
+  interne non_conformite_formelle contenu booléen
+  interne donnee_manquante contenu booléen
+
+champ d'application ConsoL312_8:
+  # LEGIARTI000032226192, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-8 : une mention manquante, des informations requises qui ne sont pas en plus grande taille, ou hors du corps principal rendent la publicité non conforme.
+  définition non_conformite_formelle égal à
+    non taille_informations_requises_superieure_autres_infos ou
+    non informations_dans_corps_principal_texte_publicitaire ou
+    (etat_mention_taeg = MentionL312_8Manquante) ou
+    (etat_mention_nature_taux = MentionL312_8Manquante) ou
+    (etat_mention_montant_total_du = MentionL312_8Manquante) ou
+    (etat_mention_montant_echeances = MentionL312_8Manquante) ou
+    (etat_mention_l312_5 = MentionL312_8Manquante)
+
+  # Article L312-8 : une mention inconnue ou sans objet empêche de conclure, faute de donnée.
+  définition donnee_manquante égal à
+    (etat_mention_taeg = MentionL312_8Inconnue) ou
+    (etat_mention_taeg = MentionL312_8SansObjet) ou
+    (etat_mention_nature_taux = MentionL312_8Inconnue) ou
+    (etat_mention_nature_taux = MentionL312_8SansObjet) ou
+    (etat_mention_montant_total_du = MentionL312_8Inconnue) ou
+    (etat_mention_montant_total_du = MentionL312_8SansObjet) ou
+    (etat_mention_montant_echeances = MentionL312_8Inconnue) ou
+    (etat_mention_montant_echeances = MentionL312_8SansObjet) ou
+    (etat_mention_l312_5 = MentionL312_8Inconnue) ou
+    (etat_mention_l312_5 = MentionL312_8SansObjet)
+
+  # Article L312-8 : la condition de champ est testée avant tout calcul ; hors publicité écrite, aucune issue.
+  définition issue_publicite_ecrite sous condition non publicite_ecrite conséquence égal à Absent
+
+  # Article L312-8 : mention manquante ou forme non respectée.
+  définition issue_publicite_ecrite sous condition publicite_ecrite et non_conformite_formelle conséquence égal à Présent contenu IssuePubliciteL312_8NonConforme
+
+  # Article L312-8 : donnée manquante pour trancher, quand la forme est respectée.
+  définition issue_publicite_ecrite sous condition publicite_ecrite et non (non_conformite_formelle) et donnee_manquante conséquence égal à Présent contenu IssuePubliciteL312_8AQualifier
+
+  # Article L312-8 : toutes les mentions figurent et les deux conditions de forme sont remplies.
+  définition issue_publicite_ecrite sous condition publicite_ecrite et non (non_conformite_formelle) et non (donnee_manquante) conséquence égal à Présent contenu IssuePubliciteL312_8Conforme
+
+#[test]
+déclaration champ d'application TestConsoL312_8Conforme:
+  cas champ d'application ConsoL312_8
+
+champ d'application TestConsoL312_8Conforme:
+  # LEGIARTI000032226192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les mentions figurent, informations en plus grande taille et dans le corps principal, donc conforme.
+  définition cas.publicite_ecrite égal à vrai
+  définition cas.etat_mention_taeg égal à MentionL312_8Presente
+  définition cas.etat_mention_nature_taux égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_total_du égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_echeances égal à MentionL312_8Presente
+  définition cas.etat_mention_l312_5 égal à MentionL312_8Presente
+  définition cas.taille_informations_requises_superieure_autres_infos égal à vrai
+  définition cas.informations_dans_corps_principal_texte_publicitaire égal à vrai
+  assertion cas.issue_publicite_ecrite = Présent contenu IssuePubliciteL312_8Conforme
+
+#[test]
+déclaration champ d'application TestConsoL312_8HorsChamp:
+  cas champ d'application ConsoL312_8
+
+champ d'application TestConsoL312_8HorsChamp:
+  # LEGIARTI000032226192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans publicité écrite, aucune issue n'est calculée.
+  définition cas.publicite_ecrite égal à faux
+  définition cas.etat_mention_taeg égal à MentionL312_8Presente
+  définition cas.etat_mention_nature_taux égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_total_du égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_echeances égal à MentionL312_8Presente
+  définition cas.etat_mention_l312_5 égal à MentionL312_8Presente
+  définition cas.taille_informations_requises_superieure_autres_infos égal à vrai
+  définition cas.informations_dans_corps_principal_texte_publicitaire égal à vrai
+  assertion cas.issue_publicite_ecrite = Absent
+
+#[test]
+déclaration champ d'application TestConsoL312_8TailleInsuffisante:
+  cas champ d'application ConsoL312_8
+
+champ d'application TestConsoL312_8TailleInsuffisante:
+  # LEGIARTI000032226192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; informations requises pas en plus grande taille, donc non conforme.
+  définition cas.publicite_ecrite égal à vrai
+  définition cas.etat_mention_taeg égal à MentionL312_8Presente
+  définition cas.etat_mention_nature_taux égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_total_du égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_echeances égal à MentionL312_8Presente
+  définition cas.etat_mention_l312_5 égal à MentionL312_8Presente
+  définition cas.taille_informations_requises_superieure_autres_infos égal à faux
+  définition cas.informations_dans_corps_principal_texte_publicitaire égal à vrai
+  assertion cas.issue_publicite_ecrite = Présent contenu IssuePubliciteL312_8NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_8HorsCorpsPrincipal:
+  cas champ d'application ConsoL312_8
+
+champ d'application TestConsoL312_8HorsCorpsPrincipal:
+  # LEGIARTI000032226192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; informations hors du corps principal, donc non conforme.
+  définition cas.publicite_ecrite égal à vrai
+  définition cas.etat_mention_taeg égal à MentionL312_8Presente
+  définition cas.etat_mention_nature_taux égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_total_du égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_echeances égal à MentionL312_8Presente
+  définition cas.etat_mention_l312_5 égal à MentionL312_8Presente
+  définition cas.taille_informations_requises_superieure_autres_infos égal à vrai
+  définition cas.informations_dans_corps_principal_texte_publicitaire égal à faux
+  assertion cas.issue_publicite_ecrite = Présent contenu IssuePubliciteL312_8NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_8MentionManquante:
+  cas champ d'application ConsoL312_8
+
+champ d'application TestConsoL312_8MentionManquante:
+  # LEGIARTI000032226192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le TAEG manque, donc non conforme.
+  définition cas.publicite_ecrite égal à vrai
+  définition cas.etat_mention_taeg égal à MentionL312_8Manquante
+  définition cas.etat_mention_nature_taux égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_total_du égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_echeances égal à MentionL312_8Presente
+  définition cas.etat_mention_l312_5 égal à MentionL312_8Presente
+  définition cas.taille_informations_requises_superieure_autres_infos égal à vrai
+  définition cas.informations_dans_corps_principal_texte_publicitaire égal à vrai
+  assertion cas.issue_publicite_ecrite = Présent contenu IssuePubliciteL312_8NonConforme
+
+#[test]
+déclaration champ d'application TestConsoL312_8MentionInconnue:
+  cas champ d'application ConsoL312_8
+
+champ d'application TestConsoL312_8MentionInconnue:
+  # LEGIARTI000032226192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nature du taux inconnue, donc à qualifier.
+  définition cas.publicite_ecrite égal à vrai
+  définition cas.etat_mention_taeg égal à MentionL312_8Presente
+  définition cas.etat_mention_nature_taux égal à MentionL312_8Inconnue
+  définition cas.etat_mention_montant_total_du égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_echeances égal à MentionL312_8Presente
+  définition cas.etat_mention_l312_5 égal à MentionL312_8Presente
+  définition cas.taille_informations_requises_superieure_autres_infos égal à vrai
+  définition cas.informations_dans_corps_principal_texte_publicitaire égal à vrai
+  assertion cas.issue_publicite_ecrite = Présent contenu IssuePubliciteL312_8AQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_8MentionSansObjet:
+  cas champ d'application ConsoL312_8
+
+champ d'application TestConsoL312_8MentionSansObjet:
+  # LEGIARTI000032226192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mention de l'article L. 312-5 sans objet, donc à qualifier.
+  définition cas.publicite_ecrite égal à vrai
+  définition cas.etat_mention_taeg égal à MentionL312_8Presente
+  définition cas.etat_mention_nature_taux égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_total_du égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_echeances égal à MentionL312_8Presente
+  définition cas.etat_mention_l312_5 égal à MentionL312_8SansObjet
+  définition cas.taille_informations_requises_superieure_autres_infos égal à vrai
+  définition cas.informations_dans_corps_principal_texte_publicitaire égal à vrai
+  assertion cas.issue_publicite_ecrite = Présent contenu IssuePubliciteL312_8AQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_8ManquantePrimeSurInconnue:
+  cas champ d'application ConsoL312_8
+
+champ d'application TestConsoL312_8ManquantePrimeSurInconnue:
+  # LEGIARTI000032226192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une mention manquante l'emporte sur une mention inconnue, donc non conforme.
+  définition cas.publicite_ecrite égal à vrai
+  définition cas.etat_mention_taeg égal à MentionL312_8Manquante
+  définition cas.etat_mention_nature_taux égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_total_du égal à MentionL312_8Presente
+  définition cas.etat_mention_montant_echeances égal à MentionL312_8Presente
+  définition cas.etat_mention_l312_5 égal à MentionL312_8Inconnue
+  définition cas.taille_informations_requises_superieure_autres_infos égal à vrai
+  définition cas.informations_dans_corps_principal_texte_publicitaire égal à vrai
+  assertion cas.issue_publicite_ecrite = Présent contenu IssuePubliciteL312_8NonConforme
+```

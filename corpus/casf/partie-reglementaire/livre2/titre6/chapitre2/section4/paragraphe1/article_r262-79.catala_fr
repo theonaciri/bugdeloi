@@ -1,0 +1,162 @@
+#### Article R262-79|LEGIARTI000031694389
+
+La disproportion marquée entre le train de vie et les ressources déclarées est constatée lorsque le montant du train de vie évalué forfaitairement en application de l'article R. 262-74 est supérieur ou égal à un montant résultant, pour la période de référence, du double de la somme : 1° Du montant forfaitaire applicable au foyer ; 2° Des prestations et aides mentionnées aux articles R. 262-10 ; 3° Des revenus professionnels et assimilés mentionnés à l'article R. 262-12. Dans ce cas, l'évaluation forfaitaire des éléments du train de vie est prise en compte pour la détermination du droit au revenu de solidarité active.
+
+Interface `DisproportionTrainDeVieRSA@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération MontantConnuOuInconnu:
+  -- MontantConnu contenu argent
+  -- MontantInconnu
+
+déclaration énumération IssueDisproportion:
+  -- DisproportionConstatée
+  -- DisproportionNonConstatée
+  -- DisproportionÀQualifier
+
+déclaration champ d'application DisproportionTrainDeVieRSA:
+  entrée date_d_application contenu date
+  entrée train_de_vie_évalué_forfaitairement contenu MontantConnuOuInconnu
+  entrée montant_forfaitaire_applicable_au_foyer contenu MontantConnuOuInconnu
+  entrée prestations_et_aides_R262_10 contenu MontantConnuOuInconnu
+  entrée revenus_professionnels_et_assimilés_R262_12 contenu MontantConnuOuInconnu
+  résultat seuil_de_disproportion contenu MontantConnuOuInconnu
+  résultat issue_disproportion contenu IssueDisproportion
+
+champ d'application DisproportionTrainDeVieRSA:
+  # LEGIARTI000031694389, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R262-79, premier alinéa : le seuil est le double de la somme des trois termes.
+  définition seuil_de_disproportion égal à
+    selon montant_forfaitaire_applicable_au_foyer sous forme
+    -- MontantInconnu : MontantInconnu
+    -- MontantConnu contenu montant_forfaitaire :
+      (selon prestations_et_aides_R262_10 sous forme
+      -- MontantInconnu : MontantInconnu
+      -- MontantConnu contenu prestations :
+        (selon revenus_professionnels_et_assimilés_R262_12 sous forme
+        -- MontantInconnu : MontantInconnu
+        -- MontantConnu contenu revenus :
+          # Article R262-79, premier alinéa : le double porte sur la somme des trois termes ; le facteur 2,0 est exact, sans arrondi supplémentaire.
+          MontantConnu contenu ((montant_forfaitaire + prestations + revenus) * 2,0)))
+
+  # Article R262-79, premier alinéa : la disproportion est constatée si le train de vie est supérieur ou égal au seuil.
+  # Article R262-79, second alinéa : la conséquence sur le droit au RSA est portée par DisproportionConstatée, sans sortie distincte.
+  définition issue_disproportion égal à
+    selon train_de_vie_évalué_forfaitairement sous forme
+    -- MontantInconnu : DisproportionÀQualifier
+    -- MontantConnu contenu train_de_vie :
+      (selon seuil_de_disproportion sous forme
+      -- MontantInconnu : DisproportionÀQualifier
+      -- MontantConnu contenu seuil :
+        si train_de_vie >= seuil alors DisproportionConstatée sinon DisproportionNonConstatée)
+
+#[test]
+déclaration champ d'application TestDisproportionConstatee:
+  dossier champ d'application DisproportionTrainDeVieRSA
+
+champ d'application TestDisproportionConstatee:
+  # LEGIARTI000031694389, version applicable du 2016-01-01 : le cas s’applique dès la borne.
+  définition dossier.date_d_application égal à |2016-01-01|
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.montant_forfaitaire_applicable_au_foyer égal à MontantConnu contenu 500 €
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.prestations_et_aides_R262_10 égal à MontantConnu contenu 200 €
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.revenus_professionnels_et_assimilés_R262_12 égal à MontantConnu contenu 300 €
+  # Article R262-79, cas d’essai synthétique : train de vie égal au seuil de 2 000 €, pour tester la borne inclusive.
+  définition dossier.train_de_vie_évalué_forfaitairement égal à MontantConnu contenu 2 000 €
+  assertion dossier.seuil_de_disproportion = MontantConnu contenu 2 000 €
+  assertion dossier.issue_disproportion = DisproportionConstatée
+
+#[test]
+déclaration champ d'application TestDisproportionNonConstatee:
+  dossier champ d'application DisproportionTrainDeVieRSA
+
+champ d'application TestDisproportionNonConstatee:
+  # LEGIARTI000031694389, version applicable du 2016-01-01 : le cas s’applique dès la borne.
+  définition dossier.date_d_application égal à |2016-01-01|
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.montant_forfaitaire_applicable_au_foyer égal à MontantConnu contenu 500 €
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.prestations_et_aides_R262_10 égal à MontantConnu contenu 200 €
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.revenus_professionnels_et_assimilés_R262_12 égal à MontantConnu contenu 300 €
+  # Article R262-79, cas d’essai synthétique : train de vie inférieur au seuil de 2 000 €.
+  définition dossier.train_de_vie_évalué_forfaitairement égal à MontantConnu contenu 1 999,99 €
+  assertion dossier.seuil_de_disproportion = MontantConnu contenu 2 000 €
+  assertion dossier.issue_disproportion = DisproportionNonConstatée
+
+#[test]
+déclaration champ d'application TestTrainDeVieInconnu:
+  dossier champ d'application DisproportionTrainDeVieRSA
+
+champ d'application TestTrainDeVieInconnu:
+  # LEGIARTI000031694389, version applicable du 2016-01-01 : le cas s’applique dès la borne.
+  définition dossier.date_d_application égal à |2016-01-01|
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.montant_forfaitaire_applicable_au_foyer égal à MontantConnu contenu 500 €
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.prestations_et_aides_R262_10 égal à MontantConnu contenu 200 €
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.revenus_professionnels_et_assimilés_R262_12 égal à MontantConnu contenu 300 €
+  # Article R262-79, cas d’essai synthétique : train de vie inconnu ; le seuil reste calculable.
+  définition dossier.train_de_vie_évalué_forfaitairement égal à MontantInconnu
+  assertion dossier.seuil_de_disproportion = MontantConnu contenu 2 000 €
+  assertion dossier.issue_disproportion = DisproportionÀQualifier
+
+#[test]
+déclaration champ d'application TestMontantForfaitaireInconnu:
+  dossier champ d'application DisproportionTrainDeVieRSA
+
+champ d'application TestMontantForfaitaireInconnu:
+  # LEGIARTI000031694389, version applicable du 2016-01-01 : le cas s’applique dès la borne.
+  définition dossier.date_d_application égal à |2016-01-01|
+  # Article R262-79, cas d’essai synthétique : montant forfaitaire inconnu ; le seuil devient inconnu.
+  définition dossier.montant_forfaitaire_applicable_au_foyer égal à MontantInconnu
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.prestations_et_aides_R262_10 égal à MontantConnu contenu 200 €
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.revenus_professionnels_et_assimilés_R262_12 égal à MontantConnu contenu 300 €
+  # Article R262-79, cas d’essai synthétique : train de vie choisi pour le test, absent du texte.
+  définition dossier.train_de_vie_évalué_forfaitairement égal à MontantConnu contenu 2 000 €
+  assertion dossier.seuil_de_disproportion = MontantInconnu
+  assertion dossier.issue_disproportion = DisproportionÀQualifier
+
+#[test]
+déclaration champ d'application TestPrestationsInconnues:
+  dossier champ d'application DisproportionTrainDeVieRSA
+
+champ d'application TestPrestationsInconnues:
+  # LEGIARTI000031694389, version applicable du 2016-01-01 : le cas s’applique dès la borne.
+  définition dossier.date_d_application égal à |2016-01-01|
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.montant_forfaitaire_applicable_au_foyer égal à MontantConnu contenu 500 €
+  # Article R262-79, cas d’essai synthétique : prestations inconnues ; le seuil devient inconnu.
+  définition dossier.prestations_et_aides_R262_10 égal à MontantInconnu
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.revenus_professionnels_et_assimilés_R262_12 égal à MontantConnu contenu 300 €
+  # Article R262-79, cas d’essai synthétique : train de vie choisi pour le test, absent du texte.
+  définition dossier.train_de_vie_évalué_forfaitairement égal à MontantConnu contenu 2 000 €
+  assertion dossier.seuil_de_disproportion = MontantInconnu
+  assertion dossier.issue_disproportion = DisproportionÀQualifier
+
+#[test]
+déclaration champ d'application TestRevenusInconnus:
+  dossier champ d'application DisproportionTrainDeVieRSA
+
+champ d'application TestRevenusInconnus:
+  # LEGIARTI000031694389, version applicable du 2016-01-01 : le cas s’applique dès la borne.
+  définition dossier.date_d_application égal à |2016-01-01|
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.montant_forfaitaire_applicable_au_foyer égal à MontantConnu contenu 500 €
+  # Article R262-79, cas d’essai synthétique : montant choisi pour le test, absent du texte.
+  définition dossier.prestations_et_aides_R262_10 égal à MontantConnu contenu 200 €
+  # Article R262-79, cas d’essai synthétique : revenus inconnus ; le seuil devient inconnu.
+  définition dossier.revenus_professionnels_et_assimilés_R262_12 égal à MontantInconnu
+  # Article R262-79, cas d’essai synthétique : train de vie choisi pour le test, absent du texte.
+  définition dossier.train_de_vie_évalué_forfaitairement égal à MontantConnu contenu 2 000 €
+  assertion dossier.seuil_de_disproportion = MontantInconnu
+  assertion dossier.issue_disproportion = DisproportionÀQualifier
+```

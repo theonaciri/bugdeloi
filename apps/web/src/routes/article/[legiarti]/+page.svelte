@@ -1,5 +1,6 @@
 <script lang="ts">
 import { ArrowRight, Code2, ExternalLink } from '@lucide/svelte'
+import { garantie } from '#lib/certificats.ts'
 import EmptyState from '#lib/components/EmptyState.svelte'
 import {
   Disclosure,
@@ -203,6 +204,55 @@ const stationMeta = $derived.by(() => {
               <h3 class="font-display text-body font-bold text-amber">Note officielle (Nota)</h3>
               <div class="legal-text mt-2">{@html data.notaSafe}</div>
             </div>
+          {/if}
+
+          {#if data.certificat}
+            {@const c = data.certificat.fiche}
+            {@const dossier = `https://github.com/theonaciri/bugdeloi/blob/${data.certificat.revision ?? 'main'}`}
+            <section id="certificat" class="scroll-mt-24 space-y-4 border-t border-line pt-6" aria-labelledby="certificat-title">
+              <h2 id="certificat-title" class="text-title text-ink">Certificat du noyau</h2>
+              {#if c.perime}
+                <p class="text-body text-ink">Ce certificat ne vaut plus : {c.perime}.</p>
+              {:else}
+                <p class="text-body text-muted">
+                  Le programme ci-dessous a été tiré de ce texte sans règle écrite par une IA. {garantie(c)}. Il vaut {formatPeriod(c.validite.debut, c.validite.fin)}.
+                </p>
+              {/if}
+              <ul class="list-disc space-y-1 pl-5 text-small text-ink">
+                {#each c.resumes as r, i (i)}<li>{r}</li>{/each}
+              </ul>
+              <h3 class="text-body font-bold text-ink">Limites</h3>
+              <ul class="list-disc space-y-1 pl-5 text-small text-muted">
+                {#each c.perimetre as l (l)}<li>{l}</li>{/each}
+              </ul>
+              <details>
+                <summary class="cursor-pointer text-small font-semibold text-ink">Ce qui a été contrôlé</summary>
+                <ul class="mt-2 list-disc space-y-1 pl-5 text-small text-muted">
+                  {#each c.enonces as e (e.texte)}<li>{e.texte}{e.nombre > 1 ? ` (${e.nombre} fois)` : ''}</li>{/each}
+                </ul>
+              </details>
+              <details>
+                <summary class="cursor-pointer text-small font-semibold text-ink">Programme Catala engendré</summary>
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex : un code qui défile doit pouvoir se parcourir au clavier. -->
+                <pre class="mono mt-2 max-h-[32rem] overflow-auto rounded-[var(--radius-lg)] border border-line bg-surface p-4 text-small" tabindex="0">{data.certificat.programme}</pre>
+              </details>
+              {#if c.dependances.length}
+                <p class="text-small text-muted">
+                  Articles cités et épinglés :
+                  {#each c.dependances as d, i (d.legiarti)}{i ? ', ' : ''}<a href={`/article/${d.legiarti}`}>{d.num}</a>{/each}.
+                </p>
+              {/if}
+              <p class="text-small text-muted">
+                Pour tout recalculer :
+                <a href={`${dossier}/certificats/${c.legiarti}/certificat.json`} rel="external noopener">certificat</a>,
+                <a href={`${dossier}/certificats/${c.legiarti}/programme.catala_fr`} rel="external noopener">programme</a>,
+                <a href={`${dossier}/certificats/textes/${c.legiarti}.json`} rel="external noopener">texte épinglé</a> et
+                <a href={`${dossier}/docs/NOYAU.md`} rel="external noopener">commandes</a>{data.certificat.revision
+                  ? `, à la révision ${data.certificat.revision.slice(0, 12)}`
+                  : ''}. État comparé à notre copie de LEGI le {formatDateTime(data.certificat.controleLe)}.
+              </p>
+              <p class="text-small"><a href="/certificats">Tous les articles certifiés et les motifs d’abstention</a></p>
+            </section>
           {/if}
         </section>
       {:else if shownTab === 'doctrine'}

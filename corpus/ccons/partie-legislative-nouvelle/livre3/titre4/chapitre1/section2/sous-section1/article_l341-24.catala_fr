@@ -1,0 +1,119 @@
+#### Article L341-24|LEGIARTI000032303447
+
+Le fait pour le prêteur ou l'intermédiaire de crédit de ne pas respecter l'obligation de gratuité des informations fournies en application des dispositions des articles L. 313-6, L. 313-7, L. 313-11, L. 313-12, L. 313-46, L. 313-47 est puni d'une amende de 30 000 euros.
+
+Interface `ConsoL341_24@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la qualité de la personne, l’existence d’une information fournie au titre des articles visés et, le cas échéant, l’appréciation du respect de la gratuité ; la sortie qualifie l’issue et, en cas d’infraction établie, le montant de l’amende.
+
+```catala
+déclaration énumération L341_24Qualite:
+  -- L341_24PreteurOuIntermediaire
+  -- L341_24AutreQualite
+
+déclaration énumération L341_24Issue:
+  -- L341_24InfractionEtablie
+  -- L341_24AucuneInfraction
+  -- L341_24AQualifier
+  -- L341_24HorsChamp
+
+déclaration champ d'application ConsoL341_24:
+  entrée date_d_application contenu date
+  entrée qualite_personne contenu L341_24Qualite
+  entrée information_fournie_au_titre_des_articles_vises contenu booléen
+  entrée appréciation_obligation_de_gratuite_respectee contenu optionnel de booléen
+  résultat issue contenu L341_24Issue
+  résultat amende_euros contenu optionnel de argent
+
+champ d'application ConsoL341_24:
+  # LEGIARTI000032303447, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L341-24 : l'amende ne vise que le prêteur ou l'intermédiaire de crédit, et suppose une information fournie au titre des articles visés.
+  définition issue sous condition ((qualite_personne = L341_24AutreQualite) ou non information_fournie_au_titre_des_articles_vises) conséquence égal à L341_24HorsChamp
+  définition amende_euros sous condition ((qualite_personne = L341_24AutreQualite) ou non information_fournie_au_titre_des_articles_vises) conséquence égal à Absent
+
+  # Article L341-24 : lorsque l'appréciation n'est pas fournie, l'issue reste à qualifier.
+  définition issue sous condition ((qualite_personne = L341_24PreteurOuIntermediaire) et information_fournie_au_titre_des_articles_vises et (appréciation_obligation_de_gratuite_respectee = Absent)) conséquence égal à L341_24AQualifier
+  définition amende_euros sous condition ((qualite_personne = L341_24PreteurOuIntermediaire) et information_fournie_au_titre_des_articles_vises et (appréciation_obligation_de_gratuite_respectee = Absent)) conséquence égal à Absent
+
+  # Article L341-24 : le non-respect de l'obligation de gratuité est puni d'une amende.
+  définition issue sous condition ((qualite_personne = L341_24PreteurOuIntermediaire) et information_fournie_au_titre_des_articles_vises et (appréciation_obligation_de_gratuite_respectee = Présent contenu faux)) conséquence égal à L341_24InfractionEtablie
+  # Article L341-24 : amende de 30 000 euros.
+  définition amende_euros sous condition ((qualite_personne = L341_24PreteurOuIntermediaire) et information_fournie_au_titre_des_articles_vises et (appréciation_obligation_de_gratuite_respectee = Présent contenu faux)) conséquence égal à Présent contenu 30 000 €
+
+  # Article L341-24 : la gratuité étant respectée, aucune infraction n'est retenue.
+  définition issue sous condition ((qualite_personne = L341_24PreteurOuIntermediaire) et information_fournie_au_titre_des_articles_vises et (appréciation_obligation_de_gratuite_respectee = Présent contenu vrai)) conséquence égal à L341_24AucuneInfraction
+  définition amende_euros sous condition ((qualite_personne = L341_24PreteurOuIntermediaire) et information_fournie_au_titre_des_articles_vises et (appréciation_obligation_de_gratuite_respectee = Présent contenu vrai)) conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_24HorsChampQualite:
+  essai champ d'application ConsoL341_24
+
+champ d'application TestConsoL341_24HorsChampQualite:
+  # LEGIARTI000032303447, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une qualité autre écarte l'article même si l'appréciation est inconnue.
+  définition essai.qualite_personne égal à L341_24AutreQualite
+  définition essai.information_fournie_au_titre_des_articles_vises égal à vrai
+  définition essai.appréciation_obligation_de_gratuite_respectee égal à Absent
+  assertion essai.issue = L341_24HorsChamp
+  assertion essai.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_24HorsChampInformation:
+  essai champ d'application ConsoL341_24
+
+champ d'application TestConsoL341_24HorsChampInformation:
+  # LEGIARTI000032303447, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'absence d'information écarte l'article avant l'appréciation.
+  définition essai.qualite_personne égal à L341_24PreteurOuIntermediaire
+  définition essai.information_fournie_au_titre_des_articles_vises égal à faux
+  définition essai.appréciation_obligation_de_gratuite_respectee égal à Présent contenu faux
+  assertion essai.issue = L341_24HorsChamp
+  assertion essai.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_24AQualifier:
+  essai champ d'application ConsoL341_24
+
+champ d'application TestConsoL341_24AQualifier:
+  # LEGIARTI000032303447, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation absente laisse l'issue à qualifier.
+  définition essai.qualite_personne égal à L341_24PreteurOuIntermediaire
+  définition essai.information_fournie_au_titre_des_articles_vises égal à vrai
+  définition essai.appréciation_obligation_de_gratuite_respectee égal à Absent
+  assertion essai.issue = L341_24AQualifier
+  assertion essai.amende_euros = Absent
+
+#[test]
+déclaration champ d'application TestConsoL341_24Infraction:
+  essai champ d'application ConsoL341_24
+
+champ d'application TestConsoL341_24Infraction:
+  # LEGIARTI000032303447, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation défavorable établit l'infraction.
+  définition essai.qualite_personne égal à L341_24PreteurOuIntermediaire
+  définition essai.information_fournie_au_titre_des_articles_vises égal à vrai
+  définition essai.appréciation_obligation_de_gratuite_respectee égal à Présent contenu faux
+  assertion essai.issue = L341_24InfractionEtablie
+  # Article L341-24 : amende de 30 000 euros.
+  assertion essai.amende_euros = Présent contenu 30 000 €
+
+#[test]
+déclaration champ d'application TestConsoL341_24AucuneInfraction:
+  essai champ d'application ConsoL341_24
+
+champ d'application TestConsoL341_24AucuneInfraction:
+  # LEGIARTI000032303447, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation favorable écarte l'infraction.
+  définition essai.qualite_personne égal à L341_24PreteurOuIntermediaire
+  définition essai.information_fournie_au_titre_des_articles_vises égal à vrai
+  définition essai.appréciation_obligation_de_gratuite_respectee égal à Présent contenu vrai
+  assertion essai.issue = L341_24AucuneInfraction
+  assertion essai.amende_euros = Absent
+```

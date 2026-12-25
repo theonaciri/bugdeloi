@@ -1,0 +1,147 @@
+#### Article R433-13|LEGIARTI000006750517
+
+L'indemnité journalière prévue à l'article L. 433-1 est mise en paiement par la caisse primaire d'assurance maladie dès la réception de tout certificat médical attestant la nécessité d'arrêt de travail, sans préjudice des dispositions de l'article R. 433-17. L'indemnité journalière n'est pas cumulable avec les revenus de remplacement ou allocations mentionnés à l'article L. 311-5.
+
+Interface `MiseEnPaiementDeLIndemnitéJournalièreR433_13@v1`. Version applicable à compter du 1986-03-14, sans date de fin connue.
+
+L'appelant fournit la date de réception du certificat médical, l'appréciation du certificat attestant la nécessité de l'arrêt de travail et l'appréciation d'un revenu de remplacement ou d'une allocation de l'article L. 311-5 ; la sortie donne la date de mise en paiement (ou le motif d'indétermination) et l'état du non-cumul. L'unité est un arrêt de travail indemnisé au titre de l'article L. 433-1, dont le montant n'est pas recalculé.
+
+```catala
+déclaration énumération MiseEnPaiementR433_13:
+  -- MiseEnPaiementDèsLe contenu date
+  -- PasDeMiseEnPaiementParCetArticle
+  -- DateDeRéceptionInconnue
+  -- CertificatÀQualifier
+
+déclaration énumération NonCumulR433_13:
+  -- AucunRevenuDeRemplacementPerçu
+  -- CumulExcluParCetArticle
+  -- CumulÀQualifier
+
+déclaration champ d'application MiseEnPaiementDeLIndemnitéJournalièreR433_13:
+  entrée date_d_application contenu date
+  entrée date_de_réception_du_certificat_médical contenu optionnel de date
+  entrée appréciation_certificat_attestant_la_nécessité_de_l_arrêt contenu optionnel de booléen
+  entrée appréciation_revenu_ou_allocation_de_l_article_L311_5_perçu contenu optionnel de booléen
+  résultat mise_en_paiement contenu MiseEnPaiementR433_13
+  résultat non_cumul contenu NonCumulR433_13
+  interne mise_en_paiement_si_certificat_valable contenu MiseEnPaiementR433_13
+
+champ d'application MiseEnPaiementDeLIndemnitéJournalièreR433_13:
+  # LEGIARTI000006750517, version applicable du 1986-03-14 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1986-03-14|
+
+  # Article R433-13, première phrase : « est mise en paiement […] dès la réception de tout certificat médical attestant la nécessité d'arrêt de travail ».
+  définition mise_en_paiement_si_certificat_valable égal à
+    selon date_de_réception_du_certificat_médical sous forme
+    -- Présent contenu date_reçue : MiseEnPaiementDèsLe contenu date_reçue
+    -- Absent : DateDeRéceptionInconnue
+
+  # Article R433-13, première phrase : un certificat qui n'atteste pas la nécessité de l'arrêt écarte la mise en paiement ; sans certificat, la caisse ne peut pas qualifier. La réserve de l'article R. 433-17 n'est pas recalculée.
+  définition mise_en_paiement égal à
+    selon appréciation_certificat_attestant_la_nécessité_de_l_arrêt sous forme
+    -- Présent contenu certificat_attesté : si certificat_attesté alors mise_en_paiement_si_certificat_valable sinon PasDeMiseEnPaiementParCetArticle
+    -- Absent : CertificatÀQualifier
+
+  # Article R433-13, seconde phrase : « L'indemnité journalière n'est pas cumulable avec les revenus de remplacement ou allocations mentionnés à l'article L. 311-5. »
+  définition non_cumul égal à
+    selon appréciation_revenu_ou_allocation_de_l_article_L311_5_perçu sous forme
+    -- Présent contenu revenu_perçu : si revenu_perçu alors CumulExcluParCetArticle sinon AucunRevenuDeRemplacementPerçu
+    -- Absent : CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestMiseEnPaiementR433_13CertificatValable:
+  cas champ d'application MiseEnPaiementDeLIndemnitéJournalièreR433_13
+
+champ d'application TestMiseEnPaiementR433_13CertificatValable:
+  # LEGIARTI000006750517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : certificat reçu le 2026-03-10, valeur absente du texte.
+  définition cas.date_de_réception_du_certificat_médical égal à Présent contenu |2026-03-10|
+  # Cas d'essai synthétique : le certificat atteste la nécessité de l'arrêt.
+  définition cas.appréciation_certificat_attestant_la_nécessité_de_l_arrêt égal à Présent contenu vrai
+  # Cas d'essai synthétique : aucun revenu de remplacement n'est établi.
+  définition cas.appréciation_revenu_ou_allocation_de_l_article_L311_5_perçu égal à Absent
+  assertion cas.mise_en_paiement = MiseEnPaiementDèsLe contenu |2026-03-10|
+  assertion cas.non_cumul = CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestMiseEnPaiementR433_13CertificatNonAttesté:
+  cas champ d'application MiseEnPaiementDeLIndemnitéJournalièreR433_13
+
+champ d'application TestMiseEnPaiementR433_13CertificatNonAttesté:
+  # LEGIARTI000006750517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : la date est fournie pour montrer que le certificat l'emporte.
+  définition cas.date_de_réception_du_certificat_médical égal à Présent contenu |2026-03-10|
+  # Cas d'essai synthétique : le certificat n'atteste pas la nécessité de l'arrêt.
+  définition cas.appréciation_certificat_attestant_la_nécessité_de_l_arrêt égal à Présent contenu faux
+  # Cas d'essai synthétique : aucun revenu de remplacement n'est établi.
+  définition cas.appréciation_revenu_ou_allocation_de_l_article_L311_5_perçu égal à Absent
+  assertion cas.mise_en_paiement = PasDeMiseEnPaiementParCetArticle
+  assertion cas.non_cumul = CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestMiseEnPaiementR433_13CertificatAbsent:
+  cas champ d'application MiseEnPaiementDeLIndemnitéJournalièreR433_13
+
+champ d'application TestMiseEnPaiementR433_13CertificatAbsent:
+  # LEGIARTI000006750517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : la date est fournie, mais le certificat manque.
+  définition cas.date_de_réception_du_certificat_médical égal à Présent contenu |2026-03-10|
+  # Cas d'essai synthétique : aucune appréciation du certificat n'est disponible.
+  définition cas.appréciation_certificat_attestant_la_nécessité_de_l_arrêt égal à Absent
+  # Cas d'essai synthétique : aucun revenu de remplacement n'est établi.
+  définition cas.appréciation_revenu_ou_allocation_de_l_article_L311_5_perçu égal à Absent
+  assertion cas.mise_en_paiement = CertificatÀQualifier
+  assertion cas.non_cumul = CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestMiseEnPaiementR433_13DateDeRéceptionAbsente:
+  cas champ d'application MiseEnPaiementDeLIndemnitéJournalièreR433_13
+
+champ d'application TestMiseEnPaiementR433_13DateDeRéceptionAbsente:
+  # LEGIARTI000006750517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : la date de réception du certificat n'est pas connue.
+  définition cas.date_de_réception_du_certificat_médical égal à Absent
+  # Cas d'essai synthétique : le certificat atteste la nécessité de l'arrêt.
+  définition cas.appréciation_certificat_attestant_la_nécessité_de_l_arrêt égal à Présent contenu vrai
+  # Cas d'essai synthétique : aucun revenu de remplacement n'est établi.
+  définition cas.appréciation_revenu_ou_allocation_de_l_article_L311_5_perçu égal à Absent
+  assertion cas.mise_en_paiement = DateDeRéceptionInconnue
+  assertion cas.non_cumul = CumulÀQualifier
+
+#[test]
+déclaration champ d'application TestMiseEnPaiementR433_13RevenuPerçu:
+  cas champ d'application MiseEnPaiementDeLIndemnitéJournalièreR433_13
+
+champ d'application TestMiseEnPaiementR433_13RevenuPerçu:
+  # LEGIARTI000006750517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : certificat reçu le 2026-03-10.
+  définition cas.date_de_réception_du_certificat_médical égal à Présent contenu |2026-03-10|
+  # Cas d'essai synthétique : le certificat atteste la nécessité de l'arrêt.
+  définition cas.appréciation_certificat_attestant_la_nécessité_de_l_arrêt égal à Présent contenu vrai
+  # Cas d'essai synthétique : un revenu de remplacement ou une allocation de l'article L. 311-5 est perçu.
+  définition cas.appréciation_revenu_ou_allocation_de_l_article_L311_5_perçu égal à Présent contenu vrai
+  assertion cas.mise_en_paiement = MiseEnPaiementDèsLe contenu |2026-03-10|
+  assertion cas.non_cumul = CumulExcluParCetArticle
+
+#[test]
+déclaration champ d'application TestMiseEnPaiementR433_13AucunRevenu:
+  cas champ d'application MiseEnPaiementDeLIndemnitéJournalièreR433_13
+
+champ d'application TestMiseEnPaiementR433_13AucunRevenu:
+  # LEGIARTI000006750517, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1986-03-14|
+  # Cas d'essai synthétique : certificat reçu le 2026-03-10.
+  définition cas.date_de_réception_du_certificat_médical égal à Présent contenu |2026-03-10|
+  # Cas d'essai synthétique : le certificat atteste la nécessité de l'arrêt.
+  définition cas.appréciation_certificat_attestant_la_nécessité_de_l_arrêt égal à Présent contenu vrai
+  # Cas d'essai synthétique : il est établi qu'aucun revenu de remplacement n'est perçu.
+  définition cas.appréciation_revenu_ou_allocation_de_l_article_L311_5_perçu égal à Présent contenu faux
+  assertion cas.mise_en_paiement = MiseEnPaiementDèsLe contenu |2026-03-10|
+  assertion cas.non_cumul = AucunRevenuDeRemplacementPerçu
+```

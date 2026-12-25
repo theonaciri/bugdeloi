@@ -1,0 +1,255 @@
+#### Article L432-9|LEGIARTI000006743038
+
+Si, à la suite d'un accident du travail, la victime devient inapte à exercer sa profession ou ne peut le faire qu'après une nouvelle adaptation, elle a le droit, qu'elle ait ou non bénéficié de la réadaptation fonctionnelle prévue au présent code, d'être admise gratuitement dans un établissement public ou privé de rééducation professionnelle ou d'être placée chez un employeur pour y apprendre l'exercice d'une profession de son choix, sous réserve de présenter les conditions d'aptitude requises. Elle subit à cet effet un examen psychotechnique préalable. L'indemnité journalière pour la période mentionnée à l'article L. 433-1 ou la rente est intégralement maintenue au mutilé en rééducation. Si elle est inférieure au salaire perçu avant l'accident ou, s'il est plus élevé, au salaire minimum de croissance, celle-ci reçoit, à défaut de rémunération pendant la durée de la rééducation, un supplément à la charge de la caisse, destiné à porter cette indemnité ou rente au montant dudit salaire. La rente de la victime rééduquée ne peut être réduite du fait de l'exercice de la nouvelle profession.
+
+Interface `CssL432_9@v1`. Version applicable à compter du 2004-04-17, sans date de fin connue.
+
+L'appelant fournit l'indemnité journalière ou la rente servie pendant la rééducation, le salaire perçu avant l'accident, le salaire minimum de croissance et l'état de la rémunération versée pendant la rééducation (aucune, montant reçu, inconnue). La sortie donne le salaire de référence et le supplément éventuel à la charge de la caisse.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CssL432_9LectureDuSupplément:
+  -- SupplémentNulEnPrésenceDuneRémunération
+  -- SupplémentComplétéParLaRémunération
+
+déclaration énumération CssL432_9RémunérationPendantLaRééducation:
+  -- AucuneRémunération
+  -- Rémunération contenu argent
+  -- RémunérationInconnue
+
+déclaration énumération CssL432_9Supplément:
+  -- Dû contenu argent
+  -- NonDû
+  -- ÀQualifier
+
+déclaration champ d'application CssL432_9:
+  entrée date_d_application contenu date
+  entrée indemnité_journalière_ou_rente contenu argent
+  entrée salaire_perçu_avant_l_accident contenu argent
+  entrée salaire_minimum_de_croissance contenu argent
+  entrée rémunération_pendant_la_rééducation contenu CssL432_9RémunérationPendantLaRééducation
+  # « à défaut de rémunération » se lit comme l'absence totale de rémunération, ou comme la part de rémunération manquante.
+  entrée appréciation_lecture_du_supplément contenu optionnel de CssL432_9LectureDuSupplément
+  résultat salaire_de_référence contenu argent
+  résultat supplément contenu CssL432_9Supplément
+  interne complément_au_salaire_de_référence contenu argent
+  interne indemnité_atteint_reference contenu booléen
+  interne montant_rémunération contenu optionnel de argent
+  interne rémunération_est_aucune contenu booléen
+  interne rémunération_est_inconnue contenu booléen
+  interne rémunération_suffit contenu booléen
+  interne lecture_est_nulle contenu booléen
+  interne lecture_est_complétée contenu booléen
+  interne lecture_est_absente contenu booléen
+  interne reste_à_compléter contenu argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CssL432_9:
+  # LEGIARTI000006743038, version applicable du 2004-04-17 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-04-17|
+
+  # Article L432-9, alinéa 4 : « le salaire perçu avant l'accident ou, s'il est plus élevé, le salaire minimum de croissance ».
+  définition salaire_de_référence sous condition salaire_minimum_de_croissance > salaire_perçu_avant_l_accident conséquence égal à salaire_minimum_de_croissance
+
+  # Article L432-9, alinéa 4 : sinon, le salaire perçu avant l'accident.
+  définition salaire_de_référence sous condition salaire_minimum_de_croissance <= salaire_perçu_avant_l_accident conséquence égal à salaire_perçu_avant_l_accident
+
+  # Article L432-9, alinéa 4 : le supplément est destiné à porter l'indemnité ou la rente au montant dudit salaire.
+  définition complément_au_salaire_de_référence égal à salaire_de_référence - indemnité_journalière_ou_rente
+
+  # Article L432-9, alinéa 4 : « Si elle est inférieure au salaire perçu avant l'accident ... ».
+  définition indemnité_atteint_reference égal à indemnité_journalière_ou_rente >= salaire_de_référence
+
+  # Article L432-9, alinéa 4 : la rémunération reçue pendant la rééducation, lorsqu'elle est connue.
+  définition montant_rémunération égal à
+    selon rémunération_pendant_la_rééducation sous forme
+    -- Rémunération contenu montant : Présent contenu montant
+    -- AucuneRémunération : Absent
+    -- RémunérationInconnue : Absent
+
+  # Article L432-9, alinéa 4 : « à défaut de rémunération » — l'absence totale de rémunération.
+  définition rémunération_est_aucune égal à
+    selon rémunération_pendant_la_rééducation sous forme
+    -- AucuneRémunération : vrai
+    -- n'importe quel : faux
+
+  # Article L432-9, alinéa 4 : la rémunération n'est pas encore connue, sans être rangée avec l'absence de rémunération.
+  définition rémunération_est_inconnue égal à
+    selon rémunération_pendant_la_rééducation sous forme
+    -- RémunérationInconnue : vrai
+    -- n'importe quel : faux
+
+  # Article L432-9, alinéa 4 : la rémunération reçue suffit à atteindre le salaire de référence.
+  définition rémunération_suffit égal à
+    selon montant_rémunération sous forme
+    -- Présent contenu montant : montant >= complément_au_salaire_de_référence
+    -- Absent : faux
+
+  # « à défaut de rémunération » : lecture « SupplémentNulEnPrésenceDuneRémunération ».
+  définition lecture_est_nulle égal à
+    selon appréciation_lecture_du_supplément sous forme
+    -- Présent contenu lecture : lecture = SupplémentNulEnPrésenceDuneRémunération
+    -- Absent : faux
+
+  # « à défaut de rémunération » : lecture « SupplémentComplétéParLaRémunération ».
+  définition lecture_est_complétée égal à
+    selon appréciation_lecture_du_supplément sous forme
+    -- Présent contenu lecture : lecture = SupplémentComplétéParLaRémunération
+    -- Absent : faux
+
+  # Aucune lecture d'appréciation retenue : le supplément reste à qualifier.
+  définition lecture_est_absente égal à
+    selon appréciation_lecture_du_supplément sous forme
+    -- Présent contenu lecture : faux
+    -- Absent : vrai
+
+  # Article L432-9, alinéa 4 : part du complément restant après la rémunération versée.
+  définition reste_à_compléter égal à
+    selon montant_rémunération sous forme
+    -- Présent contenu montant : complément_au_salaire_de_référence - montant
+    -- Absent : complément_au_salaire_de_référence
+
+  # Article L432-9, alinéa 4 : l'indemnité ou la rente atteint déjà le salaire de référence : aucun supplément (ferme).
+  définition supplément sous condition indemnité_atteint_reference conséquence égal à NonDû
+
+  # Article L432-9, alinéa 4 : « à défaut de rémunération pendant la durée de la rééducation ».
+  définition supplément sous condition non indemnité_atteint_reference et rémunération_est_aucune conséquence égal à Dû contenu complément_au_salaire_de_référence
+
+  # Article L432-9, alinéa 4 : la rémunération reçue suffit à atteindre le salaire de référence : aucun supplément.
+  définition supplément sous condition non indemnité_atteint_reference et non rémunération_est_aucune et non rémunération_est_inconnue et rémunération_suffit conséquence égal à NonDû
+
+  # TODO juridique : « à défaut de rémunération » ne tranche pas en présence d'une rémunération insuffisante ; deux lectures sont reçues en entrée (candidat AMBIGUITE).
+  définition supplément sous condition non indemnité_atteint_reference et non rémunération_est_aucune et non rémunération_est_inconnue et non rémunération_suffit et lecture_est_nulle conséquence égal à NonDû
+
+  # Lecture « SupplémentComplétéParLaRémunération » : le supplément ne porte que sur la part manquante.
+  définition supplément sous condition non indemnité_atteint_reference et non rémunération_est_aucune et non rémunération_est_inconnue et non rémunération_suffit et lecture_est_complétée conséquence égal à Dû contenu reste_à_compléter
+
+  # Sans appréciation de lecture retenue : « ÀQualifier » (candidat AMBIGUITE).
+  définition supplément sous condition non indemnité_atteint_reference et non rémunération_est_aucune et non rémunération_est_inconnue et non rémunération_suffit et lecture_est_absente conséquence égal à ÀQualifier
+
+  # Article L432-9, alinéa 4 : rémunération inconnue, le supplément ne peut être calculé avant sa réception.
+  définition supplément sous condition non indemnité_atteint_reference et rémunération_est_inconnue conséquence égal à ÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL432_9SansRémunération:
+  cas champ d'application CssL432_9
+
+champ d'application TestCssL432_9SansRémunération:
+  # LEGIARTI000006743038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-04-17|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; référence 1 000 €, complément 400 €.
+  définition cas.indemnité_journalière_ou_rente égal à 600 €
+  définition cas.salaire_perçu_avant_l_accident égal à 1 000 €
+  définition cas.salaire_minimum_de_croissance égal à 800 €
+  définition cas.rémunération_pendant_la_rééducation égal à AucuneRémunération
+  définition cas.appréciation_lecture_du_supplément égal à Absent
+  assertion cas.salaire_de_référence = 1 000 €
+  assertion cas.supplément = Dû contenu 400 €
+
+#[test]
+déclaration champ d'application TestCssL432_9IndemnitéAuSalaireDeRéférence:
+  cas champ d'application CssL432_9
+
+champ d'application TestCssL432_9IndemnitéAuSalaireDeRéférence:
+  # LEGIARTI000006743038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-04-17|
+  # Cas d'essai synthétique : l'indemnité égale le salaire de référence ; supplément nul même si la rémunération est inconnue.
+  définition cas.indemnité_journalière_ou_rente égal à 1 000 €
+  définition cas.salaire_perçu_avant_l_accident égal à 1 000 €
+  définition cas.salaire_minimum_de_croissance égal à 800 €
+  définition cas.rémunération_pendant_la_rééducation égal à RémunérationInconnue
+  définition cas.appréciation_lecture_du_supplément égal à Absent
+  assertion cas.salaire_de_référence = 1 000 €
+  assertion cas.supplément = NonDû
+
+#[test]
+déclaration champ d'application TestCssL432_9RémunérationSuffisante:
+  cas champ d'application CssL432_9
+
+champ d'application TestCssL432_9RémunérationSuffisante:
+  # LEGIARTI000006743038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-04-17|
+  # Cas d'essai synthétique : la rémunération reçue (400 €) égale le complément (400 €).
+  définition cas.indemnité_journalière_ou_rente égal à 600 €
+  définition cas.salaire_perçu_avant_l_accident égal à 1 000 €
+  définition cas.salaire_minimum_de_croissance égal à 800 €
+  définition cas.rémunération_pendant_la_rééducation égal à Rémunération contenu 400 €
+  définition cas.appréciation_lecture_du_supplément égal à Absent
+  assertion cas.supplément = NonDû
+
+#[test]
+déclaration champ d'application TestCssL432_9LectureSupplémentNul:
+  cas champ d'application CssL432_9
+
+champ d'application TestCssL432_9LectureSupplémentNul:
+  # LEGIARTI000006743038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-04-17|
+  # Cas d'essai synthétique : rémunération insuffisante (100 €) et lecture « supplément nul en présence d'une rémunération ».
+  définition cas.indemnité_journalière_ou_rente égal à 600 €
+  définition cas.salaire_perçu_avant_l_accident égal à 1 000 €
+  définition cas.salaire_minimum_de_croissance égal à 800 €
+  définition cas.rémunération_pendant_la_rééducation égal à Rémunération contenu 100 €
+  définition cas.appréciation_lecture_du_supplément égal à Présent contenu SupplémentNulEnPrésenceDuneRémunération
+  assertion cas.supplément = NonDû
+
+#[test]
+déclaration champ d'application TestCssL432_9LectureSupplémentComplété:
+  cas champ d'application CssL432_9
+
+champ d'application TestCssL432_9LectureSupplémentComplété:
+  # LEGIARTI000006743038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-04-17|
+  # Cas d'essai synthétique : complément 400 € − rémunération 100 € = supplément 300 €.
+  définition cas.indemnité_journalière_ou_rente égal à 600 €
+  définition cas.salaire_perçu_avant_l_accident égal à 1 000 €
+  définition cas.salaire_minimum_de_croissance égal à 800 €
+  définition cas.rémunération_pendant_la_rééducation égal à Rémunération contenu 100 €
+  définition cas.appréciation_lecture_du_supplément égal à Présent contenu SupplémentComplétéParLaRémunération
+  assertion cas.supplément = Dû contenu 300 €
+
+#[test]
+déclaration champ d'application TestCssL432_9RémunérationInsuffisanteSansLecture:
+  cas champ d'application CssL432_9
+
+champ d'application TestCssL432_9RémunérationInsuffisanteSansLecture:
+  # LEGIARTI000006743038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-04-17|
+  # Cas d'essai synthétique : rémunération insuffisante sans appréciation de lecture retenue.
+  définition cas.indemnité_journalière_ou_rente égal à 600 €
+  définition cas.salaire_perçu_avant_l_accident égal à 1 000 €
+  définition cas.salaire_minimum_de_croissance égal à 800 €
+  définition cas.rémunération_pendant_la_rééducation égal à Rémunération contenu 100 €
+  définition cas.appréciation_lecture_du_supplément égal à Absent
+  assertion cas.supplément = ÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL432_9RémunérationInconnue:
+  cas champ d'application CssL432_9
+
+champ d'application TestCssL432_9RémunérationInconnue:
+  # LEGIARTI000006743038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-04-17|
+  # Cas d'essai synthétique : rémunération non encore reçue et indemnité inférieure au salaire de référence.
+  définition cas.indemnité_journalière_ou_rente égal à 600 €
+  définition cas.salaire_perçu_avant_l_accident égal à 1 000 €
+  définition cas.salaire_minimum_de_croissance égal à 800 €
+  définition cas.rémunération_pendant_la_rééducation égal à RémunérationInconnue
+  définition cas.appréciation_lecture_du_supplément égal à Absent
+  assertion cas.supplément = ÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL432_9SalaireMinimumSupérieur:
+  cas champ d'application CssL432_9
+
+champ d'application TestCssL432_9SalaireMinimumSupérieur:
+  # LEGIARTI000006743038, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-04-17|
+  # Cas d'essai synthétique : SMIC 1 200 € > salaire perçu 800 € ; référence 1 200 €, complément 300 €.
+  définition cas.indemnité_journalière_ou_rente égal à 900 €
+  définition cas.salaire_perçu_avant_l_accident égal à 800 €
+  définition cas.salaire_minimum_de_croissance égal à 1 200 €
+  définition cas.rémunération_pendant_la_rééducation égal à AucuneRémunération
+  définition cas.appréciation_lecture_du_supplément égal à Absent
+  assertion cas.salaire_de_référence = 1 200 €
+  assertion cas.supplément = Dû contenu 300 €
+```

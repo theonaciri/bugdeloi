@@ -1,0 +1,138 @@
+#### Article R523-2|LEGIARTI000031492979
+
+Les opérations mentionnées à l'article R. 523-1 sont éligibles à des subventions de l'Agence nationale de l'habitat lorsqu'elles sont destinées prioritairement à la production de logements dans un objectif de mixité sociale.
+
+Interface `ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH@v1`. Version applicable à compter du 2009-12-27, sans date de fin connue.
+
+L’appelant fournit la date d’application et, pour chacun des deux éléments, s’il est satisfait, non satisfait ou inconnu ; la sortie unique `état_d_éligibilité` en déduit l’éligibilité de l’opération, ou indique qu’elle reste à qualifier.
+
+```catala
+déclaration énumération ÉtatDUnÉlément:
+  -- ÉlémentSatisfait
+  -- ÉlémentNonSatisfait
+  -- ÉlémentInconnu
+
+déclaration énumération ÉtatDÉligibilité:
+  -- OpérationÉligible
+  -- OpérationNonÉligible
+  -- ÉligibilitéÀQualifier
+
+déclaration champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH:
+  entrée date_d_application contenu date
+  entrée opération_mentionnée_à_R523_1 contenu ÉtatDUnÉlément
+  entrée opération_destinée_prioritairement_à_des_logements_en_mixité_sociale contenu ÉtatDUnÉlément
+  résultat état_d_éligibilité contenu ÉtatDÉligibilité
+
+champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH:
+  # LEGIARTI000031492979, version applicable du 2009-12-27 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2009-12-27|
+
+  # Article R523-2, alinéa unique : les opérations mentionnées à l'article R. 523-1 sont éligibles aux
+  # subventions de l'Agence nationale de l'habitat lorsqu'elles sont destinées prioritairement à la
+  # production de logements dans un objectif de mixité sociale. Un élément non satisfait écarte
+  # l'éligibilité ; un élément inconnu n'est jamais tenu pour satisfait.
+  définition état_d_éligibilité égal à
+    selon opération_mentionnée_à_R523_1 sous forme
+    -- ÉlémentNonSatisfait : OpérationNonÉligible
+    -- ÉlémentSatisfait :
+      (selon opération_destinée_prioritairement_à_des_logements_en_mixité_sociale sous forme
+      -- ÉlémentSatisfait : OpérationÉligible
+      -- ÉlémentNonSatisfait : OpérationNonÉligible
+      -- ÉlémentInconnu : ÉligibilitéÀQualifier)
+    -- ÉlémentInconnu :
+      (selon opération_destinée_prioritairement_à_des_logements_en_mixité_sociale sous forme
+      -- ÉlémentSatisfait : ÉligibilitéÀQualifier
+      -- ÉlémentNonSatisfait : OpérationNonÉligible
+      -- ÉlémentInconnu : ÉligibilitéÀQualifier)
+
+#[test]
+déclaration champ d'application TestOpérationÉligible:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH
+
+champ d'application TestOpérationÉligible:
+  # LEGIARTI000031492979, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux éléments
+  # sont satisfaits, l'opération est donc éligible.
+  définition cas.opération_mentionnée_à_R523_1 égal à ÉlémentSatisfait
+  définition cas.opération_destinée_prioritairement_à_des_logements_en_mixité_sociale égal à ÉlémentSatisfait
+  assertion cas.état_d_éligibilité = OpérationÉligible
+
+#[test]
+déclaration champ d'application TestOpérationNonMentionnée:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH
+
+champ d'application TestOpérationNonMentionnée:
+  # LEGIARTI000031492979, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opération n'est pas
+  # mentionnée à l'article R. 523-1, elle est donc non éligible même si la mixité est satisfaite.
+  définition cas.opération_mentionnée_à_R523_1 égal à ÉlémentNonSatisfait
+  définition cas.opération_destinée_prioritairement_à_des_logements_en_mixité_sociale égal à ÉlémentSatisfait
+  assertion cas.état_d_éligibilité = OpérationNonÉligible
+
+#[test]
+déclaration champ d'application TestOpérationNonDestinéeÀLaMixité:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH
+
+champ d'application TestOpérationNonDestinéeÀLaMixité:
+  # LEGIARTI000031492979, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'opération est
+  # mentionnée à l'article R. 523-1 mais n'est pas destinée prioritairement à la mixité sociale.
+  définition cas.opération_mentionnée_à_R523_1 égal à ÉlémentSatisfait
+  définition cas.opération_destinée_prioritairement_à_des_logements_en_mixité_sociale égal à ÉlémentNonSatisfait
+  assertion cas.état_d_éligibilité = OpérationNonÉligible
+
+#[test]
+déclaration champ d'application TestMentionInconnue:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH
+
+champ d'application TestMentionInconnue:
+  # LEGIARTI000031492979, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mention à
+  # l'article R. 523-1 est inconnue et la mixité satisfaite, la sortie reste à qualifier.
+  définition cas.opération_mentionnée_à_R523_1 égal à ÉlémentInconnu
+  définition cas.opération_destinée_prioritairement_à_des_logements_en_mixité_sociale égal à ÉlémentSatisfait
+  assertion cas.état_d_éligibilité = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestMixitéInconnue:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH
+
+champ d'application TestMixitéInconnue:
+  # LEGIARTI000031492979, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la mention est
+  # satisfaite mais la destination de mixité est inconnue, la sortie reste à qualifier.
+  définition cas.opération_mentionnée_à_R523_1 égal à ÉlémentSatisfait
+  définition cas.opération_destinée_prioritairement_à_des_logements_en_mixité_sociale égal à ÉlémentInconnu
+  assertion cas.état_d_éligibilité = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestÉlémentsInconnus:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH
+
+champ d'application TestÉlémentsInconnus:
+  # LEGIARTI000031492979, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la fiche ne décrit
+  # pas ce cas, mais aucun inconnu n'étant tenu pour satisfait, la qualification reste à faire.
+  définition cas.opération_mentionnée_à_R523_1 égal à ÉlémentInconnu
+  définition cas.opération_destinée_prioritairement_à_des_logements_en_mixité_sociale égal à ÉlémentInconnu
+  assertion cas.état_d_éligibilité = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestNonÉligibilitéPrioritaire:
+  cas champ d'application ÉligibilitéDesOpérationsDeRésorptionÀLaSubventionANAH
+
+champ d'application TestNonÉligibilitéPrioritaire:
+  # LEGIARTI000031492979, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2009-12-27|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un élément non
+  # satisfait écarte l'éligibilité même si l'autre élément est inconnu.
+  définition cas.opération_mentionnée_à_R523_1 égal à ÉlémentNonSatisfait
+  définition cas.opération_destinée_prioritairement_à_des_logements_en_mixité_sociale égal à ÉlémentInconnu
+  assertion cas.état_d_éligibilité = OpérationNonÉligible
+```

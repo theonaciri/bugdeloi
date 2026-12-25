@@ -1,0 +1,231 @@
+#### Article L4741-1|LEGIARTI000032376248
+
+Est puni d'une amende de 10 000 euros, le fait pour l'employeur ou son délégataire de méconnaître par sa faute personnelle les dispositions suivantes et celles des décrets en Conseil d'Etat pris pour leur application : 1° Titres Ier, III et IV ainsi que section 2 du chapitre IV du titre V du livre Ier ; 2° Titre II du livre II ; 3° Livre III ; 4° Livre IV ; 5° Titre Ier, chapitres II et IV à VI du titre II, chapitre IV du titre III et titre IV du livre V ; 6° Chapitre II du titre II du présent livre. La récidive est punie d'un emprisonnement d'un an et d'une amende de 30 000 euros. L'amende est appliquée autant de fois qu'il y a de travailleurs de l'entreprise concernés indépendamment du nombre d'infractions relevées dans le procès-verbal prévu à l'article L. 8113-7.
+
+Interface `TravailL4741_1@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, la méconnaissance établie, la récidive, le nombre de travailleurs concernés et, le cas échéant, l’appréciation du multiplicateur ; la sortie donne l’amende et l’emprisonnement encourus.
+
+```catala
+déclaration énumération TravailL4741_1Amende:
+  -- TravailL4741_1AmendePrononcée contenu argent
+  -- TravailL4741_1AucuneAmende
+  -- TravailL4741_1AmendeÀQualifier
+  -- TravailL4741_1AmendeHorsChamp
+
+déclaration énumération TravailL4741_1Emprisonnement:
+  -- TravailL4741_1EmprisonnementUnAn
+  -- TravailL4741_1AucunEmprisonnement
+  -- TravailL4741_1EmprisonnementHorsChamp
+
+déclaration champ d'application TravailL4741_1:
+  entrée date_d_application contenu date
+  entrée employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée contenu booléen
+  entrée récidive contenu booléen
+  entrée nombre_de_travailleurs_concernés contenu entier
+  entrée appréciation_multipliérateur_appliqué_à_l_amende_de_récidive contenu optionnel de booléen
+  résultat amende_encourue contenu TravailL4741_1Amende
+  résultat emprisonnement_encouru contenu TravailL4741_1Emprisonnement
+
+champ d'application TravailL4741_1:
+  # LEGIARTI000032376248, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032376248, premier alinéa : hors champ si le fait n’est pas établi.
+  définition amende_encourue
+    sous condition non employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+    conséquence égal à TravailL4741_1AmendeHorsChamp
+
+  # LEGIARTI000032376248, troisième phrase : aucun travailleur concerné, aucune amende.
+  définition amende_encourue
+    sous condition employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+      # LEGIARTI000032376248, troisième phrase : nombre de travailleurs nul.
+      et (nombre_de_travailleurs_concernés = 0)
+    conséquence égal à TravailL4741_1AucuneAmende
+
+  # LEGIARTI000032376248, premier alinéa : amende de 10 000 euros par travailleur concerné.
+  définition amende_encourue
+    sous condition employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+      # LEGIARTI000032376248, troisième phrase : au moins un travailleur concerné.
+      et (nombre_de_travailleurs_concernés > 0)
+      et non récidive
+    conséquence égal à
+      # LEGIARTI000032376248, premier alinéa : 10 000 euros.
+      TravailL4741_1AmendePrononcée contenu (10 000 € * nombre_de_travailleurs_concernés)
+
+  # LEGIARTI000032376248, deuxième phrase : en récidive, l’amende est de 30 000 euros.
+  définition amende_encourue
+    sous condition employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+      et récidive
+      # LEGIARTI000032376248, troisième phrase : un seul travailleur concerné, les deux lectures coïncident.
+      et (nombre_de_travailleurs_concernés = 1)
+    conséquence égal à
+      # LEGIARTI000032376248, deuxième phrase : 30 000 euros.
+      TravailL4741_1AmendePrononcée contenu 30 000 €
+
+  # L’application du multiplicateur à l’amende de récidive est ambiguë ; l’entrée d’appréciation tranche.
+  définition amende_encourue
+    sous condition employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+      et récidive
+      # LEGIARTI000032376248, troisième phrase : plusieurs travailleurs concernés.
+      et (nombre_de_travailleurs_concernés > 1)
+      et (appréciation_multipliérateur_appliqué_à_l_amende_de_récidive = Présent contenu vrai)
+    conséquence égal à
+      # LEGIARTI000032376248, deuxième et troisième phrases : 30 000 euros par travailleur.
+      TravailL4741_1AmendePrononcée contenu (30 000 € * nombre_de_travailleurs_concernés)
+
+  définition amende_encourue
+    sous condition employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+      et récidive
+      # LEGIARTI000032376248, troisième phrase : plusieurs travailleurs concernés.
+      et (nombre_de_travailleurs_concernés > 1)
+      et (appréciation_multipliérateur_appliqué_à_l_amende_de_récidive = Présent contenu faux)
+    conséquence égal à
+      # LEGIARTI000032376248, deuxième phrase : amende de récidive forfaitaire.
+      TravailL4741_1AmendePrononcée contenu 30 000 €
+
+  définition amende_encourue
+    sous condition employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+      et récidive
+      # LEGIARTI000032376248, troisième phrase : plusieurs travailleurs concernés.
+      et (nombre_de_travailleurs_concernés > 1)
+      et (appréciation_multipliérateur_appliqué_à_l_amende_de_récidive = Absent)
+    conséquence égal à TravailL4741_1AmendeÀQualifier
+
+  # LEGIARTI000032376248, premier alinéa : hors champ si le fait n’est pas établi.
+  définition emprisonnement_encouru
+    sous condition non employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+    conséquence égal à TravailL4741_1EmprisonnementHorsChamp
+
+  # LEGIARTI000032376248, deuxième phrase : sans récidive, aucun emprisonnement.
+  définition emprisonnement_encouru
+    sous condition employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+      et non récidive
+    conséquence égal à TravailL4741_1AucunEmprisonnement
+
+  # LEGIARTI000032376248, deuxième phrase : la récidive est punie d’un an d’emprisonnement.
+  définition emprisonnement_encouru
+    sous condition employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée
+      et récidive
+    conséquence égal à TravailL4741_1EmprisonnementUnAn
+
+#[test]
+déclaration champ d'application TestTravailL4741_1SansRecidive:
+  cas champ d'application TravailL4741_1
+
+champ d'application TestTravailL4741_1SansRecidive:
+  # LEGIARTI000032376248, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : fait établi, sans récidive, trois travailleurs ; 10 000 € × 3 = 30 000 €.
+  définition cas.employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée égal à vrai
+  définition cas.récidive égal à faux
+  définition cas.nombre_de_travailleurs_concernés égal à 3
+  définition cas.appréciation_multipliérateur_appliqué_à_l_amende_de_récidive égal à Absent
+  assertion cas.amende_encourue = TravailL4741_1AmendePrononcée contenu 30 000 €
+  assertion cas.emprisonnement_encouru = TravailL4741_1AucunEmprisonnement
+
+#[test]
+déclaration champ d'application TestTravailL4741_1HorsChamp:
+  cas champ d'application TravailL4741_1
+
+champ d'application TestTravailL4741_1HorsChamp:
+  # LEGIARTI000032376248, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le fait n’est pas établi, même avec trois travailleurs.
+  définition cas.employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée égal à faux
+  définition cas.récidive égal à faux
+  définition cas.nombre_de_travailleurs_concernés égal à 3
+  définition cas.appréciation_multipliérateur_appliqué_à_l_amende_de_récidive égal à Absent
+  assertion cas.amende_encourue = TravailL4741_1AmendeHorsChamp
+  assertion cas.emprisonnement_encouru = TravailL4741_1EmprisonnementHorsChamp
+
+#[test]
+déclaration champ d'application TestTravailL4741_1RecidiveUnTravailleur:
+  cas champ d'application TravailL4741_1
+
+champ d'application TestTravailL4741_1RecidiveUnTravailleur:
+  # LEGIARTI000032376248, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : récidive avec un seul travailleur ; les deux lectures donnent 30 000 €.
+  définition cas.employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée égal à vrai
+  définition cas.récidive égal à vrai
+  définition cas.nombre_de_travailleurs_concernés égal à 1
+  définition cas.appréciation_multipliérateur_appliqué_à_l_amende_de_récidive égal à Absent
+  assertion cas.amende_encourue = TravailL4741_1AmendePrononcée contenu 30 000 €
+  assertion cas.emprisonnement_encouru = TravailL4741_1EmprisonnementUnAn
+
+#[test]
+déclaration champ d'application TestTravailL4741_1RecidiveMultiplicateurVrai:
+  cas champ d'application TravailL4741_1
+
+champ d'application TestTravailL4741_1RecidiveMultiplicateurVrai:
+  # LEGIARTI000032376248, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : récidive, trois travailleurs, multiplicateur appliqué ; 30 000 € × 3 = 90 000 €.
+  définition cas.employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée égal à vrai
+  définition cas.récidive égal à vrai
+  définition cas.nombre_de_travailleurs_concernés égal à 3
+  définition cas.appréciation_multipliérateur_appliqué_à_l_amende_de_récidive égal à Présent contenu vrai
+  assertion cas.amende_encourue = TravailL4741_1AmendePrononcée contenu 90 000 €
+  assertion cas.emprisonnement_encouru = TravailL4741_1EmprisonnementUnAn
+
+#[test]
+déclaration champ d'application TestTravailL4741_1RecidiveMultiplicateurFaux:
+  cas champ d'application TravailL4741_1
+
+champ d'application TestTravailL4741_1RecidiveMultiplicateurFaux:
+  # LEGIARTI000032376248, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : récidive, trois travailleurs, multiplicateur écarté ; amende forfaitaire de 30 000 €.
+  définition cas.employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée égal à vrai
+  définition cas.récidive égal à vrai
+  définition cas.nombre_de_travailleurs_concernés égal à 3
+  définition cas.appréciation_multipliérateur_appliqué_à_l_amende_de_récidive égal à Présent contenu faux
+  assertion cas.amende_encourue = TravailL4741_1AmendePrononcée contenu 30 000 €
+  assertion cas.emprisonnement_encouru = TravailL4741_1EmprisonnementUnAn
+
+#[test]
+déclaration champ d'application TestTravailL4741_1RecidiveMultiplicateurAbsent:
+  cas champ d'application TravailL4741_1
+
+champ d'application TestTravailL4741_1RecidiveMultiplicateurAbsent:
+  # LEGIARTI000032376248, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : récidive, trois travailleurs, appréciation absente ; amende à qualifier.
+  définition cas.employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée égal à vrai
+  définition cas.récidive égal à vrai
+  définition cas.nombre_de_travailleurs_concernés égal à 3
+  définition cas.appréciation_multipliérateur_appliqué_à_l_amende_de_récidive égal à Absent
+  assertion cas.amende_encourue = TravailL4741_1AmendeÀQualifier
+  assertion cas.emprisonnement_encouru = TravailL4741_1EmprisonnementUnAn
+
+#[test]
+déclaration champ d'application TestTravailL4741_1AucunTravailleurSansRecidive:
+  cas champ d'application TravailL4741_1
+
+champ d'application TestTravailL4741_1AucunTravailleurSansRecidive:
+  # LEGIARTI000032376248, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : aucun travailleur concerné, sans récidive ; aucune amende.
+  définition cas.employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée égal à vrai
+  définition cas.récidive égal à faux
+  définition cas.nombre_de_travailleurs_concernés égal à 0
+  définition cas.appréciation_multipliérateur_appliqué_à_l_amende_de_récidive égal à Absent
+  assertion cas.amende_encourue = TravailL4741_1AucuneAmende
+  assertion cas.emprisonnement_encouru = TravailL4741_1AucunEmprisonnement
+
+#[test]
+déclaration champ d'application TestTravailL4741_1AucunTravailleurAvecRecidive:
+  cas champ d'application TravailL4741_1
+
+champ d'application TestTravailL4741_1AucunTravailleurAvecRecidive:
+  # LEGIARTI000032376248, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : aucun travailleur concerné, mais récidive ; aucune amende, un an d’emprisonnement.
+  définition cas.employeur_ou_délégataire_méconnaît_par_sa_faute_personnelle_disposition_listée égal à vrai
+  définition cas.récidive égal à vrai
+  définition cas.nombre_de_travailleurs_concernés égal à 0
+  définition cas.appréciation_multipliérateur_appliqué_à_l_amende_de_récidive égal à Absent
+  assertion cas.amende_encourue = TravailL4741_1AucuneAmende
+  assertion cas.emprisonnement_encouru = TravailL4741_1EmprisonnementUnAn
+```

@@ -1,0 +1,130 @@
+#### Article L512-34|LEGIARTI000032225047
+
+Les agents habilités peuvent demander au juge des libertés et de la détention l'autorisation de consigner, dans l'attente des contrôles nécessaires, les marchandises suspectées d'être non conformes aux dispositions du livre IV et aux textes pris pour son application, lorsque leur maintien sur le marché est de nature à porter une atteinte grave et immédiate à la loyauté des transactions ou à l'intérêt des consommateurs.
+
+Interface `ConsoL512_34@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la suspicion de non-conformité au livre IV et l’appréciation de l’atteinte grave et immédiate, chacune optionnelle ; la sortie dit si la faculté de demander au juge des libertés et de la détention l’autorisation de consigner est ouverte, fermée par l’une des conditions, ou inconnue faute de renseignement, sans former la demande ni accorder l’autorisation.
+
+```catala
+déclaration énumération ConsoL512_34PossibilitéDeDemande:
+  -- ConsoL512_34DemandeDeConsignationPossible
+  -- ConsoL512_34DemandeDeConsignationNonOuverte
+  -- ConsoL512_34SituationInconnue
+
+déclaration champ d'application ConsoL512_34:
+  entrée date_d_application contenu date
+  entrée marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application contenu optionnel de booléen
+  entrée appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs contenu optionnel de booléen
+  résultat possibilité_de_demander_l_autorisation_de_consigner contenu ConsoL512_34PossibilitéDeDemande
+  interne suspicion_écartée contenu booléen
+  interne appréciation_écartée contenu booléen
+  interne suspicion_renseignée contenu booléen
+  interne appréciation_renseignée contenu booléen
+
+champ d'application ConsoL512_34:
+  # LEGIARTI000032225047, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-34, alinéa unique : la suspicion de non-conformité est la première condition ; « Présent contenu faux » l’écarte.
+  définition suspicion_écartée égal à
+    selon marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application sous forme
+    -- Présent contenu suspicion : non suspicion
+    -- Absent : faux
+
+  # Article L512-34, alinéa unique : même condition, réputée renseignée seulement si elle est présente et vraie.
+  définition suspicion_renseignée égal à
+    selon marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application sous forme
+    -- Présent contenu suspicion : suspicion
+    -- Absent : faux
+
+  # Article L512-34, alinéa unique : l’atteinte grave et immédiate est la seconde condition ; « Présent contenu faux » l’écarte.
+  définition appréciation_écartée égal à
+    selon appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs sous forme
+    -- Présent contenu appréciation : non appréciation
+    -- Absent : faux
+
+  # Article L512-34, alinéa unique : même condition, réputée renseignée seulement si elle est présente et vraie.
+  définition appréciation_renseignée égal à
+    selon appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs sous forme
+    -- Présent contenu appréciation : appréciation
+    -- Absent : faux
+
+  # Article L512-34, alinéa unique : une condition fausse ferme la faculté de demande, les deux vraies l’ouvrent, sinon la situation est inconnue.
+  définition possibilité_de_demander_l_autorisation_de_consigner égal à
+    si suspicion_écartée ou appréciation_écartée alors ConsoL512_34DemandeDeConsignationNonOuverte
+    sinon si suspicion_renseignée et appréciation_renseignée alors ConsoL512_34DemandeDeConsignationPossible
+    sinon ConsoL512_34SituationInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_34DemandePossible:
+  cas champ d'application ConsoL512_34
+
+champ d'application TestConsoL512_34DemandePossible:
+  # LEGIARTI000032225047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux conditions sont vraies, la demande est possible.
+  définition cas.marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application égal à Présent contenu vrai
+  définition cas.appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs égal à Présent contenu vrai
+  assertion cas.possibilité_de_demander_l_autorisation_de_consigner = ConsoL512_34DemandeDeConsignationPossible
+
+#[test]
+déclaration champ d'application TestConsoL512_34SuspicionFausse:
+  cas champ d'application ConsoL512_34
+
+champ d'application TestConsoL512_34SuspicionFausse:
+  # LEGIARTI000032225047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la suspicion est fausse, la faculté de demande est fermée.
+  définition cas.marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application égal à Présent contenu faux
+  définition cas.appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs égal à Présent contenu vrai
+  assertion cas.possibilité_de_demander_l_autorisation_de_consigner = ConsoL512_34DemandeDeConsignationNonOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_34AppréciationFausse:
+  cas champ d'application ConsoL512_34
+
+champ d'application TestConsoL512_34AppréciationFausse:
+  # LEGIARTI000032225047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l’appréciation est fausse, la faculté de demande est fermée.
+  définition cas.marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application égal à Présent contenu vrai
+  définition cas.appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs égal à Présent contenu faux
+  assertion cas.possibilité_de_demander_l_autorisation_de_consigner = ConsoL512_34DemandeDeConsignationNonOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_34SuspicionAbsente:
+  cas champ d'application ConsoL512_34
+
+champ d'application TestConsoL512_34SuspicionAbsente:
+  # LEGIARTI000032225047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la suspicion n'est pas renseignée, la situation reste inconnue.
+  définition cas.marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application égal à Absent
+  définition cas.appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs égal à Présent contenu vrai
+  assertion cas.possibilité_de_demander_l_autorisation_de_consigner = ConsoL512_34SituationInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_34AppréciationAbsente:
+  cas champ d'application ConsoL512_34
+
+champ d'application TestConsoL512_34AppréciationAbsente:
+  # LEGIARTI000032225047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l’appréciation n'est pas fournie, la situation reste inconnue.
+  définition cas.marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application égal à Présent contenu vrai
+  définition cas.appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs égal à Absent
+  assertion cas.possibilité_de_demander_l_autorisation_de_consigner = ConsoL512_34SituationInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_34ConditionsAbsentes:
+  cas champ d'application ConsoL512_34
+
+champ d'application TestConsoL512_34ConditionsAbsentes:
+  # LEGIARTI000032225047, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune condition n'est renseignée, la situation reste inconnue.
+  définition cas.marchandises_suspectées_non_conformes_aux_dispositions_du_livre_IV_ou_des_textes_pris_pour_son_application égal à Absent
+  définition cas.appréciation_atteinte_grave_et_immédiate_à_la_loyauté_des_transactions_ou_à_l_intérêt_des_consommateurs égal à Absent
+  assertion cas.possibilité_de_demander_l_autorisation_de_consigner = ConsoL512_34SituationInconnue
+```

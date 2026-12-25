@@ -1,0 +1,204 @@
+#### Article L512-69|LEGIARTI000032748553
+
+Le crédit maritime mutuel est pratiqué par quatre catégories d'établissements de crédit affiliés à l'organe central des caisses d'épargne et des banques populaires : 1. Des caisses régionales de crédit maritime mutuel ; 2. Des unions de crédit maritime mutuel que des caisses régionales peuvent former entre elles avec, éventuellement, des groupements tels que ceux qui sont définis à l'article L. 512-74 ; 3. (Abrogé) 4. Des banques populaires régies par les articles L. 512-2 à L. 512-13 ; 5. Des sociétés de caution mutuelle régies par les articles L. 515-4 à L. 515-12 et appartenant au réseau des banques populaires conformément à l'article L. 512-11. Le crédit maritime mutuel comporte une société centrale qui est une union d'économie sociale. Elle représente le crédit maritime mutuel au sein des entités nationales ou régionales du secteur maritime. La composition et la répartition du capital social de la société centrale de crédit maritime mutuel sont régies par l'article 19 bis de la loi n° 47-1775 du 10 septembre 1947 portant statut de la coopération. Les caisses régionales et les unions de crédit maritime mutuel doivent détenir la majorité du capital et des droits de vote de cette société.
+
+Interface `CategoriesEtablissementsCreditMaritimeMutuelL512_69@v1`. Version applicable à compter du 2016-06-22, sans date de fin connue.
+
+L'appelant fournit la catégorie de l'établissement, son affiliation à l'organe central et les parts et droits de vote de la société centrale ; le champ d'application indique si l'établissement relève des catégories actives du crédit maritime mutuel et si les deux majorités de la société centrale sont détenues. La composition de la société centrale, régie par renvoi à une autre loi, n'est pas modélisée.
+
+```catala
+déclaration énumération CmfL512_69CategorieDEtablissement:
+  -- CaisseRegionaleDeCreditMaritimeMutuel
+  -- UnionDeCreditMaritimeMutuel
+  -- AncienneTroisiemeCategorieAbrogee
+  -- BanquePopulaireRegieParLesArticlesL512_2AL512_13
+  -- SocieteDeCautionMutuelleRegieParLesArticlesL515_4AL515_12EtMembreDuReseauDesBanquesPopulaires
+  -- AutreEtablissement
+
+déclaration champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69:
+  entrée date_d_application contenu date
+  entrée categorie_de_l_etablissement contenu CmfL512_69CategorieDEtablissement
+  entrée affilie_a_l_organe_central contenu booléen
+  entrée nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions contenu entier
+  entrée nombre_total_de_parts_du_capital_de_la_societe_centrale contenu entier
+  entrée nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions contenu entier
+  entrée nombre_total_de_droits_de_vote_de_la_societe_centrale contenu entier
+  résultat etablissement_entre_dans_les_categories_du_credit_maritime_mutuel contenu booléen
+  résultat majorite_du_capital_de_la_societe_centrale_detenue contenu booléen
+  résultat majorite_des_droits_de_vote_de_la_societe_centrale_detenue contenu booléen
+  résultat double_majorite_detenue_par_les_caisses_et_les_unions contenu booléen
+  interne categorie_est_active contenu booléen
+
+champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-06-22|
+  # LEGIARTI000032748553, premier alinéa : catégories actives des caisses régionales, des unions, des banques populaires visées au 4 et des sociétés de caution mutuelle visées au 5 ; le 3 est abrogé.
+  définition categorie_est_active égal à
+    selon categorie_de_l_etablissement sous forme
+    -- CaisseRegionaleDeCreditMaritimeMutuel : vrai
+    -- UnionDeCreditMaritimeMutuel : vrai
+    -- AncienneTroisiemeCategorieAbrogee : faux
+    -- BanquePopulaireRegieParLesArticlesL512_2AL512_13 : vrai
+    -- SocieteDeCautionMutuelleRegieParLesArticlesL515_4AL515_12EtMembreDuReseauDesBanquesPopulaires : vrai
+    -- AutreEtablissement : faux
+  # LEGIARTI000032748553, premier alinéa : seuls les établissements affiliés à l'organe central entrent dans les catégories du crédit maritime mutuel.
+  définition etablissement_entre_dans_les_categories_du_credit_maritime_mutuel égal à affilie_a_l_organe_central et categorie_est_active
+  # LEGIARTI000032748553, dernier alinéa : majorité du capital, soit plus de la moitié des parts avec un total strictement positif ; deux fois les parts détenues sont strictement supérieures au total.
+  définition majorite_du_capital_de_la_societe_centrale_detenue égal à (nombre_total_de_parts_du_capital_de_la_societe_centrale > 0) et ((2 * nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions) > nombre_total_de_parts_du_capital_de_la_societe_centrale)
+  # LEGIARTI000032748553, dernier alinéa : majorité des droits de vote, soit plus de la moitié des droits avec un total strictement positif ; deux fois les droits détenus sont strictement supérieurs au total.
+  définition majorite_des_droits_de_vote_de_la_societe_centrale_detenue égal à (nombre_total_de_droits_de_vote_de_la_societe_centrale > 0) et ((2 * nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions) > nombre_total_de_droits_de_vote_de_la_societe_centrale)
+  # LEGIARTI000032748553, dernier alinéa : les caisses régionales et les unions doivent détenir à la fois la majorité du capital et des droits de vote.
+  définition double_majorite_detenue_par_les_caisses_et_les_unions égal à majorite_du_capital_de_la_societe_centrale_detenue et majorite_des_droits_de_vote_de_la_societe_centrale_detenue
+
+#[test]
+déclaration champ d'application TestCaisseRegionaleAffilieeDoubleMajorite:
+  cas champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69
+
+champ d'application TestCaisseRegionaleAffilieeDoubleMajorite:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 parts et 6 droits de vote sur 10.
+  définition cas.categorie_de_l_etablissement égal à CaisseRegionaleDeCreditMaritimeMutuel
+  définition cas.affilie_a_l_organe_central égal à vrai
+  définition cas.nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions égal à 6
+  définition cas.nombre_total_de_parts_du_capital_de_la_societe_centrale égal à 10
+  définition cas.nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions égal à 6
+  définition cas.nombre_total_de_droits_de_vote_de_la_societe_centrale égal à 10
+  assertion cas.etablissement_entre_dans_les_categories_du_credit_maritime_mutuel = vrai
+  assertion cas.majorite_du_capital_de_la_societe_centrale_detenue = vrai
+  assertion cas.majorite_des_droits_de_vote_de_la_societe_centrale_detenue = vrai
+  assertion cas.double_majorite_detenue_par_les_caisses_et_les_unions = vrai
+
+#[test]
+déclaration champ d'application TestUnionAffilieeSansMajoriteCapital:
+  cas champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69
+
+champ d'application TestUnionAffilieeSansMajoriteCapital:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 parts sur 10 ne sont pas une majorité stricte, 7 droits de vote sur 10 le sont.
+  définition cas.categorie_de_l_etablissement égal à UnionDeCreditMaritimeMutuel
+  définition cas.affilie_a_l_organe_central égal à vrai
+  définition cas.nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions égal à 5
+  définition cas.nombre_total_de_parts_du_capital_de_la_societe_centrale égal à 10
+  définition cas.nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions égal à 7
+  définition cas.nombre_total_de_droits_de_vote_de_la_societe_centrale égal à 10
+  assertion cas.etablissement_entre_dans_les_categories_du_credit_maritime_mutuel = vrai
+  assertion cas.majorite_du_capital_de_la_societe_centrale_detenue = faux
+  assertion cas.majorite_des_droits_de_vote_de_la_societe_centrale_detenue = vrai
+  assertion cas.double_majorite_detenue_par_les_caisses_et_les_unions = faux
+
+#[test]
+déclaration champ d'application TestBanquePopulaireAffilieeSansMajorites:
+  cas champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69
+
+champ d'application TestBanquePopulaireAffilieeSansMajorites:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 4 parts sur 10 et 5 droits de vote sur 10 ne sont pas des majorités strictes.
+  définition cas.categorie_de_l_etablissement égal à BanquePopulaireRegieParLesArticlesL512_2AL512_13
+  définition cas.affilie_a_l_organe_central égal à vrai
+  définition cas.nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions égal à 4
+  définition cas.nombre_total_de_parts_du_capital_de_la_societe_centrale égal à 10
+  définition cas.nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions égal à 5
+  définition cas.nombre_total_de_droits_de_vote_de_la_societe_centrale égal à 10
+  assertion cas.etablissement_entre_dans_les_categories_du_credit_maritime_mutuel = vrai
+  assertion cas.majorite_du_capital_de_la_societe_centrale_detenue = faux
+  assertion cas.majorite_des_droits_de_vote_de_la_societe_centrale_detenue = faux
+  assertion cas.double_majorite_detenue_par_les_caisses_et_les_unions = faux
+
+#[test]
+déclaration champ d'application TestSocieteCautionMutuelleAffilieeMajoriteCapitalSeule:
+  cas champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69
+
+champ d'application TestSocieteCautionMutuelleAffilieeMajoriteCapitalSeule:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 9 parts sur 10 sont une majorité stricte, 4 droits de vote sur 10 ne le sont pas.
+  définition cas.categorie_de_l_etablissement égal à SocieteDeCautionMutuelleRegieParLesArticlesL515_4AL515_12EtMembreDuReseauDesBanquesPopulaires
+  définition cas.affilie_a_l_organe_central égal à vrai
+  définition cas.nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions égal à 9
+  définition cas.nombre_total_de_parts_du_capital_de_la_societe_centrale égal à 10
+  définition cas.nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions égal à 4
+  définition cas.nombre_total_de_droits_de_vote_de_la_societe_centrale égal à 10
+  assertion cas.etablissement_entre_dans_les_categories_du_credit_maritime_mutuel = vrai
+  assertion cas.majorite_du_capital_de_la_societe_centrale_detenue = vrai
+  assertion cas.majorite_des_droits_de_vote_de_la_societe_centrale_detenue = faux
+  assertion cas.double_majorite_detenue_par_les_caisses_et_les_unions = faux
+
+#[test]
+déclaration champ d'application TestAncienneTroisiemeCategorieAbrogee:
+  cas champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69
+
+champ d'application TestAncienneTroisiemeCategorieAbrogee:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 parts et 6 droits de vote sur 10, mais catégorie abrogée.
+  définition cas.categorie_de_l_etablissement égal à AncienneTroisiemeCategorieAbrogee
+  définition cas.affilie_a_l_organe_central égal à vrai
+  définition cas.nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions égal à 6
+  définition cas.nombre_total_de_parts_du_capital_de_la_societe_centrale égal à 10
+  définition cas.nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions égal à 6
+  définition cas.nombre_total_de_droits_de_vote_de_la_societe_centrale égal à 10
+  assertion cas.etablissement_entre_dans_les_categories_du_credit_maritime_mutuel = faux
+  assertion cas.majorite_du_capital_de_la_societe_centrale_detenue = vrai
+  assertion cas.majorite_des_droits_de_vote_de_la_societe_centrale_detenue = vrai
+  assertion cas.double_majorite_detenue_par_les_caisses_et_les_unions = vrai
+
+#[test]
+déclaration champ d'application TestAutreEtablissementAffilie:
+  cas champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69
+
+champ d'application TestAutreEtablissementAffilie:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 parts et 3 droits de vote sur 10.
+  définition cas.categorie_de_l_etablissement égal à AutreEtablissement
+  définition cas.affilie_a_l_organe_central égal à vrai
+  définition cas.nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions égal à 3
+  définition cas.nombre_total_de_parts_du_capital_de_la_societe_centrale égal à 10
+  définition cas.nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions égal à 3
+  définition cas.nombre_total_de_droits_de_vote_de_la_societe_centrale égal à 10
+  assertion cas.etablissement_entre_dans_les_categories_du_credit_maritime_mutuel = faux
+  assertion cas.majorite_du_capital_de_la_societe_centrale_detenue = faux
+  assertion cas.majorite_des_droits_de_vote_de_la_societe_centrale_detenue = faux
+  assertion cas.double_majorite_detenue_par_les_caisses_et_les_unions = faux
+
+#[test]
+déclaration champ d'application TestCaisseRegionaleNonAffiliee:
+  cas champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69
+
+champ d'application TestCaisseRegionaleNonAffiliee:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 parts et 6 droits de vote sur 10, mais absence d'affiliation.
+  définition cas.categorie_de_l_etablissement égal à CaisseRegionaleDeCreditMaritimeMutuel
+  définition cas.affilie_a_l_organe_central égal à faux
+  définition cas.nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions égal à 6
+  définition cas.nombre_total_de_parts_du_capital_de_la_societe_centrale égal à 10
+  définition cas.nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions égal à 6
+  définition cas.nombre_total_de_droits_de_vote_de_la_societe_centrale égal à 10
+  assertion cas.etablissement_entre_dans_les_categories_du_credit_maritime_mutuel = faux
+  assertion cas.majorite_du_capital_de_la_societe_centrale_detenue = vrai
+  assertion cas.majorite_des_droits_de_vote_de_la_societe_centrale_detenue = vrai
+  assertion cas.double_majorite_detenue_par_les_caisses_et_les_unions = vrai
+
+#[test]
+déclaration champ d'application TestUnionAffilieeTotauxNuls:
+  cas champ d'application CategoriesEtablissementsCreditMaritimeMutuelL512_69
+
+champ d'application TestUnionAffilieeTotauxNuls:
+  # LEGIARTI000032748553, version applicable à compter du 2016-06-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; totaux nuls, donc aucune majorité strictement positive.
+  définition cas.categorie_de_l_etablissement égal à UnionDeCreditMaritimeMutuel
+  définition cas.affilie_a_l_organe_central égal à vrai
+  définition cas.nombre_de_parts_du_capital_de_la_societe_centrale_detenues_par_les_caisses_et_les_unions égal à 0
+  définition cas.nombre_total_de_parts_du_capital_de_la_societe_centrale égal à 0
+  définition cas.nombre_de_droits_de_vote_de_la_societe_centrale_detenus_par_les_caisses_et_les_unions égal à 0
+  définition cas.nombre_total_de_droits_de_vote_de_la_societe_centrale égal à 0
+  assertion cas.etablissement_entre_dans_les_categories_du_credit_maritime_mutuel = vrai
+  assertion cas.majorite_du_capital_de_la_societe_centrale_detenue = faux
+  assertion cas.majorite_des_droits_de_vote_de_la_societe_centrale_detenue = faux
+  assertion cas.double_majorite_detenue_par_les_caisses_et_les_unions = faux
+```

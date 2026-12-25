@@ -1,0 +1,113 @@
+#### Article D312-29|LEGIARTI000032807476
+
+Le pourcentage de remboursement minimal établi dans les conditions définies à l'article D. 312-27 et le montant minimal de l'échéance défini à l'article D. 312-28 correspondent à un rythme de remboursement mensuel. Dans le cas d'une échéance portant sur une période autre qu'une mensualité, le prêteur détermine le pourcentage de remboursement minimal et le montant minimal de l'échéance au prorata de la période couverte par cette échéance.
+
+Interface `ConsoD312_29@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit les grandeurs mensuelles de référence des articles D. 312-27 et D. 312-28, ainsi que la période couverte par l’échéance exprimée en mois ; chacune peut être inconnue. Chaque sortie applique le prorata à sa propre grandeur mensuelle et reste `Absent` lorsque celle-ci ou la période est `Absent`, sans supposer zéro.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application ConsoD312_29:
+  entrée date_d_application contenu date
+  entrée pourcentage_de_remboursement_minimal_mensuel contenu optionnel de décimal
+  entrée montant_minimal_de_l_échéance_mensuelle contenu optionnel de argent
+  entrée période_couverte_par_l_échéance_en_mois contenu optionnel de décimal
+  résultat pourcentage_de_remboursement_minimal_au_prorata contenu optionnel de décimal
+  résultat montant_minimal_de_l_échéance_au_prorata contenu optionnel de argent
+
+champ d'application ConsoD312_29:
+  # LEGIARTI000032807476, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article D. 312-29, premier et second alinéas : le pourcentage mensuel de D. 312-27
+  # est appliqué au prorata de la période couverte par l’échéance.
+  définition pourcentage_de_remboursement_minimal_au_prorata égal à
+    selon pourcentage_de_remboursement_minimal_mensuel sous forme
+    -- Présent contenu pourcentage_mensuel : (selon période_couverte_par_l_échéance_en_mois sous forme
+      -- Présent contenu période_en_mois : Présent contenu (pourcentage_mensuel * période_en_mois)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # TODO juridique : le texte ne fixe pas d’arrondi pour le montant proratisé ;
+  # Catala arrondit au centime lors du produit d’un argent par un décimal.
+  # Article D. 312-29, second alinéa : le montant minimal mensuel de D. 312-28 est appliqué au prorata.
+  définition montant_minimal_de_l_échéance_au_prorata égal à
+    selon montant_minimal_de_l_échéance_mensuelle sous forme
+    -- Présent contenu montant_minimal_mensuel : (selon période_couverte_par_l_échéance_en_mois sous forme
+      -- Présent contenu période_en_mois : Présent contenu (montant_minimal_mensuel * période_en_mois)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestConsoD312_29Mensualite:
+  cas champ d'application ConsoD312_29
+
+champ d'application TestConsoD312_29Mensualite:
+  # LEGIARTI000032807476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,05 × 1 = 0,05 et 100 € × 1 = 100 €.
+  définition cas.pourcentage_de_remboursement_minimal_mensuel égal à Présent contenu 0,05
+  définition cas.montant_minimal_de_l_échéance_mensuelle égal à Présent contenu 100,00 €
+  définition cas.période_couverte_par_l_échéance_en_mois égal à Présent contenu 1,0
+  assertion cas.pourcentage_de_remboursement_minimal_au_prorata = Présent contenu 0,05
+  assertion cas.montant_minimal_de_l_échéance_au_prorata = Présent contenu 100,00 €
+
+#[test]
+déclaration champ d'application TestConsoD312_29Trimestre:
+  cas champ d'application ConsoD312_29
+
+champ d'application TestConsoD312_29Trimestre:
+  # LEGIARTI000032807476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : période de trois mois ; 0,05 × 3 = 0,15 et 100 € × 3 = 300 €.
+  définition cas.pourcentage_de_remboursement_minimal_mensuel égal à Présent contenu 0,05
+  définition cas.montant_minimal_de_l_échéance_mensuelle égal à Présent contenu 100,00 €
+  définition cas.période_couverte_par_l_échéance_en_mois égal à Présent contenu 3,0
+  assertion cas.pourcentage_de_remboursement_minimal_au_prorata = Présent contenu 0,15
+  assertion cas.montant_minimal_de_l_échéance_au_prorata = Présent contenu 300,00 €
+
+#[test]
+déclaration champ d'application TestConsoD312_29PeriodeAbsente:
+  cas champ d'application ConsoD312_29
+
+champ d'application TestConsoD312_29PeriodeAbsente:
+  # LEGIARTI000032807476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : période non reçue ; les deux sorties restent inconnues.
+  définition cas.pourcentage_de_remboursement_minimal_mensuel égal à Présent contenu 0,05
+  définition cas.montant_minimal_de_l_échéance_mensuelle égal à Présent contenu 100,00 €
+  définition cas.période_couverte_par_l_échéance_en_mois égal à Absent
+  assertion cas.pourcentage_de_remboursement_minimal_au_prorata = Absent
+  assertion cas.montant_minimal_de_l_échéance_au_prorata = Absent
+
+#[test]
+déclaration champ d'application TestConsoD312_29PourcentageAbsent:
+  cas champ d'application ConsoD312_29
+
+champ d'application TestConsoD312_29PourcentageAbsent:
+  # LEGIARTI000032807476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : formule du pourcentage non reçue ; la sortie de pourcentage est inconnue,
+  # celle du montant reste calculable.
+  définition cas.pourcentage_de_remboursement_minimal_mensuel égal à Absent
+  définition cas.montant_minimal_de_l_échéance_mensuelle égal à Présent contenu 100,00 €
+  définition cas.période_couverte_par_l_échéance_en_mois égal à Présent contenu 3,0
+  assertion cas.pourcentage_de_remboursement_minimal_au_prorata = Absent
+  assertion cas.montant_minimal_de_l_échéance_au_prorata = Présent contenu 300,00 €
+
+#[test]
+déclaration champ d'application TestConsoD312_29MontantAbsent:
+  cas champ d'application ConsoD312_29
+
+champ d'application TestConsoD312_29MontantAbsent:
+  # LEGIARTI000032807476, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : montant minimal non reçu ; la sortie de montant est inconnue,
+  # celle du pourcentage reste calculable.
+  définition cas.pourcentage_de_remboursement_minimal_mensuel égal à Présent contenu 0,05
+  définition cas.montant_minimal_de_l_échéance_mensuelle égal à Absent
+  définition cas.période_couverte_par_l_échéance_en_mois égal à Présent contenu 3,0
+  assertion cas.pourcentage_de_remboursement_minimal_au_prorata = Présent contenu 0,15
+  assertion cas.montant_minimal_de_l_échéance_au_prorata = Absent
+```

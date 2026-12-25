@@ -1,0 +1,102 @@
+#### Article L441-2|LEGIARTI000006743085
+
+L'employeur ou l'un de ses préposés doit déclarer tout accident dont il a eu connaissance à la caisse primaire d'assurance maladie dont relève la victime selon des modalités et dans un délai déterminés. La déclaration à la caisse peut être faite par la victime ou ses représentants jusqu'à l'expiration de la deuxième année qui suit l'accident.
+
+Interface `DéclarationAccidentTravailVictime@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+Seule la faculté de déclaration par la victime ou ses représentants, énoncée à la seconde phrase, est traduite ; les modalités et le délai de déclaration de l'employeur sont hors périmètre. L'appelant fournit les dates et, le cas échéant, la lecture retenue de la fin du délai ; la sortie donne le statut du délai et, seulement si une lecture est fournie, la date limite calculée selon cette lecture.
+
+```catala
+déclaration énumération DéclarationAccidentTravailLectureDeLaFinDuDélai:
+  -- FinDeLaDeuxièmeAnnéeCivile
+  -- VeilleDuDeuxièmeAnniversaire
+  -- DeuxièmeAnniversaireInclus
+
+déclaration énumération DéclarationAccidentVictimeStatut:
+  -- DateLimiteÀQualifier
+  -- DateLimiteCalculée
+
+déclaration champ d'application DéclarationAccidentTravailVictime:
+  entrée date_d_application contenu date
+  entrée date_de_l_accident contenu date
+  entrée appréciation_lecture_de_la_fin_du_délai contenu optionnel de DéclarationAccidentTravailLectureDeLaFinDuDélai
+  résultat statut_du_délai contenu DéclarationAccidentVictimeStatut
+  résultat date_limite_de_déclaration contenu optionnel de date
+  interne anniversaire_deux_ans contenu date
+  interne veille_du_deuxieme_anniversaire contenu date
+  interne fin_de_la_deuxieme_annee_civile contenu date
+
+champ d'application DéclarationAccidentTravailVictime:
+  # LEGIARTI000006743085, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+  # TODO juridique : pour un accident le 29 février, le second anniversaire n'existe pas les années non bissextiles ; Date.ajout_arrondi_inférieur ramène alors l'échéance au 28 février, convention à confirmer.
+  # LEGIARTI000006743085, alinéa 1, seconde phrase : « jusqu'à l'expiration de la deuxième année qui suit l'accident » ; dans la lecture DeuxièmeAnniversaireInclus, le second anniversaire lui-même, jour compris, soit deux ans après l'accident.
+  définition anniversaire_deux_ans égal à Date.ajout_arrondi_inférieur de date_de_l_accident, 2 an
+  # LEGIARTI000006743085, alinéa 1, seconde phrase : dans la lecture VeilleDuDeuxièmeAnniversaire, la date limite est la veille du second anniversaire, soit un jour avant celui-ci.
+  définition veille_du_deuxieme_anniversaire égal à anniversaire_deux_ans - 1 jour
+  # LEGIARTI000006743085, alinéa 1, seconde phrase : dans la lecture FinDeLaDeuxièmeAnnéeCivile, la date limite est le 31 décembre de l'année de l'accident plus deux ans.
+  définition fin_de_la_deuxieme_annee_civile égal à Date.depuis_année_mois_jour de ((Date.accès_année de date_de_l_accident) + 2), 12, 31
+  définition statut_du_délai égal à
+    selon appréciation_lecture_de_la_fin_du_délai sous forme
+    -- Absent : DateLimiteÀQualifier
+    -- Présent contenu lecture : DateLimiteCalculée
+  définition date_limite_de_déclaration égal à
+    selon appréciation_lecture_de_la_fin_du_délai sous forme
+    -- Absent : Absent
+    -- Présent contenu lecture : (selon lecture sous forme
+      -- FinDeLaDeuxièmeAnnéeCivile : Présent contenu fin_de_la_deuxieme_annee_civile
+      -- VeilleDuDeuxièmeAnniversaire : Présent contenu veille_du_deuxieme_anniversaire
+      -- DeuxièmeAnniversaireInclus : Présent contenu anniversaire_deux_ans)
+
+#[test]
+déclaration champ d'application TestDeclarationAccidentTravailVictimeSansLecture:
+  cas champ d'application DéclarationAccidentTravailVictime
+
+champ d'application TestDeclarationAccidentTravailVictimeSansLecture:
+  # LEGIARTI000006743085, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : accident le 10 mai 2020, sans lecture fournie ; la date limite reste à qualifier et est absente.
+  définition cas.date_de_l_accident égal à |2020-05-10|
+  définition cas.appréciation_lecture_de_la_fin_du_délai égal à Absent
+  assertion cas.date_limite_de_déclaration = Absent
+  assertion cas.statut_du_délai = DateLimiteÀQualifier
+
+#[test]
+déclaration champ d'application TestDeclarationAccidentTravailVictimeFinDeuxiemeAnneeCivile:
+  cas champ d'application DéclarationAccidentTravailVictime
+
+champ d'application TestDeclarationAccidentTravailVictimeFinDeuxiemeAnneeCivile:
+  # LEGIARTI000006743085, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : accident le 10 mai 2020, lecture FinDeLaDeuxièmeAnnéeCivile ; date limite attendue le 31 décembre 2022.
+  définition cas.date_de_l_accident égal à |2020-05-10|
+  définition cas.appréciation_lecture_de_la_fin_du_délai égal à Présent contenu FinDeLaDeuxièmeAnnéeCivile
+  assertion cas.date_limite_de_déclaration = Présent contenu |2022-12-31|
+  assertion cas.statut_du_délai = DateLimiteCalculée
+
+#[test]
+déclaration champ d'application TestDeclarationAccidentTravailVictimeVeilleDeuxiemeAnniversaire:
+  cas champ d'application DéclarationAccidentTravailVictime
+
+champ d'application TestDeclarationAccidentTravailVictimeVeilleDeuxiemeAnniversaire:
+  # LEGIARTI000006743085, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : accident le 10 mai 2020, lecture VeilleDuDeuxièmeAnniversaire ; date limite attendue le 9 mai 2022.
+  définition cas.date_de_l_accident égal à |2020-05-10|
+  définition cas.appréciation_lecture_de_la_fin_du_délai égal à Présent contenu VeilleDuDeuxièmeAnniversaire
+  assertion cas.date_limite_de_déclaration = Présent contenu |2022-05-09|
+  assertion cas.statut_du_délai = DateLimiteCalculée
+
+#[test]
+déclaration champ d'application TestDeclarationAccidentTravailVictimeDeuxiemeAnniversaireInclus:
+  cas champ d'application DéclarationAccidentTravailVictime
+
+champ d'application TestDeclarationAccidentTravailVictimeDeuxiemeAnniversaireInclus:
+  # LEGIARTI000006743085, version applicable du 1985-12-21 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : accident le 10 mai 2020, lecture DeuxièmeAnniversaireInclus ; date limite attendue le 10 mai 2022.
+  définition cas.date_de_l_accident égal à |2020-05-10|
+  définition cas.appréciation_lecture_de_la_fin_du_délai égal à Présent contenu DeuxièmeAnniversaireInclus
+  assertion cas.date_limite_de_déclaration = Présent contenu |2022-05-10|
+  assertion cas.statut_du_délai = DateLimiteCalculée
+```

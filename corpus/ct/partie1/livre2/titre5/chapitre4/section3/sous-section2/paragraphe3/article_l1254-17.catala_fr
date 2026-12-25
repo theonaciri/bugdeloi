@@ -1,0 +1,247 @@
+#### Article L1254-17|LEGIARTI000031087504
+
+Le contrat de travail à durée déterminée est renouvelable deux fois pour une durée déterminée qui, ajoutée à la durée du contrat initial, ne peut excéder la durée maximale prévue à l'article L. 1254-12, sous réserve de la dérogation prévue à l'article L. 1254-13. Les conditions de renouvellement sont stipulées dans le contrat ou font l'objet d'un avenant soumis au salarié avant le terme initialement prévu.
+
+Interface `RenouvellementDuCDDPortageSalarialL1254_17@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+L'appelant fournit les durées du contrat initial et des renouvellements, le nombre de renouvellements intervenus, le plafond de l'article L. 1254-12, l'éventuelle dérogation de l'article L. 1254-13 et le constat de procédure ; les sorties contrôlent le nombre de renouvellements, la durée totale et la procédure de renouvellement.
+
+```catala
+déclaration énumération R1254_17Conformité:
+  -- R1254_17Conforme
+  -- R1254_17NonConforme
+  -- R1254_17ÀQualifier
+
+déclaration champ d'application RenouvellementDuCDDPortageSalarialL1254_17:
+  entrée date_d_application contenu date
+  entrée durée_initiale contenu optionnel de durée
+  entrée durée_cumulée_des_renouvellements contenu optionnel de durée
+  entrée nombre_de_renouvellements contenu optionnel de entier
+  entrée durée_maximale_prévue_à_l_article_L1254_12 contenu optionnel de durée
+  entrée dérogation_prévue_à_l_article_L1254_13_applicable contenu optionnel de booléen
+  entrée conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial contenu optionnel de booléen
+  résultat durée_totale contenu optionnel de durée
+  résultat respect_du_nombre_de_renouvellements contenu R1254_17Conformité
+  résultat respect_de_la_durée_maximale contenu R1254_17Conformité
+  résultat respect_de_la_procédure contenu R1254_17Conformité
+  interne nombre_maximal_de_renouvellements contenu entier
+  interne dépassement_du_plafond contenu optionnel de booléen
+
+champ d'application RenouvellementDuCDDPortageSalarialL1254_17:
+  # LEGIARTI000031087504, version applicable du 2015-08-19 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # Article L1254-17 : « Le contrat de travail à durée déterminée est renouvelable deux fois ».
+  définition nombre_maximal_de_renouvellements égal à 2
+
+  # Article L1254-17 : « pour une durée déterminée qui, ajoutée à la durée du contrat initial ».
+  définition durée_totale égal à
+    selon durée_initiale sous forme
+    -- Présent contenu initiale :
+      (selon durée_cumulée_des_renouvellements sous forme
+      -- Présent contenu renouvellements : Présent contenu (initiale + renouvellements)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article L1254-17 : « ne peut excéder la durée maximale prévue à l'article L. 1254-12 ».
+  définition dépassement_du_plafond égal à
+    selon durée_totale sous forme
+    -- Présent contenu totale :
+      (selon durée_maximale_prévue_à_l_article_L1254_12 sous forme
+      -- Présent contenu maximale : Présent contenu (totale > maximale)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article L1254-17 : « est renouvelable deux fois ».
+  définition respect_du_nombre_de_renouvellements égal à
+    selon nombre_de_renouvellements sous forme
+    -- Présent contenu renouvellements : (si renouvellements <= nombre_maximal_de_renouvellements alors R1254_17Conforme sinon R1254_17NonConforme)
+    -- Absent : R1254_17ÀQualifier
+
+  # Article L1254-17 : « sous réserve de la dérogation prévue à l'article L. 1254-13 ».
+  définition respect_de_la_durée_maximale égal à
+    selon dérogation_prévue_à_l_article_L1254_13_applicable sous forme
+    -- Présent contenu dérogation :
+      (si dérogation alors R1254_17Conforme
+      sinon (selon dépassement_du_plafond sous forme
+        -- Présent contenu dépasse : (si dépasse alors R1254_17NonConforme sinon R1254_17Conforme)
+        -- Absent : R1254_17ÀQualifier))
+    -- Absent :
+      (selon dépassement_du_plafond sous forme
+      -- Présent contenu dépasse : (si dépasse alors R1254_17ÀQualifier sinon R1254_17Conforme)
+      -- Absent : R1254_17ÀQualifier)
+
+  # Article L1254-17 : « Les conditions de renouvellement sont stipulées dans le contrat ou font l'objet d'un avenant soumis au salarié avant le terme initialement prévu. ».
+  définition respect_de_la_procédure égal à
+    selon conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial sous forme
+    -- Présent contenu conditions_respectées : (si conditions_respectées alors R1254_17Conforme sinon R1254_17NonConforme)
+    -- Absent : R1254_17ÀQualifier
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDConforme:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDConforme:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 12 mois + 6 mois = 18 mois, au plus le plafond, deux renouvellements, conditions stipulées.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 6 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 2
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Présent contenu faux
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu vrai
+  assertion cas.durée_totale = Présent contenu 18 mois
+  assertion cas.respect_du_nombre_de_renouvellements = R1254_17Conforme
+  assertion cas.respect_de_la_durée_maximale = R1254_17Conforme
+  assertion cas.respect_de_la_procédure = R1254_17Conforme
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDTroisRenouvellements:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDTroisRenouvellements:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : trois renouvellements dépassent la limite de deux ; durées et procédure conformes.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 6 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 3
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Présent contenu faux
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu vrai
+  assertion cas.respect_du_nombre_de_renouvellements = R1254_17NonConforme
+  assertion cas.respect_de_la_durée_maximale = R1254_17Conforme
+  assertion cas.respect_de_la_procédure = R1254_17Conforme
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDDuréeDépasséeSansDérogation:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDDuréeDépasséeSansDérogation:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : 12 mois + 12 mois = 24 mois, au-delà du plafond de 18 mois, sans dérogation.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 12 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 1
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Présent contenu faux
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu vrai
+  assertion cas.durée_totale = Présent contenu 24 mois
+  assertion cas.respect_de_la_durée_maximale = R1254_17NonConforme
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDDuréeDépasséeAvecDérogation:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDDuréeDépasséeAvecDérogation:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : 24 mois dépassent le plafond de 18 mois, mais la dérogation de l'article L. 1254-13 s'applique.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 12 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 1
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Présent contenu vrai
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu vrai
+  assertion cas.respect_de_la_durée_maximale = R1254_17Conforme
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDProcédureNonRespectée:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDProcédureNonRespectée:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : les conditions n'ont été ni stipulées ni soumises avant le terme initial.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 6 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 2
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Présent contenu faux
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu faux
+  assertion cas.respect_de_la_procédure = R1254_17NonConforme
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDNombreInconnu:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDNombreInconnu:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : nombre de renouvellements inconnu ; durées et procédure conformes.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 6 mois
+  définition cas.nombre_de_renouvellements égal à Absent
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Présent contenu faux
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu vrai
+  assertion cas.respect_du_nombre_de_renouvellements = R1254_17ÀQualifier
+  assertion cas.respect_de_la_durée_maximale = R1254_17Conforme
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDDuréeInconnue:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDDuréeInconnue:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : durée initiale inconnue, donc durée totale et contrôle du plafond indéterminés.
+  définition cas.durée_initiale égal à Absent
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 6 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 1
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Présent contenu faux
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu vrai
+  assertion cas.durée_totale = Absent
+  assertion cas.respect_de_la_durée_maximale = R1254_17ÀQualifier
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDDérogationInconnueDépassement:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDDérogationInconnueDépassement:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : 24 mois dépassent 18 mois et l'application de la dérogation est inconnue.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 12 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 1
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Absent
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu vrai
+  assertion cas.respect_de_la_durée_maximale = R1254_17ÀQualifier
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDDérogationInconnueSansDépassement:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDDérogationInconnueSansDépassement:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : 18 mois égalent le plafond, la dérogation est inutile même si son application est inconnue.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 6 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 2
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Absent
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Présent contenu vrai
+  assertion cas.respect_de_la_durée_maximale = R1254_17Conforme
+
+#[test]
+déclaration champ d'application TestRenouvellementCDDProcédureInconnue:
+  cas champ d'application RenouvellementDuCDDPortageSalarialL1254_17
+
+champ d'application TestRenouvellementCDDProcédureInconnue:
+  # LEGIARTI000031087504, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : on ignore si les conditions ont été stipulées ou soumises avant le terme initial.
+  définition cas.durée_initiale égal à Présent contenu 12 mois
+  définition cas.durée_cumulée_des_renouvellements égal à Présent contenu 6 mois
+  définition cas.nombre_de_renouvellements égal à Présent contenu 2
+  définition cas.durée_maximale_prévue_à_l_article_L1254_12 égal à Présent contenu 18 mois
+  définition cas.dérogation_prévue_à_l_article_L1254_13_applicable égal à Présent contenu faux
+  définition cas.conditions_stipulées_ou_avenant_soumis_avant_le_terme_initial égal à Absent
+  assertion cas.respect_de_la_procédure = R1254_17ÀQualifier
+```

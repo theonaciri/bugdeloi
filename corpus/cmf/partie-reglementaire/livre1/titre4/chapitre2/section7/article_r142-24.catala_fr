@@ -1,0 +1,126 @@
+#### Article R142-24|LEGIARTI000006679574
+
+Dans le cadre de ses attributions, l'observatoire peut charger certains de ses membres d'étudier des questions particulières et, à cette fin, constituer en son sein des groupes de travail ou d'étude dont il fixe le mandat et la composition à la majorité absolue de ses membres. L'observatoire peut, en tant que de besoin, entendre tout expert.
+
+Interface `ObservatoireSécuritéMoyensDePaiement@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+Le champ d'application reçoit la date d'application, l'effectif de l'observatoire, les voix pour, les suffrages exprimés et la base de calcul retenue pour la majorité absolue ; il rend le nombre de voix requis et la décision prise, absents tant que cette base n'est pas qualifiée.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ObservatoireSécuritéMoyensDePaiementBaseDeLaMajoritéAbsolue:
+  -- EnsembleDesMembres
+  -- SuffragesExprimés
+
+déclaration champ d'application ObservatoireSécuritéMoyensDePaiement:
+  entrée date_d_application contenu date
+  entrée nombre_de_membres contenu entier
+  entrée voix_pour contenu entier
+  entrée nombre_de_suffrages_exprimés contenu entier
+  entrée appréciation_base_de_la_majorité_absolue contenu optionnel de ObservatoireSécuritéMoyensDePaiementBaseDeLaMajoritéAbsolue
+  résultat nombre_de_voix_pour_requis contenu optionnel de entier
+  résultat décision_prise contenu optionnel de booléen
+  interne base_de_la_majorité contenu optionnel de entier
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ObservatoireSécuritéMoyensDePaiement:
+  # LEGIARTI000006679574, version applicable du 2005-08-25 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # Cohérence des entrées
+  assertion voix_pour <= nombre_de_suffrages_exprimés
+  assertion nombre_de_suffrages_exprimés <= nombre_de_membres
+
+  # Article R142-24, alinéa 1 : « à la majorité absolue de ses membres » ; la base de calcul est l'effectif ou les suffrages exprimés.
+  définition base_de_la_majorité égal à
+    si appréciation_base_de_la_majorité_absolue = Présent contenu EnsembleDesMembres alors Présent contenu nombre_de_membres
+    sinon si appréciation_base_de_la_majorité_absolue = Présent contenu SuffragesExprimés alors Présent contenu nombre_de_suffrages_exprimés
+    sinon Absent
+
+  # Article R142-24, alinéa 1 : la majorité absolue est la stricte majorité de la base, soit sa moitié entière plus un.
+  définition nombre_de_voix_pour_requis égal à
+    selon base_de_la_majorité sous forme
+    -- Présent contenu base : Présent contenu ((entier de (base / 2)) + 1)
+    -- Absent : Absent
+
+  # Article R142-24, alinéa 1 : la décision est prise dès que les voix pour atteignent le seuil requis.
+  définition décision_prise égal à
+    selon nombre_de_voix_pour_requis sous forme
+    -- Présent contenu requises : Présent contenu (voix_pour >= requises)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestMajoritéEnsembleDesMembresAtteinte:
+  cas champ d'application ObservatoireSécuritéMoyensDePaiement
+
+champ d'application TestMajoritéEnsembleDesMembresAtteinte:
+  # LEGIARTI000006679574, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 20 membres, 11 voix pour, 12 suffrages exprimés, base EnsembleDesMembres → seuil 11.
+  définition cas.nombre_de_membres égal à 20
+  définition cas.voix_pour égal à 11
+  définition cas.nombre_de_suffrages_exprimés égal à 12
+  définition cas.appréciation_base_de_la_majorité_absolue égal à Présent contenu EnsembleDesMembres
+  assertion cas.nombre_de_voix_pour_requis = Présent contenu 11
+  assertion cas.décision_prise = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestMajoritéEnsembleDesMembresNonAtteinte:
+  cas champ d'application ObservatoireSécuritéMoyensDePaiement
+
+champ d'application TestMajoritéEnsembleDesMembresNonAtteinte:
+  # LEGIARTI000006679574, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 20 membres, 10 voix pour, 12 suffrages exprimés, base EnsembleDesMembres → seuil 11 non atteint.
+  définition cas.nombre_de_membres égal à 20
+  définition cas.voix_pour égal à 10
+  définition cas.nombre_de_suffrages_exprimés égal à 12
+  définition cas.appréciation_base_de_la_majorité_absolue égal à Présent contenu EnsembleDesMembres
+  assertion cas.nombre_de_voix_pour_requis = Présent contenu 11
+  assertion cas.décision_prise = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestMajoritéSuffragesExprimésAtteinte:
+  cas champ d'application ObservatoireSécuritéMoyensDePaiement
+
+champ d'application TestMajoritéSuffragesExprimésAtteinte:
+  # LEGIARTI000006679574, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 9 suffrages exprimés, 5 voix pour, base SuffragesExprimés → seuil 5.
+  définition cas.nombre_de_membres égal à 20
+  définition cas.voix_pour égal à 5
+  définition cas.nombre_de_suffrages_exprimés égal à 9
+  définition cas.appréciation_base_de_la_majorité_absolue égal à Présent contenu SuffragesExprimés
+  assertion cas.nombre_de_voix_pour_requis = Présent contenu 5
+  assertion cas.décision_prise = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestMajoritéSuffragesExprimésNonAtteinte:
+  cas champ d'application ObservatoireSécuritéMoyensDePaiement
+
+champ d'application TestMajoritéSuffragesExprimésNonAtteinte:
+  # LEGIARTI000006679574, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 9 suffrages exprimés, 4 voix pour, base SuffragesExprimés → seuil 5 non atteint.
+  définition cas.nombre_de_membres égal à 20
+  définition cas.voix_pour égal à 4
+  définition cas.nombre_de_suffrages_exprimés égal à 9
+  définition cas.appréciation_base_de_la_majorité_absolue égal à Présent contenu SuffragesExprimés
+  assertion cas.nombre_de_voix_pour_requis = Présent contenu 5
+  assertion cas.décision_prise = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestMajoritéBaseNonQualifiée:
+  cas champ d'application ObservatoireSécuritéMoyensDePaiement
+
+champ d'application TestMajoritéBaseNonQualifiée:
+  # LEGIARTI000006679574, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; base non qualifiée → seuil et décision Absent.
+  définition cas.nombre_de_membres égal à 20
+  définition cas.voix_pour égal à 7
+  définition cas.nombre_de_suffrages_exprimés égal à 12
+  définition cas.appréciation_base_de_la_majorité_absolue égal à Absent
+  assertion cas.nombre_de_voix_pour_requis = Absent
+  assertion cas.décision_prise = Absent
+```

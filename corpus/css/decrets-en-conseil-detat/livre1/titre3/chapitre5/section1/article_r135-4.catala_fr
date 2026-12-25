@@ -1,0 +1,151 @@
+#### Article R135-4|LEGIARTI000031285225
+
+Le conseil d'administration a pour rôle : 1° D'adopter le budget de gestion administrative du fonds de solidarité vieillesse ; 2° D'approuver le rapport annuel d'activité et, sauf vote contraire à la majorité des deux tiers des membres, les comptes annuels au vu de l'opinion émise par l'instance chargée de la certification ; 3° D'approuver les conventions prévues à l'article R. 135-13 ; 4° De délibérer sur toute question relative au fonctionnement du fonds ; 5° De proposer au Gouvernement toutes mesures tendant à maintenir l'équilibre financier du fonds ; 6° D'accepter les dons et legs ; 7° D'approuver le rapport annuel sur le contrôle interne des opérations que le fonds prend en charge, établi en application du 12° de l'article R. 135-7 ; 8° D'approuver sur proposition du président les placements ou dépôts des disponibilités excédant les besoins de trésorerie, dans le respect des dispositions de l'article R. 135-14 ; Les procès-verbaux des séances du conseil d'administration sont communiqués au ministre chargé de la sécurité sociale et au ministre chargé du budget dans les quinze jours qui suivent la réunion du conseil.
+
+Interface `ConseilAdministrationFSV@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+Une invocation décrit une séance du conseil d'administration du fonds de solidarité vieillesse : ses membres, les voix contraires à l'approbation des comptes annuels, la date de la séance et l'état de communication des procès-verbaux. Elle rend le vote contraire atteignant ou non les deux tiers, l'approbation des comptes annuels qui en découle, la date limite de communication et le respect de ce délai.
+
+```catala
+déclaration énumération ConseilAdministrationFSVCommunication:
+  -- ProcèsVerbalCommuniqué contenu date
+  -- ProcèsVerbalNonCommuniqué
+  -- CommunicationInconnue
+
+déclaration énumération ConseilAdministrationFSVRespectDuDélai:
+  -- CommunicationDansLeDélai
+  -- CommunicationHorsDélai
+  -- CommunicationNonEffectuée
+  -- DateDeCommunicationInconnue
+
+déclaration champ d'application ConseilAdministrationFSV:
+  entrée date_d_application contenu date
+  entrée nombre_de_membres_du_conseil contenu entier
+  entrée voix_contraires_aux_comptes_annuels contenu entier
+  entrée date_de_la_réunion_du_conseil contenu date
+  entrée communication_des_procès_verbaux contenu ConseilAdministrationFSVCommunication
+  résultat vote_contraire_atteint_les_deux_tiers contenu booléen
+  résultat comptes_annuels_approuvés contenu booléen
+  résultat date_limite_de_communication contenu date
+  résultat respect_du_délai_de_communication contenu ConseilAdministrationFSVRespectDuDélai
+
+champ d'application ConseilAdministrationFSV:
+  # LEGIARTI000031285225, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+  # CSS, article R135-4 : cohérence des entrées, le conseil compte au moins un membre.
+  assertion nombre_de_membres_du_conseil > 0
+  # CSS, article R135-4 : cohérence des entrées, le nombre de voix contraires est positif ou nul.
+  assertion 0 <= voix_contraires_aux_comptes_annuels
+  # CSS, article R135-4 : cohérence des entrées, les voix contraires ne dépassent pas les membres.
+  assertion voix_contraires_aux_comptes_annuels <= nombre_de_membres_du_conseil
+
+  # CSS, article R135-4, 2° : « sauf vote contraire à la majorité des deux tiers des membres ».
+  définition vote_contraire_atteint_les_deux_tiers égal à
+    (3 * voix_contraires_aux_comptes_annuels) >= (2 * nombre_de_membres_du_conseil)
+
+  # CSS, article R135-4, 2° : les comptes annuels sont approuvés sauf vote contraire atteignant les deux tiers.
+  définition comptes_annuels_approuvés égal à non vote_contraire_atteint_les_deux_tiers
+
+  # CSS, article R135-4, dernier alinéa : « dans les quinze jours qui suivent la réunion du conseil ».
+  définition date_limite_de_communication égal à date_de_la_réunion_du_conseil + 15 jour
+
+  # CSS, article R135-4, dernier alinéa : communication au plus tard à la date limite, au-delà, non effectuée ou date inconnue.
+  définition respect_du_délai_de_communication égal à
+    selon communication_des_procès_verbaux sous forme
+    -- ProcèsVerbalCommuniqué contenu date_de_communication : si date_de_communication <= date_limite_de_communication alors CommunicationDansLeDélai sinon CommunicationHorsDélai
+    -- ProcèsVerbalNonCommuniqué : CommunicationNonEffectuée
+    -- CommunicationInconnue : DateDeCommunicationInconnue
+
+#[test]
+déclaration champ d'application TestApprobationDesComptes:
+  cas champ d'application ConseilAdministrationFSV
+
+champ d'application TestApprobationDesComptes:
+  # LEGIARTI000031285225, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : 9 membres et 2 voix contraires ; séance le 2016-01-10, procès-verbal communiqué le 2016-01-20, soit dans les quinze jours (limite le 2016-01-25).
+  définition cas.nombre_de_membres_du_conseil égal à 9
+  définition cas.voix_contraires_aux_comptes_annuels égal à 2
+  définition cas.date_de_la_réunion_du_conseil égal à |2016-01-10|
+  définition cas.communication_des_procès_verbaux égal à ProcèsVerbalCommuniqué contenu |2016-01-20|
+  assertion cas.vote_contraire_atteint_les_deux_tiers = faux
+  assertion cas.comptes_annuels_approuvés = vrai
+  assertion cas.date_limite_de_communication = |2016-01-25|
+  assertion cas.respect_du_délai_de_communication = CommunicationDansLeDélai
+
+#[test]
+déclaration champ d'application TestVoteContraireDeuxTiersAtteint:
+  cas champ d'application ConseilAdministrationFSV
+
+champ d'application TestVoteContraireDeuxTiersAtteint:
+  # LEGIARTI000031285225, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : 9 membres et 6 voix contraires, 3 × 6 = 18 = 2 × 9 : le seuil est atteint à l'égalité ; séance le 2016-03-01, procès-verbal communiqué le 2016-03-16, dernier jour du délai.
+  définition cas.nombre_de_membres_du_conseil égal à 9
+  définition cas.voix_contraires_aux_comptes_annuels égal à 6
+  définition cas.date_de_la_réunion_du_conseil égal à |2016-03-01|
+  définition cas.communication_des_procès_verbaux égal à ProcèsVerbalCommuniqué contenu |2016-03-16|
+  assertion cas.vote_contraire_atteint_les_deux_tiers = vrai
+  assertion cas.comptes_annuels_approuvés = faux
+  assertion cas.date_limite_de_communication = |2016-03-16|
+  assertion cas.respect_du_délai_de_communication = CommunicationDansLeDélai
+
+#[test]
+déclaration champ d'application TestVoteContraireSousLesDeuxTiers:
+  cas champ d'application ConseilAdministrationFSV
+
+champ d'application TestVoteContraireSousLesDeuxTiers:
+  # LEGIARTI000031285225, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : 9 membres et 5 voix contraires, 3 × 5 = 15 < 18 = 2 × 9 ; séance le 2016-03-01, procès-verbal communiqué le 2016-03-10.
+  définition cas.nombre_de_membres_du_conseil égal à 9
+  définition cas.voix_contraires_aux_comptes_annuels égal à 5
+  définition cas.date_de_la_réunion_du_conseil égal à |2016-03-01|
+  définition cas.communication_des_procès_verbaux égal à ProcèsVerbalCommuniqué contenu |2016-03-10|
+  assertion cas.vote_contraire_atteint_les_deux_tiers = faux
+  assertion cas.comptes_annuels_approuvés = vrai
+  assertion cas.respect_du_délai_de_communication = CommunicationDansLeDélai
+
+#[test]
+déclaration champ d'application TestCommunicationHorsDélai:
+  cas champ d'application ConseilAdministrationFSV
+
+champ d'application TestCommunicationHorsDélai:
+  # LEGIARTI000031285225, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : procès-verbal communiqué le 2016-03-17, un jour après la limite du 2016-03-16.
+  définition cas.nombre_de_membres_du_conseil égal à 9
+  définition cas.voix_contraires_aux_comptes_annuels égal à 2
+  définition cas.date_de_la_réunion_du_conseil égal à |2016-03-01|
+  définition cas.communication_des_procès_verbaux égal à ProcèsVerbalCommuniqué contenu |2016-03-17|
+  assertion cas.date_limite_de_communication = |2016-03-16|
+  assertion cas.respect_du_délai_de_communication = CommunicationHorsDélai
+
+#[test]
+déclaration champ d'application TestCommunicationNonEffectuée:
+  cas champ d'application ConseilAdministrationFSV
+
+champ d'application TestCommunicationNonEffectuée:
+  # LEGIARTI000031285225, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : aucun procès-verbal communiqué.
+  définition cas.nombre_de_membres_du_conseil égal à 9
+  définition cas.voix_contraires_aux_comptes_annuels égal à 2
+  définition cas.date_de_la_réunion_du_conseil égal à |2016-03-01|
+  définition cas.communication_des_procès_verbaux égal à ProcèsVerbalNonCommuniqué
+  assertion cas.respect_du_délai_de_communication = CommunicationNonEffectuée
+
+#[test]
+déclaration champ d'application TestCommunicationDateInconnue:
+  cas champ d'application ConseilAdministrationFSV
+
+champ d'application TestCommunicationDateInconnue:
+  # LEGIARTI000031285225, début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la date de communication du procès-verbal est inconnue.
+  définition cas.nombre_de_membres_du_conseil égal à 9
+  définition cas.voix_contraires_aux_comptes_annuels égal à 2
+  définition cas.date_de_la_réunion_du_conseil égal à |2016-03-01|
+  définition cas.communication_des_procès_verbaux égal à CommunicationInconnue
+  assertion cas.respect_du_délai_de_communication = DateDeCommunicationInconnue
+```

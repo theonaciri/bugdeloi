@@ -1,0 +1,142 @@
+#### Article L312-46|LEGIARTI000032226088
+
+Aucun engagement ne peut valablement être contracté par l'acheteur à l'égard du vendeur tant qu'il n'a pas accepté le contrat de crédit. Lorsque cette condition n'est pas remplie, le vendeur ne peut recevoir aucun paiement, sous quelque forme que ce soit, ni aucun dépôt.
+
+Interface `ConsoL312_46EngagementEtPaiementAvantAcceptation@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant indique la date d'évaluation, l'état d'acceptation du contrat de crédit par l'acheteur, l'existence d'un engagement de l'acheteur envers le vendeur et la réception effective d'un paiement ou d'un dépôt par le vendeur. Les sorties qualifient la validité de l'engagement et la régularité de la réception du paiement ou du dépôt.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL312_46Acceptation:
+  -- ConsoL312_46AcceptationDonnée
+  -- ConsoL312_46AcceptationNonDonnée
+  -- ConsoL312_46AcceptationInconnue
+
+déclaration énumération ConsoL312_46ValiditéEngagement:
+  -- ConsoL312_46AucunEngagementContracté
+  -- ConsoL312_46EngagementValide
+  -- ConsoL312_46EngagementInvalide
+  -- ConsoL312_46ValiditéÀQualifier
+
+déclaration énumération ConsoL312_46RéceptionPaiement:
+  -- ConsoL312_46AucunPaiementOuDépôtReçu
+  -- ConsoL312_46PaiementOuDépôtReçuConformément
+  -- ConsoL312_46PaiementOuDépôtReçuIrrégulièrement
+  -- ConsoL312_46RéceptionÀQualifier
+
+déclaration champ d'application ConsoL312_46EngagementEtPaiementAvantAcceptation:
+  entrée date_d_application contenu date
+  entrée acceptation_du_contrat_de_crédit_par_l_acheteur contenu ConsoL312_46Acceptation
+  entrée engagement_contracté_par_l_acheteur_à_l_égard_du_vendeur contenu booléen
+  entrée paiement_ou_dépôt_reçu_par_le_vendeur contenu booléen
+  résultat validité_de_l_engagement contenu ConsoL312_46ValiditéEngagement
+  résultat réception_du_paiement_ou_du_dépôt contenu ConsoL312_46RéceptionPaiement
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL312_46EngagementEtPaiementAvantAcceptation:
+  # LEGIARTI000032226088, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-46, premier alinéa : aucun engagement ne peut valablement être contracté par l'acheteur à l'égard du vendeur tant qu'il n'a pas accepté le contrat de crédit.
+  définition validité_de_l_engagement égal à
+    si engagement_contracté_par_l_acheteur_à_l_égard_du_vendeur alors
+      (selon acceptation_du_contrat_de_crédit_par_l_acheteur sous forme
+      -- ConsoL312_46AcceptationDonnée : ConsoL312_46EngagementValide
+      -- ConsoL312_46AcceptationNonDonnée : ConsoL312_46EngagementInvalide
+      -- ConsoL312_46AcceptationInconnue : ConsoL312_46ValiditéÀQualifier)
+    sinon ConsoL312_46AucunEngagementContracté
+
+  # Article L312-46, second alinéa : lorsque cette condition n'est pas remplie, le vendeur ne peut recevoir aucun paiement, sous quelque forme que ce soit, ni aucun dépôt.
+  définition réception_du_paiement_ou_du_dépôt égal à
+    si paiement_ou_dépôt_reçu_par_le_vendeur alors
+      (selon acceptation_du_contrat_de_crédit_par_l_acheteur sous forme
+      -- ConsoL312_46AcceptationDonnée : ConsoL312_46PaiementOuDépôtReçuConformément
+      -- ConsoL312_46AcceptationNonDonnée : ConsoL312_46PaiementOuDépôtReçuIrrégulièrement
+      -- ConsoL312_46AcceptationInconnue : ConsoL312_46RéceptionÀQualifier)
+    sinon ConsoL312_46AucunPaiementOuDépôtReçu
+
+#[test]
+déclaration champ d'application TestConsoL312_46EngagementValideEtPaiementConforme:
+  cas champ d'application ConsoL312_46EngagementEtPaiementAvantAcceptation
+
+champ d'application TestConsoL312_46EngagementValideEtPaiementConforme:
+  # LEGIARTI000032226088, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement existant, acceptation donnée et paiement reçu : engagement valide et réception conforme.
+  définition cas.acceptation_du_contrat_de_crédit_par_l_acheteur égal à ConsoL312_46AcceptationDonnée
+  définition cas.engagement_contracté_par_l_acheteur_à_l_égard_du_vendeur égal à vrai
+  définition cas.paiement_ou_dépôt_reçu_par_le_vendeur égal à vrai
+  assertion cas.validité_de_l_engagement = ConsoL312_46EngagementValide
+  assertion cas.réception_du_paiement_ou_du_dépôt = ConsoL312_46PaiementOuDépôtReçuConformément
+
+#[test]
+déclaration champ d'application TestConsoL312_46SansEngagement:
+  cas champ d'application ConsoL312_46EngagementEtPaiementAvantAcceptation
+
+champ d'application TestConsoL312_46SansEngagement:
+  # LEGIARTI000032226088, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun engagement : la validité ne dépend pas de l'acceptation, le paiement reçu reste conforme car l'acceptation est donnée.
+  définition cas.acceptation_du_contrat_de_crédit_par_l_acheteur égal à ConsoL312_46AcceptationDonnée
+  définition cas.engagement_contracté_par_l_acheteur_à_l_égard_du_vendeur égal à faux
+  définition cas.paiement_ou_dépôt_reçu_par_le_vendeur égal à vrai
+  assertion cas.validité_de_l_engagement = ConsoL312_46AucunEngagementContracté
+  assertion cas.réception_du_paiement_ou_du_dépôt = ConsoL312_46PaiementOuDépôtReçuConformément
+
+#[test]
+déclaration champ d'application TestConsoL312_46SansPaiement:
+  cas champ d'application ConsoL312_46EngagementEtPaiementAvantAcceptation
+
+champ d'application TestConsoL312_46SansPaiement:
+  # LEGIARTI000032226088, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun paiement ni dépôt reçu : la réception est nulle, l'engagement reste valide.
+  définition cas.acceptation_du_contrat_de_crédit_par_l_acheteur égal à ConsoL312_46AcceptationDonnée
+  définition cas.engagement_contracté_par_l_acheteur_à_l_égard_du_vendeur égal à vrai
+  définition cas.paiement_ou_dépôt_reçu_par_le_vendeur égal à faux
+  assertion cas.validité_de_l_engagement = ConsoL312_46EngagementValide
+  assertion cas.réception_du_paiement_ou_du_dépôt = ConsoL312_46AucunPaiementOuDépôtReçu
+
+#[test]
+déclaration champ d'application TestConsoL312_46AcceptationNonDonnée:
+  cas champ d'application ConsoL312_46EngagementEtPaiementAvantAcceptation
+
+champ d'application TestConsoL312_46AcceptationNonDonnée:
+  # LEGIARTI000032226088, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; engagement contracté avant acceptation et paiement reçu : engagement invalide et réception irrégulière.
+  définition cas.acceptation_du_contrat_de_crédit_par_l_acheteur égal à ConsoL312_46AcceptationNonDonnée
+  définition cas.engagement_contracté_par_l_acheteur_à_l_égard_du_vendeur égal à vrai
+  définition cas.paiement_ou_dépôt_reçu_par_le_vendeur égal à vrai
+  assertion cas.validité_de_l_engagement = ConsoL312_46EngagementInvalide
+  assertion cas.réception_du_paiement_ou_du_dépôt = ConsoL312_46PaiementOuDépôtReçuIrrégulièrement
+
+#[test]
+déclaration champ d'application TestConsoL312_46AcceptationInconnue:
+  cas champ d'application ConsoL312_46EngagementEtPaiementAvantAcceptation
+
+champ d'application TestConsoL312_46AcceptationInconnue:
+  # LEGIARTI000032226088, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acceptation inconnue avec engagement et paiement : les deux sorties restent à qualifier.
+  définition cas.acceptation_du_contrat_de_crédit_par_l_acheteur égal à ConsoL312_46AcceptationInconnue
+  définition cas.engagement_contracté_par_l_acheteur_à_l_égard_du_vendeur égal à vrai
+  définition cas.paiement_ou_dépôt_reçu_par_le_vendeur égal à vrai
+  assertion cas.validité_de_l_engagement = ConsoL312_46ValiditéÀQualifier
+  assertion cas.réception_du_paiement_ou_du_dépôt = ConsoL312_46RéceptionÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL312_46SansEngagementAcceptationInconnue:
+  cas champ d'application ConsoL312_46EngagementEtPaiementAvantAcceptation
+
+champ d'application TestConsoL312_46SansEngagementAcceptationInconnue:
+  # LEGIARTI000032226088, date de début de la version : borne inférieure testée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun engagement l'emporte sur l'acceptation inconnue pour la validité, mais la réception du paiement reste à qualifier séparément.
+  définition cas.acceptation_du_contrat_de_crédit_par_l_acheteur égal à ConsoL312_46AcceptationInconnue
+  définition cas.engagement_contracté_par_l_acheteur_à_l_égard_du_vendeur égal à faux
+  définition cas.paiement_ou_dépôt_reçu_par_le_vendeur égal à vrai
+  assertion cas.validité_de_l_engagement = ConsoL312_46AucunEngagementContracté
+  assertion cas.réception_du_paiement_ou_du_dépôt = ConsoL312_46RéceptionÀQualifier
+```

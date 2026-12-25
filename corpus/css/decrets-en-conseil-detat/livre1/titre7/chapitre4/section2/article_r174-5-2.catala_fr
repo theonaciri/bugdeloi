@@ -1,0 +1,443 @@
+#### Article R174-5-2|LEGIARTI000006747933
+
+Pour les appartements de coordination thérapeutique, le montant du forfait journalier ne peut excéder 10 % du montant du forfait fixé en application de l'article R. 174-5.
+
+Interface `CssR174_5_2@v1`. Version applicable à compter du 2006-06-02, sans date de fin connue.
+
+```catala
+déclaration énumération CssR174_5_2IssuePlafondForfaitACT:
+  -- PlafondForfaitACTDéterminé contenu décimal
+  -- PlafondForfaitACTHorsChamp
+  -- PlafondForfaitACTDonnéeManquante
+
+déclaration énumération CssR174_5_2IssueForfaitACTConforme:
+  -- ForfaitACTConformeDéterminé contenu booléen
+  -- ForfaitACTConformeHorsChamp
+  -- ForfaitACTConformeDonnéeManquante
+
+déclaration champ d'application CssR174_5_2:
+  entrée date_d_application contenu date
+  entrée appartement_coordination_therapeutique contenu optionnel de booléen
+  entrée forfait_journalier_r174_5 contenu optionnel de argent
+  entrée forfait_journalier_act contenu optionnel de argent
+  résultat plafond_forfait_act contenu CssR174_5_2IssuePlafondForfaitACT
+  résultat forfait_act_conforme contenu CssR174_5_2IssueForfaitACTConforme
+  interne act_faux contenu booléen
+  interne act_vrai contenu booléen
+  interne act_nul contenu booléen
+
+champ d'application CssR174_5_2:
+  # Article R174-5-2, LEGIARTI000006747933 : début de validité de la version.
+  assertion date_d_application >= |2006-06-02|
+
+  # Article R174-5-2, A1 : L'article ne règle que les appartements de coordination thérapeutique.
+  définition act_faux égal à
+    selon appartement_coordination_therapeutique sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  définition act_vrai égal à
+    selon appartement_coordination_therapeutique sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  définition act_nul égal à
+    selon forfait_journalier_act sous forme
+    # Article R174-5-2, A1 : L'article ne règle que les appartements de coordination thérapeutique.
+    -- Présent contenu a : a = 0 €
+    -- Absent : faux
+
+  # Article R174-5-2, A1 : Le plafond est 10 % exactement du forfait fixé en application de R. 174-5, sans arrondi.
+  définition plafond_forfait_act égal à
+    si act_faux alors PlafondForfaitACTHorsChamp
+    sinon si non act_vrai alors PlafondForfaitACTDonnéeManquante
+    # Article R174-5-2, A1 : Le plafond est 10 % exactement du forfait fixé en application de R. 174-5, sans arrondi.
+    sinon (selon forfait_journalier_r174_5 sous forme
+      -- Présent contenu f : si f < 0 € alors PlafondForfaitACTDonnéeManquante sinon PlafondForfaitACTDéterminé contenu ((f / 1 €) * 0,1)
+      -- Absent : PlafondForfaitACTDonnéeManquante)
+
+  # Article R174-5-2, A1 : Comparer au plafond exact. Un montant négatif est une donnée incohérente. Seule une base absente permet de conclure par la non-négativité supposée lorsque le forfait est nul.
+  définition forfait_act_conforme égal à
+    si act_faux alors ForfaitACTConformeHorsChamp
+    sinon si non act_vrai alors ForfaitACTConformeDonnéeManquante
+    sinon (selon plafond_forfait_act sous forme
+      -- PlafondForfaitACTDéterminé contenu p : (selon forfait_journalier_act sous forme
+        # Article R174-5-2, A1 : Comparer au plafond exact. Un montant négatif est une donnée incohérente. Seule une base absente permet de conclure par la non-négativité supposée lorsque le forfait est nul.
+        -- Présent contenu a : si a < 0 € alors ForfaitACTConformeDonnéeManquante sinon ForfaitACTConformeDéterminé contenu ((a / 1 €) <= p)
+        -- Absent : ForfaitACTConformeDonnéeManquante)
+      -- n'importe quel : (selon forfait_journalier_r174_5 sous forme
+        -- Absent : si act_nul alors ForfaitACTConformeDéterminé contenu vrai sinon ForfaitACTConformeDonnéeManquante
+        -- Présent contenu f : ForfaitACTConformeDonnéeManquante))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_5_2ActSousLePlafond:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ActSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 €, forfait 1,50 € : plafond 2 €, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 1,50 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,0))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ActAuDessusDuPlafond:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ActAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 €, forfait 3 € : excède 2 €, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 3 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,0))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ActExactementDixPourCent:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ActExactementDixPourCent:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 €, forfait 2 € : l'égalité n'excède pas.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 2 €
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ActUnCentimeAuDessus:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ActUnCentimeAuDessus:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 €, forfait 2,01 € : 20,10 > 20, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 2,01 €
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ActUnCentimeEnDessous:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ActUnCentimeEnDessous:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 €, forfait 1,99 € : 19,90 ≤ 20, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 1,99 €
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2PlafondNonReprésentableEnCentimes:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2PlafondNonReprésentableEnCentimes:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20,09 € : plafond exact 2,009 € ; forfait 2,01 € : 20,10 > 20,09, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20,09 €
+  définition cas.forfait_journalier_act égal à Présent contenu 2,01 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,009))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2PlafondNonReprésentableConforme:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2PlafondNonReprésentableConforme:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20,09 €, forfait 2,00 € : 20,00 ≤ 20,09, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20,09 €
+  définition cas.forfait_journalier_act égal à Présent contenu 2 €
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2BaseInconnue:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2BaseInconnue:
+  # Cas d'essai synthétique (Article R174-5-2) : Base R. 174-5 non reçue, forfait 1,50 € : plafond et conformité inconnus.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.forfait_journalier_act égal à Présent contenu 1,50 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDonnéeManquante))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2BaseInconnueForfaitNul:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2BaseInconnueForfaitNul:
+  # Cas d'essai synthétique (Article R174-5-2) : Base inconnue mais forfait de 0 € : n'excède jamais 10 % d'une base non négative, conforme ; plafond inconnu.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.forfait_journalier_act égal à Présent contenu 0 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDonnéeManquante))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitAppliquéInconnu:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitAppliquéInconnu:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 €, forfait non reçu : plafond 2 €, conformité inconnue.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Absent
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,0))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2AppartementInconnu:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2AppartementInconnu:
+  # Cas d'essai synthétique (Article R174-5-2) : On ignore si la prise en charge a lieu en appartement de coordination thérapeutique : donnée manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Absent
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 1,50 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDonnéeManquante))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2HorsAppartement:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2HorsAppartement:
+  # Cas d'essai synthétique (Article R174-5-2) : Prise en charge hors appartement de coordination thérapeutique : hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu faux
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 1,50 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTHorsChamp))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2HorsAppartementBaseInconnue:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2HorsAppartementBaseInconnue:
+  # Cas d'essai synthétique (Article R174-5-2) : Hors appartement et base inconnue : l'exclusion établie décide.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu faux
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.forfait_journalier_act égal à Absent
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTHorsChamp))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitActSousLePlafond:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitActSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 euros, plafond 10 % = 2 euros ; forfait applique 1,50 euro : conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 1,50 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,0))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitActAuDessusDuPlafond:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitActAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 euros, forfait applique 3 euros : excede 2 euros, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 3 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,0))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitActEgalAuPlafond:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitActEgalAuPlafond:
+  # Cas d'essai synthétique (Article R174-5-2) : Forfait applique 2 euros, exactement 10 % de 20 euros : l'egalite n'excede pas, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 2 €
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitActJusteSousLePlafond:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitActJusteSousLePlafond:
+  # Cas d'essai synthétique (Article R174-5-2) : Forfait applique 1,99 euro pour un plafond de 2 euros : conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 1,99 €
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitActJusteAuDessusDuPlafond:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitActJusteAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R174-5-2) : Forfait applique 2,01 euros pour un plafond de 2 euros : un centime au dessus, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 2,01 €
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2PlafondNonArrondiDepasse:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2PlafondNonArrondiDepasse:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20,09 euros : plafond exact 2,009 euros ; forfait 2,01 euros : 10 x 2,01 = 20,10 superieur a 20,09, non conforme (un plafond arrondi a 2,01 dirait conforme a tort).
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20,09 €
+  définition cas.forfait_journalier_act égal à Présent contenu 2,01 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,009))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2PlafondNonArrondiRespecte:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2PlafondNonArrondiRespecte:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20,09 euros, forfait 2,00 euros : 10 x 2,00 = 20,00 inferieur a 20,09, conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20,09 €
+  définition cas.forfait_journalier_act égal à Présent contenu 2 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,009))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2BaseInconnueForfaitPositif:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2BaseInconnueForfaitPositif:
+  # Cas d'essai synthétique (Article R174-5-2) : Base R. 174-5 non recue, forfait 1,50 euro : ni plafond ni conformite ne peuvent etre determines.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.forfait_journalier_act égal à Présent contenu 1,50 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDonnéeManquante))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitActInconnu:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitActInconnu:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 20 euros connue, forfait applique non recu : plafond 2 euros, conformite en donnee manquante.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Absent
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,0))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2TypeDePriseEnChargeInconnu:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2TypeDePriseEnChargeInconnu:
+  # Cas d'essai synthétique (Article R174-5-2) : On ignore si la prise en charge est en appartement de coordination therapeutique : donnee manquante pour les deux resultats.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Absent
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 1,50 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDonnéeManquante))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2HorsAppartementCoordinationTherapeutique:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2HorsAppartementCoordinationTherapeutique:
+  # Cas d'essai synthétique (Article R174-5-2) : Prise en charge hors appartement de coordination therapeutique : l'article ne regle rien, hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu faux
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu 5 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTHorsChamp))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2HorsChampDonneesInconnues:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2HorsChampDonneesInconnues:
+  # Cas d'essai synthétique (Article R174-5-2) : Hors appartement de coordination therapeutique et montants inconnus : l'exclusion etablie decide, hors champ.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu faux
+  définition cas.forfait_journalier_r174_5 égal à Absent
+  définition cas.forfait_journalier_act égal à Absent
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTHorsChamp))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitActNulBaseNulle:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitActNulBaseNulle:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 0 euro : plafond 0 ; forfait 0 euro : conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 0 €
+  définition cas.forfait_journalier_act égal à Présent contenu 0 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 0,0))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2BaseNulleForfaitUnCentime:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2BaseNulleForfaitUnCentime:
+  # Cas d'essai synthétique (Article R174-5-2) : Base 0 euro, forfait 0,01 euro : depasse le plafond nul, non conforme.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 0 €
+  définition cas.forfait_journalier_act égal à Présent contenu 0,01 €
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2BaseNégativeForfaitNul:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2BaseNégativeForfaitNul:
+  # Cas d'essai synthétique (Article R174-5-2) : Un montant négatif doit être corrigé avant la comparaison.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu (0 € - 10 €)
+  définition cas.forfait_journalier_act égal à Présent contenu 0 €
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDonnéeManquante))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_5_2ForfaitNégatif:
+  cas champ d'application CssR174_5_2
+
+champ d'application TestCssR174_5_2ForfaitNégatif:
+  # Cas d'essai synthétique (Article R174-5-2) : Un montant négatif doit être corrigé avant la comparaison.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.appartement_coordination_therapeutique égal à Présent contenu vrai
+  définition cas.forfait_journalier_r174_5 égal à Présent contenu 20 €
+  définition cas.forfait_journalier_act égal à Présent contenu (0 € - 1 €)
+  assertion (cas.plafond_forfait_act = (PlafondForfaitACTDéterminé contenu 2,0))
+  assertion (cas.forfait_act_conforme = (ForfaitACTConformeDonnéeManquante))
+
+```

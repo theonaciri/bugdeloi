@@ -1,0 +1,63 @@
+#### Article R1221-26|LEGIARTI000031392972
+
+Les mentions portées sur le registre unique du personnel sont conservées pendant cinq ans à compter de la date à laquelle le salarié ou le stagiaire a quitté l'établissement.
+
+Interface `ConservationRegistreR1221_26@v1`. Version applicable à compter du 2015-10-29, sans date de fin connue.
+
+L'appelant fournit la date d'application et, si elle est connue, la date à laquelle le salarié ou le stagiaire a quitté l'établissement ; la sortie donne la date de fin de conservation des mentions du registre unique du personnel, ou `DateDonnéeInconnue` quand cette date de départ n'est pas reçue.
+
+```catala
+déclaration énumération ConservationRegistreR1221_26Issue:
+  -- ConservationJusquAu contenu date
+  -- DateDonnéeInconnue
+
+déclaration champ d'application ConservationRegistreR1221_26:
+  entrée date_d_application contenu date
+  entrée date_de_départ_du_salarié_ou_du_stagiaire contenu optionnel de date
+  résultat fin_de_la_conservation contenu ConservationRegistreR1221_26Issue
+
+champ d'application ConservationRegistreR1221_26:
+  # LEGIARTI000031392972, version applicable du 2015-10-29 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-29|
+  # TODO juridique : le texte ne dit pas quelle convention retenir quand l'anniversaire tombe
+  # un 29 février d'une année non bissextile ; la fiche retient le quantième correspondant ou
+  # le dernier jour du mois (28 février), écart d'un jour au plus.
+  définition fin_de_la_conservation égal à
+    selon date_de_départ_du_salarié_ou_du_stagiaire sous forme
+    # Article R1221-26, alinéa unique : conservation pendant cinq ans à compter du départ.
+    -- Présent contenu date_de_départ : ConservationJusquAu contenu (Date.ajout_arrondi_inférieur de date_de_départ, 5 an)
+    -- Absent : DateDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestConservationRegistreR1221_26DateConnue:
+  cas champ d'application ConservationRegistreR1221_26
+
+champ d'application TestConservationRegistreR1221_26DateConnue:
+  # LEGIARTI000031392972, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d'essai synthétique : départ le 2020-03-15, absent du texte ; 2020-03-15 + 5 ans = 2025-03-15.
+  définition cas.date_de_départ_du_salarié_ou_du_stagiaire égal à Présent contenu |2020-03-15|
+  assertion cas.fin_de_la_conservation = ConservationJusquAu contenu |2025-03-15|
+
+#[test]
+déclaration champ d'application TestConservationRegistreR1221_26DateAbsente:
+  cas champ d'application ConservationRegistreR1221_26
+
+champ d'application TestConservationRegistreR1221_26DateAbsente:
+  # LEGIARTI000031392972, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d'essai synthétique : date de départ non reçue (Absent), aucune conservation ne peut être calculée.
+  définition cas.date_de_départ_du_salarié_ou_du_stagiaire égal à Absent
+  assertion cas.fin_de_la_conservation = DateDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestConservationRegistreR1221_26AnniversaireBissextile:
+  cas champ d'application ConservationRegistreR1221_26
+
+champ d'application TestConservationRegistreR1221_26AnniversaireBissextile:
+  # LEGIARTI000031392972, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-29|
+  # Cas d'essai synthétique : départ le 2020-02-29 ; 2025 n'est pas bissextile, la fiche retient le 2025-02-28.
+  définition cas.date_de_départ_du_salarié_ou_du_stagiaire égal à Présent contenu |2020-02-29|
+  assertion cas.fin_de_la_conservation = ConservationJusquAu contenu |2025-02-28|
+```

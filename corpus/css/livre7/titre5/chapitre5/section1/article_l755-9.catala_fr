@@ -1,0 +1,128 @@
+#### Article L755-9|LEGIARTI000031324144
+
+Le bénéfice des dispositions instituant un régime de prestations familiales dans les collectivités mentionnées à l'article L. 751-1 et dans les territoires ou collectivités relevant du ministre chargé des départements et territoires d'outre-mer, est étendu aux salariés qui travaillent en France métropolitaine dans les professions mentionnées par ce régime et dont les enfants résident dans ces départements ou dans ces territoires. La charge des prestations ainsi attribuées est supportée par les organismes métropolitains.
+
+Interface `PrestationsFamilialesÉtenduesL755_9@v1`. Version applicable à compter du 2015-10-16, sans date de fin connue.
+
+L’appelant fournit la date d’examen et, pour chacune des trois conditions, un booléen ou `Absent` lorsqu’elle n’est pas reçue ; la sortie dit si le régime de prestations familiales d’outre-mer est étendu et qui supporte la charge.
+
+```catala
+déclaration énumération CssL755_9Éligibilité:
+  -- Éligible
+  -- NonÉligible
+  -- ÉligibilitéÀQualifier
+
+déclaration énumération CssL755_9Charge:
+  -- ChargeSupportéeParLesOrganismesMétropolitains
+  -- ChargeSansObjet
+  -- ChargeÀQualifier
+
+déclaration champ d'application PrestationsFamilialesÉtenduesL755_9:
+  entrée date_d_application contenu date
+  entrée travaille_en_France_métropolitaine contenu optionnel de booléen
+  entrée profession_mentionnée_par_le_régime_de_prestations_familiales contenu optionnel de booléen
+  entrée enfants_résident_dans_les_départements_ou_territoires_visés contenu optionnel de booléen
+  interne une_condition_est_reçue_fausse contenu booléen
+  interne les_trois_conditions_sont_reçues_vraies contenu booléen
+  résultat éligibilité_aux_prestations_familiales_étendues contenu CssL755_9Éligibilité
+  résultat organisme_supportant_la_charge contenu CssL755_9Charge
+
+champ d'application PrestationsFamilialesÉtenduesL755_9:
+  # LEGIARTI000031324144, version applicable du 2015-10-16 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-16|
+
+  # LEGIARTI000031324144, première phrase : l'extension est écartée dès qu'une condition est reçue fausse.
+  définition une_condition_est_reçue_fausse égal à
+    (travaille_en_France_métropolitaine = Présent contenu faux)
+    ou (profession_mentionnée_par_le_régime_de_prestations_familiales = Présent contenu faux)
+    ou (enfants_résident_dans_les_départements_ou_territoires_visés = Présent contenu faux)
+
+  # LEGIARTI000031324144, première phrase : l'extension suppose les trois conditions réunies.
+  définition les_trois_conditions_sont_reçues_vraies égal à
+    (travaille_en_France_métropolitaine = Présent contenu vrai)
+    et (profession_mentionnée_par_le_régime_de_prestations_familiales = Présent contenu vrai)
+    et (enfants_résident_dans_les_départements_ou_territoires_visés = Présent contenu vrai)
+
+  # LEGIARTI000031324144, première phrase : une condition fausse écarte l'extension ; sans réponse, l'éligibilité reste à qualifier.
+  définition éligibilité_aux_prestations_familiales_étendues égal à
+    si une_condition_est_reçue_fausse alors NonÉligible
+    sinon si les_trois_conditions_sont_reçues_vraies alors Éligible
+    sinon ÉligibilitéÀQualifier
+
+  # LEGIARTI000031324144, deuxième phrase : la charge des prestations attribuées est supportée par les organismes métropolitains.
+  définition organisme_supportant_la_charge égal à
+    selon éligibilité_aux_prestations_familiales_étendues sous forme
+    -- Éligible : ChargeSupportéeParLesOrganismesMétropolitains
+    -- NonÉligible : ChargeSansObjet
+    -- ÉligibilitéÀQualifier : ChargeÀQualifier
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesÉtenduesL755_9Éligible:
+  salarié champ d'application PrestationsFamilialesÉtenduesL755_9
+
+champ d'application TestPrestationsFamilialesÉtenduesL755_9Éligible:
+  # LEGIARTI000031324144, date de début de la version : le cas s'applique dès le premier jour.
+  définition salarié.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; trois conditions vraies → Éligible.
+  définition salarié.travaille_en_France_métropolitaine égal à Présent contenu vrai
+  définition salarié.profession_mentionnée_par_le_régime_de_prestations_familiales égal à Présent contenu vrai
+  définition salarié.enfants_résident_dans_les_départements_ou_territoires_visés égal à Présent contenu vrai
+  assertion salarié.éligibilité_aux_prestations_familiales_étendues = Éligible
+  assertion salarié.organisme_supportant_la_charge = ChargeSupportéeParLesOrganismesMétropolitains
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesÉtenduesL755_9NonÉligibleTravail:
+  salarié champ d'application PrestationsFamilialesÉtenduesL755_9
+
+champ d'application TestPrestationsFamilialesÉtenduesL755_9NonÉligibleTravail:
+  # LEGIARTI000031324144, date de début de la version : le cas s'applique dès le premier jour.
+  définition salarié.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la condition de travail en France métropolitaine est fausse → NonÉligible.
+  définition salarié.travaille_en_France_métropolitaine égal à Présent contenu faux
+  définition salarié.profession_mentionnée_par_le_régime_de_prestations_familiales égal à Présent contenu vrai
+  définition salarié.enfants_résident_dans_les_départements_ou_territoires_visés égal à Présent contenu vrai
+  assertion salarié.éligibilité_aux_prestations_familiales_étendues = NonÉligible
+  assertion salarié.organisme_supportant_la_charge = ChargeSansObjet
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesÉtenduesL755_9NonÉligibleProfession:
+  salarié champ d'application PrestationsFamilialesÉtenduesL755_9
+
+champ d'application TestPrestationsFamilialesÉtenduesL755_9NonÉligibleProfession:
+  # LEGIARTI000031324144, date de début de la version : le cas s'applique dès le premier jour.
+  définition salarié.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la condition de profession mentionnée est fausse → NonÉligible.
+  définition salarié.travaille_en_France_métropolitaine égal à Présent contenu vrai
+  définition salarié.profession_mentionnée_par_le_régime_de_prestations_familiales égal à Présent contenu faux
+  définition salarié.enfants_résident_dans_les_départements_ou_territoires_visés égal à Présent contenu vrai
+  assertion salarié.éligibilité_aux_prestations_familiales_étendues = NonÉligible
+  assertion salarié.organisme_supportant_la_charge = ChargeSansObjet
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesÉtenduesL755_9NonÉligibleEnfants:
+  salarié champ d'application PrestationsFamilialesÉtenduesL755_9
+
+champ d'application TestPrestationsFamilialesÉtenduesL755_9NonÉligibleEnfants:
+  # LEGIARTI000031324144, date de début de la version : le cas s'applique dès le premier jour.
+  définition salarié.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la condition de résidence des enfants est fausse → NonÉligible.
+  définition salarié.travaille_en_France_métropolitaine égal à Présent contenu vrai
+  définition salarié.profession_mentionnée_par_le_régime_de_prestations_familiales égal à Présent contenu vrai
+  définition salarié.enfants_résident_dans_les_départements_ou_territoires_visés égal à Présent contenu faux
+  assertion salarié.éligibilité_aux_prestations_familiales_étendues = NonÉligible
+  assertion salarié.organisme_supportant_la_charge = ChargeSansObjet
+
+#[test]
+déclaration champ d'application TestPrestationsFamilialesÉtenduesL755_9AQualifier:
+  salarié champ d'application PrestationsFamilialesÉtenduesL755_9
+
+champ d'application TestPrestationsFamilialesÉtenduesL755_9AQualifier:
+  # LEGIARTI000031324144, date de début de la version : le cas s'applique dès le premier jour.
+  définition salarié.date_d_application égal à |2015-10-16|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune condition fausse mais la profession n'est pas reçue → ÉligibilitéÀQualifier.
+  définition salarié.travaille_en_France_métropolitaine égal à Présent contenu vrai
+  définition salarié.profession_mentionnée_par_le_régime_de_prestations_familiales égal à Absent
+  définition salarié.enfants_résident_dans_les_départements_ou_territoires_visés égal à Présent contenu vrai
+  assertion salarié.éligibilité_aux_prestations_familiales_étendues = ÉligibilitéÀQualifier
+  assertion salarié.organisme_supportant_la_charge = ChargeÀQualifier
+```

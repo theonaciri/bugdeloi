@@ -48,9 +48,9 @@ export const db = () => conn().db
  * jamais échouer une libération qui attend un verrou de ligne. Seule l'attente d'une connexion libre
  * est bornée, sous le délai du client.
  */
-function connectDesk() {
+function connectDesk(max = 6, application_name = 'bugdeloi-desk') {
   const sql = createSql(databaseUrl(), {
-    max: 6,
+    max,
     idle_timeout: 30,
     connect_timeout: 5,
     // Le client (tools/bdl.sh) abandonne un appel au guichet après 15 s : le serveur renonce avant lui,
@@ -59,7 +59,7 @@ function connectDesk() {
     // jamais validée). 8 + 6 < 15. Une libération ainsi refusée est signalée et réessayable.
     queue_timeout: 8,
     connection: {
-      application_name: 'bugdeloi-desk',
+      application_name,
       default_transaction_read_only: true,
       transaction_timeout: 6_000,
     },
@@ -72,6 +72,14 @@ const gd = globalThis as typeof globalThis & { __bugdeloiDeskDb?: Conn }
 export const deskDb = () => {
   gd.__bugdeloiDeskDb ??= connectDesk()
   return gd.__bugdeloiDeskDb.db
+}
+
+const gt = globalThis as typeof globalThis & { __bugdeloiTravailDb?: Conn }
+
+/** Pool du guichet MCP, séparé de /desk/* : une flotte ne fait pas expirer les battements des autres clients. */
+export const travailDb = () => {
+  gt.__bugdeloiTravailDb ??= connectDesk(8, 'bugdeloi-travail')
+  return gt.__bugdeloiTravailDb.db
 }
 
 /** Nom de la base (sans identifiants) pour la page d'état. */
@@ -89,5 +97,7 @@ export async function closeDb(): Promise<void> {
   const d = gd.__bugdeloiDeskDb
   g.__bugdeloiWebDb = undefined
   gd.__bugdeloiDeskDb = undefined
-  await Promise.all([c?.sql.end({ timeout: 5 }), d?.sql.end({ timeout: 5 })])
+  const t = gt.__bugdeloiTravailDb
+  gt.__bugdeloiTravailDb = undefined
+  await Promise.all([c, d, t].map((x) => x?.sql.end({ timeout: 5 })))
 }

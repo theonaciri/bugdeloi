@@ -1,0 +1,339 @@
+#### Article L583-1|LEGIARTI000006743459
+
+Les organismes débiteurs des prestations familiales et leur personnel sont au service des allocataires. Ils sont tenus en particulier : 1°) d'assurer l'information des allocataires sur la nature et l'étendue de leurs droits ; 2°) de leur prêter concours pour l'établissement des demandes dont la satisfaction leur incombe. Ils peuvent également apporter leur concours à leurs allocataires en fin de droit pour l'établissement de dossiers formulés au titre d'autres régimes de protection sociale auprès d'autres organismes.
+
+Interface `CssL583_1@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la qualité d’allocataire, le type de prestation, les faits utiles aux deux obligations et à la faculté de concours en fin de droit. La sortie qualifie les obligations d’information et d’assistance, leurs manquements, et la possibilité de concours externe.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TypePrestation:
+  -- PrestationFamiliale
+  -- AideEmploiGarde
+
+déclaration champ d'application CssL583_1:
+  entrée date_d_application contenu date
+  entrée allocataire contenu booléen
+  entrée demande_du_ressort contenu booléen
+  entrée fin_de_droit contenu booléen
+  entrée autre_régime contenu booléen
+  entrée autre_organisme contenu booléen
+  entrée information_nature contenu booléen
+  entrée information_étendue contenu booléen
+  entrée concours_fourni contenu booléen
+  entrée type_prestation contenu TypePrestation
+  interne champ_materiel_applicable contenu booléen
+  résultat information_due contenu booléen
+  résultat information_manquante contenu booléen
+  résultat assistance_due contenu booléen
+  résultat assistance_omise contenu booléen
+  résultat assistance_externe_possible contenu booléen
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application CssL583_1:
+  # LEGIARTI000006743459, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006743459, chapeau et note LEGI (renvoi par L843-1) : les obligations visent les prestations familiales ; la note étend l'article aux aides à l'emploi pour la garde des jeunes enfants.
+  # TODO juridique — Pour AideEmploiGarde, qualifier le champ temporel et matériel du renvoi à L843-1 avant d’appliquer les obligations.
+  définition champ_materiel_applicable égal à
+    selon type_prestation sous forme
+    -- PrestationFamiliale : vrai
+    -- AideEmploiGarde : vrai
+
+  # LEGIARTI000006743459, chapeau et 1° : pour chaque allocataire, l'organisme débiteur et son personnel doivent assurer l'information sur la nature et l'étendue des droits.
+  étiquette information_due_cas
+  définition information_due sous condition
+    allocataire et champ_materiel_applicable
+  conséquence égal à vrai
+
+  # LEGIARTI000006743459, chapeau : hors du champ des allocataires concernés, l'obligation d'information ne s'applique pas.
+  définition information_due sous condition
+    non (allocataire et champ_materiel_applicable)
+  conséquence égal à faux
+
+  # LEGIARTI000006743459, 1° : manquement lorsque l'information due sur la nature ou l'étendue des droits fait défaut.
+  étiquette information_manquante_cas
+  définition information_manquante sous condition
+    information_due et (non (information_nature et information_étendue))
+  conséquence égal à vrai
+
+  # LEGIARTI000006743459, 1° : pas de manquement lorsque l'information n'est pas due ou qu'elle a été fournie sur la nature et l'étendue des droits.
+  définition information_manquante sous condition
+    non (information_due et (non (information_nature et information_étendue)))
+  conséquence égal à faux
+
+  # LEGIARTI000006743459, 2° : concours obligatoire pour l'établissement des demandes dont la satisfaction incombe à l'organisme débiteur.
+  étiquette assistance_due_cas
+  définition assistance_due sous condition
+    allocataire et champ_materiel_applicable et demande_du_ressort
+  conséquence égal à vrai
+
+  # LEGIARTI000006743459, 2° : hors demande relevant de l'organisme débiteur ou hors champ des allocataires concernés, cette obligation de concours ne s'applique pas.
+  définition assistance_due sous condition
+    non (allocataire et champ_materiel_applicable et demande_du_ressort)
+  conséquence égal à faux
+
+  # LEGIARTI000006743459, 2° : omission lorsque le concours dû n'est pas fourni.
+  étiquette assistance_omise_cas
+  définition assistance_omise sous condition
+    assistance_due et non concours_fourni
+  conséquence égal à vrai
+
+  # LEGIARTI000006743459, 2° : pas d'omission lorsque le concours n'est pas dû ou qu'il est fourni.
+  définition assistance_omise sous condition
+    non (assistance_due et non concours_fourni)
+  conséquence égal à faux
+
+  # LEGIARTI000006743459, dernière phrase : l'organisme peut apporter son concours à l'allocataire en fin de droit pour un dossier formulé au titre d'un autre régime de protection sociale auprès d'un autre organisme.
+  étiquette assistance_externe_possible_cas
+  définition assistance_externe_possible sous condition
+    allocataire
+    et champ_materiel_applicable
+    et fin_de_droit
+    et autre_régime
+    et autre_organisme
+  conséquence égal à vrai
+
+  # LEGIARTI000006743459, dernière phrase : hors des conditions de cette faculté, le concours externe prévu par cette phrase n'est pas qualifié de possible.
+  définition assistance_externe_possible sous condition
+    non (
+      allocataire
+      et champ_materiel_applicable
+      et fin_de_droit
+      et autre_régime
+      et autre_organisme
+    )
+  conséquence égal à faux
+
+#[test]
+déclaration champ d'application TestCssL583_1Applicable:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1Applicable:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; allocataire en prestation familiale, informations fournies, demande du ressort avec concours, fin de droit vers autre régime et autre organisme.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à vrai
+  définition cas.fin_de_droit égal à vrai
+  définition cas.autre_régime égal à vrai
+  définition cas.autre_organisme égal à vrai
+  définition cas.information_nature égal à vrai
+  définition cas.information_étendue égal à vrai
+  définition cas.concours_fourni égal à vrai
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = faux
+  assertion cas.assistance_due = vrai
+  assertion cas.assistance_omise = faux
+  assertion cas.assistance_externe_possible = vrai
+
+#[test]
+déclaration champ d'application TestCssL583_1NonAllocataire:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1NonAllocataire:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la qualité d'allocataire est seule écartée.
+  définition cas.allocataire égal à faux
+  définition cas.demande_du_ressort égal à vrai
+  définition cas.fin_de_droit égal à vrai
+  définition cas.autre_régime égal à vrai
+  définition cas.autre_organisme égal à vrai
+  définition cas.information_nature égal à vrai
+  définition cas.information_étendue égal à vrai
+  définition cas.concours_fourni égal à vrai
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = faux
+  assertion cas.information_manquante = faux
+  assertion cas.assistance_due = faux
+  assertion cas.assistance_omise = faux
+  assertion cas.assistance_externe_possible = faux
+
+#[test]
+déclaration champ d'application TestCssL583_1InformationNatureManquante:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1InformationNatureManquante:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'information sur la nature des droits manque.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à vrai
+  définition cas.fin_de_droit égal à faux
+  définition cas.autre_régime égal à faux
+  définition cas.autre_organisme égal à faux
+  définition cas.information_nature égal à faux
+  définition cas.information_étendue égal à vrai
+  définition cas.concours_fourni égal à vrai
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = vrai
+  assertion cas.assistance_due = vrai
+  assertion cas.assistance_omise = faux
+  assertion cas.assistance_externe_possible = faux
+
+#[test]
+déclaration champ d'application TestCssL583_1InformationEtendueManquante:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1InformationEtendueManquante:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'information sur l'étendue des droits manque.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à vrai
+  définition cas.fin_de_droit égal à faux
+  définition cas.autre_régime égal à faux
+  définition cas.autre_organisme égal à faux
+  définition cas.information_nature égal à vrai
+  définition cas.information_étendue égal à faux
+  définition cas.concours_fourni égal à vrai
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = vrai
+  assertion cas.assistance_due = vrai
+  assertion cas.assistance_omise = faux
+  assertion cas.assistance_externe_possible = faux
+
+#[test]
+déclaration champ d'application TestCssL583_1DemandeHorsRessort:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1DemandeHorsRessort:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la demande n'est pas du ressort de l'organisme débiteur.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à faux
+  définition cas.fin_de_droit égal à faux
+  définition cas.autre_régime égal à faux
+  définition cas.autre_organisme égal à faux
+  définition cas.information_nature égal à vrai
+  définition cas.information_étendue égal à vrai
+  définition cas.concours_fourni égal à faux
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = faux
+  assertion cas.assistance_due = faux
+  assertion cas.assistance_omise = faux
+  assertion cas.assistance_externe_possible = faux
+
+#[test]
+déclaration champ d'application TestCssL583_1AssistanceOmise:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1AssistanceOmise:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le concours dû pour une demande du ressort n'est pas fourni.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à vrai
+  définition cas.fin_de_droit égal à faux
+  définition cas.autre_régime égal à faux
+  définition cas.autre_organisme égal à faux
+  définition cas.information_nature égal à vrai
+  définition cas.information_étendue égal à vrai
+  définition cas.concours_fourni égal à faux
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = faux
+  assertion cas.assistance_due = vrai
+  assertion cas.assistance_omise = vrai
+  assertion cas.assistance_externe_possible = faux
+
+#[test]
+déclaration champ d'application TestCssL583_1FinDeDroitSansAutreRegime:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1FinDeDroitSansAutreRegime:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin de droit présente mais autre régime absent.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à faux
+  définition cas.fin_de_droit égal à vrai
+  définition cas.autre_régime égal à faux
+  définition cas.autre_organisme égal à vrai
+  définition cas.information_nature égal à vrai
+  définition cas.information_étendue égal à vrai
+  définition cas.concours_fourni égal à faux
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = faux
+  assertion cas.assistance_due = faux
+  assertion cas.assistance_omise = faux
+  assertion cas.assistance_externe_possible = faux
+
+#[test]
+déclaration champ d'application TestCssL583_1FinDeDroitSansAutreOrganisme:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1FinDeDroitSansAutreOrganisme:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; fin de droit présente mais autre organisme absent.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à faux
+  définition cas.fin_de_droit égal à vrai
+  définition cas.autre_régime égal à vrai
+  définition cas.autre_organisme égal à faux
+  définition cas.information_nature égal à vrai
+  définition cas.information_étendue égal à vrai
+  définition cas.concours_fourni égal à faux
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = faux
+  assertion cas.assistance_due = faux
+  assertion cas.assistance_omise = faux
+  assertion cas.assistance_externe_possible = faux
+
+#[test]
+déclaration champ d'application TestCssL583_1FinDeDroitAbsente:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1FinDeDroitAbsente:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; autre régime et autre organisme présents mais fin de droit absente.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à faux
+  définition cas.fin_de_droit égal à faux
+  définition cas.autre_régime égal à vrai
+  définition cas.autre_organisme égal à vrai
+  définition cas.information_nature égal à vrai
+  définition cas.information_étendue égal à vrai
+  définition cas.concours_fourni égal à faux
+  définition cas.type_prestation égal à PrestationFamiliale
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = faux
+  assertion cas.assistance_due = faux
+  assertion cas.assistance_omise = faux
+  assertion cas.assistance_externe_possible = faux
+
+#[test]
+déclaration champ d'application TestCssL583_1AideEmploiGarde:
+  cas champ d'application CssL583_1
+
+champ d'application TestCssL583_1AideEmploiGarde:
+  # LEGIARTI000006743459, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; cas AideEmploiGarde avec informations manquantes et demande du ressort sans concours.
+  définition cas.allocataire égal à vrai
+  définition cas.demande_du_ressort égal à vrai
+  définition cas.fin_de_droit égal à faux
+  définition cas.autre_régime égal à faux
+  définition cas.autre_organisme égal à faux
+  définition cas.information_nature égal à faux
+  définition cas.information_étendue égal à faux
+  définition cas.concours_fourni égal à faux
+  définition cas.type_prestation égal à AideEmploiGarde
+  assertion cas.information_due = vrai
+  assertion cas.information_manquante = vrai
+  assertion cas.assistance_due = vrai
+  assertion cas.assistance_omise = vrai
+  assertion cas.assistance_externe_possible = faux
+```

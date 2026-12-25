@@ -1,0 +1,133 @@
+#### Article L766-8|LEGIARTI000006744259
+
+Les candidats venant sur une liste immédiatement après le dernier candidat élu exercent, à concurrence du nombre de sièges obtenus par la liste, les fonctions de suppléant. Ils sont appelés à remplacer, dans l'ordre de la liste, les administrateurs titulaires dont le siège deviendrait vacant. Ces nouveaux représentants siègent jusqu'au renouvellement suivant du conseil d'administration. Chaque organisation ayant désigné un ou plusieurs représentants au conseil d'administration peut désigner un administrateur suppléant.
+
+Interface `SuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtranger@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+Les sièges, les rangs et les dates sont reçus en entrée ; la désignation d’un suppléant par une organisation est hors périmètre.
+
+```catala
+déclaration champ d'application SuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtranger:
+  entrée date_d_application contenu date
+  entrée sièges_obtenus_par_la_liste contenu entier
+  entrée rang_du_dernier_candidat_élu contenu entier
+  entrée rang_du_candidat contenu entier
+  entrée rang_de_la_vacance contenu optionnel de entier
+  entrée date_du_prochain_renouvellement contenu date
+  résultat fonction_de_suppléant contenu booléen
+  résultat rang_de_suppléance contenu optionnel de entier
+  résultat appelé_à_remplacer contenu booléen
+  résultat fin_du_mandat_du_remplaçant contenu optionnel de date
+  interne différence_des_rangs contenu entier
+  interne est_suppléant contenu booléen
+
+champ d'application SuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtranger:
+  # LEGIARTI000006744259, version applicable du 2002-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2002-01-01|
+  # CSS, article L766-8, alinéa 1 : les candidats venant immédiatement après le dernier candidat élu.
+  définition différence_des_rangs égal à rang_du_candidat - rang_du_dernier_candidat_élu
+  # CSS, article L766-8, alinéa 1 : ces candidats exercent les fonctions de suppléant à concurrence du nombre de sièges obtenus par la liste.
+  définition est_suppléant égal à rang_du_candidat > rang_du_dernier_candidat_élu et différence_des_rangs <= sièges_obtenus_par_la_liste
+  définition fonction_de_suppléant égal à est_suppléant
+  définition rang_de_suppléance égal à si est_suppléant alors Présent contenu différence_des_rangs sinon Absent
+  # CSS, article L766-8, alinéa 2 : les suppléants sont appelés à remplacer, dans l’ordre de la liste, les administrateurs titulaires dont le siège devient vacant.
+  définition appelé_à_remplacer égal à
+    selon rang_de_suppléance sous forme
+    -- Présent contenu rang_suppléance :
+      (selon rang_de_la_vacance sous forme
+      -- Présent contenu rang_vacance : rang_vacance = rang_suppléance
+      -- Absent : faux)
+    -- Absent : faux
+  # CSS, article L766-8, alinéa 3 : les nouveaux représentants siègent jusqu’au renouvellement suivant du conseil d’administration.
+  définition fin_du_mandat_du_remplaçant égal à si appelé_à_remplacer alors Présent contenu date_du_prochain_renouvellement sinon Absent
+
+#[test]
+déclaration champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerAppeléÀRemplacer:
+  cas champ d'application SuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtranger
+
+champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerAppeléÀRemplacer:
+  # LEGIARTI000006744259, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 6 − 5 = 1, inférieur ou égal à 3 sièges, vacance de rang 1, donc suppléant de rang 1 appelé à remplacer jusqu’au renouvellement du 2005-06-15.
+  définition cas.sièges_obtenus_par_la_liste égal à 3
+  définition cas.rang_du_dernier_candidat_élu égal à 5
+  définition cas.rang_du_candidat égal à 6
+  définition cas.rang_de_la_vacance égal à Présent contenu 1
+  définition cas.date_du_prochain_renouvellement égal à |2005-06-15|
+  assertion cas.fonction_de_suppléant = vrai
+  assertion cas.rang_de_suppléance = Présent contenu 1
+  assertion cas.appelé_à_remplacer = vrai
+  assertion cas.fin_du_mandat_du_remplaçant = Présent contenu |2005-06-15|
+
+#[test]
+déclaration champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerSuppléantNonAppelé:
+  cas champ d'application SuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtranger
+
+champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerSuppléantNonAppelé:
+  # LEGIARTI000006744259, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 7 − 5 = 2, égal aux 2 sièges obtenus, donc suppléant de rang 2, mais vacance de rang 1, donc non appelé à remplacer.
+  définition cas.sièges_obtenus_par_la_liste égal à 2
+  définition cas.rang_du_dernier_candidat_élu égal à 5
+  définition cas.rang_du_candidat égal à 7
+  définition cas.rang_de_la_vacance égal à Présent contenu 1
+  définition cas.date_du_prochain_renouvellement égal à |2006-01-01|
+  assertion cas.fonction_de_suppléant = vrai
+  assertion cas.rang_de_suppléance = Présent contenu 2
+  assertion cas.appelé_à_remplacer = faux
+  assertion cas.fin_du_mandat_du_remplaçant = Absent
+
+#[test]
+déclaration champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerCandidatDernierÉlu:
+  cas champ d'application SuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtranger
+
+champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerCandidatDernierÉlu:
+  # LEGIARTI000006744259, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; candidat de rang 5, dernier élu de rang 5, donc pas de suppléance.
+  définition cas.sièges_obtenus_par_la_liste égal à 3
+  définition cas.rang_du_dernier_candidat_élu égal à 5
+  définition cas.rang_du_candidat égal à 5
+  définition cas.rang_de_la_vacance égal à Présent contenu 1
+  définition cas.date_du_prochain_renouvellement égal à |2007-01-01|
+  assertion cas.fonction_de_suppléant = faux
+  assertion cas.rang_de_suppléance = Absent
+  assertion cas.appelé_à_remplacer = faux
+  assertion cas.fin_du_mandat_du_remplaçant = Absent
+
+#[test]
+déclaration champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerAuDelàDesSièges:
+  cas champ d'application SuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtranger
+
+champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerAuDelàDesSièges:
+  # LEGIARTI000006744259, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 8 − 5 = 3, supérieur aux 2 sièges obtenus, donc pas de suppléance.
+  définition cas.sièges_obtenus_par_la_liste égal à 2
+  définition cas.rang_du_dernier_candidat_élu égal à 5
+  définition cas.rang_du_candidat égal à 8
+  définition cas.rang_de_la_vacance égal à Absent
+  définition cas.date_du_prochain_renouvellement égal à |2008-01-01|
+  assertion cas.fonction_de_suppléant = faux
+  assertion cas.rang_de_suppléance = Absent
+  assertion cas.appelé_à_remplacer = faux
+  assertion cas.fin_du_mandat_du_remplaçant = Absent
+
+#[test]
+déclaration champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerSuppléantSansVacance:
+  cas champ d'application SuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtranger
+
+champ d'application TestSuppléanceAuConseilDeLaCaisseDesFrançaisDeLÉtrangerSuppléantSansVacance:
+  # LEGIARTI000006744259, version applicable du 2002-01-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 12 − 10 = 2, inférieur ou égal à 3 sièges, donc suppléant de rang 2, mais aucune vacance, donc non appelé à remplacer.
+  définition cas.sièges_obtenus_par_la_liste égal à 3
+  définition cas.rang_du_dernier_candidat_élu égal à 10
+  définition cas.rang_du_candidat égal à 12
+  définition cas.rang_de_la_vacance égal à Absent
+  définition cas.date_du_prochain_renouvellement égal à |2009-01-01|
+  assertion cas.fonction_de_suppléant = vrai
+  assertion cas.rang_de_suppléance = Présent contenu 2
+  assertion cas.appelé_à_remplacer = faux
+  assertion cas.fin_du_mandat_du_remplaçant = Absent
+```

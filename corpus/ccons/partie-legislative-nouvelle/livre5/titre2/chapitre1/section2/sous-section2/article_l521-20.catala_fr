@@ -1,0 +1,93 @@
+#### Article L521-20|LEGIARTI000032224926
+
+En cas de danger grave ou immédiat, l'autorité administrative peut suspendre par arrêté la prestation de services mentionnée à l'article L. 521-19 jusqu'à sa mise en conformité avec la réglementation en vigueur.
+
+Interface `ConsoL521_20@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL521_20IssueSuspension:
+  -- ConsoL521_20SuspensionPossible
+  -- ConsoL521_20SuspensionHorsChamp
+  -- ConsoL521_20SuspensionAQualifier
+
+déclaration champ d'application ConsoL521_20:
+  entrée date_d_application contenu date
+  entrée appréciation_danger_grave_ou_immediat contenu optionnel de booléen
+  entrée prestation_mentionnee_l521_19 contenu booléen
+  résultat issue_suspension contenu ConsoL521_20IssueSuspension
+  résultat fin_suspension_conditionnee_par_mise_en_conformite contenu optionnel de booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL521_20:
+  # LEGIARTI000032224926, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L521-20 : la prestation doit être celle mentionnée à l'article L. 521-19.
+  définition issue_suspension sous condition non prestation_mentionnee_l521_19 conséquence égal à ConsoL521_20SuspensionHorsChamp
+  définition fin_suspension_conditionnee_par_mise_en_conformite sous condition non prestation_mentionnee_l521_19 conséquence égal à Absent
+
+  # Article L521-20 : « danger grave ou immédiat » non qualifié.
+  définition issue_suspension sous condition prestation_mentionnee_l521_19 et (appréciation_danger_grave_ou_immediat = Absent) conséquence égal à ConsoL521_20SuspensionAQualifier
+  définition fin_suspension_conditionnee_par_mise_en_conformite sous condition prestation_mentionnee_l521_19 et (appréciation_danger_grave_ou_immediat = Absent) conséquence égal à Absent
+
+  # Article L521-20 : le danger apprécié n'est ni grave ni immédiat.
+  définition issue_suspension sous condition prestation_mentionnee_l521_19 et (appréciation_danger_grave_ou_immediat = Présent contenu faux) conséquence égal à ConsoL521_20SuspensionHorsChamp
+  définition fin_suspension_conditionnee_par_mise_en_conformite sous condition prestation_mentionnee_l521_19 et (appréciation_danger_grave_ou_immediat = Présent contenu faux) conséquence égal à Absent
+
+  # Article L521-20 : en cas de danger grave ou immédiat, la suspension par arrêté est possible ; elle dure jusqu'à la mise en conformité.
+  définition issue_suspension sous condition prestation_mentionnee_l521_19 et (appréciation_danger_grave_ou_immediat = Présent contenu vrai) conséquence égal à ConsoL521_20SuspensionPossible
+  définition fin_suspension_conditionnee_par_mise_en_conformite sous condition prestation_mentionnee_l521_19 et (appréciation_danger_grave_ou_immediat = Présent contenu vrai) conséquence égal à Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoL521_20SuspensionPossible:
+  cas champ d'application ConsoL521_20
+
+champ d'application TestConsoL521_20SuspensionPossible:
+  # LEGIARTI000032224926, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; prestation visée et danger grave ou immédiat qualifié.
+  définition cas.prestation_mentionnee_l521_19 égal à vrai
+  définition cas.appréciation_danger_grave_ou_immediat égal à Présent contenu vrai
+  assertion cas.issue_suspension = ConsoL521_20SuspensionPossible
+  assertion cas.fin_suspension_conditionnee_par_mise_en_conformite = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoL521_20PrestationHorsChamp:
+  cas champ d'application ConsoL521_20
+
+champ d'application TestConsoL521_20PrestationHorsChamp:
+  # LEGIARTI000032224926, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la prestation n'est pas celle de l'article L. 521-19.
+  définition cas.prestation_mentionnee_l521_19 égal à faux
+  définition cas.appréciation_danger_grave_ou_immediat égal à Présent contenu vrai
+  assertion cas.issue_suspension = ConsoL521_20SuspensionHorsChamp
+  assertion cas.fin_suspension_conditionnee_par_mise_en_conformite = Absent
+
+#[test]
+déclaration champ d'application TestConsoL521_20DangerNonQualifie:
+  cas champ d'application ConsoL521_20
+
+champ d'application TestConsoL521_20DangerNonQualifie:
+  # LEGIARTI000032224926, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le danger n'est pas qualifié.
+  définition cas.prestation_mentionnee_l521_19 égal à vrai
+  définition cas.appréciation_danger_grave_ou_immediat égal à Absent
+  assertion cas.issue_suspension = ConsoL521_20SuspensionAQualifier
+  assertion cas.fin_suspension_conditionnee_par_mise_en_conformite = Absent
+
+#[test]
+déclaration champ d'application TestConsoL521_20DangerNonGrave:
+  cas champ d'application ConsoL521_20
+
+champ d'application TestConsoL521_20DangerNonGrave:
+  # LEGIARTI000032224926, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le danger n'est ni grave ni immédiat.
+  définition cas.prestation_mentionnee_l521_19 égal à vrai
+  définition cas.appréciation_danger_grave_ou_immediat égal à Présent contenu faux
+  assertion cas.issue_suspension = ConsoL521_20SuspensionHorsChamp
+  assertion cas.fin_suspension_conditionnee_par_mise_en_conformite = Absent
+```

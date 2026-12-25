@@ -1,0 +1,105 @@
+#### Article L435-1|LEGIARTI000006743080
+
+En cas d'accident suivi de mort, les frais funéraires sont payés par la caisse primaire d'assurance maladie dans la limite des frais exposés et sans que leur montant puisse excéder un maximum fixé par arrêté interministériel.
+
+Interface `FraisFunérairesL435_1@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la date d’évaluation, le fait qu’un accident a été suivi de mort, les frais funéraires exposés et le maximum fixé par arrêté interministériel lorsqu’il est connu. La prise en charge est alors limitée au minimum des frais exposés et de ce maximum ; hors accident suivi de mort, l’article est non applicable, et sans maximum reçu la situation reste à qualifier.
+
+```catala
+déclaration énumération SituationFraisFunéraires:
+  -- PriseEnCharge
+  -- NonApplicable
+  -- ÀQualifier
+
+déclaration champ d'application FraisFunérairesL435_1:
+  entrée date_d_application contenu date
+  entrée accident_suivi_de_mort contenu booléen
+  entrée frais_funéraires_exposés contenu argent
+  entrée maximum_fixé_par_arrêté_interministériel contenu optionnel de argent
+  résultat situation contenu SituationFraisFunéraires
+  résultat montant_pris_en_charge contenu optionnel de argent
+  interne maximum_absent contenu booléen
+
+champ d'application FraisFunérairesL435_1:
+  # LEGIARTI000006743080, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article L435-1, alinéa unique : le maximum fixé par arrêté interministériel est un renvoi reçu en entrée.
+  définition maximum_absent égal à maximum_fixé_par_arrêté_interministériel = Absent
+
+  # CSS, article L435-1, alinéa unique : en cas d’accident suivi de mort, les frais funéraires sont payés dans la limite des frais exposés, sans excéder le maximum fixé par arrêté interministériel.
+  définition situation sous condition accident_suivi_de_mort et non maximum_absent conséquence égal à PriseEnCharge
+  définition montant_pris_en_charge sous condition accident_suivi_de_mort et non maximum_absent conséquence égal à
+    selon maximum_fixé_par_arrêté_interministériel sous forme
+    -- Présent contenu plafond : Présent contenu (Argent.min de frais_funéraires_exposés, plafond)
+    -- Absent : Absent
+
+  # CSS, article L435-1, alinéa unique : sans le maximum fixé par arrêté interministériel, renvoi non reçu, la prise en charge reste à qualifier.
+  définition situation sous condition accident_suivi_de_mort et maximum_absent conséquence égal à ÀQualifier
+  définition montant_pris_en_charge sous condition accident_suivi_de_mort et maximum_absent conséquence égal à Absent
+
+  # CSS, article L435-1, alinéa unique : hors le cas d’accident suivi de mort, l’article ne règle pas d’autres frais.
+  définition situation sous condition non accident_suivi_de_mort conséquence égal à NonApplicable
+  définition montant_pris_en_charge sous condition non accident_suivi_de_mort conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestFraisFunérairesL435_1PriseEnChargeFrais:
+  cas champ d'application FraisFunérairesL435_1
+
+champ d'application TestFraisFunérairesL435_1PriseEnChargeFrais:
+  # LEGIARTI000006743080, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 500 € de frais exposés sont inférieurs au maximum de 2 000 €.
+  définition cas.accident_suivi_de_mort égal à vrai
+  définition cas.frais_funéraires_exposés égal à 1 500 €
+  définition cas.maximum_fixé_par_arrêté_interministériel égal à Présent contenu 2 000 €
+  # Cas d’essai synthétique : montant attendu calculé à la main pour ce cas, absent du texte.
+  assertion cas.situation = PriseEnCharge
+  assertion cas.montant_pris_en_charge = Présent contenu 1 500 €
+
+#[test]
+déclaration champ d'application TestFraisFunérairesL435_1PriseEnChargeMaximum:
+  cas champ d'application FraisFunérairesL435_1
+
+champ d'application TestFraisFunérairesL435_1PriseEnChargeMaximum:
+  # LEGIARTI000006743080, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 000 € de frais exposés sont supérieurs au maximum de 2 000 €.
+  définition cas.accident_suivi_de_mort égal à vrai
+  définition cas.frais_funéraires_exposés égal à 3 000 €
+  définition cas.maximum_fixé_par_arrêté_interministériel égal à Présent contenu 2 000 €
+  # Cas d’essai synthétique : montant attendu calculé à la main pour ce cas, absent du texte.
+  assertion cas.situation = PriseEnCharge
+  assertion cas.montant_pris_en_charge = Présent contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestFraisFunérairesL435_1AQualifier:
+  cas champ d'application FraisFunérairesL435_1
+
+champ d'application TestFraisFunérairesL435_1AQualifier:
+  # LEGIARTI000006743080, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; accident suivi de mort, mais maximum non reçu.
+  définition cas.accident_suivi_de_mort égal à vrai
+  définition cas.frais_funéraires_exposés égal à 1 500 €
+  définition cas.maximum_fixé_par_arrêté_interministériel égal à Absent
+  # Cas d’essai synthétique : absence de montant attendue pour ce cas, absente du texte.
+  assertion cas.situation = ÀQualifier
+  assertion cas.montant_pris_en_charge = Absent
+
+#[test]
+déclaration champ d'application TestFraisFunérairesL435_1NonApplicable:
+  cas champ d'application FraisFunérairesL435_1
+
+champ d'application TestFraisFunérairesL435_1NonApplicable:
+  # LEGIARTI000006743080, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; pas d’accident suivi de mort.
+  définition cas.accident_suivi_de_mort égal à faux
+  définition cas.frais_funéraires_exposés égal à 1 500 €
+  définition cas.maximum_fixé_par_arrêté_interministériel égal à Présent contenu 2 000 €
+  # Cas d’essai synthétique : absence de montant attendue pour ce cas, absente du texte.
+  assertion cas.situation = NonApplicable
+  assertion cas.montant_pris_en_charge = Absent
+```

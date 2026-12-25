@@ -1,0 +1,136 @@
+#### Article L4723-1|LEGIARTI000032376203
+
+S'il entend contester la mise en demeure prévue à l'article L. 4721-1, l'employeur exerce un recours devant le ministre chargé du travail. S'il entend contester la mise en demeure prévue aux articles L. 4721-4 ou L. 4721-8 ainsi que la demande de vérification, de mesure et d'analyse prévue à l'article L. 4722-1, l'employeur exerce un recours devant le directeur régional des entreprises, de la concurrence, de la consommation, du travail et de l'emploi. Le refus opposé à ces recours est motivé.
+
+Interface `TravailL4723_1@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'intention de contester un acte, l'acte contesté et l'existence d'un refus opposé au recours ; la sortie donne l'autorité de recours compétente et l'obligation de motivation qui pèse sur le refus.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravailL4723_1ActeContesté:
+  -- TravailL4723_1MiseEnDemeureL4721_1
+  -- TravailL4723_1MiseEnDemeureL4721_4OuL4721_8
+  -- TravailL4723_1DemandeL4722_1
+  -- TravailL4723_1AutreActe
+
+déclaration énumération TravailL4723_1AutoritéDeRecours:
+  -- TravailL4723_1MinistreChargéDuTravail
+  -- TravailL4723_1DirecteurRégionalEntreprisesConcurrenceConsommationTravailEmploi
+  -- TravailL4723_1HorsChamp
+
+déclaration énumération TravailL4723_1ObligationMotivation:
+  -- TravailL4723_1MotivationRequise
+  -- TravailL4723_1SansRefusOpposé
+  -- TravailL4723_1MotivationHorsChamp
+
+déclaration champ d'application TravailL4723_1:
+  entrée date_d_application contenu date
+  entrée entend_contester_acte contenu booléen
+  entrée acte_contesté contenu TravailL4723_1ActeContesté
+  entrée refus_opposé_au_recours contenu booléen
+  résultat autorité_de_recours_compétente contenu TravailL4723_1AutoritéDeRecours
+  résultat motivation_du_refus contenu TravailL4723_1ObligationMotivation
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravailL4723_1:
+  # LEGIARTI000032376203, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4723-1, premier et deuxième alinéas : sans intention de contester un acte, aucun recours n'est ouvert.
+  définition autorité_de_recours_compétente sous condition non entend_contester_acte conséquence égal à TravailL4723_1HorsChamp
+
+  # Article L4723-1, premier et deuxième alinéas : les actes non visés par l'article ne donnent pas lieu au recours qu'il organise.
+  définition autorité_de_recours_compétente sous condition entend_contester_acte et (acte_contesté = TravailL4723_1AutreActe) conséquence égal à TravailL4723_1HorsChamp
+
+  # Article L4723-1, premier alinéa : « S'il entend contester la mise en demeure prévue à l'article L. 4721-1, l'employeur exerce un recours devant le ministre chargé du travail. »
+  définition autorité_de_recours_compétente sous condition entend_contester_acte et (acte_contesté = TravailL4723_1MiseEnDemeureL4721_1) conséquence égal à TravailL4723_1MinistreChargéDuTravail
+
+  # Article L4723-1, deuxième alinéa : « ... la mise en demeure prévue aux articles L. 4721-4 ou L. 4721-8 ... l'employeur exerce un recours devant le directeur régional ... »
+  définition autorité_de_recours_compétente sous condition entend_contester_acte et (acte_contesté = TravailL4723_1MiseEnDemeureL4721_4OuL4721_8) conséquence égal à TravailL4723_1DirecteurRégionalEntreprisesConcurrenceConsommationTravailEmploi
+
+  # Article L4723-1, deuxième alinéa : « ... ainsi que la demande de vérification, de mesure et d'analyse prévue à l'article L. 4722-1 ... devant le directeur régional ... »
+  définition autorité_de_recours_compétente sous condition entend_contester_acte et (acte_contesté = TravailL4723_1DemandeL4722_1) conséquence égal à TravailL4723_1DirecteurRégionalEntreprisesConcurrenceConsommationTravailEmploi
+
+  # Article L4723-1, troisième alinéa : hors des recours visés par l'article, aucun refus n'est réglé.
+  définition motivation_du_refus sous condition non entend_contester_acte conséquence égal à TravailL4723_1MotivationHorsChamp
+
+  # Article L4723-1, troisième alinéa : hors des recours visés par l'article, aucun refus n'est réglé.
+  définition motivation_du_refus sous condition entend_contester_acte et (acte_contesté = TravailL4723_1AutreActe) conséquence égal à TravailL4723_1MotivationHorsChamp
+
+  # Article L4723-1, troisième alinéa : « Le refus opposé à ces recours est motivé. »
+  définition motivation_du_refus sous condition entend_contester_acte et non (acte_contesté = TravailL4723_1AutreActe) et refus_opposé_au_recours conséquence égal à TravailL4723_1MotivationRequise
+
+  # Article L4723-1, troisième alinéa : aucun refus n'étant opposé, il n'y a pas de refus à motiver.
+  définition motivation_du_refus sous condition entend_contester_acte et non (acte_contesté = TravailL4723_1AutreActe) et non refus_opposé_au_recours conséquence égal à TravailL4723_1SansRefusOpposé
+
+#[test]
+déclaration champ d'application TestTravailL4723_1RecoursL4721_1:
+  cas champ d'application TravailL4723_1
+
+champ d'application TestTravailL4723_1RecoursL4721_1:
+  # LEGIARTI000032376203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; recours contre la mise en demeure L. 4721-1 avec refus opposé.
+  définition cas.entend_contester_acte égal à vrai
+  définition cas.acte_contesté égal à TravailL4723_1MiseEnDemeureL4721_1
+  définition cas.refus_opposé_au_recours égal à vrai
+  assertion cas.autorité_de_recours_compétente = TravailL4723_1MinistreChargéDuTravail
+  assertion cas.motivation_du_refus = TravailL4723_1MotivationRequise
+
+#[test]
+déclaration champ d'application TestTravailL4723_1SansIntentionDeContester:
+  cas champ d'application TravailL4723_1
+
+champ d'application TestTravailL4723_1SansIntentionDeContester:
+  # LEGIARTI000032376203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; entend_contester_acte mis seul à faux.
+  définition cas.entend_contester_acte égal à faux
+  définition cas.acte_contesté égal à TravailL4723_1MiseEnDemeureL4721_1
+  définition cas.refus_opposé_au_recours égal à vrai
+  assertion cas.autorité_de_recours_compétente = TravailL4723_1HorsChamp
+  assertion cas.motivation_du_refus = TravailL4723_1MotivationHorsChamp
+
+#[test]
+déclaration champ d'application TestTravailL4723_1DemandeL4722_1SansRefus:
+  cas champ d'application TravailL4723_1
+
+champ d'application TestTravailL4723_1DemandeL4722_1SansRefus:
+  # LEGIARTI000032376203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; demande L. 4722-1 sans refus opposé.
+  définition cas.entend_contester_acte égal à vrai
+  définition cas.acte_contesté égal à TravailL4723_1DemandeL4722_1
+  définition cas.refus_opposé_au_recours égal à faux
+  assertion cas.autorité_de_recours_compétente = TravailL4723_1DirecteurRégionalEntreprisesConcurrenceConsommationTravailEmploi
+  assertion cas.motivation_du_refus = TravailL4723_1SansRefusOpposé
+
+#[test]
+déclaration champ d'application TestTravailL4723_1MiseEnDemeureL4721_4OuL4721_8:
+  cas champ d'application TravailL4723_1
+
+champ d'application TestTravailL4723_1MiseEnDemeureL4721_4OuL4721_8:
+  # LEGIARTI000032376203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; mise en demeure L. 4721-4 ou L. 4721-8 avec refus opposé.
+  définition cas.entend_contester_acte égal à vrai
+  définition cas.acte_contesté égal à TravailL4723_1MiseEnDemeureL4721_4OuL4721_8
+  définition cas.refus_opposé_au_recours égal à vrai
+  assertion cas.autorité_de_recours_compétente = TravailL4723_1DirecteurRégionalEntreprisesConcurrenceConsommationTravailEmploi
+  assertion cas.motivation_du_refus = TravailL4723_1MotivationRequise
+
+#[test]
+déclaration champ d'application TestTravailL4723_1AutreActe:
+  cas champ d'application TravailL4723_1
+
+champ d'application TestTravailL4723_1AutreActe:
+  # LEGIARTI000032376203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; acte non visé par l'article.
+  définition cas.entend_contester_acte égal à vrai
+  définition cas.acte_contesté égal à TravailL4723_1AutreActe
+  définition cas.refus_opposé_au_recours égal à vrai
+  assertion cas.autorité_de_recours_compétente = TravailL4723_1HorsChamp
+  assertion cas.motivation_du_refus = TravailL4723_1MotivationHorsChamp
+```

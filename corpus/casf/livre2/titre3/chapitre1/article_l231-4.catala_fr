@@ -1,0 +1,160 @@
+#### Article L231-4|LEGIARTI000031727314
+
+Toute personne âgée qui ne peut être utilement aidée à domicile peut être accueillie, si elle y consent, dans des conditions précisées par décret, soit chez des particuliers, soit dans un établissement de santé ou une maison de retraite publics, soit dans un établissement privé. En cas d'admission dans un établissement public ou un établissement privé, habilité par convention à recevoir des bénéficiaires de l'aide sociale, le plafond des ressources précisé à l'article L. 231-2 sera celui correspondant au montant de la dépense résultant de l'admission. Le prix de la journée dans ces établissements est fixé selon la réglementation en vigueur dans les établissements de santé.
+
+Interface `AccueilPersonneÂgéeL231_4@v1`. Version applicable à compter du 2015-12-30, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CtL231_4TypeD_Accueil:
+  -- AccueilChezDesParticuliers
+  -- ÉtablissementPublicOuMaisonDeRetraite
+  -- ÉtablissementPrivéHabilitéParConvention
+  -- ÉtablissementPrivéNonHabilité
+  -- TypeD_AccueilInconnu
+
+déclaration énumération CtL231_4Accueil:
+  -- AccueilAutorisé
+  -- AccueilRefusé
+  -- AccueilÀQualifier
+
+déclaration énumération CtL231_4Plafond:
+  -- PlafondÉgalÀLaDépense
+  -- PlafondSansObjet
+  -- PlafondÀQualifier
+
+déclaration champ d'application AccueilPersonneÂgéeL231_4:
+  entrée date_d_application contenu date
+  entrée ne_peut_être_utilement_aidée_à_domicile contenu optionnel de booléen
+  entrée consentement_de_la_personne contenu optionnel de booléen
+  entrée type_d_accueil contenu CtL231_4TypeD_Accueil
+  entrée montant_de_la_dépense_résultant_de_l_admission contenu optionnel de argent
+  entrée prix_de_la_journée_fixé_par_la_réglementation contenu optionnel de argent
+  résultat état_de_l_accueil contenu CtL231_4Accueil
+  résultat état_du_plafond_de_ressources contenu CtL231_4Plafond
+  résultat plafond_de_ressources contenu optionnel de argent
+  résultat prix_de_la_journée_retenu contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application AccueilPersonneÂgéeL231_4:
+  # LEGIARTI000031727314, version applicable du 2015-12-30 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-30|
+
+  # LEGIARTI000031727314, première phrase : l’accueil est autorisé si la personne ne peut être utilement aidée à domicile et y consent ; il est refusé si elle peut être aidée ou ne consent pas.
+  définition état_de_l_accueil égal à
+    si (ne_peut_être_utilement_aidée_à_domicile = Présent contenu faux) ou (consentement_de_la_personne = Présent contenu faux) alors AccueilRefusé
+    sinon si (ne_peut_être_utilement_aidée_à_domicile = Présent contenu vrai) et (consentement_de_la_personne = Présent contenu vrai) alors AccueilAutorisé
+    sinon AccueilÀQualifier
+
+  # LEGIARTI000031727314, deuxième phrase : le plafond égale la dépense pour une admission dans un établissement public ou un établissement privé habilité par convention, lorsque la dépense est reçue.
+  définition état_du_plafond_de_ressources égal à
+    si type_d_accueil = TypeD_AccueilInconnu alors PlafondÀQualifier
+    sinon si type_d_accueil = ÉtablissementPublicOuMaisonDeRetraite ou type_d_accueil = ÉtablissementPrivéHabilitéParConvention alors (si montant_de_la_dépense_résultant_de_l_admission = Absent alors PlafondÀQualifier sinon PlafondÉgalÀLaDépense)
+    sinon PlafondSansObjet
+
+  # LEGIARTI000031727314, deuxième phrase : le plafond de ressources vaut la dépense quand il s’applique, et reste absent sinon.
+  définition plafond_de_ressources égal à
+    selon état_du_plafond_de_ressources sous forme
+    -- PlafondÉgalÀLaDépense : montant_de_la_dépense_résultant_de_l_admission
+    -- PlafondSansObjet : Absent
+    -- PlafondÀQualifier : Absent
+
+  # LEGIARTI000031727314, troisième phrase : le prix de la journée est retenu tel que fixé par la réglementation sanitaire pour une admission en établissement ; il n’est pas recalculé.
+  définition prix_de_la_journée_retenu égal à
+    selon type_d_accueil sous forme
+    -- AccueilChezDesParticuliers : Absent
+    -- ÉtablissementPublicOuMaisonDeRetraite : prix_de_la_journée_fixé_par_la_réglementation
+    -- ÉtablissementPrivéHabilitéParConvention : prix_de_la_journée_fixé_par_la_réglementation
+    -- ÉtablissementPrivéNonHabilité : prix_de_la_journée_fixé_par_la_réglementation
+    -- TypeD_AccueilInconnu : Absent
+
+#[test]
+déclaration champ d'application TestL231_4AccueilAutorisé:
+  cas champ d'application AccueilPersonneÂgéeL231_4
+
+champ d'application TestL231_4AccueilAutorisé:
+  # LEGIARTI000031727314, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne ne peut pas être aidée à domicile, consent, et l’admission en établissement public ouvre le plafond.
+  définition cas.ne_peut_être_utilement_aidée_à_domicile égal à Présent contenu vrai
+  définition cas.consentement_de_la_personne égal à Présent contenu vrai
+  définition cas.type_d_accueil égal à ÉtablissementPublicOuMaisonDeRetraite
+  définition cas.montant_de_la_dépense_résultant_de_l_admission égal à Présent contenu 3 000 €
+  définition cas.prix_de_la_journée_fixé_par_la_réglementation égal à Présent contenu 100 €
+  assertion cas.état_de_l_accueil = AccueilAutorisé
+  assertion cas.état_du_plafond_de_ressources = PlafondÉgalÀLaDépense
+  assertion cas.plafond_de_ressources = Présent contenu 3 000 €
+  assertion cas.prix_de_la_journée_retenu = Présent contenu 100 €
+
+#[test]
+déclaration champ d'application TestL231_4AideADomicile:
+  cas champ d'application AccueilPersonneÂgéeL231_4
+
+champ d'application TestL231_4AideADomicile:
+  # LEGIARTI000031727314, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne peut être utilement aidée à domicile, l’accueil est refusé même si elle consent, et l’accueil chez des particuliers n’a pas de plafond.
+  définition cas.ne_peut_être_utilement_aidée_à_domicile égal à Présent contenu faux
+  définition cas.consentement_de_la_personne égal à Présent contenu vrai
+  définition cas.type_d_accueil égal à AccueilChezDesParticuliers
+  définition cas.montant_de_la_dépense_résultant_de_l_admission égal à Absent
+  définition cas.prix_de_la_journée_fixé_par_la_réglementation égal à Absent
+  assertion cas.état_de_l_accueil = AccueilRefusé
+  assertion cas.état_du_plafond_de_ressources = PlafondSansObjet
+  assertion cas.plafond_de_ressources = Absent
+  assertion cas.prix_de_la_journée_retenu = Absent
+
+#[test]
+déclaration champ d'application TestL231_4SansConsentement:
+  cas champ d'application AccueilPersonneÂgéeL231_4
+
+champ d'application TestL231_4SansConsentement:
+  # LEGIARTI000031727314, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la personne ne consent pas ; l’établissement privé habilité sans dépense reçue laisse le plafond à qualifier, mais le prix de la journée est retenu.
+  définition cas.ne_peut_être_utilement_aidée_à_domicile égal à Présent contenu vrai
+  définition cas.consentement_de_la_personne égal à Présent contenu faux
+  définition cas.type_d_accueil égal à ÉtablissementPrivéHabilitéParConvention
+  définition cas.montant_de_la_dépense_résultant_de_l_admission égal à Absent
+  définition cas.prix_de_la_journée_fixé_par_la_réglementation égal à Présent contenu 80 €
+  assertion cas.état_de_l_accueil = AccueilRefusé
+  assertion cas.état_du_plafond_de_ressources = PlafondÀQualifier
+  assertion cas.plafond_de_ressources = Absent
+  assertion cas.prix_de_la_journée_retenu = Présent contenu 80 €
+
+#[test]
+déclaration champ d'application TestL231_4SansInformationSurLAide:
+  cas champ d'application AccueilPersonneÂgéeL231_4
+
+champ d'application TestL231_4SansInformationSurLAide:
+  # LEGIARTI000031727314, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait de ne pas pouvoir être aidée n’est pas reçu, le consentement est connu, et l’établissement privé non habilité laisse le plafond sans objet malgré une dépense.
+  définition cas.ne_peut_être_utilement_aidée_à_domicile égal à Absent
+  définition cas.consentement_de_la_personne égal à Présent contenu vrai
+  définition cas.type_d_accueil égal à ÉtablissementPrivéNonHabilité
+  définition cas.montant_de_la_dépense_résultant_de_l_admission égal à Présent contenu 1 000 €
+  définition cas.prix_de_la_journée_fixé_par_la_réglementation égal à Absent
+  assertion cas.état_de_l_accueil = AccueilÀQualifier
+  assertion cas.état_du_plafond_de_ressources = PlafondSansObjet
+  assertion cas.plafond_de_ressources = Absent
+  assertion cas.prix_de_la_journée_retenu = Absent
+
+#[test]
+déclaration champ d'application TestL231_4TypeInconnu:
+  cas champ d'application AccueilPersonneÂgéeL231_4
+
+champ d'application TestL231_4TypeInconnu:
+  # LEGIARTI000031727314, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le consentement n’est pas reçu et le type d’accueil est inconnu : l’accueil et le plafond restent à qualifier, le prix n’est pas retenu.
+  définition cas.ne_peut_être_utilement_aidée_à_domicile égal à Présent contenu vrai
+  définition cas.consentement_de_la_personne égal à Absent
+  définition cas.type_d_accueil égal à TypeD_AccueilInconnu
+  définition cas.montant_de_la_dépense_résultant_de_l_admission égal à Présent contenu 500 €
+  définition cas.prix_de_la_journée_fixé_par_la_réglementation égal à Présent contenu 50 €
+  assertion cas.état_de_l_accueil = AccueilÀQualifier
+  assertion cas.état_du_plafond_de_ressources = PlafondÀQualifier
+  assertion cas.plafond_de_ressources = Absent
+  assertion cas.prix_de_la_journée_retenu = Absent
+```

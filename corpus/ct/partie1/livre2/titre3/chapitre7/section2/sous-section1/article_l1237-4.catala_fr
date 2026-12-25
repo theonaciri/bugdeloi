@@ -1,0 +1,115 @@
+#### Article L1237-4|LEGIARTI000006901178
+
+Les stipulations relatives au départ à la retraite des salariés prévues par une convention collective, un accord collectif de travail ou un contrat de travail sont applicables sous réserve qu'elles ne soient pas contraires aux dispositions légales. Sont nulles toutes stipulations d'une convention ou d'un accord collectif de travail et d'un contrat de travail prévoyant une rupture de plein droit du contrat de travail d'un salarié en raison de son âge ou du fait qu'il serait en droit de bénéficier d'une pension de vieillesse.
+
+Interface `NulliteStipulationsRetraiteL1237_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant indique l'acte qui porte la stipulation, si celle-ci prévoit une rupture de plein droit et la cause de cette rupture ; la sortie dit si la stipulation est nulle au titre de l'article L1237-4 du Code du travail, si elle ne l'est pas, ou si elle échappe au champ de l'article faute d'être portée par une convention, un accord collectif ou un contrat de travail. La première phrase de l'alinéa, qui subordonne l'application des stipulations à leur conformité aux dispositions légales, relève d'une appréciation juridique et n'est pas traduite.
+
+```catala
+déclaration énumération NulliteStipulationsRetraiteL1237_4Acte:
+  -- ConventionOuAccordCollectif
+  -- ContratDeTravail
+  -- AutreActe
+
+déclaration énumération NulliteStipulationsRetraiteL1237_4Cause:
+  -- AgeDuSalarié
+  -- DroitÀUnePensionDeVieillesse
+  -- AutreCause
+
+déclaration énumération NulliteStipulationsRetraiteL1237_4Sort:
+  -- Nulle
+  -- NonNulle
+  -- HorsDuChamp
+
+déclaration champ d'application NulliteStipulationsRetraiteL1237_4:
+  entrée date_d_application contenu date
+  entrée acte_qui_porte_la_stipulation contenu NulliteStipulationsRetraiteL1237_4Acte
+  entrée stipulation_prévoit_une_rupture_de_plein_droit contenu booléen
+  entrée cause_de_la_rupture_de_plein_droit contenu NulliteStipulationsRetraiteL1237_4Cause
+  résultat sort_de_la_stipulation contenu NulliteStipulationsRetraiteL1237_4Sort
+
+champ d'application NulliteStipulationsRetraiteL1237_4:
+  # LEGIARTI000006901178, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L1237-4, alinéa 1, 2e phrase : la nullité ne vise que les stipulations d’une convention ou d’un accord collectif de travail et d’un contrat de travail ; une stipulation portée par un autre acte est hors du champ.
+  définition sort_de_la_stipulation sous condition
+    acte_qui_porte_la_stipulation = AutreActe
+    conséquence égal à HorsDuChamp
+
+  # Article L1237-4, alinéa 1, 2e phrase : « Sont nulles toutes stipulations […] prévoyant une rupture de plein droit […] en raison de son âge ou du fait qu’il serait en droit de bénéficier d’une pension de vieillesse. »
+  définition sort_de_la_stipulation sous condition
+    (acte_qui_porte_la_stipulation = ConventionOuAccordCollectif ou acte_qui_porte_la_stipulation = ContratDeTravail) et stipulation_prévoit_une_rupture_de_plein_droit et (cause_de_la_rupture_de_plein_droit = AgeDuSalarié ou cause_de_la_rupture_de_plein_droit = DroitÀUnePensionDeVieillesse)
+    conséquence égal à Nulle
+
+  # Article L1237-4, alinéa 1, 2e phrase : hors ces cas, la stipulation d’une convention, d’un accord collectif ou d’un contrat de travail n’est pas frappée de nullité par cet article.
+  définition sort_de_la_stipulation sous condition
+    (acte_qui_porte_la_stipulation = ConventionOuAccordCollectif ou acte_qui_porte_la_stipulation = ContratDeTravail) et (non stipulation_prévoit_une_rupture_de_plein_droit ou cause_de_la_rupture_de_plein_droit = AutreCause)
+    conséquence égal à NonNulle
+
+#[test]
+déclaration champ d'application TestNulliteStipulationsRetraiteL1237_4NulleAge:
+  cas champ d'application NulliteStipulationsRetraiteL1237_4
+
+champ d'application TestNulliteStipulationsRetraiteL1237_4NulleAge:
+  # LEGIARTI000006901178, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat de travail, rupture de plein droit à l'âge du salarié, donc nullité.
+  définition cas.acte_qui_porte_la_stipulation égal à ContratDeTravail
+  définition cas.stipulation_prévoit_une_rupture_de_plein_droit égal à vrai
+  définition cas.cause_de_la_rupture_de_plein_droit égal à AgeDuSalarié
+  assertion cas.sort_de_la_stipulation = Nulle
+
+#[test]
+déclaration champ d'application TestNulliteStipulationsRetraiteL1237_4NullePension:
+  cas champ d'application NulliteStipulationsRetraiteL1237_4
+
+champ d'application TestNulliteStipulationsRetraiteL1237_4NullePension:
+  # LEGIARTI000006901178, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; convention collective, rupture de plein droit ouverte par le droit à une pension de vieillesse, donc nullité.
+  définition cas.acte_qui_porte_la_stipulation égal à ConventionOuAccordCollectif
+  définition cas.stipulation_prévoit_une_rupture_de_plein_droit égal à vrai
+  définition cas.cause_de_la_rupture_de_plein_droit égal à DroitÀUnePensionDeVieillesse
+  assertion cas.sort_de_la_stipulation = Nulle
+
+#[test]
+déclaration champ d'application TestNulliteStipulationsRetraiteL1237_4NonNulleSansRupture:
+  cas champ d'application NulliteStipulationsRetraiteL1237_4
+
+champ d'application TestNulliteStipulationsRetraiteL1237_4NonNulleSansRupture:
+  # LEGIARTI000006901178, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans rupture de plein droit, la cause est sans incidence et la stipulation n'est pas nulle.
+  définition cas.acte_qui_porte_la_stipulation égal à ContratDeTravail
+  définition cas.stipulation_prévoit_une_rupture_de_plein_droit égal à faux
+  définition cas.cause_de_la_rupture_de_plein_droit égal à AgeDuSalarié
+  assertion cas.sort_de_la_stipulation = NonNulle
+
+#[test]
+déclaration champ d'application TestNulliteStipulationsRetraiteL1237_4NonNulleAutreCause:
+  cas champ d'application NulliteStipulationsRetraiteL1237_4
+
+champ d'application TestNulliteStipulationsRetraiteL1237_4NonNulleAutreCause:
+  # LEGIARTI000006901178, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; rupture de plein droit pour une autre cause que l'âge ou le droit à pension, donc pas de nullité au titre de cet article.
+  définition cas.acte_qui_porte_la_stipulation égal à ConventionOuAccordCollectif
+  définition cas.stipulation_prévoit_une_rupture_de_plein_droit égal à vrai
+  définition cas.cause_de_la_rupture_de_plein_droit égal à AutreCause
+  assertion cas.sort_de_la_stipulation = NonNulle
+
+#[test]
+déclaration champ d'application TestNulliteStipulationsRetraiteL1237_4HorsDuChamp:
+  cas champ d'application NulliteStipulationsRetraiteL1237_4
+
+champ d'application TestNulliteStipulationsRetraiteL1237_4HorsDuChamp:
+  # LEGIARTI000006901178, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; stipulation portée par un autre acte, hors du champ de l'article.
+  définition cas.acte_qui_porte_la_stipulation égal à AutreActe
+  définition cas.stipulation_prévoit_une_rupture_de_plein_droit égal à vrai
+  définition cas.cause_de_la_rupture_de_plein_droit égal à AgeDuSalarié
+  assertion cas.sort_de_la_stipulation = HorsDuChamp
+```

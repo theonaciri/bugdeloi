@@ -1,0 +1,161 @@
+#### Article L313-49|LEGIARTI000032310658
+
+Aucune indemnité ni aucun coût autres que ceux qui sont mentionnés aux articles L. 313-47 et L. 313-48 ne peuvent être mis à la charge de l'emprunteur dans les cas de remboursement par anticipation prévus par ces articles.
+
+Interface `ConsoL313_49@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, le fait que le remboursement par anticipation entre dans les prévisions des articles L. 313-47 et L. 313-48, et la liste des coûts mis à la charge de l’emprunteur, chacun qualifié et éventuellement chiffré. `issue` distingue le hors-champ, l’absence de coût interdit, la présence d’un coût interdit et le cas restant à qualifier ; `montant_total_interdit` ne somme que les coûts interdits et reste `Absent` dès qu’une qualification ou un montant manque.
+
+```catala
+déclaration énumération L313_49QualificationCout:
+  -- L313_49CoutMentionneParL313_47OuL313_48
+  -- L313_49AutreIndemniteOuCout
+  -- L313_49QualificationInconnue
+
+déclaration structure L313_49Cout:
+  donnée qualification contenu L313_49QualificationCout
+  donnée montant contenu optionnel de argent
+
+déclaration énumération L313_49Issue:
+  -- L313_49AucunCoutInterdit
+  -- L313_49CoutInterdit
+  -- L313_49AQualifier
+  -- L313_49HorsChamp
+
+déclaration champ d'application ConsoL313_49:
+  entrée date_d_application contenu date
+  entrée cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 contenu booléen
+  entrée couts_mis_a_la_charge contenu liste de L313_49Cout
+  résultat issue contenu L313_49Issue
+  résultat montant_total_interdit contenu optionnel de argent
+  interne un_cout_interdit contenu booléen
+  interne une_qualification_inconnue contenu booléen
+  interne couts_interdits contenu liste de L313_49Cout
+
+champ d'application ConsoL313_49:
+  # LEGIARTI000032310658, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L313-49 : les coûts autres que ceux mentionnés aux articles L. 313-47 et L. 313-48 sont interdits.
+  définition couts_interdits égal à liste de cout parmi couts_mis_a_la_charge tel que cout.qualification = L313_49AutreIndemniteOuCout
+
+  # Article L313-49 : un coût au moins relève d'une indemnité ou d'un coût non mentionné par les articles L. 313-47 et L. 313-48.
+  définition un_cout_interdit égal à existe cout parmi couts_mis_a_la_charge tel que cout.qualification = L313_49AutreIndemniteOuCout
+
+  # Article L313-49 : une qualification inconnue laisse le coût indéterminé.
+  définition une_qualification_inconnue égal à existe cout parmi couts_mis_a_la_charge tel que cout.qualification = L313_49QualificationInconnue
+
+  # Article L313-49 : hors des cas de remboursement par anticipation prévus par les articles L. 313-47 et L. 313-48, l'article ne s'applique pas.
+  définition issue sous condition non cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 conséquence égal à L313_49HorsChamp
+
+  # Article L313-49 : dans le champ, un coût interdit établi prime sur une qualification encore inconnue.
+  définition issue sous condition cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 et un_cout_interdit conséquence égal à L313_49CoutInterdit
+
+  # Article L313-49 : dans le champ, sans coût interdit établi, une qualification inconnue laisse l'issue à qualifier.
+  définition issue sous condition cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 et non un_cout_interdit et une_qualification_inconnue conséquence égal à L313_49AQualifier
+
+  # Article L313-49 : dans le champ, sans coût interdit ni qualification inconnue, aucun coût n'est interdit.
+  définition issue sous condition cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 et non un_cout_interdit et non une_qualification_inconnue conséquence égal à L313_49AucunCoutInterdit
+
+  # Article L313-49 : hors champ, aucun montant interdit n'est calculé.
+  définition montant_total_interdit sous condition non cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 conséquence égal à Absent
+
+  # Article L313-49 : une qualification inconnue ou un coût interdit sans montant laisse le total indéterminé, jamais remplacé par zéro.
+  définition montant_total_interdit sous condition cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 et (une_qualification_inconnue ou (existe cout parmi couts_interdits tel que cout.montant = Absent)) conséquence égal à Absent
+
+  # Article L313-49 : tous les coûts interdits sont alors chiffrés, le total est leur somme et vaut zéro s'il n'y en a aucun.
+  définition montant_total_interdit sous condition cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 et non une_qualification_inconnue et non (existe cout parmi couts_interdits tel que cout.montant = Absent)
+    # Article L313-49 : à défaut de coût interdit, le total interdit est nul ; la branche Absent est écartée par la condition ci-dessus.
+    conséquence égal à Présent contenu (Argent.somme de (transforme chaque élément parmi couts_interdits en (selon élément.montant sous forme -- Présent contenu m : m -- Absent : 0 €)))
+
+#[test]
+déclaration champ d'application TestConsoL313_49HorsChamp:
+  cas champ d'application ConsoL313_49
+
+champ d'application TestConsoL313_49HorsChamp:
+  # LEGIARTI000032310658, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors des cas prévus par les articles L. 313-47 et L. 313-48, un coût interdit éventuel reste sans effet.
+  définition cas.cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 égal à faux
+  définition cas.couts_mis_a_la_charge égal à [L313_49Cout { -- qualification: L313_49AutreIndemniteOuCout -- montant: Présent contenu 100,00 € }]
+  assertion cas.issue = L313_49HorsChamp
+  assertion cas.montant_total_interdit = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_49AucunCout:
+  cas champ d'application ConsoL313_49
+
+champ d'application TestConsoL313_49AucunCout:
+  # LEGIARTI000032310658, date de début de la version : la borne basse est vérifiée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune somme n'est mise à la charge de l'emprunteur.
+  définition cas.cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à []
+  assertion cas.issue = L313_49AucunCoutInterdit
+  assertion cas.montant_total_interdit = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL313_49CoutsAutorises:
+  cas champ d'application ConsoL313_49
+
+champ d'application TestConsoL313_49CoutsAutorises:
+  # LEGIARTI000032310658, date de début de la version : la borne basse est vérifiée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les coûts mentionnés par les articles L. 313-47 et L. 313-48 n'entrent pas dans le total interdit, même sans montant.
+  définition cas.cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à [L313_49Cout { -- qualification: L313_49CoutMentionneParL313_47OuL313_48 -- montant: Présent contenu 120,00 € }; L313_49Cout { -- qualification: L313_49CoutMentionneParL313_47OuL313_48 -- montant: Absent }]
+  assertion cas.issue = L313_49AucunCoutInterdit
+  assertion cas.montant_total_interdit = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL313_49CoutInterdit:
+  cas champ d'application ConsoL313_49
+
+champ d'application TestConsoL313_49CoutInterdit:
+  # LEGIARTI000032310658, date de début de la version : la borne basse est vérifiée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seuls les coûts interdits sont sommés : 30 € + 20 € = 50 €.
+  définition cas.cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à [L313_49Cout { -- qualification: L313_49CoutMentionneParL313_47OuL313_48 -- montant: Présent contenu 120,00 € }; L313_49Cout { -- qualification: L313_49AutreIndemniteOuCout -- montant: Présent contenu 30,00 € }; L313_49Cout { -- qualification: L313_49AutreIndemniteOuCout -- montant: Présent contenu 20,00 € }]
+  assertion cas.issue = L313_49CoutInterdit
+  assertion cas.montant_total_interdit = Présent contenu 50,00 €
+
+#[test]
+déclaration champ d'application TestConsoL313_49CoutInterditSansMontant:
+  cas champ d'application ConsoL313_49
+
+champ d'application TestConsoL313_49CoutInterditSansMontant:
+  # LEGIARTI000032310658, date de début de la version : la borne basse est vérifiée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un coût interdit non chiffré laisse le total Absent, sans le remplacer par zéro.
+  définition cas.cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à [L313_49Cout { -- qualification: L313_49AutreIndemniteOuCout -- montant: Absent }; L313_49Cout { -- qualification: L313_49AutreIndemniteOuCout -- montant: Présent contenu 20,00 € }]
+  assertion cas.issue = L313_49CoutInterdit
+  assertion cas.montant_total_interdit = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_49AQualifier:
+  cas champ d'application ConsoL313_49
+
+champ d'application TestConsoL313_49AQualifier:
+  # LEGIARTI000032310658, date de début de la version : la borne basse est vérifiée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une qualification inconnue, même chiffrée, laisse l'issue à qualifier et le total Absent.
+  définition cas.cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à [L313_49Cout { -- qualification: L313_49CoutMentionneParL313_47OuL313_48 -- montant: Présent contenu 120,00 € }; L313_49Cout { -- qualification: L313_49QualificationInconnue -- montant: Présent contenu 10,00 € }]
+  assertion cas.issue = L313_49AQualifier
+  assertion cas.montant_total_interdit = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_49InconnueEtInterdit:
+  cas champ d'application ConsoL313_49
+
+champ d'application TestConsoL313_49InconnueEtInterdit:
+  # LEGIARTI000032310658, date de début de la version : la borne basse est vérifiée.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un coût interdit établi prime sur la qualification inconnue, mais le total reste Absent à cause d'elle.
+  définition cas.cas_de_remboursement_par_anticipation_prevu_par_L313_47_ou_L313_48 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à [L313_49Cout { -- qualification: L313_49QualificationInconnue -- montant: Absent }; L313_49Cout { -- qualification: L313_49AutreIndemniteOuCout -- montant: Présent contenu 40,00 € }]
+  assertion cas.issue = L313_49CoutInterdit
+  assertion cas.montant_total_interdit = Absent
+```

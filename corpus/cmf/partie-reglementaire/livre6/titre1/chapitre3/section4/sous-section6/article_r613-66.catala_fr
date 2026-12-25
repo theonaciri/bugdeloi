@@ -1,0 +1,102 @@
+#### Article R613-66|LEGIARTI000031185888
+
+Pour l'application de l'article L. 613-55-4, les titres de capital et les autres titres de propriété mentionnés au 1° du II de cet article comprennent les instruments de dette et les titres de capital convertis du fait d'un événement qui a précédé ou coïncidé avec le constat du collège de résolution relatif à la réunion effective des conditions de déclenchement d'une procédure de résolution.
+
+Interface `TitresConvertisRésolutionR613_66@v1`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+```catala
+déclaration énumération R613_66Inclusion:
+  -- InstrumentInclus
+  -- InstrumentNonInclus
+  -- InclusionDonnéeManquante
+
+déclaration champ d'application TitresConvertisRésolutionR613_66:
+  entrée date_d_application contenu date
+  entrée date_de_conversion contenu optionnel de date
+  entrée date_du_constat_du_collège_de_résolution contenu optionnel de date
+  résultat instrument_inclus contenu R613_66Inclusion
+
+champ d'application TitresConvertisRésolutionR613_66:
+  # LEGIARTI000031185888, version applicable du 2015-09-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+  # Article R613-66, alinéa unique : l'instrument converti est inclus si la conversion a précédé ou coïncidé avec le constat ; elle ne l'est pas si elle est postérieure ; une date manquante laisse l'inclusion indéterminée.
+  définition instrument_inclus égal à
+    selon date_de_conversion sous forme
+    -- Absent : InclusionDonnéeManquante
+    -- Présent contenu jour_de_conversion :
+      (selon date_du_constat_du_collège_de_résolution sous forme
+      -- Absent : InclusionDonnéeManquante
+      -- Présent contenu jour_du_constat : si jour_de_conversion <= jour_du_constat alors InstrumentInclus sinon InstrumentNonInclus)
+
+#[test]
+déclaration champ d'application TestR613_66ConversionAvantConstat:
+  cas champ d'application TitresConvertisRésolutionR613_66
+
+champ d'application TestR613_66ConversionAvantConstat:
+  # LEGIARTI000031185888, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : conversion la veille du constat ; l'événement a précédé le constat.
+  définition cas.date_de_conversion égal à Présent contenu |2024-01-10|
+  définition cas.date_du_constat_du_collège_de_résolution égal à Présent contenu |2024-01-11|
+  assertion cas.instrument_inclus = InstrumentInclus
+
+#[test]
+déclaration champ d'application TestR613_66ConversionLeMêmeJour:
+  cas champ d'application TitresConvertisRésolutionR613_66
+
+champ d'application TestR613_66ConversionLeMêmeJour:
+  # LEGIARTI000031185888, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : conversion le même jour que le constat ; les deux événements coïncident.
+  définition cas.date_de_conversion égal à Présent contenu |2024-01-11|
+  définition cas.date_du_constat_du_collège_de_résolution égal à Présent contenu |2024-01-11|
+  assertion cas.instrument_inclus = InstrumentInclus
+
+#[test]
+déclaration champ d'application TestR613_66ConversionAprèsConstat:
+  cas champ d'application TitresConvertisRésolutionR613_66
+
+champ d'application TestR613_66ConversionAprèsConstat:
+  # LEGIARTI000031185888, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : conversion le lendemain du constat ; elle est postérieure.
+  définition cas.date_de_conversion égal à Présent contenu |2024-01-12|
+  définition cas.date_du_constat_du_collège_de_résolution égal à Présent contenu |2024-01-11|
+  assertion cas.instrument_inclus = InstrumentNonInclus
+
+#[test]
+déclaration champ d'application TestR613_66ConversionAbsente:
+  cas champ d'application TitresConvertisRésolutionR613_66
+
+champ d'application TestR613_66ConversionAbsente:
+  # LEGIARTI000031185888, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : la date de conversion n'est pas reçue.
+  définition cas.date_de_conversion égal à Absent
+  définition cas.date_du_constat_du_collège_de_résolution égal à Présent contenu |2024-01-11|
+  assertion cas.instrument_inclus = InclusionDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR613_66ConstatAbsent:
+  cas champ d'application TitresConvertisRésolutionR613_66
+
+champ d'application TestR613_66ConstatAbsent:
+  # LEGIARTI000031185888, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : la date du constat n'est pas reçue.
+  définition cas.date_de_conversion égal à Présent contenu |2024-01-11|
+  définition cas.date_du_constat_du_collège_de_résolution égal à Absent
+  assertion cas.instrument_inclus = InclusionDonnéeManquante
+
+#[test]
+déclaration champ d'application TestR613_66LesDeuxDatesAbsentes:
+  cas champ d'application TitresConvertisRésolutionR613_66
+
+champ d'application TestR613_66LesDeuxDatesAbsentes:
+  # LEGIARTI000031185888, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : aucune des deux dates n'est reçue.
+  définition cas.date_de_conversion égal à Absent
+  définition cas.date_du_constat_du_collège_de_résolution égal à Absent
+  assertion cas.instrument_inclus = InclusionDonnéeManquante
+```

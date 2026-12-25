@@ -1,0 +1,101 @@
+#### Article L214-6|LEGIARTI000006824453
+
+Dans les sociétés qui, d'après la législation en vigueur, ne comportent ni conseil d'administration, ni conseil de surveillance, il est institué un conseil de surveillance composé de deux associés au moins, désignés annuellement par une assemblée générale des associés statuant à une majorité représentant au moins la moitié du capital.
+
+Interface `ConseilDeSurveillanceL214_6@v1`. Version applicable à compter du 1978-06-08, sans date de fin connue.
+
+L'appelant fournit la date d'application, la situation de la société au regard des deux conseils, le nombre d'associés désignés et les deux capitaux. Chaque sortie indique si le seuil correspondant est respecté, ou si l'article ne s'applique pas.
+
+```catala
+déclaration énumération ContrôleL214_6:
+  -- SeuilRespecté
+  -- SeuilNonRespecté
+  -- NonApplicableL214_6
+
+déclaration champ d'application ConseilDeSurveillanceL214_6:
+  entrée date_d_application contenu date
+  entrée société_sans_conseil_d_administration_ni_de_surveillance contenu booléen
+  entrée nombre_d_associés_désignés contenu entier
+  entrée capital_représenté_par_les_votes_favorables contenu décimal
+  entrée capital_total contenu décimal
+  résultat composition_du_conseil contenu ContrôleL214_6
+  résultat majorité_de_désignation contenu ContrôleL214_6
+
+champ d'application ConseilDeSurveillanceL214_6:
+  # LEGIARTI000006824453, version applicable du 1978-06-08 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1978-06-08|
+
+  # CCH, article L214-6 : hors du champ, la société comporte déjà l'un des deux conseils.
+  définition composition_du_conseil égal à
+    si non société_sans_conseil_d_administration_ni_de_surveillance alors NonApplicableL214_6
+    # CCH, article L214-6 : « composé de deux associés au moins ».
+    sinon si nombre_d_associés_désignés >= 2 alors SeuilRespecté
+    sinon SeuilNonRespecté
+
+  # CCH, article L214-6 : hors du champ, la société comporte déjà l'un des deux conseils.
+  définition majorité_de_désignation égal à
+    si non société_sans_conseil_d_administration_ni_de_surveillance alors NonApplicableL214_6
+    # CCH, article L214-6 : « une majorité représentant au moins la moitié du capital ».
+    sinon si (2,0 * capital_représenté_par_les_votes_favorables) >= capital_total alors SeuilRespecté
+    sinon SeuilNonRespecté
+
+#[test]
+déclaration champ d'application TestConseilDeSurveillanceL214_6SeuilsRespectes:
+  cas champ d'application ConseilDeSurveillanceL214_6
+
+champ d'application TestConseilDeSurveillanceL214_6SeuilsRespectes:
+  # LEGIARTI000006824453, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  définition cas.société_sans_conseil_d_administration_ni_de_surveillance égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 associés et 50,0 sur 100,0 représentent exactement la moitié.
+  définition cas.nombre_d_associés_désignés égal à 2
+  définition cas.capital_représenté_par_les_votes_favorables égal à 50,0
+  définition cas.capital_total égal à 100,0
+  assertion cas.composition_du_conseil = SeuilRespecté
+  assertion cas.majorité_de_désignation = SeuilRespecté
+
+#[test]
+déclaration champ d'application TestConseilDeSurveillanceL214_6CompositionInsuffisante:
+  cas champ d'application ConseilDeSurveillanceL214_6
+
+champ d'application TestConseilDeSurveillanceL214_6CompositionInsuffisante:
+  # LEGIARTI000006824453, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  définition cas.société_sans_conseil_d_administration_ni_de_surveillance égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 associé désigné, mais 60,0 sur 100,0 dépasse la moitié.
+  définition cas.nombre_d_associés_désignés égal à 1
+  définition cas.capital_représenté_par_les_votes_favorables égal à 60,0
+  définition cas.capital_total égal à 100,0
+  assertion cas.composition_du_conseil = SeuilNonRespecté
+  assertion cas.majorité_de_désignation = SeuilRespecté
+
+#[test]
+déclaration champ d'application TestConseilDeSurveillanceL214_6MajoriteInsuffisante:
+  cas champ d'application ConseilDeSurveillanceL214_6
+
+champ d'application TestConseilDeSurveillanceL214_6MajoriteInsuffisante:
+  # LEGIARTI000006824453, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  définition cas.société_sans_conseil_d_administration_ni_de_surveillance égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 associés désignés, mais 49,0 sur 100,0 n'atteint pas la moitié.
+  définition cas.nombre_d_associés_désignés égal à 2
+  définition cas.capital_représenté_par_les_votes_favorables égal à 49,0
+  définition cas.capital_total égal à 100,0
+  assertion cas.composition_du_conseil = SeuilRespecté
+  assertion cas.majorité_de_désignation = SeuilNonRespecté
+
+#[test]
+déclaration champ d'application TestConseilDeSurveillanceL214_6NonApplicable:
+  cas champ d'application ConseilDeSurveillanceL214_6
+
+champ d'application TestConseilDeSurveillanceL214_6NonApplicable:
+  # LEGIARTI000006824453, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1978-06-08|
+  définition cas.société_sans_conseil_d_administration_ni_de_surveillance égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les seuils seraient insuffisants, mais l'article ne s'applique pas.
+  définition cas.nombre_d_associés_désignés égal à 1
+  définition cas.capital_représenté_par_les_votes_favorables égal à 40,0
+  définition cas.capital_total égal à 100,0
+  assertion cas.composition_du_conseil = NonApplicableL214_6
+  assertion cas.majorité_de_désignation = NonApplicableL214_6
+```

@@ -1,0 +1,146 @@
+#### Article R518-42|LEGIARTI000006685438
+
+En cas de perte d'un récépissé, le déposant volontaire doit former opposition fondée sur cette cause ; ladite opposition sera insérée par extrait dans le Journal officiel, aux frais et diligence du réclamant ; un mois après ladite insertion, la caisse sera valablement libérée en lui remboursant le montant du dépôt sur sa quittance motivée.
+
+Interface `OppositionSurPerteDeRécépissé@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération OppositionSurPerteDeRécépisséIssue:
+  -- AucuneOpposition
+  -- OppositionPubliée
+  -- InsertionAuJournalOfficielInconnue
+
+déclaration champ d'application OppositionSurPerteDeRécépissé:
+  entrée date_d_application contenu date
+  entrée opposition_formée_pour_perte_du_récépissé contenu booléen
+  entrée date_d_insertion_de_l_opposition_au_journal_officiel contenu optionnel de date
+  entrée quittance_motivée_remise contenu booléen
+  entrée date_de_remboursement_ou_d_évaluation contenu date
+  entrée montant_du_dépôt contenu argent
+  résultat issue_de_l_opposition contenu OppositionSurPerteDeRécépisséIssue
+  résultat date_à_partir_de_laquelle_la_libération_est_possible contenu optionnel de date
+  résultat libération_effective_de_la_caisse contenu booléen
+  résultat montant_remboursable_sur_quittance_motivée contenu optionnel de argent
+
+champ d'application OppositionSurPerteDeRécépissé:
+  # LEGIARTI000006685438, version applicable du 2005-08-25 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R518-42, alinéa unique : sans opposition, l’issue est l’absence d’opposition.
+  définition issue_de_l_opposition égal à
+    si non opposition_formée_pour_perte_du_récépissé alors AucuneOpposition
+    # Article R518-42, alinéa unique : l’insertion de l’opposition peut n’être pas encore connue.
+    sinon si date_d_insertion_de_l_opposition_au_journal_officiel = Absent alors InsertionAuJournalOfficielInconnue
+    # Article R518-42, alinéa unique : l’opposition insérée au Journal officiel est publiée.
+    sinon OppositionPubliée
+
+  # Article R518-42, alinéa unique : « un mois après ladite insertion ».
+  définition date_à_partir_de_laquelle_la_libération_est_possible égal à
+    selon date_d_insertion_de_l_opposition_au_journal_officiel sous forme
+    # Article R518-42, alinéa unique : l’échéance est un mois après l’insertion.
+    -- Présent contenu jour_d_insertion : Présent contenu (Date.ajout_arrondi_inférieur de jour_d_insertion, 1 mois)
+    # Article R518-42, alinéa unique : sans insertion connue, aucune échéance n’est rendue.
+    -- Absent : Absent
+
+  # Article R518-42, alinéa unique : la caisse est libérée si l’échéance est atteinte et la quittance motivée remise.
+  définition libération_effective_de_la_caisse égal à
+    selon date_à_partir_de_laquelle_la_libération_est_possible sous forme
+    # Article R518-42, alinéa unique : le remboursement doit atteindre l’échéance et la quittance être remise.
+    -- Présent contenu date_d_échéance : quittance_motivée_remise et (date_de_remboursement_ou_d_évaluation >= date_d_échéance)
+    # Article R518-42, alinéa unique : sans insertion connue, la libération ne peut être acquise.
+    -- Absent : faux
+
+  # Article R518-42, alinéa unique : le montant n’est remboursable que si la libération est effective.
+  définition montant_remboursable_sur_quittance_motivée égal à
+    si libération_effective_de_la_caisse alors Présent contenu montant_du_dépôt sinon Absent
+
+#[test]
+déclaration champ d'application TestOppositionSurPerteDeRécépisséSansOpposition:
+  cas champ d'application OppositionSurPerteDeRécépissé
+
+champ d'application TestOppositionSurPerteDeRécépisséSansOpposition:
+  # LEGIARTI000006685438, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.opposition_formée_pour_perte_du_récépissé égal à faux
+  définition cas.date_d_insertion_de_l_opposition_au_journal_officiel égal à Absent
+  définition cas.quittance_motivée_remise égal à faux
+  définition cas.date_de_remboursement_ou_d_évaluation égal à |2026-01-01|
+  définition cas.montant_du_dépôt égal à 100,00 €
+  assertion cas.issue_de_l_opposition = AucuneOpposition
+  assertion cas.date_à_partir_de_laquelle_la_libération_est_possible = Absent
+  assertion cas.libération_effective_de_la_caisse = faux
+  assertion cas.montant_remboursable_sur_quittance_motivée = Absent
+
+#[test]
+déclaration champ d'application TestOppositionSurPerteDeRécépisséInsertionInconnue:
+  cas champ d'application OppositionSurPerteDeRécépissé
+
+champ d'application TestOppositionSurPerteDeRécépisséInsertionInconnue:
+  # LEGIARTI000006685438, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : opposition formée mais insertion non connue, malgré une quittance remise.
+  définition cas.opposition_formée_pour_perte_du_récépissé égal à vrai
+  définition cas.date_d_insertion_de_l_opposition_au_journal_officiel égal à Absent
+  définition cas.quittance_motivée_remise égal à vrai
+  définition cas.date_de_remboursement_ou_d_évaluation égal à |2026-03-01|
+  définition cas.montant_du_dépôt égal à 100,00 €
+  assertion cas.issue_de_l_opposition = InsertionAuJournalOfficielInconnue
+  assertion cas.date_à_partir_de_laquelle_la_libération_est_possible = Absent
+  assertion cas.libération_effective_de_la_caisse = faux
+  assertion cas.montant_remboursable_sur_quittance_motivée = Absent
+
+#[test]
+déclaration champ d'application TestOppositionSurPerteDeRécépisséÉchéanceNonAtteinte:
+  cas champ d'application OppositionSurPerteDeRécépissé
+
+champ d'application TestOppositionSurPerteDeRécépisséÉchéanceNonAtteinte:
+  # LEGIARTI000006685438, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : insertion le 2026-01-31, échéance le 2026-02-28, remboursement le 2026-02-01.
+  définition cas.opposition_formée_pour_perte_du_récépissé égal à vrai
+  définition cas.date_d_insertion_de_l_opposition_au_journal_officiel égal à Présent contenu |2026-01-31|
+  définition cas.quittance_motivée_remise égal à vrai
+  définition cas.date_de_remboursement_ou_d_évaluation égal à |2026-02-01|
+  définition cas.montant_du_dépôt égal à 100,00 €
+  assertion cas.issue_de_l_opposition = OppositionPubliée
+  assertion cas.date_à_partir_de_laquelle_la_libération_est_possible = Présent contenu |2026-02-28|
+  assertion cas.libération_effective_de_la_caisse = faux
+  assertion cas.montant_remboursable_sur_quittance_motivée = Absent
+
+#[test]
+déclaration champ d'application TestOppositionSurPerteDeRécépisséQuittanceNonRemise:
+  cas champ d'application OppositionSurPerteDeRécépissé
+
+champ d'application TestOppositionSurPerteDeRécépisséQuittanceNonRemise:
+  # LEGIARTI000006685438, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : échéance atteinte le 2026-02-28, mais quittance non remise.
+  définition cas.opposition_formée_pour_perte_du_récépissé égal à vrai
+  définition cas.date_d_insertion_de_l_opposition_au_journal_officiel égal à Présent contenu |2026-01-31|
+  définition cas.quittance_motivée_remise égal à faux
+  définition cas.date_de_remboursement_ou_d_évaluation égal à |2026-02-28|
+  définition cas.montant_du_dépôt égal à 100,00 €
+  assertion cas.issue_de_l_opposition = OppositionPubliée
+  assertion cas.date_à_partir_de_laquelle_la_libération_est_possible = Présent contenu |2026-02-28|
+  assertion cas.libération_effective_de_la_caisse = faux
+  assertion cas.montant_remboursable_sur_quittance_motivée = Absent
+
+#[test]
+déclaration champ d'application TestOppositionSurPerteDeRécépisséLibérationEffective:
+  cas champ d'application OppositionSurPerteDeRécépissé
+
+champ d'application TestOppositionSurPerteDeRécépisséLibérationEffective:
+  # LEGIARTI000006685438, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : échéance atteinte le 2026-02-28 et quittance remise.
+  définition cas.opposition_formée_pour_perte_du_récépissé égal à vrai
+  définition cas.date_d_insertion_de_l_opposition_au_journal_officiel égal à Présent contenu |2026-01-31|
+  définition cas.quittance_motivée_remise égal à vrai
+  définition cas.date_de_remboursement_ou_d_évaluation égal à |2026-02-28|
+  définition cas.montant_du_dépôt égal à 100,00 €
+  assertion cas.issue_de_l_opposition = OppositionPubliée
+  assertion cas.date_à_partir_de_laquelle_la_libération_est_possible = Présent contenu |2026-02-28|
+  assertion cas.libération_effective_de_la_caisse = vrai
+  assertion cas.montant_remboursable_sur_quittance_motivée = Présent contenu 100,00 €
+```

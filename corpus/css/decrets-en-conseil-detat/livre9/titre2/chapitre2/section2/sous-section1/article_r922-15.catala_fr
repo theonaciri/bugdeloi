@@ -1,0 +1,343 @@
+#### Article R922-15|LEGIARTI000006754731
+
+Une même personne ne peut appartenir simultanément à plus de quatre conseils d'administration d'institutions de retraite complémentaire ou de fédérations. L'administrateur qui méconnaît les dispositions du précédent alinéa lorsqu'il accède à un nouveau mandat doit, dans les trois mois suivant sa nomination, se démettre de l'un de ses mandats. A l'expiration de ce délai, il est réputé s'être démis de son mandat le plus récent, sans que soit de ce fait remise en cause la validité des délibérations auxquelles il a pris part.
+
+Interface `CumulDeMandatsDAdministrateurR922_15@v1`. Version applicable à compter du 2004-09-10, sans date de fin connue.
+
+L’appelant fournit, pour un administrateur qui accède à un nouveau mandat, le nombre de conseils après la nomination, la date de nomination, s’il s’est démis d’un mandat dans le délai et l’appréciation du jour d’échéance ; la sortie dit si la limite de quatre conseils est respectée, si le délai court encore, si l’administrateur est réputé démis de son mandat le plus récent, ou si une donnée nécessaire manque ou si le jour anniversaire reste à qualifier, avec la date de démission réputée lorsqu’elle est déterminée. Au jour anniversaire, `DémissionRéputéeLeJourAnniversaire` donne la démission réputée ce jour-là, tandis que `DémissionRéputéeLeLendemain` maintient le délai en cours et reporte la démission réputée au lendemain ; à défaut d’appréciation ce jour-là, la situation est `ÀQualifierR922_15` et la date réputée est `Absent`.
+
+```catala
+déclaration énumération JourDÉchéanceR922_15:
+  -- DémissionRéputéeLeJourAnniversaire
+  -- DémissionRéputéeLeLendemain
+
+déclaration énumération SituationR922_15:
+  -- LimiteRespectée
+  -- DélaiPourSeDémettreEnCours
+  -- RéputéDémisDuMandatLePlusRécent
+  -- DonnéeInconnueR922_15
+  -- ÀQualifierR922_15
+
+déclaration champ d'application CumulDeMandatsDAdministrateurR922_15:
+  entrée date_d_application contenu date
+  entrée nombre_de_conseils_après_la_nomination contenu optionnel de entier
+  entrée date_de_la_nomination contenu optionnel de date
+  entrée s_est_démis_d_un_mandat_dans_le_délai contenu optionnel de booléen
+  entrée appréciation_jour_d_échéance contenu optionnel de JourDÉchéanceR922_15
+  interne anniversaire contenu optionnel de date
+  interne lendemain_anniversaire contenu optionnel de date
+  interne nomination_connue contenu booléen
+  interne avant_le_jour_anniversaire contenu booléen
+  interne le_jour_anniversaire contenu booléen
+  interne après_le_jour_anniversaire contenu booléen
+  interne nombre_conseils_connu contenu booléen
+  interne plus_de_quatre_conseils contenu booléen
+  interne démission_dans_le_délai_connue contenu booléen
+  interne démission_dans_le_délai contenu booléen
+  interne appréciation_connue contenu booléen
+  interne appréciation_jour_anniversaire contenu booléen
+  interne appréciation_lendemain contenu booléen
+  résultat situation contenu SituationR922_15
+  résultat date_de_démission_réputée contenu optionnel de date
+
+champ d'application CumulDeMandatsDAdministrateurR922_15:
+  # LEGIARTI000006754731, version applicable du 2004-09-10 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-09-10|
+
+  définition anniversaire égal à
+    selon date_de_la_nomination sous forme
+    # LEGIARTI000006754731, alinéa unique : dans les trois mois suivant sa nomination.
+    -- Présent contenu nomination : Présent contenu (Date.ajout_arrondi_inférieur de nomination, 3 mois)
+    -- Absent : Absent
+
+  définition lendemain_anniversaire égal à
+    selon anniversaire sous forme
+    # LEGIARTI000006754731, alinéa unique et candidat AMBIGUITE : au lendemain du jour anniversaire.
+    -- Présent contenu jour_anniversaire : Présent contenu (jour_anniversaire + 1 jour)
+    -- Absent : Absent
+
+  définition nomination_connue égal à
+    selon anniversaire sous forme
+    -- Présent contenu jour_anniversaire : vrai
+    -- Absent : faux
+
+  définition avant_le_jour_anniversaire égal à
+    selon anniversaire sous forme
+    -- Présent contenu jour_anniversaire : date_d_application < jour_anniversaire
+    -- Absent : faux
+
+  définition le_jour_anniversaire égal à
+    selon anniversaire sous forme
+    -- Présent contenu jour_anniversaire : date_d_application = jour_anniversaire
+    -- Absent : faux
+
+  définition après_le_jour_anniversaire égal à
+    selon anniversaire sous forme
+    -- Présent contenu jour_anniversaire : date_d_application > jour_anniversaire
+    -- Absent : faux
+
+  définition nombre_conseils_connu égal à
+    selon nombre_de_conseils_après_la_nomination sous forme
+    -- Présent contenu nb_conseils : vrai
+    -- Absent : faux
+
+  définition plus_de_quatre_conseils égal à
+    selon nombre_de_conseils_après_la_nomination sous forme
+    # LEGIARTI000006754731, alinéa unique : plus de quatre conseils d’administration.
+    -- Présent contenu nb_conseils : nb_conseils > 4
+    -- Absent : faux
+
+  définition démission_dans_le_délai_connue égal à
+    selon s_est_démis_d_un_mandat_dans_le_délai sous forme
+    -- Présent contenu demission : vrai
+    -- Absent : faux
+
+  définition démission_dans_le_délai égal à
+    selon s_est_démis_d_un_mandat_dans_le_délai sous forme
+    -- Présent contenu demission : demission
+    -- Absent : faux
+
+  définition appréciation_connue égal à
+    selon appréciation_jour_d_échéance sous forme
+    -- Présent contenu appreciation : vrai
+    -- Absent : faux
+
+  définition appréciation_jour_anniversaire égal à
+    selon appréciation_jour_d_échéance sous forme
+    -- Présent contenu appreciation : appreciation = DémissionRéputéeLeJourAnniversaire
+    -- Absent : faux
+
+  définition appréciation_lendemain égal à
+    selon appréciation_jour_d_échéance sous forme
+    -- Présent contenu appreciation : appreciation = DémissionRéputéeLeLendemain
+    -- Absent : faux
+
+  # LEGIARTI000006754731, alinéa unique : limite de quatre conseils, démission dans le délai, puis démission réputée à l’expiration du délai.
+  définition situation égal à
+    si non nombre_conseils_connu alors DonnéeInconnueR922_15
+    sinon si non plus_de_quatre_conseils alors LimiteRespectée
+    sinon si non démission_dans_le_délai_connue alors DonnéeInconnueR922_15
+    sinon si démission_dans_le_délai alors LimiteRespectée
+    sinon si non nomination_connue alors DonnéeInconnueR922_15
+    sinon si avant_le_jour_anniversaire alors DélaiPourSeDémettreEnCours
+    sinon si le_jour_anniversaire et appréciation_jour_anniversaire alors RéputéDémisDuMandatLePlusRécent
+    sinon si le_jour_anniversaire et appréciation_lendemain alors DélaiPourSeDémettreEnCours
+    sinon si le_jour_anniversaire et non appréciation_connue alors ÀQualifierR922_15
+    sinon si après_le_jour_anniversaire alors RéputéDémisDuMandatLePlusRécent
+    sinon DonnéeInconnueR922_15
+
+  # LEGIARTI000006754731, alinéa unique : à l’expiration du délai, l’administrateur est réputé s’être démis de son mandat le plus récent.
+  définition date_de_démission_réputée égal à
+    si plus_de_quatre_conseils et démission_dans_le_délai_connue et non démission_dans_le_délai et nomination_connue et appréciation_jour_anniversaire alors anniversaire
+    sinon si plus_de_quatre_conseils et démission_dans_le_délai_connue et non démission_dans_le_délai et nomination_connue et appréciation_lendemain alors lendemain_anniversaire
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestLimiteAtteinteR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestLimiteAtteinteR922_15:
+  # LEGIARTI000006754731, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : quatre conseils après la nomination, autres données absentes ; la limite n’est pas dépassée.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 4
+  # Cas d’essai synthétique : date de nomination absente pour le test.
+  définition cas.date_de_la_nomination égal à Absent
+  # Cas d’essai synthétique : fait de démission absent pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Absent
+  # Cas d’essai synthétique : appréciation absente pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = LimiteRespectée
+  assertion cas.date_de_démission_réputée = Absent
+
+#[test]
+déclaration champ d'application TestDemissionDansLeDelaiR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestDemissionDansLeDelaiR922_15:
+  # LEGIARTI000006754731, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : cinq conseils, démission dans le délai, nomination et appréciation absentes ; la limite est respectée.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination absente pour le test.
+  définition cas.date_de_la_nomination égal à Absent
+  # Cas d’essai synthétique : démission dans le délai choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu vrai
+  # Cas d’essai synthétique : appréciation absente pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = LimiteRespectée
+  assertion cas.date_de_démission_réputée = Absent
+
+#[test]
+déclaration champ d'application TestDelaiEnCoursR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestDelaiEnCoursR922_15:
+  # LEGIARTI000006754731, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : cinq conseils, nomination avant l’échéance ; le jour anniversaire est postérieur à la date d’application, le délai court encore.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination choisie pour le test.
+  définition cas.date_de_la_nomination égal à Présent contenu |2004-06-15|
+  # Cas d’essai synthétique : absence de démission choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu faux
+  # Cas d’essai synthétique : appréciation du jour anniversaire choisie pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DémissionRéputéeLeJourAnniversaire
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = DélaiPourSeDémettreEnCours
+  assertion cas.date_de_démission_réputée = Présent contenu |2004-09-15|
+
+#[test]
+déclaration champ d'application TestJourAnniversaireReputeR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestJourAnniversaireReputeR922_15:
+  # LEGIARTI000006754731, cas daté de la fiche : nomination et jour anniversaire comme dans le cas daté.
+  définition cas.date_d_application égal à |2026-04-15|
+  # Cas d’essai synthétique : cinq conseils, aucune démission, démission réputée le jour anniversaire ; réputé démis ce jour-là.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination choisie pour le test.
+  définition cas.date_de_la_nomination égal à Présent contenu |2026-01-15|
+  # Cas d’essai synthétique : absence de démission choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu faux
+  # Cas d’essai synthétique : appréciation du jour anniversaire choisie pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DémissionRéputéeLeJourAnniversaire
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = RéputéDémisDuMandatLePlusRécent
+  assertion cas.date_de_démission_réputée = Présent contenu |2026-04-15|
+
+#[test]
+déclaration champ d'application TestJourAnniversaireLendemainR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestJourAnniversaireLendemainR922_15:
+  # LEGIARTI000006754731, cas daté de la fiche : nomination et jour anniversaire comme dans le cas daté.
+  définition cas.date_d_application égal à |2026-04-15|
+  # Cas d’essai synthétique : cinq conseils, aucune démission, démission réputée le lendemain ; le délai court encore le jour anniversaire.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination choisie pour le test.
+  définition cas.date_de_la_nomination égal à Présent contenu |2026-01-15|
+  # Cas d’essai synthétique : absence de démission choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu faux
+  # Cas d’essai synthétique : appréciation du lendemain choisie pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DémissionRéputéeLeLendemain
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = DélaiPourSeDémettreEnCours
+  assertion cas.date_de_démission_réputée = Présent contenu |2026-04-16|
+
+#[test]
+déclaration champ d'application TestJourAnniversaireAQualifierR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestJourAnniversaireAQualifierR922_15:
+  # LEGIARTI000006754731, cas daté de la fiche : nomination et jour anniversaire comme dans le cas daté.
+  définition cas.date_d_application égal à |2026-04-15|
+  # Cas d’essai synthétique : cinq conseils, aucune démission, appréciation absente le jour anniversaire ; situation à qualifier ce jour-là.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination choisie pour le test.
+  définition cas.date_de_la_nomination égal à Présent contenu |2026-01-15|
+  # Cas d’essai synthétique : absence de démission choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu faux
+  # Cas d’essai synthétique : appréciation absente pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = ÀQualifierR922_15
+  assertion cas.date_de_démission_réputée = Absent
+
+#[test]
+déclaration champ d'application TestApresEcheanceR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestApresEcheanceR922_15:
+  # LEGIARTI000006754731, alinéa unique : à l’expiration du délai, démission réputée ; cas prolongé au lendemain du jour anniversaire.
+  définition cas.date_d_application égal à |2026-04-16|
+  # Cas d’essai synthétique : cinq conseils, aucune démission, appréciation du lendemain ; démission réputée au lendemain.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination choisie pour le test.
+  définition cas.date_de_la_nomination égal à Présent contenu |2026-01-15|
+  # Cas d’essai synthétique : absence de démission choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu faux
+  # Cas d’essai synthétique : appréciation du lendemain choisie pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DémissionRéputéeLeLendemain
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = RéputéDémisDuMandatLePlusRécent
+  assertion cas.date_de_démission_réputée = Présent contenu |2026-04-16|
+
+#[test]
+déclaration champ d'application TestApresAnniversaireSansAppreciationR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestApresAnniversaireSansAppreciationR922_15:
+  # LEGIARTI000006754731, alinéa unique : à l’expiration du délai, démission réputée ; cas prolongé au lendemain du jour anniversaire.
+  définition cas.date_d_application égal à |2026-04-16|
+  # Cas d’essai synthétique : cinq conseils, aucune démission, appréciation absente après le jour anniversaire ; réputé démis dans les deux lectures, date indéterminée.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination choisie pour le test.
+  définition cas.date_de_la_nomination égal à Présent contenu |2026-01-15|
+  # Cas d’essai synthétique : absence de démission choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu faux
+  # Cas d’essai synthétique : appréciation absente pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = RéputéDémisDuMandatLePlusRécent
+  assertion cas.date_de_démission_réputée = Absent
+
+#[test]
+déclaration champ d'application TestNombreInconnuR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestNombreInconnuR922_15:
+  # LEGIARTI000006754731, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : nombre de conseils absent ; donnée nécessaire inconnue.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Absent
+  # Cas d’essai synthétique : date de nomination choisie pour le test.
+  définition cas.date_de_la_nomination égal à Présent contenu |2004-06-15|
+  # Cas d’essai synthétique : absence de démission choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu faux
+  # Cas d’essai synthétique : appréciation du jour anniversaire choisie pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Présent contenu DémissionRéputéeLeJourAnniversaire
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = DonnéeInconnueR922_15
+  assertion cas.date_de_démission_réputée = Absent
+
+#[test]
+déclaration champ d'application TestDemissionInconnueR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestDemissionInconnueR922_15:
+  # LEGIARTI000006754731, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : cinq conseils, fait de démission absent ; donnée nécessaire inconnue.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination choisie pour le test.
+  définition cas.date_de_la_nomination égal à Présent contenu |2004-06-15|
+  # Cas d’essai synthétique : fait de démission absent pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Absent
+  # Cas d’essai synthétique : appréciation absente pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = DonnéeInconnueR922_15
+  assertion cas.date_de_démission_réputée = Absent
+
+#[test]
+déclaration champ d'application TestNominationInconnueR922_15:
+  cas champ d'application CumulDeMandatsDAdministrateurR922_15
+
+champ d'application TestNominationInconnueR922_15:
+  # LEGIARTI000006754731, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : cinq conseils, aucune démission connue, date de nomination absente ; donnée nécessaire inconnue.
+  définition cas.nombre_de_conseils_après_la_nomination égal à Présent contenu 5
+  # Cas d’essai synthétique : date de nomination absente pour le test.
+  définition cas.date_de_la_nomination égal à Absent
+  # Cas d’essai synthétique : absence de démission choisie pour le test.
+  définition cas.s_est_démis_d_un_mandat_dans_le_délai égal à Présent contenu faux
+  # Cas d’essai synthétique : appréciation absente pour le test.
+  définition cas.appréciation_jour_d_échéance égal à Absent
+  # Cas d’essai synthétique : résultats attendus calculés à la main pour le test.
+  assertion cas.situation = DonnéeInconnueR922_15
+  assertion cas.date_de_démission_réputée = Absent
+```

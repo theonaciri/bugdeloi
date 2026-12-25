@@ -1,0 +1,221 @@
+#### Article L512-65|LEGIARTI000032224979
+
+Lorsque l'ordonnance mentionnée à l'article L. 512-52 concerne la recherche d'infractions aux dispositions du livre IV, le procureur de la République territorialement compétent est informé par l'autorité chargée de la concurrence et de la consommation du projet d'opération de visite et saisie préalablement à la saisine du juge des libertés et de la détention, et peut s'y opposer.
+
+Interface `ConsoL512_65@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'évaluation, la condition de champ et les états de l'information du procureur et de la saisine du juge des libertés et de la détention ; la sortie qualifie la régularité de l'information préalable et la possibilité d'opposition du procureur.
+
+```catala
+déclaration énumération ConsoL512_65InformationProcureur:
+  -- ConsoL512_65InformationLe contenu date
+  -- ConsoL512_65InformationNonEffectuée
+  -- ConsoL512_65InformationDateInconnue
+
+déclaration énumération ConsoL512_65SaisineJLD:
+  -- ConsoL512_65SaisineLe contenu date
+  -- ConsoL512_65SaisineNonFaite
+  -- ConsoL512_65SaisineDateInconnue
+
+déclaration énumération ConsoL512_65RégularitéInformation:
+  -- ConsoL512_65InformationPréalableRespectée
+  -- ConsoL512_65InformationPréalableNonRespectée
+  -- ConsoL512_65RégularitéÀQualifier
+  -- ConsoL512_65RégularitéHorsChamp
+
+déclaration énumération ConsoL512_65PossibilitéOpposition:
+  -- ConsoL512_65OppositionOuverte
+  -- ConsoL512_65OppositionNonOuverte
+  -- ConsoL512_65OppositionÀQualifier
+  -- ConsoL512_65OppositionHorsChamp
+
+déclaration champ d'application ConsoL512_65:
+  entrée date_d_application contenu date
+  entrée ordonnance_concerne_recherche_infractions_livre_IV contenu booléen
+  entrée information_du_procureur contenu ConsoL512_65InformationProcureur
+  entrée saisine_du_juge_des_libertés_et_de_la_détention contenu ConsoL512_65SaisineJLD
+  résultat régularité_de_l_information_préalable contenu ConsoL512_65RégularitéInformation
+  résultat opposition_du_procureur_est_ouverte contenu ConsoL512_65PossibilitéOpposition
+
+champ d'application ConsoL512_65:
+  # LEGIARTI000032224979, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032224979, alinéa unique : hors du champ lorsque l'ordonnance ne concerne pas la recherche d'infractions au livre IV.
+  définition régularité_de_l_information_préalable égal à
+    si non ordonnance_concerne_recherche_infractions_livre_IV alors ConsoL512_65RégularitéHorsChamp
+    sinon (selon information_du_procureur sous forme
+      # LEGIARTI000032224979, alinéa unique : l'information non effectuée est un défaut connu, même si la date de saisine est inconnue.
+      -- ConsoL512_65InformationNonEffectuée : ConsoL512_65InformationPréalableNonRespectée
+      # LEGIARTI000032224979, alinéa unique : la date de l'information est inconnue.
+      -- ConsoL512_65InformationDateInconnue : ConsoL512_65RégularitéÀQualifier
+      # LEGIARTI000032224979, alinéa unique : l'information doit être préalable à la saisine du juge.
+      -- ConsoL512_65InformationLe contenu date_information : (selon saisine_du_juge_des_libertés_et_de_la_détention sous forme
+        # LEGIARTI000032224979, alinéa unique : la date de saisine est inconnue.
+        -- ConsoL512_65SaisineDateInconnue : ConsoL512_65RégularitéÀQualifier
+        # LEGIARTI000032224979, alinéa unique : la saisine n'est pas encore intervenue alors que l'information est datée.
+        -- ConsoL512_65SaisineNonFaite : ConsoL512_65RégularitéÀQualifier
+        # LEGIARTI000032224979, alinéa unique : comparaison de la date de l'information et de celle de la saisine.
+        -- ConsoL512_65SaisineLe contenu date_saisine :
+          si (date_information > date_d_application) ou (date_saisine > date_d_application) alors ConsoL512_65RégularitéÀQualifier
+          sinon si date_information = date_saisine alors ConsoL512_65RégularitéÀQualifier
+          sinon si date_information > date_saisine alors ConsoL512_65InformationPréalableNonRespectée
+          sinon ConsoL512_65InformationPréalableRespectée))
+
+  # LEGIARTI000032224979, alinéa unique : hors du champ lorsque l'ordonnance ne concerne pas la recherche d'infractions au livre IV.
+  définition opposition_du_procureur_est_ouverte égal à
+    si non ordonnance_concerne_recherche_infractions_livre_IV alors ConsoL512_65OppositionHorsChamp
+    sinon (selon information_du_procureur sous forme
+      # LEGIARTI000032224979, alinéa unique : l'information n'a pas été effectuée, l'opposition ne peut pas être ouverte.
+      -- ConsoL512_65InformationNonEffectuée : ConsoL512_65OppositionNonOuverte
+      # LEGIARTI000032224979, alinéa unique : la date de l'information est inconnue.
+      -- ConsoL512_65InformationDateInconnue : ConsoL512_65OppositionÀQualifier
+      # LEGIARTI000032224979, alinéa unique : l'opposition suppose que le procureur ait été informé au plus tard à la date d'évaluation.
+      -- ConsoL512_65InformationLe contenu date_information :
+        si date_information <= date_d_application alors ConsoL512_65OppositionOuverte
+        sinon ConsoL512_65OppositionÀQualifier)
+
+#[test]
+déclaration champ d'application TestConsoL512_65InformationAvantSaisine:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65InformationAvantSaisine:
+  # LEGIARTI000032224979, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; information antérieure à la saisine.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-06-01|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineLe contenu |2016-06-15|
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65InformationPréalableRespectée
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_65HorsChamp:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65HorsChamp:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : l'ordonnance ne concerne pas la recherche d'infractions au livre IV.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à faux
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-06-01|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineLe contenu |2016-06-15|
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65RégularitéHorsChamp
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL512_65InformationNonEffectueeSaisineInconnue:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65InformationNonEffectueeSaisineInconnue:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : information non effectuée, saisine inconnue ; le défaut connu suffit.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationNonEffectuée
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineDateInconnue
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65InformationPréalableNonRespectée
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionNonOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_65InformationDateInconnue:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65InformationDateInconnue:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la date de l'information est inconnue.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationDateInconnue
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineLe contenu |2016-06-15|
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65RégularitéÀQualifier
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_65SaisineDateInconnue:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65SaisineDateInconnue:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la date de saisine est inconnue ; l'opposition ne dépend pas d'elle.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-06-01|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineDateInconnue
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65RégularitéÀQualifier
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_65SaisineNonFaite:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65SaisineNonFaite:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : saisine non encore intervenue, information datée.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-06-01|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineNonFaite
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65RégularitéÀQualifier
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_65InformationApresSaisine:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65InformationApresSaisine:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : information postérieure à la saisine.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-06-20|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineLe contenu |2016-06-15|
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65InformationPréalableNonRespectée
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_65DatesEgales:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65DatesEgales:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : information et saisine le même jour, l'ordre dans la journée n'est pas établi.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-06-10|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineLe contenu |2016-06-10|
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65RégularitéÀQualifier
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_65InformationFuture:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65InformationFuture:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : information et saisine postérieures à la date d'évaluation.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-08-01|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineLe contenu |2016-08-15|
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65RégularitéÀQualifier
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_65SaisineFuture:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65SaisineFuture:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la saisine est postérieure à la date d'évaluation, l'information est passée.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-06-01|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineLe contenu |2016-08-15|
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65RégularitéÀQualifier
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionOuverte
+
+#[test]
+déclaration champ d'application TestConsoL512_65InformationALaDateDEvaluation:
+  cas champ d'application ConsoL512_65
+
+champ d'application TestConsoL512_65InformationALaDateDEvaluation:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : information exactement à la date d'évaluation, borne incluse pour l'opposition.
+  définition cas.ordonnance_concerne_recherche_infractions_livre_IV égal à vrai
+  définition cas.information_du_procureur égal à ConsoL512_65InformationLe contenu |2016-07-01|
+  définition cas.saisine_du_juge_des_libertés_et_de_la_détention égal à ConsoL512_65SaisineLe contenu |2016-06-15|
+  assertion cas.régularité_de_l_information_préalable = ConsoL512_65InformationPréalableNonRespectée
+  assertion cas.opposition_du_procureur_est_ouverte = ConsoL512_65OppositionOuverte
+```

@@ -1,0 +1,106 @@
+#### Article L134-8|LEGIARTI000031685828
+
+Cette compensation ne doit pas avoir pour effet d'abaisser le taux moyen des cotisations d'accidents du travail du régime agricole à un niveau inférieur à celui du taux moyen interprofessionnel du régime général.
+
+Interface `PlancherCotisationsAccidentsTravailRégimeAgricoleL134_8@v1`. Version applicable à compter du 2015-12-23, sans date de fin connue.
+
+Ce champ d'application contrôle le plancher posé par l'article L134-8 du Code de la sécurité sociale : il compare le taux moyen des cotisations d'accidents du travail du régime agricole après compensation au taux moyen interprofessionnel du régime général, et rend l'écart signé entre ces deux taux. Les taux sont exprimés en pourcentage sous forme décimale (`5,20` vaut 5,20 %) ; un taux optionnel `Absent` signifie seulement que la valeur n'est pas reçue.
+
+```catala
+déclaration énumération L134_8Plancher:
+  -- PlancherRespecté
+  -- PlancherNonRespecté
+  -- PlancherDonnéeManquante
+
+déclaration champ d'application PlancherCotisationsAccidentsTravailRégimeAgricoleL134_8:
+  entrée date_d_application contenu date
+  entrée taux_moyen_des_cotisations_d_accidents_du_travail_du_régime_agricole_après_compensation contenu optionnel de décimal
+  entrée taux_moyen_interprofessionnel_du_régime_général contenu optionnel de décimal
+  résultat plancher_respecté contenu L134_8Plancher
+  résultat écart_au_plancher contenu optionnel de décimal
+
+champ d'application PlancherCotisationsAccidentsTravailRégimeAgricoleL134_8:
+  # LEGIARTI000031685828, version applicable du 2015-12-23 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-23|
+
+  # CSS, article L134-8, alinéa unique : la compensation ne doit pas avoir pour effet d'abaisser le taux agricole à un niveau inférieur au taux général (l'égalité est permise).
+  définition plancher_respecté égal à
+    selon taux_moyen_des_cotisations_d_accidents_du_travail_du_régime_agricole_après_compensation sous forme
+    -- Présent contenu taux_agricole : (selon taux_moyen_interprofessionnel_du_régime_général sous forme
+      -- Présent contenu taux_general : si taux_agricole >= taux_general alors PlancherRespecté sinon PlancherNonRespecté
+      -- Absent : PlancherDonnéeManquante)
+    -- Absent : PlancherDonnéeManquante
+
+  # CSS, article L134-8, alinéa unique : écart entre le taux agricole et le taux général, négatif en cas d'abaissement prohibé.
+  définition écart_au_plancher égal à
+    selon taux_moyen_des_cotisations_d_accidents_du_travail_du_régime_agricole_après_compensation sous forme
+    -- Présent contenu taux_agricole : (selon taux_moyen_interprofessionnel_du_régime_général sous forme
+      -- Présent contenu taux_general : Présent contenu (taux_agricole - taux_general)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestPlancherL134_8AuDessus:
+  cas champ d'application PlancherCotisationsAccidentsTravailRégimeAgricoleL134_8
+
+champ d'application TestPlancherL134_8AuDessus:
+  # LEGIARTI000031685828, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5,20 - 4,10 = 1,10.
+  définition cas.taux_moyen_des_cotisations_d_accidents_du_travail_du_régime_agricole_après_compensation égal à Présent contenu 5,20
+  définition cas.taux_moyen_interprofessionnel_du_régime_général égal à Présent contenu 4,10
+  assertion cas.plancher_respecté = PlancherRespecté
+  assertion cas.écart_au_plancher = Présent contenu 1,10
+
+#[test]
+déclaration champ d'application TestPlancherL134_8Egalite:
+  cas champ d'application PlancherCotisationsAccidentsTravailRégimeAgricoleL134_8
+
+champ d'application TestPlancherL134_8Egalite:
+  # LEGIARTI000031685828, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'article n'interdit que le niveau inférieur, l'égalité est permise et l'écart est nul.
+  définition cas.taux_moyen_des_cotisations_d_accidents_du_travail_du_régime_agricole_après_compensation égal à Présent contenu 4,00
+  définition cas.taux_moyen_interprofessionnel_du_régime_général égal à Présent contenu 4,00
+  assertion cas.plancher_respecté = PlancherRespecté
+  assertion cas.écart_au_plancher = Présent contenu 0,00
+
+#[test]
+déclaration champ d'application TestPlancherL134_8EnDessous:
+  cas champ d'application PlancherCotisationsAccidentsTravailRégimeAgricoleL134_8
+
+champ d'application TestPlancherL134_8EnDessous:
+  # LEGIARTI000031685828, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3,50 - 4,20 = -0,70, l'abaissement est prohibé.
+  définition cas.taux_moyen_des_cotisations_d_accidents_du_travail_du_régime_agricole_après_compensation égal à Présent contenu 3,50
+  définition cas.taux_moyen_interprofessionnel_du_régime_général égal à Présent contenu 4,20
+  assertion cas.plancher_respecté = PlancherNonRespecté
+  assertion cas.écart_au_plancher = Présent contenu -0,70
+
+#[test]
+déclaration champ d'application TestPlancherL134_8TauxAgricoleManquant:
+  cas champ d'application PlancherCotisationsAccidentsTravailRégimeAgricoleL134_8
+
+champ d'application TestPlancherL134_8TauxAgricoleManquant:
+  # LEGIARTI000031685828, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : le taux agricole n'est pas reçu, aucun plancher ne peut être vérifié.
+  définition cas.taux_moyen_des_cotisations_d_accidents_du_travail_du_régime_agricole_après_compensation égal à Absent
+  définition cas.taux_moyen_interprofessionnel_du_régime_général égal à Présent contenu 4,10
+  assertion cas.plancher_respecté = PlancherDonnéeManquante
+  assertion cas.écart_au_plancher = Absent
+
+#[test]
+déclaration champ d'application TestPlancherL134_8TauxGeneralManquant:
+  cas champ d'application PlancherCotisationsAccidentsTravailRégimeAgricoleL134_8
+
+champ d'application TestPlancherL134_8TauxGeneralManquant:
+  # LEGIARTI000031685828, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-23|
+  # Cas d'essai synthétique : le taux interprofessionnel n'est pas reçu, aucun plancher ne peut être vérifié.
+  définition cas.taux_moyen_des_cotisations_d_accidents_du_travail_du_régime_agricole_après_compensation égal à Présent contenu 5,20
+  définition cas.taux_moyen_interprofessionnel_du_régime_général égal à Absent
+  assertion cas.plancher_respecté = PlancherDonnéeManquante
+  assertion cas.écart_au_plancher = Absent
+```

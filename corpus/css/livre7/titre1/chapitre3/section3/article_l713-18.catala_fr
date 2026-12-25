@@ -1,0 +1,286 @@
+#### Article L713-18|LEGIARTI000006744036
+
+La couverture des risques mentionnés aux articles L. 713-3, L. 713-5 et L. 713-6 est assurée par une cotisation des bénéficiaires, dont le taux ne pourra être supérieur à celui imposé aux fonctionnaires civils et, pour ceux qui sont en activité, une cotisation de l'Etat dont le taux est fixé dans les mêmes conditions que pour les fonctionnaires civils. Il est toutefois tenu compte, pour le calcul du taux de la cotisation imposée aux bénéficiaires, des avantages acquis auxquels leur donne droit leur statut antérieur. L'assiette et les modalités de recouvrement de ces cotisations sont fixées par le décret prévu à l'article L. 713-23.
+
+Interface `PlafondCotisationMilitaires@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+La sortie `plafond_bénéficiaire` compare, pour un bénéficiaire couvert, le taux qui lui est imputé à celui des fonctionnaires civils, après déduction de l'avantage acquis en points de taux lorsqu'il est chiffré et imputé ; un avantage absent ne déduit aucun point et, si l'imputation n'est pas tranchée tout en changeant le constat, la valeur est `ÀQualifier`. La sortie `cotisation_état_due` vaut seulement si le bénéficiaire est couvert et en activité, le taux de cette cotisation étant renvoyé à un décret hors du présent article.
+
+```catala
+déclaration énumération L713_18ConstatPlafond:
+  -- SousLePlafond
+  -- AuDessusDuPlafond
+  -- PlafondNonApplicable
+  -- ÀQualifier
+  -- Indéterminé
+
+déclaration champ d'application PlafondCotisationMilitaires:
+  entrée date_d_application contenu date
+  entrée bénéficiaire_couvert contenu booléen
+  entrée taux_cotisation_bénéficiaire contenu optionnel de décimal
+  entrée taux_cotisation_fonctionnaires_civils contenu optionnel de décimal
+  entrée avantages_acquis_en_points_de_taux contenu optionnel de décimal
+  entrée appréciation_taux_fourni_avant_avantages_acquis contenu optionnel de booléen
+  entrée bénéficiaire_en_activité contenu booléen
+  résultat plafond_bénéficiaire contenu L713_18ConstatPlafond
+  résultat cotisation_état_due contenu booléen
+  interne taux_effectif_avant_imputation contenu optionnel de décimal
+  interne taux_effectif_retenu contenu optionnel de décimal
+  interne taux_bénéficiaire_présent contenu booléen
+  interne taux_fonctionnaires_civils_présent contenu booléen
+  interne appréciation_absente contenu booléen
+  interne un_taux_manque contenu booléen
+  interne taux_sans_imputation_supérieur_au_plafond contenu booléen
+  interne taux_avant_imputation_supérieur_au_plafond contenu booléen
+  interne constats_des_deux_imputations_identiques contenu booléen
+  interne taux_effectif_retenu_supérieur_au_plafond contenu booléen
+  interne imputation_non_tranchée_décisive contenu booléen
+
+champ d'application PlafondCotisationMilitaires:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # CSS, article L713-18, alinéa 2 : il est tenu compte des avantages acquis ; un avantage absent ne déduit aucun point, un avantage chiffré est déduit du taux fourni avant imputation.
+  définition taux_effectif_avant_imputation égal à
+    selon taux_cotisation_bénéficiaire sous forme
+    -- Absent : Absent
+    -- Présent contenu taux_fourni :
+        (selon avantages_acquis_en_points_de_taux sous forme
+        -- Absent : Présent contenu taux_fourni
+        -- Présent contenu points_avantage : Présent contenu (taux_fourni - points_avantage))
+
+  # CSS, article L713-18, alinéas 1 et 2 : le taux retenu est celui après imputation lorsque l'appréciation reçue le dit ; à défaut d'appréciation, le repli sur le taux avant imputation ne sert que si les deux constats coïncident, sinon ÀQualifier l'emporte.
+  définition taux_effectif_retenu égal à
+    selon appréciation_taux_fourni_avant_avantages_acquis sous forme
+    -- Absent : taux_effectif_avant_imputation
+    -- Présent contenu appréciation_fournie :
+        si appréciation_fournie alors taux_effectif_avant_imputation
+        sinon taux_cotisation_bénéficiaire
+
+  # CSS, article L713-18, alinéa 1 : la comparaison suppose les deux taux fournis.
+  définition taux_bénéficiaire_présent égal à
+    selon taux_cotisation_bénéficiaire sous forme
+    -- Absent : faux
+    -- Présent contenu taux_fourni : vrai
+
+  définition taux_fonctionnaires_civils_présent égal à
+    selon taux_cotisation_fonctionnaires_civils sous forme
+    -- Absent : faux
+    -- Présent contenu taux_civil : vrai
+
+  définition appréciation_absente égal à
+    selon appréciation_taux_fourni_avant_avantages_acquis sous forme
+    -- Absent : vrai
+    -- Présent contenu appréciation_fournie : faux
+
+  définition un_taux_manque égal à
+    selon taux_cotisation_bénéficiaire sous forme
+    -- Absent : vrai
+    -- Présent contenu taux_fourni : non taux_fonctionnaires_civils_présent
+
+  # CSS, article L713-18, alinéa 1 : est au-dessus du plafond le taux strictement supérieur à celui imposé aux fonctionnaires civils.
+  définition taux_sans_imputation_supérieur_au_plafond égal à
+    selon taux_cotisation_bénéficiaire sous forme
+    -- Absent : faux
+    -- Présent contenu taux_fourni :
+        (selon taux_cotisation_fonctionnaires_civils sous forme
+        -- Absent : faux
+        -- Présent contenu taux_civil : taux_fourni > taux_civil)
+
+  # CSS, article L713-18, alinéas 1 et 2 : le taux avant imputation de l'avantage acquis est comparé au taux des fonctionnaires civils.
+  définition taux_avant_imputation_supérieur_au_plafond égal à
+    selon taux_effectif_avant_imputation sous forme
+    -- Absent : faux
+    -- Présent contenu taux_calculé_avant :
+        (selon taux_cotisation_fonctionnaires_civils sous forme
+        -- Absent : faux
+        -- Présent contenu taux_civil : taux_calculé_avant > taux_civil)
+
+  # CSS, article L713-18, alinéa 2 : les deux imputations possibles sont le taux déjà net et le taux avant déduction de l'avantage acquis.
+  définition constats_des_deux_imputations_identiques égal à (taux_sans_imputation_supérieur_au_plafond et taux_avant_imputation_supérieur_au_plafond) ou (non taux_sans_imputation_supérieur_au_plafond et non taux_avant_imputation_supérieur_au_plafond)
+
+  # CSS, article L713-18, alinéa 1 : le taux effectif retenu est comparé au taux des fonctionnaires civils.
+  définition taux_effectif_retenu_supérieur_au_plafond égal à
+    selon taux_effectif_retenu sous forme
+    -- Absent : faux
+    -- Présent contenu taux_retenu :
+        (selon taux_cotisation_fonctionnaires_civils sous forme
+        -- Absent : faux
+        -- Présent contenu taux_civil : taux_retenu > taux_civil)
+
+  # CSS, article L713-18, alinéa 2 : sans appréciation reçue, seule une différence de constat entre les deux imputations rend le plafond à qualifier.
+  définition imputation_non_tranchée_décisive égal à taux_bénéficiaire_présent et taux_fonctionnaires_civils_présent et appréciation_absente et non constats_des_deux_imputations_identiques
+
+  # CSS, article L713-18, alinéa 1 : la cotisation de l'Etat est due pour les bénéficiaires en activité ; l'article ne fixe pas son taux, renvoyé aux mêmes conditions que celles des fonctionnaires civils.
+  définition cotisation_état_due égal à bénéficiaire_couvert et bénéficiaire_en_activité
+
+  # CSS, article L713-18, alinéa 1 : le taux du bénéficiaire ne pourra être supérieur à celui imposé aux fonctionnaires civils.
+  étiquette constat_calcule
+  définition plafond_bénéficiaire sous condition bénéficiaire_couvert conséquence égal à
+    si taux_effectif_retenu_supérieur_au_plafond alors AuDessusDuPlafond
+    sinon SousLePlafond
+
+  # CSS, article L713-18, alinéa 1 : si un des deux taux à comparer n'est pas fourni, le plafond ne peut pas être constaté.
+  exception constat_calcule
+  définition plafond_bénéficiaire sous condition bénéficiaire_couvert et un_taux_manque conséquence égal à Indéterminé
+
+  # CSS, article L713-18, alinéa 2 : l'article impose de tenir compte des avantages acquis sans dire si le taux fourni les déduit déjà ; si les deux lectures donnent des constats différents, le constat est à qualifier.
+  exception constat_calcule
+  définition plafond_bénéficiaire sous condition bénéficiaire_couvert et imputation_non_tranchée_décisive conséquence égal à ÀQualifier
+
+  # CSS, article L713-18, alinéa 1 : la cotisation des bénéficiaires ne vise que les bénéficiaires couverts par les risques mentionnés aux articles L. 713-3, L. 713-5 et L. 713-6.
+  définition plafond_bénéficiaire sous condition non bénéficiaire_couvert conséquence égal à PlafondNonApplicable
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesSousLePlafond:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesSousLePlafond:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,02 est inférieur ou égal à 0,03.
+  définition cas.bénéficiaire_couvert égal à vrai
+  définition cas.taux_cotisation_bénéficiaire égal à Présent contenu 0,02
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Présent contenu 0,03
+  définition cas.avantages_acquis_en_points_de_taux égal à Absent
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Présent contenu faux
+  définition cas.bénéficiaire_en_activité égal à vrai
+  assertion cas.plafond_bénéficiaire = SousLePlafond
+  assertion cas.cotisation_état_due = vrai
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesAuDessusDuPlafond:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesAuDessusDuPlafond:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,04 est supérieur à 0,03.
+  définition cas.bénéficiaire_couvert égal à vrai
+  définition cas.taux_cotisation_bénéficiaire égal à Présent contenu 0,04
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Présent contenu 0,03
+  définition cas.avantages_acquis_en_points_de_taux égal à Absent
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Présent contenu faux
+  définition cas.bénéficiaire_en_activité égal à faux
+  assertion cas.plafond_bénéficiaire = AuDessusDuPlafond
+  assertion cas.cotisation_état_due = faux
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesNonApplicable:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesNonApplicable:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le bénéficiaire n'est pas couvert, malgré un taux supérieur et une activité vraie.
+  définition cas.bénéficiaire_couvert égal à faux
+  définition cas.taux_cotisation_bénéficiaire égal à Présent contenu 0,04
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Présent contenu 0,03
+  définition cas.avantages_acquis_en_points_de_taux égal à Présent contenu 0,01
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Présent contenu vrai
+  définition cas.bénéficiaire_en_activité égal à vrai
+  assertion cas.plafond_bénéficiaire = PlafondNonApplicable
+  assertion cas.cotisation_état_due = faux
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesIndetermineSansTauxBeneficiaire:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesIndetermineSansTauxBeneficiaire:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux du bénéficiaire est absent, mais la cotisation de l'Etat reste due pour un bénéficiaire couvert en activité.
+  définition cas.bénéficiaire_couvert égal à vrai
+  définition cas.taux_cotisation_bénéficiaire égal à Absent
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Présent contenu 0,03
+  définition cas.avantages_acquis_en_points_de_taux égal à Absent
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Présent contenu faux
+  définition cas.bénéficiaire_en_activité égal à vrai
+  assertion cas.plafond_bénéficiaire = Indéterminé
+  assertion cas.cotisation_état_due = vrai
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesIndetermineSansTauxCivils:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesIndetermineSansTauxCivils:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux des fonctionnaires civils est absent.
+  définition cas.bénéficiaire_couvert égal à vrai
+  définition cas.taux_cotisation_bénéficiaire égal à Présent contenu 0,02
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Absent
+  définition cas.avantages_acquis_en_points_de_taux égal à Absent
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Présent contenu faux
+  définition cas.bénéficiaire_en_activité égal à faux
+  assertion cas.plafond_bénéficiaire = Indéterminé
+  assertion cas.cotisation_état_due = faux
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesAQualifier:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesAQualifier:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans imputation 0,04 est supérieur à 0,03, mais après imputation 0,04 - 0,02 = 0,02 est inférieur ou égal à 0,03.
+  définition cas.bénéficiaire_couvert égal à vrai
+  définition cas.taux_cotisation_bénéficiaire égal à Présent contenu 0,04
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Présent contenu 0,03
+  définition cas.avantages_acquis_en_points_de_taux égal à Présent contenu 0,02
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Absent
+  définition cas.bénéficiaire_en_activité égal à vrai
+  assertion cas.plafond_bénéficiaire = ÀQualifier
+  assertion cas.cotisation_état_due = vrai
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesAvantageImpute:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesAvantageImpute:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux est fourni avant imputation, donc 0,04 - 0,02 = 0,02 est inférieur ou égal à 0,03.
+  définition cas.bénéficiaire_couvert égal à vrai
+  définition cas.taux_cotisation_bénéficiaire égal à Présent contenu 0,04
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Présent contenu 0,03
+  définition cas.avantages_acquis_en_points_de_taux égal à Présent contenu 0,02
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Présent contenu vrai
+  définition cas.bénéficiaire_en_activité égal à faux
+  assertion cas.plafond_bénéficiaire = SousLePlafond
+  assertion cas.cotisation_état_due = faux
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesImputationNonDecisive:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesImputationNonDecisive:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans imputation 0,02 est inférieur ou égal à 0,03 et après imputation 0,02 - 0,01 = 0,01 est aussi inférieur ou égal à 0,03.
+  définition cas.bénéficiaire_couvert égal à vrai
+  définition cas.taux_cotisation_bénéficiaire égal à Présent contenu 0,02
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Présent contenu 0,03
+  définition cas.avantages_acquis_en_points_de_taux égal à Présent contenu 0,01
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Absent
+  définition cas.bénéficiaire_en_activité égal à vrai
+  assertion cas.plafond_bénéficiaire = SousLePlafond
+  assertion cas.cotisation_état_due = vrai
+
+#[test]
+déclaration champ d'application TestPlafondCotisationMilitairesTauxDejaNet:
+  cas champ d'application PlafondCotisationMilitaires
+
+champ d'application TestPlafondCotisationMilitairesTauxDejaNet:
+  # LEGIARTI000006744036, version applicable du 1985-12-21 : le premier jour de la version est testé.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le taux fourni est déjà net, donc 0,04 reste supérieur à 0,03 sans seconde déduction de 0,02.
+  définition cas.bénéficiaire_couvert égal à vrai
+  définition cas.taux_cotisation_bénéficiaire égal à Présent contenu 0,04
+  définition cas.taux_cotisation_fonctionnaires_civils égal à Présent contenu 0,03
+  définition cas.avantages_acquis_en_points_de_taux égal à Présent contenu 0,02
+  définition cas.appréciation_taux_fourni_avant_avantages_acquis égal à Présent contenu faux
+  définition cas.bénéficiaire_en_activité égal à vrai
+  assertion cas.plafond_bénéficiaire = AuDessusDuPlafond
+  assertion cas.cotisation_état_due = vrai
+```

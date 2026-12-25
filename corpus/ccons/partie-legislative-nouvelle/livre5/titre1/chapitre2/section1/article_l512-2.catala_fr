@@ -1,0 +1,110 @@
+#### Article L512-2|LEGIARTI000032225132
+
+Les infractions et les manquements sont constatés par des procès-verbaux, qui font foi jusqu'à preuve contraire.
+
+Interface `ConsoL512_2@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL512_2EtatFait:
+  -- ConsoL512_2FaitEtabli
+  -- ConsoL512_2FaitNonEtabli
+  -- ConsoL512_2FaitInconnu
+
+déclaration énumération ConsoL512_2PreuveContraire:
+  -- ConsoL512_2AucunePreuveContraire
+  -- ConsoL512_2PreuveContraireEtablie
+  -- ConsoL512_2PreuveContraireInconnue
+
+déclaration énumération ConsoL512_2IssueForceProbante:
+  -- ConsoL512_2ForceProbanteDuProcesVerbal
+  -- ConsoL512_2PreuveContraireEcartantLaForceProbante
+  -- ConsoL512_2ForceProbanteHorsChamp
+  -- ConsoL512_2ForceProbanteAQualifier
+
+déclaration champ d'application ConsoL512_2:
+  entrée date_d_application contenu date
+  entrée constatation_d_infraction_ou_de_manquement_par_proces_verbal contenu ConsoL512_2EtatFait
+  entrée preuve_contraire contenu ConsoL512_2PreuveContraire
+  résultat force_probante_du_proces_verbal contenu ConsoL512_2IssueForceProbante
+  interne issue_de_la_preuve_contraire contenu ConsoL512_2IssueForceProbante
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL512_2:
+  # LEGIARTI000032225132, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-2, alinéa unique : « Les infractions et les manquements sont constatés par des procès-verbaux, qui font foi jusqu'à preuve contraire. » La preuve contraire écarte la force probante ; son inconnue empêche de conclure.
+  définition issue_de_la_preuve_contraire égal à
+    selon preuve_contraire sous forme
+    -- ConsoL512_2AucunePreuveContraire : ConsoL512_2ForceProbanteDuProcesVerbal
+    -- ConsoL512_2PreuveContraireEtablie : ConsoL512_2PreuveContraireEcartantLaForceProbante
+    -- ConsoL512_2PreuveContraireInconnue : ConsoL512_2ForceProbanteAQualifier
+
+  # Article L512-2, alinéa unique : la constatation par procès-verbal est la condition de champ ; hors de cette constatation, la force probante est hors champ.
+  définition force_probante_du_proces_verbal égal à
+    selon constatation_d_infraction_ou_de_manquement_par_proces_verbal sous forme
+    -- ConsoL512_2FaitEtabli : issue_de_la_preuve_contraire
+    -- ConsoL512_2FaitNonEtabli : ConsoL512_2ForceProbanteHorsChamp
+    -- ConsoL512_2FaitInconnu : ConsoL512_2ForceProbanteAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_2ForceProbante:
+  cas champ d'application ConsoL512_2
+
+champ d'application TestConsoL512_2ForceProbante:
+  # LEGIARTI000032225132, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : constatation par procès-verbal établie, aucune preuve contraire ; le procès-verbal fait foi.
+  définition cas.constatation_d_infraction_ou_de_manquement_par_proces_verbal égal à ConsoL512_2FaitEtabli
+  définition cas.preuve_contraire égal à ConsoL512_2AucunePreuveContraire
+  assertion cas.force_probante_du_proces_verbal = ConsoL512_2ForceProbanteDuProcesVerbal
+
+#[test]
+déclaration champ d'application TestConsoL512_2PreuveContraireEcartante:
+  cas champ d'application ConsoL512_2
+
+champ d'application TestConsoL512_2PreuveContraireEcartante:
+  # LEGIARTI000032225132, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : constatation par procès-verbal établie, preuve contraire établie ; la preuve contraire écarte la force probante.
+  définition cas.constatation_d_infraction_ou_de_manquement_par_proces_verbal égal à ConsoL512_2FaitEtabli
+  définition cas.preuve_contraire égal à ConsoL512_2PreuveContraireEtablie
+  assertion cas.force_probante_du_proces_verbal = ConsoL512_2PreuveContraireEcartantLaForceProbante
+
+#[test]
+déclaration champ d'application TestConsoL512_2PreuveContraireInconnue:
+  cas champ d'application ConsoL512_2
+
+champ d'application TestConsoL512_2PreuveContraireInconnue:
+  # LEGIARTI000032225132, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : constatation par procès-verbal établie, preuve contraire inconnue ; le cas est à qualifier.
+  définition cas.constatation_d_infraction_ou_de_manquement_par_proces_verbal égal à ConsoL512_2FaitEtabli
+  définition cas.preuve_contraire égal à ConsoL512_2PreuveContraireInconnue
+  assertion cas.force_probante_du_proces_verbal = ConsoL512_2ForceProbanteAQualifier
+
+#[test]
+déclaration champ d'application TestConsoL512_2HorsChamp:
+  cas champ d'application ConsoL512_2
+
+champ d'application TestConsoL512_2HorsChamp:
+  # LEGIARTI000032225132, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : constatation non faite par procès-verbal ; le procès-verbal est hors champ.
+  définition cas.constatation_d_infraction_ou_de_manquement_par_proces_verbal égal à ConsoL512_2FaitNonEtabli
+  définition cas.preuve_contraire égal à ConsoL512_2AucunePreuveContraire
+  assertion cas.force_probante_du_proces_verbal = ConsoL512_2ForceProbanteHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL512_2ConstatationInconnue:
+  cas champ d'application ConsoL512_2
+
+champ d'application TestConsoL512_2ConstatationInconnue:
+  # LEGIARTI000032225132, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : constatation inconnue ; le cas est à qualifier.
+  définition cas.constatation_d_infraction_ou_de_manquement_par_proces_verbal égal à ConsoL512_2FaitInconnu
+  définition cas.preuve_contraire égal à ConsoL512_2AucunePreuveContraire
+  assertion cas.force_probante_du_proces_verbal = ConsoL512_2ForceProbanteAQualifier
+```

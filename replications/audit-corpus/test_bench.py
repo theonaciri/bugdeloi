@@ -38,6 +38,29 @@ class Bench(unittest.TestCase):
             "5\tLEGIARTI000000000001,LEGIARTI000000000002\tR1", "6\t-\t-",
         ])
 
+    def test_index_rejects_free_text_in_finding_id(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, "audit.csv")
+            path.write_text("PR historique;LEGIARTI;ID du constat\n#5;;texte libre à ne pas importer\n")
+            result = self.cli("index", str(path))
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+
+    def test_pinned_source_checks_quote_and_version(self):
+        case = self.cases["C001"]
+        header = f"Source [LEGI {case['legi']}](https://example.test), version applicable du {case['versionDate']}."
+        fiche = f"# Article\n\n{header}\n\n> {case['source']}\n\n## Analyse"
+        bench.verify_source_text(case, fiche)
+        with self.assertRaises(ValueError):
+            bench.verify_source_text(case, fiche.replace(case["versionDate"], "2015-01-01"))
+        with self.assertRaises(ValueError):
+            bench.verify_source_text(case, fiche.replace("> " + case["source"], "> Autre texte") + "\n\n> " + case["source"])
+
+    def test_score_rejects_duplicate_or_empty_lot(self):
+        for ids in ([], ["C001", "C001"]):
+            with self.assertRaises(ValueError):
+                bench.score(ids, {}, self.cases)
+
     def test_lookup_paginates_without_dropping_matches(self):
         a = json.loads(self.cli("find", "--pr", "872", "--limit", "1").stdout)
         b = json.loads(self.cli("find", "--pr", "872", "--limit", "1", "--offset", "1").stdout)

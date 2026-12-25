@@ -1,0 +1,109 @@
+#### Article L621-16|LEGIARTI000032751856
+
+Lorsque la Commission des sanctions de l'Autorité des marchés financiers a prononcé une sanction pécuniaire devenue définitive avant que le juge pénal ait statué définitivement sur des faits connexes, celui-ci peut ordonner que la sanction pécuniaire s'impute sur l'amende qu'il prononce.
+
+Interface `CmfL621_16ImputationSanction@v1`. Version applicable à compter du 2016-06-23, sans date de fin connue.
+
+La Commission des sanctions doit avoir rendu définitive une sanction pécuniaire avant le statut pénal définitif sur des faits connexes ; le juge pénal peut alors ordonner l’imputation. Les faits, la décision et les montants sont fournis en entrée ; la sortie donne l’amende après imputation, ou `Absent` si aucune imputation n’est ordonnable ou ordonnée.
+
+```catala
+déclaration champ d'application CmfL621_16ImputationSanction:
+  entrée date_d_application contenu date
+  entrée sanction_pécuniaire_devenue_définitive_avant_statut_pénal_définitif_sur_des_faits_connexes contenu booléen
+  entrée faits_connexes contenu booléen
+  entrée montant_de_la_sanction_pécuniaire contenu argent
+  entrée montant_de_l_amende_prononcée_par_le_juge_pénal contenu argent
+  entrée imputation_ordonnée_par_le_juge_pénal contenu booléen
+  résultat imputation_ordonnable contenu booléen
+  résultat montant_de_l_amende_après_imputation contenu optionnel de argent
+
+champ d'application CmfL621_16ImputationSanction:
+  # LEGIARTI000032751856, version applicable du 2016-06-23 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-06-23|
+
+  # LEGIARTI000032751856, alinéa unique : l’imputation suppose une sanction définitive avant le statut pénal définitif et des faits connexes.
+  définition imputation_ordonnable égal à
+    sanction_pécuniaire_devenue_définitive_avant_statut_pénal_définitif_sur_des_faits_connexes et faits_connexes
+
+  # LEGIARTI000032751856, alinéa unique : le juge peut ordonner l’imputation ; sans décision ordonnant l’imputation, aucun montant n’est imputé (absence, pas zéro).
+  définition montant_de_l_amende_après_imputation égal à
+    si imputation_ordonnable et imputation_ordonnée_par_le_juge_pénal alors
+      # LEGIARTI000032751856, alinéa unique : l’imputation ne rend pas l’amende négative ; plancher à zéro.
+      Présent contenu (si (montant_de_l_amende_prononcée_par_le_juge_pénal - montant_de_la_sanction_pécuniaire) < 0,00 € alors 0,00 € sinon montant_de_l_amende_prononcée_par_le_juge_pénal - montant_de_la_sanction_pécuniaire)
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestCmfL621_16ImputationSanctionCasGeneral:
+  cas champ d'application CmfL621_16ImputationSanction
+
+champ d'application TestCmfL621_16ImputationSanctionCasGeneral:
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € − 400 € = 600 €.
+  définition cas.date_d_application égal à |2016-06-23|
+  définition cas.sanction_pécuniaire_devenue_définitive_avant_statut_pénal_définitif_sur_des_faits_connexes égal à vrai
+  définition cas.faits_connexes égal à vrai
+  définition cas.montant_de_la_sanction_pécuniaire égal à 400 €
+  définition cas.montant_de_l_amende_prononcée_par_le_juge_pénal égal à 1 000 €
+  définition cas.imputation_ordonnée_par_le_juge_pénal égal à vrai
+  assertion cas.imputation_ordonnable = vrai
+  assertion cas.montant_de_l_amende_après_imputation = Présent contenu 600 €
+
+#[test]
+déclaration champ d'application TestCmfL621_16ImputationSanctionSanctionNonDefinitive:
+  cas champ d'application CmfL621_16ImputationSanction
+
+champ d'application TestCmfL621_16ImputationSanctionSanctionNonDefinitive:
+  # Cas d’essai synthétique : la condition chronologique est fausse, donc aucune imputation n’est ordonnable.
+  définition cas.date_d_application égal à |2016-06-23|
+  définition cas.sanction_pécuniaire_devenue_définitive_avant_statut_pénal_définitif_sur_des_faits_connexes égal à faux
+  définition cas.faits_connexes égal à vrai
+  définition cas.montant_de_la_sanction_pécuniaire égal à 400 €
+  définition cas.montant_de_l_amende_prononcée_par_le_juge_pénal égal à 1 000 €
+  définition cas.imputation_ordonnée_par_le_juge_pénal égal à vrai
+  assertion cas.imputation_ordonnable = faux
+  assertion cas.montant_de_l_amende_après_imputation = Absent
+
+#[test]
+déclaration champ d'application TestCmfL621_16ImputationSanctionFaitsNonConnexes:
+  cas champ d'application CmfL621_16ImputationSanction
+
+champ d'application TestCmfL621_16ImputationSanctionFaitsNonConnexes:
+  # Cas d’essai synthétique : les faits ne sont pas connexes, donc aucune imputation n’est ordonnable.
+  définition cas.date_d_application égal à |2016-06-23|
+  définition cas.sanction_pécuniaire_devenue_définitive_avant_statut_pénal_définitif_sur_des_faits_connexes égal à vrai
+  définition cas.faits_connexes égal à faux
+  définition cas.montant_de_la_sanction_pécuniaire égal à 400 €
+  définition cas.montant_de_l_amende_prononcée_par_le_juge_pénal égal à 1 000 €
+  définition cas.imputation_ordonnée_par_le_juge_pénal égal à vrai
+  assertion cas.imputation_ordonnable = faux
+  assertion cas.montant_de_l_amende_après_imputation = Absent
+
+#[test]
+déclaration champ d'application TestCmfL621_16ImputationSanctionImputationNonOrdonnee:
+  cas champ d'application CmfL621_16ImputationSanction
+
+champ d'application TestCmfL621_16ImputationSanctionImputationNonOrdonnee:
+  # Cas d’essai synthétique : l’imputation est ordonnable mais le juge ne l’a pas ordonnée.
+  définition cas.date_d_application égal à |2016-06-23|
+  définition cas.sanction_pécuniaire_devenue_définitive_avant_statut_pénal_définitif_sur_des_faits_connexes égal à vrai
+  définition cas.faits_connexes égal à vrai
+  définition cas.montant_de_la_sanction_pécuniaire égal à 400 €
+  définition cas.montant_de_l_amende_prononcée_par_le_juge_pénal égal à 1 000 €
+  définition cas.imputation_ordonnée_par_le_juge_pénal égal à faux
+  assertion cas.imputation_ordonnable = vrai
+  assertion cas.montant_de_l_amende_après_imputation = Absent
+
+#[test]
+déclaration champ d'application TestCmfL621_16ImputationSanctionPlancherAZero:
+  cas champ d'application CmfL621_16ImputationSanction
+
+champ d'application TestCmfL621_16ImputationSanctionPlancherAZero:
+  # Cas d’essai synthétique : 300 € − 500 € = −200 €, ramené à 0 € ; une imputation ne rend pas l’amende négative.
+  définition cas.date_d_application égal à |2016-06-23|
+  définition cas.sanction_pécuniaire_devenue_définitive_avant_statut_pénal_définitif_sur_des_faits_connexes égal à vrai
+  définition cas.faits_connexes égal à vrai
+  définition cas.montant_de_la_sanction_pécuniaire égal à 500 €
+  définition cas.montant_de_l_amende_prononcée_par_le_juge_pénal égal à 300 €
+  définition cas.imputation_ordonnée_par_le_juge_pénal égal à vrai
+  assertion cas.imputation_ordonnable = vrai
+  assertion cas.montant_de_l_amende_après_imputation = Présent contenu 0,00 €
+```

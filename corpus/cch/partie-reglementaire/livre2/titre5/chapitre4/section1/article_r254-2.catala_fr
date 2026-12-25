@@ -1,0 +1,110 @@
+#### Article R254-2|LEGIARTI000032792430
+
+Est annexée au contrat de location ou de cession des droits réels, conclu en application des articles L. 254-1 et suivants, une copie de l'avis d'imposition ou de non-imposition du ou des occupants établi au titre de l'avant-dernière année précédant celle de la signature du contrat.
+
+Interface `CchR254_2AnnexeAvisImposition@v1`. Version applicable à compter du 2016-06-30, sans date de fin connue.
+
+L'appelant indique si le contrat de location ou de cession de droits réels relève des articles L. 254-1 et suivants, sa date de signature, si les copies d'avis d'imposition ou de non-imposition de tous les occupants sont annexées et, le cas échéant, l'année d'imposition de ces avis. La sortie `année_imposition_requise` donne l'avant-dernière année précédant la signature ; `statut_annexe_avis_imposition_cch_r254_2` qualifie l'annexe exigée.
+
+```catala
+déclaration énumération StatutAnnexeAvisCchR254_2:
+  -- CchR254_2HorsChamp
+  -- CchR254_2Conforme
+  -- CchR254_2NonConforme
+  -- CchR254_2ÀQualifier
+
+déclaration champ d'application CchR254_2AnnexeAvisImposition:
+  entrée date_d_application contenu date
+  entrée contrat_de_location_ou_de_cession_de_droits_réels_conclu_en_application_des_articles_L254_1_et_suivants contenu booléen
+  entrée date_signature_du_contrat contenu date
+  entrée copies_avis_imposition_ou_non_imposition_annexées_pour_tous_les_occupants contenu booléen
+  entrée année_imposition_des_avis_annexés contenu optionnel de entier
+  résultat année_imposition_requise contenu entier
+  résultat statut_annexe_avis_imposition_cch_r254_2 contenu StatutAnnexeAvisCchR254_2
+
+champ d'application CchR254_2AnnexeAvisImposition:
+  # LEGIARTI000032792430, version applicable du 2016-06-30 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-06-30|
+  # LEGIARTI000032792430, alinéa unique : l’avis est établi au titre de l’avant-dernière année précédant celle de la signature du contrat.
+  définition année_imposition_requise égal à (Date.accès_année de date_signature_du_contrat) - 2
+  # LEGIARTI000032792430, alinéa unique : hors du champ des articles L. 254-1 et suivants, aucune annexe n’est exigée.
+  définition statut_annexe_avis_imposition_cch_r254_2 égal à
+    si non contrat_de_location_ou_de_cession_de_droits_réels_conclu_en_application_des_articles_L254_1_et_suivants alors CchR254_2HorsChamp
+    # LEGIARTI000032792430, alinéa unique : une copie de l’avis est annexée pour le ou les occupants.
+    sinon si non copies_avis_imposition_ou_non_imposition_annexées_pour_tous_les_occupants alors CchR254_2NonConforme
+    # LEGIARTI000032792430, alinéa unique : sans année d’imposition connue pour les avis annexés, la conformité reste à qualifier.
+    sinon si année_imposition_des_avis_annexés = Absent alors CchR254_2ÀQualifier
+    # LEGIARTI000032792430, alinéa unique : l’avis doit porter sur l’avant-dernière année précédant la signature.
+    sinon si année_imposition_des_avis_annexés = Présent contenu année_imposition_requise alors CchR254_2Conforme
+    # LEGIARTI000032792430, alinéa unique : un avis portant sur une autre année ne satisfait pas l’exigence d’annexe.
+    sinon CchR254_2NonConforme
+
+#[test]
+déclaration champ d'application TestCchR254_2Conforme:
+  cas champ d'application CchR254_2AnnexeAvisImposition
+
+champ d'application TestCchR254_2Conforme:
+  # LEGIARTI000032792430, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-06-30|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; contrat conclu, avis de 2018 annexés, année requise 2020 − 2 = 2018.
+  définition cas.contrat_de_location_ou_de_cession_de_droits_réels_conclu_en_application_des_articles_L254_1_et_suivants égal à vrai
+  définition cas.date_signature_du_contrat égal à |2020-05-15|
+  définition cas.copies_avis_imposition_ou_non_imposition_annexées_pour_tous_les_occupants égal à vrai
+  définition cas.année_imposition_des_avis_annexés égal à Présent contenu 2018
+  assertion cas.année_imposition_requise = 2018
+  assertion cas.statut_annexe_avis_imposition_cch_r254_2 = CchR254_2Conforme
+
+#[test]
+déclaration champ d'application TestCchR254_2HorsChamp:
+  cas champ d'application CchR254_2AnnexeAvisImposition
+
+champ d'application TestCchR254_2HorsChamp:
+  définition cas.date_d_application égal à |2016-06-30|
+  # Cas d'essai synthétique : contrat hors du champ des articles L. 254-1 et suivants ; l'année requise reste calculée malgré tout.
+  définition cas.contrat_de_location_ou_de_cession_de_droits_réels_conclu_en_application_des_articles_L254_1_et_suivants égal à faux
+  définition cas.date_signature_du_contrat égal à |2020-05-15|
+  définition cas.copies_avis_imposition_ou_non_imposition_annexées_pour_tous_les_occupants égal à vrai
+  définition cas.année_imposition_des_avis_annexés égal à Présent contenu 2018
+  assertion cas.année_imposition_requise = 2018
+  assertion cas.statut_annexe_avis_imposition_cch_r254_2 = CchR254_2HorsChamp
+
+#[test]
+déclaration champ d'application TestCchR254_2NonConformeCopiesAbsentes:
+  cas champ d'application CchR254_2AnnexeAvisImposition
+
+champ d'application TestCchR254_2NonConformeCopiesAbsentes:
+  définition cas.date_d_application égal à |2016-06-30|
+  # Cas d'essai synthétique : contrat dans le champ mais les copies ne sont pas annexées pour tous les occupants.
+  définition cas.contrat_de_location_ou_de_cession_de_droits_réels_conclu_en_application_des_articles_L254_1_et_suivants égal à vrai
+  définition cas.date_signature_du_contrat égal à |2020-05-15|
+  définition cas.copies_avis_imposition_ou_non_imposition_annexées_pour_tous_les_occupants égal à faux
+  définition cas.année_imposition_des_avis_annexés égal à Présent contenu 2018
+  assertion cas.statut_annexe_avis_imposition_cch_r254_2 = CchR254_2NonConforme
+
+#[test]
+déclaration champ d'application TestCchR254_2ÀQualifier:
+  cas champ d'application CchR254_2AnnexeAvisImposition
+
+champ d'application TestCchR254_2ÀQualifier:
+  définition cas.date_d_application égal à |2016-06-30|
+  # Cas d'essai synthétique : avis annexés, mais leur année d'imposition est inconnue.
+  définition cas.contrat_de_location_ou_de_cession_de_droits_réels_conclu_en_application_des_articles_L254_1_et_suivants égal à vrai
+  définition cas.date_signature_du_contrat égal à |2020-05-15|
+  définition cas.copies_avis_imposition_ou_non_imposition_annexées_pour_tous_les_occupants égal à vrai
+  définition cas.année_imposition_des_avis_annexés égal à Absent
+  assertion cas.statut_annexe_avis_imposition_cch_r254_2 = CchR254_2ÀQualifier
+
+#[test]
+déclaration champ d'application TestCchR254_2NonConformeAnnéeDifférente:
+  cas champ d'application CchR254_2AnnexeAvisImposition
+
+champ d'application TestCchR254_2NonConformeAnnéeDifférente:
+  définition cas.date_d_application égal à |2016-06-30|
+  # Cas d'essai synthétique : avis annexés pour 2017 alors que l'année requise est 2018.
+  définition cas.contrat_de_location_ou_de_cession_de_droits_réels_conclu_en_application_des_articles_L254_1_et_suivants égal à vrai
+  définition cas.date_signature_du_contrat égal à |2020-05-15|
+  définition cas.copies_avis_imposition_ou_non_imposition_annexées_pour_tous_les_occupants égal à vrai
+  définition cas.année_imposition_des_avis_annexés égal à Présent contenu 2017
+  assertion cas.année_imposition_requise = 2018
+  assertion cas.statut_annexe_avis_imposition_cch_r254_2 = CchR254_2NonConforme
+```

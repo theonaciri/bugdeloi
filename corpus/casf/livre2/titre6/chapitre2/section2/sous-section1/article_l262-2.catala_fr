@@ -1,0 +1,171 @@
+#### Article L262-2|LEGIARTI000031087764
+
+Toute personne résidant en France de manière stable et effective, dont le foyer dispose de ressources inférieures à un montant forfaitaire, a droit au revenu de solidarité active dans les conditions définies au présent chapitre. Le revenu de solidarité active est une allocation qui porte les ressources du foyer au niveau du montant forfaitaire. Il est complété, le cas échéant, par l'aide personnalisée de retour à l'emploi mentionnée à l'article L. 5133-8 du code du travail.
+
+Interface `RevenuSolidaritéActiveL262_2@v2`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatDroitL262_2:
+  -- DroitOuvert
+  -- DroitNonOuvert
+  -- DroitIndéterminé
+
+déclaration champ d'application RevenuSolidaritéActiveL262_2:
+  entrée date_d_application contenu date
+  entrée réside_en_France_de_manière_stable_et_effective contenu optionnel de booléen
+  entrée ressources_du_foyer contenu optionnel de argent
+  entrée montant_forfaitaire contenu optionnel de argent
+  interne ecart_au_forfait contenu optionnel de argent
+  résultat droit_au_RSA contenu ÉtatDroitL262_2
+  résultat montant_du_RSA contenu optionnel de argent
+
+champ d'application RevenuSolidaritéActiveL262_2:
+  # LEGIARTI000031087764, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L262-2, deuxième phrase : écart entre le montant forfaitaire et les ressources du foyer.
+  définition ecart_au_forfait égal à
+    selon montant_forfaitaire sous forme
+    -- Absent : Absent
+    -- Présent contenu forfait :
+      (selon ressources_du_foyer sous forme
+      -- Absent : Absent
+      -- Présent contenu ressources : Présent contenu (forfait - ressources))
+
+  # Article L262-2, deuxième phrase : le montant du RSA porte les ressources au niveau du montant forfaitaire.
+  définition montant_du_RSA égal à
+    selon ecart_au_forfait sous forme
+    -- Absent : Absent
+    -- Présent contenu ecart :
+      # Article L262-2, deuxième phrase : le montant est borné à zéro.
+      si ecart > 0 € alors Présent contenu ecart sinon Présent contenu 0 €
+
+  # Article L262-2, première phrase : droit au RSA si résidence stable et effective et ressources inférieures au montant forfaitaire.
+  définition droit_au_RSA égal à
+    selon réside_en_France_de_manière_stable_et_effective sous forme
+    -- Absent :
+      (selon ecart_au_forfait sous forme
+      -- Absent : DroitIndéterminé
+      -- Présent contenu ecart :
+        # Article L262-2, première phrase : des ressources supérieures ou égales au montant forfaitaire excluent le droit.
+        si ecart <= 0 € alors DroitNonOuvert sinon DroitIndéterminé)
+    -- Présent contenu résidence :
+      si résidence = faux alors DroitNonOuvert
+      sinon (selon ecart_au_forfait sous forme
+            -- Absent : DroitIndéterminé
+            -- Présent contenu ecart :
+              # Article L262-2, première phrase : des ressources strictement inférieures au montant forfaitaire ouvrent le droit.
+              si ecart > 0 € alors DroitOuvert sinon DroitNonOuvert)
+
+#[test]
+déclaration champ d'application TestRevenuSolidaritéActiveL262_2Ouvert:
+  cas champ d'application RevenuSolidaritéActiveL262_2
+
+champ d'application TestRevenuSolidaritéActiveL262_2Ouvert:
+  # LEGIARTI000031087764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : résidence établie, ressources 400 € inférieures au forfait de 600 € ; 600 € − 400 € = 200 €.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu vrai
+  définition cas.ressources_du_foyer égal à Présent contenu 400 €
+  définition cas.montant_forfaitaire égal à Présent contenu 600 €
+  assertion cas.droit_au_RSA = DroitOuvert
+  assertion cas.montant_du_RSA = Présent contenu 200 €
+
+#[test]
+déclaration champ d'application TestRevenuSolidaritéActiveL262_2ResidenceFausse:
+  cas champ d'application RevenuSolidaritéActiveL262_2
+
+champ d'application TestRevenuSolidaritéActiveL262_2ResidenceFausse:
+  # LEGIARTI000031087764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : résidence non établie ; les ressources restent inférieures au forfait, donc le montant demeure calculable.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu faux
+  définition cas.ressources_du_foyer égal à Présent contenu 400 €
+  définition cas.montant_forfaitaire égal à Présent contenu 600 €
+  assertion cas.droit_au_RSA = DroitNonOuvert
+  assertion cas.montant_du_RSA = Présent contenu 200 €
+
+#[test]
+déclaration champ d'application TestRevenuSolidaritéActiveL262_2RessourcesEgalentForfait:
+  cas champ d'application RevenuSolidaritéActiveL262_2
+
+champ d'application TestRevenuSolidaritéActiveL262_2RessourcesEgalentForfait:
+  # LEGIARTI000031087764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : ressources égales au forfait de 600 € ; le droit est refusé et le montant est nul.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu vrai
+  définition cas.ressources_du_foyer égal à Présent contenu 600 €
+  définition cas.montant_forfaitaire égal à Présent contenu 600 €
+  assertion cas.droit_au_RSA = DroitNonOuvert
+  assertion cas.montant_du_RSA = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestRevenuSolidaritéActiveL262_2RessourcesSuperieuresAuForfait:
+  cas champ d'application RevenuSolidaritéActiveL262_2
+
+champ d'application TestRevenuSolidaritéActiveL262_2RessourcesSuperieuresAuForfait:
+  # LEGIARTI000031087764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : ressources de 700 € supérieures au forfait de 600 € ; le droit est refusé et le montant est borné à zéro.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu vrai
+  définition cas.ressources_du_foyer égal à Présent contenu 700 €
+  définition cas.montant_forfaitaire égal à Présent contenu 600 €
+  assertion cas.droit_au_RSA = DroitNonOuvert
+  assertion cas.montant_du_RSA = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestRevenuSolidaritéActiveL262_2ResidenceAbsente:
+  cas champ d'application RevenuSolidaritéActiveL262_2
+
+champ d'application TestRevenuSolidaritéActiveL262_2ResidenceAbsente:
+  # LEGIARTI000031087764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : résidence inconnue, ressources inférieures au forfait ; le droit reste indéterminé, le montant est calculable.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Absent
+  définition cas.ressources_du_foyer égal à Présent contenu 400 €
+  définition cas.montant_forfaitaire égal à Présent contenu 600 €
+  assertion cas.droit_au_RSA = DroitIndéterminé
+  assertion cas.montant_du_RSA = Présent contenu 200 €
+
+#[test]
+déclaration champ d'application TestRevenuSolidaritéActiveL262_2RessourcesAbsentes:
+  cas champ d'application RevenuSolidaritéActiveL262_2
+
+champ d'application TestRevenuSolidaritéActiveL262_2RessourcesAbsentes:
+  # LEGIARTI000031087764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : ressources inconnues ; le droit et le montant restent indéterminés.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu vrai
+  définition cas.ressources_du_foyer égal à Absent
+  définition cas.montant_forfaitaire égal à Présent contenu 600 €
+  assertion cas.droit_au_RSA = DroitIndéterminé
+  assertion cas.montant_du_RSA = Absent
+
+#[test]
+déclaration champ d'application TestRevenuSolidaritéActiveL262_2MontantForfaitaireAbsent:
+  cas champ d'application RevenuSolidaritéActiveL262_2
+
+champ d'application TestRevenuSolidaritéActiveL262_2MontantForfaitaireAbsent:
+  # LEGIARTI000031087764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : montant forfaitaire inconnu ; le droit et le montant restent indéterminés.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Présent contenu vrai
+  définition cas.ressources_du_foyer égal à Présent contenu 400 €
+  définition cas.montant_forfaitaire égal à Absent
+  assertion cas.droit_au_RSA = DroitIndéterminé
+  assertion cas.montant_du_RSA = Absent
+
+#[test]
+déclaration champ d'application TestRevenuSolidaritéActiveL262_2RessourcesSuperieuresEtResidenceAbsente:
+  cas champ d'application RevenuSolidaritéActiveL262_2
+
+champ d'application TestRevenuSolidaritéActiveL262_2RessourcesSuperieuresEtResidenceAbsente:
+  # LEGIARTI000031087764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : résidence inconnue mais ressources de 700 € supérieures au forfait de 600 € ; le droit est refusé et le montant est nul.
+  définition cas.réside_en_France_de_manière_stable_et_effective égal à Absent
+  définition cas.ressources_du_foyer égal à Présent contenu 700 €
+  définition cas.montant_forfaitaire égal à Présent contenu 600 €
+  assertion cas.droit_au_RSA = DroitNonOuvert
+  assertion cas.montant_du_RSA = Présent contenu 0 €
+```

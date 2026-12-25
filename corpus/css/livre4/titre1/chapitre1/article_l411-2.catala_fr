@@ -1,0 +1,405 @@
+#### Article L411-2|LEGIARTI000006743008
+
+Est également considéré comme accident du travail, lorsque la victime ou ses ayants droit apportent la preuve que l'ensemble des conditions ci-après sont remplies ou lorsque l'enquête permet à la caisse de disposer sur ce point de présomptions suffisantes, l'accident survenu à un travailleur mentionné par le présent livre, pendant le trajet d'aller et de retour, entre : 1°) la résidence principale, une résidence secondaire présentant un caractère de stabilité ou tout autre lieu où le travailleur se rend de façon habituelle pour des motifs d'ordre familial et le lieu du travail. Ce trajet peut ne pas être le plus direct lorsque le détour effectué est rendu nécessaire dans le cadre d'un covoiturage régulier ; 2°) le lieu du travail et le restaurant, la cantine ou, d'une manière plus générale, le lieu où le travailleur prend habituellement ses repas, et dans la mesure où le parcours n'a pas été interrompu ou détourné pour un motif dicté par l'intérêt personnel et étranger aux nécessités essentielles de la vie courante ou indépendant de l'emploi.
+
+Interface `AccidentDeTrajetL411_2@v1`. Version applicable à compter du 2001-07-18, sans date de fin connue.
+
+`appréciation_lieu` désigne le bout du trajet autre que le lieu de travail. Une appréciation en cours conduit à `QualificationÀDéterminer`, sauf condition de non-reconnaissance déjà établie. Pour un écart personnel sur le trajet domicile-travail, `RéserveNonChoisie` conduit aussi à `QualificationÀDéterminer` ; `RéserveSurLesDeuxTrajets` conduit à `AccidentNonReconnuParCetArticle` et `RéserveSurLeSeulTrajetRepas` laisse la qualification à `AccidentDeTravailReconnu` si les autres conditions sont remplies.
+
+```catala
+déclaration énumération TrajetL411_2Preuve:
+  -- PreuveParLaVictimeOuAyantsDroit
+  -- PrésomptionsSuffisantesDeLEnquête
+  -- ConditionsNonÉtablies
+  -- PreuveEnCoursDAppréciation
+déclaration énumération TrajetL411_2Parcours:
+  -- DomicileOuLieuFamilialEtTravail
+  -- TravailEtLieuDeRepas
+  -- AutreParcours
+déclaration énumération TrajetL411_2Lieu:
+  -- RésidencePrincipale
+  -- RésidenceSecondaireStable
+  -- LieuHabituelPourMotifFamilial
+  -- LieuDeRepasHabituel
+  -- LieuNonAdmis
+  -- LieuNonApprécié
+déclaration énumération TrajetL411_2Détour:
+  -- SansDétourNiInterruption
+  -- DétourNécessaireCovoiturageRégulier
+  -- ÉcartPersonnelOuIndépendantDeLEmploi
+  -- AutreÉcartAdmis
+  -- ÉcartNonApprécié
+déclaration énumération TrajetL411_2Lecture:
+  -- RéserveSurLesDeuxTrajets
+  -- RéserveSurLeSeulTrajetRepas
+  -- RéserveNonChoisie
+déclaration énumération TrajetL411_2Qualification:
+  -- AccidentDeTravailReconnu
+  -- AccidentNonReconnuParCetArticle
+  -- QualificationÀDéterminer
+
+déclaration champ d'application AccidentDeTrajetL411_2:
+  entrée date_d_application contenu date
+  entrée travailleur_mentionné_par_le_livre contenu booléen
+  entrée accident_pendant_aller_ou_retour contenu booléen
+  entrée parcours contenu TrajetL411_2Parcours
+  entrée appréciation_lieu contenu TrajetL411_2Lieu
+  entrée appréciation_preuve contenu TrajetL411_2Preuve
+  entrée appréciation_écart contenu TrajetL411_2Détour
+  entrée appréciation_portée_de_la_réserve contenu TrajetL411_2Lecture
+  résultat qualification contenu TrajetL411_2Qualification
+  interne lieu_admis contenu booléen
+  interne preuve_etablie contenu booléen
+  interne ecart_admis contenu booléen
+  interne conditions_non_reconnues contenu booléen
+  interne conditions_indeterminees contenu booléen
+
+champ d'application AccidentDeTrajetL411_2:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2001-07-18|
+  # CSS, article L411-2, alinéa 1 : preuve apportée par la victime ou ses ayants droit.
+  définition preuve_etablie égal à
+    appréciation_preuve = PreuveParLaVictimeOuAyantsDroit
+    # CSS, article L411-2, alinéa 1 : ou présomptions suffisantes dont l’enquête permet à la caisse de disposer.
+    ou appréciation_preuve = PrésomptionsSuffisantesDeLEnquête
+  # CSS, article L411-2, alinéa 1, 1° : résidence principale, résidence secondaire stable ou lieu familial habituel pour le trajet avec le lieu du travail.
+  définition lieu_admis égal à
+    ((parcours = DomicileOuLieuFamilialEtTravail et (appréciation_lieu = RésidencePrincipale ou appréciation_lieu = RésidenceSecondaireStable ou appréciation_lieu = LieuHabituelPourMotifFamilial))
+    # CSS, article L411-2, alinéa 1, 2° : lieu habituel des repas pour le trajet avec le lieu du travail.
+    ou (parcours = TravailEtLieuDeRepas et appréciation_lieu = LieuDeRepasHabituel))
+  # CSS, article L411-2, alinéa 1 : travailleur mentionné par le présent livre et accident pendant le trajet d’aller et de retour.
+  définition conditions_non_reconnues égal à
+    (non travailleur_mentionné_par_le_livre
+    ou non accident_pendant_aller_ou_retour
+    # CSS, article L411-2, alinéa 1 : parcours autre que les trajets prévus aux 1° et 2°.
+    ou parcours = AutreParcours
+    # CSS, article L411-2, alinéa 1 : ensemble des conditions non établi par la preuve.
+    ou appréciation_preuve = ConditionsNonÉtablies
+    # CSS, article L411-2, alinéa 1 : lieu autre que le lieu du travail non admis.
+    ou appréciation_lieu = LieuNonAdmis
+    # CSS, article L411-2, alinéa 1, 1° et 2° : lieu de repas incompatible avec le trajet domicile-travail.
+    ou (parcours = DomicileOuLieuFamilialEtTravail et appréciation_lieu = LieuDeRepasHabituel)
+    # CSS, article L411-2, alinéa 1, 1° et 2° : lieu de domicile incompatible avec le trajet vers le lieu de repas.
+    ou (parcours = TravailEtLieuDeRepas et (appréciation_lieu = RésidencePrincipale ou appréciation_lieu = RésidenceSecondaireStable ou appréciation_lieu = LieuHabituelPourMotifFamilial))
+    # CSS, article L411-2, alinéa 1, 2° : parcours interrompu ou détourné pour un motif personnel, sur le trajet repas ou, sous la lecture des deux trajets, sur le trajet domicile-travail.
+    ou (appréciation_écart = ÉcartPersonnelOuIndépendantDeLEmploi et (parcours = TravailEtLieuDeRepas ou (parcours = DomicileOuLieuFamilialEtTravail et appréciation_portée_de_la_réserve = RéserveSurLesDeuxTrajets))))
+  # CSS, article L411-2, alinéa 1, 2° : écart admis comme dicté par les nécessités essentielles de la vie courante et lié à l’emploi.
+  définition ecart_admis égal à
+    appréciation_écart = SansDétourNiInterruption
+    # CSS, article L411-2, alinéa 1, 1° : trajet pouvant ne pas être le plus direct lorsque le détour est rendu nécessaire dans le cadre d’un covoiturage régulier.
+    ou appréciation_écart = DétourNécessaireCovoiturageRégulier
+    # CSS, article L411-2, alinéa 1, 2° : autre écart admis au regard de la réserve finale.
+    ou appréciation_écart = AutreÉcartAdmis
+    # CSS, article L411-2, alinéa 1 : sous la lecture limitée au seul trajet repas, l’écart personnel sur le trajet domicile-travail ne fait pas obstacle.
+    ou (appréciation_écart = ÉcartPersonnelOuIndépendantDeLEmploi et parcours = DomicileOuLieuFamilialEtTravail et appréciation_portée_de_la_réserve = RéserveSurLeSeulTrajetRepas)
+  # CSS, article L411-2, alinéa 1 : preuve en cours d’appréciation.
+  définition conditions_indeterminees égal à
+    appréciation_preuve = PreuveEnCoursDAppréciation
+    # CSS, article L411-2, alinéa 1 : lieu autre que le lieu du travail non encore apprécié.
+    ou appréciation_lieu = LieuNonApprécié
+    # CSS, article L411-2, alinéa 1 : écart non encore apprécié.
+    ou appréciation_écart = ÉcartNonApprécié
+    # CSS, article L411-2, alinéa 1 : portée de la réserve non choisie pour un écart personnel sur le trajet domicile-travail.
+    ou (parcours = DomicileOuLieuFamilialEtTravail et appréciation_écart = ÉcartPersonnelOuIndépendantDeLEmploi et appréciation_portée_de_la_réserve = RéserveNonChoisie)
+
+  étiquette accident_reconnu
+  # CSS, article L411-2, alinéa 1 : accident considéré comme accident du travail lorsque l’ensemble des conditions est rempli.
+  définition qualification sous condition (travailleur_mentionné_par_le_livre et accident_pendant_aller_ou_retour et preuve_etablie et lieu_admis et ecart_admis) conséquence égal à AccidentDeTravailReconnu
+
+  exception accident_reconnu
+  # CSS, article L411-2, alinéa 1 : accident non reconnu par cet article lorsqu’une condition prévue n’est pas remplie.
+  définition qualification sous condition conditions_non_reconnues conséquence égal à AccidentNonReconnuParCetArticle
+
+  exception accident_reconnu
+  # CSS, article L411-2, alinéa 1 : qualification à déterminer lorsque la preuve, le lieu ou l’écart reste à apprécier, hors cas de non-reconnaissance.
+  définition qualification sous condition (conditions_indeterminees et non conditions_non_reconnues) conséquence égal à QualificationÀDéterminer
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2DomicileReconnu:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2DomicileReconnu:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; trajet domicile-travail depuis la résidence principale, preuve par la victime, sans écart : reconnu.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentDeTravailReconnu
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2RepasReconnu:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2RepasReconnu:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; trajet travail-repas, présomptions suffisantes de l’enquête, sans écart : reconnu.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à TravailEtLieuDeRepas
+  définition cas.appréciation_lieu égal à LieuDeRepasHabituel
+  définition cas.appréciation_preuve égal à PrésomptionsSuffisantesDeLEnquête
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentDeTravailReconnu
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2CovoiturageReconnu:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2CovoiturageReconnu:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; résidence secondaire stable et détour nécessaire pour un covoiturage régulier : reconnu.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidenceSecondaireStable
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à DétourNécessaireCovoiturageRégulier
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentDeTravailReconnu
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2FamilialReconnu:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2FamilialReconnu:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu familial habituel et autre écart admis : reconnu.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à LieuHabituelPourMotifFamilial
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à AutreÉcartAdmis
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentDeTravailReconnu
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2TravailleurHorsLivre:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2TravailleurHorsLivre:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; travailleur non mentionné par le livre : non reconnu par cet article.
+  définition cas.travailleur_mentionné_par_le_livre égal à faux
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentNonReconnuParCetArticle
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2HorsAllerRetour:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2HorsAllerRetour:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; accident hors du trajet d’aller ou de retour : non reconnu par cet article.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à faux
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentNonReconnuParCetArticle
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2AutreParcours:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2AutreParcours:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; autre parcours : non reconnu par cet article.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à AutreParcours
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentNonReconnuParCetArticle
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2ConditionsNonEtablies:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2ConditionsNonEtablies:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions non établies : non reconnu par cet article.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à ConditionsNonÉtablies
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentNonReconnuParCetArticle
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2PreuveEnCours:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2PreuveEnCours:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; preuve en cours d’appréciation : qualification à déterminer.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveEnCoursDAppréciation
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = QualificationÀDéterminer
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2LieuNonAdmis:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2LieuNonAdmis:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu non admis : non reconnu par cet article.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à LieuNonAdmis
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentNonReconnuParCetArticle
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2LieuNonApprecie:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2LieuNonApprecie:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu non apprécié : qualification à déterminer.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à LieuNonApprécié
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = QualificationÀDéterminer
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2LieuIncompatible:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2LieuIncompatible:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lieu de repas sur un trajet domicile-travail : non reconnu par cet article.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à LieuDeRepasHabituel
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à SansDétourNiInterruption
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentNonReconnuParCetArticle
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2EcartNonApprecie:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2EcartNonApprecie:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; écart non apprécié : qualification à déterminer.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à ÉcartNonApprécié
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = QualificationÀDéterminer
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2RepasEcartPersonnel:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2RepasEcartPersonnel:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; écart personnel sur le trajet repas : non reconnu par cet article.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à TravailEtLieuDeRepas
+  définition cas.appréciation_lieu égal à LieuDeRepasHabituel
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à ÉcartPersonnelOuIndépendantDeLEmploi
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = AccidentNonReconnuParCetArticle
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2EcartDeuxTrajets:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2EcartDeuxTrajets:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; écart personnel sur le trajet domicile-travail et réserve portée aux deux trajets : non reconnu par cet article.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à ÉcartPersonnelOuIndépendantDeLEmploi
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveSurLesDeuxTrajets
+  assertion cas.qualification = AccidentNonReconnuParCetArticle
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2EcartSeulRepas:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2EcartSeulRepas:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; écart personnel sur le trajet domicile-travail et réserve limitée au seul trajet repas : reconnu.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à ÉcartPersonnelOuIndépendantDeLEmploi
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveSurLeSeulTrajetRepas
+  assertion cas.qualification = AccidentDeTravailReconnu
+
+#[test]
+déclaration champ d'application TestAccidentDeTrajetL411_2EcartReserveNonChoisie:
+  cas champ d'application AccidentDeTrajetL411_2
+
+champ d'application TestAccidentDeTrajetL411_2EcartReserveNonChoisie:
+  # LEGIARTI000006743008, version applicable du 2001-07-18 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-07-18|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; écart personnel sur le trajet domicile-travail et portée de la réserve non choisie : qualification à déterminer.
+  définition cas.travailleur_mentionné_par_le_livre égal à vrai
+  définition cas.accident_pendant_aller_ou_retour égal à vrai
+  définition cas.parcours égal à DomicileOuLieuFamilialEtTravail
+  définition cas.appréciation_lieu égal à RésidencePrincipale
+  définition cas.appréciation_preuve égal à PreuveParLaVictimeOuAyantsDroit
+  définition cas.appréciation_écart égal à ÉcartPersonnelOuIndépendantDeLEmploi
+  définition cas.appréciation_portée_de_la_réserve égal à RéserveNonChoisie
+  assertion cas.qualification = QualificationÀDéterminer
+```

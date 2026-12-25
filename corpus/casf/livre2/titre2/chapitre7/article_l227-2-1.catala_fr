@@ -1,0 +1,112 @@
+#### Article L227-2-1|LEGIARTI000032206557
+
+Lorsque la durée du placement excède un seuil fixé par décret selon l'âge de l'enfant, le service départemental de l'aide sociale à l'enfance auquel a été confié le mineur en application de l'article 375-3 du code civil examine l'opportunité de mettre en œuvre d'autres mesures susceptibles de garantir la stabilité des conditions de vie de l'enfant afin de lui permettre de bénéficier d'une continuité relationnelle, affective, éducative et géographique dans un lieu de vie adapté à ses besoins. Il en informe le juge des enfants qui suit le placement, en présentant les raisons qui l'amènent à retenir ou à exclure les mesures envisageables.
+
+Interface `CasfL227_2_1@v1`. Version applicable à compter du 2016-03-16, sans date de fin connue.
+
+L'appelant fournit la date d'application, la condition de confiement du mineur en application de l'article 375-3 du code civil, la durée du placement et le seuil fixé par décret selon l'âge de l'enfant, s'il est connu. `issue` exprime l'obligation d'examiner l'opportunité d'autres mesures, non la décision d'y recourir ; les durées sont calendaires, dans la même unité, sans conversion en jours.
+
+```catala
+déclaration énumération CasfL227_2_1Issue:
+  -- CasfL227_2_1ExamenOpportuniteRequis
+  -- CasfL227_2_1SeuilNonDepasse
+  -- CasfL227_2_1SeuilDeDecretInconnu
+  -- CasfL227_2_1HorsChamp
+
+déclaration champ d'application CasfL227_2_1:
+  entrée date_d_application contenu date
+  entrée mineur_confie_en_application_de_l_article_375_3_du_code_civil contenu booléen
+  entrée duree_du_placement contenu durée
+  entrée seuil_de_duree_fixe_par_decret_selon_l_age contenu optionnel de durée
+  résultat issue contenu CasfL227_2_1Issue
+  interne dans_le_champ contenu booléen
+  interne seuil_connu contenu booléen
+  interne seuil_est_depasse contenu booléen
+
+champ d'application CasfL227_2_1:
+  # LEGIARTI000032206557, version applicable du 2016-03-16 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-16|
+
+  # Article L227-2-1, premier alinéa : le mineur est confié au service départemental de l'aide sociale à l'enfance en application de l'article 375-3 du code civil.
+  définition dans_le_champ égal à mineur_confie_en_application_de_l_article_375_3_du_code_civil
+
+  # Article L227-2-1, premier alinéa : le seuil est fixé par décret selon l'âge de l'enfant ; il peut n'être pas connu.
+  définition seuil_connu égal à
+    selon seuil_de_duree_fixe_par_decret_selon_l_age sous forme
+    -- Absent : faux
+    -- Présent contenu seuil : vrai
+
+  # Article L227-2-1, premier alinéa : « excède un seuil » s'entend strictement ; une durée égale au seuil ne l'excède pas.
+  définition seuil_est_depasse égal à
+    selon seuil_de_duree_fixe_par_decret_selon_l_age sous forme
+    -- Absent : faux
+    -- Présent contenu seuil : duree_du_placement > seuil
+
+  # Article L227-2-1, premier alinéa : hors du champ, le mineur n'étant pas confié en application de l'article 375-3, l'obligation d'examen ne s'applique pas.
+  définition issue sous condition non dans_le_champ conséquence égal à CasfL227_2_1HorsChamp
+
+  # Article L227-2-1, premier alinéa : le seuil est fixé par un décret non reproduit ; à défaut de seuil connu, l'issue ne peut être déterminée.
+  définition issue sous condition dans_le_champ et non seuil_connu conséquence égal à CasfL227_2_1SeuilDeDecretInconnu
+
+  # Article L227-2-1, premier alinéa : lorsque la durée du placement excède le seuil, le service examine l'opportunité d'autres mesures.
+  définition issue sous condition dans_le_champ et seuil_est_depasse conséquence égal à CasfL227_2_1ExamenOpportuniteRequis
+
+  # Article L227-2-1, premier alinéa : une durée égale ou inférieure au seuil ne l'excède pas ; aucun examen n'est requis.
+  définition issue sous condition dans_le_champ et seuil_connu et non seuil_est_depasse conséquence égal à CasfL227_2_1SeuilNonDepasse
+
+#[test]
+déclaration champ d'application TestCasfL227_2_1DepassementDuSeuil:
+  cas champ d'application CasfL227_2_1
+
+champ d'application TestCasfL227_2_1DepassementDuSeuil:
+  # LEGIARTI000032206557, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-16|
+  # Cas d'essai synthétique : le mineur est confié en application de l'article 375-3.
+  définition cas.mineur_confie_en_application_de_l_article_375_3_du_code_civil égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 mois > 24 mois.
+  définition cas.duree_du_placement égal à 25 mois
+  définition cas.seuil_de_duree_fixe_par_decret_selon_l_age égal à Présent contenu 24 mois
+  assertion cas.issue = CasfL227_2_1ExamenOpportuniteRequis
+
+#[test]
+déclaration champ d'application TestCasfL227_2_1SeuilEgal:
+  cas champ d'application CasfL227_2_1
+
+champ d'application TestCasfL227_2_1SeuilEgal:
+  # LEGIARTI000032206557, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-16|
+  # Cas d'essai synthétique : le mineur est confié en application de l'article 375-3.
+  définition cas.mineur_confie_en_application_de_l_article_375_3_du_code_civil égal à vrai
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 24 mois n'excèdent pas 24 mois.
+  définition cas.duree_du_placement égal à 24 mois
+  définition cas.seuil_de_duree_fixe_par_decret_selon_l_age égal à Présent contenu 24 mois
+  assertion cas.issue = CasfL227_2_1SeuilNonDepasse
+
+#[test]
+déclaration champ d'application TestCasfL227_2_1SeuilAbsent:
+  cas champ d'application CasfL227_2_1
+
+champ d'application TestCasfL227_2_1SeuilAbsent:
+  # LEGIARTI000032206557, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-16|
+  # Cas d'essai synthétique : le mineur est confié en application de l'article 375-3.
+  définition cas.mineur_confie_en_application_de_l_article_375_3_du_code_civil égal à vrai
+  # Cas d'essai synthétique : aucun seuil de décret n'est fourni.
+  définition cas.duree_du_placement égal à 25 mois
+  définition cas.seuil_de_duree_fixe_par_decret_selon_l_age égal à Absent
+  assertion cas.issue = CasfL227_2_1SeuilDeDecretInconnu
+
+#[test]
+déclaration champ d'application TestCasfL227_2_1HorsChamp:
+  cas champ d'application CasfL227_2_1
+
+champ d'application TestCasfL227_2_1HorsChamp:
+  # LEGIARTI000032206557, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-16|
+  # Cas d'essai synthétique : le mineur n'est pas confié en application de l'article 375-3.
+  définition cas.mineur_confie_en_application_de_l_article_375_3_du_code_civil égal à faux
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 mois > 24 mois.
+  définition cas.duree_du_placement égal à 25 mois
+  définition cas.seuil_de_duree_fixe_par_decret_selon_l_age égal à Présent contenu 24 mois
+  assertion cas.issue = CasfL227_2_1HorsChamp
+```

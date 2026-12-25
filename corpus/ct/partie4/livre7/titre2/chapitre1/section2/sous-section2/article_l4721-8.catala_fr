@@ -1,0 +1,220 @@
+#### Article L4721-8|LEGIARTI000032376221
+
+Lorsque l'agent de contrôle de l'inspection du travail mentionné à l'article L. 8112-1 constate que le travailleur est exposé à un agent chimique cancérogène, mutagène ou toxique pour la reproduction, et qu'il se trouve dans une situation dangereuse avérée résultant de l'une des infractions mentionnées au présent article, il met en demeure l'employeur de remédier à cette situation. Dans le cas où cette mise en demeure est infructueuse, il procède à un arrêt temporaire de l'activité en application de l'article L. 4731-2. Les infractions justifiant les mesures mentionnées au premier alinéa sont : 1° Le dépassement d'une valeur limite d'exposition professionnelle déterminée par un décret pris en application de l'article L. 4111-6 ; 2° Le défaut ou l'insuffisance de mesures et moyens de prévention tels que prévus par le chapitre II du titre Ier du livre IV de la quatrième partie en ce qui concerne les agents chimiques cancérogènes, mutagènes ou toxiques pour la reproduction. La mise en demeure est établie selon des modalités prévues par voie réglementaire.
+
+Interface `TravailL4721_8@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant indique l’exposition du travailleur à un agent chimique CMR, le caractère avéré de la situation dangereuse, l’infraction constatée, le succès ou non de la mise en demeure et, le cas échéant, la lecture retenue de l’arrêt temporaire. La sortie indique si la mise en demeure est requise et qualifie la nature de l’arrêt temporaire.
+
+```catala
+déclaration énumération TravailL4721_8IssueMiseEnDemeure:
+  -- TravailL4721_8MiseEnDemeureRequise
+  -- TravailL4721_8MiseEnDemeureHorsChamp
+
+déclaration énumération TravailL4721_8NatureArret:
+  -- TravailL4721_8ArretTemporaireObligatoire
+  -- TravailL4721_8ArretTemporaireFacultatif
+  -- TravailL4721_8ArretTemporaireÀQualifier
+  -- TravailL4721_8ArretTemporaireHorsChamp
+
+déclaration champ d'application TravailL4721_8:
+  entrée date_d_application contenu date
+  entrée travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction contenu booléen
+  entrée situation_dangereuse_avérée contenu booléen
+  entrée infraction_dépassement_valeur_limite_exposition_professionnelle contenu booléen
+  entrée infraction_défaut_ou_insuffisance_mesures_prévention contenu booléen
+  entrée mise_en_demeure_infructueuse contenu booléen
+  entrée appréciation_lecture_l4721_8_arret_obligatoire contenu optionnel de booléen
+  résultat issue_mise_en_demeure contenu TravailL4721_8IssueMiseEnDemeure
+  résultat nature_arret_temporaire contenu TravailL4721_8NatureArret
+  interne conditions_de_mise_en_demeure contenu booléen
+  interne mise_en_demeure_requise_et_infructueuse contenu booléen
+
+champ d'application TravailL4721_8:
+  # LEGIARTI000032376221, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4721-8, premier alinéa : la mise en demeure suppose l’exposition à un agent chimique CMR, une situation dangereuse avérée et l’une des deux infractions.
+  définition conditions_de_mise_en_demeure égal à
+    travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction et
+    situation_dangereuse_avérée et
+    (infraction_dépassement_valeur_limite_exposition_professionnelle ou
+     infraction_défaut_ou_insuffisance_mesures_prévention)
+
+  # Article L4721-8, premier alinéa : lorsque ces conditions sont réunies, l’agent met en demeure l’employeur.
+  définition issue_mise_en_demeure sous condition conditions_de_mise_en_demeure conséquence égal à TravailL4721_8MiseEnDemeureRequise
+
+  # Article L4721-8, premier alinéa : à défaut, aucune mise en demeure n’est prescrite.
+  définition issue_mise_en_demeure sous condition non conditions_de_mise_en_demeure conséquence égal à TravailL4721_8MiseEnDemeureHorsChamp
+
+  # Article L4721-8, deuxième alinéa : l’arrêt temporaire suppose une mise en demeure requise et infructueuse.
+  définition mise_en_demeure_requise_et_infructueuse égal à
+    (issue_mise_en_demeure = TravailL4721_8MiseEnDemeureRequise) et
+    mise_en_demeure_infructueuse
+
+  # Article L4721-8, deuxième alinéa : sans mise en demeure requise ou sans échec de celle-ci, l’arrêt temporaire est hors champ.
+  définition nature_arret_temporaire sous condition non (mise_en_demeure_requise_et_infructueuse) conséquence égal à TravailL4721_8ArretTemporaireHorsChamp
+
+  # TODO juridique : L. 4721-8 dit que l’agent « procède » à l’arrêt, tandis que L. 4731-2 lui permet de l’ordonner ; l’appréciation optionnelle porte cette ambiguïté.
+  # Article L4721-8, deuxième alinéa : lecture littérale, « il procède à un arrêt temporaire ».
+  définition nature_arret_temporaire sous condition mise_en_demeure_requise_et_infructueuse et (appréciation_lecture_l4721_8_arret_obligatoire = Présent contenu vrai) conséquence égal à TravailL4721_8ArretTemporaireObligatoire
+
+  # Article L4721-8, deuxième alinéa, renvoi à l’article L. 4731-2 : l’agent « peut ordonner » l’arrêt.
+  définition nature_arret_temporaire sous condition mise_en_demeure_requise_et_infructueuse et (appréciation_lecture_l4721_8_arret_obligatoire = Présent contenu faux) conséquence égal à TravailL4721_8ArretTemporaireFacultatif
+
+  # Article L4721-8, deuxième alinéa : la lecture n’est pas fournie, la nature de l’arrêt reste à qualifier.
+  définition nature_arret_temporaire sous condition mise_en_demeure_requise_et_infructueuse et (appréciation_lecture_l4721_8_arret_obligatoire = Absent) conséquence égal à TravailL4721_8ArretTemporaireÀQualifier
+
+#[test]
+déclaration champ d'application TestTravailL4721_8CasPrincipal:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8CasPrincipal:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition, danger, infraction et mise en demeure infructueuse ⇒ mise en demeure requise et arrêt obligatoire (lecture littérale).
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à vrai
+  définition cas.situation_dangereuse_avérée égal à vrai
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à vrai
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à vrai
+  définition cas.mise_en_demeure_infructueuse égal à vrai
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Présent contenu vrai
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureRequise
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireObligatoire
+
+#[test]
+déclaration champ d'application TestTravailL4721_8ArretFacultatif:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8ArretFacultatif:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions sont réunies et la lecture retenue est celle du renvoi à L. 4731-2 ⇒ arrêt facultatif.
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à vrai
+  définition cas.situation_dangereuse_avérée égal à vrai
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à vrai
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à vrai
+  définition cas.mise_en_demeure_infructueuse égal à vrai
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Présent contenu faux
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureRequise
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireFacultatif
+
+#[test]
+déclaration champ d'application TestTravailL4721_8ArretAQualifier:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8ArretAQualifier:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les conditions sont réunies mais aucune lecture de l’arrêt n’est fournie ⇒ nature à qualifier.
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à vrai
+  définition cas.situation_dangereuse_avérée égal à vrai
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à vrai
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à vrai
+  définition cas.mise_en_demeure_infructueuse égal à vrai
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Absent
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureRequise
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireÀQualifier
+
+#[test]
+déclaration champ d'application TestTravailL4721_8MiseEnDemeureNonInfructueuse:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8MiseEnDemeureNonInfructueuse:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la mise en demeure est requise mais n’a pas échoué ⇒ l’issue reste requise et l’arrêt est hors champ.
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à vrai
+  définition cas.situation_dangereuse_avérée égal à vrai
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à vrai
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à vrai
+  définition cas.mise_en_demeure_infructueuse égal à faux
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Présent contenu vrai
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureRequise
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireHorsChamp
+
+#[test]
+déclaration champ d'application TestTravailL4721_8TravailleurNonExpose:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8TravailleurNonExpose:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le travailleur n’est pas exposé ⇒ mise en demeure et arrêt hors champ.
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à faux
+  définition cas.situation_dangereuse_avérée égal à vrai
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à vrai
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à vrai
+  définition cas.mise_en_demeure_infructueuse égal à vrai
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Présent contenu vrai
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureHorsChamp
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireHorsChamp
+
+#[test]
+déclaration champ d'application TestTravailL4721_8SituationNonDangereuse:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8SituationNonDangereuse:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la situation dangereuse n’est pas avérée ⇒ mise en demeure et arrêt hors champ.
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à vrai
+  définition cas.situation_dangereuse_avérée égal à faux
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à vrai
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à vrai
+  définition cas.mise_en_demeure_infructueuse égal à vrai
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Présent contenu vrai
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureHorsChamp
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireHorsChamp
+
+#[test]
+déclaration champ d'application TestTravailL4721_8AucuneInfraction:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8AucuneInfraction:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des deux infractions n’est constatée ⇒ mise en demeure et arrêt hors champ.
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à vrai
+  définition cas.situation_dangereuse_avérée égal à vrai
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à faux
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à faux
+  définition cas.mise_en_demeure_infructueuse égal à vrai
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Présent contenu vrai
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureHorsChamp
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireHorsChamp
+
+#[test]
+déclaration champ d'application TestTravailL4721_8PremiereInfractionSeule:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8PremiereInfractionSeule:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la première infraction est retenue, le « ou » du texte suffit ⇒ mise en demeure requise.
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à vrai
+  définition cas.situation_dangereuse_avérée égal à vrai
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à vrai
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à faux
+  définition cas.mise_en_demeure_infructueuse égal à vrai
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Présent contenu vrai
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureRequise
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireObligatoire
+
+#[test]
+déclaration champ d'application TestTravailL4721_8DeuxiemeInfractionSeule:
+  cas champ d'application TravailL4721_8
+
+champ d'application TestTravailL4721_8DeuxiemeInfractionSeule:
+  # LEGIARTI000032376221, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la seconde infraction est retenue, le « ou » du texte suffit ⇒ mise en demeure requise.
+  définition cas.travailleur_exposé_agent_chimique_cancérogène_mutagène_ou_toxique_reproduction égal à vrai
+  définition cas.situation_dangereuse_avérée égal à vrai
+  définition cas.infraction_dépassement_valeur_limite_exposition_professionnelle égal à faux
+  définition cas.infraction_défaut_ou_insuffisance_mesures_prévention égal à vrai
+  définition cas.mise_en_demeure_infructueuse égal à vrai
+  définition cas.appréciation_lecture_l4721_8_arret_obligatoire égal à Présent contenu vrai
+  assertion cas.issue_mise_en_demeure = TravailL4721_8MiseEnDemeureRequise
+  assertion cas.nature_arret_temporaire = TravailL4721_8ArretTemporaireObligatoire
+```

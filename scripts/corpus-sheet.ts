@@ -1,4 +1,5 @@
 /** Lecture d'une fiche d'analyse (`corpus/analyses/`), partagée par les contrôles du corpus. */
+import { ETIQUETTE_EFFET } from '../packages/core/src/fiche.ts'
 import { normalizeLegalText, sha256Hex } from '../packages/core/src/legi.ts'
 
 // Mots-clés d'un seul mot du lexer français de Catala 1.3.2 (compiler/surface/lexer_fr.cppo.ml) qu'un
@@ -94,7 +95,12 @@ export function sheetNeedsInterface(sheet: string): boolean {
   if (hasCalculableClassification(section) || hasAppreciationInput(plain)) {
     return true
   }
-  if (/hors[_\s-]p[ée]rim[èe]tre/.test(section) || /[àa]\s+pr[ée]ciser/.test(section)) return false
+  if (
+    /hors[_\s-]p[ée]rim[èe]tre/.test(section) ||
+    ETIQUETTE_EFFET.test(section) ||
+    /[àa]\s+pr[ée]ciser/.test(section)
+  )
+    return false
   return true
 }
 

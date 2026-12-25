@@ -1,0 +1,291 @@
+#### Article L482-1|LEGIARTI000006743156
+
+Pour tous les accidents du travail auxquels les articles L. 434-7 et suivants ne s'appliquent pas, la limite d'âge prévue pour le paiement des rentes d'orphelin par la loi du 9 avril 1898 modifiée et dans les département du Haut-Rhin, du Bas-Rhin et de la Moselle par le code local des assurances sociales du 19 juillet 1911, est portée à un âge déterminé, si l'enfant est placé en apprentissage et à un âge plus élevé, s'il poursuit des études ou s'il est, par suite d'infirmités ou de maladies chroniques, dans l'impossibilité permanente de se livrer à un travail salarié.
+
+Interface `CssL482_1@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit la situation ou les situations de l'enfant, indépendantes les unes des autres, et les âges limites applicables au droit commun, en apprentissage et pour les études ou l'incapacité permanente. La sortie donne la limite d'âge du paiement de la rente d'orphelin.
+
+```catala
+déclaration énumération CssL482_1PrioritéDesSituations:
+  -- PrioritéÀLApprentissage
+  -- PrioritéAuxÉtudesOuÀLIncapacité
+
+déclaration énumération CssL482_1ÂgeLimiteDeLaRenteDOrphelin:
+  -- Âge contenu entier
+  -- ÂgeÀQualifier
+  -- NonApplicable
+
+déclaration champ d'application CssL482_1:
+  entrée date_d_application contenu date
+  entrée articles_L_434_7_et_suivants_applicables contenu booléen
+  entrée en_apprentissage contenu booléen
+  entrée poursuit_des_études contenu booléen
+  entrée impossibilité_permanente_de_travailler contenu booléen
+  entrée âge_limite_de_droit_commun contenu entier
+  entrée âge_limite_en_apprentissage contenu entier
+  entrée âge_limite_pour_études_ou_incapacité contenu entier
+  # L'article ne dit pas lequel des deux âges l'emporte quand l'enfant est à la fois en apprentissage et étudiant ou incapable.
+  entrée appréciation_priorité_des_situations contenu optionnel de CssL482_1PrioritéDesSituations
+  résultat âge_limite_de_la_rente_d_orphelin contenu CssL482_1ÂgeLimiteDeLaRenteDOrphelin
+  interne études_ou_incapacité contenu booléen
+  interne cumul_apprentissage_études_ou_incapacité contenu booléen
+  interne âge_limite_en_cas_de_cumul contenu CssL482_1ÂgeLimiteDeLaRenteDOrphelin
+
+champ d'application CssL482_1:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+  # LEGIARTI000006743156, alinéa unique : l’enfant poursuit des études ou est dans l’impossibilité permanente de travailler relève du même âge plus élevé déterminé.
+  définition études_ou_incapacité égal à poursuit_des_études ou impossibilité_permanente_de_travailler
+  # LEGIARTI000006743156, alinéa unique : cumul de l’apprentissage avec la poursuite d’études ou l’impossibilité permanente de travailler. L’article ne fixe pas la priorité entre ces situations.
+  définition cumul_apprentissage_études_ou_incapacité égal à en_apprentissage et études_ou_incapacité
+  # LEGIARTI000006743156, alinéa unique : en cas de cumul, l’âge suit l’appréciation fournie par l’appelant ; faute d’appréciation, l’âge reste à qualifier.
+  définition âge_limite_en_cas_de_cumul égal à
+    selon appréciation_priorité_des_situations sous forme
+    -- Présent contenu priorité : (selon priorité sous forme
+      -- PrioritéÀLApprentissage : Âge contenu âge_limite_en_apprentissage
+      -- PrioritéAuxÉtudesOuÀLIncapacité : Âge contenu âge_limite_pour_études_ou_incapacité
+    )
+    -- Absent : ÂgeÀQualifier
+  # LEGIARTI000006743156, alinéa unique : pour les accidents auxquels les articles L. 434-7 et suivants ne s’appliquent pas, la limite est l’âge de droit commun, porté à l’âge déterminé en apprentissage ou à l’âge plus élevé en cas d’études ou d’impossibilité permanente ; elle est non applicable lorsque les articles L. 434-7 et suivants s’appliquent.
+  définition âge_limite_de_la_rente_d_orphelin égal à
+    si articles_L_434_7_et_suivants_applicables alors NonApplicable
+    sinon si cumul_apprentissage_études_ou_incapacité alors âge_limite_en_cas_de_cumul
+    sinon si en_apprentissage alors Âge contenu âge_limite_en_apprentissage
+    sinon si études_ou_incapacité alors Âge contenu âge_limite_pour_études_ou_incapacité
+    sinon Âge contenu âge_limite_de_droit_commun
+
+#[test]
+déclaration champ d'application TestCssL482_1NonApplicable:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1NonApplicable:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Absent
+  # Cas d’essai synthétique : résultat attendu NonApplicable, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = NonApplicable
+
+#[test]
+déclaration champ d'application TestCssL482_1DroitCommun:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1DroitCommun:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Absent
+  # Cas d’essai synthétique : âge attendu 16, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = Âge contenu 16
+
+#[test]
+déclaration champ d'application TestCssL482_1ApprentissageSeul:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1ApprentissageSeul:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Absent
+  # Cas d’essai synthétique : âge attendu 20, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = Âge contenu 20
+
+#[test]
+déclaration champ d'application TestCssL482_1EtudesSeules:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1EtudesSeules:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Absent
+  # Cas d’essai synthétique : âge attendu 25, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = Âge contenu 25
+
+#[test]
+déclaration champ d'application TestCssL482_1IncapaciteSeule:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1IncapaciteSeule:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Absent
+  # Cas d’essai synthétique : âge attendu 25, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = Âge contenu 25
+
+#[test]
+déclaration champ d'application TestCssL482_1EtudesEtIncapacite:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1EtudesEtIncapacite:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Absent
+  # Cas d’essai synthétique : âge attendu 25, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = Âge contenu 25
+
+#[test]
+déclaration champ d'application TestCssL482_1CumulPrioriteApprentissage:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1CumulPrioriteApprentissage:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Présent contenu PrioritéÀLApprentissage
+  # Cas d’essai synthétique : âge attendu 20, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = Âge contenu 20
+
+#[test]
+déclaration champ d'application TestCssL482_1CumulPrioriteEtudesOuIncapacite:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1CumulPrioriteEtudesOuIncapacite:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Présent contenu PrioritéAuxÉtudesOuÀLIncapacité
+  # Cas d’essai synthétique : âge attendu 25, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = Âge contenu 25
+
+#[test]
+déclaration champ d'application TestCssL482_1CumulSansAppreciation:
+  cas champ d'application CssL482_1
+
+champ d'application TestCssL482_1CumulSansAppreciation:
+  # LEGIARTI000006743156, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.articles_L_434_7_et_suivants_applicables égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.en_apprentissage égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.poursuit_des_études égal à vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.impossibilité_permanente_de_travailler égal à faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_de_droit_commun égal à 16
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_en_apprentissage égal à 20
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.âge_limite_pour_études_ou_incapacité égal à 25
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.appréciation_priorité_des_situations égal à Absent
+  # Cas d’essai synthétique : résultat attendu ÂgeÀQualifier, valeur choisie pour le test, absente du texte.
+  assertion cas.âge_limite_de_la_rente_d_orphelin = ÂgeÀQualifier
+```

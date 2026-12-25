@@ -1,0 +1,121 @@
+#### Article L223-10|LEGIARTI000032468392
+
+Le taux d'intérêt conventionnel applicable aux prêts en contrepartie desquels les bons de caisse sont délivrés est de nature fixe. Il n'excède pas le taux mentionné à l'article L. 313-5-1. Les conditions d'amortissement de la valeur nominale des bons de caisse et celles du paiement des intérêts dus sont fixées par décret.
+
+Interface `CmfL223_10@v1`. Version applicable à compter du 2016-10-01, sans date de fin connue.
+
+```catala
+déclaration énumération CmfL223_10NatureTaux:
+  -- CmfL223_10TauxFixe
+  -- CmfL223_10TauxVariable
+  -- CmfL223_10NatureTauxInconnue
+
+déclaration énumération CmfL223_10ConformiteNatureTaux:
+  -- CmfL223_10NatureConformeTauxFixe
+  -- CmfL223_10NatureNonConformeTauxNonFixe
+  -- CmfL223_10ConformiteNatureAQualifier
+
+déclaration énumération CmfL223_10ConformitePlafond:
+  -- CmfL223_10TauxRespectePlafond
+  -- CmfL223_10TauxExcedePlafond
+  -- CmfL223_10PlafondNonDeterminable
+  -- CmfL223_10ConformitePlafondAQualifier
+
+déclaration champ d'application CmfL223_10:
+  entrée date_d_application contenu date
+  entrée nature_du_taux_conventionnel contenu CmfL223_10NatureTaux
+  entrée taux_d_interet_conventionnel contenu décimal
+  entrée taux_mentionne_a_L313_5_1 contenu optionnel de décimal
+  résultat conformite_de_la_nature_du_taux contenu CmfL223_10ConformiteNatureTaux
+  résultat conformite_du_taux_au_plafond contenu CmfL223_10ConformitePlafond
+
+champ d'application CmfL223_10:
+  # LEGIARTI000032468392, version applicable du 2016-10-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-10-01|
+
+  # Article L223-10, premier alinéa : le taux d'intérêt conventionnel est de nature fixe ; la nature reçue en donne la conformité.
+  définition conformite_de_la_nature_du_taux égal à
+    selon nature_du_taux_conventionnel sous forme
+    -- CmfL223_10TauxFixe : CmfL223_10NatureConformeTauxFixe
+    -- CmfL223_10TauxVariable : CmfL223_10NatureNonConformeTauxNonFixe
+    -- CmfL223_10NatureTauxInconnue : CmfL223_10ConformiteNatureAQualifier
+
+  # Article L223-10, second alinéa : le taux n'excède pas le taux mentionné à l'article L. 313-5-1 ; « n'excède pas » inclut l'égalité.
+  # Le plafond est une donnée externe à l'article : s'il est absent, aucune valeur par défaut n'est substituée.
+  définition conformite_du_taux_au_plafond égal à
+    selon taux_mentionne_a_L313_5_1 sous forme
+    -- Présent contenu plafond : si taux_d_interet_conventionnel <= plafond alors CmfL223_10TauxRespectePlafond sinon CmfL223_10TauxExcedePlafond
+    -- Absent : CmfL223_10PlafondNonDeterminable
+
+  # Article L223-10, troisième phrase : renvoi à un décret pour les conditions d'amortissement de la valeur nominale et de paiement des intérêts, hors périmètre de calcul.
+
+#[test]
+déclaration champ d'application TestCmfL223_10TauxFixeSousPlafond:
+  cas champ d'application CmfL223_10
+
+champ d'application TestCmfL223_10TauxFixeSousPlafond:
+  # LEGIARTI000032468392, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux fixe sous le plafond.
+  définition cas.nature_du_taux_conventionnel égal à CmfL223_10TauxFixe
+  définition cas.taux_d_interet_conventionnel égal à 3,5
+  définition cas.taux_mentionne_a_L313_5_1 égal à Présent contenu 5,0
+  assertion cas.conformite_de_la_nature_du_taux = CmfL223_10NatureConformeTauxFixe
+  assertion cas.conformite_du_taux_au_plafond = CmfL223_10TauxRespectePlafond
+
+#[test]
+déclaration champ d'application TestCmfL223_10TauxVariableEgalAuPlafond:
+  cas champ d'application CmfL223_10
+
+champ d'application TestCmfL223_10TauxVariableEgalAuPlafond:
+  # LEGIARTI000032468392, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux variable, taux égal au plafond, l'égalité n'excède pas.
+  définition cas.nature_du_taux_conventionnel égal à CmfL223_10TauxVariable
+  définition cas.taux_d_interet_conventionnel égal à 4,0
+  définition cas.taux_mentionne_a_L313_5_1 égal à Présent contenu 4,0
+  assertion cas.conformite_de_la_nature_du_taux = CmfL223_10NatureNonConformeTauxNonFixe
+  assertion cas.conformite_du_taux_au_plafond = CmfL223_10TauxRespectePlafond
+
+#[test]
+déclaration champ d'application TestCmfL223_10NatureInconnueSansPlafond:
+  cas champ d'application CmfL223_10
+
+champ d'application TestCmfL223_10NatureInconnueSansPlafond:
+  # LEGIARTI000032468392, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nature inconnue et plafond absent, aucune valeur par défaut n'est substituée.
+  définition cas.nature_du_taux_conventionnel égal à CmfL223_10NatureTauxInconnue
+  définition cas.taux_d_interet_conventionnel égal à 3,0
+  définition cas.taux_mentionne_a_L313_5_1 égal à Absent
+  assertion cas.conformite_de_la_nature_du_taux = CmfL223_10ConformiteNatureAQualifier
+  assertion cas.conformite_du_taux_au_plafond = CmfL223_10PlafondNonDeterminable
+
+#[test]
+déclaration champ d'application TestCmfL223_10TauxExcedePlafond:
+  cas champ d'application CmfL223_10
+
+champ d'application TestCmfL223_10TauxExcedePlafond:
+  # LEGIARTI000032468392, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; taux fixe mais supérieur au plafond, les deux sorties restent indépendantes.
+  définition cas.nature_du_taux_conventionnel égal à CmfL223_10TauxFixe
+  définition cas.taux_d_interet_conventionnel égal à 6,5
+  définition cas.taux_mentionne_a_L313_5_1 égal à Présent contenu 5,0
+  assertion cas.conformite_de_la_nature_du_taux = CmfL223_10NatureConformeTauxFixe
+  assertion cas.conformite_du_taux_au_plafond = CmfL223_10TauxExcedePlafond
+
+#[test]
+déclaration champ d'application TestCmfL223_10NatureInconnuePlafondConnu:
+  cas champ d'application CmfL223_10
+
+champ d'application TestCmfL223_10NatureInconnuePlafondConnu:
+  # LEGIARTI000032468392, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une nature inconnue n'efface pas un plafond calculable.
+  définition cas.nature_du_taux_conventionnel égal à CmfL223_10NatureTauxInconnue
+  définition cas.taux_d_interet_conventionnel égal à 7,0
+  définition cas.taux_mentionne_a_L313_5_1 égal à Présent contenu 5,0
+  assertion cas.conformite_de_la_nature_du_taux = CmfL223_10ConformiteNatureAQualifier
+  assertion cas.conformite_du_taux_au_plafond = CmfL223_10TauxExcedePlafond
+```

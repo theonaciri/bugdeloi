@@ -1,0 +1,150 @@
+#### Article L432-8|LEGIARTI000006743036
+
+Le bénéficiaire des dispositions de l'article L. 432-7 est tenu : 1°) de se soumettre aux traitements et mesures de toute nature prescrits dans les conditions prévues au présent code ou par les autorités sanitaires compétentes ; 2°) de se soumettre aux visites médicales et contrôles organisés par la caisse ; 3°) de s'abstenir de toute activité non autorisée ; 4°) d'accomplir les exercices ou travaux prescrits en vue de favoriser sa rééducation ou son reclassement professionnel, sans préjudice des dispositions des articles L. 432-9 et L. 432-10. En cas d'inobservation des obligations ci-dessus indiquées, la caisse peut suspendre le service de l'indemnité ou en réduire le montant, sauf recours du bénéficiaire devant les organismes du contentieux de la sécurité sociale. Dans le même cas, elle cesse d'être tenue au paiement des frais de toute nature à l'égard des praticiens ou établissements intéressés.
+
+Interface `CssL432_8@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant indique si chacune des quatre obligations du bénéficiaire est respectée et la sanction retenue par la caisse. Les sorties disent si une inobservation existe, si l'indemnité est servie, réduite ou suspendue, et si le paiement des frais aux praticiens ou établissements cesse.
+
+```catala
+déclaration énumération CssL432_8SanctionDeLaCaisse:
+  -- AucuneSanction
+  -- SuspensionDeLIndemnité
+  -- RéductionDeLIndemnité
+
+déclaration énumération CssL432_8ServiceDeLIndemnité:
+  -- IndemnitéServie
+  -- IndemnitéServieRéduiteÀMontantInconnu
+  -- IndemnitéSuspendue
+
+déclaration champ d'application CssL432_8:
+  entrée date_d_application contenu date
+  entrée traitements_et_mesures_respectés contenu booléen
+  entrée visites_et_contrôles_respectés contenu booléen
+  entrée absence_d_activité_non_autorisée contenu booléen
+  entrée exercices_et_travaux_respectés contenu booléen
+  # La caisse « peut » suspendre ou réduire : la sanction et son montant relèvent de son appréciation.
+  entrée appréciation_sanction_de_la_caisse contenu CssL432_8SanctionDeLaCaisse
+  résultat inobservation_des_obligations contenu booléen
+  résultat service_de_l_indemnité contenu CssL432_8ServiceDeLIndemnité
+  résultat paiement_des_frais_cesse contenu booléen
+
+champ d'application CssL432_8:
+  # LEGIARTI000006743036, version applicable du 1985-12-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+  # CSS, article L432-8, alinéa 1, 1° à 4° : le bénéficiaire est tenu de se soumettre aux traitements et mesures prescrits, aux visites médicales et contrôles de la caisse, de s'abstenir de toute activité non autorisée et d'accomplir les exercices ou travaux prescrits.
+  définition inobservation_des_obligations égal à non (traitements_et_mesures_respectés et visites_et_contrôles_respectés et absence_d_activité_non_autorisée et exercices_et_travaux_respectés)
+  # CSS, article L432-8 : Cohérence des entrées — une sanction autre qu'AucuneSanction suppose une inobservation des obligations.
+  assertion (appréciation_sanction_de_la_caisse = AucuneSanction ou inobservation_des_obligations)
+  # CSS, article L432-8, alinéa 1 : en cas d'inobservation, la caisse peut suspendre le service de l'indemnité ou en réduire le montant.
+  définition service_de_l_indemnité égal à
+    selon appréciation_sanction_de_la_caisse sous forme
+    # CSS, article L432-8 : la caisse peut suspendre le service de l'indemnité.
+    -- SuspensionDeLIndemnité : IndemnitéSuspendue
+    # CSS, article L432-8 : la caisse peut réduire le montant de l'indemnité, sans que le montant réduit soit fixé.
+    -- RéductionDeLIndemnité : IndemnitéServieRéduiteÀMontantInconnu
+    # CSS, article L432-8 : sans suspension ni réduction retenue par la caisse, l'indemnité est servie.
+    -- AucuneSanction : IndemnitéServie
+  # CSS, article L432-8, alinéa 1 : dans le même cas d'inobservation, la caisse cesse d'être tenue au paiement des frais à l'égard des praticiens ou établissements intéressés.
+  définition paiement_des_frais_cesse égal à inobservation_des_obligations
+
+#[test]
+déclaration champ d'application TestCssL432_8Conforme:
+  cas champ d'application CssL432_8
+
+champ d'application TestCssL432_8Conforme:
+  # LEGIARTI000006743036, version applicable du 1985-12-21 : borne de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; quatre obligations respectées et aucune sanction, donc pas d'inobservation, indemnité servie et paiement des frais non cessé.
+  définition cas.traitements_et_mesures_respectés égal à vrai
+  définition cas.visites_et_contrôles_respectés égal à vrai
+  définition cas.absence_d_activité_non_autorisée égal à vrai
+  définition cas.exercices_et_travaux_respectés égal à vrai
+  définition cas.appréciation_sanction_de_la_caisse égal à AucuneSanction
+  # CSS, article L432-8 : aucune inobservation lorsque les quatre obligations sont respectées.
+  assertion cas.inobservation_des_obligations = faux
+  # CSS, article L432-8 : sans sanction de la caisse, l'indemnité est servie.
+  assertion cas.service_de_l_indemnité = IndemnitéServie
+  # CSS, article L432-8 : le paiement des frais ne cesse qu'en cas d'inobservation.
+  assertion cas.paiement_des_frais_cesse = faux
+
+#[test]
+déclaration champ d'application TestCssL432_8Traitements:
+  cas champ d'application CssL432_8
+
+champ d'application TestCssL432_8Traitements:
+  # LEGIARTI000006743036, version applicable du 1985-12-21 : borne de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; traitements non respectés et suspension par la caisse, donc inobservation, indemnité suspendue et paiement des frais cessé.
+  définition cas.traitements_et_mesures_respectés égal à faux
+  définition cas.visites_et_contrôles_respectés égal à vrai
+  définition cas.absence_d_activité_non_autorisée égal à vrai
+  définition cas.exercices_et_travaux_respectés égal à vrai
+  définition cas.appréciation_sanction_de_la_caisse égal à SuspensionDeLIndemnité
+  # CSS, article L432-8, 1° : inobservation dès qu'une obligation n'est pas respectée.
+  assertion cas.inobservation_des_obligations = vrai
+  # CSS, article L432-8 : la caisse peut suspendre le service de l'indemnité.
+  assertion cas.service_de_l_indemnité = IndemnitéSuspendue
+  # CSS, article L432-8 : dans le même cas, le paiement des frais cesse.
+  assertion cas.paiement_des_frais_cesse = vrai
+
+#[test]
+déclaration champ d'application TestCssL432_8Visites:
+  cas champ d'application CssL432_8
+
+champ d'application TestCssL432_8Visites:
+  # LEGIARTI000006743036, version applicable du 1985-12-21 : borne de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; visites et contrôles non respectés et réduction par la caisse, donc inobservation, indemnité servie réduite à montant inconnu et paiement des frais cessé.
+  définition cas.traitements_et_mesures_respectés égal à vrai
+  définition cas.visites_et_contrôles_respectés égal à faux
+  définition cas.absence_d_activité_non_autorisée égal à vrai
+  définition cas.exercices_et_travaux_respectés égal à vrai
+  définition cas.appréciation_sanction_de_la_caisse égal à RéductionDeLIndemnité
+  # CSS, article L432-8, 2° : inobservation dès qu'une obligation n'est pas respectée.
+  assertion cas.inobservation_des_obligations = vrai
+  # CSS, article L432-8 : la caisse peut réduire le montant de l'indemnité, qui reste servie.
+  assertion cas.service_de_l_indemnité = IndemnitéServieRéduiteÀMontantInconnu
+  # CSS, article L432-8 : dans le même cas, le paiement des frais cesse.
+  assertion cas.paiement_des_frais_cesse = vrai
+
+#[test]
+déclaration champ d'application TestCssL432_8Activite:
+  cas champ d'application CssL432_8
+
+champ d'application TestCssL432_8Activite:
+  # LEGIARTI000006743036, version applicable du 1985-12-21 : borne de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; abstention d'activité non autorisée non respectée et aucune sanction, donc inobservation, indemnité servie et paiement des frais cessé.
+  définition cas.traitements_et_mesures_respectés égal à vrai
+  définition cas.visites_et_contrôles_respectés égal à vrai
+  définition cas.absence_d_activité_non_autorisée égal à faux
+  définition cas.exercices_et_travaux_respectés égal à vrai
+  définition cas.appréciation_sanction_de_la_caisse égal à AucuneSanction
+  # CSS, article L432-8, 3° : inobservation dès qu'une obligation n'est pas respectée.
+  assertion cas.inobservation_des_obligations = vrai
+  # CSS, article L432-8 : sans sanction de la caisse, l'indemnité est servie.
+  assertion cas.service_de_l_indemnité = IndemnitéServie
+  # CSS, article L432-8 : dans le même cas, le paiement des frais cesse, quel que soit le choix de la caisse.
+  assertion cas.paiement_des_frais_cesse = vrai
+
+#[test]
+déclaration champ d'application TestCssL432_8Exercices:
+  cas champ d'application CssL432_8
+
+champ d'application TestCssL432_8Exercices:
+  # LEGIARTI000006743036, version applicable du 1985-12-21 : borne de validité de la version.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; exercices et travaux non respectés et aucune sanction, donc inobservation, indemnité servie et paiement des frais cessé.
+  définition cas.traitements_et_mesures_respectés égal à vrai
+  définition cas.visites_et_contrôles_respectés égal à vrai
+  définition cas.absence_d_activité_non_autorisée égal à vrai
+  définition cas.exercices_et_travaux_respectés égal à faux
+  définition cas.appréciation_sanction_de_la_caisse égal à AucuneSanction
+  # CSS, article L432-8, 4° : inobservation dès qu'une obligation n'est pas respectée.
+  assertion cas.inobservation_des_obligations = vrai
+  # CSS, article L432-8 : sans sanction de la caisse, l'indemnité est servie.
+  assertion cas.service_de_l_indemnité = IndemnitéServie
+  # CSS, article L432-8 : dans le même cas, le paiement des frais cesse, quel que soit le choix de la caisse.
+  assertion cas.paiement_des_frais_cesse = vrai
+```

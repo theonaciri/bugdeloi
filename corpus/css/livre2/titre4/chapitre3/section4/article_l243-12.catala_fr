@@ -1,0 +1,347 @@
+#### Article L243-12|LEGIARTI000006742067
+
+Les agents des organismes de sécurité sociale mentionnés aux articles L. 114-10 et L. 243-7 peuvent, à tout moment, exiger des employeurs soumis à leur contrôle la communication des doubles des bulletins de paie mentionnés au dernier alinéa de l'article L. 143-3 du code du travail. Ces doubles sont conservés par l'employeur pendant cinq ans.
+
+Interface `CommunicationDesDoublesDeBulletinsDePaie@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+```catala
+déclaration énumération ConservationDesDoublesStatut:
+  -- ConservationEnCours
+  -- ConservationTerminée
+  -- ConservationÀQualifier
+
+déclaration énumération CommunicationDesDoubles:
+  -- CommunicationExigible
+  -- CommunicationNonExigible
+  -- CommunicationÀQualifier
+
+déclaration champ d'application CommunicationDesDoublesDeBulletinsDePaie:
+  entrée date_d_application contenu date
+  entrée employeur_soumis_au_contrôle contenu booléen
+  entrée date_d_établissement_du_bulletin contenu date
+  entrée date_de_la_demande contenu date
+  entrée double_encore_détenu_par_l_employeur contenu booléen
+  résultat durée_de_conservation_obligatoire contenu durée
+  résultat conservation_obligatoire contenu ConservationDesDoublesStatut
+  résultat communication_des_doubles contenu CommunicationDesDoubles
+  interne fin_min contenu date
+  interne année_bulletin contenu entier
+  interne fin_année_bulletin contenu date
+  interne fin_max contenu date
+  interne demande_avant_établissement contenu booléen
+
+champ d'application CommunicationDesDoublesDeBulletinsDePaie:
+  # Article L243-12, LEGIARTI000006742067 : début de validité de la version.
+  assertion date_d_application >= |2005-12-20|
+
+  # Article L243-12, A1.2 : Les doubles sont conservés cinq ans.
+  définition durée_de_conservation_obligatoire égal à 5 an
+
+  # Article L243-12, A1.2 : Point de départ non écrit : lecture (a) à compter de l'établissement du bulletin (fin la plus précoce) ; lecture (b) à compter de la fin de l'année du bulletin (fin la plus tardive).
+  définition fin_min égal à Date.ajout_arrondi_inférieur de date_d_établissement_du_bulletin, 5 an
+
+  définition année_bulletin égal à Date.accès_année de date_d_établissement_du_bulletin
+
+  # Article L243-12, A1.2 : Point de départ non écrit : lecture (a) à compter de l'établissement du bulletin (fin la plus précoce) ; lecture (b) à compter de la fin de l'année du bulletin (fin la plus tardive).
+  définition fin_année_bulletin égal à Date.ajout_arrondi_inférieur de |2000-12-31|, ((année_bulletin - 2000) * 1 an)
+
+  définition fin_max égal à Date.ajout_arrondi_inférieur de fin_année_bulletin, 5 an
+
+  # Article L243-12, A1.1, A1.2 : Une demande antérieure à l'établissement du bulletin vise un double qui n'existe pas encore : l'obligation de le conserver cinq ans ne court pas, et il n'y a rien à communiquer.
+  définition demande_avant_établissement égal à
+    date_de_la_demande < date_d_établissement_du_bulletin
+
+  # Article L243-12, A1.2 : Avant l'établissement du bulletin, aucune conservation n'est due (chaîne chronologique incohérente avec une conservation en cours ou terminée : à qualifier, l'interface n'ayant pas de variante hors champ). Ensuite : avant la fin la plus précoce, en cours …
+  définition conservation_obligatoire égal à
+    si demande_avant_établissement alors ConservationÀQualifier
+    sinon si date_de_la_demande < fin_min alors ConservationEnCours
+    sinon si date_de_la_demande > fin_max alors ConservationTerminée
+    sinon ConservationÀQualifier
+
+  # Article L243-12, A1.1 : Les agents exigent la communication des employeurs soumis au contrôle : exigible si le double est détenu ou obligatoirement conservé ; non exigible s'il n'est plus ni l'un ni l'autre ; demande avant l'établissement du bulletin : le double n'existe pas, …
+  définition communication_des_doubles égal à
+    si non employeur_soumis_au_contrôle alors CommunicationNonExigible
+    sinon si demande_avant_établissement alors (si double_encore_détenu_par_l_employeur alors CommunicationÀQualifier sinon CommunicationNonExigible)
+    sinon si double_encore_détenu_par_l_employeur ou conservation_obligatoire = ConservationEnCours alors CommunicationExigible
+    sinon si conservation_obligatoire = ConservationTerminée alors CommunicationNonExigible
+    sinon CommunicationÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieDuréeCinqAns:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieDuréeCinqAns:
+  # Cas d'essai synthétique (Article L243-12) : La conservation dure cinq ans.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-03-14|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.durée_de_conservation_obligatoire = (5 an))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationEnCoursVeille:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationEnCoursVeille:
+  # Cas d'essai synthétique (Article L243-12) : Bulletin du 15 mars 2010, demande le 14 mars 2015 : avant la fin la plus précoce, en cours ; communication exigible même si le double n'est plus détenu.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-03-14|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationEnCours))
+  assertion (cas.communication_des_doubles = (CommunicationExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationÀLaBornePrécoce:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationÀLaBornePrécoce:
+  # Cas d'essai synthétique (Article L243-12) : Demande exactement au cinquième anniversaire : à qualifier ; double non détenu : communication à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-03-15|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+  assertion (cas.communication_des_doubles = (CommunicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationEntreLesLectures:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationEntreLesLectures:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 1er juin 2015 : lecture (a) terminée, lecture (b) en cours, à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-06-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+  assertion (cas.communication_des_doubles = (CommunicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationFinTardive:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationFinTardive:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 31 décembre 2015, fin de la lecture (b) : à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-12-31|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationTerminée:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationTerminée:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 1er janvier 2016, après les deux lectures : terminée ; double non détenu : non exigible.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2016-01-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationTerminée))
+  assertion (cas.communication_des_doubles = (CommunicationNonExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieDoubleEncoreDétenuAprèsConservation:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieDoubleEncoreDétenuAprèsConservation:
+  # Cas d'essai synthétique (Article L243-12) : Conservation terminée mais double encore détenu : exigible à tout moment.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2016-01-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à vrai
+  assertion (cas.conservation_obligatoire = (ConservationTerminée))
+  assertion (cas.communication_des_doubles = (CommunicationExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieEmployeurNonSoumis:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieEmployeurNonSoumis:
+  # Cas d'essai synthétique (Article L243-12) : Employeur non soumis au contrôle : les agents ne peuvent rien exiger, même si le double est détenu.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à faux
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2012-01-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à vrai
+  assertion (cas.communication_des_doubles = (CommunicationNonExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationEnCours:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationEnCours:
+  # Cas d'essai synthétique (Article L243-12) : Bulletin du 15/03/2010, demande du 01/06/2013 : bien avant toute fin possible des cinq ans ; conservation en cours, double exigible même non détenu de fait ; durée cinq ans.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2013-06-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationEnCours))
+  assertion (cas.communication_des_doubles = (CommunicationExigible))
+  assertion (cas.durée_de_conservation_obligatoire = (5 an))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieVeillePremiereFinPossible:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieVeillePremiereFinPossible:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 14/03/2015, veille du cinquième anniversaire du bulletin du 15/03/2010 : conservation en cours sous toutes les lectures.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-03-14|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationEnCours))
+  assertion (cas.communication_des_doubles = (CommunicationExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieBorneCinquiemeAnniversaire:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieBorneCinquiemeAnniversaire:
+  # Cas d'essai synthétique (Article L243-12) : Demande exactement le 15/03/2015, cinq ans après le bulletin : la borne est ambiguë, conservation à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-03-15|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieEntreLesDeuxLecturesNonDetenu:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieEntreLesDeuxLecturesNonDetenu:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 01/06/2015 : fin au 15/03/2015 (lecture date du bulletin) ou 31/12/2015 (lecture fin d'année) ; double non détenu : conservation et communication à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-06-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+  assertion (cas.communication_des_doubles = (CommunicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieEntreLesDeuxLecturesDetenu:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieEntreLesDeuxLecturesDetenu:
+  # Cas d'essai synthétique (Article L243-12) : Même demande du 01/06/2015 mais double encore détenu par l'employeur soumis au contrôle : la communication est exigible ; la conservation reste à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-06-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à vrai
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+  assertion (cas.communication_des_doubles = (CommunicationExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieVeilleDerniereFinPossible:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieVeilleDerniereFinPossible:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 30/12/2015, veille du 31/12/2015 (fin de l'année 2010 + cinq ans) : encore à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2015-12-30|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationTerminee:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieConservationTerminee:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 01/01/2016, après les deux fins possibles (15/03/2015 et 31/12/2015) : conservation terminée ; double non détenu : communication non exigible. Le résultat attendu initial (à qualifier) contredisait ce sens : corrigé en ConservationTerminée.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2010-03-15|
+  définition cas.date_de_la_demande égal à |2016-01-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationTerminée))
+  assertion (cas.communication_des_doubles = (CommunicationNonExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieDemandeAvantÉtablissement:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieDemandeAvantÉtablissement:
+  # Cas d'essai synthétique (Article L243-12) : Bulletin établi le 01/12/2026, demande le 01/06/2026 : le double n'existe pas encore, aucune conservation n'est due ni communication exigible ; la conservation n'est pas « en cours » (variante hors champ absente : à qualifier).
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2026-12-01|
+  définition cas.date_de_la_demande égal à |2026-06-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+  assertion (cas.communication_des_doubles = (CommunicationNonExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieVeilleDeLÉtablissement:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieVeilleDeLÉtablissement:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 30/11/2026, veille de l'établissement du bulletin du 01/12/2026 : le double n'existe pas, non exigible.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2026-12-01|
+  définition cas.date_de_la_demande égal à |2026-11-30|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+  assertion (cas.communication_des_doubles = (CommunicationNonExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieJourDeLÉtablissement:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieJourDeLÉtablissement:
+  # Cas d'essai synthétique (Article L243-12) : Demande le jour de l'établissement : le double existe, conservation en cours, exigible.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2026-12-01|
+  définition cas.date_de_la_demande égal à |2026-12-01|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationEnCours))
+  assertion (cas.communication_des_doubles = (CommunicationExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieLendemainDeLÉtablissement:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieLendemainDeLÉtablissement:
+  # Cas d'essai synthétique (Article L243-12) : Demande le 02/12/2026, lendemain de l'établissement : conservation en cours, exigible.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2026-12-01|
+  définition cas.date_de_la_demande égal à |2026-12-02|
+  définition cas.double_encore_détenu_par_l_employeur égal à faux
+  assertion (cas.conservation_obligatoire = (ConservationEnCours))
+  assertion (cas.communication_des_doubles = (CommunicationExigible))
+
+#[test]
+déclaration champ d'application TestCommunicationDesDoublesDeBulletinsDePaieAvantÉtablissementDoubleDétenu:
+  cas champ d'application CommunicationDesDoublesDeBulletinsDePaie
+
+champ d'application TestCommunicationDesDoublesDeBulletinsDePaieAvantÉtablissementDoubleDétenu:
+  # Cas d'essai synthétique (Article L243-12) : Demande avant l'établissement mais double déclaré détenu : chronologie incohérente, à qualifier.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.employeur_soumis_au_contrôle égal à vrai
+  définition cas.date_d_établissement_du_bulletin égal à |2026-12-01|
+  définition cas.date_de_la_demande égal à |2026-11-30|
+  définition cas.double_encore_détenu_par_l_employeur égal à vrai
+  assertion (cas.conservation_obligatoire = (ConservationÀQualifier))
+  assertion (cas.communication_des_doubles = (CommunicationÀQualifier))
+
+```

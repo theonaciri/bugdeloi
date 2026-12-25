@@ -1,0 +1,128 @@
+#### Article R313-14|LEGIARTI000032807542
+
+L'évaluation de la solvabilité se fonde sur des informations relatives : 1° Aux revenus de l'emprunteur, à son épargne et à ses actifs ; 2° Aux dépenses régulières de l'emprunteur, à ses dettes et autres engagements financiers. Le prêteur tient compte, dans la mesure du possible, des événements pouvant survenir pendant la durée du contrat de crédit proposé tels que, le cas échéant, une augmentation possible du taux débiteur ou un risque d'évolution négative du taux de change en cas de prêt libellé en devise autre que l'euro mentionné à l'article L. 3136-64.
+
+Interface `ConsoR313_14@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la réalisation de l'évaluation de la solvabilité au sens de l'article L. 313-16, la réunion des informations de base (1° revenus, épargne, actifs ; 2° dépenses régulières, dettes et autres engagements financiers) et, le cas échéant, son appréciation de la prise en compte des événements pouvant survenir pendant la durée du contrat. La sortie indique si l'évaluation est conforme, non conforme, à qualifier ou hors champ. Le renvoi du texte à l'article L. 3136-64 se lit L. 313-64 (note LEGI).
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoR313_14ÉtatÉvaluation:
+  -- ÉvaluationConforme
+  -- ÉvaluationNonConforme
+  -- ÉvaluationÀQualifier
+  -- HorsChamp
+
+déclaration champ d'application ConsoR313_14:
+  entrée date_d_application contenu date
+  entrée évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée contenu booléen
+  entrée informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs contenu booléen
+  entrée informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers contenu booléen
+  entrée appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat contenu optionnel de booléen
+  résultat état_de_l_évaluation_de_la_solvabilité contenu ConsoR313_14ÉtatÉvaluation
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoR313_14:
+  # LEGIARTI000032807542, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R313-14, alinéa unique : l'article ne s'applique qu'à une évaluation de la solvabilité réalisée au sens de l'article L. 313-16.
+  définition état_de_l_évaluation_de_la_solvabilité sous condition non évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée conséquence égal à HorsChamp
+
+  # Article R313-14, alinéa unique, 1° et 2° : l'évaluation se fonde sur les informations relatives aux revenus, à l'épargne et aux actifs (1°) et aux dépenses régulières, dettes et autres engagements financiers (2°) ; si l'une manque, elle est non conforme avant l'examen de l'appréciation.
+  définition état_de_l_évaluation_de_la_solvabilité sous condition évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée et (non informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs ou non informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers) conséquence égal à ÉvaluationNonConforme
+
+  # Article R313-14, alinéa unique : le prêteur tient compte, « dans la mesure du possible », des événements pouvant survenir pendant la durée du contrat ; l'appréciation n'est pas fournie, l'évaluation reste à qualifier.
+  définition état_de_l_évaluation_de_la_solvabilité sous condition évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée et informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs et informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers et (appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat = Absent) conséquence égal à ÉvaluationÀQualifier
+
+  # Article R313-14, alinéa unique : la prise en compte des événements futurs a été appréciée favorablement.
+  définition état_de_l_évaluation_de_la_solvabilité sous condition évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée et informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs et informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers et (appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat = Présent contenu vrai) conséquence égal à ÉvaluationConforme
+
+  # Article R313-14, alinéa unique : la prise en compte des événements futurs a été appréciée défavorablement.
+  définition état_de_l_évaluation_de_la_solvabilité sous condition évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée et informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs et informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers et (appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat = Présent contenu faux) conséquence égal à ÉvaluationNonConforme
+
+#[test]
+déclaration champ d'application TestConsoR313_14SansAppreciation:
+  cas champ d'application ConsoR313_14
+
+champ d'application TestConsoR313_14SansAppreciation:
+  # LEGIARTI000032807542, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; informations de base réunies, appréciation non fournie.
+  définition cas.évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée égal à vrai
+  définition cas.informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs égal à vrai
+  définition cas.informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers égal à vrai
+  définition cas.appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat égal à Absent
+  assertion cas.état_de_l_évaluation_de_la_solvabilité = ÉvaluationÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoR313_14HorsChamp:
+  cas champ d'application ConsoR313_14
+
+champ d'application TestConsoR313_14HorsChamp:
+  # LEGIARTI000032807542, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'évaluation n'est pas réalisée, les autres entrées sont sans effet.
+  définition cas.évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée égal à faux
+  définition cas.informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs égal à vrai
+  définition cas.informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers égal à vrai
+  définition cas.appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat égal à Présent contenu vrai
+  assertion cas.état_de_l_évaluation_de_la_solvabilité = HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoR313_14RevenusManquants:
+  cas champ d'application ConsoR313_14
+
+champ d'application TestConsoR313_14RevenusManquants:
+  # LEGIARTI000032807542, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les informations du 1° manquent, l'appréciation favorable ne les remplace pas.
+  définition cas.évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée égal à vrai
+  définition cas.informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs égal à faux
+  définition cas.informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers égal à vrai
+  définition cas.appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat égal à Présent contenu vrai
+  assertion cas.état_de_l_évaluation_de_la_solvabilité = ÉvaluationNonConforme
+
+#[test]
+déclaration champ d'application TestConsoR313_14DepensesManquantes:
+  cas champ d'application ConsoR313_14
+
+champ d'application TestConsoR313_14DepensesManquantes:
+  # LEGIARTI000032807542, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les informations du 2° manquent, l'appréciation n'est pas fournie.
+  définition cas.évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée égal à vrai
+  définition cas.informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs égal à vrai
+  définition cas.informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers égal à faux
+  définition cas.appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat égal à Absent
+  assertion cas.état_de_l_évaluation_de_la_solvabilité = ÉvaluationNonConforme
+
+#[test]
+déclaration champ d'application TestConsoR313_14AppreciationFavorable:
+  cas champ d'application ConsoR313_14
+
+champ d'application TestConsoR313_14AppreciationFavorable:
+  # LEGIARTI000032807542, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; informations de base réunies et appréciation favorable.
+  définition cas.évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée égal à vrai
+  définition cas.informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs égal à vrai
+  définition cas.informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers égal à vrai
+  définition cas.appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat égal à Présent contenu vrai
+  assertion cas.état_de_l_évaluation_de_la_solvabilité = ÉvaluationConforme
+
+#[test]
+déclaration champ d'application TestConsoR313_14AppreciationDefavorable:
+  cas champ d'application ConsoR313_14
+
+champ d'application TestConsoR313_14AppreciationDefavorable:
+  # LEGIARTI000032807542, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; informations de base réunies et appréciation défavorable.
+  définition cas.évaluation_de_la_solvabilité_au_sens_de_l_article_l313_16_réalisée égal à vrai
+  définition cas.informations_relatives_aux_revenus_à_l_épargne_et_aux_actifs égal à vrai
+  définition cas.informations_relatives_aux_dépenses_régulières_aux_dettes_et_autres_engagements_financiers égal à vrai
+  définition cas.appréciation_prise_en_compte_des_événements_pouvant_survenir_pendant_la_durée_du_contrat égal à Présent contenu faux
+  assertion cas.état_de_l_évaluation_de_la_solvabilité = ÉvaluationNonConforme
+```

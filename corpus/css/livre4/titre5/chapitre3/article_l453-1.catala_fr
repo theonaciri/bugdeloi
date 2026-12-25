@@ -1,0 +1,236 @@
+#### Article L453-1|LEGIARTI000031686531
+
+Ne donne lieu à aucune prestation ou indemnité, en vertu du présent livre, l'accident résultant de la faute intentionnelle de la victime. Celle-ci peut éventuellement prétendre à la prise en charge de ses frais de santé prévue au titre VI du livre Ier, sous réserve des dispositions de l'article L. 375-1. Lors de la fixation de la rente, le conseil d'administration de la caisse ou le comité ayant reçu délégation à cet effet peut, s'il estime que l'accident est dû à une faute inexcusable de la victime, diminuer la rente prévue au titre III du présent livre, sauf recours du bénéficiaire devant la juridiction compétente. Lorsque l'accident a été causé intentionnellement par un des ayants droit de la victime mentionnés aux articles L. 434-7 et suivants, celui-ci est déchu de tous ses droits au regard du présent livre. Ces droits sont transférés sur la tête des enfants et descendants mentionnés à l'article L. 434-10, ou, à défaut, sur la tête des autres ayants droit.
+
+Interface `FautesDeLaVictimeL453_1@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération BénéficiaireDuTransfertDesDroits:
+  -- AucunBénéficiaire
+  -- EnfantsEtDescendants
+  -- AutresAyantsDroit
+
+déclaration énumération ÉtatDesDroitsL453_1:
+  -- DroitsMaintenus
+  -- DroitsSupprimésParFauteIntentionnelle
+  -- RenteRéductible
+  -- DéchéanceDeLAyantDroitFautif
+  -- ÀQualifier
+
+déclaration champ d'application FautesDeLaVictimeL453_1:
+  entrée date_d_application contenu date
+  entrée faute_intentionnelle_de_la_victime contenu booléen
+  entrée faute_inexcusable_de_la_victime contenu booléen
+  entrée décision_du_conseil_de_réduire_la_rente contenu booléen
+  entrée rente_annuelle_avant_réduction contenu optionnel de argent
+  entrée réduction_choisie contenu optionnel de décimal
+  entrée accident_causé_intentionnellement_par_un_ayant_droit contenu booléen
+  entrée enfants_ou_descendants_de_la_victime_existants contenu booléen
+  entrée autres_ayants_droit_existants contenu booléen
+  résultat prestations_et_indemnités_dues contenu booléen
+  résultat réduction_de_la_rente_possible contenu booléen
+  résultat rente_après_réduction contenu optionnel de argent
+  résultat droits_de_l_ayant_droit_fautif_transférés contenu booléen
+  résultat bénéficiaires_du_transfert contenu BénéficiaireDuTransfertDesDroits
+  résultat état_des_droits contenu ÉtatDesDroitsL453_1
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application FautesDeLaVictimeL453_1:
+  # LEGIARTI000031686531, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article L453-1, première et deuxième phrases : l'accident dû à la faute intentionnelle de la victime ne donne lieu à aucune prestation ni indemnité ; la prise en charge des frais de santé au titre VI du livre Ier reste régie par L. 375-1, renvoi non formalisé ici.
+  définition prestations_et_indemnités_dues égal à non faute_intentionnelle_de_la_victime
+
+  # Article L453-1, troisième phrase : la réduction de la rente est possible en cas de faute inexcusable de la victime.
+  définition réduction_de_la_rente_possible égal à faute_inexcusable_de_la_victime
+
+  # Article L453-1, troisième phrase : la rente n'est diminuée que si le conseil a décidé de réduire et que la rente et le taux choisi sont connus.
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime le produit de la rente par le taux de réduction.
+  définition rente_après_réduction égal à
+    selon rente_annuelle_avant_réduction sous forme
+    -- Présent contenu montant_de_rente :
+      (selon réduction_choisie sous forme
+       -- Présent contenu taux_de_réduction :
+         si décision_du_conseil_de_réduire_la_rente
+         alors Présent contenu (montant_de_rente - (montant_de_rente * taux_de_réduction))
+         sinon Absent
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article L453-1, quatrième phrase : l'ayant droit auteur d'un accident intentionnel est déchu et ses droits sont transférés.
+  définition droits_de_l_ayant_droit_fautif_transférés égal à accident_causé_intentionnellement_par_un_ayant_droit
+
+  # Article L453-1, cinquième phrase : transfert aux enfants et descendants, à défaut aux autres ayants droit, à défaut à personne.
+  définition bénéficiaires_du_transfert égal à
+    si non accident_causé_intentionnellement_par_un_ayant_droit alors AucunBénéficiaire
+    sinon si enfants_ou_descendants_de_la_victime_existants alors EnfantsEtDescendants
+    sinon si autres_ayants_droit_existants alors AutresAyantsDroit
+    sinon AucunBénéficiaire
+
+  # Article L453-1, première, troisième et quatrième phrases : lorsque plusieurs fautes sont retenues, un seul état ne suffit pas à les qualifier.
+  définition état_des_droits égal à
+    si faute_intentionnelle_de_la_victime et (faute_inexcusable_de_la_victime ou accident_causé_intentionnellement_par_un_ayant_droit) alors ÀQualifier
+    sinon si faute_inexcusable_de_la_victime et accident_causé_intentionnellement_par_un_ayant_droit alors ÀQualifier
+    sinon si faute_intentionnelle_de_la_victime alors DroitsSupprimésParFauteIntentionnelle
+    sinon si accident_causé_intentionnellement_par_un_ayant_droit alors DéchéanceDeLAyantDroitFautif
+    sinon si faute_inexcusable_de_la_victime alors RenteRéductible
+    sinon DroitsMaintenus
+
+#[test]
+déclaration champ d'application TestL453_1FauteIntentionnelle:
+  cas champ d'application FautesDeLaVictimeL453_1
+
+champ d'application TestL453_1FauteIntentionnelle:
+  # LEGIARTI000031686531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.faute_intentionnelle_de_la_victime égal à vrai
+  définition cas.faute_inexcusable_de_la_victime égal à faux
+  définition cas.décision_du_conseil_de_réduire_la_rente égal à faux
+  définition cas.rente_annuelle_avant_réduction égal à Absent
+  définition cas.réduction_choisie égal à Absent
+  définition cas.accident_causé_intentionnellement_par_un_ayant_droit égal à faux
+  définition cas.enfants_ou_descendants_de_la_victime_existants égal à faux
+  définition cas.autres_ayants_droit_existants égal à faux
+  assertion cas.prestations_et_indemnités_dues = faux
+  assertion cas.réduction_de_la_rente_possible = faux
+  assertion cas.rente_après_réduction = Absent
+  assertion cas.droits_de_l_ayant_droit_fautif_transférés = faux
+  assertion cas.bénéficiaires_du_transfert = AucunBénéficiaire
+  assertion cas.état_des_droits = DroitsSupprimésParFauteIntentionnelle
+
+#[test]
+déclaration champ d'application TestL453_1FauteInexcusableAvecReduction:
+  cas champ d'application FautesDeLaVictimeL453_1
+
+champ d'application TestL453_1FauteInexcusableAvecReduction:
+  # LEGIARTI000031686531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € − 10 % = 900 €.
+  définition cas.faute_intentionnelle_de_la_victime égal à faux
+  définition cas.faute_inexcusable_de_la_victime égal à vrai
+  définition cas.décision_du_conseil_de_réduire_la_rente égal à vrai
+  définition cas.rente_annuelle_avant_réduction égal à Présent contenu 1 000 €
+  définition cas.réduction_choisie égal à Présent contenu 0,10
+  définition cas.accident_causé_intentionnellement_par_un_ayant_droit égal à faux
+  définition cas.enfants_ou_descendants_de_la_victime_existants égal à faux
+  définition cas.autres_ayants_droit_existants égal à faux
+  assertion cas.prestations_et_indemnités_dues = vrai
+  assertion cas.réduction_de_la_rente_possible = vrai
+  assertion cas.rente_après_réduction = Présent contenu 900 €
+  assertion cas.droits_de_l_ayant_droit_fautif_transférés = faux
+  assertion cas.bénéficiaires_du_transfert = AucunBénéficiaire
+  assertion cas.état_des_droits = RenteRéductible
+
+#[test]
+déclaration champ d'application TestL453_1ReductionNonDecidee:
+  cas champ d'application FautesDeLaVictimeL453_1
+
+champ d'application TestL453_1ReductionNonDecidee:
+  # LEGIARTI000031686531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la rente et le taux sont connus, mais le conseil n'a pas décidé de réduire ; la sortie reste Absent.
+  définition cas.faute_intentionnelle_de_la_victime égal à faux
+  définition cas.faute_inexcusable_de_la_victime égal à vrai
+  définition cas.décision_du_conseil_de_réduire_la_rente égal à faux
+  définition cas.rente_annuelle_avant_réduction égal à Présent contenu 1 000 €
+  définition cas.réduction_choisie égal à Présent contenu 0,10
+  définition cas.accident_causé_intentionnellement_par_un_ayant_droit égal à faux
+  définition cas.enfants_ou_descendants_de_la_victime_existants égal à faux
+  définition cas.autres_ayants_droit_existants égal à faux
+  assertion cas.prestations_et_indemnités_dues = vrai
+  assertion cas.réduction_de_la_rente_possible = vrai
+  assertion cas.rente_après_réduction = Absent
+  assertion cas.état_des_droits = RenteRéductible
+
+#[test]
+déclaration champ d'application TestL453_1AyantDroitEnfants:
+  cas champ d'application FautesDeLaVictimeL453_1
+
+champ d'application TestL453_1AyantDroitEnfants:
+  # LEGIARTI000031686531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les enfants priment sur les autres ayants droit.
+  définition cas.faute_intentionnelle_de_la_victime égal à faux
+  définition cas.faute_inexcusable_de_la_victime égal à faux
+  définition cas.décision_du_conseil_de_réduire_la_rente égal à faux
+  définition cas.rente_annuelle_avant_réduction égal à Absent
+  définition cas.réduction_choisie égal à Absent
+  définition cas.accident_causé_intentionnellement_par_un_ayant_droit égal à vrai
+  définition cas.enfants_ou_descendants_de_la_victime_existants égal à vrai
+  définition cas.autres_ayants_droit_existants égal à vrai
+  assertion cas.prestations_et_indemnités_dues = vrai
+  assertion cas.réduction_de_la_rente_possible = faux
+  assertion cas.rente_après_réduction = Absent
+  assertion cas.droits_de_l_ayant_droit_fautif_transférés = vrai
+  assertion cas.bénéficiaires_du_transfert = EnfantsEtDescendants
+  assertion cas.état_des_droits = DéchéanceDeLAyantDroitFautif
+
+#[test]
+déclaration champ d'application TestL453_1AyantDroitAutres:
+  cas champ d'application FautesDeLaVictimeL453_1
+
+champ d'application TestL453_1AyantDroitAutres:
+  # LEGIARTI000031686531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; à défaut d'enfants, les autres ayants droit.
+  définition cas.faute_intentionnelle_de_la_victime égal à faux
+  définition cas.faute_inexcusable_de_la_victime égal à faux
+  définition cas.décision_du_conseil_de_réduire_la_rente égal à faux
+  définition cas.rente_annuelle_avant_réduction égal à Absent
+  définition cas.réduction_choisie égal à Absent
+  définition cas.accident_causé_intentionnellement_par_un_ayant_droit égal à vrai
+  définition cas.enfants_ou_descendants_de_la_victime_existants égal à faux
+  définition cas.autres_ayants_droit_existants égal à vrai
+  assertion cas.droits_de_l_ayant_droit_fautif_transférés = vrai
+  assertion cas.bénéficiaires_du_transfert = AutresAyantsDroit
+  assertion cas.état_des_droits = DéchéanceDeLAyantDroitFautif
+
+#[test]
+déclaration champ d'application TestL453_1AucuneFaute:
+  cas champ d'application FautesDeLaVictimeL453_1
+
+champ d'application TestL453_1AucuneFaute:
+  # LEGIARTI000031686531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune faute n'est retenue.
+  définition cas.faute_intentionnelle_de_la_victime égal à faux
+  définition cas.faute_inexcusable_de_la_victime égal à faux
+  définition cas.décision_du_conseil_de_réduire_la_rente égal à faux
+  définition cas.rente_annuelle_avant_réduction égal à Absent
+  définition cas.réduction_choisie égal à Absent
+  définition cas.accident_causé_intentionnellement_par_un_ayant_droit égal à faux
+  définition cas.enfants_ou_descendants_de_la_victime_existants égal à faux
+  définition cas.autres_ayants_droit_existants égal à faux
+  assertion cas.prestations_et_indemnités_dues = vrai
+  assertion cas.réduction_de_la_rente_possible = faux
+  assertion cas.rente_après_réduction = Absent
+  assertion cas.droits_de_l_ayant_droit_fautif_transférés = faux
+  assertion cas.bénéficiaires_du_transfert = AucunBénéficiaire
+  assertion cas.état_des_droits = DroitsMaintenus
+
+#[test]
+déclaration champ d'application TestL453_1FautesConcomitantes:
+  cas champ d'application FautesDeLaVictimeL453_1
+
+champ d'application TestL453_1FautesConcomitantes:
+  # LEGIARTI000031686531, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; faute inexcusable et accident intentionnel d'un ayant droit sont réunis.
+  définition cas.faute_intentionnelle_de_la_victime égal à faux
+  définition cas.faute_inexcusable_de_la_victime égal à vrai
+  définition cas.décision_du_conseil_de_réduire_la_rente égal à faux
+  définition cas.rente_annuelle_avant_réduction égal à Absent
+  définition cas.réduction_choisie égal à Absent
+  définition cas.accident_causé_intentionnellement_par_un_ayant_droit égal à vrai
+  définition cas.enfants_ou_descendants_de_la_victime_existants égal à vrai
+  définition cas.autres_ayants_droit_existants égal à faux
+  assertion cas.prestations_et_indemnités_dues = vrai
+  assertion cas.réduction_de_la_rente_possible = vrai
+  assertion cas.rente_après_réduction = Absent
+  assertion cas.droits_de_l_ayant_droit_fautif_transférés = vrai
+  assertion cas.bénéficiaires_du_transfert = EnfantsEtDescendants
+  assertion cas.état_des_droits = ÀQualifier
+```

@@ -1,0 +1,150 @@
+#### Article L742-25|LEGIARTI000032224318
+
+Le jugement qui arrête le plan le rend opposable à tous. La durée du plan est fixée par le juge. Elle ne peut excéder sept ans. En cas d'inexécution du plan, le juge en prononce la résolution. Le plan peut cependant excéder cette durée lorsque les mesures qu'il comporte concernent le remboursement de prêts contractés pour l'achat d'un bien immobilier constituant la résidence principale du débiteur dont elles permettent d'éviter la cession ou lorsqu'elles permettent au débiteur de rembourser la totalité de ses dettes tout en évitant la cession du bien immobilier constituant sa résidence principale.
+
+Interface `ConsoL742_25DureePlan@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la durée fixée par le juge, ou son absence, ainsi que les trois faits relatifs aux mesures du plan. La durée est reçue en années ou en mois, sans conversion en jours ; la comparaison à sept ans porte sur cette durée telle quelle. La sortie qualifie la durée au regard de la limite de sept ans et de ses exceptions.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL742_25DureeDuPlan:
+  -- ConsoL742_25DureeFixee contenu durée
+  -- ConsoL742_25DureeNonRecue
+
+déclaration énumération ConsoL742_25IssueDureePlan:
+  -- ConsoL742_25DureeRespectee
+  -- ConsoL742_25DureeDepasseSeptAns
+  -- ConsoL742_25DureeDepasseSeptAnsExceptionAutorisee
+  -- ConsoL742_25DureeDuPlanInconnue
+
+déclaration champ d'application ConsoL742_25DureePlan:
+  entrée date_d_application contenu date
+  entrée duree_du_plan_fixee_par_le_juge contenu ConsoL742_25DureeDuPlan
+  entrée mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur contenu booléen
+  entrée mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur contenu booléen
+  entrée mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes contenu booléen
+  résultat issue_de_la_duree_du_plan contenu ConsoL742_25IssueDureePlan
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL742_25DureePlan:
+  # LEGIARTI000032224318, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L742-25 : « La durée du plan est fixée par le juge. Elle ne peut excéder sept ans. »
+  définition issue_de_la_duree_du_plan égal à
+    selon duree_du_plan_fixee_par_le_juge sous forme
+    -- ConsoL742_25DureeNonRecue : ConsoL742_25DureeDuPlanInconnue
+    -- ConsoL742_25DureeFixee contenu duree_fixee :
+      # Article L742-25 : « Elle ne peut excéder sept ans. » L’égalité à sept ans est admise.
+      si duree_fixee <= 7 an alors ConsoL742_25DureeRespectee
+      # Article L742-25 : le plan peut dépasser sept ans si les mesures concernent le remboursement de prêts pour la résidence principale et en évitent la cession.
+      sinon si mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur et mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur alors ConsoL742_25DureeDepasseSeptAnsExceptionAutorisee
+      # Article L742-25 : le plan peut aussi dépasser sept ans si les mesures permettent de rembourser toutes les dettes en évitant la cession de la résidence principale.
+      sinon si mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes alors ConsoL742_25DureeDepasseSeptAnsExceptionAutorisee
+      sinon ConsoL742_25DureeDepasseSeptAns
+
+#[test]
+déclaration champ d'application TestDureeNonRecue:
+  cas champ d'application ConsoL742_25DureePlan
+
+champ d'application TestDureeNonRecue:
+  # LEGIARTI000032224318, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : durée non reçue ; les trois faits sont sans effet sur la sortie.
+  définition cas.duree_du_plan_fixee_par_le_juge égal à ConsoL742_25DureeNonRecue
+  définition cas.mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes égal à faux
+  assertion cas.issue_de_la_duree_du_plan = ConsoL742_25DureeDuPlanInconnue
+
+#[test]
+déclaration champ d'application TestDureeSeptAns:
+  cas champ d'application ConsoL742_25DureePlan
+
+champ d'application TestDureeSeptAns:
+  # LEGIARTI000032224318, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L742-25, limite de sept ans : cas d’essai à l’égalité, admise par « ne peut excéder ».
+  définition cas.duree_du_plan_fixee_par_le_juge égal à ConsoL742_25DureeFixee contenu 7 an
+  # Cas d’essai synthétique : aucune exception n’est remplie.
+  définition cas.mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes égal à faux
+  assertion cas.issue_de_la_duree_du_plan = ConsoL742_25DureeRespectee
+
+#[test]
+déclaration champ d'application TestDepassementSansException:
+  cas champ d'application ConsoL742_25DureePlan
+
+champ d'application TestDepassementSansException:
+  # LEGIARTI000032224318, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L742-25, limite de sept ans : cas d’essai synthétique à huit ans, au-delà de la limite.
+  définition cas.duree_du_plan_fixee_par_le_juge égal à ConsoL742_25DureeFixee contenu 8 an
+  # Cas d’essai synthétique : aucune exception n’est remplie.
+  définition cas.mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes égal à faux
+  assertion cas.issue_de_la_duree_du_plan = ConsoL742_25DureeDepasseSeptAns
+
+#[test]
+déclaration champ d'application TestPretsSansCession:
+  cas champ d'application ConsoL742_25DureePlan
+
+champ d'application TestPretsSansCession:
+  # LEGIARTI000032224318, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L742-25, limite de sept ans : cas d’essai synthétique à huit ans, au-delà de la limite.
+  définition cas.duree_du_plan_fixee_par_le_juge égal à ConsoL742_25DureeFixee contenu 8 an
+  # Cas d’essai synthétique : les prêts concernent la résidence principale, mais leur remboursement n’évite pas sa cession.
+  définition cas.mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur égal à vrai
+  définition cas.mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes égal à faux
+  assertion cas.issue_de_la_duree_du_plan = ConsoL742_25DureeDepasseSeptAns
+
+#[test]
+déclaration champ d'application TestCessionSansPrets:
+  cas champ d'application ConsoL742_25DureePlan
+
+champ d'application TestCessionSansPrets:
+  # LEGIARTI000032224318, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L742-25, limite de sept ans : cas d’essai synthétique à huit ans, au-delà de la limite.
+  définition cas.duree_du_plan_fixee_par_le_juge égal à ConsoL742_25DureeFixee contenu 8 an
+  # Cas d’essai synthétique : la cession est évitée, mais les mesures ne concernent pas le remboursement de prêts pour la résidence principale.
+  définition cas.mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur égal à vrai
+  définition cas.mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes égal à faux
+  assertion cas.issue_de_la_duree_du_plan = ConsoL742_25DureeDepasseSeptAns
+
+#[test]
+déclaration champ d'application TestPretsEtCession:
+  cas champ d'application ConsoL742_25DureePlan
+
+champ d'application TestPretsEtCession:
+  # LEGIARTI000032224318, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L742-25, limite de sept ans : cas d’essai synthétique à huit ans, au-delà de la limite.
+  définition cas.duree_du_plan_fixee_par_le_juge égal à ConsoL742_25DureeFixee contenu 8 an
+  # Cas d’essai synthétique : première exception remplie, les mesures concernent les prêts et évitent la cession.
+  définition cas.mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur égal à vrai
+  définition cas.mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur égal à vrai
+  définition cas.mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes égal à faux
+  assertion cas.issue_de_la_duree_du_plan = ConsoL742_25DureeDepasseSeptAnsExceptionAutorisee
+
+#[test]
+déclaration champ d'application TestRemboursementTotal:
+  cas champ d'application ConsoL742_25DureePlan
+
+champ d'application TestRemboursementTotal:
+  # LEGIARTI000032224318, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Article L742-25, limite de sept ans : cas d’essai synthétique à huit ans, au-delà de la limite.
+  définition cas.duree_du_plan_fixee_par_le_juge égal à ConsoL742_25DureeFixee contenu 8 an
+  # Cas d’essai synthétique : seconde exception remplie, les mesures permettent de rembourser toutes les dettes en évitant la cession.
+  définition cas.mesures_concernent_le_remboursement_de_prets_contractes_pour_l_achat_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_d_eviter_la_cession_de_la_residence_principale_du_debiteur égal à faux
+  définition cas.mesures_permettent_au_debiteur_de_rembourser_la_totalite_de_ses_dettes égal à vrai
+  assertion cas.issue_de_la_duree_du_plan = ConsoL742_25DureeDepasseSeptAnsExceptionAutorisee
+```

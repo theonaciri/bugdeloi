@@ -1,0 +1,191 @@
+#### Article L114-1|LEGIARTI000032227309
+
+Les professionnels vendeurs ou prestataires de services remettent à toute personne intéressée qui en fait la demande un exemplaire des conventions qu'ils proposent habituellement.
+
+Interface `ConsoL114_1@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL114_1Demande:
+  -- ConsoL114_1DemandeLe contenu date
+  -- ConsoL114_1DemandeNonFormée
+  -- ConsoL114_1DemandeDateInconnue
+
+déclaration énumération ConsoL114_1Issue:
+  -- ConsoL114_1RemiseConforme
+  -- ConsoL114_1RemiseManquante
+  -- ConsoL114_1SansDemande
+  -- ConsoL114_1DonnéeInconnue
+  -- ConsoL114_1IssueÀQualifier
+  -- ConsoL114_1HorsChamp
+
+déclaration champ d'application ConsoL114_1:
+  entrée date_d_application contenu date
+  entrée qualité_professionnel_vendeur_ou_prestataire contenu booléen
+  entrée appréciation_personne_intéressée contenu booléen
+  entrée convention_proposée_habituellement contenu booléen
+  entrée demande_d_exemplaire contenu ConsoL114_1Demande
+  entrée exemplaire_remis contenu booléen
+  résultat issue_de_la_remise contenu ConsoL114_1Issue
+  interne issue_de_la_demande contenu ConsoL114_1Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL114_1:
+  # LEGIARTI000032227309, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L114-1, alinéa unique : demande absente, inconnue ou datée.
+  définition issue_de_la_demande égal à
+    selon demande_d_exemplaire sous forme
+    # Article L114-1, alinéa unique : aucune demande formée.
+    -- ConsoL114_1DemandeNonFormée : ConsoL114_1SansDemande
+    # Article L114-1, alinéa unique : la date de la demande n’est pas connue.
+    -- ConsoL114_1DemandeDateInconnue : ConsoL114_1DonnéeInconnue
+    # Article L114-1, alinéa unique : demande formée à une date connue.
+    -- ConsoL114_1DemandeLe contenu date_de_la_demande :
+      si date_de_la_demande > date_d_application alors ConsoL114_1IssueÀQualifier
+      sinon si non appréciation_personne_intéressée alors ConsoL114_1HorsChamp
+      sinon si exemplaire_remis alors ConsoL114_1RemiseConforme
+      sinon ConsoL114_1RemiseManquante
+
+  # Article L114-1, alinéa unique : l’obligation ne vise que les professionnels vendeurs ou prestataires proposant habituellement ces conventions.
+  définition issue_de_la_remise égal à
+    si non qualité_professionnel_vendeur_ou_prestataire alors ConsoL114_1HorsChamp
+    sinon si non convention_proposée_habituellement alors ConsoL114_1HorsChamp
+    sinon issue_de_la_demande
+
+#[test]
+déclaration champ d'application TestConsoL114_1RemiseConforme:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1RemiseConforme:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : demande formée le jour d’évaluation, exemplaire remis ; la remise est conforme.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à vrai
+  définition cas.appréciation_personne_intéressée égal à vrai
+  définition cas.convention_proposée_habituellement égal à vrai
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeLe contenu |2016-07-01|
+  définition cas.exemplaire_remis égal à vrai
+  assertion cas.issue_de_la_remise = ConsoL114_1RemiseConforme
+
+#[test]
+déclaration champ d'application TestConsoL114_1RemiseManquante:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1RemiseManquante:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : demande formée, aucun exemplaire remis ; la remise manque.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à vrai
+  définition cas.appréciation_personne_intéressée égal à vrai
+  définition cas.convention_proposée_habituellement égal à vrai
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeLe contenu |2016-07-01|
+  définition cas.exemplaire_remis égal à faux
+  assertion cas.issue_de_la_remise = ConsoL114_1RemiseManquante
+
+#[test]
+déclaration champ d'application TestConsoL114_1SansDemande:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1SansDemande:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : aucune demande formée ; aucune remise n’est due.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à vrai
+  définition cas.appréciation_personne_intéressée égal à vrai
+  définition cas.convention_proposée_habituellement égal à vrai
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeNonFormée
+  définition cas.exemplaire_remis égal à vrai
+  assertion cas.issue_de_la_remise = ConsoL114_1SansDemande
+
+#[test]
+déclaration champ d'application TestConsoL114_1DonneeInconnue:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1DonneeInconnue:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la date de la demande est inconnue ; la donnée manque.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à vrai
+  définition cas.appréciation_personne_intéressée égal à vrai
+  définition cas.convention_proposée_habituellement égal à vrai
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeDateInconnue
+  définition cas.exemplaire_remis égal à vrai
+  assertion cas.issue_de_la_remise = ConsoL114_1DonnéeInconnue
+
+#[test]
+déclaration champ d'application TestConsoL114_1IssueAQualifier:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1IssueAQualifier:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : demande datée du lendemain, fait postérieur à l’évaluation ; issue à qualifier.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à vrai
+  définition cas.appréciation_personne_intéressée égal à vrai
+  définition cas.convention_proposée_habituellement égal à vrai
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeLe contenu |2016-07-02|
+  définition cas.exemplaire_remis égal à vrai
+  assertion cas.issue_de_la_remise = ConsoL114_1IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoL114_1DemandeAnterieure:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1DemandeAnterieure:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : demande datée de la veille, fait antérieur à l’évaluation ; la remise est conforme.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à vrai
+  définition cas.appréciation_personne_intéressée égal à vrai
+  définition cas.convention_proposée_habituellement égal à vrai
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeLe contenu |2016-06-30|
+  définition cas.exemplaire_remis égal à vrai
+  assertion cas.issue_de_la_remise = ConsoL114_1RemiseConforme
+
+#[test]
+déclaration champ d'application TestConsoL114_1HorsChampQualite:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1HorsChampQualite:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le débiteur n’est pas un professionnel vendeur ou prestataire ; hors champ.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à faux
+  définition cas.appréciation_personne_intéressée égal à vrai
+  définition cas.convention_proposée_habituellement égal à vrai
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeLe contenu |2016-07-01|
+  définition cas.exemplaire_remis égal à vrai
+  assertion cas.issue_de_la_remise = ConsoL114_1HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL114_1HorsChampAppreciation:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1HorsChampAppreciation:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la personne qui demande n’est pas qualifiée d’intéressée ; hors champ.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à vrai
+  définition cas.appréciation_personne_intéressée égal à faux
+  définition cas.convention_proposée_habituellement égal à vrai
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeLe contenu |2016-07-01|
+  définition cas.exemplaire_remis égal à vrai
+  assertion cas.issue_de_la_remise = ConsoL114_1HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL114_1HorsChampConvention:
+  cas champ d'application ConsoL114_1
+
+champ d'application TestConsoL114_1HorsChampConvention:
+  # LEGIARTI000032227309, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la convention n’est pas proposée habituellement ; hors champ.
+  définition cas.qualité_professionnel_vendeur_ou_prestataire égal à vrai
+  définition cas.appréciation_personne_intéressée égal à vrai
+  définition cas.convention_proposée_habituellement égal à faux
+  définition cas.demande_d_exemplaire égal à ConsoL114_1DemandeLe contenu |2016-07-01|
+  définition cas.exemplaire_remis égal à vrai
+  assertion cas.issue_de_la_remise = ConsoL114_1HorsChamp
+```

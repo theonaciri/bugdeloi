@@ -1,0 +1,109 @@
+#### Article L544-4|LEGIARTI000006743388
+
+Le nombre d'allocations journalières versées au titre d'un même enfant au cours d'un mois civil à l'un ou aux deux membres du couple ne peut être supérieur à un nombre maximal fixé par décret.
+
+Interface `PlafondAllocationsPresenceL544_4@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L'appelant fournit, pour un même enfant et un même mois civil, le nombre d'allocations journalières versées à chacun des deux membres du couple, le maximum mensuel fixé par décret lorsqu'il est connu, et indique si la personne continue de relever du régime antérieur (la note LEGI réserve l'application aux demandes déposées à compter du 1er mai 2006 et maintient l'ancienne réglementation jusqu'à son terme pour les bénéficiaires en cours). `total_du_mois` additionne les deux membres ; `plafond_respecté` compare ce total au maximum, égalité admise, et vaut `Absent` si le maximum est inconnu ou si le régime antérieur s'applique encore.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application PlafondAllocationsPresenceL544_4:
+  entrée date_d_application contenu date
+  entrée demande_sous_le_régime_antérieur contenu booléen
+  entrée allocations_journalières_du_premier_membre contenu entier
+  entrée allocations_journalières_du_second_membre contenu entier
+  entrée nombre_maximal_fixé_par_décret contenu optionnel de entier
+  résultat total_du_mois contenu entier
+  résultat plafond_respecté contenu optionnel de booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application PlafondAllocationsPresenceL544_4:
+  # LEGIARTI000006743388, version applicable du 2005-12-20 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+
+  # CSS, article L544-4, alinéa unique : les allocations versées à l’un ou aux deux membres du couple pour un même enfant et un même mois civil s’additionnent ; un membre qui ne bénéficie d’aucune allocation compte pour zéro.
+  définition total_du_mois égal à allocations_journalières_du_premier_membre + allocations_journalières_du_second_membre
+
+  # CSS, article L544-4, alinéa unique : le total « ne peut être supérieur à un nombre maximal fixé par décret », l’égalité est donc admise.
+  # LEGIARTI000006743388 : la version ne s’applique pas aux personnes qui relèvent du régime antérieur jusqu’à son terme, et le maximum du décret peut être inconnu.
+  définition plafond_respecté égal à
+    selon nombre_maximal_fixé_par_décret sous forme
+    -- Présent contenu nombre_maximal : si demande_sous_le_régime_antérieur alors Absent sinon Présent contenu (total_du_mois <= nombre_maximal)
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestPlafondAllocationsPresenceL544_4SousLePlafond:
+  cas champ d'application PlafondAllocationsPresenceL544_4
+
+champ d'application TestPlafondAllocationsPresenceL544_4SousLePlafond:
+  # LEGIARTI000006743388, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 10 + 5 = 15 allocations, 15 ≤ 20.
+  définition cas.demande_sous_le_régime_antérieur égal à faux
+  définition cas.allocations_journalières_du_premier_membre égal à 10
+  définition cas.allocations_journalières_du_second_membre égal à 5
+  définition cas.nombre_maximal_fixé_par_décret égal à Présent contenu 20
+  assertion cas.total_du_mois = 15
+  assertion cas.plafond_respecté = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPlafondAllocationsPresenceL544_4EgaliteAuPlafond:
+  cas champ d'application PlafondAllocationsPresenceL544_4
+
+champ d'application TestPlafondAllocationsPresenceL544_4EgaliteAuPlafond:
+  # LEGIARTI000006743388, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 18 + 0 = 18, égalité au plafond 18 admise.
+  définition cas.demande_sous_le_régime_antérieur égal à faux
+  définition cas.allocations_journalières_du_premier_membre égal à 18
+  définition cas.allocations_journalières_du_second_membre égal à 0
+  définition cas.nombre_maximal_fixé_par_décret égal à Présent contenu 18
+  assertion cas.total_du_mois = 18
+  assertion cas.plafond_respecté = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestPlafondAllocationsPresenceL544_4Depassement:
+  cas champ d'application PlafondAllocationsPresenceL544_4
+
+champ d'application TestPlafondAllocationsPresenceL544_4Depassement:
+  # LEGIARTI000006743388, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 15 + 6 = 21, 21 > 20.
+  définition cas.demande_sous_le_régime_antérieur égal à faux
+  définition cas.allocations_journalières_du_premier_membre égal à 15
+  définition cas.allocations_journalières_du_second_membre égal à 6
+  définition cas.nombre_maximal_fixé_par_décret égal à Présent contenu 20
+  assertion cas.total_du_mois = 21
+  assertion cas.plafond_respecté = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestPlafondAllocationsPresenceL544_4RegimeAnterieur:
+  cas champ d'application PlafondAllocationsPresenceL544_4
+
+champ d'application TestPlafondAllocationsPresenceL544_4RegimeAnterieur:
+  # LEGIARTI000006743388, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; régime antérieur, le total reste calculé (15 + 6 = 21) mais le plafond n’est pas opposé.
+  définition cas.demande_sous_le_régime_antérieur égal à vrai
+  définition cas.allocations_journalières_du_premier_membre égal à 15
+  définition cas.allocations_journalières_du_second_membre égal à 6
+  définition cas.nombre_maximal_fixé_par_décret égal à Présent contenu 20
+  assertion cas.total_du_mois = 21
+  assertion cas.plafond_respecté = Absent
+
+#[test]
+déclaration champ d'application TestPlafondAllocationsPresenceL544_4MaximumInconnu:
+  cas champ d'application PlafondAllocationsPresenceL544_4
+
+champ d'application TestPlafondAllocationsPresenceL544_4MaximumInconnu:
+  # LEGIARTI000006743388, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; maximum du décret inconnu, 10 + 5 = 15.
+  définition cas.demande_sous_le_régime_antérieur égal à faux
+  définition cas.allocations_journalières_du_premier_membre égal à 10
+  définition cas.allocations_journalières_du_second_membre égal à 5
+  définition cas.nombre_maximal_fixé_par_décret égal à Absent
+  assertion cas.total_du_mois = 15
+  assertion cas.plafond_respecté = Absent
+```

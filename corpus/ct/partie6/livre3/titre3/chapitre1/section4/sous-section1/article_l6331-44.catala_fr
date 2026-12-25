@@ -1,0 +1,246 @@
+#### Article L6331-44|LEGIARTI000006904321
+
+Les statuts du comité de concertation et de coordination de l'apprentissage du bâtiment et des travaux publics sont élaborés par les organisations syndicales d'employeurs et de salariés représentatives au plan national du bâtiment et des travaux publics. Les frais de gestion correspondant aux missions de ce comité ainsi que les dépenses liées à la gestion du paritarisme au sein de l'organisme sont respectivement fixés par arrêté conjoint des ministres chargés de la formation professionnelle et de l'éducation nationale, dans la limite d'un plafond déterminé en pourcentage de la collecte annuelle encaissée par l'association.
+
+Interface `FinancementComitéApprentissageBTP@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la collecte annuelle encaissée par l'association, les valeurs de l'arrêté conjoint (ou leur inconnue) et la lecture retenue du plafond. Le champ d'application rend le plafond exprimé en pourcentage de la collecte, le total des deux montants fixés par l'arrêté et la conformité qui en résulte ; il ne calcule pas les statuts du comité, qui relèvent de l'organisation.
+
+```catala
+déclaration structure FinancementComitéApprentissageBTPValeursArrêté:
+  donnée taux_du_plafond contenu décimal
+  donnée frais_de_gestion contenu argent
+  donnée dépenses_paritarisme contenu argent
+
+déclaration énumération FinancementComitéApprentissageBTPMontantsArrêté:
+  -- ArrêtéNonConnu
+  -- ArrêtéConnu contenu FinancementComitéApprentissageBTPValeursArrêté
+
+déclaration énumération FinancementComitéApprentissageBTPLecturePlafond:
+  -- LectureDuPlafondNonTranchée
+  -- PlafondParÉlément
+  -- PlafondGlobal
+
+déclaration énumération FinancementComitéApprentissageBTPConformité:
+  -- MontantsIndéterminés
+  -- MontantsConformes
+  -- MontantsExcédentaires
+  -- MontantsÀQualifier
+
+déclaration champ d'application FinancementComitéApprentissageBTP:
+  entrée date_d_application contenu date
+  entrée collecte_annuelle_encaissée contenu argent
+  entrée montants_fixés_par_arrêté contenu FinancementComitéApprentissageBTPMontantsArrêté
+  entrée lecture_du_plafond contenu FinancementComitéApprentissageBTPLecturePlafond
+  résultat plafond contenu optionnel de argent
+  résultat total_des_montants_fixés contenu optionnel de argent
+  résultat conformité contenu FinancementComitéApprentissageBTPConformité
+  interne conforme_par_élément contenu optionnel de booléen
+  interne conforme_global contenu optionnel de booléen
+
+champ d'application FinancementComitéApprentissageBTP:
+  # LEGIARTI000006904321, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6331-44, première phrase : les statuts du comité relèvent de l'organisation ; hors périmètre de cette interface.
+
+  # Article L6331-44 : « dans la limite d'un plafond déterminé en pourcentage de la collecte annuelle encaissée par l'association ».
+  # TODO juridique : le texte ne fixe pas d'arrondi ; Catala arrondit au centime, l'écart possible reste sous 1 €.
+  définition plafond égal à
+    selon montants_fixés_par_arrêté sous forme
+    -- ArrêtéNonConnu : Absent
+    -- ArrêtéConnu contenu valeurs : Présent contenu (collecte_annuelle_encaissée * valeurs.taux_du_plafond)
+
+  # Article L6331-44 : les frais de gestion et les dépenses liées à la gestion du paritarisme sont fixés par arrêté conjoint.
+  définition total_des_montants_fixés égal à
+    selon montants_fixés_par_arrêté sous forme
+    -- ArrêtéNonConnu : Absent
+    -- ArrêtéConnu contenu valeurs : Présent contenu (valeurs.frais_de_gestion + valeurs.dépenses_paritarisme)
+
+  # Article L6331-44 : comparaison de chaque montant au plafond (lecture par élément).
+  définition conforme_par_élément égal à
+    selon montants_fixés_par_arrêté sous forme
+    -- ArrêtéNonConnu : Absent
+    -- ArrêtéConnu contenu valeurs :
+      Présent contenu (valeurs.frais_de_gestion <= collecte_annuelle_encaissée * valeurs.taux_du_plafond
+                       et valeurs.dépenses_paritarisme <= collecte_annuelle_encaissée * valeurs.taux_du_plafond)
+
+  # Article L6331-44 : comparaison du total des deux montants au plafond (lecture globale).
+  définition conforme_global égal à
+    selon montants_fixés_par_arrêté sous forme
+    -- ArrêtéNonConnu : Absent
+    -- ArrêtéConnu contenu valeurs :
+      Présent contenu ((valeurs.frais_de_gestion + valeurs.dépenses_paritarisme)
+                       <= collecte_annuelle_encaissée * valeurs.taux_du_plafond)
+
+  # Article L6331-44 : le texte ne tranche pas entre les deux lectures ; une divergence est à qualifier.
+  définition conformité égal à
+    selon conforme_par_élément sous forme
+    -- Absent : MontantsIndéterminés
+    -- Présent contenu par_élément :
+      (selon conforme_global sous forme
+       -- Absent : MontantsIndéterminés
+       -- Présent contenu global :
+         (selon lecture_du_plafond sous forme
+          -- PlafondParÉlément : si par_élément alors MontantsConformes sinon MontantsExcédentaires
+          -- PlafondGlobal : si global alors MontantsConformes sinon MontantsExcédentaires
+          -- LectureDuPlafondNonTranchée :
+            si par_élément = global
+            alors (si global alors MontantsConformes sinon MontantsExcédentaires)
+            sinon MontantsÀQualifier))
+
+#[test]
+déclaration champ d'application TestArrêtéNonConnu:
+  cas champ d'application FinancementComitéApprentissageBTP
+
+champ d'application TestArrêtéNonConnu:
+  # LEGIARTI000006904321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.collecte_annuelle_encaissée égal à 100 000 €
+  définition cas.montants_fixés_par_arrêté égal à ArrêtéNonConnu
+  définition cas.lecture_du_plafond égal à PlafondParÉlément
+  assertion cas.plafond = Absent
+  assertion cas.total_des_montants_fixés = Absent
+  assertion cas.conformité = MontantsIndéterminés
+
+#[test]
+déclaration champ d'application TestPlafondParÉlémentConforme:
+  cas champ d'application FinancementComitéApprentissageBTP
+
+champ d'application TestPlafondParÉlémentConforme:
+  # LEGIARTI000006904321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : 10 % de 100 000 € = 10 000 € ; 10 000 € + 1 000 € = 11 000 €.
+  définition cas.collecte_annuelle_encaissée égal à 100 000 €
+  définition cas.montants_fixés_par_arrêté égal à
+    ArrêtéConnu contenu FinancementComitéApprentissageBTPValeursArrêté {
+      -- taux_du_plafond: 0,10
+      -- frais_de_gestion: 10 000 €
+      -- dépenses_paritarisme: 1 000 €
+    }
+  définition cas.lecture_du_plafond égal à PlafondParÉlément
+  assertion cas.plafond = Présent contenu 10 000 €
+  assertion cas.total_des_montants_fixés = Présent contenu 11 000 €
+  assertion cas.conformité = MontantsConformes
+
+#[test]
+déclaration champ d'application TestPlafondParÉlémentExcédentaire:
+  cas champ d'application FinancementComitéApprentissageBTP
+
+champ d'application TestPlafondParÉlémentExcédentaire:
+  # LEGIARTI000006904321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : 10 % de 100 000 € = 10 000 € ; les frais de gestion dépassent seuls le plafond.
+  définition cas.collecte_annuelle_encaissée égal à 100 000 €
+  définition cas.montants_fixés_par_arrêté égal à
+    ArrêtéConnu contenu FinancementComitéApprentissageBTPValeursArrêté {
+      -- taux_du_plafond: 0,10
+      -- frais_de_gestion: 12 000 €
+      -- dépenses_paritarisme: 3 000 €
+    }
+  définition cas.lecture_du_plafond égal à PlafondParÉlément
+  assertion cas.plafond = Présent contenu 10 000 €
+  assertion cas.total_des_montants_fixés = Présent contenu 15 000 €
+  assertion cas.conformité = MontantsExcédentaires
+
+#[test]
+déclaration champ d'application TestPlafondGlobalConforme:
+  cas champ d'application FinancementComitéApprentissageBTP
+
+champ d'application TestPlafondGlobalConforme:
+  # LEGIARTI000006904321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : 10 % de 100 000 € = 10 000 € ; 6 000 € + 4 000 € = 10 000 €, égal au plafond.
+  définition cas.collecte_annuelle_encaissée égal à 100 000 €
+  définition cas.montants_fixés_par_arrêté égal à
+    ArrêtéConnu contenu FinancementComitéApprentissageBTPValeursArrêté {
+      -- taux_du_plafond: 0,10
+      -- frais_de_gestion: 6 000 €
+      -- dépenses_paritarisme: 4 000 €
+    }
+  définition cas.lecture_du_plafond égal à PlafondGlobal
+  assertion cas.plafond = Présent contenu 10 000 €
+  assertion cas.total_des_montants_fixés = Présent contenu 10 000 €
+  assertion cas.conformité = MontantsConformes
+
+#[test]
+déclaration champ d'application TestPlafondGlobalExcédentaire:
+  cas champ d'application FinancementComitéApprentissageBTP
+
+champ d'application TestPlafondGlobalExcédentaire:
+  # LEGIARTI000006904321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : 10 % de 100 000 € = 10 000 € ; 6 000 € + 5 000 € = 11 000 €, au-delà du plafond.
+  définition cas.collecte_annuelle_encaissée égal à 100 000 €
+  définition cas.montants_fixés_par_arrêté égal à
+    ArrêtéConnu contenu FinancementComitéApprentissageBTPValeursArrêté {
+      -- taux_du_plafond: 0,10
+      -- frais_de_gestion: 6 000 €
+      -- dépenses_paritarisme: 5 000 €
+    }
+  définition cas.lecture_du_plafond égal à PlafondGlobal
+  assertion cas.plafond = Présent contenu 10 000 €
+  assertion cas.total_des_montants_fixés = Présent contenu 11 000 €
+  assertion cas.conformité = MontantsExcédentaires
+
+#[test]
+déclaration champ d'application TestLectureNonTranchéeDivergente:
+  cas champ d'application FinancementComitéApprentissageBTP
+
+champ d'application TestLectureNonTranchéeDivergente:
+  # LEGIARTI000006904321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : chaque montant est sous 10 000 € mais leur total vaut 11 000 € : les lectures divergent.
+  définition cas.collecte_annuelle_encaissée égal à 100 000 €
+  définition cas.montants_fixés_par_arrêté égal à
+    ArrêtéConnu contenu FinancementComitéApprentissageBTPValeursArrêté {
+      -- taux_du_plafond: 0,10
+      -- frais_de_gestion: 6 000 €
+      -- dépenses_paritarisme: 5 000 €
+    }
+  définition cas.lecture_du_plafond égal à LectureDuPlafondNonTranchée
+  assertion cas.plafond = Présent contenu 10 000 €
+  assertion cas.total_des_montants_fixés = Présent contenu 11 000 €
+  assertion cas.conformité = MontantsÀQualifier
+
+#[test]
+déclaration champ d'application TestLectureNonTranchéeConforme:
+  cas champ d'application FinancementComitéApprentissageBTP
+
+champ d'application TestLectureNonTranchéeConforme:
+  # LEGIARTI000006904321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : 4 000 € + 4 000 € = 8 000 €, sous le plafond de 10 000 € : les deux lectures concordent.
+  définition cas.collecte_annuelle_encaissée égal à 100 000 €
+  définition cas.montants_fixés_par_arrêté égal à
+    ArrêtéConnu contenu FinancementComitéApprentissageBTPValeursArrêté {
+      -- taux_du_plafond: 0,10
+      -- frais_de_gestion: 4 000 €
+      -- dépenses_paritarisme: 4 000 €
+    }
+  définition cas.lecture_du_plafond égal à LectureDuPlafondNonTranchée
+  assertion cas.plafond = Présent contenu 10 000 €
+  assertion cas.total_des_montants_fixés = Présent contenu 8 000 €
+  assertion cas.conformité = MontantsConformes
+
+#[test]
+déclaration champ d'application TestLectureNonTranchéeExcédentaire:
+  cas champ d'application FinancementComitéApprentissageBTP
+
+champ d'application TestLectureNonTranchéeExcédentaire:
+  # LEGIARTI000006904321, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : 12 000 € + 3 000 € = 15 000 €, au-delà du plafond : les deux lectures concordent.
+  définition cas.collecte_annuelle_encaissée égal à 100 000 €
+  définition cas.montants_fixés_par_arrêté égal à
+    ArrêtéConnu contenu FinancementComitéApprentissageBTPValeursArrêté {
+      -- taux_du_plafond: 0,10
+      -- frais_de_gestion: 12 000 €
+      -- dépenses_paritarisme: 3 000 €
+    }
+  définition cas.lecture_du_plafond égal à LectureDuPlafondNonTranchée
+  assertion cas.plafond = Présent contenu 10 000 €
+  assertion cas.total_des_montants_fixés = Présent contenu 15 000 €
+  assertion cas.conformité = MontantsExcédentaires
+```

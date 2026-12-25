@@ -1,0 +1,136 @@
+#### Article L2343-19|LEGIARTI000006902192
+
+Lorsqu'un groupe d'entreprises a mis en place un comité d'entreprise européen, l'accord mentionné à l'article L. 2342-2 ou un accord passé au sein du groupe peut décider d'un aménagement des conditions de fonctionnement du comité de groupe. L'entrée en vigueur de l'accord est subordonnée à un vote favorable du comité de groupe.
+
+Interface `ApplicationAccordL2343_19@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L’appelant décrit un groupe d’entreprises, les accords en cause et le vote du comité de groupe ; la première sortie dit si l’article permet à l’accord de décider un aménagement des conditions de fonctionnement du comité de groupe, la seconde dit quel effet le vote a sur l’entrée en vigueur de l’accord.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ApplicationAccordL2343_19Vote:
+  -- Favorable
+  -- Défavorable
+  -- PasEncoreIntervenu
+  -- NonÉtabli
+
+déclaration énumération ApplicationAccordL2343_19EffetDuVote:
+  -- EntréeEnVigueurPossible
+  -- EntréeEnVigueurBloquée
+  -- EntréeEnVigueurSuspendue
+  -- EntréeEnVigueurÀÉtablir
+
+déclaration champ d'application ApplicationAccordL2343_19:
+  entrée date_d_application contenu date
+  entrée groupe_a_mis_en_place_un_comite_d_entreprise_européen contenu booléen
+  entrée accord_mentionné_à_L2342_2 contenu booléen
+  entrée accord_passe_au_sein_du_groupe contenu booléen
+  entrée vote_du_comite_de_groupe contenu ApplicationAccordL2343_19Vote
+  résultat aménagement_permis_par_l_article contenu booléen
+  résultat effet_du_vote_sur_l_entrée_en_vigueur contenu ApplicationAccordL2343_19EffetDuVote
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ApplicationAccordL2343_19:
+  # LEGIARTI000006902192, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette
+  # date, sans date de fin connue.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2343-19, alinéa unique, première phrase : « Lorsqu'un groupe d'entreprises a mis en place
+  # un comité d'entreprise européen, l'accord mentionné à l'article L. 2342-2 ou un accord passé au sein
+  # du groupe peut décider d'un aménagement des conditions de fonctionnement du comité de groupe. »
+  définition aménagement_permis_par_l_article égal à groupe_a_mis_en_place_un_comite_d_entreprise_européen et (accord_mentionné_à_L2342_2 ou accord_passe_au_sein_du_groupe)
+
+  # Article L2343-19, alinéa unique, seconde phrase : « L'entrée en vigueur de l'accord est subordonnée
+  # à un vote favorable du comité de groupe. »
+  définition effet_du_vote_sur_l_entrée_en_vigueur égal à
+    selon vote_du_comite_de_groupe sous forme
+    -- Favorable : EntréeEnVigueurPossible
+    -- Défavorable : EntréeEnVigueurBloquée
+    -- PasEncoreIntervenu : EntréeEnVigueurSuspendue
+    -- NonÉtabli : EntréeEnVigueurÀÉtablir
+
+#[test]
+déclaration champ d'application TestApplicationAccordL2343_19CasGeneral:
+  cas champ d'application ApplicationAccordL2343_19
+
+champ d'application TestApplicationAccordL2343_19CasGeneral:
+  # LEGIARTI000006902192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; comité européen mis
+  # en place, accord mentionné à L. 2342-2 présent, vote favorable : aménagement permis et entrée en
+  # vigueur possible.
+  définition cas.groupe_a_mis_en_place_un_comite_d_entreprise_européen égal à vrai
+  définition cas.accord_mentionné_à_L2342_2 égal à vrai
+  définition cas.accord_passe_au_sein_du_groupe égal à faux
+  définition cas.vote_du_comite_de_groupe égal à Favorable
+  assertion cas.aménagement_permis_par_l_article = vrai
+  assertion cas.effet_du_vote_sur_l_entrée_en_vigueur = EntréeEnVigueurPossible
+
+#[test]
+déclaration champ d'application TestApplicationAccordL2343_19SansComiteEuropeen:
+  cas champ d'application ApplicationAccordL2343_19
+
+champ d'application TestApplicationAccordL2343_19SansComiteEuropeen:
+  # LEGIARTI000006902192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun comité
+  # d'entreprise européen n'a été mis en place : l'aménagement n'est pas permis, même si un accord
+  # existe ; le vote favorable garde son effet propre.
+  définition cas.groupe_a_mis_en_place_un_comite_d_entreprise_européen égal à faux
+  définition cas.accord_mentionné_à_L2342_2 égal à vrai
+  définition cas.accord_passe_au_sein_du_groupe égal à vrai
+  définition cas.vote_du_comite_de_groupe égal à Favorable
+  assertion cas.aménagement_permis_par_l_article = faux
+  assertion cas.effet_du_vote_sur_l_entrée_en_vigueur = EntréeEnVigueurPossible
+
+#[test]
+déclaration champ d'application TestApplicationAccordL2343_19ParAccordDuGroupe:
+  cas champ d'application ApplicationAccordL2343_19
+
+champ d'application TestApplicationAccordL2343_19ParAccordDuGroupe:
+  # LEGIARTI000006902192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; pas d'accord au sens
+  # de L. 2342-2 mais un accord passé au sein du groupe : l'« ou » suffit à permettre l'aménagement ;
+  # vote défavorable : entrée en vigueur bloquée.
+  définition cas.groupe_a_mis_en_place_un_comite_d_entreprise_européen égal à vrai
+  définition cas.accord_mentionné_à_L2342_2 égal à faux
+  définition cas.accord_passe_au_sein_du_groupe égal à vrai
+  définition cas.vote_du_comite_de_groupe égal à Défavorable
+  assertion cas.aménagement_permis_par_l_article = vrai
+  assertion cas.effet_du_vote_sur_l_entrée_en_vigueur = EntréeEnVigueurBloquée
+
+#[test]
+déclaration champ d'application TestApplicationAccordL2343_19ParAccordL2342_2:
+  cas champ d'application ApplicationAccordL2343_19
+
+champ d'application TestApplicationAccordL2343_19ParAccordL2342_2:
+  # LEGIARTI000006902192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord mentionné à
+  # L. 2342-2 seul : l'« ou » suffit à permettre l'aménagement ; vote non encore intervenu : entrée en
+  # vigueur suspendue.
+  définition cas.groupe_a_mis_en_place_un_comite_d_entreprise_européen égal à vrai
+  définition cas.accord_mentionné_à_L2342_2 égal à vrai
+  définition cas.accord_passe_au_sein_du_groupe égal à faux
+  définition cas.vote_du_comite_de_groupe égal à PasEncoreIntervenu
+  assertion cas.aménagement_permis_par_l_article = vrai
+  assertion cas.effet_du_vote_sur_l_entrée_en_vigueur = EntréeEnVigueurSuspendue
+
+#[test]
+déclaration champ d'application TestApplicationAccordL2343_19SansAccord:
+  cas champ d'application ApplicationAccordL2343_19
+
+champ d'application TestApplicationAccordL2343_19SansAccord:
+  # LEGIARTI000006902192, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ni accord mentionné à
+  # L. 2342-2 ni accord passé au sein du groupe : l'aménagement n'est pas permis ; état du vote non
+  # établi : entrée en vigueur à établir.
+  définition cas.groupe_a_mis_en_place_un_comite_d_entreprise_européen égal à vrai
+  définition cas.accord_mentionné_à_L2342_2 égal à faux
+  définition cas.accord_passe_au_sein_du_groupe égal à faux
+  définition cas.vote_du_comite_de_groupe égal à NonÉtabli
+  assertion cas.aménagement_permis_par_l_article = faux
+  assertion cas.effet_du_vote_sur_l_entrée_en_vigueur = EntréeEnVigueurÀÉtablir
+```

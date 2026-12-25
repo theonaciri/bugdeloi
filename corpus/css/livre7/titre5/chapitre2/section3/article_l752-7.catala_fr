@@ -1,0 +1,67 @@
+#### Article L752-7|LEGIARTI000006744446
+
+Les caisses d'allocations familiales ont pour rôle d'assurer le service des prestations familiales et d'exercer une action sociale en faveur de leurs ressortissants et de leurs familles dans le cadre d'un programme particulier défini par arrêté interministériel après avis de leurs conseils d'administration et du conseil d'administration de la Caisse nationale des allocations familiales. Le financement de cette action sociale est assuré par l'affectation d'un pourcentage, fixé par arrêté interministériel, des ressources de chaque caisse, telles qu'elles sont mentionnées à l'article L. 241-6.
+
+Interface `FinancementActionSocialeCAF@v1`. Version applicable à compter du 1991-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération PourcentageActionSocialeCAF:
+  -- PourcentageActionSocialeCAFConnu contenu décimal
+  -- PourcentageActionSocialeCAFNonConnu
+
+déclaration champ d'application FinancementActionSocialeCAF:
+  entrée date_d_application contenu date
+  entrée pourcentage_action_sociale contenu PourcentageActionSocialeCAF
+  entrée ressources_caisse_l241_6 contenu optionnel de argent
+  résultat montant_financement_action_sociale contenu optionnel de argent
+
+champ d'application FinancementActionSocialeCAF:
+  # LEGIARTI000006744446, version applicable du 1991-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1991-07-01|
+
+  # TODO juridique : l'article ne précise pas le placement de l'arrondi du produit ; choix retenu : arrondi au centime du montant final, le décimal du pourcentage n'étant pas arrondi.
+  # CSS, article L752-7, seconde phrase : affectation d'un pourcentage des ressources de la caisse mentionnées à l'article L. 241-6.
+  définition montant_financement_action_sociale égal à
+    selon pourcentage_action_sociale sous forme
+    -- PourcentageActionSocialeCAFConnu contenu pourcentage :
+      (selon ressources_caisse_l241_6 sous forme
+      -- Présent contenu ressources : Présent contenu (ressources * pourcentage)
+      -- Absent : Absent)
+    -- PourcentageActionSocialeCAFNonConnu : Absent
+
+#[test]
+déclaration champ d'application TestFinancementActionSocialeCAFPourcentageConnu:
+  cas champ d'application FinancementActionSocialeCAF
+
+champ d'application TestFinancementActionSocialeCAFPourcentageConnu:
+  # LEGIARTI000006744446, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1991-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 0,10 × 1 000 € = 100 €.
+  définition cas.pourcentage_action_sociale égal à PourcentageActionSocialeCAFConnu contenu 0,10
+  définition cas.ressources_caisse_l241_6 égal à Présent contenu 1 000 €
+  assertion cas.montant_financement_action_sociale = Présent contenu 100 €
+
+#[test]
+déclaration champ d'application TestFinancementActionSocialeCAFRessourcesAbsentes:
+  cas champ d'application FinancementActionSocialeCAF
+
+champ d'application TestFinancementActionSocialeCAFRessourcesAbsentes:
+  # LEGIARTI000006744446, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1991-07-01|
+  # Cas d’essai synthétique : le pourcentage est connu mais l’assiette est inconnue ; la sortie est Absent.
+  définition cas.pourcentage_action_sociale égal à PourcentageActionSocialeCAFConnu contenu 0,10
+  définition cas.ressources_caisse_l241_6 égal à Absent
+  assertion cas.montant_financement_action_sociale = Absent
+
+#[test]
+déclaration champ d'application TestFinancementActionSocialeCAFPourcentageNonConnu:
+  cas champ d'application FinancementActionSocialeCAF
+
+champ d'application TestFinancementActionSocialeCAFPourcentageNonConnu:
+  # LEGIARTI000006744446, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |1991-07-01|
+  # Cas d’essai synthétique : le pourcentage est inconnu malgré des ressources connues ; la sortie est Absent.
+  définition cas.pourcentage_action_sociale égal à PourcentageActionSocialeCAFNonConnu
+  définition cas.ressources_caisse_l241_6 égal à Présent contenu 1 000 €
+  assertion cas.montant_financement_action_sociale = Absent
+```

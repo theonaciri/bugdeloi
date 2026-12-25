@@ -1,0 +1,144 @@
+#### Article L1442-16|LEGIARTI000031091200
+
+Sur proposition du ministre de la justice ou du premier président de la cour d'appel dans le ressort de laquelle le conseiller prud'homme mis en cause siège, le président de la Commission nationale de discipline peut suspendre un conseiller prud'homme, pour une durée qui ne peut excéder six mois, lorsqu'il existe contre l'intéressé, qui a été préalablement entendu par le premier président, des faits de nature à entraîner une sanction disciplinaire. La suspension peut être renouvelée une fois par la commission nationale pour une durée qui ne peut excéder six mois. Si le conseiller prud'homme fait l'objet de poursuites pénales, la suspension peut être ordonnée par le président de la commission nationale jusqu'à l'intervention de la décision pénale définitive.
+
+Interface `SuspensionConseiller1422_16@v1`. Version applicable à compter du 2017-02-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la durée de la suspension initiale, le fait qu'elle soit renouvelée, la durée du renouvellement éventuel, l'existence de poursuites pénales en cours et l'intervention d'une décision pénale définitive. Les sorties indiquent la durée totale de la suspension, si le plafond de douze mois s'applique, et si la suspension respecte les limites posées par l'article.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application SuspensionConseiller1422_16:
+  entrée date_d_application contenu date
+  entrée durée_de_la_suspension_initiale contenu durée
+  entrée suspension_renouvelée contenu booléen
+  entrée durée_du_renouvellement contenu durée
+  entrée poursuites_pénales_en_cours contenu booléen
+  entrée décision_pénale_définitive_intervenue contenu booléen
+  résultat durée_totale_de_la_suspension contenu durée
+  résultat plafond_de_douze_mois_applicable contenu booléen
+  résultat suspension_dans_les_limites contenu booléen
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application SuspensionConseiller1422_16:
+  # LEGIARTI000031091200, version applicable du 2017-02-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2017-02-01|
+
+  # LEGIARTI000031091200, première et deuxième phrases : la durée totale est la durée initiale, augmentée du renouvellement si la suspension est renouvelée une fois.
+  définition durée_totale_de_la_suspension égal à
+    si suspension_renouvelée alors
+      durée_de_la_suspension_initiale + durée_du_renouvellement
+    sinon durée_de_la_suspension_initiale
+
+  # LEGIARTI000031091200, troisième phrase : en cas de poursuites pénales, la suspension peut durer jusqu'à la décision pénale définitive ; le plafond des six mois ne s'applique pas tant que cette décision n'est pas intervenue.
+  définition plafond_de_douze_mois_applicable égal à
+    non (poursuites_pénales_en_cours et non décision_pénale_définitive_intervenue)
+
+  # LEGIARTI000031091200, première et deuxième phrases : la durée initiale et l'éventuel renouvellement ne peuvent excéder six mois chacun ; ce plafond ne s'applique pas quand la suspension peut durer jusqu'à la décision pénale définitive.
+  définition suspension_dans_les_limites égal à
+    si plafond_de_douze_mois_applicable alors
+      # LEGIARTI000031091200, première phrase : la durée initiale ne peut excéder six mois.
+      durée_de_la_suspension_initiale <= 6 mois
+      et (
+        si suspension_renouvelée alors
+          # LEGIARTI000031091200, deuxième phrase : le renouvellement ne peut excéder six mois.
+          durée_du_renouvellement <= 6 mois
+        sinon vrai
+      )
+    sinon vrai
+
+#[test]
+déclaration champ d'application TestSuspensionNonRenouvelee:
+  cas champ d'application SuspensionConseiller1422_16
+
+champ d'application TestSuspensionNonRenouvelee:
+  # LEGIARTI000031091200, version applicable du 2017-02-01 : date d'application de la version testée.
+  définition cas.date_d_application égal à |2017-02-01|
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeurs absentes du texte ; suspension initiale de 4 mois non renouvelée, sans poursuites pénales.
+  définition cas.durée_de_la_suspension_initiale égal à 4 mois
+  définition cas.suspension_renouvelée égal à faux
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeur absente du texte ; durée de renouvellement non utilisée.
+  définition cas.durée_du_renouvellement égal à 0 mois
+  définition cas.poursuites_pénales_en_cours égal à faux
+  définition cas.décision_pénale_définitive_intervenue égal à faux
+  # LEGIARTI000031091200 : la durée totale est la seule durée initiale (4 mois), le plafond s'applique et 4 mois n'excède pas 6 mois.
+  assertion cas.durée_totale_de_la_suspension = 4 mois
+  assertion cas.plafond_de_douze_mois_applicable = vrai
+  assertion cas.suspension_dans_les_limites = vrai
+
+#[test]
+déclaration champ d'application TestSuspensionRenouveleeLimite:
+  cas champ d'application SuspensionConseiller1422_16
+
+champ d'application TestSuspensionRenouveleeLimite:
+  # LEGIARTI000031091200, version applicable du 2017-02-01 : date d'application de la version testée.
+  définition cas.date_d_application égal à |2017-02-01|
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeurs absentes du texte ; suspension initiale de 6 mois renouvelée une fois de 6 mois.
+  définition cas.durée_de_la_suspension_initiale égal à 6 mois
+  définition cas.suspension_renouvelée égal à vrai
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeur absente du texte ; renouvellement à la borne maximale.
+  définition cas.durée_du_renouvellement égal à 6 mois
+  définition cas.poursuites_pénales_en_cours égal à faux
+  définition cas.décision_pénale_définitive_intervenue égal à faux
+  # LEGIARTI000031091200 : durée totale 12 mois, plafond applicable, les deux durées sont à la borne inclusive de 6 mois.
+  assertion cas.durée_totale_de_la_suspension = 12 mois
+  assertion cas.plafond_de_douze_mois_applicable = vrai
+  assertion cas.suspension_dans_les_limites = vrai
+
+#[test]
+déclaration champ d'application TestSuspensionDepassePlafond:
+  cas champ d'application SuspensionConseiller1422_16
+
+champ d'application TestSuspensionDepassePlafond:
+  # LEGIARTI000031091200, version applicable du 2017-02-01 : date d'application de la version testée.
+  définition cas.date_d_application égal à |2017-02-01|
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeurs absentes du texte ; suspension initiale de 7 mois, au-delà de la borne.
+  définition cas.durée_de_la_suspension_initiale égal à 7 mois
+  définition cas.suspension_renouvelée égal à faux
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeur absente du texte ; durée de renouvellement non utilisée.
+  définition cas.durée_du_renouvellement égal à 0 mois
+  définition cas.poursuites_pénales_en_cours égal à faux
+  définition cas.décision_pénale_définitive_intervenue égal à faux
+  # LEGIARTI000031091200 : 7 mois excède 6 mois, donc la suspension n'est pas dans les limites.
+  assertion cas.durée_totale_de_la_suspension = 7 mois
+  assertion cas.plafond_de_douze_mois_applicable = vrai
+  assertion cas.suspension_dans_les_limites = faux
+
+#[test]
+déclaration champ d'application TestPoursuitesPenalesSansDecisionDefinitive:
+  cas champ d'application SuspensionConseiller1422_16
+
+champ d'application TestPoursuitesPenalesSansDecisionDefinitive:
+  # LEGIARTI000031091200, version applicable du 2017-02-01 : date d'application de la version testée.
+  définition cas.date_d_application égal à |2017-02-01|
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeurs absentes du texte ; suspension de 18 mois pendant des poursuites pénales sans décision définitive.
+  définition cas.durée_de_la_suspension_initiale égal à 18 mois
+  définition cas.suspension_renouvelée égal à faux
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeur absente du texte ; durée de renouvellement non utilisée.
+  définition cas.durée_du_renouvellement égal à 0 mois
+  définition cas.poursuites_pénales_en_cours égal à vrai
+  définition cas.décision_pénale_définitive_intervenue égal à faux
+  # LEGIARTI000031091200 : le plafond de six mois ne s'applique pas jusqu'à la décision pénale définitive, la suspension est donc dans les limites.
+  assertion cas.durée_totale_de_la_suspension = 18 mois
+  assertion cas.plafond_de_douze_mois_applicable = faux
+  assertion cas.suspension_dans_les_limites = vrai
+
+#[test]
+déclaration champ d'application TestRenouvellementDepassePlafond:
+  cas champ d'application SuspensionConseiller1422_16
+
+champ d'application TestRenouvellementDepassePlafond:
+  # LEGIARTI000031091200, version applicable du 2017-02-01 : date d'application de la version testée.
+  définition cas.date_d_application égal à |2017-02-01|
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeurs absentes du texte ; suspension initiale de 3 mois renouvelée de 7 mois.
+  définition cas.durée_de_la_suspension_initiale égal à 3 mois
+  définition cas.suspension_renouvelée égal à vrai
+  # LEGIARTI000031091200 : cas d'essai synthétique, valeur absente du texte ; renouvellement au-delà de la borne.
+  définition cas.durée_du_renouvellement égal à 7 mois
+  définition cas.poursuites_pénales_en_cours égal à faux
+  définition cas.décision_pénale_définitive_intervenue égal à faux
+  # LEGIARTI000031091200 : le renouvellement excède 6 mois, donc la suspension n'est pas dans les limites malgré une durée initiale conforme.
+  assertion cas.durée_totale_de_la_suspension = 10 mois
+  assertion cas.plafond_de_douze_mois_applicable = vrai
+  assertion cas.suspension_dans_les_limites = faux
+```

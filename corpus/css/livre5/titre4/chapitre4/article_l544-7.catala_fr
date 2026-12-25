@@ -1,0 +1,505 @@
+#### Article L544-7|LEGIARTI000006743395
+
+Un complément pour frais est attribué au ménage ou à la personne dont les ressources ne dépassent pas un plafond, lorsque la maladie, le handicap ou l'accident visés au premier alinéa de l'article L. 544-1 exigent des dépenses à la charge desdits ménage ou personne, supérieures à un montant déterminé. Ce complément, versé mensuellement selon des modalités fixées par décret, est forfaitaire. Le plafond de ressources visé au premier alinéa varie en fonction du nombre d'enfants à charge. Il est majoré lorsque chaque membre du couple dispose d'un revenu professionnel ou lorsque la charge du ou des enfants est assumée par une seule personne.
+
+Interface `ComplementFraisAjppL544_7@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+L’appelant fournit les montants fixés par décret sous forme optionnelle, les deux conditions de majoration et la lecture retenue pour leur cumul éventuel ; lorsque qu’un montant manquant empêche de calculer le plafond ou de trancher le droit, la sortie vaut respectivement `Inconnu` ou `DroitÀQualifier`, et lorsque les deux motifs sont réunis sans lecture retenant le cumul, le plafond vaut `ÀQualifier`. L’assertion sur `date_de_la_demande` borne le calcul au régime nouveau applicable aux demandes déposées à compter du 1er mai 2006 ; le régime transitoire des bénéficiaires de l’ancienne allocation de présence parentale est hors calcul.
+
+```catala
+déclaration énumération ComplementFraisAjppL544_7MotifMajoration:
+  -- Aucun
+  -- CoupleDeuxRevenus
+  -- ChargeParUneSeulePersonne
+  # TODO juridique : les deux conditions peuvent être réunies ; le texte ne dit pas si les majorations se cumulent.
+  -- DeuxMotifsÀQualifier
+
+déclaration énumération ComplementFraisAjppL544_7Plafond:
+  -- Établi contenu argent
+  -- Inconnu
+  -- ÀQualifier
+
+déclaration énumération ComplementFraisAjppL544_7Droit:
+  -- Droit
+  -- PasDeDroit
+  -- DroitÀQualifier
+
+déclaration champ d'application ComplementFraisAjppL544_7:
+  entrée date_d_application contenu date
+  entrée date_de_la_demande contenu date
+  entrée ressources_du_menage_ou_de_la_personne contenu optionnel de argent
+  entrée plafond_de_base contenu optionnel de argent
+  entrée nombre_d_enfants_à_charge contenu entier
+  entrée variation_du_plafond_par_enfant contenu optionnel de argent
+  entrée majoration_couple_deux_revenus contenu optionnel de argent
+  entrée majoration_charge_par_une_seule_personne contenu optionnel de argent
+  entrée chaque_membre_du_couple_a_un_revenu_professionnel contenu booléen
+  entrée charge_des_enfants_assumee_par_une_seule_personne contenu booléen
+  entrée lecture_cumul_des_majorations contenu optionnel de booléen
+  entrée affection_visee_au_premier_aliena_de_l_article_l544_1 contenu booléen
+  entrée depenses_a_la_charge contenu argent
+  entrée montant_determine_de_depenses contenu optionnel de argent
+  résultat motif_de_majoration_du_plafond contenu ComplementFraisAjppL544_7MotifMajoration
+  résultat plafond_applicable contenu ComplementFraisAjppL544_7Plafond
+  résultat droit_au_complement contenu ComplementFraisAjppL544_7Droit
+  interne cumul_des_majorations_autorise contenu booléen
+  interne somme_des_deux_majorations contenu optionnel de argent
+  interne montant_de_majoration_du_motif contenu optionnel de argent
+  interne total_de_variation_par_enfants contenu optionnel de argent
+  interne plafond_avant_majoration contenu optionnel de argent
+  interne plafond_calcule_si_montants_connus contenu optionnel de argent
+  interne depenses_superieures_au_montant_determine contenu optionnel de booléen
+  interne ressources_ne_depassant_pas_le_plafond_calcule contenu optionnel de booléen
+
+champ d'application ComplementFraisAjppL544_7:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : le nouveau régime s’applique aux demandes déposées à compter du 1er mai 2006.
+  assertion date_de_la_demande >= |2006-05-01|
+
+  # CSS, article L544-7 : le plafond est majoré lorsque chaque membre du couple dispose d’un revenu professionnel ou lorsque la charge du ou des enfants est assumée par une seule personne.
+  définition motif_de_majoration_du_plafond égal à
+    si chaque_membre_du_couple_a_un_revenu_professionnel et charge_des_enfants_assumee_par_une_seule_personne alors DeuxMotifsÀQualifier
+    sinon si chaque_membre_du_couple_a_un_revenu_professionnel alors CoupleDeuxRevenus
+    sinon si charge_des_enfants_assumee_par_une_seule_personne alors ChargeParUneSeulePersonne
+    sinon Aucun
+
+  # TODO juridique : le texte ne dit pas si les deux majorations se cumulent ; seule une lecture retenant le cumul autorise leur addition.
+  définition cumul_des_majorations_autorise égal à
+    selon lecture_cumul_des_majorations sous forme
+    -- Présent contenu cumul_lu : cumul_lu
+    -- Absent : faux
+
+  définition somme_des_deux_majorations égal à
+    selon majoration_couple_deux_revenus sous forme
+    -- Présent contenu majoration_du_couple :
+      (selon majoration_charge_par_une_seule_personne sous forme
+      -- Présent contenu majoration_de_la_charge : Présent contenu (majoration_du_couple + majoration_de_la_charge)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # CSS, article L544-7 : le plafond est majoré lorsque chaque membre du couple dispose d’un revenu professionnel ou lorsque la charge du ou des enfants est assumée par une seule personne.
+  définition montant_de_majoration_du_motif égal à
+    selon motif_de_majoration_du_plafond sous forme
+    # CSS, article L544-7 : hors les deux cas de majoration prévus, aucune majoration ne s’ajoute au plafond.
+    -- Aucun : Présent contenu 0 €
+    -- CoupleDeuxRevenus : majoration_couple_deux_revenus
+    -- ChargeParUneSeulePersonne : majoration_charge_par_une_seule_personne
+    -- DeuxMotifsÀQualifier : si cumul_des_majorations_autorise alors somme_des_deux_majorations sinon Absent
+
+  # CSS, article L544-7 : le plafond de ressources varie en fonction du nombre d’enfants à charge.
+  définition total_de_variation_par_enfants égal à
+    selon variation_du_plafond_par_enfant sous forme
+    -- Présent contenu variation_par_enfant : Présent contenu (variation_par_enfant * nombre_d_enfants_à_charge)
+    # CSS, article L544-7 : sans enfant à charge, la variation par enfant n’ajoute rien au plafond de base.
+    -- Absent : si nombre_d_enfants_à_charge = 0 alors Présent contenu 0 € sinon Absent
+
+  définition plafond_avant_majoration égal à
+    selon plafond_de_base sous forme
+    -- Présent contenu plafond_de_base_lu :
+      (selon total_de_variation_par_enfants sous forme
+      -- Présent contenu total_variation : Présent contenu (plafond_de_base_lu + total_variation)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  définition plafond_calcule_si_montants_connus égal à
+    selon plafond_avant_majoration sous forme
+    -- Présent contenu plafond_sans_majoration_lu :
+      (selon montant_de_majoration_du_motif sous forme
+      -- Présent contenu majoration_lue : Présent contenu (plafond_sans_majoration_lu + majoration_lue)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  définition plafond_applicable égal à
+    selon plafond_calcule_si_montants_connus sous forme
+    -- Présent contenu plafond_calcule_lu : Établi contenu plafond_calcule_lu
+    -- Absent : si motif_de_majoration_du_plafond = DeuxMotifsÀQualifier et non cumul_des_majorations_autorise alors ÀQualifier sinon Inconnu
+
+  # CSS, article L544-7, première phrase : les dépenses exigées par l’affection visée doivent être supérieures à un montant déterminé.
+  définition depenses_superieures_au_montant_determine égal à
+    selon montant_determine_de_depenses sous forme
+    -- Présent contenu montant_determine_lu : Présent contenu (depenses_a_la_charge > montant_determine_lu)
+    -- Absent : Absent
+
+  # CSS, article L544-7, première phrase : le complément est attribué au ménage ou à la personne dont les ressources ne dépassent pas le plafond.
+  définition ressources_ne_depassant_pas_le_plafond_calcule égal à
+    selon plafond_applicable sous forme
+    -- Établi contenu plafond_etabli_lu :
+      (selon ressources_du_menage_ou_de_la_personne sous forme
+      -- Présent contenu ressources_lues : Présent contenu (ressources_lues <= plafond_etabli_lu)
+      -- Absent : Absent)
+    -- Inconnu : Absent
+    -- ÀQualifier : Absent
+
+  # CSS, article L544-7, première phrase : le complément pour frais est attribué lorsque l’affection visée exige des dépenses supérieures au montant déterminé et que les ressources ne dépassent pas le plafond.
+  définition droit_au_complement égal à
+    si non affection_visee_au_premier_aliena_de_l_article_l544_1 alors PasDeDroit
+    sinon si depenses_superieures_au_montant_determine = Présent contenu faux alors PasDeDroit
+    sinon si ressources_ne_depassant_pas_le_plafond_calcule = Présent contenu faux alors PasDeDroit
+    sinon si depenses_superieures_au_montant_determine = Présent contenu vrai et ressources_ne_depassant_pas_le_plafond_calcule = Présent contenu vrai alors Droit
+    sinon DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447DroitEtabliAucunMotif:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447DroitEtabliAucunMotif:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond = 1 000 € + 2 × 200 € = 1 400 €, ressources égales au plafond, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 400 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 2
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 200 €
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 500 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = Aucun
+  assertion cas.plafond_applicable = Établi contenu 1 400 €
+  assertion cas.droit_au_complement = Droit
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447CoupleDeuxRevenusDroit:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447CoupleDeuxRevenusDroit:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond = 1 000 € + 1 × 100 € + 150 € = 1 250 €, ressources inférieures au plafond, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 200 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Présent contenu 150 €
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à vrai
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = CoupleDeuxRevenus
+  assertion cas.plafond_applicable = Établi contenu 1 250 €
+  assertion cas.droit_au_complement = Droit
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447ChargeParUneSeulePersonnePasDeDroit:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447ChargeParUneSeulePersonnePasDeDroit:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond = 1 000 € + 1 × 100 € + 200 € = 1 300 €, ressources supérieures au plafond, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 400 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Présent contenu 200 €
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à vrai
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = ChargeParUneSeulePersonne
+  assertion cas.plafond_applicable = Établi contenu 1 300 €
+  assertion cas.droit_au_complement = PasDeDroit
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447DeuxMotifsCumulRetenuDroit:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447DeuxMotifsCumulRetenuDroit:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond = 1 000 € + 1 × 100 € + 150 € + 200 € = 1 450 €, ressources inférieures au plafond, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Présent contenu 150 €
+  définition cas.majoration_charge_par_une_seule_personne égal à Présent contenu 200 €
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à vrai
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à vrai
+  définition cas.lecture_cumul_des_majorations égal à Présent contenu vrai
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = DeuxMotifsÀQualifier
+  assertion cas.plafond_applicable = Établi contenu 1 450 €
+  assertion cas.droit_au_complement = Droit
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447DeuxMotifsSansLecture:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447DeuxMotifsSansLecture:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux motifs sont réunis sans lecture du cumul, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Présent contenu 150 €
+  définition cas.majoration_charge_par_une_seule_personne égal à Présent contenu 200 €
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à vrai
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à vrai
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = DeuxMotifsÀQualifier
+  assertion cas.plafond_applicable = ÀQualifier
+  assertion cas.droit_au_complement = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447DeuxMotifsLectureNeRetenantPasLeCumul:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447DeuxMotifsLectureNeRetenantPasLeCumul:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux motifs sont réunis sans lecture retenant le cumul, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Présent contenu 150 €
+  définition cas.majoration_charge_par_une_seule_personne égal à Présent contenu 200 €
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à vrai
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à vrai
+  définition cas.lecture_cumul_des_majorations égal à Présent contenu faux
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = DeuxMotifsÀQualifier
+  assertion cas.plafond_applicable = ÀQualifier
+  assertion cas.droit_au_complement = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447PlafondBaseAbsenteInconnu:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447PlafondBaseAbsenteInconnu:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond de base absent, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Absent
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = Aucun
+  assertion cas.plafond_applicable = Inconnu
+  assertion cas.droit_au_complement = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447VariationParEnfantAbsenteInconnue:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447VariationParEnfantAbsenteInconnue:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; variation par enfant absente pour deux enfants à charge, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 2
+  définition cas.variation_du_plafond_par_enfant égal à Absent
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = Aucun
+  assertion cas.plafond_applicable = Inconnu
+  assertion cas.droit_au_complement = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447SansEnfantVariationAbsentePlafondEtabli:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447SansEnfantVariationAbsentePlafondEtabli:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun enfant à charge, plafond égal au plafond de base de 1 000 €, ressources égales au plafond, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 0
+  définition cas.variation_du_plafond_par_enfant égal à Absent
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = Aucun
+  assertion cas.plafond_applicable = Établi contenu 1 000 €
+  assertion cas.droit_au_complement = Droit
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447MajorationCoupleAbsenteInconnue:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447MajorationCoupleAbsenteInconnue:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration du couple absente alors que son motif est réuni, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Présent contenu 200 €
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à vrai
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = CoupleDeuxRevenus
+  assertion cas.plafond_applicable = Inconnu
+  assertion cas.droit_au_complement = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447AffectionNonViseePasDeDroit:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447AffectionNonViseePasDeDroit:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond = 1 000 € + 1 × 100 € = 1 100 €, ressources inférieures au plafond, dépenses supérieures au montant déterminé, mais affection non visée.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à faux
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = Aucun
+  assertion cas.plafond_applicable = Établi contenu 1 100 €
+  assertion cas.droit_au_complement = PasDeDroit
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447DepensesEgalesAuMontantPasDeDroit:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447DepensesEgalesAuMontantPasDeDroit:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond = 1 000 € + 1 × 100 € = 1 100 €, ressources inférieures au plafond, dépenses égales au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 100 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = Aucun
+  assertion cas.plafond_applicable = Établi contenu 1 100 €
+  assertion cas.droit_au_complement = PasDeDroit
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447RessourcesAbsentesDroitAQualifier:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447RessourcesAbsentesDroitAQualifier:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond = 1 000 € + 1 × 100 € = 1 100 €, ressources absentes, dépenses supérieures au montant déterminé.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Absent
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Présent contenu 100 €
+  assertion cas.motif_de_majoration_du_plafond = Aucun
+  assertion cas.plafond_applicable = Établi contenu 1 100 €
+  assertion cas.droit_au_complement = DroitÀQualifier
+
+#[test]
+déclaration champ d'application TestComplementFraisAjppL5447MontantDetermineAbsentDroitAQualifier:
+  cas champ d'application ComplementFraisAjppL544_7
+
+champ d'application TestComplementFraisAjppL5447MontantDetermineAbsentDroitAQualifier:
+  # LEGIARTI000006743395, version applicable du 2005-12-20 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-12-20|
+  # LEGIARTI000006743395, note associée à l’article (loi n° 2005-1579, art. 87 XI) : demande déposée à compter du 1er mai 2006.
+  définition cas.date_de_la_demande égal à |2006-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond = 1 000 € + 1 × 100 € = 1 100 €, ressources inférieures au plafond, montant déterminé de dépenses absent.
+  définition cas.ressources_du_menage_ou_de_la_personne égal à Présent contenu 1 000 €
+  définition cas.plafond_de_base égal à Présent contenu 1 000 €
+  définition cas.nombre_d_enfants_à_charge égal à 1
+  définition cas.variation_du_plafond_par_enfant égal à Présent contenu 100 €
+  définition cas.majoration_couple_deux_revenus égal à Absent
+  définition cas.majoration_charge_par_une_seule_personne égal à Absent
+  définition cas.chaque_membre_du_couple_a_un_revenu_professionnel égal à faux
+  définition cas.charge_des_enfants_assumee_par_une_seule_personne égal à faux
+  définition cas.lecture_cumul_des_majorations égal à Absent
+  définition cas.affection_visee_au_premier_aliena_de_l_article_l544_1 égal à vrai
+  définition cas.depenses_a_la_charge égal à 200 €
+  définition cas.montant_determine_de_depenses égal à Absent
+  assertion cas.motif_de_majoration_du_plafond = Aucun
+  assertion cas.plafond_applicable = Établi contenu 1 100 €
+  assertion cas.droit_au_complement = DroitÀQualifier
+```

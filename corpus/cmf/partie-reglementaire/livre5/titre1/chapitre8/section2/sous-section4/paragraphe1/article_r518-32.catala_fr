@@ -1,0 +1,143 @@
+#### Article R518-32|LEGIARTI000006685354
+
+Le paiement des sommes ou la remise des documents attestant de la restitution des valeurs consignées est effectuée, dans le lieu où le récépissé a été délivré, à ceux qui justifient leurs droits dix jours au plus après la demande de paiement des sommes ou de restitution des valeurs au préposé de la Caisse des dépôts et consignations. Lesdites demandes de paiement ou de restitution sont faites au lieu où la consignation a été effectuée. Elles doivent être accompagnées des pièces justificatives nécessaires à la restitution et être dûment visées par le préposé.
+
+Interface `PaiementDesValeursConsignées@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération PaiementDesValeursConsignéesObjet:
+  -- PaiementDesSommes
+  -- RestitutionDesValeurs
+
+déclaration champ d'application PaiementDesValeursConsignées:
+  entrée date_d_application contenu date
+  entrée objet_de_la_demande contenu PaiementDesValeursConsignéesObjet
+  entrée date_de_la_demande contenu date
+  entrée demande_déposée_au_lieu_de_la_consignation contenu booléen
+  entrée pièces_justificatives_fournies contenu booléen
+  entrée demande_visée_par_le_préposé contenu booléen
+  entrée droits_justifiés contenu booléen
+  résultat date_limite_du_paiement_ou_de_la_restitution contenu date
+  résultat demande_recevable contenu booléen
+  résultat paiement_ou_restitution_dû contenu booléen
+
+champ d'application PaiementDesValeursConsignées:
+  # LEGIARTI000006685354, version applicable du 2005-08-25 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006685354, alinéa unique, première phrase : « dix jours au plus après la demande … ».
+  # AMBIGUÏTÉ : le jour de la demande compte-t-il ? L’interface retient le décompte usuel, jour de la demande exclu.
+  définition date_limite_du_paiement_ou_de_la_restitution égal à
+    Date.ajout_arrondi_inférieur de date_de_la_demande, 10 jour
+
+  # LEGIARTI000006685354, alinéa unique, deuxième phrase : « Lesdites demandes … sont faites au lieu où la consignation a été effectuée. »
+  # LEGIARTI000006685354, alinéa unique, troisième phrase : « Elles doivent être accompagnées des pièces justificatives … et être dûment visées par le préposé. »
+  définition demande_recevable égal à
+    demande_déposée_au_lieu_de_la_consignation
+    et pièces_justificatives_fournies
+    et demande_visée_par_le_préposé
+
+  # LEGIARTI000006685354, alinéa unique, première et troisième phrases : le paiement ou la restitution suppose des droits justifiés et une demande recevable.
+  définition paiement_ou_restitution_dû égal à demande_recevable et droits_justifiés
+
+#[test]
+déclaration champ d'application TestPaiementDesValeursConsignéesCasDeBase:
+  cas champ d'application PaiementDesValeursConsignées
+
+champ d'application TestPaiementDesValeursConsignéesCasDeBase:
+  # LEGIARTI000006685354, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; demande le 2026-03-01, limite le 2026-03-11.
+  définition cas.objet_de_la_demande égal à PaiementDesSommes
+  définition cas.date_de_la_demande égal à |2026-03-01|
+  définition cas.demande_déposée_au_lieu_de_la_consignation égal à vrai
+  définition cas.pièces_justificatives_fournies égal à vrai
+  définition cas.demande_visée_par_le_préposé égal à vrai
+  définition cas.droits_justifiés égal à vrai
+  assertion cas.date_limite_du_paiement_ou_de_la_restitution = |2026-03-11|
+  assertion cas.demande_recevable = vrai
+  assertion cas.paiement_ou_restitution_dû = vrai
+
+#[test]
+déclaration champ d'application TestPaiementDesValeursConsignéesRestitution:
+  cas champ d'application PaiementDesValeursConsignées
+
+champ d'application TestPaiementDesValeursConsignéesRestitution:
+  # LEGIARTI000006685354, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; second objet de l’énumération.
+  définition cas.objet_de_la_demande égal à RestitutionDesValeurs
+  définition cas.date_de_la_demande égal à |2026-03-01|
+  définition cas.demande_déposée_au_lieu_de_la_consignation égal à vrai
+  définition cas.pièces_justificatives_fournies égal à vrai
+  définition cas.demande_visée_par_le_préposé égal à vrai
+  définition cas.droits_justifiés égal à vrai
+  assertion cas.date_limite_du_paiement_ou_de_la_restitution = |2026-03-11|
+  assertion cas.demande_recevable = vrai
+  assertion cas.paiement_ou_restitution_dû = vrai
+
+#[test]
+déclaration champ d'application TestPaiementDesValeursConsignéesHorsLieu:
+  cas champ d'application PaiementDesValeursConsignées
+
+champ d'application TestPaiementDesValeursConsignéesHorsLieu:
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : la demande n’est pas faite au lieu de la consignation.
+  définition cas.objet_de_la_demande égal à PaiementDesSommes
+  définition cas.date_de_la_demande égal à |2026-03-01|
+  définition cas.demande_déposée_au_lieu_de_la_consignation égal à faux
+  définition cas.pièces_justificatives_fournies égal à vrai
+  définition cas.demande_visée_par_le_préposé égal à vrai
+  définition cas.droits_justifiés égal à vrai
+  assertion cas.demande_recevable = faux
+  assertion cas.paiement_ou_restitution_dû = faux
+
+#[test]
+déclaration champ d'application TestPaiementDesValeursConsignéesSansPièces:
+  cas champ d'application PaiementDesValeursConsignées
+
+champ d'application TestPaiementDesValeursConsignéesSansPièces:
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : les pièces justificatives manquent.
+  définition cas.objet_de_la_demande égal à PaiementDesSommes
+  définition cas.date_de_la_demande égal à |2026-03-01|
+  définition cas.demande_déposée_au_lieu_de_la_consignation égal à vrai
+  définition cas.pièces_justificatives_fournies égal à faux
+  définition cas.demande_visée_par_le_préposé égal à vrai
+  définition cas.droits_justifiés égal à vrai
+  assertion cas.demande_recevable = faux
+  assertion cas.paiement_ou_restitution_dû = faux
+
+#[test]
+déclaration champ d'application TestPaiementDesValeursConsignéesNonVisée:
+  cas champ d'application PaiementDesValeursConsignées
+
+champ d'application TestPaiementDesValeursConsignéesNonVisée:
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : la demande n’est pas visée par le préposé.
+  définition cas.objet_de_la_demande égal à PaiementDesSommes
+  définition cas.date_de_la_demande égal à |2026-03-01|
+  définition cas.demande_déposée_au_lieu_de_la_consignation égal à vrai
+  définition cas.pièces_justificatives_fournies égal à vrai
+  définition cas.demande_visée_par_le_préposé égal à faux
+  définition cas.droits_justifiés égal à vrai
+  assertion cas.demande_recevable = faux
+  assertion cas.paiement_ou_restitution_dû = faux
+
+#[test]
+déclaration champ d'application TestPaiementDesValeursConsignéesDroitsNonJustifiés:
+  cas champ d'application PaiementDesValeursConsignées
+
+champ d'application TestPaiementDesValeursConsignéesDroitsNonJustifiés:
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : la demande est recevable mais les droits ne sont pas justifiés.
+  définition cas.objet_de_la_demande égal à PaiementDesSommes
+  définition cas.date_de_la_demande égal à |2026-03-01|
+  définition cas.demande_déposée_au_lieu_de_la_consignation égal à vrai
+  définition cas.pièces_justificatives_fournies égal à vrai
+  définition cas.demande_visée_par_le_préposé égal à vrai
+  définition cas.droits_justifiés égal à faux
+  assertion cas.demande_recevable = vrai
+  assertion cas.paiement_ou_restitution_dû = faux
+```

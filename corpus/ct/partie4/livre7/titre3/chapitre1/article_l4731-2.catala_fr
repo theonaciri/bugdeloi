@@ -1,0 +1,119 @@
+#### Article L4731-2|LEGIARTI000032376231
+
+Si, à l'issue du délai fixé dans une mise en demeure notifiée en application de l'article L. 4721-8, la situation dangereuse persiste, l'agent de contrôle de l'inspection du travail mentionné à l'article L. 8112-1 peut ordonner l'arrêt temporaire de l'activité concernée.
+
+Interface `TravailL4731_2@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL4731_2ÉchéanceDélai:
+  -- TravailL4731_2ÉchéanceÀLaDate contenu date
+  -- TravailL4731_2AucuneMiseEnDemeureNotifiée
+  -- TravailL4731_2ÉchéanceDateInconnue
+
+déclaration énumération TravailL4731_2PossibilitéArret:
+  -- TravailL4731_2ArretTemporairePossible
+  -- TravailL4731_2ArretTemporaireImpossible
+  -- TravailL4731_2ArretTemporaireDélaiEnCours
+  -- TravailL4731_2ArretTemporaireÀQualifier
+  -- TravailL4731_2ArretTemporaireHorsChamp
+
+déclaration champ d'application TravailL4731_2:
+  entrée date_d_application contenu date
+  entrée échéance_du_délai_fixé_dans_mise_en_demeure contenu TravailL4731_2ÉchéanceDélai
+  entrée situation_dangereuse_persiste contenu booléen
+  résultat possibilité_arret_temporaire contenu TravailL4731_2PossibilitéArret
+
+champ d'application TravailL4731_2:
+  # LEGIARTI000032376231, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+  # Article L. 4731-2, alinéa unique : à l’issue du délai de la mise en demeure, l’agent peut ordonner l’arrêt temporaire si la situation dangereuse persiste.
+  définition possibilité_arret_temporaire égal à
+    selon échéance_du_délai_fixé_dans_mise_en_demeure sous forme
+    -- TravailL4731_2AucuneMiseEnDemeureNotifiée : TravailL4731_2ArretTemporaireHorsChamp
+    -- TravailL4731_2ÉchéanceDateInconnue : si situation_dangereuse_persiste alors TravailL4731_2ArretTemporaireÀQualifier sinon TravailL4731_2ArretTemporaireImpossible
+    -- TravailL4731_2ÉchéanceÀLaDate contenu échéance : si non situation_dangereuse_persiste alors TravailL4731_2ArretTemporaireImpossible sinon si échéance >= date_d_application alors TravailL4731_2ArretTemporaireDélaiEnCours sinon TravailL4731_2ArretTemporairePossible
+
+#[test]
+déclaration champ d'application TestTravailL4731_2AucuneMiseEnDemeure:
+  cas champ d'application TravailL4731_2
+
+champ d'application TestTravailL4731_2AucuneMiseEnDemeure:
+  # LEGIARTI000032376231, date de début de la version : le test se place au premier jour de validité.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : aucune mise en demeure notifiée ; l’article suppose une mise en demeure prise en application de l’article L. 4721-8.
+  définition cas.échéance_du_délai_fixé_dans_mise_en_demeure égal à TravailL4731_2AucuneMiseEnDemeureNotifiée
+  définition cas.situation_dangereuse_persiste égal à vrai
+  assertion cas.possibilité_arret_temporaire = TravailL4731_2ArretTemporaireHorsChamp
+
+#[test]
+déclaration champ d'application TestTravailL4731_2SituationNonDangereuse:
+  cas champ d'application TravailL4731_2
+
+champ d'application TestTravailL4731_2SituationNonDangereuse:
+  # LEGIARTI000032376231, date de début de la version : le test se place au premier jour de validité.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l’échéance est passée, mais la situation dangereuse ne persiste pas ; l’arrêt temporaire est impossible.
+  définition cas.échéance_du_délai_fixé_dans_mise_en_demeure égal à TravailL4731_2ÉchéanceÀLaDate contenu |2016-06-30|
+  définition cas.situation_dangereuse_persiste égal à faux
+  assertion cas.possibilité_arret_temporaire = TravailL4731_2ArretTemporaireImpossible
+
+#[test]
+déclaration champ d'application TestTravailL4731_2EcheanceInconnue:
+  cas champ d'application TravailL4731_2
+
+champ d'application TestTravailL4731_2EcheanceInconnue:
+  # LEGIARTI000032376231, date de début de la version : le test se place au premier jour de validité.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la situation dangereuse persiste, mais la date d’échéance est inconnue ; l’issue est à qualifier.
+  définition cas.échéance_du_délai_fixé_dans_mise_en_demeure égal à TravailL4731_2ÉchéanceDateInconnue
+  définition cas.situation_dangereuse_persiste égal à vrai
+  assertion cas.possibilité_arret_temporaire = TravailL4731_2ArretTemporaireÀQualifier
+
+#[test]
+déclaration champ d'application TestTravailL4731_2DelaiEnCoursApresEcheance:
+  cas champ d'application TravailL4731_2
+
+champ d'application TestTravailL4731_2DelaiEnCoursApresEcheance:
+  # LEGIARTI000032376231, date de début de la version : le test se place au premier jour de validité.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l’échéance est postérieure d’un jour ; le délai court encore.
+  définition cas.échéance_du_délai_fixé_dans_mise_en_demeure égal à TravailL4731_2ÉchéanceÀLaDate contenu |2016-07-02|
+  définition cas.situation_dangereuse_persiste égal à vrai
+  assertion cas.possibilité_arret_temporaire = TravailL4731_2ArretTemporaireDélaiEnCours
+
+#[test]
+déclaration champ d'application TestTravailL4731_2DelaiEnCoursLeJourDeLEcheance:
+  cas champ d'application TravailL4731_2
+
+champ d'application TestTravailL4731_2DelaiEnCoursLeJourDeLEcheance:
+  # LEGIARTI000032376231, date de début de la version : le test se place au premier jour de validité.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l’échéance tombe le jour d’application ; le délai est réputé courir jusqu’à la fin de ce jour.
+  définition cas.échéance_du_délai_fixé_dans_mise_en_demeure égal à TravailL4731_2ÉchéanceÀLaDate contenu |2016-07-01|
+  définition cas.situation_dangereuse_persiste égal à vrai
+  assertion cas.possibilité_arret_temporaire = TravailL4731_2ArretTemporaireDélaiEnCours
+
+#[test]
+déclaration champ d'application TestTravailL4731_2ArretPossibleApresEcheance:
+  cas champ d'application TravailL4731_2
+
+champ d'application TestTravailL4731_2ArretPossibleApresEcheance:
+  # LEGIARTI000032376231, date de début de la version : le test se place au premier jour de validité.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : l’échéance est antérieure d’un jour ; le délai est écoulé et l’arrêt temporaire est possible.
+  définition cas.échéance_du_délai_fixé_dans_mise_en_demeure égal à TravailL4731_2ÉchéanceÀLaDate contenu |2016-06-30|
+  définition cas.situation_dangereuse_persiste égal à vrai
+  assertion cas.possibilité_arret_temporaire = TravailL4731_2ArretTemporairePossible
+
+#[test]
+déclaration champ d'application TestTravailL4731_2SituationNonDangereuseAvantQualification:
+  cas champ d'application TravailL4731_2
+
+champ d'application TestTravailL4731_2SituationNonDangereuseAvantQualification:
+  # LEGIARTI000032376231, date de début de la version : le test se place au premier jour de validité.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la date d’échéance est inconnue, mais la situation dangereuse ne persiste pas ; le défaut connu l’emporte sur l’inconnue de date.
+  définition cas.échéance_du_délai_fixé_dans_mise_en_demeure égal à TravailL4731_2ÉchéanceDateInconnue
+  définition cas.situation_dangereuse_persiste égal à faux
+  assertion cas.possibilité_arret_temporaire = TravailL4731_2ArretTemporaireImpossible
+```

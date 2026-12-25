@@ -1,0 +1,188 @@
+#### Article R922-26|LEGIARTI000006754743
+
+Les fonctions d'administrateur d'une institution de retraite complémentaire ou d'une fédération sont gratuites. Toute clause contraire est réputée non écrite. Toutefois, les administrateurs ont droit au remboursement des frais de déplacement et de séjour ainsi que des pertes de salaires effectivement subies en stricte relation avec l'exercice de leurs fonctions. Dans l'hypothèse où les rémunérations sont maintenues par l'employeur, celui-ci peut demander à l'institution ou à la fédération le remboursement des rémunérations maintenues aux administrateurs pour les activités liées à l'exercice de leur mandat qui sont effectuées sur leur temps de travail. Les activités liées à l'exercice de ce mandat sont couvertes par une assurance souscrite par la fédération ou l'institution de retraite complémentaire.
+
+Interface `RemboursementsAuxAdministrateursR922_26@v1`. Version applicable à compter du 2004-09-10, sans date de fin connue.
+
+L’appelant fournit, pour un administrateur d’une institution de retraite complémentaire ou d’une fédération et pour une période donnée, les frais déjà vérifiés en stricte relation avec l’exercice des fonctions, les rémunérations maintenues pour les activités du mandat effectuées sur le temps de travail et la demande de l’employeur. La sortie donne le remboursement à l’administrateur, le remboursement à l’employeur sur demande, et un statut indiquant si les deux sommes sont calculées. Une somme est absente seulement lorsque la donnée dont elle dépend est absente : sans demande, le remboursement à l’employeur est nul même si le montant maintenu est inconnu, et il est nul si ce montant est nul même si la demande est inconnue. La gratuité des fonctions et la couverture par une assurance sont hors périmètre de calcul.
+
+```catala
+déclaration énumération StatutR922_26:
+  -- RemboursementsCalculés
+  -- DonnéeInconnueR922_26
+
+déclaration structure FraisR922_26:
+  donnée frais_de_déplacement_et_de_séjour contenu argent
+  donnée pertes_de_salaire_effectivement_subies contenu argent
+
+déclaration champ d'application RemboursementsAuxAdministrateursR922_26:
+  entrée date_d_application contenu date
+  entrée frais_en_stricte_relation_avec_les_fonctions contenu optionnel de FraisR922_26
+  entrée rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail contenu optionnel de argent
+  entrée demande_de_l_employeur contenu optionnel de booléen
+  résultat statut contenu StatutR922_26
+  résultat remboursement_à_l_administrateur contenu optionnel de argent
+  résultat remboursement_à_l_employeur contenu optionnel de argent
+  interne montant_en_cas_de_demande contenu optionnel de argent
+  interne montant_sans_demande contenu optionnel de argent
+  interne montant_en_cas_de_demande_inconnue contenu optionnel de argent
+  interne une_somme_absente contenu booléen
+
+champ d'application RemboursementsAuxAdministrateursR922_26:
+  # LEGIARTI000006754743, version applicable du 2004-09-10 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-09-10|
+
+  # CSS, article R922-26, alinéa unique : remboursement des frais de déplacement et de séjour ainsi que des pertes de salaires effectivement subies en stricte relation avec l’exercice des fonctions.
+  définition remboursement_à_l_administrateur égal à
+    selon frais_en_stricte_relation_avec_les_fonctions sous forme
+    -- Présent contenu frais : Présent contenu (frais.frais_de_déplacement_et_de_séjour +€ frais.pertes_de_salaire_effectivement_subies)
+    -- Absent : Absent
+
+  # CSS, article R922-26, alinéa unique : l’employeur peut demander le remboursement des rémunérations maintenues pour les activités liées à l’exercice du mandat effectuées sur le temps de travail.
+  définition montant_en_cas_de_demande égal à
+    selon rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail sous forme
+    -- Présent contenu montant_maintenu : Présent contenu montant_maintenu
+    -- Absent : Absent
+
+  # CSS, article R922-26, alinéa unique : sans demande de l’employeur, aucun remboursement ne lui est versé.
+  définition montant_sans_demande égal à Présent contenu 0 €
+
+  # CSS, article R922-26, alinéa unique : demande inconnue ; le remboursement ne peut être nul que si aucune rémunération n’est maintenue.
+  définition montant_en_cas_de_demande_inconnue égal à
+    selon rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail sous forme
+    # CSS, article R922-26, alinéa unique : si aucune rémunération n’est maintenue, le remboursement est nul.
+    -- Présent contenu montant_maintenu : si montant_maintenu = 0 € alors montant_sans_demande sinon Absent
+    -- Absent : Absent
+
+  # CSS, article R922-26, alinéa unique : remboursement à l’employeur, sur sa demande, des rémunérations maintenues pour les activités liées à l’exercice du mandat effectuées sur le temps de travail.
+  définition remboursement_à_l_employeur égal à
+    selon demande_de_l_employeur sous forme
+    -- Présent contenu demande : si demande alors montant_en_cas_de_demande sinon montant_sans_demande
+    -- Absent : montant_en_cas_de_demande_inconnue
+
+  # CSS, article R922-26, alinéa unique : faute de donnée nécessaire, la somme correspondante est absente.
+  définition une_somme_absente égal à (remboursement_à_l_administrateur = Absent) ou (remboursement_à_l_employeur = Absent)
+
+  # CSS, article R922-26, alinéa unique : les deux remboursements ne sont calculés que si leurs données nécessaires sont présentes.
+  définition statut égal à si une_somme_absente alors DonnéeInconnueR922_26 sinon RemboursementsCalculés
+
+#[test]
+déclaration champ d'application TestRemboursementsAuxAdministrateursR922_26Principal:
+  cas champ d'application RemboursementsAuxAdministrateursR922_26
+
+champ d'application TestRemboursementsAuxAdministrateursR922_26Principal:
+  # LEGIARTI000006754743, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.frais_en_stricte_relation_avec_les_fonctions égal à Présent contenu (FraisR922_26 { -- frais_de_déplacement_et_de_séjour: 120,00 € -- pertes_de_salaire_effectivement_subies: 30,00 € })
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail égal à Présent contenu 200,00 €
+  définition cas.demande_de_l_employeur égal à Présent contenu vrai
+  # Cas d’essai synthétique : 120,00 € + 30,00 € = 150,00 €.
+  assertion cas.remboursement_à_l_administrateur = Présent contenu 150,00 €
+  # Cas d’essai synthétique : rémunérations maintenues demandées, soit 200,00 €.
+  assertion cas.remboursement_à_l_employeur = Présent contenu 200,00 €
+  assertion cas.statut = RemboursementsCalculés
+
+#[test]
+déclaration champ d'application TestRemboursementsAuxAdministrateursR922_26SansDemande:
+  cas champ d'application RemboursementsAuxAdministrateursR922_26
+
+champ d'application TestRemboursementsAuxAdministrateursR922_26SansDemande:
+  # LEGIARTI000006754743, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.frais_en_stricte_relation_avec_les_fonctions égal à Présent contenu (FraisR922_26 { -- frais_de_déplacement_et_de_séjour: 80,00 € -- pertes_de_salaire_effectivement_subies: 20,00 € })
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail égal à Présent contenu 300,00 €
+  définition cas.demande_de_l_employeur égal à Présent contenu faux
+  # Cas d’essai synthétique : 80,00 € + 20,00 € = 100,00 €.
+  assertion cas.remboursement_à_l_administrateur = Présent contenu 100,00 €
+  # Cas d’essai synthétique : sans demande de l’employeur, remboursement nul.
+  assertion cas.remboursement_à_l_employeur = Présent contenu 0 €
+  assertion cas.statut = RemboursementsCalculés
+
+#[test]
+déclaration champ d'application TestRemboursementsAuxAdministrateursR922_26FraisAbsent:
+  cas champ d'application RemboursementsAuxAdministrateursR922_26
+
+champ d'application TestRemboursementsAuxAdministrateursR922_26FraisAbsent:
+  # LEGIARTI000006754743, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  définition cas.frais_en_stricte_relation_avec_les_fonctions égal à Absent
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail égal à Présent contenu 250,00 €
+  définition cas.demande_de_l_employeur égal à Présent contenu vrai
+  assertion cas.remboursement_à_l_administrateur = Absent
+  # Cas d’essai synthétique : rémunérations maintenues demandées, soit 250,00 €.
+  assertion cas.remboursement_à_l_employeur = Présent contenu 250,00 €
+  assertion cas.statut = DonnéeInconnueR922_26
+
+#[test]
+déclaration champ d'application TestRemboursementsAuxAdministrateursR922_26RemunerationsAbsentes:
+  cas champ d'application RemboursementsAuxAdministrateursR922_26
+
+champ d'application TestRemboursementsAuxAdministrateursR922_26RemunerationsAbsentes:
+  # LEGIARTI000006754743, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.frais_en_stricte_relation_avec_les_fonctions égal à Présent contenu (FraisR922_26 { -- frais_de_déplacement_et_de_séjour: 90,00 € -- pertes_de_salaire_effectivement_subies: 10,00 € })
+  définition cas.rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail égal à Absent
+  définition cas.demande_de_l_employeur égal à Présent contenu vrai
+  # Cas d’essai synthétique : 90,00 € + 10,00 € = 100,00 €.
+  assertion cas.remboursement_à_l_administrateur = Présent contenu 100,00 €
+  assertion cas.remboursement_à_l_employeur = Absent
+  assertion cas.statut = DonnéeInconnueR922_26
+
+#[test]
+déclaration champ d'application TestRemboursementsAuxAdministrateursR922_26DemandeInconnue:
+  cas champ d'application RemboursementsAuxAdministrateursR922_26
+
+champ d'application TestRemboursementsAuxAdministrateursR922_26DemandeInconnue:
+  # LEGIARTI000006754743, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.frais_en_stricte_relation_avec_les_fonctions égal à Présent contenu (FraisR922_26 { -- frais_de_déplacement_et_de_séjour: 70,00 € -- pertes_de_salaire_effectivement_subies: 30,00 € })
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail égal à Présent contenu 180,00 €
+  définition cas.demande_de_l_employeur égal à Absent
+  # Cas d’essai synthétique : 70,00 € + 30,00 € = 100,00 €.
+  assertion cas.remboursement_à_l_administrateur = Présent contenu 100,00 €
+  assertion cas.remboursement_à_l_employeur = Absent
+  assertion cas.statut = DonnéeInconnueR922_26
+
+#[test]
+déclaration champ d'application TestRemboursementsAuxAdministrateursR922_26DemandeInconnueMontantNul:
+  cas champ d'application RemboursementsAuxAdministrateursR922_26
+
+champ d'application TestRemboursementsAuxAdministrateursR922_26DemandeInconnueMontantNul:
+  # LEGIARTI000006754743, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.frais_en_stricte_relation_avec_les_fonctions égal à Présent contenu (FraisR922_26 { -- frais_de_déplacement_et_de_séjour: 60,00 € -- pertes_de_salaire_effectivement_subies: 15,00 € })
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail égal à Présent contenu 0 €
+  définition cas.demande_de_l_employeur égal à Absent
+  # Cas d’essai synthétique : 60,00 € + 15,00 € = 75,00 €.
+  assertion cas.remboursement_à_l_administrateur = Présent contenu 75,00 €
+  # Cas d’essai synthétique : rémunérations maintenues nulles, remboursement nul.
+  assertion cas.remboursement_à_l_employeur = Présent contenu 0 €
+  assertion cas.statut = RemboursementsCalculés
+
+#[test]
+déclaration champ d'application TestRemboursementsAuxAdministrateursR922_26SansDemandeMontantInconnu:
+  cas champ d'application RemboursementsAuxAdministrateursR922_26
+
+champ d'application TestRemboursementsAuxAdministrateursR922_26SansDemandeMontantInconnu:
+  # LEGIARTI000006754743, version applicable du 2004-09-10 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-09-10|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.frais_en_stricte_relation_avec_les_fonctions égal à Présent contenu (FraisR922_26 { -- frais_de_déplacement_et_de_séjour: 110,00 € -- pertes_de_salaire_effectivement_subies: 25,00 € })
+  définition cas.rémunérations_maintenues_pour_les_activités_du_mandat_sur_le_temps_de_travail égal à Absent
+  définition cas.demande_de_l_employeur égal à Présent contenu faux
+  # Cas d’essai synthétique : 110,00 € + 25,00 € = 135,00 €.
+  assertion cas.remboursement_à_l_administrateur = Présent contenu 135,00 €
+  # Cas d’essai synthétique : sans demande de l’employeur, remboursement nul.
+  assertion cas.remboursement_à_l_employeur = Présent contenu 0 €
+  assertion cas.statut = RemboursementsCalculés
+```

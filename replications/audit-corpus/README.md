@@ -2,7 +2,7 @@
 
 Il complète [C0.4](../c0.4/README.md) et les oracles Catala : ici on évalue la lecture
 de cas précis, pas le rappel d'annotations Inria ni l'exécution complète d'une traduction.
-Aucun appel réseau ou LLM, aucun nouvel oracle et aucune conclusion automatique sur le droit.
+Le banc n'appelle ni réseau ni LLM : aucun nouvel oracle et aucune conclusion automatique sur le droit.
 
 ## Consulter, sans charger le corpus
 
@@ -15,7 +15,7 @@ doublons, lignes sans identifiant LEGI et périmètres de revue. Un enregistreme
 unique ni la preuve qu'un défaut reste sur main. Le champ record est le numéro d'enregistrement CSV
 hors en-tête (pas le numéro de ligne physique, car le CSV contient des retours à la ligne).
 Retrouver le texte de preuve dans le CSV d'origine à cet emplacement, ou dans la PR indiquée.
-L'index ne contient aucun texte libre du CSV.
+L'index ne contient aucun texte libre du CSV ; les identifiants de constat sont validés (lettres, chiffres, `_` et `-`).
 
 Pour contrôler l'origine de l'index, comparer la sortie d'« index CHEMIN_DU_CSV_V12 » au TSV
 commité. L'empreinte de l'export d'entrée est dans l'en-tête. Ne pas rediriger vers l'index
@@ -58,4 +58,13 @@ doit pas changer) l'issue et expliquer chaque attendu sans reprendre le verdict 
 Garder les montants synthétiques explicites, et exclure des invariants toute conclusion litigieuse.
 Le passage en oracle Catala reste soumis aux règles N3 ; un cas de cet audit n'est pas un oracle.
 
+Vérifier l’extrait et sa date contre le premier bloc de citation LEGI de la fiche du snapshot historique :
+
+    # Si ce commit n'est pas encore présent dans un clone superficiel :
+    git fetch --no-tags --depth=1 origin 0b1de8507e9b8fb3e2b0bf1bd6d7a9044d92bb82
+    python3 replications/audit-corpus/bench.py verify-sources
     python3 -m unittest discover -s replications/audit-corpus
+
+La CI récupère elle aussi ce commit épinglé avant le contrôle. Cette vérification compare une copie archivée
+dans le dépôt, pas LEGI en ligne ; le jugement juridique et le contrôle de l'extrait à la source officielle
+restent indépendants.

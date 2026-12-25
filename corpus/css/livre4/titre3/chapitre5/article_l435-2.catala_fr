@@ -1,0 +1,122 @@
+#### Article L435-2|LEGIARTI000006743081
+
+La caisse primaire d'assurance maladie supporte les frais de transport du corps au lieu de sépulture en France demandé par la famille dans la mesure où ces frais se trouvent soit exposés en totalité, soit augmentés du fait que la victime a quitté sa résidence à la sollicitation de son employeur pour être embauchée, ou que le décès s'est produit au cours d'un déplacement pour son travail hors de sa résidence. Lesdits frais de transport sont établis dans des conditions fixées par décret.
+
+Interface `FraisTransportFunéraireL435_2@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L’appelant fournit la date d’application et les conditions relatives au lieu de sépulture, à l’exposition en totalité des frais et à leur augmentation du fait de l’éloignement professionnel de la victime. La sortie dit si la caisse primaire d’assurance maladie supporte les frais ; aucun montant n’est calculé, leurs conditions d’établissement étant fixées par décret.
+
+```catala
+déclaration énumération IssueFraisTransportL435_2:
+  -- FraisDeTransportPrisEnChargeL435_2
+  -- FraisDeTransportNonPrisEnChargeL435_2
+  -- IssueÀQualifierL435_2
+
+déclaration champ d'application FraisTransportFunéraireL435_2:
+  entrée date_d_application contenu date
+  entrée transport_vers_lieu_de_sépulture_en_France_demandé_par_la_famille contenu optionnel de booléen
+  entrée frais_exposés_en_totalité contenu optionnel de booléen
+  entrée frais_augmentés_du_fait_de_l_éloignement_professionnel contenu optionnel de booléen
+  résultat prise_en_charge contenu IssueFraisTransportL435_2
+  interne transport_vers_france_famille_est_faux contenu booléen
+  interne frais_totalite_est_vrai contenu booléen
+  interne frais_totalite_est_faux contenu booléen
+  interne frais_eloignement_est_vrai contenu booléen
+  interne frais_eloignement_est_faux contenu booléen
+
+champ d'application FraisTransportFunéraireL435_2:
+  # LEGIARTI000006743081, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006743081, alinéa 1 : transport du corps au lieu de sépulture en France demandé par la famille.
+  définition transport_vers_france_famille_est_faux égal à transport_vers_lieu_de_sépulture_en_France_demandé_par_la_famille = Présent contenu faux
+
+  # LEGIARTI000006743081, alinéa 1 : frais de transport exposés en totalité.
+  définition frais_totalite_est_vrai égal à frais_exposés_en_totalité = Présent contenu vrai
+
+  # LEGIARTI000006743081, alinéa 1 : frais de transport non exposés en totalité.
+  définition frais_totalite_est_faux égal à frais_exposés_en_totalité = Présent contenu faux
+
+  # LEGIARTI000006743081, alinéa 1 : frais augmentés du fait de l’éloignement professionnel de la victime.
+  définition frais_eloignement_est_vrai égal à frais_augmentés_du_fait_de_l_éloignement_professionnel = Présent contenu vrai
+
+  # LEGIARTI000006743081, alinéa 1 : frais non augmentés du fait de l’éloignement professionnel de la victime.
+  définition frais_eloignement_est_faux égal à frais_augmentés_du_fait_de_l_éloignement_professionnel = Présent contenu faux
+
+  # LEGIARTI000006743081, alinéa 1 : sans transport en France demandé par la famille, les frais ne sont pas pris en charge.
+  définition prise_en_charge sous condition transport_vers_france_famille_est_faux conséquence égal à FraisDeTransportNonPrisEnChargeL435_2
+
+  # LEGIARTI000006743081, alinéa 1 : frais exposés en totalité ou augmentés du fait de l’éloignement professionnel, donc pris en charge.
+  définition prise_en_charge sous condition non transport_vers_france_famille_est_faux et (frais_totalite_est_vrai ou frais_eloignement_est_vrai) conséquence égal à FraisDeTransportPrisEnChargeL435_2
+
+  # LEGIARTI000006743081, alinéa 1 : ni exposés en totalité ni augmentés du fait de l’éloignement professionnel, donc non pris en charge.
+  définition prise_en_charge sous condition non transport_vers_france_famille_est_faux et frais_totalite_est_faux et frais_eloignement_est_faux conséquence égal à FraisDeTransportNonPrisEnChargeL435_2
+
+  # LEGIARTI000006743081, alinéa 1 : conditions non établies pour décider de la prise en charge.
+  définition prise_en_charge sous condition non transport_vers_france_famille_est_faux et non (frais_totalite_est_vrai ou frais_eloignement_est_vrai) et non (frais_totalite_est_faux et frais_eloignement_est_faux) conséquence égal à IssueÀQualifierL435_2
+
+#[test]
+déclaration champ d'application TestFraisTransportFuneraireL435_2PrisEnChargeTotalite:
+  cas champ d'application FraisTransportFunéraireL435_2
+
+champ d'application TestFraisTransportFuneraireL435_2PrisEnChargeTotalite:
+  # LEGIARTI000006743081, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; transport en France demandé par la famille et frais exposés en totalité, donc pris en charge.
+  définition cas.transport_vers_lieu_de_sépulture_en_France_demandé_par_la_famille égal à Présent contenu vrai
+  définition cas.frais_exposés_en_totalité égal à Présent contenu vrai
+  définition cas.frais_augmentés_du_fait_de_l_éloignement_professionnel égal à Présent contenu faux
+  assertion cas.prise_en_charge = FraisDeTransportPrisEnChargeL435_2
+
+#[test]
+déclaration champ d'application TestFraisTransportFuneraireL435_2PrisEnChargeEloignement:
+  cas champ d'application FraisTransportFunéraireL435_2
+
+champ d'application TestFraisTransportFuneraireL435_2PrisEnChargeEloignement:
+  # LEGIARTI000006743081, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; transport en France demandé par la famille et frais augmentés du fait de l’éloignement professionnel, donc pris en charge.
+  définition cas.transport_vers_lieu_de_sépulture_en_France_demandé_par_la_famille égal à Présent contenu vrai
+  définition cas.frais_exposés_en_totalité égal à Présent contenu faux
+  définition cas.frais_augmentés_du_fait_de_l_éloignement_professionnel égal à Présent contenu vrai
+  assertion cas.prise_en_charge = FraisDeTransportPrisEnChargeL435_2
+
+#[test]
+déclaration champ d'application TestFraisTransportFuneraireL435_2NonPrisEnChargeTransport:
+  cas champ d'application FraisTransportFunéraireL435_2
+
+champ d'application TestFraisTransportFuneraireL435_2NonPrisEnChargeTransport:
+  # LEGIARTI000006743081, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; transport non conforme au lieu ou à la demande, donc non pris en charge malgré des frais exposés en totalité.
+  définition cas.transport_vers_lieu_de_sépulture_en_France_demandé_par_la_famille égal à Présent contenu faux
+  définition cas.frais_exposés_en_totalité égal à Présent contenu vrai
+  définition cas.frais_augmentés_du_fait_de_l_éloignement_professionnel égal à Présent contenu vrai
+  assertion cas.prise_en_charge = FraisDeTransportNonPrisEnChargeL435_2
+
+#[test]
+déclaration champ d'application TestFraisTransportFuneraireL435_2NonPrisEnChargeFrais:
+  cas champ d'application FraisTransportFunéraireL435_2
+
+champ d'application TestFraisTransportFuneraireL435_2NonPrisEnChargeFrais:
+  # LEGIARTI000006743081, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; transport en France demandé par la famille, mais ni exposition en totalité ni augmentation professionnelle, donc non pris en charge.
+  définition cas.transport_vers_lieu_de_sépulture_en_France_demandé_par_la_famille égal à Présent contenu vrai
+  définition cas.frais_exposés_en_totalité égal à Présent contenu faux
+  définition cas.frais_augmentés_du_fait_de_l_éloignement_professionnel égal à Présent contenu faux
+  assertion cas.prise_en_charge = FraisDeTransportNonPrisEnChargeL435_2
+
+#[test]
+déclaration champ d'application TestFraisTransportFuneraireL435_2AQualifier:
+  cas champ d'application FraisTransportFunéraireL435_2
+
+champ d'application TestFraisTransportFuneraireL435_2AQualifier:
+  # LEGIARTI000006743081, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; transport en France demandé par la famille, mais conditions de frais non établies, donc issue à qualifier.
+  définition cas.transport_vers_lieu_de_sépulture_en_France_demandé_par_la_famille égal à Présent contenu vrai
+  définition cas.frais_exposés_en_totalité égal à Absent
+  définition cas.frais_augmentés_du_fait_de_l_éloignement_professionnel égal à Absent
+  assertion cas.prise_en_charge = IssueÀQualifierL435_2
+```

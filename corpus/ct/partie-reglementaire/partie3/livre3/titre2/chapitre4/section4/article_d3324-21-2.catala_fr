@@ -1,0 +1,165 @@
+#### Article D3324-21-2|LEGIARTI000031588616
+
+Lorsqu'un bénéficiaire demande le versement de la participation conformément aux dispositions de l'article R. 3324-21-1, les entreprises effectuent ce versement avant le premier jour du sixième mois suivant la clôture de l'exercice au titre duquel la participation est attribuée. Passé ce délai, les entreprises complètent le versement prévu au premier alinéa par un intérêt de retard égal à 1,33 fois le taux mentionné à l'article 14 de la loi n° 47-1775 du 10 septembre 1947 portant statut de la coopération. Les intérêts sont versés en même temps que le principal.
+
+Interface `VersementParticipationEtIntérêtsDeRetardD3324_21_2@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+Le bénéficiaire demande le versement de sa participation ; l'interface calcule l'échéance légale, le respect de cette échéance, les intérêts de retard dus et leur taux.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération VersementParticipationD3324_21_2:
+  -- VersementD3324_21_2Daté contenu date
+  -- VersementD3324_21_2NonEffectué
+  -- VersementD3324_21_2DateInconnu
+
+déclaration énumération IssueD3324_21_2:
+  -- IssueD3324_21_2Oui
+  -- IssueD3324_21_2Non
+  -- IssueD3324_21_2ÀQualifier
+
+déclaration champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2:
+  entrée date_d_application contenu date
+  entrée date_de_clôture_de_l_exercice contenu date
+  entrée versement_de_la_participation contenu VersementParticipationD3324_21_2
+  entrée taux_mentionné_à_l_article_14_de_la_loi_47_1775 contenu décimal
+  résultat date_limite_de_versement contenu date
+  résultat versement_avant_la_limite contenu IssueD3324_21_2
+  résultat intérêts_de_retard_dus contenu IssueD3324_21_2
+  résultat taux_d_intérêt_de_retard contenu décimal
+  interne date_limite_provisoire contenu date
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2:
+  # LEGIARTI000031588616, version applicable du 2016-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article D3324-21-2, premier alinéa : le délai court à partir de la clôture de l'exercice.
+  définition date_limite_provisoire égal à Date.ajout_arrondi_inférieur de date_de_clôture_de_l_exercice, 6 mois
+
+  # Article D3324-21-2, premier alinéa : échéance au premier jour du sixième mois suivant la clôture.
+  définition date_limite_de_versement égal à Date.depuis_année_mois_jour de (Date.accès_année de date_limite_provisoire), (Date.accès_mois de date_limite_provisoire), 1
+
+  # Article D3324-21-2, premier alinéa : versement avant l'échéance, à défaut après ou non effectué.
+  définition versement_avant_la_limite égal à
+    selon versement_de_la_participation sous forme
+    -- VersementD3324_21_2Daté contenu date_du_versement : si date_du_versement < date_limite_de_versement alors IssueD3324_21_2Oui sinon IssueD3324_21_2Non
+    -- VersementD3324_21_2NonEffectué : si date_d_application >= date_limite_de_versement alors IssueD3324_21_2Non sinon IssueD3324_21_2ÀQualifier
+    -- VersementD3324_21_2DateInconnu : IssueD3324_21_2ÀQualifier
+
+  # Article D3324-21-2, deuxième alinéa : intérêts dus si le versement est postérieur à l'échéance ; le cas d'un versement daté exactement à l'échéance reste à qualifier.
+  définition intérêts_de_retard_dus égal à
+    selon versement_de_la_participation sous forme
+    -- VersementD3324_21_2Daté contenu date_du_versement : si date_du_versement > date_limite_de_versement alors IssueD3324_21_2Oui sinon si date_du_versement < date_limite_de_versement alors IssueD3324_21_2Non sinon IssueD3324_21_2ÀQualifier
+    -- VersementD3324_21_2NonEffectué : si date_d_application > date_limite_de_versement alors IssueD3324_21_2Oui sinon IssueD3324_21_2ÀQualifier
+    -- VersementD3324_21_2DateInconnu : IssueD3324_21_2ÀQualifier
+
+  # Article D3324-21-2, deuxième alinéa : 1,33 fois le taux de l'article 14 de la loi du 10 septembre 1947.
+  définition taux_d_intérêt_de_retard égal à 1,33 * taux_mentionné_à_l_article_14_de_la_loi_47_1775
+
+#[test]
+déclaration champ d'application TestVersementParticipationD3324_21_2AvantLimite:
+  cas champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2
+
+champ d'application TestVersementParticipationD3324_21_2AvantLimite:
+  # LEGIARTI000031588616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; clôture au 31 décembre 2015, échéance au 1er juin 2016.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-12-31|
+  définition cas.versement_de_la_participation égal à VersementD3324_21_2Daté contenu |2016-01-15|
+  définition cas.taux_mentionné_à_l_article_14_de_la_loi_47_1775 égal à 0,5
+  assertion cas.date_limite_de_versement = |2016-06-01|
+  assertion cas.versement_avant_la_limite = IssueD3324_21_2Oui
+  assertion cas.intérêts_de_retard_dus = IssueD3324_21_2Non
+  assertion cas.taux_d_intérêt_de_retard = 0,665
+
+#[test]
+déclaration champ d'application TestVersementParticipationD3324_21_2ALaCO:
+  cas champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2
+
+champ d'application TestVersementParticipationD3324_21_2ALaCO:
+  # LEGIARTI000031588616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : versement daté le jour même de l'échéance ; la limite n'est pas respectée et les intérêts ne sont pas tranchés.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-12-31|
+  définition cas.versement_de_la_participation égal à VersementD3324_21_2Daté contenu |2016-06-01|
+  définition cas.taux_mentionné_à_l_article_14_de_la_loi_47_1775 égal à 0,5
+  assertion cas.date_limite_de_versement = |2016-06-01|
+  assertion cas.versement_avant_la_limite = IssueD3324_21_2Non
+  assertion cas.intérêts_de_retard_dus = IssueD3324_21_2ÀQualifier
+
+#[test]
+déclaration champ d'application TestVersementParticipationD3324_21_2ApresLimite:
+  cas champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2
+
+champ d'application TestVersementParticipationD3324_21_2ApresLimite:
+  # LEGIARTI000031588616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : versement daté le lendemain de l'échéance ; les intérêts de retard sont dus.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-12-31|
+  définition cas.versement_de_la_participation égal à VersementD3324_21_2Daté contenu |2016-06-02|
+  définition cas.taux_mentionné_à_l_article_14_de_la_loi_47_1775 égal à 0,5
+  assertion cas.date_limite_de_versement = |2016-06-01|
+  assertion cas.versement_avant_la_limite = IssueD3324_21_2Non
+  assertion cas.intérêts_de_retard_dus = IssueD3324_21_2Oui
+
+#[test]
+déclaration champ d'application TestVersementParticipationD3324_21_2NonEffectueApresLimite:
+  cas champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2
+
+champ d'application TestVersementParticipationD3324_21_2NonEffectueApresLimite:
+  # LEGIARTI000031588616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : clôture au 30 juin 2015, échéance au 1er décembre 2015, déjà passée à la date d'examen ; aucun versement.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-06-30|
+  définition cas.versement_de_la_participation égal à VersementD3324_21_2NonEffectué
+  définition cas.taux_mentionné_à_l_article_14_de_la_loi_47_1775 égal à 0,5
+  assertion cas.date_limite_de_versement = |2015-12-01|
+  assertion cas.versement_avant_la_limite = IssueD3324_21_2Non
+  assertion cas.intérêts_de_retard_dus = IssueD3324_21_2Oui
+
+#[test]
+déclaration champ d'application TestVersementParticipationD3324_21_2NonEffectueAvantLimite:
+  cas champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2
+
+champ d'application TestVersementParticipationD3324_21_2NonEffectueAvantLimite:
+  # LEGIARTI000031588616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : clôture au 31 décembre 2015, échéance au 1er juin 2016, non encore passée ; aucun versement.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-12-31|
+  définition cas.versement_de_la_participation égal à VersementD3324_21_2NonEffectué
+  définition cas.taux_mentionné_à_l_article_14_de_la_loi_47_1775 égal à 0,5
+  assertion cas.date_limite_de_versement = |2016-06-01|
+  assertion cas.versement_avant_la_limite = IssueD3324_21_2ÀQualifier
+  assertion cas.intérêts_de_retard_dus = IssueD3324_21_2ÀQualifier
+
+#[test]
+déclaration champ d'application TestVersementParticipationD3324_21_2DateInconnue:
+  cas champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2
+
+champ d'application TestVersementParticipationD3324_21_2DateInconnue:
+  # LEGIARTI000031588616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : la date du versement est inconnue ; les deux issues dépendant de cette date restent à qualifier.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-12-31|
+  définition cas.versement_de_la_participation égal à VersementD3324_21_2DateInconnu
+  définition cas.taux_mentionné_à_l_article_14_de_la_loi_47_1775 égal à 0,5
+  assertion cas.date_limite_de_versement = |2016-06-01|
+  assertion cas.versement_avant_la_limite = IssueD3324_21_2ÀQualifier
+  assertion cas.intérêts_de_retard_dus = IssueD3324_21_2ÀQualifier
+
+#[test]
+déclaration champ d'application TestVersementParticipationD3324_21_2FinDeMois:
+  cas champ d'application VersementParticipationEtIntérêtsDeRetardD3324_21_2
+
+champ d'application TestVersementParticipationD3324_21_2FinDeMois:
+  # LEGIARTI000031588616, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d'essai synthétique : clôture le 31 août 2015, le sixième mois suivant est février 2016 ; l'échéance est le 1er février 2016.
+  définition cas.date_de_clôture_de_l_exercice égal à |2015-08-31|
+  définition cas.versement_de_la_participation égal à VersementD3324_21_2Daté contenu |2016-01-15|
+  définition cas.taux_mentionné_à_l_article_14_de_la_loi_47_1775 égal à 0,5
+  assertion cas.date_limite_de_versement = |2016-02-01|
+  assertion cas.versement_avant_la_limite = IssueD3324_21_2Oui
+  assertion cas.intérêts_de_retard_dus = IssueD3324_21_2Non
+```

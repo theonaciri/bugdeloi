@@ -1,0 +1,129 @@
+#### Article L643-5|LEGIARTI000006743795
+
+L'inaptitude au travail s'apprécie en déterminant si, à la date de la demande ou à une date postérieure, le requérant, compte tenu de son âge, de son état de santé, de ses capacités physiques et mentales, de ses aptitudes ou de sa formation professionnelle, n'est plus en mesure d'exercer ou de participer en qualité de conjoint collaborateur à une activité professionnelle.
+
+Interface `InaptitudeAuTravailL643_5@v1`. Version applicable à compter du 2005-08-03, sans date de fin connue.
+
+La fiche reçoit la qualification d’inaptitude au travail, appréciée selon les critères de l’article, et vérifie à quelle date elle peut être portée. La date d’examen est utilisable si elle est la date de la demande ou une date postérieure ; tant que la date d’effet pour un conjoint collaborateur n’est pas atteinte, ou reste absente, l’inaptitude retenue vaut `ÀQualifier`.
+
+```catala
+déclaration énumération InaptitudeAuTravailL643_5Appreciation:
+  -- Inapte
+  -- Apte
+  -- ÀQualifier
+
+déclaration champ d'application InaptitudeAuTravailL643_5:
+  entrée date_d_application contenu date
+  entrée date_de_la_demande contenu date
+  entrée date_d_effet_des_dispositions_pour_conjoint_collaborateur contenu optionnel de date
+  entrée date_d_examen contenu date
+  entrée appréciation_inaptitude_au_travail contenu InaptitudeAuTravailL643_5Appreciation
+  résultat inaptitude_retenue contenu InaptitudeAuTravailL643_5Appreciation
+  résultat date_d_examen_utilisable contenu booléen
+  interne effet_conjoint_atteint contenu booléen
+
+champ d'application InaptitudeAuTravailL643_5:
+  # LEGIARTI000006743795, version applicable du 2005-08-03 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-08-03|
+  # LEGIARTI000006743795, note LEGI (hors empreinte), loi n° 2005-882 art. 15 XIV : la date d’effet des dispositions pour un conjoint collaborateur doit être atteinte à la date d’examen.
+  définition effet_conjoint_atteint égal à
+    selon date_d_effet_des_dispositions_pour_conjoint_collaborateur sous forme
+    -- Présent contenu d_effet : d_effet <= date_d_examen
+    -- Absent : faux
+  # LEGIARTI000006743795, alinéa unique : l’appréciation peut être portée à la date de la demande ou à une date postérieure.
+  définition date_d_examen_utilisable égal à date_d_examen >= date_de_la_demande
+  # LEGIARTI000006743795, alinéa unique et note LEGI : si la date d’examen n’est pas utilisable ou si la date d’effet n’est pas atteinte, l’inaptitude retenue est à qualifier, sinon l’appréciation reçue est retenue.
+  définition inaptitude_retenue égal à
+    si (non date_d_examen_utilisable) ou (non effet_conjoint_atteint) alors ÀQualifier
+    sinon appréciation_inaptitude_au_travail
+
+#[test]
+déclaration champ d'application TestInaptitudeAuTravailL643_5Inapte:
+  cas champ d'application InaptitudeAuTravailL643_5
+
+champ d'application TestInaptitudeAuTravailL643_5Inapte:
+  # LEGIARTI000006743795, version applicable du 2005-08-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date d’effet le jour de l’examen, donc atteinte.
+  définition cas.date_de_la_demande égal à |2020-01-01|
+  définition cas.date_d_effet_des_dispositions_pour_conjoint_collaborateur égal à Présent contenu |2020-02-01|
+  définition cas.date_d_examen égal à |2020-02-01|
+  définition cas.appréciation_inaptitude_au_travail égal à Inapte
+  assertion cas.date_d_examen_utilisable = vrai
+  assertion cas.inaptitude_retenue = Inapte
+
+#[test]
+déclaration champ d'application TestInaptitudeAuTravailL643_5Apte:
+  cas champ d'application InaptitudeAuTravailL643_5
+
+champ d'application TestInaptitudeAuTravailL643_5Apte:
+  # LEGIARTI000006743795, version applicable du 2005-08-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; examen le jour de la demande.
+  définition cas.date_de_la_demande égal à |2021-03-01|
+  définition cas.date_d_effet_des_dispositions_pour_conjoint_collaborateur égal à Présent contenu |2021-01-15|
+  définition cas.date_d_examen égal à |2021-03-01|
+  définition cas.appréciation_inaptitude_au_travail égal à Apte
+  assertion cas.date_d_examen_utilisable = vrai
+  assertion cas.inaptitude_retenue = Apte
+
+#[test]
+déclaration champ d'application TestInaptitudeAuTravailL643_5DateAnterieure:
+  cas champ d'application InaptitudeAuTravailL643_5
+
+champ d'application TestInaptitudeAuTravailL643_5DateAnterieure:
+  # LEGIARTI000006743795, version applicable du 2005-08-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; examen la veille de la demande.
+  définition cas.date_de_la_demande égal à |2022-05-10|
+  définition cas.date_d_effet_des_dispositions_pour_conjoint_collaborateur égal à Présent contenu |2022-01-01|
+  définition cas.date_d_examen égal à |2022-05-09|
+  définition cas.appréciation_inaptitude_au_travail égal à Inapte
+  assertion cas.date_d_examen_utilisable = faux
+  assertion cas.inaptitude_retenue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestInaptitudeAuTravailL643_5EffetPasAtteint:
+  cas champ d'application InaptitudeAuTravailL643_5
+
+champ d'application TestInaptitudeAuTravailL643_5EffetPasAtteint:
+  # LEGIARTI000006743795, version applicable du 2005-08-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date d’effet postérieure à l’examen.
+  définition cas.date_de_la_demande égal à |2023-01-01|
+  définition cas.date_d_effet_des_dispositions_pour_conjoint_collaborateur égal à Présent contenu |2023-06-01|
+  définition cas.date_d_examen égal à |2023-03-01|
+  définition cas.appréciation_inaptitude_au_travail égal à Inapte
+  assertion cas.date_d_examen_utilisable = vrai
+  assertion cas.inaptitude_retenue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestInaptitudeAuTravailL643_5EffetAbsent:
+  cas champ d'application InaptitudeAuTravailL643_5
+
+champ d'application TestInaptitudeAuTravailL643_5EffetAbsent:
+  # LEGIARTI000006743795, version applicable du 2005-08-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date d’effet absente.
+  définition cas.date_de_la_demande égal à |2024-01-01|
+  définition cas.date_d_effet_des_dispositions_pour_conjoint_collaborateur égal à Absent
+  définition cas.date_d_examen égal à |2024-02-01|
+  définition cas.appréciation_inaptitude_au_travail égal à Apte
+  assertion cas.date_d_examen_utilisable = vrai
+  assertion cas.inaptitude_retenue = ÀQualifier
+
+#[test]
+déclaration champ d'application TestInaptitudeAuTravailL643_5AQualifier:
+  cas champ d'application InaptitudeAuTravailL643_5
+
+champ d'application TestInaptitudeAuTravailL643_5AQualifier:
+  # LEGIARTI000006743795, version applicable du 2005-08-03 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-03|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation encore à qualifier avec des dates utilisables.
+  définition cas.date_de_la_demande égal à |2025-01-01|
+  définition cas.date_d_effet_des_dispositions_pour_conjoint_collaborateur égal à Présent contenu |2024-12-01|
+  définition cas.date_d_examen égal à |2025-02-01|
+  définition cas.appréciation_inaptitude_au_travail égal à ÀQualifier
+  assertion cas.date_d_examen_utilisable = vrai
+  assertion cas.inaptitude_retenue = ÀQualifier
+```

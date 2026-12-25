@@ -1,0 +1,220 @@
+#### Article L4451-2|LEGIARTI000032044935
+
+Par exception à l'article 226-13 du code pénal, le médecin du travail peut communiquer à la personne désignée par l'employeur pour le conseiller en matière de radioprotection des travailleurs tous éléments ou informations couvertes par le secret dès lors que leur transmission est limitée à ceux qui sont strictement nécessaires à l'exercice de ses missions.
+
+Interface `TravL4451_2Radioprotection@v1`. Version applicable à compter du 2017-07-01, sans date de fin connue.
+
+L'appelant indique si l'émetteur est le médecin du travail, si le destinataire est la personne désignée pour la radioprotection, si les informations sont couvertes par le secret et si leur transmission est strictement nécessaire ; la sortie qualifie la communication de permise, non permise, à qualifier ou hors champ.
+
+```catala
+déclaration énumération CommunicationRadioprotection:
+  -- CommunicationPermise
+  -- CommunicationNonPermise
+  -- CommunicationAQualifier
+  -- CommunicationHorsChamp
+
+déclaration champ d'application TravL4451_2Radioprotection:
+  entrée date_d_application contenu date
+  entrée emetteur_est_medecin_du_travail contenu optionnel de booléen
+  entrée destinataire_designe_radioprotection contenu optionnel de booléen
+  entrée informations_couvertes_par_secret contenu optionnel de booléen
+  entrée lecture_strictement_necessaire contenu optionnel de booléen
+  résultat communication contenu CommunicationRadioprotection
+  interne emetteur_hors_champ contenu booléen
+  interne informations_hors_champ contenu booléen
+  interne destinataire_non_permis contenu booléen
+  interne lecture_non_permise contenu booléen
+  interne emetteur_absent contenu booléen
+  interne destinataire_absent contenu booléen
+  interne informations_absente contenu booléen
+  interne lecture_absente contenu booléen
+
+champ d'application TravL4451_2Radioprotection:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2017-07-01|
+
+  # LEGIARTI000032044935, alinéa 1 : seul le médecin du travail est l'émetteur visé.
+  définition emetteur_hors_champ égal à
+    selon emetteur_est_medecin_du_travail sous forme
+    -- Présent contenu est_medecin : non est_medecin
+    -- Absent : faux
+
+  # LEGIARTI000032044935, alinéa 1 : seuls les éléments ou informations couverts par le secret relèvent de l'exception.
+  définition informations_hors_champ égal à
+    selon informations_couvertes_par_secret sous forme
+    -- Présent contenu sont_couvertes : non sont_couvertes
+    -- Absent : faux
+
+  # LEGIARTI000032044935, alinéa 1 : le destinataire est la personne désignée par l'employeur pour le conseiller en matière de radioprotection.
+  définition destinataire_non_permis égal à
+    selon destinataire_designe_radioprotection sous forme
+    -- Présent contenu est_designe : non est_designe
+    -- Absent : faux
+
+  # LEGIARTI000032044935, alinéa 1 : la transmission est limitée à ceux strictement nécessaires à l'exercice des missions.
+  définition lecture_non_permise égal à
+    selon lecture_strictement_necessaire sous forme
+    -- Présent contenu est_necessaire : non est_necessaire
+    -- Absent : faux
+
+  # LEGIARTI000032044935, alinéa 1 : l'émetteur est le médecin du travail ; s'il est absent, la qualification reste à trancher.
+  définition emetteur_absent égal à
+    selon emetteur_est_medecin_du_travail sous forme
+    -- Présent contenu est_medecin : faux
+    -- Absent : vrai
+
+  # LEGIARTI000032044935, alinéa 1 : le destinataire est la personne désignée ; s'il est absent, la qualification reste à trancher.
+  définition destinataire_absent égal à
+    selon destinataire_designe_radioprotection sous forme
+    -- Présent contenu est_designe : faux
+    -- Absent : vrai
+
+  # LEGIARTI000032044935, alinéa 1 : les informations couvertes par le secret relèvent de l'exception ; si cette nature est absente, la qualification reste à trancher.
+  définition informations_absente égal à
+    selon informations_couvertes_par_secret sous forme
+    -- Présent contenu sont_couvertes : faux
+    -- Absent : vrai
+
+  # LEGIARTI000032044935, alinéa 1 : la transmission est limitée aux éléments strictement nécessaires ; si cette lecture est absente, la qualification reste à trancher.
+  définition lecture_absente égal à
+    selon lecture_strictement_necessaire sous forme
+    -- Présent contenu est_necessaire : faux
+    -- Absent : vrai
+
+  # LEGIARTI000032044935, alinéa 1 : par exception, le médecin du travail peut communiquer les éléments couverts par le secret strictement nécessaires au destinataire désigné.
+  définition communication égal à
+    # LEGIARTI000032044935, alinéa 1 : hors champ si l'émetteur n'est pas le médecin du travail ou si les informations ne sont pas couvertes par le secret.
+    si emetteur_hors_champ ou informations_hors_champ alors CommunicationHorsChamp
+    # LEGIARTI000032044935, alinéa 1 : non permise si le destinataire n'est pas la personne désignée ou si la transmission n'est pas strictement nécessaire.
+    sinon si destinataire_non_permis ou lecture_non_permise alors CommunicationNonPermise
+    # LEGIARTI000032044935, alinéa 1 : à qualifier si une condition n'est pas renseignée.
+    sinon si emetteur_absent ou destinataire_absent ou informations_absente ou lecture_absente alors CommunicationAQualifier
+    # LEGIARTI000032044935, alinéa 1 : permise lorsque toutes les conditions sont présentes et vraies.
+    sinon CommunicationPermise
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionCommunicationPermise:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionCommunicationPermise:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les conditions sont présentes et vraies, donc communication permise.
+  définition cas.emetteur_est_medecin_du_travail égal à Présent contenu vrai
+  définition cas.destinataire_designe_radioprotection égal à Présent contenu vrai
+  définition cas.informations_couvertes_par_secret égal à Présent contenu vrai
+  définition cas.lecture_strictement_necessaire égal à Présent contenu vrai
+  assertion cas.communication = CommunicationPermise
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionDestinataireNonDesigne:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionDestinataireNonDesigne:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; destinataire non désigné, les autres conditions sont vraies, donc communication non permise.
+  définition cas.emetteur_est_medecin_du_travail égal à Présent contenu vrai
+  définition cas.destinataire_designe_radioprotection égal à Présent contenu faux
+  définition cas.informations_couvertes_par_secret égal à Présent contenu vrai
+  définition cas.lecture_strictement_necessaire égal à Présent contenu vrai
+  assertion cas.communication = CommunicationNonPermise
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionLectureNonNecessaire:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionLectureNonNecessaire:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; transmission non strictement nécessaire, les autres conditions sont vraies, donc communication non permise.
+  définition cas.emetteur_est_medecin_du_travail égal à Présent contenu vrai
+  définition cas.destinataire_designe_radioprotection égal à Présent contenu vrai
+  définition cas.informations_couvertes_par_secret égal à Présent contenu vrai
+  définition cas.lecture_strictement_necessaire égal à Présent contenu faux
+  assertion cas.communication = CommunicationNonPermise
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionEmetteurNonMedecin:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionEmetteurNonMedecin:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; émetteur non médecin du travail, les autres conditions sont vraies, donc communication hors champ.
+  définition cas.emetteur_est_medecin_du_travail égal à Présent contenu faux
+  définition cas.destinataire_designe_radioprotection égal à Présent contenu vrai
+  définition cas.informations_couvertes_par_secret égal à Présent contenu vrai
+  définition cas.lecture_strictement_necessaire égal à Présent contenu vrai
+  assertion cas.communication = CommunicationHorsChamp
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionInformationsNonSecretes:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionInformationsNonSecretes:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; informations non couvertes par le secret, les autres conditions sont vraies, donc communication hors champ.
+  définition cas.emetteur_est_medecin_du_travail égal à Présent contenu vrai
+  définition cas.destinataire_designe_radioprotection égal à Présent contenu vrai
+  définition cas.informations_couvertes_par_secret égal à Présent contenu faux
+  définition cas.lecture_strictement_necessaire égal à Présent contenu vrai
+  assertion cas.communication = CommunicationHorsChamp
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionEmetteurAbsent:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionEmetteurAbsent:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; émetteur absent, les autres conditions sont vraies, donc communication à qualifier.
+  définition cas.emetteur_est_medecin_du_travail égal à Absent
+  définition cas.destinataire_designe_radioprotection égal à Présent contenu vrai
+  définition cas.informations_couvertes_par_secret égal à Présent contenu vrai
+  définition cas.lecture_strictement_necessaire égal à Présent contenu vrai
+  assertion cas.communication = CommunicationAQualifier
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionDestinataireAbsent:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionDestinataireAbsent:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; destinataire absent, les autres conditions sont vraies, donc communication à qualifier.
+  définition cas.emetteur_est_medecin_du_travail égal à Présent contenu vrai
+  définition cas.destinataire_designe_radioprotection égal à Absent
+  définition cas.informations_couvertes_par_secret égal à Présent contenu vrai
+  définition cas.lecture_strictement_necessaire égal à Présent contenu vrai
+  assertion cas.communication = CommunicationAQualifier
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionInformationsAbsentes:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionInformationsAbsentes:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; nature des informations absente, les autres conditions sont vraies, donc communication à qualifier.
+  définition cas.emetteur_est_medecin_du_travail égal à Présent contenu vrai
+  définition cas.destinataire_designe_radioprotection égal à Présent contenu vrai
+  définition cas.informations_couvertes_par_secret égal à Absent
+  définition cas.lecture_strictement_necessaire égal à Présent contenu vrai
+  assertion cas.communication = CommunicationAQualifier
+
+#[test]
+déclaration champ d'application TestTravL4451_2RadioprotectionLectureAbsente:
+  cas champ d'application TravL4451_2Radioprotection
+
+champ d'application TestTravL4451_2RadioprotectionLectureAbsente:
+  # LEGIARTI000032044935, version applicable du 2017-07-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture strictement nécessaire absente, les autres conditions sont vraies, donc communication à qualifier.
+  définition cas.emetteur_est_medecin_du_travail égal à Présent contenu vrai
+  définition cas.destinataire_designe_radioprotection égal à Présent contenu vrai
+  définition cas.informations_couvertes_par_secret égal à Présent contenu vrai
+  définition cas.lecture_strictement_necessaire égal à Absent
+  assertion cas.communication = CommunicationAQualifier
+```

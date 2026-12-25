@@ -1,0 +1,245 @@
+#### Article D712-19|LEGIARTI000031424203
+
+Les ayants droit de tout fonctionnaire décédé avant l'âge prévu par l'article L. 161-17-2 et se trouvant au moment du décès soit en activité, soit détaché dans les conditions du premier alinéa de l'article D. 712-2, soit dans la situation de disponibilité mentionnée à l'article D. 712-3, soit dans la position sous les drapeaux, ont droit au moment du décès et quelle que soit l'origine, le moment ou le lieu de celui-ci, au paiement d'un capital décès. Ce capital est égal à quatre fois le montant mentionné à l'article D. 361-1 du code de la sécurité sociale en vigueur à la date du décès du fonctionnaire.
+
+Interface `CapitalDécèsDesAyantsDroitDUnFonctionnaire@v1`. Version applicable à compter du 2015-11-06, sans date de fin connue.
+
+```catala
+déclaration énumération PositionAuDécès:
+  -- EnActivité
+  -- DétachéSelonD712_2
+  -- EnDisponibilitéSelonD712_3
+  -- SousLesDrapeaux
+  -- AutrePosition
+  -- PositionInconnue
+
+déclaration énumération ÉtatDuDroitAuCapitalDécès:
+  -- CapitalDécèsDû
+  -- CapitalDécèsNonDû
+  -- DroitAuCapitalDécèsÀQualifier
+
+déclaration champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire:
+  entrée date_d_application contenu date
+  entrée âge_du_fonctionnaire_au_décès_en_trimestres contenu optionnel de entier
+  entrée âge_prévu_à_L161_17_2_en_trimestres contenu optionnel de entier
+  entrée position_au_moment_du_décès contenu PositionAuDécès
+  entrée montant_mentionné_à_D361_1_à_la_date_du_décès contenu optionnel de argent
+  résultat droit_au_capital_décès contenu ÉtatDuDroitAuCapitalDécès
+  résultat montant_du_capital_décès contenu optionnel de argent
+  interne âge_au_décès_est_suffisant contenu booléen
+  interne âges_sont_connus contenu booléen
+
+champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire:
+  # LEGIARTI000031424203, version applicable du 2015-11-06 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-11-06|
+
+  # Article D712-19, premier alinéa : le droit suppose un décès avant l'âge prévu à l'article L. 161-17-2.
+  définition âge_au_décès_est_suffisant égal à
+    selon âge_du_fonctionnaire_au_décès_en_trimestres sous forme
+    -- Absent : faux
+    -- Présent contenu âge_au_décès :
+      (selon âge_prévu_à_L161_17_2_en_trimestres sous forme
+       -- Absent : faux
+       -- Présent contenu âge_légal : âge_au_décès >= âge_légal)
+
+  # Article D712-19, premier alinéa : sans les deux âges, le droit ne peut être qualifié.
+  définition âges_sont_connus égal à
+    non (âge_du_fonctionnaire_au_décès_en_trimestres = Absent)
+    et non (âge_prévu_à_L161_17_2_en_trimestres = Absent)
+
+  # Article D712-19, premier alinéa : quatre positions ouvrent le droit ; les autres n'y ouvrent pas.
+  définition droit_au_capital_décès égal à
+    si âge_au_décès_est_suffisant alors CapitalDécèsNonDû
+    sinon si position_au_moment_du_décès = AutrePosition alors CapitalDécèsNonDû
+    sinon si (non âges_sont_connus) ou (position_au_moment_du_décès = PositionInconnue) alors DroitAuCapitalDécèsÀQualifier
+    sinon CapitalDécèsDû
+
+  # Article D712-19, deuxième alinéa : le capital n'est chiffré que si le droit est établi et le montant de référence connu.
+  définition montant_du_capital_décès égal à
+    si droit_au_capital_décès = CapitalDécèsDû alors
+      (selon montant_mentionné_à_D361_1_à_la_date_du_décès sous forme
+       -- Absent : Absent
+       # Article D712-19, deuxième alinéa : « quatre fois le montant mentionné à l'article D. 361-1 du code de la sécurité sociale ».
+       -- Présent contenu montant_de_référence : Présent contenu (montant_de_référence * 4,0))
+    sinon Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsDûEnActivité:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsDûEnActivité:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € × 4 = 4 000 €.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 240
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à EnActivité
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = CapitalDécèsDû
+  assertion cas.montant_du_capital_décès = Présent contenu 4 000 €
+
+#[test]
+déclaration champ d'application TestCapitalDécèsDûDétaché:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsDûDétaché:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le montant de référence inconnu laisse le droit dû mais le montant absent.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 240
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à DétachéSelonD712_2
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Absent
+  assertion cas.droit_au_capital_décès = CapitalDécèsDû
+  assertion cas.montant_du_capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsDûEnDisponibilité:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsDûEnDisponibilité:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 000 € × 4 = 8 000 €.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 240
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à EnDisponibilitéSelonD712_3
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 2 000 €
+  assertion cas.droit_au_capital_décès = CapitalDécèsDû
+  assertion cas.montant_du_capital_décès = Présent contenu 8 000 €
+
+#[test]
+déclaration champ d'application TestCapitalDécèsDûSousLesDrapeaux:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsDûSousLesDrapeaux:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 500 € × 4 = 2 000 €.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 240
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à SousLesDrapeaux
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 500 €
+  assertion cas.droit_au_capital_décès = CapitalDécèsDû
+  assertion cas.montant_du_capital_décès = Présent contenu 2 000 €
+
+#[test]
+déclaration champ d'application TestCapitalDécèsNonDûAutrePosition:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsNonDûAutrePosition:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la position hors des quatre prévues écarte le droit.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 240
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à AutrePosition
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = CapitalDécèsNonDû
+  assertion cas.montant_du_capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsÀQualifierPositionInconnue:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsÀQualifierPositionInconnue:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; une position inconnue n'ouvre pas le droit.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 240
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à PositionInconnue
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = DroitAuCapitalDécèsÀQualifier
+  assertion cas.montant_du_capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsÀQualifierÂgeAuDécèsAbsent:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsÀQualifierÂgeAuDécèsAbsent:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'âge au décès manque.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Absent
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à EnActivité
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = DroitAuCapitalDécèsÀQualifier
+  assertion cas.montant_du_capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsÀQualifierÂgeLégalAbsent:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsÀQualifierÂgeLégalAbsent:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'âge légal manque.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 240
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Absent
+  définition cas.position_au_moment_du_décès égal à EnActivité
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = DroitAuCapitalDécèsÀQualifier
+  assertion cas.montant_du_capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsNonDûÂgeÉgal:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsNonDûÂgeÉgal:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'âge au décès atteint l'âge légal.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 268
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à EnActivité
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = CapitalDécèsNonDû
+  assertion cas.montant_du_capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsNonDûÂgeDépassé:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsNonDûÂgeDépassé:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'âge au décès dépasse l'âge légal.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 280
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à SousLesDrapeaux
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = CapitalDécèsNonDû
+  assertion cas.montant_du_capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsNonDûPositionInconnueÂgeDépassé:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsNonDûPositionInconnueÂgeDépassé:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l'âge dépassé tranche malgré la position inconnue.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Présent contenu 280
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à PositionInconnue
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = CapitalDécèsNonDû
+  assertion cas.montant_du_capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsNonDûAutrePositionÂgeAbsent:
+  cas champ d'application CapitalDécèsDesAyantsDroitDUnFonctionnaire
+
+champ d'application TestCapitalDécèsNonDûAutrePositionÂgeAbsent:
+  # LEGIARTI000031424203, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la position hors des quatre prévues tranche malgré l'âge inconnu.
+  définition cas.âge_du_fonctionnaire_au_décès_en_trimestres égal à Absent
+  définition cas.âge_prévu_à_L161_17_2_en_trimestres égal à Présent contenu 268
+  définition cas.position_au_moment_du_décès égal à AutrePosition
+  définition cas.montant_mentionné_à_D361_1_à_la_date_du_décès égal à Présent contenu 1 000 €
+  assertion cas.droit_au_capital_décès = CapitalDécèsNonDû
+  assertion cas.montant_du_capital_décès = Absent
+```

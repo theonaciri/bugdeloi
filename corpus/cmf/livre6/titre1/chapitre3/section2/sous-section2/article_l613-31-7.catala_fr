@@ -1,0 +1,371 @@
+#### Article L613-31-7|LEGIARTI000031094947
+
+Par dérogation aux dispositions de l'article L. 613-31-3 et du II de l'article L. 613-31-6, les dispositions de la loi de l'Etat membre dans lequel la procédure de liquidation a été ouverte relatives à la nullité, à l'annulation ou à l'inopposabilité des actes préjudiciables à l'ensemble des créanciers ne sont pas applicables si le bénéficiaire d'un tel acte apporte la preuve que ce dernier est soumis à la loi d'un autre Etat membre et que cette loi ne permet par aucun moyen d'attaquer cet acte dans l'affaire en cause. S'agissant des mesures d'assainissement, la règle prévue à l'alinéa précédent ne s'applique qu'aux actes préjudiciables aux créanciers réalisés avant l'adoption d'une telle mesure.
+
+Interface `NullitéActesPréjudiciablesL613_31_7@v1`. Version applicable à compter du 2015-08-22, sans date de fin connue.
+
+L’appelant fournit la nature de la procédure ou mesure, la qualification du préjudice, les dates utiles en assainissement, les deux preuves exigées par la dérogation et, le cas échéant, la lecture de l’alinéa 2. La sortie indique si les dispositions de nullité, d’annulation ou d’inopposabilité visées par l’article sont hors champ, applicables, inapplicables par l’effet de la dérogation, à qualifier ou indéterminées.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ProcédureOuMesure:
+  -- Liquidation
+  -- Assainissement
+
+déclaration énumération PréjudiceAuxCréanciers:
+  -- ÀLEnsembleDesCréanciers
+  -- ÀCertainsCréanciersSeulement
+  -- AucunPréjudice
+  -- PréjudiceNonReçu
+
+déclaration énumération Preuve:
+  -- Rapportée
+  -- NonRapportée
+  -- NonReçue
+
+déclaration énumération LectureObjetAlinéa2:
+  -- ObjetLimitéÀLEnsembleDesCréanciers
+  -- ObjetÉtenduÀToutPréjudiceAuxCréanciers
+
+déclaration énumération ApplicabilitéDesDispositionsDeNullité:
+  -- DispositionsApplicables
+  -- DispositionsNonApplicables
+  -- HorsChamp
+  -- ÀQualifier
+  -- Indéterminé
+
+déclaration champ d'application NullitéActesPréjudiciablesL613_31_7:
+  entrée date_d_application contenu date
+  entrée procédure_ou_mesure contenu ProcédureOuMesure
+  entrée appréciation_préjudice_aux_créanciers contenu PréjudiceAuxCréanciers
+  entrée date_de_réalisation_de_l_acte contenu optionnel de date
+  entrée date_d_adoption_de_la_mesure_d_assainissement contenu optionnel de date
+  entrée preuve_acte_soumis_à_la_loi_d_un_autre_état_membre contenu Preuve
+  entrée preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause contenu Preuve
+  entrée appréciation_lecture_de_l_objet_de_l_alinéa_2 contenu optionnel de LectureObjetAlinéa2
+  résultat applicabilité_des_dispositions_de_nullité contenu ApplicabilitéDesDispositionsDeNullité
+  interne dates_acte_et_mesure_reçues contenu booléen
+  interne acte_postérieur_à_la_mesure contenu booléen
+  interne acte_antérieur_à_la_mesure contenu booléen
+  interne acte_le_même_jour_que_la_mesure contenu booléen
+  interne preuve_des_deux_conditions_rapportée contenu booléen
+  interne une_preuve_non_rapportée contenu booléen
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application NullitéActesPréjudiciablesL613_31_7:
+  # LEGIARTI000031094947, version applicable du 2015-08-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-22|
+
+  # LEGIARTI000031094947, alinéa 2 : la comparaison de dates n'est possible que si la date de l'acte et la date d'adoption de la mesure sont reçues.
+  définition dates_acte_et_mesure_reçues égal à
+    selon date_de_réalisation_de_l_acte sous forme
+    -- Présent contenu d_acte : (
+        selon date_d_adoption_de_la_mesure_d_assainissement sous forme
+        -- Présent contenu d_mesure : vrai
+        -- Absent : faux
+      )
+    -- Absent : faux
+
+  # LEGIARTI000031094947, alinéa 2 : un acte réalisé après l'adoption de la mesure d'assainissement n'est pas couvert par la dérogation.
+  définition acte_postérieur_à_la_mesure égal à
+    selon date_de_réalisation_de_l_acte sous forme
+    -- Présent contenu d_acte : (
+        selon date_d_adoption_de_la_mesure_d_assainissement sous forme
+        -- Présent contenu d_mesure : d_acte > d_mesure
+        -- Absent : faux
+      )
+    -- Absent : faux
+
+  # LEGIARTI000031094947, alinéa 2 : un acte réalisé avant l'adoption de la mesure d'assainissement peut être couvert par la dérogation.
+  définition acte_antérieur_à_la_mesure égal à
+    selon date_de_réalisation_de_l_acte sous forme
+    -- Présent contenu d_acte : (
+        selon date_d_adoption_de_la_mesure_d_assainissement sous forme
+        -- Présent contenu d_mesure : d_acte < d_mesure
+        -- Absent : faux
+      )
+    -- Absent : faux
+
+  # LEGIARTI000031094947, alinéa 2 : une date d'acte égale à la date d'adoption ne permet pas d'établir que l'acte est antérieur.
+  définition acte_le_même_jour_que_la_mesure égal à
+    selon date_de_réalisation_de_l_acte sous forme
+    -- Présent contenu d_acte : (
+        selon date_d_adoption_de_la_mesure_d_assainissement sous forme
+        -- Présent contenu d_mesure : d_acte = d_mesure
+        -- Absent : faux
+      )
+    -- Absent : faux
+
+  # LEGIARTI000031094947, alinéa 1 : la dérogation suppose la preuve que l'acte est soumis à la loi d'un autre État membre et que cette loi ne permet par aucun moyen d'attaquer l'acte.
+  définition preuve_des_deux_conditions_rapportée égal à
+    preuve_acte_soumis_à_la_loi_d_un_autre_état_membre = Rapportée
+    et preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause = Rapportée
+
+  # LEGIARTI000031094947, alinéa 1 : sans preuve des deux conditions, la dérogation ne peut pas être appliquée.
+  définition une_preuve_non_rapportée égal à
+    preuve_acte_soumis_à_la_loi_d_un_autre_état_membre = NonRapportée
+    ou preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause = NonRapportée
+
+  # LEGIARTI000031094947, alinéa 1 : les dispositions visées ne concernent que les actes préjudiciables à l'ensemble des créanciers en liquidation.
+  # LEGIARTI000031094947, alinéa 2 : en assainissement, la règle ne s'applique qu'aux actes préjudiciables aux créanciers réalisés avant l'adoption de la mesure.
+  définition applicabilité_des_dispositions_de_nullité égal à
+    si appréciation_préjudice_aux_créanciers = AucunPréjudice
+      ou (appréciation_préjudice_aux_créanciers = ÀCertainsCréanciersSeulement
+          et procédure_ou_mesure = Liquidation)
+      ou (appréciation_préjudice_aux_créanciers = ÀCertainsCréanciersSeulement
+          et procédure_ou_mesure = Assainissement
+          et appréciation_lecture_de_l_objet_de_l_alinéa_2 = Présent contenu ObjetLimitéÀLEnsembleDesCréanciers)
+    alors HorsChamp
+    # LEGIARTI000031094947, alinéas 1 et 2 : à défaut d'appréciation du préjudice, l'applicabilité ne peut pas être déterminée.
+    sinon si appréciation_préjudice_aux_créanciers = PréjudiceNonReçu
+    alors Indéterminé
+    # LEGIARTI000031094947, alinéa 2 : en assainissement, un préjudice limité à certains créanciers exige un choix de lecture sur l'objet de l'alinéa 2.
+    sinon si appréciation_préjudice_aux_créanciers = ÀCertainsCréanciersSeulement
+      et procédure_ou_mesure = Assainissement
+      et appréciation_lecture_de_l_objet_de_l_alinéa_2 = Absent
+    alors ÀQualifier
+    # LEGIARTI000031094947, alinéa 2 : la dérogation ne vise que les actes réalisés avant l'adoption de la mesure d'assainissement ; un acte postérieur reste soumis aux dispositions.
+    sinon si procédure_ou_mesure = Assainissement
+      et dates_acte_et_mesure_reçues
+      et acte_postérieur_à_la_mesure
+    alors DispositionsApplicables
+    # LEGIARTI000031094947, alinéa 1 : sans preuve des deux conditions, la dérogation ne peut pas être appliquée.
+    sinon si une_preuve_non_rapportée
+    alors DispositionsApplicables
+    # LEGIARTI000031094947, alinéa 1 : si les deux preuves sont rapportées, la dérogation s'applique en liquidation, et en assainissement pour un acte antérieur à la mesure.
+    sinon si preuve_des_deux_conditions_rapportée
+      et (procédure_ou_mesure = Liquidation
+          ou (procédure_ou_mesure = Assainissement
+              et dates_acte_et_mesure_reçues
+              et acte_antérieur_à_la_mesure))
+    alors DispositionsNonApplicables
+    # LEGIARTI000031094947, alinéa 2 : une date d'acte égale à la date d'adoption ne permet pas d'établir l'ordre dans la journée.
+    sinon si preuve_des_deux_conditions_rapportée
+      et procédure_ou_mesure = Assainissement
+      et dates_acte_et_mesure_reçues
+      et acte_le_même_jour_que_la_mesure
+    alors ÀQualifier
+    # LEGIARTI000031094947, alinéas 1 et 2 : une preuve non reçue ou une date absente en assainissement empêche de trancher.
+    sinon Indéterminé
+
+#[test]
+déclaration champ d'application TestLiquidationDérogationAcquise:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestLiquidationDérogationAcquise:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en liquidation, les deux preuves rapportées rendent la dérogation applicable.
+  définition cas.procédure_ou_mesure égal à Liquidation
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀLEnsembleDesCréanciers
+  définition cas.date_de_réalisation_de_l_acte égal à Absent
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Absent
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = DispositionsNonApplicables
+
+#[test]
+déclaration champ d'application TestHorsChampAucunPréjudice:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestHorsChampAucunPréjudice:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un acte sans préjudice est hors champ.
+  définition cas.procédure_ou_mesure égal à Assainissement
+  définition cas.appréciation_préjudice_aux_créanciers égal à AucunPréjudice
+  définition cas.date_de_réalisation_de_l_acte égal à Présent contenu |2015-01-01|
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Présent contenu |2015-06-01|
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à NonReçue
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à NonReçue
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = HorsChamp
+
+#[test]
+déclaration champ d'application TestHorsChampLiquidationCertainsCréanciers:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestHorsChampLiquidationCertainsCréanciers:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en liquidation, un préjudice limité à certains créanciers est hors champ.
+  définition cas.procédure_ou_mesure égal à Liquidation
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀCertainsCréanciersSeulement
+  définition cas.date_de_réalisation_de_l_acte égal à Absent
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Absent
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à NonReçue
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à NonReçue
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = HorsChamp
+
+#[test]
+déclaration champ d'application TestHorsChampAssainissementLectureLimitée:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestHorsChampAssainissementLectureLimitée:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en assainissement, la lecture limitée exclut un préjudice à certains créanciers seulement.
+  définition cas.procédure_ou_mesure égal à Assainissement
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀCertainsCréanciersSeulement
+  définition cas.date_de_réalisation_de_l_acte égal à Présent contenu |2015-01-01|
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Présent contenu |2015-06-01|
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Présent contenu ObjetLimitéÀLEnsembleDesCréanciers
+  assertion cas.applicabilité_des_dispositions_de_nullité = HorsChamp
+
+#[test]
+déclaration champ d'application TestIndéterminéPréjudiceNonReçu:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestIndéterminéPréjudiceNonReçu:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans appréciation du préjudice, l'applicabilité est indéterminée.
+  définition cas.procédure_ou_mesure égal à Liquidation
+  définition cas.appréciation_préjudice_aux_créanciers égal à PréjudiceNonReçu
+  définition cas.date_de_réalisation_de_l_acte égal à Absent
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Absent
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = Indéterminé
+
+#[test]
+déclaration champ d'application TestÀQualifierLectureAbsente:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestÀQualifierLectureAbsente:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en assainissement, un préjudice limité à certains créanciers sans lecture choisie doit être qualifié.
+  définition cas.procédure_ou_mesure égal à Assainissement
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀCertainsCréanciersSeulement
+  définition cas.date_de_réalisation_de_l_acte égal à Présent contenu |2015-01-01|
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Présent contenu |2015-06-01|
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = ÀQualifier
+
+#[test]
+déclaration champ d'application TestAssainissementActePostérieur:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestAssainissementActePostérieur:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; un acte postérieur à la mesure d'assainissement reste soumis aux dispositions.
+  définition cas.procédure_ou_mesure égal à Assainissement
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀLEnsembleDesCréanciers
+  définition cas.date_de_réalisation_de_l_acte égal à Présent contenu |2016-01-01|
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Présent contenu |2015-12-01|
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = DispositionsApplicables
+
+#[test]
+déclaration champ d'application TestPreuveNonRapportée:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestPreuveNonRapportée:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une preuve non rapportée empêche la dérogation.
+  définition cas.procédure_ou_mesure égal à Liquidation
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀLEnsembleDesCréanciers
+  définition cas.date_de_réalisation_de_l_acte égal à Absent
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Absent
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à NonRapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = DispositionsApplicables
+
+#[test]
+déclaration champ d'application TestAssainissementActeAntérieurDérogationAcquise:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestAssainissementActeAntérieurDérogationAcquise:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en assainissement, un acte antérieur avec les deux preuves rapportées rend la dérogation applicable.
+  définition cas.procédure_ou_mesure égal à Assainissement
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀLEnsembleDesCréanciers
+  définition cas.date_de_réalisation_de_l_acte égal à Présent contenu |2015-01-01|
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Présent contenu |2015-12-01|
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = DispositionsNonApplicables
+
+#[test]
+déclaration champ d'application TestÀQualifierDatesÉgales:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestÀQualifierDatesÉgales:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; des dates égales ne permettent pas d'établir l'ordre dans la journée.
+  définition cas.procédure_ou_mesure égal à Assainissement
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀLEnsembleDesCréanciers
+  définition cas.date_de_réalisation_de_l_acte égal à Présent contenu |2015-12-01|
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Présent contenu |2015-12-01|
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = ÀQualifier
+
+#[test]
+déclaration champ d'application TestIndéterminéPreuveNonReçue:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestIndéterminéPreuveNonReçue:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; une preuve non reçue empêche de trancher.
+  définition cas.procédure_ou_mesure égal à Liquidation
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀLEnsembleDesCréanciers
+  définition cas.date_de_réalisation_de_l_acte égal à Absent
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Absent
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à NonReçue
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = Indéterminé
+
+#[test]
+déclaration champ d'application TestIndéterminéAssainissementDatesAbsentes:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestIndéterminéAssainissementDatesAbsentes:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en assainissement, l'absence des dates empêche de trancher quand les preuves sont rapportées.
+  définition cas.procédure_ou_mesure égal à Assainissement
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀLEnsembleDesCréanciers
+  définition cas.date_de_réalisation_de_l_acte égal à Absent
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Absent
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Absent
+  assertion cas.applicabilité_des_dispositions_de_nullité = Indéterminé
+
+#[test]
+déclaration champ d'application TestAssainissementLectureÉtendueDérogationAcquise:
+  cas champ d'application NullitéActesPréjudiciablesL613_31_7
+
+champ d'application TestAssainissementLectureÉtendueDérogationAcquise:
+  # LEGIARTI000031094947, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; en assainissement, la lecture étendue retient un préjudice à certains créanciers et la dérogation s'applique si l'acte est antérieur et les preuves rapportées.
+  définition cas.procédure_ou_mesure égal à Assainissement
+  définition cas.appréciation_préjudice_aux_créanciers égal à ÀCertainsCréanciersSeulement
+  définition cas.date_de_réalisation_de_l_acte égal à Présent contenu |2015-01-01|
+  définition cas.date_d_adoption_de_la_mesure_d_assainissement égal à Présent contenu |2015-12-01|
+  définition cas.preuve_acte_soumis_à_la_loi_d_un_autre_état_membre égal à Rapportée
+  définition cas.preuve_aucun_moyen_d_attaquer_l_acte_dans_l_affaire_en_cause égal à Rapportée
+  définition cas.appréciation_lecture_de_l_objet_de_l_alinéa_2 égal à Présent contenu ObjetÉtenduÀToutPréjudiceAuxCréanciers
+  assertion cas.applicabilité_des_dispositions_de_nullité = DispositionsNonApplicables
+```

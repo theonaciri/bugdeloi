@@ -1,0 +1,143 @@
+#### Article L543-2|LEGIARTI000006743379
+
+Une allocation différentielle est due lorsque les ressources excèdent le plafond mentionné à l'article L. 543-1 d'un montant inférieur à une somme déterminée. Ses modalités de calcul sont définies par décret en Conseil d'Etat.
+
+Interface `AllocationDifferentielleArsL543_2@v1`. Version applicable à compter du 2001-12-26, sans date de fin connue.
+
+La fiche décide si l'allocation différentielle de rentrée scolaire est due, quand les ressources dépassent le plafond de l'article L. 543-1 d'un montant inférieur à une somme fixée par décret. Le montant de l'allocation n'est pas calculé : ses modalités de calcul sont renvoyées au décret. Le plafond de L. 543-1 et la somme fixée par décret sont déclarés optionnels : lorsque l'un manque, `allocation_differentielle_due` vaut `ÀQualifier`.
+
+```catala
+déclaration énumération AllocationDifferentielleArsL543_2Droit:
+  -- Due
+  -- NonDue
+  -- ÀQualifier
+
+déclaration champ d'application AllocationDifferentielleArsL543_2:
+  entrée date_d_application contenu date
+  entrée ressources contenu argent
+  entrée plafond_de_l_article_l543_1 contenu optionnel de argent
+  entrée somme_determinee_fixee_par_decret contenu optionnel de argent
+  résultat écart_au_plafond contenu optionnel de argent
+  résultat allocation_differentielle_due contenu AllocationDifferentielleArsL543_2Droit
+
+champ d'application AllocationDifferentielleArsL543_2:
+  # LEGIARTI000006743379, version applicable du 2001-12-26 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2001-12-26|
+
+  # LEGIARTI000006743379, alinéa 1 : l'écart au plafond est la différence entre les ressources et le plafond de l'article L. 543-1, lorsqu'il est connu.
+  définition écart_au_plafond égal à
+    selon plafond_de_l_article_l543_1 sous forme
+    -- Présent contenu plafond : Présent contenu (ressources - plafond)
+    -- Absent : Absent
+
+  # LEGIARTI000006743379, alinéa 1 : l'allocation différentielle est due lorsque les ressources excèdent le plafond d'un montant strictement inférieur à la somme déterminée.
+  définition allocation_differentielle_due égal à
+    selon plafond_de_l_article_l543_1 sous forme
+    -- Absent : ÀQualifier
+    -- Présent contenu plafond :
+      si ressources <= plafond alors NonDue
+      sinon
+        selon somme_determinee_fixee_par_decret sous forme
+        -- Absent : ÀQualifier
+        -- Présent contenu somme_determinee :
+          si ressources - plafond < somme_determinee alors Due
+          sinon NonDue
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielleDue:
+  cas champ d'application AllocationDifferentielleArsL543_2
+
+champ d'application TestAllocationDifferentielleDue:
+  # LEGIARTI000006743379, version applicable du 2001-12-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 000 € - 4 800 € = 200 €, inférieur à 300 € donc due.
+  définition cas.ressources égal à 5 000 €
+  définition cas.plafond_de_l_article_l543_1 égal à Présent contenu 4 800 €
+  définition cas.somme_determinee_fixee_par_decret égal à Présent contenu 300 €
+  assertion cas.écart_au_plafond = Présent contenu 200 €
+  assertion cas.allocation_differentielle_due = Due
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielleNonDueRessourcesEgalesPlafond:
+  cas champ d'application AllocationDifferentielleArsL543_2
+
+champ d'application TestAllocationDifferentielleNonDueRessourcesEgalesPlafond:
+  # LEGIARTI000006743379, version applicable du 2001-12-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources égales au plafond, l'allocation différentielle n'est pas due.
+  définition cas.ressources égal à 4 800 €
+  définition cas.plafond_de_l_article_l543_1 égal à Présent contenu 4 800 €
+  définition cas.somme_determinee_fixee_par_decret égal à Présent contenu 300 €
+  assertion cas.écart_au_plafond = Présent contenu 0 €
+  assertion cas.allocation_differentielle_due = NonDue
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielleNonDueEcartEgalSomme:
+  cas champ d'application AllocationDifferentielleArsL543_2
+
+champ d'application TestAllocationDifferentielleNonDueEcartEgalSomme:
+  # LEGIARTI000006743379, version applicable du 2001-12-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 100 € - 4 800 € = 300 €, écart égal à la somme donc non due.
+  définition cas.ressources égal à 5 100 €
+  définition cas.plafond_de_l_article_l543_1 égal à Présent contenu 4 800 €
+  définition cas.somme_determinee_fixee_par_decret égal à Présent contenu 300 €
+  assertion cas.écart_au_plafond = Présent contenu 300 €
+  assertion cas.allocation_differentielle_due = NonDue
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielleNonDueEcartSuperieur:
+  cas champ d'application AllocationDifferentielleArsL543_2
+
+champ d'application TestAllocationDifferentielleNonDueEcartSuperieur:
+  # LEGIARTI000006743379, version applicable du 2001-12-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 5 200 € - 4 800 € = 400 €, supérieur à 300 € donc non due.
+  définition cas.ressources égal à 5 200 €
+  définition cas.plafond_de_l_article_l543_1 égal à Présent contenu 4 800 €
+  définition cas.somme_determinee_fixee_par_decret égal à Présent contenu 300 €
+  assertion cas.écart_au_plafond = Présent contenu 400 €
+  assertion cas.allocation_differentielle_due = NonDue
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielleAQualifierPlafondAbsent:
+  cas champ d'application AllocationDifferentielleArsL543_2
+
+champ d'application TestAllocationDifferentielleAQualifierPlafondAbsent:
+  # LEGIARTI000006743379, version applicable du 2001-12-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond absent, la décision ne peut pas être rendue.
+  définition cas.ressources égal à 5 000 €
+  définition cas.plafond_de_l_article_l543_1 égal à Absent
+  définition cas.somme_determinee_fixee_par_decret égal à Présent contenu 300 €
+  assertion cas.écart_au_plafond = Absent
+  assertion cas.allocation_differentielle_due = ÀQualifier
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielleAQualifierSommeAbsente:
+  cas champ d'application AllocationDifferentielleArsL543_2
+
+champ d'application TestAllocationDifferentielleAQualifierSommeAbsente:
+  # LEGIARTI000006743379, version applicable du 2001-12-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources au-dessus du plafond mais somme absente, la décision ne peut pas être rendue.
+  définition cas.ressources égal à 5 000 €
+  définition cas.plafond_de_l_article_l543_1 égal à Présent contenu 4 800 €
+  définition cas.somme_determinee_fixee_par_decret égal à Absent
+  assertion cas.écart_au_plafond = Présent contenu 200 €
+  assertion cas.allocation_differentielle_due = ÀQualifier
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielleNonDueSommeAbsenteSousPlafond:
+  cas champ d'application AllocationDifferentielleArsL543_2
+
+champ d'application TestAllocationDifferentielleNonDueSommeAbsenteSousPlafond:
+  # LEGIARTI000006743379, version applicable du 2001-12-26 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2001-12-26|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources sous le plafond, la somme absente n'empêche pas de conclure non due.
+  définition cas.ressources égal à 4 000 €
+  définition cas.plafond_de_l_article_l543_1 égal à Présent contenu 4 800 €
+  définition cas.somme_determinee_fixee_par_decret égal à Absent
+  assertion cas.écart_au_plafond = Présent contenu -800 €
+  assertion cas.allocation_differentielle_due = NonDue
+```

@@ -1,0 +1,159 @@
+#### Article L471-2|LEGIARTI000006743147
+
+Est puni d'une amende de 12 000 euros : 1°) tout intermédiaire convaincu d'avoir offert les services spécifiés à l'article L. 482-4 ; 2°) tout employeur ayant opéré, sur le salaire de son personnel, des retenues pour l'assurance accidents.
+
+Interface `CssL471_2@v1`. Version applicable à compter du 2002-01-01, sans date de fin connue.
+
+L'appelant indique si chacun des deux auteurs de l'infraction est établi, et, quand les deux le sont, quelle lecture du cumul il retient. La sortie dit si une infraction est constituée et quel montant d'amende est encouru ; sans lecture du cumul, le cas des deux infractions reste `MontantÀQualifier`.
+
+```catala
+déclaration énumération CssL471_2LectureDuCumul:
+  -- AmendeUnique
+  -- AmendeParInfraction
+
+déclaration énumération CssL471_2AmendeEncourue:
+  -- Montant contenu argent
+  -- MontantÀQualifier
+
+déclaration champ d'application CssL471_2:
+  entrée date_d_application contenu date
+  entrée intermédiaire_convaincu_d_avoir_offert_les_services_de_l_article_L_482_4 contenu booléen
+  entrée employeur_ayant_opéré_des_retenues_pour_l_assurance_accidents contenu booléen
+  # Le texte énonce une amende de 12 000 € pour chacun des deux cas, sans dire si elles se cumulent.
+  entrée appréciation_lecture_du_cumul contenu optionnel de CssL471_2LectureDuCumul
+  résultat infraction_constituée contenu booléen
+  résultat amende_encourue contenu CssL471_2AmendeEncourue
+  interne intermédiaire_établi contenu booléen
+  interne employeur_établi contenu booléen
+
+champ d'application CssL471_2:
+  # LEGIARTI000006743147, version applicable du 2002-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2002-01-01|
+
+  # CSS, article L471-2, 1° : « tout intermédiaire convaincu d'avoir offert les services spécifiés à l'article L. 482-4 ».
+  définition intermédiaire_établi égal à
+    intermédiaire_convaincu_d_avoir_offert_les_services_de_l_article_L_482_4
+
+  # CSS, article L471-2, 2° : « tout employeur ayant opéré, sur le salaire de son personnel, des retenues pour l'assurance accidents ».
+  définition employeur_établi égal à
+    employeur_ayant_opéré_des_retenues_pour_l_assurance_accidents
+
+  # CSS, article L471-2 : « Est puni d'une amende » dès que l'une des deux conditions est remplie.
+  définition infraction_constituée égal à
+    intermédiaire_établi ou employeur_établi
+
+  # CSS, article L471-2 : aucune des deux conditions n'est remplie.
+  définition amende_encourue sous condition non intermédiaire_établi et non employeur_établi
+    # CSS, article L471-2 : aucune amende n'est encourue.
+    conséquence égal à Montant contenu 0 €
+
+  # CSS, article L471-2 : une seule des deux conditions est remplie.
+  définition amende_encourue sous condition
+    (intermédiaire_établi ou employeur_établi) et non (intermédiaire_établi et employeur_établi)
+    # CSS, article L471-2 : « Est puni d'une amende de 12 000 euros ».
+    conséquence égal à Montant contenu 12 000 €
+
+  # CSS, article L471-2 : les deux conditions sont remplies, lecture d'une amende unique.
+  définition amende_encourue sous condition
+    intermédiaire_établi et employeur_établi et
+    (appréciation_lecture_du_cumul = Présent contenu AmendeUnique)
+    # CSS, article L471-2 : le texte n'énonce qu'un montant de 12 000 €.
+    conséquence égal à Montant contenu 12 000 €
+
+  # CSS, article L471-2 : les deux conditions sont remplies, lecture d'une amende par infraction.
+  définition amende_encourue sous condition
+    intermédiaire_établi et employeur_établi et
+    (appréciation_lecture_du_cumul = Présent contenu AmendeParInfraction)
+    # CSS, article L471-2 : deux infractions, deux amendes de 12 000 €.
+    conséquence égal à Montant contenu 24 000 €
+
+  # CSS, article L471-2 : les deux conditions sont remplies et le cumul n'est pas qualifié.
+  définition amende_encourue sous condition
+    intermédiaire_établi et employeur_établi et
+    (appréciation_lecture_du_cumul = Absent)
+    conséquence égal à MontantÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL471_2DeuxConditionsAmendeUnique:
+  cas champ d'application CssL471_2
+
+champ d'application TestCssL471_2DeuxConditionsAmendeUnique:
+  # LEGIARTI000006743147, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : les deux auteurs établis, lecture d'une amende unique ; une seule amende de 12 000 €.
+  définition cas.intermédiaire_convaincu_d_avoir_offert_les_services_de_l_article_L_482_4 égal à vrai
+  définition cas.employeur_ayant_opéré_des_retenues_pour_l_assurance_accidents égal à vrai
+  définition cas.appréciation_lecture_du_cumul égal à Présent contenu AmendeUnique
+  assertion cas.infraction_constituée = vrai
+  assertion cas.amende_encourue = (Montant contenu 12 000 €)
+
+#[test]
+déclaration champ d'application TestCssL471_2DeuxConditionsAmendeParInfraction:
+  cas champ d'application CssL471_2
+
+champ d'application TestCssL471_2DeuxConditionsAmendeParInfraction:
+  # LEGIARTI000006743147, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : les deux auteurs établis, lecture par infraction ; 12 000 € + 12 000 € = 24 000 €.
+  définition cas.intermédiaire_convaincu_d_avoir_offert_les_services_de_l_article_L_482_4 égal à vrai
+  définition cas.employeur_ayant_opéré_des_retenues_pour_l_assurance_accidents égal à vrai
+  définition cas.appréciation_lecture_du_cumul égal à Présent contenu AmendeParInfraction
+  assertion cas.infraction_constituée = vrai
+  assertion cas.amende_encourue = (Montant contenu 24 000 €)
+
+#[test]
+déclaration champ d'application TestCssL471_2CumulNonQualifié:
+  cas champ d'application CssL471_2
+
+champ d'application TestCssL471_2CumulNonQualifié:
+  # LEGIARTI000006743147, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : les deux auteurs établis, aucune lecture du cumul fournie.
+  définition cas.intermédiaire_convaincu_d_avoir_offert_les_services_de_l_article_L_482_4 égal à vrai
+  définition cas.employeur_ayant_opéré_des_retenues_pour_l_assurance_accidents égal à vrai
+  définition cas.appréciation_lecture_du_cumul égal à Absent
+  assertion cas.infraction_constituée = vrai
+  assertion cas.amende_encourue = MontantÀQualifier
+
+#[test]
+déclaration champ d'application TestCssL471_2IntermédiaireSeul:
+  cas champ d'application CssL471_2
+
+champ d'application TestCssL471_2IntermédiaireSeul:
+  # LEGIARTI000006743147, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : seul l'intermédiaire est établi ; les deux lectures concordent à 12 000 €.
+  définition cas.intermédiaire_convaincu_d_avoir_offert_les_services_de_l_article_L_482_4 égal à vrai
+  définition cas.employeur_ayant_opéré_des_retenues_pour_l_assurance_accidents égal à faux
+  définition cas.appréciation_lecture_du_cumul égal à Absent
+  assertion cas.infraction_constituée = vrai
+  assertion cas.amende_encourue = (Montant contenu 12 000 €)
+
+#[test]
+déclaration champ d'application TestCssL471_2EmployeurSeul:
+  cas champ d'application CssL471_2
+
+champ d'application TestCssL471_2EmployeurSeul:
+  # LEGIARTI000006743147, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : seul l'employeur est établi ; les deux lectures concordent à 12 000 €.
+  définition cas.intermédiaire_convaincu_d_avoir_offert_les_services_de_l_article_L_482_4 égal à faux
+  définition cas.employeur_ayant_opéré_des_retenues_pour_l_assurance_accidents égal à vrai
+  définition cas.appréciation_lecture_du_cumul égal à Absent
+  assertion cas.infraction_constituée = vrai
+  assertion cas.amende_encourue = (Montant contenu 12 000 €)
+
+#[test]
+déclaration champ d'application TestCssL471_2AucuneCondition:
+  cas champ d'application CssL471_2
+
+champ d'application TestCssL471_2AucuneCondition:
+  # LEGIARTI000006743147, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2002-01-01|
+  # Cas d’essai synthétique : aucun des deux auteurs n'est établi.
+  définition cas.intermédiaire_convaincu_d_avoir_offert_les_services_de_l_article_L_482_4 égal à faux
+  définition cas.employeur_ayant_opéré_des_retenues_pour_l_assurance_accidents égal à faux
+  définition cas.appréciation_lecture_du_cumul égal à Absent
+  assertion cas.infraction_constituée = faux
+  assertion cas.amende_encourue = (Montant contenu 0 €)
+```

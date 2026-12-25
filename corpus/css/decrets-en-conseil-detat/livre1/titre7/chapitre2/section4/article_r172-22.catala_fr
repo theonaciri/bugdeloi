@@ -1,0 +1,131 @@
+#### Article R172-22|LEGIARTI000031829064
+
+Lorsqu'une personne peut prétendre simultanément au bénéfice des prestations d'un même régime au titre des articles L. 381-2 ou L. 741-7, les prestations sont servies par priorité au titre des articles L. 381-2 ou L. 741-7. Si les articles L. 381-2 et L. 741-7 sont applicables, il est fait application de l'article L. 381-2. Lorsque des cotisations doivent être versées, elles le sont au titre des dispositions en application desquelles sont servies les prestations.
+
+Interface `CssR17222PrioritéDeServiceDesPrestationsEtCotisations@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CssR17222RégimePrioritaire:
+  -- CssR17222PrestationsServiesAuTitreDeL_381_2
+  -- CssR17222PrestationsServiesAuTitreDeL_741_7
+  -- CssR17222AucunePrestationServieAuTitreDeCesArticles
+  -- CssR17222RégimePrioritaireInconnu
+
+déclaration champ d'application CssR17222PrioritéDeServiceDesPrestationsEtCotisations:
+  entrée date_d_application contenu date
+  entrée la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 contenu optionnel de booléen
+  entrée la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 contenu optionnel de booléen
+  entrée des_cotisations_doivent_être_versées contenu booléen
+  résultat régime_de_service_des_prestations contenu CssR17222RégimePrioritaire
+  résultat régime_au_titre_duquel_les_cotisations_sont_versées contenu optionnel de CssR17222RégimePrioritaire
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CssR17222PrioritéDeServiceDesPrestationsEtCotisations:
+  # LEGIARTI000031829064, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+  # Article R172-22, première et deuxième phrases : priorité de L. 381-2, puis de L. 741-7, sinon aucune prestation.
+  définition régime_de_service_des_prestations égal à
+    si (la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 = Présent contenu vrai) alors
+      CssR17222PrestationsServiesAuTitreDeL_381_2
+    sinon si (la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 = Présent contenu faux) et (la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 = Présent contenu vrai) alors
+      CssR17222PrestationsServiesAuTitreDeL_741_7
+    sinon si (la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 = Présent contenu faux) et (la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 = Présent contenu faux) alors
+      CssR17222AucunePrestationServieAuTitreDeCesArticles
+    sinon
+      CssR17222RégimePrioritaireInconnu
+  # Article R172-22, troisième phrase : les cotisations suivent le régime de service des prestations ; aucune cotisation n'est rattachée si aucune prestation n'est servie.
+  définition régime_au_titre_duquel_les_cotisations_sont_versées égal à
+    si non des_cotisations_doivent_être_versées alors
+      Absent
+    sinon si régime_de_service_des_prestations = CssR17222AucunePrestationServieAuTitreDeCesArticles alors
+      Absent
+    sinon si régime_de_service_des_prestations = CssR17222RégimePrioritaireInconnu alors
+      Présent contenu CssR17222RégimePrioritaireInconnu
+    sinon
+      Présent contenu régime_de_service_des_prestations
+
+#[test]
+déclaration champ d'application TestCssR17222Priorite381Sur741:
+  cas champ d'application CssR17222PrioritéDeServiceDesPrestationsEtCotisations
+
+champ d'application TestCssR17222Priorite381Sur741:
+  # LEGIARTI000031829064, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; L. 381-2 l'emporte lorsque les deux articles sont applicables.
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 égal à Présent contenu vrai
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 égal à Présent contenu vrai
+  définition cas.des_cotisations_doivent_être_versées égal à vrai
+  assertion cas.régime_de_service_des_prestations = CssR17222PrestationsServiesAuTitreDeL_381_2
+  assertion cas.régime_au_titre_duquel_les_cotisations_sont_versées = Présent contenu CssR17222PrestationsServiesAuTitreDeL_381_2
+
+#[test]
+déclaration champ d'application TestCssR17222Service381SansCotisations:
+  cas champ d'application CssR17222PrioritéDeServiceDesPrestationsEtCotisations
+
+champ d'application TestCssR17222Service381SansCotisations:
+  # LEGIARTI000031829064, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; L. 381-2 seul suffit, et aucune cotisation n'est due.
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 égal à Présent contenu vrai
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 égal à Présent contenu faux
+  définition cas.des_cotisations_doivent_être_versées égal à faux
+  assertion cas.régime_de_service_des_prestations = CssR17222PrestationsServiesAuTitreDeL_381_2
+  assertion cas.régime_au_titre_duquel_les_cotisations_sont_versées = Absent
+
+#[test]
+déclaration champ d'application TestCssR17222Service741:
+  cas champ d'application CssR17222PrioritéDeServiceDesPrestationsEtCotisations
+
+champ d'application TestCssR17222Service741:
+  # LEGIARTI000031829064, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; L. 381-2 écarté, L. 741-7 applicable.
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 égal à Présent contenu faux
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 égal à Présent contenu vrai
+  définition cas.des_cotisations_doivent_être_versées égal à vrai
+  assertion cas.régime_de_service_des_prestations = CssR17222PrestationsServiesAuTitreDeL_741_7
+  assertion cas.régime_au_titre_duquel_les_cotisations_sont_versées = Présent contenu CssR17222PrestationsServiesAuTitreDeL_741_7
+
+#[test]
+déclaration champ d'application TestCssR17222AucunePrestation:
+  cas champ d'application CssR17222PrioritéDeServiceDesPrestationsEtCotisations
+
+champ d'application TestCssR17222AucunePrestation:
+  # LEGIARTI000031829064, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux articles sont écartés, aucune cotisation n'est rattachée.
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 égal à Présent contenu faux
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 égal à Présent contenu faux
+  définition cas.des_cotisations_doivent_être_versées égal à vrai
+  assertion cas.régime_de_service_des_prestations = CssR17222AucunePrestationServieAuTitreDeCesArticles
+  assertion cas.régime_au_titre_duquel_les_cotisations_sont_versées = Absent
+
+#[test]
+déclaration champ d'application TestCssR17222L381NonRecu:
+  cas champ d'application CssR17222PrioritéDeServiceDesPrestationsEtCotisations
+
+champ d'application TestCssR17222L381NonRecu:
+  # LEGIARTI000031829064, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; L. 381-2 non reçu n'est jamais remplacé par faux.
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 égal à Absent
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 égal à Présent contenu vrai
+  définition cas.des_cotisations_doivent_être_versées égal à vrai
+  assertion cas.régime_de_service_des_prestations = CssR17222RégimePrioritaireInconnu
+  assertion cas.régime_au_titre_duquel_les_cotisations_sont_versées = Présent contenu CssR17222RégimePrioritaireInconnu
+
+#[test]
+déclaration champ d'application TestCssR17222L741NonRecu:
+  cas champ d'application CssR17222PrioritéDeServiceDesPrestationsEtCotisations
+
+champ d'application TestCssR17222L741NonRecu:
+  # LEGIARTI000031829064, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; L. 381-2 faux et L. 741-7 non reçu laisse le régime inconnu.
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_381_2 égal à Présent contenu faux
+  définition cas.la_personne_peut_prétendre_aux_prestations_d_un_même_régime_au_titre_de_l_article_L_741_7 égal à Absent
+  définition cas.des_cotisations_doivent_être_versées égal à vrai
+  assertion cas.régime_de_service_des_prestations = CssR17222RégimePrioritaireInconnu
+  assertion cas.régime_au_titre_duquel_les_cotisations_sont_versées = Présent contenu CssR17222RégimePrioritaireInconnu
+```

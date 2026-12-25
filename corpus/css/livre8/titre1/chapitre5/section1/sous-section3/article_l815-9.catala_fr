@@ -1,0 +1,334 @@
+#### Article L815-9|LEGIARTI000006744880
+
+L'allocation de solidarité aux personnes âgées n'est due que si le total de cette allocation et des ressources personnelles de l'intéressé et du conjoint, du concubin ou du partenaire lié par un pacte civil de solidarité n'excède pas des plafonds fixés par décret. Lorsque le total de la ou des allocations de solidarité et des ressources personnelles de l'intéressé ou des époux, concubins ou partenaires liés par un pacte civil de solidarité dépasse ces plafonds, la ou les allocations sont réduites à due concurrence.
+
+Interface `AsapaL8159@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+L’appelant fournit les montants des allocations avant application du plafond, les ressources personnelles totales et le plafond applicable au foyer ; une donnée absente vaut inconnu, non zéro. L’article fixe le total dû et la réduction totale, mais pas la répartition de la réduction entre les allocations lorsque plusieurs allocations subsistent après une réduction partielle : sans appréciation de l’appelant, les montants individuels sont donc à qualifier, et les deux appréciations prévues par l’interface sont des conventions fournies par l’appelant.
+
+```catala
+déclaration énumération AsapaL8159RépartitionRéduction:
+  -- AsapaL8159RépartitionAuProrataDesMontants
+  -- AsapaL8159RépartitionParImputationSuccessive
+
+déclaration énumération AsapaL8159MontantsDus:
+  -- AsapaL8159MontantsDusDéterminés contenu liste de argent
+  -- AsapaL8159MontantsDusÀQualifier
+  -- AsapaL8159MontantsDusInconnus
+
+déclaration structure AsapaL8159SuiviImputation:
+  donnée réduction_restante contenu argent
+  donnée montants_dus contenu liste de argent
+
+déclaration champ d'application AsapaL8159:
+  entrée date_d_application contenu date
+  entrée montants_des_allocations contenu liste de argent
+  entrée ressources_personnelles_totales contenu optionnel de argent
+  entrée plafond_fixé_par_décret contenu optionnel de argent
+  entrée appréciation_répartition_de_la_réduction contenu optionnel de AsapaL8159RépartitionRéduction
+  résultat montant_total_dû contenu optionnel de argent
+  résultat réduction_totale contenu optionnel de argent
+  résultat montants_dus_par_allocation contenu AsapaL8159MontantsDus
+  interne total_des_allocations contenu argent
+  interne nombre_d_allocations contenu entier
+  interne ressources_présentes contenu booléen
+  interne plafond_présent contenu booléen
+  interne données_présentes contenu booléen
+  interne ressources_valeur contenu argent
+  interne plafond_valeur contenu argent
+  interne réduction_calculée contenu argent
+  interne montant_total_calculé contenu argent
+  interne au_plus_une_allocation contenu booléen
+  interne réduction_nulle contenu booléen
+  interne réduction_égale_au_total contenu booléen
+  interne total_nul contenu booléen
+  interne cas_déterminé_sans_choix contenu booléen
+  interne appréciation_absente contenu booléen
+  interne répartition_prorata contenu booléen
+  interne répartition_par_imputation contenu booléen
+  interne montants_déterminés_sans_choix contenu liste de argent
+  interne montants_prorata contenu liste de argent
+  interne suivi_imputation_final contenu AsapaL8159SuiviImputation
+  interne montants_imputation_successive contenu liste de argent
+
+champ d'application AsapaL8159:
+  # LEGIARTI000006744880, version applicable du 2006-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-01-01|
+
+  # LEGIARTI000006744880, alinéa 1 et alinéa 2 : le total des allocations de solidarité et les ressources personnelles s’apprécient ensemble au regard des plafonds.
+  définition total_des_allocations égal à Argent.somme de montants_des_allocations
+
+  définition nombre_d_allocations égal à nombre de montants_des_allocations
+
+  définition ressources_présentes égal à
+    selon ressources_personnelles_totales sous forme
+    -- Présent contenu r : vrai
+    -- Absent : faux
+
+  définition plafond_présent égal à
+    selon plafond_fixé_par_décret sous forme
+    -- Présent contenu p : vrai
+    -- Absent : faux
+
+  définition données_présentes égal à ressources_présentes et plafond_présent
+
+  # LEGIARTI000006744880, alinéa 1 : les ressources personnelles de l’intéressé et du conjoint, du concubin ou du partenaire lié par un pacte civil de solidarité. Si la donnée est absente, le total des allocations n’est qu’une valeur provisoire sans effet sur les résultats, qui valent Absent et Inconnus lorsque les données sont absentes.
+  définition ressources_valeur égal à
+    selon ressources_personnelles_totales sous forme
+    -- Présent contenu r : r
+    -- Absent : total_des_allocations
+
+  # LEGIARTI000006744880, alinéa 1 : les plafonds fixés par décret. Si la donnée est absente, le total des allocations n’est qu’une valeur provisoire sans effet sur les résultats, qui valent Absent et Inconnus lorsque les données sont absentes.
+  définition plafond_valeur égal à
+    selon plafond_fixé_par_décret sous forme
+    -- Présent contenu p : p
+    -- Absent : total_des_allocations
+
+  # LEGIARTI000006744880, alinéa 1 et alinéa 2 : si le total des allocations et des ressources dépasse le plafond, les allocations sont réduites à due concurrence, sans que la réduction puisse faire passer le total dû sous la borne 0 € ni excéder le total des allocations.
+  définition réduction_calculée égal à Argent.min de total_des_allocations, (Argent.max de (total_des_allocations + ressources_valeur - plafond_valeur), 0 €)
+
+  # LEGIARTI000006744880, alinéa 2 : les allocations sont réduites à due concurrence du dépassement du plafond.
+  définition montant_total_calculé égal à total_des_allocations - réduction_calculée
+
+  # LEGIARTI000006744880, alinéa 2 : lorsqu’il n’existe qu’une seule allocation, sa valeur après réduction est le montant total calculé, quelle que soit la répartition envisagée ; borne de nombre d’allocations fixée à 1 pour ce cas.
+  définition au_plus_une_allocation égal à nombre_d_allocations <= 1
+
+  # LEGIARTI000006744880, alinéa 1 : l’allocation n’est due que si le total n’excède pas le plafond ; borne 0 € pour une réduction nulle.
+  définition réduction_nulle égal à réduction_calculée = 0 €
+
+  définition réduction_égale_au_total égal à réduction_calculée = total_des_allocations
+
+  # LEGIARTI000006744880, alinéa 1 : l’allocation n’est due que si le total n’excède pas le plafond ; borne 0 € pour un total d’allocations nul.
+  définition total_nul égal à total_des_allocations = 0 €
+
+  définition cas_déterminé_sans_choix égal à données_présentes et (au_plus_une_allocation ou réduction_nulle ou réduction_égale_au_total)
+
+  définition appréciation_absente égal à
+    selon appréciation_répartition_de_la_réduction sous forme
+    -- Présent contenu choix : faux
+    -- Absent : vrai
+
+  définition répartition_prorata égal à
+    selon appréciation_répartition_de_la_réduction sous forme
+    -- Présent contenu choix : choix = AsapaL8159RépartitionAuProrataDesMontants
+    -- Absent : faux
+
+  définition répartition_par_imputation égal à
+    selon appréciation_répartition_de_la_réduction sous forme
+    -- Présent contenu choix : choix = AsapaL8159RépartitionParImputationSuccessive
+    -- Absent : faux
+
+  # LEGIARTI000006744880, alinéa 1 et alinéa 2 : lorsque la réduction est nulle, aucun montant individuel ne change.
+  définition montants_déterminés_sans_choix sous condition réduction_nulle conséquence égal à montants_des_allocations
+
+  # LEGIARTI000006744880, alinéa 2 : lorsque la réduction atteint le total des allocations, chaque allocation est réduite jusqu’à la borne 0 €.
+  définition montants_déterminés_sans_choix sous condition non réduction_nulle et réduction_égale_au_total conséquence égal à transforme chaque allocation parmi montants_des_allocations en 0 €
+
+  définition montants_déterminés_sans_choix sous condition non réduction_nulle et non réduction_égale_au_total conséquence égal à [montant_total_calculé]
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime le produit d’un argent par un décimal, avec un écart inférieur à un centime par ligne.
+  définition montants_prorata égal à transforme chaque allocation parmi montants_des_allocations en si total_nul alors allocation sinon allocation - réduction_calculée * (allocation / total_des_allocations)
+
+  définition suivi_imputation_final égal à
+    combine tout allocation parmi montants_des_allocations
+    dans suivi initialement AsapaL8159SuiviImputation { -- réduction_restante: réduction_calculée -- montants_dus: [] }
+    avec (AsapaL8159SuiviImputation { -- réduction_restante: suivi.réduction_restante - (Argent.min de allocation, suivi.réduction_restante) -- montants_dus: suivi.montants_dus ++ [allocation - (Argent.min de allocation, suivi.réduction_restante)] })
+
+  définition montants_imputation_successive égal à suivi_imputation_final.montants_dus
+
+  définition montant_total_dû sous condition données_présentes conséquence égal à Présent contenu montant_total_calculé
+  définition montant_total_dû sous condition non données_présentes conséquence égal à Absent
+
+  définition réduction_totale sous condition données_présentes conséquence égal à Présent contenu réduction_calculée
+  définition réduction_totale sous condition non données_présentes conséquence égal à Absent
+
+  # LEGIARTI000006744880, alinéa 1 : le plafond applicable est fixé par décret ; lorsque les ressources ou le plafond sont inconnus, les montants dus sont inconnus.
+  définition montants_dus_par_allocation sous condition non données_présentes conséquence égal à AsapaL8159MontantsDusInconnus
+
+  définition montants_dus_par_allocation sous condition données_présentes et cas_déterminé_sans_choix conséquence égal à AsapaL8159MontantsDusDéterminés contenu montants_déterminés_sans_choix
+
+  définition montants_dus_par_allocation sous condition données_présentes et non cas_déterminé_sans_choix et appréciation_absente conséquence égal à AsapaL8159MontantsDusÀQualifier
+
+  définition montants_dus_par_allocation sous condition données_présentes et non cas_déterminé_sans_choix et non appréciation_absente et répartition_prorata conséquence égal à AsapaL8159MontantsDusDéterminés contenu montants_prorata
+
+  définition montants_dus_par_allocation sous condition données_présentes et non cas_déterminé_sans_choix et non appréciation_absente et non répartition_prorata et répartition_par_imputation conséquence égal à AsapaL8159MontantsDusDéterminés contenu montants_imputation_successive
+
+  # Cas logiquement inaccessible au vu de l’énumération fermée des deux appréciations ; le retour à qualifier évite d’inventer une répartition.
+  définition montants_dus_par_allocation sous condition données_présentes et non cas_déterminé_sans_choix et non appréciation_absente et non répartition_prorata et non répartition_par_imputation conséquence égal à AsapaL8159MontantsDusÀQualifier
+
+#[test]
+déclaration champ d'application TestAsapaL8159ListeVide:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159ListeVide:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; A = 0 €, réduction = 0 €, total dû = 0 €, liste des dus vide.
+  définition cas.montants_des_allocations égal à []
+  définition cas.ressources_personnelles_totales égal à Présent contenu 100 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Absent
+  assertion cas.montant_total_dû = Présent contenu 0 €
+  assertion cas.réduction_totale = Présent contenu 0 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusDéterminés contenu []
+
+#[test]
+déclaration champ d'application TestAsapaL8159AllocationUnique:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159AllocationUnique:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; A = 10 000 €, A + R − P = 2 500 €, réduction = 2 500 €, total dû = 7 500 €.
+  définition cas.montants_des_allocations égal à [10 000 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 500 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 8 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Absent
+  assertion cas.montant_total_dû = Présent contenu 7 500 €
+  assertion cas.réduction_totale = Présent contenu 2 500 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusDéterminés contenu [7 500 €]
+
+#[test]
+déclaration champ d'application TestAsapaL8159ReductionNulle:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159ReductionNulle:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; A + R = P exactement, réduction = 0 €, chaque montant reste inchangé.
+  définition cas.montants_des_allocations égal à [3 000 €; 2 000 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 1 000 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 6 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Absent
+  assertion cas.montant_total_dû = Présent contenu 5 000 €
+  assertion cas.réduction_totale = Présent contenu 0 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusDéterminés contenu [3 000 €; 2 000 €]
+
+#[test]
+déclaration champ d'application TestAsapaL8159ReductionTotale:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159ReductionTotale:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; dépassement = 6 000 €, réduction plafonnée à A = 5 000 €, chaque montant devient nul.
+  définition cas.montants_des_allocations égal à [3 000 €; 2 000 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 11 000 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 10 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Absent
+  assertion cas.montant_total_dû = Présent contenu 0 €
+  assertion cas.réduction_totale = Présent contenu 5 000 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusDéterminés contenu [0 €; 0 €]
+
+#[test]
+déclaration champ d'application TestAsapaL8159RessourcesAbsentes:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159RessourcesAbsentes:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ressources absentes, la donnée manquante l’emporte sur l’appréciation prorata fournie.
+  définition cas.montants_des_allocations égal à [3 000 €; 2 000 €]
+  définition cas.ressources_personnelles_totales égal à Absent
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 10 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Présent contenu AsapaL8159RépartitionAuProrataDesMontants
+  assertion cas.montant_total_dû = Absent
+  assertion cas.réduction_totale = Absent
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusInconnus
+
+#[test]
+déclaration champ d'application TestAsapaL8159PlafondAbsent:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159PlafondAbsent:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; plafond absent, la donnée manquante l’emporte sur l’absence d’appréciation.
+  définition cas.montants_des_allocations égal à [1 500 €; 2 500 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 1 000 €
+  définition cas.plafond_fixé_par_décret égal à Absent
+  définition cas.appréciation_répartition_de_la_réduction égal à Absent
+  assertion cas.montant_total_dû = Absent
+  assertion cas.réduction_totale = Absent
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusInconnus
+
+#[test]
+déclaration champ d'application TestAsapaL8159MontantsAQualifier:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159MontantsAQualifier:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; A = 10 000 €, réduction = 3 000 € avec 0 € < réduction < A, totaux fermes mais répartition à qualifier sans appréciation.
+  définition cas.montants_des_allocations égal à [6 000 €; 0 €; 4 000 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 2 000 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 9 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Absent
+  assertion cas.montant_total_dû = Présent contenu 7 000 €
+  assertion cas.réduction_totale = Présent contenu 3 000 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusÀQualifier
+
+#[test]
+déclaration champ d'application TestAsapaL8159RepartitionProrata:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159RepartitionProrata:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réduction prorata de 3 000 € sur A = 10 000 €, soit 1 800 € sur la première allocation, 0 € sur l’allocation nulle et 1 200 € sur la troisième.
+  définition cas.montants_des_allocations égal à [6 000 €; 0 €; 4 000 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 2 000 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 9 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Présent contenu AsapaL8159RépartitionAuProrataDesMontants
+  assertion cas.montant_total_dû = Présent contenu 7 000 €
+  assertion cas.réduction_totale = Présent contenu 3 000 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusDéterminés contenu [4 200 €; 0 €; 2 800 €]
+
+#[test]
+déclaration champ d'application TestAsapaL8159RepartitionImputation:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159RepartitionImputation:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; réduction de 3 000 € imputée successivement, entièrement absorbée par la première allocation de 6 000 €.
+  définition cas.montants_des_allocations égal à [6 000 €; 0 €; 4 000 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 2 000 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 9 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Présent contenu AsapaL8159RépartitionParImputationSuccessive
+  assertion cas.montant_total_dû = Présent contenu 7 000 €
+  assertion cas.réduction_totale = Présent contenu 3 000 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusDéterminés contenu [3 000 €; 0 €; 4 000 €]
+
+#[test]
+déclaration champ d'application TestAsapaL8159ImputationSuccessiveReport:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159ImputationSuccessiveReport:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; A = 11 000 €, réduction = 4 500 € imputée successivement, soit 2 000 € sur la première allocation, puis le reliquat de 2 500 € sur la deuxième, la troisième restant inchangée.
+  définition cas.montants_des_allocations égal à [2 000 €; 6 000 €; 3 000 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 2 500 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 9 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Présent contenu AsapaL8159RépartitionParImputationSuccessive
+  assertion cas.montant_total_dû = Présent contenu 6 500 €
+  assertion cas.réduction_totale = Présent contenu 4 500 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusDéterminés contenu [0 €; 3 500 €; 3 000 €]
+
+#[test]
+déclaration champ d'application TestAsapaL8159TotalNulProrata:
+  cas champ d'application AsapaL8159
+
+champ d'application TestAsapaL8159TotalNulProrata:
+  # LEGIARTI000006744880, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; A = 0 €, réduction = 0 €, l’allocation initialement nulle reste nulle malgré l’appréciation prorata.
+  définition cas.montants_des_allocations égal à [0 €]
+  définition cas.ressources_personnelles_totales égal à Présent contenu 100 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  définition cas.appréciation_répartition_de_la_réduction égal à Présent contenu AsapaL8159RépartitionAuProrataDesMontants
+  assertion cas.montant_total_dû = Présent contenu 0 €
+  assertion cas.réduction_totale = Présent contenu 0 €
+  assertion cas.montants_dus_par_allocation = AsapaL8159MontantsDusDéterminés contenu [0 €]
+```

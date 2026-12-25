@@ -56,7 +56,9 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
   const analysesByCategory: Record<AnalysisCategory, number> = {
     calculable: 0,
     mixte: 0,
+    non_chiffre: 0,
     hors_perimetre: 0,
+    a_relire: 0,
     autre: 0,
   }
   for (const a of analysesForCode) {

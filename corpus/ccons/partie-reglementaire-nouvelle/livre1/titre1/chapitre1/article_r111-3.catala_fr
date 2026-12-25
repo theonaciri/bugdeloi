@@ -1,0 +1,181 @@
+#### Article R111-3|LEGIARTI000032807120
+
+Tout professionnel prestataire de services communique au consommateur qui en fait la demande les informations complémentaires suivantes : 1° Lorsque le prix n'est pas déterminé au préalable par le prestataire pour un type de service donné, le prix du service ou, lorsqu'un prix exact ne peut pas être indiqué, la méthode de calcul permettant au destinataire de vérifier ce dernier, ou un devis suffisamment détaillé ; 2° En ce qui concerne les professions réglementées, une référence aux règles professionnelles applicables dans l'Etat membre de l'Union européenne sur le territoire duquel ce professionnel est établi et aux moyens d'y avoir accès ; 3° Des informations sur ses activités pluridisciplinaires et ses partenariats qui sont directement liés au service concerné et sur les mesures prises pour éviter les conflits d'intérêts. Ces informations figurent dans tout document d'information dans lequel le prestataire présente de manière détaillée ses services ; 4° Les éventuels codes de conduite auxquels il est soumis, l'adresse électronique à laquelle ces codes peuvent être consultés ainsi que les versions linguistiques disponibles.
+
+Interface `ConsoR111_3InformationsComplementaires@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant indique si l'auteur est un professionnel prestataire de services, si le consommateur a fait la demande et, pour chacun des points 1° à 4° de l'article R111-3, si la mention est présente, manquante, sans objet ou inconnue ; la sortie qualifie la communication des informations complémentaires (hors champ, conforme, incomplète ou à qualifier).
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération EtatMentionR111_3:
+  -- R111_3MentionSansObjet
+  -- R111_3MentionPresente
+  -- R111_3MentionManquante
+  -- R111_3MentionInconnue
+
+déclaration énumération StatutCommunicationR111_3:
+  -- R111_3CommunicationHorsChamp
+  -- R111_3CommunicationConforme
+  -- R111_3CommunicationIncomplete
+  -- R111_3CommunicationÀQualifier
+
+déclaration champ d'application ConsoR111_3InformationsComplementaires:
+  entrée date_d_application contenu date
+  entrée est_professionnel_prestataire_de_services contenu booléen
+  entrée demande_du_consommateur contenu booléen
+  entrée état_information_1_prix_ou_methode_de_calcul_ou_devis contenu EtatMentionR111_3
+  entrée état_information_2_reference_regles_professionnelles_et_moyens_d_acces contenu EtatMentionR111_3
+  entrée état_information_3_activites_pluridisciplinaires_et_partenariats contenu EtatMentionR111_3
+  entrée état_information_3_document_d_information_detaille contenu EtatMentionR111_3
+  entrée état_information_4_codes_de_conduite_adresse_et_versions_linguistiques contenu EtatMentionR111_3
+  résultat statut_communication_informations_complementaires_r111_3 contenu StatutCommunicationR111_3
+  interne liste_des_mentions contenu liste de EtatMentionR111_3
+  interne mention_manquante contenu booléen
+  interne mention_inconnue contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoR111_3InformationsComplementaires:
+  # LEGIARTI000032807120, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R111-3 : les informations complémentaires énumérées aux 1° à 4° sont les mentions à contrôler.
+  définition liste_des_mentions égal à [
+    état_information_1_prix_ou_methode_de_calcul_ou_devis;
+    état_information_2_reference_regles_professionnelles_et_moyens_d_acces;
+    état_information_3_activites_pluridisciplinaires_et_partenariats;
+    état_information_3_document_d_information_detaille;
+    état_information_4_codes_de_conduite_adresse_et_versions_linguistiques
+  ]
+
+  # Article R111-3, 1° à 4° : une mention requise est manquante si l'une des informations fait défaut.
+  définition mention_manquante égal à
+    existe une_mention parmi liste_des_mentions tel que une_mention = R111_3MentionManquante
+
+  # Article R111-3, 1° à 4° : une mention est inconnue si l'une des informations n'est pas qualifiée.
+  définition mention_inconnue égal à
+    existe une_mention parmi liste_des_mentions tel que une_mention = R111_3MentionInconnue
+
+  # Article R111-3 : hors du champ (auteur non professionnel ou absence de demande), aucune communication n'est due.
+  définition statut_communication_informations_complementaires_r111_3 égal à
+    si (non est_professionnel_prestataire_de_services ou non demande_du_consommateur) alors R111_3CommunicationHorsChamp
+    # Article R111-3, 1° à 4° : une mention requise manquante rend la communication incomplète.
+    sinon si mention_manquante alors R111_3CommunicationIncomplete
+    # Article R111-3, 1° à 4° : à défaut, une mention non qualifiée laisse la communication à qualifier.
+    sinon si mention_inconnue alors R111_3CommunicationÀQualifier
+    # Article R111-3, 1° à 4° : toutes les mentions requises sont présentes ou sans objet.
+    sinon R111_3CommunicationConforme
+
+#[test]
+déclaration champ d'application TestConsoR111_3HorsChampSansQualite:
+  cas champ d'application ConsoR111_3InformationsComplementaires
+
+champ d'application TestConsoR111_3HorsChampSansQualite:
+  # LEGIARTI000032807120, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; auteur non professionnel, donc hors champ.
+  définition cas.est_professionnel_prestataire_de_services égal à faux
+  définition cas.demande_du_consommateur égal à vrai
+  définition cas.état_information_1_prix_ou_methode_de_calcul_ou_devis égal à R111_3MentionPresente
+  définition cas.état_information_2_reference_regles_professionnelles_et_moyens_d_acces égal à R111_3MentionPresente
+  définition cas.état_information_3_activites_pluridisciplinaires_et_partenariats égal à R111_3MentionPresente
+  définition cas.état_information_3_document_d_information_detaille égal à R111_3MentionPresente
+  définition cas.état_information_4_codes_de_conduite_adresse_et_versions_linguistiques égal à R111_3MentionPresente
+  assertion cas.statut_communication_informations_complementaires_r111_3 = R111_3CommunicationHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoR111_3HorsChampSansDemande:
+  cas champ d'application ConsoR111_3InformationsComplementaires
+
+champ d'application TestConsoR111_3HorsChampSansDemande:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune demande du consommateur, donc hors champ.
+  définition cas.est_professionnel_prestataire_de_services égal à vrai
+  définition cas.demande_du_consommateur égal à faux
+  définition cas.état_information_1_prix_ou_methode_de_calcul_ou_devis égal à R111_3MentionPresente
+  définition cas.état_information_2_reference_regles_professionnelles_et_moyens_d_acces égal à R111_3MentionPresente
+  définition cas.état_information_3_activites_pluridisciplinaires_et_partenariats égal à R111_3MentionPresente
+  définition cas.état_information_3_document_d_information_detaille égal à R111_3MentionPresente
+  définition cas.état_information_4_codes_de_conduite_adresse_et_versions_linguistiques égal à R111_3MentionPresente
+  assertion cas.statut_communication_informations_complementaires_r111_3 = R111_3CommunicationHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoR111_3Incomplete:
+  cas champ d'application ConsoR111_3InformationsComplementaires
+
+champ d'application TestConsoR111_3Incomplete:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le document d'information détaillé du 3° manque.
+  définition cas.est_professionnel_prestataire_de_services égal à vrai
+  définition cas.demande_du_consommateur égal à vrai
+  définition cas.état_information_1_prix_ou_methode_de_calcul_ou_devis égal à R111_3MentionPresente
+  définition cas.état_information_2_reference_regles_professionnelles_et_moyens_d_acces égal à R111_3MentionPresente
+  définition cas.état_information_3_activites_pluridisciplinaires_et_partenariats égal à R111_3MentionPresente
+  définition cas.état_information_3_document_d_information_detaille égal à R111_3MentionManquante
+  définition cas.état_information_4_codes_de_conduite_adresse_et_versions_linguistiques égal à R111_3MentionPresente
+  assertion cas.statut_communication_informations_complementaires_r111_3 = R111_3CommunicationIncomplete
+
+#[test]
+déclaration champ d'application TestConsoR111_3AQualifier:
+  cas champ d'application ConsoR111_3InformationsComplementaires
+
+champ d'application TestConsoR111_3AQualifier:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la référence du 2° n'est pas qualifiée.
+  définition cas.est_professionnel_prestataire_de_services égal à vrai
+  définition cas.demande_du_consommateur égal à vrai
+  définition cas.état_information_1_prix_ou_methode_de_calcul_ou_devis égal à R111_3MentionPresente
+  définition cas.état_information_2_reference_regles_professionnelles_et_moyens_d_acces égal à R111_3MentionInconnue
+  définition cas.état_information_3_activites_pluridisciplinaires_et_partenariats égal à R111_3MentionPresente
+  définition cas.état_information_3_document_d_information_detaille égal à R111_3MentionPresente
+  définition cas.état_information_4_codes_de_conduite_adresse_et_versions_linguistiques égal à R111_3MentionPresente
+  assertion cas.statut_communication_informations_complementaires_r111_3 = R111_3CommunicationÀQualifier
+
+#[test]
+déclaration champ d'application TestConsoR111_3PrioriteManquante:
+  cas champ d'application ConsoR111_3InformationsComplementaires
+
+champ d'application TestConsoR111_3PrioriteManquante:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; manquante l'emporte sur inconnue.
+  définition cas.est_professionnel_prestataire_de_services égal à vrai
+  définition cas.demande_du_consommateur égal à vrai
+  définition cas.état_information_1_prix_ou_methode_de_calcul_ou_devis égal à R111_3MentionInconnue
+  définition cas.état_information_2_reference_regles_professionnelles_et_moyens_d_acces égal à R111_3MentionManquante
+  définition cas.état_information_3_activites_pluridisciplinaires_et_partenariats égal à R111_3MentionPresente
+  définition cas.état_information_3_document_d_information_detaille égal à R111_3MentionPresente
+  définition cas.état_information_4_codes_de_conduite_adresse_et_versions_linguistiques égal à R111_3MentionPresente
+  assertion cas.statut_communication_informations_complementaires_r111_3 = R111_3CommunicationIncomplete
+
+#[test]
+déclaration champ d'application TestConsoR111_3Conforme:
+  cas champ d'application ConsoR111_3InformationsComplementaires
+
+champ d'application TestConsoR111_3Conforme:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; toutes les mentions sont présentes.
+  définition cas.est_professionnel_prestataire_de_services égal à vrai
+  définition cas.demande_du_consommateur égal à vrai
+  définition cas.état_information_1_prix_ou_methode_de_calcul_ou_devis égal à R111_3MentionPresente
+  définition cas.état_information_2_reference_regles_professionnelles_et_moyens_d_acces égal à R111_3MentionPresente
+  définition cas.état_information_3_activites_pluridisciplinaires_et_partenariats égal à R111_3MentionPresente
+  définition cas.état_information_3_document_d_information_detaille égal à R111_3MentionPresente
+  définition cas.état_information_4_codes_de_conduite_adresse_et_versions_linguistiques égal à R111_3MentionPresente
+  assertion cas.statut_communication_informations_complementaires_r111_3 = R111_3CommunicationConforme
+
+#[test]
+déclaration champ d'application TestConsoR111_3ConformeSansObjet:
+  cas champ d'application ConsoR111_3InformationsComplementaires
+
+champ d'application TestConsoR111_3ConformeSansObjet:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les mentions sans objet ne sont pas requises.
+  définition cas.est_professionnel_prestataire_de_services égal à vrai
+  définition cas.demande_du_consommateur égal à vrai
+  définition cas.état_information_1_prix_ou_methode_de_calcul_ou_devis égal à R111_3MentionSansObjet
+  définition cas.état_information_2_reference_regles_professionnelles_et_moyens_d_acces égal à R111_3MentionSansObjet
+  définition cas.état_information_3_activites_pluridisciplinaires_et_partenariats égal à R111_3MentionPresente
+  définition cas.état_information_3_document_d_information_detaille égal à R111_3MentionSansObjet
+  définition cas.état_information_4_codes_de_conduite_adresse_et_versions_linguistiques égal à R111_3MentionPresente
+  assertion cas.statut_communication_informations_complementaires_r111_3 = R111_3CommunicationConforme
+```

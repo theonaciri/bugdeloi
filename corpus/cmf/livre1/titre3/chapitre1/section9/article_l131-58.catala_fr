@@ -1,0 +1,210 @@
+#### Article L131-58|LEGIARTI000006645214
+
+En cas d'altération du texte du chèque, les signataires postérieurs à cette altération sont tenus dans les termes du texte altéré ; les signataires antérieurs le sont dans les termes du texte originaire.
+
+Interface `AltérationDuTexteDuChèque@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatDeLAltération:
+  -- AltérationÉtablie
+  -- AucuneAltération
+  -- ÉtatÀQualifier
+  -- ÉtatInconnu
+
+déclaration énumération PositionDuSignataire:
+  -- AntérieurÀLAltération
+  -- PostérieurÀLAltération
+  -- PositionÀQualifier
+  -- PositionInconnue
+
+déclaration énumération TexteApplicable:
+  -- TexteAltéré
+  -- TexteOriginaire
+  -- NonApplicable
+  -- ÀQualifier
+  -- Inconnu
+
+déclaration champ d'application AltérationDuTexteDuChèque:
+  entrée date_d_application contenu date
+  entrée état_de_l_altération contenu ÉtatDeLAltération
+  entrée position_du_signataire contenu PositionDuSignataire
+  résultat texte_auquel_le_signataire_est_tenu contenu TexteApplicable
+
+champ d'application AltérationDuTexteDuChèque:
+  # Article L131-58, LEGIARTI000006645214 : début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-58, A1 : L'état de l'altération est examiné d'abord : sans altération le texte ne s'applique pas, un état à qualifier ou inconnu se propage ; si l'altération est établie, la position du signataire décide entre texte altéré et tex
+  définition texte_auquel_le_signataire_est_tenu égal à
+    selon état_de_l_altération sous forme
+    -- AltérationÉtablie : (selon position_du_signataire sous forme
+                           -- AntérieurÀLAltération : TexteOriginaire
+                           -- PostérieurÀLAltération : TexteAltéré
+                           -- PositionÀQualifier : ÀQualifier
+                           -- PositionInconnue : Inconnu)
+    -- AucuneAltération : NonApplicable
+    -- ÉtatÀQualifier : ÀQualifier
+    -- ÉtatInconnu : Inconnu
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueSignatairePostérieur:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueSignatairePostérieur:
+  # Cas d'essai synthétique (Article L131-58) : L'altération est établie et le signataire a signé après : il est tenu aux termes du texte altéré.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AltérationÉtablie
+  définition cas.position_du_signataire égal à PostérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (TexteAltéré))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueSignataireAntérieur:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueSignataireAntérieur:
+  # Cas d'essai synthétique (Article L131-58) : L'altération est établie et le signataire a signé avant : il est tenu aux termes du texte originaire.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AltérationÉtablie
+  définition cas.position_du_signataire égal à AntérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (TexteOriginaire))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueAucuneAltération:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueAucuneAltération:
+  # Cas d'essai synthétique (Article L131-58) : Sans altération du texte, la règle ne s'applique pas, quelle que soit la position.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AucuneAltération
+  définition cas.position_du_signataire égal à PositionInconnue
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueÉtatÀQualifier:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueÉtatÀQualifier:
+  # Cas d'essai synthétique (Article L131-58) : L'état de l'altération n'est pas tranché : le résultat reste à qualifier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à ÉtatÀQualifier
+  définition cas.position_du_signataire égal à PostérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueÉtatInconnu:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueÉtatInconnu:
+  # Cas d'essai synthétique (Article L131-58) : L'état de l'altération manque : le résultat est inconnu.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à ÉtatInconnu
+  définition cas.position_du_signataire égal à AntérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (Inconnu))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèquePositionÀQualifier:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèquePositionÀQualifier:
+  # Cas d'essai synthétique (Article L131-58) : L'altération est établie mais la position du signataire n'est pas tranchée : le résultat reste à qualifier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AltérationÉtablie
+  définition cas.position_du_signataire égal à PositionÀQualifier
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèquePositionInconnue:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèquePositionInconnue:
+  # Cas d'essai synthétique (Article L131-58) : L'altération est établie mais la position du signataire manque : le résultat est inconnu.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AltérationÉtablie
+  définition cas.position_du_signataire égal à PositionInconnue
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (Inconnu))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueAveugleSignatairePostérieur:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueAveugleSignatairePostérieur:
+  # Cas d'essai synthétique (Article L131-58) : Altération établie et signature postérieure : le signataire est tenu aux termes du texte altéré.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AltérationÉtablie
+  définition cas.position_du_signataire égal à PostérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (TexteAltéré))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueAveugleSignataireAntérieur:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueAveugleSignataireAntérieur:
+  # Cas d'essai synthétique (Article L131-58) : Altération établie et signature antérieure : le signataire est tenu aux termes du texte originaire.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AltérationÉtablie
+  définition cas.position_du_signataire égal à AntérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (TexteOriginaire))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueAveuglePositionÀQualifier:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueAveuglePositionÀQualifier:
+  # Cas d'essai synthétique (Article L131-58) : Altération établie mais position du signataire indécise : le texte applicable est à qualifier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AltérationÉtablie
+  définition cas.position_du_signataire égal à PositionÀQualifier
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueAveuglePositionInconnue:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueAveuglePositionInconnue:
+  # Cas d'essai synthétique (Article L131-58) : Altération établie mais position du signataire inconnue : le texte applicable est inconnu.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AltérationÉtablie
+  définition cas.position_du_signataire égal à PositionInconnue
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (Inconnu))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueAveugleAucuneAltération:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueAveugleAucuneAltération:
+  # Cas d'essai synthétique (Article L131-58) : Sans altération du texte, l'article ne s'applique pas, quelle que soit la position du signataire.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à AucuneAltération
+  définition cas.position_du_signataire égal à PostérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueAveugleÉtatDeLAltérationÀQualifier:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueAveugleÉtatDeLAltérationÀQualifier:
+  # Cas d'essai synthétique (Article L131-58) : L'état de l'altération n'est pas tranché : l'état est examiné d'abord et le texte applicable est à qualifier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à ÉtatÀQualifier
+  définition cas.position_du_signataire égal à AntérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestAltérationDuTexteDuChèqueAveugleÉtatDeLAltérationInconnu:
+  cas champ d'application AltérationDuTexteDuChèque
+
+champ d'application TestAltérationDuTexteDuChèqueAveugleÉtatDeLAltérationInconnu:
+  # Cas d'essai synthétique (Article L131-58) : L'état de l'altération est inconnu : le texte applicable est inconnu, la position ne décide pas.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.état_de_l_altération égal à ÉtatInconnu
+  définition cas.position_du_signataire égal à PostérieurÀLAltération
+  assertion (cas.texte_auquel_le_signataire_est_tenu = (Inconnu))
+
+```

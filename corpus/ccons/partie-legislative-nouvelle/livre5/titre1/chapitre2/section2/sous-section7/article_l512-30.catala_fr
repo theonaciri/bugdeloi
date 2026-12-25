@@ -1,0 +1,106 @@
+#### Article L512-30|LEGIARTI000032225057
+
+Les saisies peuvent être effectuées à la suite de constatations opérées sur place ou de l'essai ou de l'analyse en laboratoire d'un échantillon prélevé.
+
+Interface `ConsoL512_30@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL512_30PossibilitéDeSaisie:
+  -- ConsoL512_30SaisiePossible
+  -- ConsoL512_30SaisieNonPrévueParCetArticle
+  -- ConsoL512_30SituationInconnue
+
+déclaration champ d'application ConsoL512_30:
+  entrée date_d_application contenu date
+  entrée constatations_opérées_sur_place contenu optionnel de booléen
+  entrée essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé contenu optionnel de booléen
+  résultat possibilité_de_saisie contenu ConsoL512_30PossibilitéDeSaisie
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL512_30:
+  # LEGIARTI000032225057, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032225057, alinéa unique : les saisies peuvent être effectuées à la suite de constatations opérées sur place ou de l’essai ou de l’analyse en laboratoire d’un échantillon prélevé.
+  # La sortie suit l’ordre de priorité de l’interface : possibilité ouverte si l’une des deux circonstances est vraie, absence des deux bases si les deux sont fausses, sinon situation inconnue.
+  définition possibilité_de_saisie égal à
+    si ((constatations_opérées_sur_place = Présent contenu vrai) ou (essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé = Présent contenu vrai)) alors
+      ConsoL512_30SaisiePossible
+    sinon si ((constatations_opérées_sur_place = Présent contenu faux) et (essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé = Présent contenu faux)) alors
+      ConsoL512_30SaisieNonPrévueParCetArticle
+    sinon
+      ConsoL512_30SituationInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_30ConstatationsSurPlace:
+  cas champ d'application ConsoL512_30
+
+champ d'application TestConsoL512_30ConstatationsSurPlace:
+  # LEGIARTI000032225057, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : constatations sur place vraies, laboratoire faux ; la saisie est possible.
+  définition cas.constatations_opérées_sur_place égal à Présent contenu vrai
+  définition cas.essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé égal à Présent contenu faux
+  assertion cas.possibilité_de_saisie = ConsoL512_30SaisiePossible
+
+#[test]
+déclaration champ d'application TestConsoL512_30Laboratoire:
+  cas champ d'application ConsoL512_30
+
+champ d'application TestConsoL512_30Laboratoire:
+  # LEGIARTI000032225057, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : constatations sur place fausses, laboratoire vrai ; la saisie est possible par l’autre branche.
+  définition cas.constatations_opérées_sur_place égal à Présent contenu faux
+  définition cas.essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé égal à Présent contenu vrai
+  assertion cas.possibilité_de_saisie = ConsoL512_30SaisiePossible
+
+#[test]
+déclaration champ d'application TestConsoL512_30VraiPrimеSurAbsent:
+  cas champ d'application ConsoL512_30
+
+champ d'application TestConsoL512_30VraiPrimеSurAbsent:
+  # LEGIARTI000032225057, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : constatations vraies, laboratoire non renseigné ; une circonstance vraie suffit.
+  définition cas.constatations_opérées_sur_place égal à Présent contenu vrai
+  définition cas.essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé égal à Absent
+  assertion cas.possibilité_de_saisie = ConsoL512_30SaisiePossible
+
+#[test]
+déclaration champ d'application TestConsoL512_30AucuneBase:
+  cas champ d'application ConsoL512_30
+
+champ d'application TestConsoL512_30AucuneBase:
+  # LEGIARTI000032225057, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les deux circonstances sont fausses ; aucune base de cet article n’est réunie.
+  définition cas.constatations_opérées_sur_place égal à Présent contenu faux
+  définition cas.essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé égal à Présent contenu faux
+  assertion cas.possibilité_de_saisie = ConsoL512_30SaisieNonPrévueParCetArticle
+
+#[test]
+déclaration champ d'application TestConsoL512_30SituationInconnue:
+  cas champ d'application ConsoL512_30
+
+champ d'application TestConsoL512_30SituationInconnue:
+  # LEGIARTI000032225057, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : les deux circonstances ne sont pas renseignées ; la situation est inconnue.
+  définition cas.constatations_opérées_sur_place égal à Absent
+  définition cas.essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé égal à Absent
+  assertion cas.possibilité_de_saisie = ConsoL512_30SituationInconnue
+
+#[test]
+déclaration champ d'application TestConsoL512_30SituationInconnuePartielle:
+  cas champ d'application ConsoL512_30
+
+champ d'application TestConsoL512_30SituationInconnuePartielle:
+  # LEGIARTI000032225057, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : constatations non renseignées, laboratoire faux ; aucune n’est vraie et l’une est absente.
+  définition cas.constatations_opérées_sur_place égal à Absent
+  définition cas.essai_ou_analyse_en_laboratoire_d_un_échantillon_prélevé égal à Présent contenu faux
+  assertion cas.possibilité_de_saisie = ConsoL512_30SituationInconnue
+```
