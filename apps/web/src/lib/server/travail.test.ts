@@ -482,8 +482,16 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     expect(un.t).toContain('TÂCHE : classer les passages')
     expect(un.t).not.toContain('regles')
     const { segments, mesures } = form()
+    const sansCle = await appeler('deposer_travail', { bail: un.bail, donnees: form() })
+    expect(sansCle.t).toContain('Il manque le paramètre "formulaire"')
+    for (const formulaire of [[], null]) {
+      const mal = await appeler('deposer_travail', { bail: un.bail, formulaire })
+      expect(mal.t).toContain('Il manque le paramètre "formulaire"')
+    }
     const refus = await appeler('deposer_travail', { bail: un.bail, formulaire: { segments } })
     expect(refus.t).toContain('M1 « deux mois »')
+    // Les dépôts sans formulaire n’ont décompté aucun essai.
+    expect(refus.t).toContain('Essais restants : 5.')
     const ecartee = segments.map((s) => ({ ...s, classe: 'hors_perimetre' }))
     const regle = await appeler('deposer_travail', {
       bail: un.bail,
