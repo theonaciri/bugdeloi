@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { GET, POST } from '../../routes/api/traductions/[legiarti]/+server.ts'
-import { placeUnique } from './travail.ts'
 
 const avant = process.env.DESK_ENABLED
 beforeAll(() => {
@@ -40,15 +39,4 @@ test('un dépôt mal formé est refusé avant toute réservation', async () => {
 test('un article sans interface n’a pas de consignes', async () => {
   const reponse = await GET({ params: { legiarti } } as never)
   expect(reponse.status).toBe(404)
-})
-
-test('un seul dépôt externe compile à la fois, et la place se libère même après une panne', async () => {
-  const place = placeUnique()
-  let finir = () => {}
-  const premier = place(() => new Promise<string>((ok) => (finir = () => ok('fait'))))
-  expect(await place(async () => 'second')).toBeNull()
-  finir()
-  expect(await premier).toBe('fait')
-  await expect(place(() => Promise.reject(new Error('panne')))).rejects.toThrow('panne')
-  expect(await place(async () => 'libre')).toBe('libre')
 })

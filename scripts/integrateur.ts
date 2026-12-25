@@ -1009,17 +1009,26 @@ export function sortDuDepot(
 /** Dépôts lus pour composer un train : assez pour que des reprises en attente n'en cachent pas d'autres. */
 const CANDIDATS = 1000
 
-async function ouvrir(role: Role): Promise<boolean> {
+/** `sansCompte` : les seuls dépôts sans compte, qui partent aussitôt et sans plafond de PR ouvertes. */
+async function ouvrir(role: Role, sansCompte = false): Promise<boolean> {
   const candidats = await db
     .select()
     .from(workSubmission)
-    .where(and(eq(workSubmission.status, 'retenue'), eq(workSubmission.role, role)))
+    .where(
+      and(
+        eq(workSubmission.status, 'retenue'),
+        eq(workSubmission.role, role),
+        sansCompte ? like(workSubmission.handle, 'api:%') : undefined,
+      ),
+    )
     .orderBy(asc(workSubmission.id))
     .limit(CANDIDATS)
   const taille = REGLAGES.taille[role]
   const attendre = (d: Depot[]) =>
     d.length === 0 ||
-    (d.length < taille / 2 && Date.now() - (d[0]?.createdAt.getTime() ?? 0) < REGLAGES.attenteMs)
+    (!sansCompte &&
+      d.length < taille / 2 &&
+      Date.now() - (d[0]?.createdAt.getTime() ?? 0) < REGLAGES.attenteMs)
   if (attendre(candidats)) return false
   if (dryRun) {
     log(`ouvrirait un train ${role} de ${Math.min(candidats.length, taille)} fichier(s)`)
@@ -1205,7 +1214,9 @@ export function corpsOrigines(origines: Map<string, { auteur: string; remaniee?:
   )
   return `> [!IMPORTANT]
 > **Le titulaire du compte qui ouvre cette PR n'est pas l'auteur des traductions ci-dessous.** Elles ont été
-> déposées sans compte GitHub par \`/api/traductions\`. Les pseudos sont déclarés et non vérifiés.
+> déposées sans compte GitHub par \`/api/traductions\`. Les pseudos sont déclarés et non vérifiés. Aucun second agent
+> n'a écrit de tests avant cette PR : les seuls tests sont ceux du déposant, et la phrase du corps sur le second
+> agent ne les concerne pas. La relecture est le seul autre contrôle.
 ${lignes.join('\n')}
 
 `
@@ -1408,6 +1419,7 @@ async function passage() {
     process.exitCode = 1
   }
   git('fetch', '--quiet', 'origin')
+  while (await ouvrir('translate', true)) ouverts++
   for (const role of ['analyst', 'translate', 'analyst', 'translate'] as const) {
     if (ouverts >= REGLAGES.trainsOuverts || bloques >= REGLAGES.trainsBloques) break
     if (await ouvrir(role)) ouverts++

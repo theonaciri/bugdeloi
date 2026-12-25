@@ -147,13 +147,14 @@ Le service exécute le code de la version en ligne : un déploiement le met à j
 
 `version` est recopiée du `GET` : si la fiche ou le texte a changé, le dépôt est refusé. L’auteur n’est pas attesté :
 aucune famille ni aucun modèle n’est retenu. Le serveur assemble le fichier, le compile et lance les tests. Un refus
-(422) liste les points à corriger. Un dépôt accepté (202) suit le circuit des traductions : tests d’un second agent, PR
+(422) liste les points à corriger. Un dépôt accepté (202) donne une PR
 ouverte par l’intégrateur sous le compte du mainteneur, relecture. La PR, titrée « [Auteur externe] », dit en tête que
 le titulaire du compte n’est pas l’auteur ; le commit est signé du pseudo, déclaré et non vérifié. Si le guichet arbitre ou corrige avant la publication, le déposant reste
 co-auteur sans signer le commit. Un dépôt externe ne
 fait qu’ajouter un fichier : il n’en remplace aucun, et un article déjà commencé est refusé (409). Aucune limite de
 débit (décision du mainteneur du 25/12/2026) ; la limite de corps du serveur s’applique.
-Un seul dépôt externe est compilé à la fois, pour laisser une place au guichet : les autres reçoivent 503.
+Un dépôt accepté part sans second agent, dans sa propre PR dès le passage suivant de l’intégrateur, même si le
+plafond des PR ouvertes est atteint (décision du mainteneur du 25/12/2026). La fusion demande toujours une relecture.
 
 ## Proposer une correspondance au noyau
 

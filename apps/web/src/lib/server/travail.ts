@@ -2014,6 +2014,8 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
         identite,
         contenu(correction ? 'correction' : 'arbitrage', form, content, tests?.divergences ?? []),
       )
+    // Dépôt sans compte : publié sans second agent (décision du mainteneur du 25/12/2026), la PR le dit.
+    if (frais.leaseContext?.origine) return retenir(tx, frais, identite, contenu('lecture', form, content))
     await attendre(tx, contenu('traduction', form, content), PRIORITE.seconde)
     return { etat: 'accepte', suite: 'seconde_lecture', identite }
   })
@@ -2021,28 +2023,7 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
 
 // ─── Dépôt sans compte GitHub (/api/traductions) ────────────────────────────────────────────────
 
-/** Une seule tâche à la fois ; `null` si la place est prise. */
-export function placeUnique() {
-  let prise = false
-  return async <T>(travail: () => Promise<T>): Promise<T | null> => {
-    if (prise) return null
-    prise = true
-    try {
-      return await travail()
-    } finally {
-      prise = false
-    }
-  }
-}
-
-/**
- * Le compilateur a deux places : les dépôts sans compte n'en occupent jamais qu'une, pour que le guichet garde
- * l'autre. Aucune réservation de tâche ni file d'attente pour le dépôt refusé.
- */
-const placeExterne = placeUnique()
-
 export type DepotExterne =
-  | { etat: 'occupe' }
   | { etat: 'indisponible' }
   | { etat: 'contrat_change' }
   | { etat: 'refuse'; erreurs: Erreur[] }
@@ -2067,10 +2048,6 @@ export async function consignesExternes(database: Db, legiarti: string) {
  * Rien n'est gardé sous bail : après un refus, l'auteur corrige et renvoie. L'intégrateur publie ensuite la PR.
  * L'auteur n'est pas attesté : aucune famille ni aucun modèle déclaré n'est retenu.
  */
-export async function deposerExterne(database: Db, demande: DemandeExterne): Promise<DepotExterne> {
-  return (await placeExterne(() => prendreEtDeposer(database, demande))) ?? { etat: 'occupe' }
-}
-
 type DemandeExterne = {
   legiarti: string
   auteur: string
@@ -2078,7 +2055,7 @@ type DemandeExterne = {
   traduction: { internes?: unknown[]; regles?: unknown[]; tests?: unknown[] }
 }
 
-async function prendreEtDeposer(database: Db, demande: DemandeExterne): Promise<DepotExterne> {
+export async function deposerExterne(database: Db, demande: DemandeExterne): Promise<DepotExterne> {
   const contrat = contratDe(demande.legiarti)
   if (!contrat || nomDejaPris(contrat.declaration, demande.legiarti)) return { etat: 'indisponible' }
   if (demande.version.fiche !== contrat.empreinte) return { etat: 'contrat_change' }
