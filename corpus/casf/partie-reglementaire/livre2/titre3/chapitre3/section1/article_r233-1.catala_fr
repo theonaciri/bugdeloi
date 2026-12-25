@@ -1,0 +1,253 @@
+#### Article R233-1|LEGIARTI000032140519
+
+Le programme coordonné de financement des actions individuelles et collectives de prévention mentionné à l'article L. 233-1 est établi par la conférence des financeurs de la prévention de la perte d'autonomie pour une durée qui ne peut excéder cinq ans, en tenant compte notamment des orientations nationales de prévention de la perte d'autonomie, du schéma départemental relatif aux personnes en perte d'autonomie mentionné à l'article L. 312-5 et du projet régional de santé mentionné à l'article L. 1434-2 du code de la santé publique.
+
+Interface `DureeProgrammeCoordonne@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+L'appelant fournit si le programme est établi par la conférence des financeurs, les dates d'établissement, de début d'application et de fin d'application, et le cas échéant la lecture retenue pour la durée. La sortie `conformite_duree` distingue hors champ, données manquantes, conformité, excès et lecture à qualifier ; `appreciation_prise_en_compte_orientations` ne sert à aucune sortie.
+
+```catala
+déclaration énumération LectureDurée:
+  -- DuréeDepuisApplication
+  -- DuréeDepuisÉtablissement
+
+déclaration énumération ConformitéDurée:
+  -- DuréeConforme
+  -- DuréeExcessive
+  -- LectureÀQualifier
+  -- DonnéesManquantes
+  -- HorsChamp
+
+déclaration champ d'application DureeProgrammeCoordonne:
+  entrée date_d_application contenu date
+  entrée etabli_par_conference contenu optionnel de booléen
+  entrée date_etablissement contenu optionnel de date
+  entrée date_debut_application contenu optionnel de date
+  entrée date_fin_application contenu optionnel de date
+  entrée lecture_duree contenu optionnel de LectureDurée
+  entrée appreciation_prise_en_compte_orientations contenu optionnel de booléen
+  résultat conformite_duree contenu ConformitéDurée
+  interne issue_depuis_application contenu ConformitéDurée
+  interne issue_depuis_etablissement contenu ConformitéDurée
+  interne conformite_sans_choix contenu ConformitéDurée
+  interne issue_retenue contenu ConformitéDurée
+
+champ d'application DureeProgrammeCoordonne:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  # LEGIARTI000032140519, alinéa unique : programme établi par la conférence des financeurs, pour une durée qui ne peut excéder cinq ans, date de fin incluse.
+  définition issue_depuis_application égal à
+    selon date_debut_application sous forme
+    -- Présent contenu debut_application : (selon date_fin_application sous forme
+      # LEGIARTI000032140519, alinéa unique : cinq ans à compter du début d’application, date de fin incluse.
+      -- Présent contenu fin_application : si fin_application < Date.ajout_arrondi_inférieur de debut_application, 5 an alors DuréeConforme sinon DuréeExcessive
+      -- Absent : DonnéesManquantes)
+    -- Absent : DonnéesManquantes
+
+  # LEGIARTI000032140519, alinéa unique : programme établi par la conférence des financeurs, pour une durée qui ne peut excéder cinq ans, date de fin incluse.
+  définition issue_depuis_etablissement égal à
+    selon date_etablissement sous forme
+    -- Présent contenu etablissement : (selon date_fin_application sous forme
+      # LEGIARTI000032140519, alinéa unique : cinq ans à compter de l’établissement, date de fin incluse.
+      -- Présent contenu fin_application : si fin_application < Date.ajout_arrondi_inférieur de etablissement, 5 an alors DuréeConforme sinon DuréeExcessive
+      -- Absent : DonnéesManquantes)
+    -- Absent : DonnéesManquantes
+
+  # LEGIARTI000032140519, alinéa unique : sans lecture choisie, les deux lectures doivent pouvoir être comparées.
+  définition conformite_sans_choix égal à
+    si issue_depuis_application = DonnéesManquantes alors DonnéesManquantes
+    sinon si issue_depuis_etablissement = DonnéesManquantes alors DonnéesManquantes
+    sinon si issue_depuis_application = issue_depuis_etablissement alors issue_depuis_application
+    sinon LectureÀQualifier
+
+  # LEGIARTI000032140519, alinéa unique : la durée retenue est celle de la lecture choisie, à défaut la comparaison des deux lectures.
+  définition issue_retenue égal à
+    selon lecture_duree sous forme
+    -- Présent contenu lecture : (selon lecture sous forme
+      -- DuréeDepuisApplication : issue_depuis_application
+      -- DuréeDepuisÉtablissement : issue_depuis_etablissement)
+    -- Absent : conformite_sans_choix
+
+  # LEGIARTI000032140519, alinéa unique : l’article ne règle que le programme établi par la conférence des financeurs.
+  définition conformite_duree égal à
+    selon etabli_par_conference sous forme
+    -- Présent contenu etabli : si etabli alors issue_retenue sinon HorsChamp
+    -- Absent : DonnéesManquantes
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneConformeApplication:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneConformeApplication:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; du 2021-01-01 au 2025-12-31 inclus, cinq ans depuis l’application.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Présent contenu |2020-03-01|
+  définition cas.date_debut_application égal à Présent contenu |2021-01-01|
+  définition cas.date_fin_application égal à Présent contenu |2025-12-31|
+  définition cas.lecture_duree égal à Présent contenu DuréeDepuisApplication
+  définition cas.appreciation_prise_en_compte_orientations égal à Présent contenu vrai
+  assertion cas.conformite_duree = DuréeConforme
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneExcessiveApplication:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneExcessiveApplication:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le 2026-01-01 inclus dépasse cinq ans à compter du 2021-01-01.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Présent contenu |2020-03-01|
+  définition cas.date_debut_application égal à Présent contenu |2021-01-01|
+  définition cas.date_fin_application égal à Présent contenu |2026-01-01|
+  définition cas.lecture_duree égal à Présent contenu DuréeDepuisApplication
+  définition cas.appreciation_prise_en_compte_orientations égal à Présent contenu faux
+  assertion cas.conformite_duree = DuréeExcessive
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneConformeEtablissement:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneConformeEtablissement:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; du 2020-03-01 au 2025-02-28 inclus, cinq ans depuis l’établissement.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Présent contenu |2020-03-01|
+  définition cas.date_debut_application égal à Présent contenu |2021-01-01|
+  définition cas.date_fin_application égal à Présent contenu |2025-02-28|
+  définition cas.lecture_duree égal à Présent contenu DuréeDepuisÉtablissement
+  définition cas.appreciation_prise_en_compte_orientations égal à Absent
+  assertion cas.conformite_duree = DuréeConforme
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneExcessiveEtablissement:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneExcessiveEtablissement:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; du 2020-03-01 au 2025-12-31 inclus, plus de cinq ans depuis l’établissement.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Présent contenu |2020-03-01|
+  définition cas.date_debut_application égal à Présent contenu |2021-01-01|
+  définition cas.date_fin_application égal à Présent contenu |2025-12-31|
+  définition cas.lecture_duree égal à Présent contenu DuréeDepuisÉtablissement
+  définition cas.appreciation_prise_en_compte_orientations égal à Présent contenu vrai
+  assertion cas.conformite_duree = DuréeExcessive
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneLectureAQualifier:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneLectureAQualifier:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture depuis l’application conforme et lecture depuis l’établissement excessive.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Présent contenu |2020-03-01|
+  définition cas.date_debut_application égal à Présent contenu |2021-01-01|
+  définition cas.date_fin_application égal à Présent contenu |2025-12-31|
+  définition cas.lecture_duree égal à Absent
+  définition cas.appreciation_prise_en_compte_orientations égal à Absent
+  assertion cas.conformite_duree = LectureÀQualifier
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneConformeSansChoix:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneConformeSansChoix:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux lectures sont conformes.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Présent contenu |2021-01-01|
+  définition cas.date_debut_application égal à Présent contenu |2022-01-01|
+  définition cas.date_fin_application égal à Présent contenu |2025-12-31|
+  définition cas.lecture_duree égal à Absent
+  définition cas.appreciation_prise_en_compte_orientations égal à Présent contenu faux
+  assertion cas.conformite_duree = DuréeConforme
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneExcessiveSansChoix:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneExcessiveSansChoix:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les deux lectures sont excessives.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Présent contenu |2020-01-01|
+  définition cas.date_debut_application égal à Présent contenu |2020-06-01|
+  définition cas.date_fin_application égal à Présent contenu |2025-12-31|
+  définition cas.lecture_duree égal à Absent
+  définition cas.appreciation_prise_en_compte_orientations égal à Présent contenu vrai
+  assertion cas.conformite_duree = DuréeExcessive
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneHorsChamp:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneHorsChamp:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; programme non établi par la conférence des financeurs.
+  définition cas.etabli_par_conference égal à Présent contenu faux
+  définition cas.date_etablissement égal à Absent
+  définition cas.date_debut_application égal à Absent
+  définition cas.date_fin_application égal à Absent
+  définition cas.lecture_duree égal à Absent
+  définition cas.appreciation_prise_en_compte_orientations égal à Absent
+  assertion cas.conformite_duree = HorsChamp
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneDonneesManquantesConferenceAbsente:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneDonneesManquantesConferenceAbsente:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; établissement par la conférence non renseigné.
+  définition cas.etabli_par_conference égal à Absent
+  définition cas.date_etablissement égal à Présent contenu |2020-03-01|
+  définition cas.date_debut_application égal à Présent contenu |2021-01-01|
+  définition cas.date_fin_application égal à Présent contenu |2025-12-31|
+  définition cas.lecture_duree égal à Présent contenu DuréeDepuisApplication
+  définition cas.appreciation_prise_en_compte_orientations égal à Présent contenu vrai
+  assertion cas.conformite_duree = DonnéesManquantes
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneDonneesManquantesFinAbsente:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneDonneesManquantesFinAbsente:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; date de fin d’application non renseignée pour la lecture retenue.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Présent contenu |2020-03-01|
+  définition cas.date_debut_application égal à Présent contenu |2021-01-01|
+  définition cas.date_fin_application égal à Absent
+  définition cas.lecture_duree égal à Présent contenu DuréeDepuisApplication
+  définition cas.appreciation_prise_en_compte_orientations égal à Absent
+  assertion cas.conformite_duree = DonnéesManquantes
+
+#[test]
+déclaration champ d'application TestDureeProgrammeCoordonneDonneesManquantesSansChoix:
+  cas champ d'application DureeProgrammeCoordonne
+
+champ d'application TestDureeProgrammeCoordonneDonneesManquantesSansChoix:
+  # LEGIARTI000032140519, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; sans choix de lecture, date d’établissement non renseignée.
+  définition cas.etabli_par_conference égal à Présent contenu vrai
+  définition cas.date_etablissement égal à Absent
+  définition cas.date_debut_application égal à Présent contenu |2021-01-01|
+  définition cas.date_fin_application égal à Présent contenu |2025-12-31|
+  définition cas.lecture_duree égal à Absent
+  définition cas.appreciation_prise_en_compte_orientations égal à Présent contenu vrai
+  assertion cas.conformite_duree = DonnéesManquantes
+```

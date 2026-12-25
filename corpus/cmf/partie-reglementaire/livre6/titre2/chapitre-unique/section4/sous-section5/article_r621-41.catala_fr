@@ -1,0 +1,223 @@
+#### Article R621-41|LEGIARTI000006688409
+
+Lorsqu'une sanction d'interdiction temporaire ou définitive d'activité ou une mesure de suspension temporaire d'activité est prononcée à l'encontre de l'une des personnes morales mentionnées au II de l'article L. 621-9, le président de l'Autorité des marchés financiers, après avoir sollicité l'avis de la personne morale sanctionnée, désigne une autre de ces personnes avec l'accord de cette dernière, pour exercer l'activité en cause. La mission de la personne ainsi désignée expire soit à la fin de la période d'interdiction ou de suspension, soit lorsqu'il n'existe plus aucune position ouverte pour le compte d'un des clients.
+
+Interface `DésignationAMF@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit les faits de la sanction et les dates de fin connues ; la sortie dit si les conditions de désignation sont réunies et donne la date de fin de mission, `Absent` lorsqu'aucune des deux dates n'est connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application DésignationAMF:
+  entrée date_d_application contenu date
+  entrée interdiction_ou_suspension_prononcée contenu booléen
+  entrée avis_sollicité_auprès_de_la_personne_sanctionnée contenu booléen
+  entrée accord_de_la_personne_désignée contenu booléen
+  entrée personne_désignée_distincte_de_la_personne_sanctionnée contenu booléen
+  entrée personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 contenu booléen
+  entrée date_de_fin_de_l_interdiction_ou_de_la_suspension contenu optionnel de date
+  entrée date_à_laquelle_il_n_existe_plus_de_position_ouverte contenu optionnel de date
+  résultat désignation_possible contenu booléen
+  résultat date_de_fin_de_la_mission contenu optionnel de date
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application DésignationAMF:
+  # LEGIARTI000006688409, version applicable du 2005-08-25 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # LEGIARTI000006688409, alinéa unique, première phrase : la désignation suppose que la sanction soit prononcée, que l'avis de la personne sanctionnée ait été sollicité, que la personne désignée soit d'accord et distincte de la sanctionnée, et que la sanctionnée figure parmi les personnes morales du II de l'article L. 621-9. Le choix de désigner reste une faculté du président.
+  définition désignation_possible égal à
+    interdiction_ou_suspension_prononcée et
+    avis_sollicité_auprès_de_la_personne_sanctionnée et
+    accord_de_la_personne_désignée et
+    personne_désignée_distincte_de_la_personne_sanctionnée et
+    personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9
+
+  # LEGIARTI000006688409, alinéa unique, seconde phrase : la mission expire à la plus tôt des deux dates connues ; une interdiction définitive n'a pas de date de fin, d'où Absent quand aucune des deux dates n'est connue.
+  définition date_de_fin_de_la_mission égal à
+    selon date_de_fin_de_l_interdiction_ou_de_la_suspension sous forme
+    -- Présent contenu fin_de_l_interdiction :
+      (selon date_à_laquelle_il_n_existe_plus_de_position_ouverte sous forme
+       -- Présent contenu fin_des_positions :
+         si fin_de_l_interdiction <= fin_des_positions alors
+           Présent contenu fin_de_l_interdiction
+         sinon
+           Présent contenu fin_des_positions
+       -- Absent : Présent contenu fin_de_l_interdiction)
+    -- Absent : date_à_laquelle_il_n_existe_plus_de_position_ouverte
+
+#[test]
+déclaration champ d'application TestDesignationApplicable:
+  cas champ d'application DésignationAMF
+
+champ d'application TestDesignationApplicable:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; les cinq conditions sont réunies et le 2006-01-10 précède le 2006-02-20, donc la mission expire le 2006-01-10.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Présent contenu |2006-01-10|
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Présent contenu |2006-02-20|
+  assertion cas.désignation_possible = vrai
+  assertion cas.date_de_fin_de_la_mission = Présent contenu |2006-01-10|
+
+#[test]
+déclaration champ d'application TestSansInterdictionOuSuspension:
+  cas champ d'application DésignationAMF
+
+champ d'application TestSansInterdictionOuSuspension:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : seule la sanction prononcée manque ; aucune désignation n'est possible.
+  définition cas.interdiction_ou_suspension_prononcée égal à faux
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Présent contenu |2006-01-10|
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Présent contenu |2006-02-20|
+  assertion cas.désignation_possible = faux
+
+#[test]
+déclaration champ d'application TestSansAvis:
+  cas champ d'application DésignationAMF
+
+champ d'application TestSansAvis:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : l'avis de la personne sanctionnée n'a pas été sollicité ; aucune désignation n'est possible.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à faux
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Présent contenu |2006-01-10|
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Présent contenu |2006-02-20|
+  assertion cas.désignation_possible = faux
+
+#[test]
+déclaration champ d'application TestSansAccord:
+  cas champ d'application DésignationAMF
+
+champ d'application TestSansAccord:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : la personne désignée n'est pas d'accord ; aucune désignation n'est possible.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à faux
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Présent contenu |2006-01-10|
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Présent contenu |2006-02-20|
+  assertion cas.désignation_possible = faux
+
+#[test]
+déclaration champ d'application TestPersonneNonDistincte:
+  cas champ d'application DésignationAMF
+
+champ d'application TestPersonneNonDistincte:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : la personne désignée est celle qui a été sanctionnée ; aucune désignation n'est possible.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à faux
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Présent contenu |2006-01-10|
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Présent contenu |2006-02-20|
+  assertion cas.désignation_possible = faux
+
+#[test]
+déclaration champ d'application TestPersonneHorsIIL6219:
+  cas champ d'application DésignationAMF
+
+champ d'application TestPersonneHorsIIL6219:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : la personne sanctionnée ne figure pas parmi les personnes morales du II de l'article L. 621-9 ; aucune désignation n'est possible.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à faux
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Présent contenu |2006-01-10|
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Présent contenu |2006-02-20|
+  assertion cas.désignation_possible = faux
+
+#[test]
+déclaration champ d'application TestExpirationAuxPositions:
+  cas champ d'application DésignationAMF
+
+champ d'application TestExpirationAuxPositions:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 2006-01-10 précède le 2006-02-20, donc la mission expire à l'extinction des positions.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Présent contenu |2006-02-20|
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Présent contenu |2006-01-10|
+  assertion cas.désignation_possible = vrai
+  assertion cas.date_de_fin_de_la_mission = Présent contenu |2006-01-10|
+
+#[test]
+déclaration champ d'application TestFinInterdictionSeuleConnue:
+  cas champ d'application DésignationAMF
+
+champ d'application TestFinInterdictionSeuleConnue:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la fin de l'interdiction est connue, elle est retenue.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Présent contenu |2006-03-01|
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Absent
+  assertion cas.désignation_possible = vrai
+  assertion cas.date_de_fin_de_la_mission = Présent contenu |2006-03-01|
+
+#[test]
+déclaration champ d'application TestFinPositionsSeuleConnue:
+  cas champ d'application DésignationAMF
+
+champ d'application TestFinPositionsSeuleConnue:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule l'extinction des positions est connue, elle est retenue.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Absent
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Présent contenu |2006-04-01|
+  assertion cas.désignation_possible = vrai
+  assertion cas.date_de_fin_de_la_mission = Présent contenu |2006-04-01|
+
+#[test]
+déclaration champ d'application TestAucuneFinConnue:
+  cas champ d'application DésignationAMF
+
+champ d'application TestAucuneFinConnue:
+  # LEGIARTI000006688409, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune des deux dates n'est connue, la date de fin de mission est Absent, ce qui ne signifie pas que la mission est sans terme.
+  définition cas.interdiction_ou_suspension_prononcée égal à vrai
+  définition cas.avis_sollicité_auprès_de_la_personne_sanctionnée égal à vrai
+  définition cas.accord_de_la_personne_désignée égal à vrai
+  définition cas.personne_désignée_distincte_de_la_personne_sanctionnée égal à vrai
+  définition cas.personne_sanctionnée_figure_parmi_les_personnes_morales_du_II_de_L621_9 égal à vrai
+  définition cas.date_de_fin_de_l_interdiction_ou_de_la_suspension égal à Absent
+  définition cas.date_à_laquelle_il_n_existe_plus_de_position_ouverte égal à Absent
+  assertion cas.désignation_possible = vrai
+  assertion cas.date_de_fin_de_la_mission = Absent
+```

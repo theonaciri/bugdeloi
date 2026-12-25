@@ -12,6 +12,10 @@ describe('parcours des tâches', () => {
       role: 'translate',
       legiarti: 'LEGIARTI000038814974',
     })
+    expect(parseTaskId('analyst-LEGIARTI000006308234-v2')).toEqual({
+      role: 'analyst',
+      legiarti: 'LEGIARTI000006308234',
+    })
     expect(parseTaskId('oracle-LEGIARTI000006308234')).toEqual({
       role: 'oracle',
       legiarti: 'LEGIARTI000006308234',

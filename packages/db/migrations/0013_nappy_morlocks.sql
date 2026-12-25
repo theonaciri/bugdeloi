@@ -1,0 +1,1 @@
+ALTER TABLE "work_submission" ADD COLUMN "integrated_at" timestamp with time zone;

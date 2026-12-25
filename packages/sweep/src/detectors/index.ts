@@ -9,6 +9,7 @@ import { detector as prorogationTardive } from './prorogation-tardive.ts'
 import { detector as refMorteLiens } from './ref-morte-liens.ts'
 import { detector as refMorteTexte } from './ref-morte-texte.ts'
 import { detector as renvoiSubdivision } from './renvoi-subdivision.ts'
+import { detector as subdivisionAbrogee } from './subdivision-abrogee.ts'
 import { detector as syntaxe } from './syntaxe.ts'
 
 /** Ordre d'exécution et de numérotation des findings. Les détecteurs `onDemand` sont hors du balayage par défaut. */
@@ -24,6 +25,7 @@ export const DETECTORS: readonly Detector[] = [
   renvoiSubdivision,
   decretAttendu,
   prorogationTardive,
+  subdivisionAbrogee,
 ]
 
 export const DEFAULT_DETECTORS: readonly Detector[] = DETECTORS.filter((d) => !d.onDemand)

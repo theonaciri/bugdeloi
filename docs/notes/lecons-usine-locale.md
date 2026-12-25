@@ -1,6 +1,7 @@
 # Leçons partagées de l'usine locale (auto-entretenu)
 
-> Fichier mis en commun entre les agents rédacteurs et relecteurs (`scripts/local-factory.ts`).
+> Archive : l'usine locale (`scripts/local-factory.ts`) a été retirée le 22/12/2026, remplacée par le guichet MCP. Ses
+> leçons ne sont plus lues par aucun agent.
 > Plafonné à 25 règles concrètes et dédupliquées. Mis à jour automatiquement en fin de lot à partir des
 > rejets mécaniques (`check-sheets`, `catala typecheck`), des retries rédacteurs et des remarques de revue.
 

@@ -1,0 +1,232 @@
+#### Article D742-4|LEGIARTI000006739152
+
+L'adhésion à l'assurance volontaire prend effet au premier jour du trimestre civil suivant le dépôt de la demande.
+
+Interface `DateEffetAdhesionAssuranceVolontaire@v1`. Version applicable à compter du 1988-07-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application DateEffetAdhesionAssuranceVolontaire:
+  entrée date_d_application contenu date
+  entrée date_de_depot_de_la_demande contenu date
+  résultat date_effet_adhesion contenu date
+  interne année_du_dépôt contenu entier
+  interne début_année contenu date
+  interne premier_trimestre_suivant contenu date
+  interne deuxième_trimestre_suivant contenu date
+  interne troisième_trimestre_suivant contenu date
+  interne quatrième_trimestre_suivant contenu date
+
+champ d'application DateEffetAdhesionAssuranceVolontaire:
+  # Article D742-4, LEGIARTI000006739152 : début de validité de la version.
+  assertion date_d_application >= |1988-07-01|
+
+  # Article D742-4, A1 : Les trimestres civils commencent les 1er janvier, 1er avril, 1er juillet et 1er octobre. L'adhésion prend effet au premier d'entre eux qui est strictement postérieur au dépôt de la demande : un dépôt le premier jour d'un trimestre prend effet au trimestre …
+  définition année_du_dépôt égal à Date.accès_année de date_de_depot_de_la_demande
+
+  définition début_année égal à Date.ajout_arrondi_inférieur de |2000-01-01|, ((année_du_dépôt - 2000) * 1 an)
+
+  # Article D742-4, A1 : Les trimestres civils commencent les 1er janvier, 1er avril, 1er juillet et 1er octobre. L'adhésion prend effet au premier d'entre eux qui est strictement postérieur au dépôt de la demande : un dépôt le premier jour d'un trimestre prend effet au trimestre …
+  définition premier_trimestre_suivant égal à Date.ajout_arrondi_inférieur de début_année, 3 mois
+
+  définition deuxième_trimestre_suivant égal à Date.ajout_arrondi_inférieur de début_année, 6 mois
+
+  # Article D742-4, A1 : Les trimestres civils commencent les 1er janvier, 1er avril, 1er juillet et 1er octobre. L'adhésion prend effet au premier d'entre eux qui est strictement postérieur au dépôt de la demande : un dépôt le premier jour d'un trimestre prend effet au trimestre …
+  définition troisième_trimestre_suivant égal à Date.ajout_arrondi_inférieur de début_année, 9 mois
+
+  définition quatrième_trimestre_suivant égal à Date.ajout_arrondi_inférieur de début_année, 12 mois
+
+  # TODO juridique : un dépôt le premier jour d'un trimestre prend effet au trimestre suivant (lecture stricte).
+  définition date_effet_adhesion égal à
+    si date_de_depot_de_la_demande < premier_trimestre_suivant alors premier_trimestre_suivant
+    sinon si date_de_depot_de_la_demande < deuxième_trimestre_suivant alors deuxième_trimestre_suivant
+    sinon si date_de_depot_de_la_demande < troisième_trimestre_suivant alors troisième_trimestre_suivant
+    sinon quatrième_trimestre_suivant
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireMilieuDeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireMilieuDeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 15 février 2026 : effet au 1er avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-02-15|
+  assertion (cas.date_effet_adhesion = (|2026-04-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireVeilleDeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireVeilleDeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 31 mars 2026 : effet au 1er avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-03-31|
+  assertion (cas.date_effet_adhesion = (|2026-04-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontairePremierJourDeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontairePremierJourDeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 1er avril 2026 : le trimestre du dépôt n'est pas le suivant, effet au 1er juillet 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-04-01|
+  assertion (cas.date_effet_adhesion = (|2026-07-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireLendemainDeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireLendemainDeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 2 avril 2026 : effet au 1er juillet 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-04-02|
+  assertion (cas.date_effet_adhesion = (|2026-07-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontairePremierJanvier:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontairePremierJanvier:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 1er janvier 2026 : effet au 1er avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-01-01|
+  assertion (cas.date_effet_adhesion = (|2026-04-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireTroisièmeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireTroisièmeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 20 août 2026 : effet au 1er octobre 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-08-20|
+  assertion (cas.date_effet_adhesion = (|2026-10-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireFinDAnnée:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireFinDAnnée:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 31 décembre 2026 : effet au 1er janvier 2027, passage d'année.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-12-31|
+  assertion (cas.date_effet_adhesion = (|2027-01-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontairePremierOctobre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontairePremierOctobre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 1er octobre 2026 : effet au 1er janvier 2027.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-10-01|
+  assertion (cas.date_effet_adhesion = (|2027-01-01|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleCasCourantFévrier:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleCasCourantFévrier:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 15 février 2026, dans le premier trimestre : effet au premier jour du trimestre suivant, le 1er avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-02-15|
+  assertion (cas.date_effet_adhesion = (|2026-04-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleVeilleDeFinDeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleVeilleDeFinDeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 30 mars 2026, veille de la fin du trimestre : effet le 1er avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-03-30|
+  assertion (cas.date_effet_adhesion = (|2026-04-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleDernierJourDuTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleDernierJourDuTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 31 mars 2026, dernier jour du trimestre : effet le 1er avril 2026, le lendemain.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-03-31|
+  assertion (cas.date_effet_adhesion = (|2026-04-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveuglePremierJourDuTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveuglePremierJourDuTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 1er avril 2026, premier jour d'un trimestre : le trimestre suivant est celui qui commence le 1er juillet 2026 (lecture stricte de « suivant » retenue par la fiche).
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-04-01|
+  assertion (cas.date_effet_adhesion = (|2026-07-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleLendemainDuPremierJour:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleLendemainDuPremierJour:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 2 avril 2026 : toujours dans le deuxième trimestre, effet le 1er juillet 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-04-02|
+  assertion (cas.date_effet_adhesion = (|2026-07-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleFinDuDeuxièmeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleFinDuDeuxièmeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 30 juin 2026 : effet le 1er juillet 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-06-30|
+  assertion (cas.date_effet_adhesion = (|2026-07-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleFinDuTroisièmeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleFinDuTroisièmeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 30 septembre 2026 : effet le 1er octobre 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-09-30|
+  assertion (cas.date_effet_adhesion = (|2026-10-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleDébutDuQuatrièmeTrimestre:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleDébutDuQuatrièmeTrimestre:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 1er octobre 2026, premier jour du quatrième trimestre : effet le 1er janvier 2027.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-10-01|
+  assertion (cas.date_effet_adhesion = (|2027-01-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleFinDAnnée:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveugleFinDAnnée:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 31 décembre 2026 : le trimestre suivant commence le 1er janvier 2027.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-12-31|
+  assertion (cas.date_effet_adhesion = (|2027-01-01|))
+
+#[test]
+déclaration champ d'application TestDateEffetAdhesionAssuranceVolontaireAveuglePremierJanvier:
+  cas champ d'application DateEffetAdhesionAssuranceVolontaire
+
+champ d'application TestDateEffetAdhesionAssuranceVolontaireAveuglePremierJanvier:
+  # Cas d'essai synthétique (Article D742-4) : Dépôt le 1er janvier 2026, premier jour de l'année : effet le 1er avril 2026.
+  définition cas.date_d_application égal à |1988-07-01|
+  définition cas.date_de_depot_de_la_demande égal à |2026-01-01|
+  assertion (cas.date_effet_adhesion = (|2026-04-01|))
+
+```

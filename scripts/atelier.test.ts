@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { deployment } from '../apps/web/src/lib/server/deployment.ts'
@@ -488,19 +488,20 @@ test('une analyse dont la fiche existe déjà sur la base est redondante, pas un
   ])
 })
 
-test('battement du superviseur : take attend tant qu’il tourne, réapprovisionne seulement en mode réappro', () => {
+test('battement du superviseur : take attend aussi quand le guichet est temporairement vide', () => {
   const root = mkdtempSync(join(tmpdir(), 'atelier-superviseur-'))
   const b = board(root)
   try {
-    expect(b.supervisor()).toEqual({ alive: false, refilling: false, seen: false })
-    expect(b.supervisor('réappro')).toEqual({ alive: true, refilling: true, seen: true })
-    expect(b.supervisor('suivi')).toEqual({ alive: true, refilling: false, seen: true })
-    expect(b.supervisor('épuisé')).toEqual({ alive: true, refilling: false, seen: true })
+    expect(b.supervisor()).toEqual({ alive: false, refilling: false, seen: false, wasRefilling: false })
+    expect(b.supervisor('réappro')).toEqual({ alive: true, refilling: true, seen: true, wasRefilling: true })
+    expect(b.supervisor('suivi')).toEqual({ alive: true, refilling: false, seen: true, wasRefilling: false })
+    expect(b.supervisor('épuisé')).toEqual({ alive: true, refilling: true, seen: true, wasRefilling: true })
     // Plus de deux minutes sans passage : superviseur considéré comme arrêté, mais déjà vu dans ce clone.
     expect(b.supervisor('réappro', Date.now() - 120001)).toEqual({
       alive: false,
       refilling: false,
       seen: true,
+      wasRefilling: true,
     })
   } finally {
     b.close()
@@ -592,3 +593,118 @@ test('une analyse redondante marquée n’est ni donnée par take ni comptée da
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('le superviseur conserve le contexte de sa vague après disparition des baux', () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-contexte-'))
+  const b = board(root)
+  const resumed = board(root)
+  const task = {
+    id: 't',
+    key: 'k',
+    model: 'test',
+    family: 'openai',
+    role: 'translate',
+    origin: 'https://example.org',
+    paths: [],
+    blind: [],
+  }
+  try {
+    expect(b.pinLot([task])).toEqual({
+      model: 'test',
+      family: 'openai',
+      role: 'translate',
+      origin: 'https://example.org',
+    })
+    expect(resumed.pinLot([])?.role).toBe('translate')
+    expect(() => resumed.pinLot([{ ...task, role: 'analyst' }])).toThrow('Le lot ne peut pas changer')
+    b.beginSupervisor('réappro')
+    expect(() => resumed.beginSupervisor('réappro')).toThrow('déjà actif')
+    expect(b.pinLot([], true)).toBeNull()
+  } finally {
+    resumed.close()
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('start borne la première réservation et reste actif sur un guichet vide', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-premiere-'))
+  const file = resolve(import.meta.dir, 'atelier.ts')
+  const env = {
+    ...process.env,
+    BDL_AGENTS: '1',
+    BDL_AGENT_GIB: '0.01',
+    BDL_RESERVE_GIB: '0.01',
+    BDL_REFILL_FREE: '50',
+    BDL_REFILL_MAX: '10',
+    BDL_TAKE_WAIT_MINUTES: '0',
+  }
+  const call = join(root, 'calls')
+  mkdirSync(join(root, 'tools'))
+  writeFileSync(
+    join(root, 'tools/bdl.sh'),
+    `#!/bin/bash\nprintf '%s %s\n' "$1" "$2" >> calls\necho 'Aucune tâche disponible.'\n`,
+  )
+  const run = (...args: string[]) =>
+    Bun.spawn([process.execPath, file, ...args], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
+  const p = run('start', '50')
+  try {
+    const until = Date.now() + 5000
+    while (!existsSync(call) && Date.now() < until && p.exitCode === null) await Bun.sleep(20)
+    expect(existsSync(call)).toBe(true)
+    expect(readFileSync(call, 'utf8')).toBe('next 10\n')
+    await Bun.sleep(1000)
+    expect(p.exitCode).toBeNull()
+    expect(readFileSync(call, 'utf8')).toBe('next 10\n')
+    const take = run('take', 'A')
+    expect(await new Response(take.stdout).text()).toContain('Aucune affectation disponible')
+    expect(await take.exited).toBe(0)
+  } finally {
+    p.kill()
+    await p.exited
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 12000)
+
+test('watch redemande uniquement des traductions même si la configuration a changé', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-role-'))
+  const file = resolve(import.meta.dir, 'atelier.ts')
+  const env = {
+    ...process.env,
+    BDL_ROLE: 'analyst',
+    BDL_MODEL: 'incorrect',
+    BDL_FAMILY: 'anthropic',
+    BDL_ORIGIN: 'https://incorrect.example',
+    BDL_REFILL_FREE: '3',
+    BDL_REFILL_MAX: '10',
+  }
+  const call = join(root, 'calls')
+  mkdirSync(join(root, 'tools'))
+  mkdirSync(join(root, '.bdl', 'leases'), { recursive: true })
+  writeFileSync(
+    join(root, '.bdl', 'leases', 'a.json'),
+    JSON.stringify({
+      task: { id: 'a', role: 'translate', allowed_paths: ['css/a.catala_fr'] },
+      lease: 'privé-a',
+      origin: 'https://example.org',
+      family: 'openai',
+      model: 'test',
+    }),
+  )
+  writeFileSync(
+    join(root, 'tools/bdl.sh'),
+    `#!/bin/bash\nif [ "$1" = next ]; then printf '%s %s %s %s %s\n' "$2" "$BDL_ROLE" "$BDL_FAMILY" "$BDL_MODEL" "$BDL_ORIGIN" >> calls; echo 'Aucune tâche disponible.'; else echo 'a : Bail renouvelé.'; fi\n`,
+  )
+  const p = Bun.spawn([process.execPath, file, 'watch'], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
+  try {
+    const until = Date.now() + 5000
+    while (!existsSync(call) && Date.now() < until && p.exitCode === null) await Bun.sleep(20)
+    expect(existsSync(call)).toBe(true)
+    expect(readFileSync(call, 'utf8')).toBe('2 translate openai test https://example.org\n')
+    expect(p.exitCode).toBeNull()
+  } finally {
+    p.kill()
+    await p.exited
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 12000)

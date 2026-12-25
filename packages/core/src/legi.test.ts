@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { CODES, LEGITEXT_RE } from './legi.ts'
+import { CODES, LEGITEXT_RE, normalizeLegalText } from './legi.ts'
 
 describe('codes suivis', () => {
   test('chaque sigle désigne un LEGITEXT distinct et un titre de code', () => {
@@ -23,4 +23,13 @@ describe('codes suivis', () => {
     expect(CODES.CCONS.id).toBe('LEGITEXT000006069565')
     expect(CODES.CMF.id).toBe('LEGITEXT000006072026')
   })
+})
+
+test('un signe « < » du texte n’est pas une balise : la normalisation est stable quand on la répète', () => {
+  const html = '<p>D&eacute;passement &lt; ou = 25 % du prix : 120 %. Entre 25 et &gt; 50 % : 150 %.</p>'
+  const une = normalizeLegalText(html)
+  expect(une).toContain('< ou = 25 %')
+  expect(une).toContain('> 50 %')
+  expect(normalizeLegalText(une)).toBe(une)
+  expect(normalizeLegalText('a<br/>b<!-- c --><sup>2</sup>')).toBe('a b2')
 })

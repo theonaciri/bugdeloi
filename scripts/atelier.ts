@@ -14,9 +14,11 @@ type Task = {
   model: string
   role: string
   family: string
+  origin?: string
   paths: string[]
   blind: string[]
 }
+type LotContext = { origin: string; role: string; family: string; model: string }
 type State = { agent: string; phase: string; since: number; digest: string }
 /** Plafond total. La RAM libre ne compte déjà plus les agents installés : elle mesure les places en plus.
  * Les CPU logiques sont affichés pour information mais ne plafonnent plus : un agent attend surtout
@@ -89,8 +91,7 @@ function existsOnBase(ref: string) {
 function markRedundant(b: ReturnType<typeof board>, base: string) {
   const free = leases().filter((t) => !b.state(t))
   const found = redundantTasks(free, existsOnBase(base))
-  for (const t of found) b.mark(t, 'redondant')
-  return found.length
+  return found.filter((t) => b.mark(t, 'redondant')).length
 }
 /** Rend une analyse redondante avec le motif `other` : le guichet ne la redonne plus au même pseudo. Vérifie
  * d'abord que le fichier de bail local porte toujours le même jeton (`BDL_LEASE_TOKEN` + `--lease`) pour ne jamais
@@ -230,7 +231,7 @@ export function leases(): Task[] {
     })
 }
 function localTask(f: string): Task {
-  const { task, lease, model, family } = readLease(f.slice(0, -5))
+  const { task, lease, model, family, origin } = readLease(f.slice(0, -5))
   if (
     !valid.test(task.id) ||
     f !== task.id + '.json' ||
@@ -251,6 +252,7 @@ function localTask(f: string): Task {
     key: Bun.SHA256.hash(lease, 'hex'),
     model,
     family,
+    origin,
     role: task.role,
     paths,
     blind: task.blind_to ?? [],
@@ -265,7 +267,7 @@ export function board(root = '.bdl') {
   db.exec('CREATE TABLE IF NOT EXISTS beats (key TEXT PRIMARY KEY, at INTEGER)')
   db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)')
   /** Passage du superviseur (watch ou start), écrit au moins toutes les 30 s : « réappro » s'il réapprovisionne la
-   * file, « épuisé » si le guichet n'a plus rien à donner, « suivi » s'il ne fait que renouveler les baux. take
+   * file, « épuisé » si le guichet est temporairement vide (nouvel essai dans cinq minutes), « suivi » sinon. take
    * attend tant que le superviseur s'est manifesté depuis moins de deux minutes : les sous-agents n'ont aucun réglage
    * à porter, et un superviseur arrêté se voit au lieu de faire attendre les agents sans fin. */
   function supervisor(value?: 'réappro' | 'épuisé' | 'suivi', now = Date.now()) {
@@ -275,8 +277,33 @@ export function board(root = '.bdl') {
     const [mode = '', at = '0'] = row?.value.split(' ') ?? []
     const seen = !!row
     const alive = seen && Date.now() - Number(at) < 120000
-    return { alive, refilling: alive && mode === 'réappro', seen }
+    const wasRefilling = mode === 'réappro' || mode === 'épuisé'
+    return { alive, refilling: alive && wasRefilling, seen, wasRefilling }
   }
+  // Un seul superviseur par clone ; un démarrage concurrent ne doit pas doubler la recharge.
+  const beginSupervisor = db.transaction((mode: 'réappro' | 'suivi') => {
+    if (supervisor().alive) throw Error('Un superviseur est déjà actif dans ce clone.')
+    supervisor(mode)
+  })
+  // Une file vide n'efface pas le contexte de la vague. Même après un redémarrage de watch,
+  // un 204 en traduction ne doit jamais déclencher la bascule implicite vers analyst du client.
+  const pinLot = db.transaction((tasks: Task[], reset = false): LotContext | null => {
+    if (reset) db.run('DELETE FROM meta WHERE key=?', ['lot'])
+    const stored = db.query<{ value: string }, [string]>('SELECT value FROM meta WHERE key=?').get('lot')
+    let context = stored ? (JSON.parse(stored.value) as LotContext) : null
+    for (const task of tasks) {
+      if (!task.origin) throw Error('Origine de bail absente.')
+      const next = { origin: task.origin, role: task.role, family: task.family, model: task.model }
+      if (context && JSON.stringify(context) !== JSON.stringify(next))
+        throw Error(
+          'Le lot ne peut pas changer de guichet, rôle, famille ou modèle. Démarrer une autre vague.',
+        )
+      context = next
+    }
+    if (!stored && context)
+      db.run('INSERT OR REPLACE INTO meta VALUES (?,?)', ['lot', JSON.stringify(context)])
+    return context
+  })
   const confirmed = db.transaction((tasks: Task[], now: number) => {
     for (const t of tasks) db.run('INSERT OR REPLACE INTO beats VALUES (?,?)', [t.key, now])
   })
@@ -386,7 +413,9 @@ export function board(root = '.bdl') {
   )
   /** Marque une tâche libre pour le superviseur (analyse redondante) : take ne la donne pas. */
   const mark = db.transaction((t: Task, phase: string) => {
-    if (!state(t)) set(t, '(superviseur)', phase)
+    if (state(t)) return false
+    set(t, '(superviseur)', phase)
+    return true
   })
   const finish = db.transaction((t: Task, agent: string, phase: string, digest = '') => {
     const s = state(t)
@@ -403,6 +432,8 @@ export function board(root = '.bdl') {
     take: take.immediate,
     refusal: () => refusal,
     supervisor,
+    beginSupervisor: beginSupervisor.immediate,
+    pinLot: pinLot.immediate,
     mark: mark.immediate,
     forget: (key: string) => {
       db.run('DELETE FROM jobs WHERE key=?', [key])
@@ -468,8 +499,17 @@ function budget(settled = 0) {
     free = availableMemory() / gib
   return { cpu, free, limit: capacity(free, max, cost, reserve, settled) }
 }
-function client(...args: string[]) {
-  const result = Bun.spawnSync([batchShell(), 'tools/bdl.sh', ...args], {
+function reserve(count: string, context: LotContext | null = null) {
+  const result = Bun.spawnSync([batchShell(), 'tools/bdl.sh', 'next', count], {
+    env: context
+      ? {
+          ...process.env,
+          BDL_ORIGIN: context.origin,
+          BDL_ROLE: context.role,
+          BDL_FAMILY: context.family,
+          BDL_MODEL: context.model,
+        }
+      : process.env,
     stdio: ['inherit', 'pipe', 'inherit'],
   })
   const output = result.stdout.toString()
@@ -666,6 +706,9 @@ async function main() {
     return
   }
   const b = board()
+  let initialRefillAt = 0
+  let initialExhausted = false
+  let initialRequests: number[] = []
   if (cmd === 'start') {
     const count = agent || '30'
     if (!/^[1-9][0-9]*$/.test(count) || leases().length || !budget().limit) {
@@ -673,13 +716,29 @@ async function main() {
       throw Error('Vérifier taille du lot, mémoire et baux en cours.')
     }
     // Signaler le superviseur avant la première réservation : un take concurrent ne croira pas le clone vide.
-    b.supervisor(settings().refillFree > 0 ? 'réappro' : 'suivi')
+    const config = settings()
     try {
-      client('next', count)
+      b.beginSupervisor(config.refillFree > 0 ? 'réappro' : 'suivi')
+      b.pinLot([], true)
     } catch (error) {
       b.close()
       throw error
     }
+    try {
+      initialRequests = [Date.now()]
+      const first = config.refillFree > 0 ? String(Math.min(Number(count), config.refillMax)) : count
+      const output = reserve(first)
+      initialExhausted = /Aucune tâche disponible/.test(output)
+      if (initialExhausted) initialRefillAt = Date.now() + 300000
+    } catch (error) {
+      if (config.refillFree <= 0) {
+        b.close()
+        throw error
+      }
+      console.error('Première réservation impossible ; nouvel essai dans une minute.')
+      initialRefillAt = Date.now() + 60000
+    }
+    b.pinLot(consistentLot(leases()))
     const marked = markRedundant(b, baseRef())
     if (marked) console.log(`${marked} analyse(s) déjà fusionnée(s) écartée(s), rendues ensuite au guichet.`)
   }
@@ -714,9 +773,9 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       let alert = ''
       let shown = ''
       let last = cpuSample()
-      let refillAt = 0
+      let refillAt = initialRefillAt
       let refillNote = ''
-      let exhausted = false
+      let exhausted = initialExhausted
       let lastMode: 'réappro' | 'épuisé' | 'suivi' | '' = ''
       let modeStamp = 0
       let releaseAt = 0
@@ -724,7 +783,7 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       let released = 0
       let lastTable = ''
       let tableAt = 0
-      let deskStamps: number[] = []
+      let deskStamps: number[] = initialRequests
       const base = baseRef()
       // Remises faites par le superviseur lui-même : leur disparition n'est pas une alerte pour les agents.
       const releasedKeys = new Set<string>()
@@ -741,13 +800,15 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
       if (cmd !== 'status') {
         const initialMode: 'réappro' | 'suivi' = settings().refillFree > 0 ? 'réappro' : 'suivi'
         lastMode = initialMode
-        b.supervisor(initialMode)
+        if (cmd === 'watch') b.beginSupervisor(initialMode)
+        else b.supervisor(initialExhausted && initialMode === 'réappro' ? 'épuisé' : initialMode)
         modeStamp = Date.now()
       }
       for (;;) {
         let tasks = leases()
         const { refillFree, refillMax } = settings()
         if (cmd !== 'status') {
+          b.pinLot(tasks)
           // Base à jour au plus toutes les dix minutes : une fiche fusionnée entre-temps rend sa tâche redondante.
           // Borné à 30 s et sans invite interactive pour ne jamais bloquer les battements.
           if (Date.now() - fetchedAt >= 600000) {
@@ -760,25 +821,6 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
           }
           // Écarter les analyses déjà fusionnées avant de renouveler : inutile de battre des baux redondants.
           if (markRedundant(b, base)) tasks = leases()
-          // Réapprovisionnement, sous le budget (deux requêtes gardées pour les battements).
-          if (refillFree > 0 && Date.now() >= refillAt && deskLeft() > 2) {
-            const known = b.jobs()
-            const free = tasks.filter((t) => !known.has(t.key)).length
-            const wanted = refillCount(free, tasks.length, refillFree, refillMax)
-            if (wanted > 0) {
-              deskStamps.push(Date.now())
-              try {
-                const output = client('next', String(wanted))
-                exhausted = /Aucune tâche disponible/.test(output)
-                refillAt = exhausted ? Date.now() + 300000 : 0
-              } catch (error) {
-                refillNote = `Réapprovisionnement impossible, nouvel essai dans une minute : ${(error as Error).message}`
-                refillAt = Date.now() + 60000
-              }
-              tasks = leases()
-              if (markRedundant(b, base)) tasks = leases()
-            }
-          }
         }
         const active =
           cmd === 'status' ? tasks : tasks.filter((t) => b.jobs().get(t.key)?.phase !== 'redondant')
@@ -820,13 +862,32 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
           retryAt = pending.length ? sent + 60000 : 0
         }
         if (cmd !== 'status') {
-          // Remises des redondantes : deux au plus par passage, en gardant cinq requêtes pour les battements et
-          // les réservations. Un refus (429, réseau) repousse les remises de 30 s sans bloquer la boucle.
+          // Réapprovisionnement sous le budget, après les battements.
+          if (refillFree > 0 && Date.now() >= refillAt && deskLeft() > 0) {
+            const known = b.jobs()
+            const free = tasks.filter((t) => !known.has(t.key)).length
+            const wanted = refillCount(free, tasks.length, refillFree, refillMax)
+            if (wanted > 0) {
+              deskStamps.push(Date.now())
+              try {
+                const output = reserve(String(wanted), b.pinLot(tasks))
+                exhausted = /Aucune tâche disponible/.test(output)
+                refillAt = exhausted ? Date.now() + 300000 : 0
+              } catch (error) {
+                refillNote = `Réapprovisionnement impossible, nouvel essai dans une minute : ${(error as Error).message}`
+                refillAt = Date.now() + 60000
+              }
+              tasks = leases()
+              b.pinLot(tasks)
+              if (markRedundant(b, base)) tasks = leases()
+            }
+          }
+          // Remises des redondantes : deux au plus par passage, dans le budget restant. Un refus (429, réseau) repousse les remises de 30 s sans bloquer la boucle.
           if (Date.now() >= releaseAt) {
             const known = b.jobs()
             const pending = tasks.filter((t) => known.get(t.key)?.phase === 'redondant')
             for (const t of pending.slice(0, 2)) {
-              if (deskLeft() <= 5) break
+              if (deskLeft() <= 0) break
               const outcome = releaseRedundant(t)
               if (outcome === 'released') {
                 deskStamps.push(Date.now())
@@ -921,7 +982,11 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
         shown = alert
         if (refillNote) console.log(refillNote)
         refillNote = ''
-        if (cmd === 'status' || (!rows.length && (settings().refillFree <= 0 || exhausted))) break
+        if (cmd === 'status') break
+        if (!rows.length && settings().refillFree <= 0) {
+          b.supervisor('suivi', Date.now() - 120001)
+          break
+        }
         await Bun.sleep(4700)
       }
       return
@@ -1014,7 +1079,7 @@ Reprends avec take tant que le coordinateur maintient les baux. Aucun commit, bu
             `Aucun bail ni superviseur dans ${process.cwd()} : lance take depuis le clone du lot (cd <clone> && …). Préviens le coordinateur.`,
           )
         }
-        if (b.refusal() === 'suivi' && !sup.alive) {
+        if (!sup.alive && (b.refusal() === 'suivi' || sup.wasRefilling)) {
           process.exitCode = 3
           return console.error(
             'Superviseur arrêté : aucun battement depuis deux minutes. Préviens le coordinateur et arrête-toi.',

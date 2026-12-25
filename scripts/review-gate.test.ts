@@ -5,8 +5,10 @@ import {
   corpusOnly,
   evaluate as evaluateWith,
   eventTargets,
+  expectedCount,
   FIRST_THREADS,
   FULL_SCHEDULE,
+  generatedCertificates,
   HOLD_REASON,
   hidesHistory,
   holdSuccesses,
@@ -27,6 +29,7 @@ import {
   requiresCodeRabbit,
   SELF_CORRECTION_FAMILIES,
   strictest,
+  treeChanges,
   UNREADABLE_REASON,
   VERIFICATION_PATHS,
   type Verdict,
@@ -73,6 +76,14 @@ const pull = (over: Partial<PullState> = {}): PullState => ({
   truncated: false,
   ...over,
 })
+test('une réception publique ne peut être fusionnée même si le brouillon est marqué prêt', () => {
+  for (const isDraft of [true, false]) {
+    const verdict = evaluateWith(pull({ branch: 'reception/123', isDraft }), POLICY)
+    expect(verdict.state).toBe('failure')
+    expect(verdict.reason).toContain('Proposition publique')
+  }
+})
+
 const comment = (author: string, ...bodies: string[]) => ({
   author,
   bodies,
@@ -1080,6 +1091,61 @@ describe('règles en vigueur depuis le 14/12/2026', () => {
     expect(evaluateWith(mixed, POLICY).state).toBe('pending')
   })
 
+  test('des certificats ne passent sans revue que signés par le suivi automatique', () => {
+    const certificat = { path: 'certificats/LEGIARTI000032807208/certificat.json', status: 'modified' }
+    const signature = {
+      state: 'success',
+      description: null,
+      author: 'theonaciri',
+      bot: false,
+      createdAt: '2026-12-22T20:00:00Z',
+    }
+    const signee = corpus({
+      files: [certificat, { path: 'certificats/bilan.json', status: 'modified' }],
+      changedFiles: 2,
+      generatedStatuses: [signature],
+    })
+    expect(evaluateWith(signee, POLICY).state).toBe('success')
+    expect(evaluateWith({ ...signee, base: 'autre' }, POLICY).state).toBe('pending')
+    expect(evaluateWith({ ...signee, truncated: true }, POLICY).state).toBe('failure')
+    const refusees: Partial<PullState>[] = [
+      // Écrite à la main, elle peut retirer un certificat encore valable : personne ne le verrait.
+      { generatedStatuses: undefined },
+      { generatedStatuses: [{ ...signature, author: 'inconnu' }] },
+      { generatedStatuses: [{ ...signature, bot: true }] },
+      { generatedStatuses: [{ ...signature, state: 'pending' }] },
+      {
+        generatedStatuses: [signature, { ...signature, state: 'failure', createdAt: '2026-12-22T20:01:00Z' }],
+      },
+      { threads: [{ openedBy: 'theonaciri', resolved: false, resolvedBy: null }] },
+      {
+        reviews: [
+          {
+            author: 'x',
+            bot: false,
+            state: 'CHANGES_REQUESTED',
+            commit: null,
+            submittedAt: '2026-12-22T20:02:00Z',
+          },
+        ],
+      },
+      { files: [certificat, { path: 'packages/noyau/src/grammaire.ts', status: 'modified' }] },
+      { files: [certificat, { path: '.github/workflows/corpus-check.yml', status: 'modified' }] },
+      { files: [{ ...certificat, status: 'renamed', previousPath: 'scripts/noyau.ts' }], changedFiles: 1 },
+      { files: [{ path: 'certificats.ts', status: 'added' }], changedFiles: 1 },
+    ]
+    for (const change of refusees) {
+      const pr = { ...signee, ...change }
+      expect(generatedCertificates(pr)).toBe(false)
+      expect(evaluateWith(pr, POLICY).state).toBe('pending')
+    }
+    expect(
+      requiresCodeRabbit(
+        corpus({ files: [{ path: 'infra/systemd/bugdeloi-noyau.service', status: 'modified' }] }),
+      ),
+    ).toBe(true)
+  })
+
   test('une PR de contrôle attend la revue « garde-fous approuvés », pas CodeRabbit', () => {
     expect(evaluateWith(verification(), POLICY).state).toBe('pending')
     const validation = { admin: true, commit: head, edited: false }
@@ -1097,5 +1163,81 @@ describe('règles en vigueur depuis le 14/12/2026', () => {
     expect(mergeActionWith({ autoMergeBy: null, pull: corpus() }, ok, POLICY)).toBe('none')
     expect(mergeActionWith({ autoMergeBy: 'github-actions[bot]', pull: corpus() }, ok, POLICY)).toBe('disarm')
     expect(mergeActionWith({ autoMergeBy: 'theonaciri', pull: corpus() }, ok, POLICY)).toBe('none')
+  })
+})
+
+describe('liste complète des fichiers par les arbres Git', () => {
+  type Entry = [path: string, type: 'blob' | 'tree', sha: string, mode?: string]
+  const lire =
+    (arbres: Record<string, Entry[]>, tronques: string[] = []) =>
+    async (sha: string, recursive: boolean) => {
+      const plat = (s: string, prefixe = ''): Entry[] =>
+        (arbres[s] ?? []).flatMap(([p, t, x, m]): Entry[] => [
+          [prefixe + p, t, x, m],
+          ...(recursive && t === 'tree' ? plat(x, `${prefixe}${p}/`) : []),
+        ])
+      return {
+        truncated: tronques.includes(`${sha}${recursive ? '+' : ''}`),
+        tree: plat(sha).map(([path, type, x, mode = '100644']) => ({ path, type, sha: x, mode })),
+      }
+    }
+  const arbres: Record<string, Entry[]> = {
+    base: [
+      ['a.ts', 'blob', '1'],
+      ['pareil', 'tree', 'p'],
+      ['d', 'tree', 'd1'],
+      ['mode.sh', 'blob', '5'],
+      ['x', 'blob', '6'],
+    ],
+    tete: [
+      ['a.ts', 'blob', '2'],
+      ['pareil', 'tree', 'p'],
+      ['d', 'tree', 'd2'],
+      ['mode.sh', 'blob', '5', '100755'],
+      ['x', 'tree', 'x2'],
+    ],
+    p: [['z', 'blob', '9']],
+    d1: [
+      ['vieux', 'blob', '3'],
+      ['s', 'tree', 's1'],
+    ],
+    d2: [
+      ['neuf', 'blob', '3'],
+      ['s', 'tree', 's2'],
+    ],
+    s1: [['f', 'blob', '7']],
+    s2: [['f', 'blob', '8']],
+    x2: [['y', 'blob', '6']],
+  }
+  const attendu = [
+    'added d/neuf',
+    'added x/y',
+    'modified a.ts',
+    'modified d/s/f',
+    'modified mode.sh',
+    'removed d/vieux',
+    'removed x',
+  ]
+  const dire = (l: { path: string; status: string }[]) => l.map((f) => `${f.status} ${f.path}`).sort()
+
+  test('modification, mode, renommage et fichier devenu dossier sont tous vus', async () => {
+    expect(dire(await treeChanges('base', 'tete', lire(arbres)))).toEqual(attendu)
+    expect(await treeChanges('base', 'base', lire(arbres))).toEqual([])
+  })
+  test('une réponse tronquée est relue dossier par dossier, puis refusée', async () => {
+    expect(dire(await treeChanges('base', 'tete', lire(arbres, ['d2+'])))).toEqual(attendu)
+    expect(treeChanges('base', 'tete', lire(arbres, ['d2+', 'd2']))).rejects.toThrow('tronqué')
+    expect(treeChanges('base', 'tete', lire(arbres, ['tete']))).rejects.toThrow('tronqué')
+  })
+  test('seuls des renommages expliquent un écart avec le compte de GitHub', () => {
+    const l = (a: number, r: number, m = 0) =>
+      [...Array(a).fill('added'), ...Array(r).fill('removed'), ...Array(m).fill('modified')].map(
+        (status, i) => ({ path: `${i}`, status }),
+      )
+    expect(expectedCount(l(302, 0), 302)).toBe(302)
+    expect(expectedCount(l(302, 0), 301)).toBe(301)
+    expect(expectedCount(l(302, 0), 303)).toBe(303)
+    expect(expectedCount(l(200, 2, 150), 350)).toBe(352)
+    expect(expectedCount(l(200, 2, 150), 349)).toBe(349)
   })
 })

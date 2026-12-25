@@ -1,0 +1,326 @@
+#### Article R174-16|LEGIARTI000006747945
+
+Pour les dépenses de soins comprises dans les tarifs journaliers afférents aux soins, la participation des assurés sociaux est supprimée.
+
+Interface `CssR174_16@v1`. Version applicable à compter du 2003-03-21, sans date de fin connue.
+
+```catala
+déclaration énumération CssR174_16IssueParticipationAssuré:
+  -- ParticipationAssuréDéterminé contenu argent
+  -- ParticipationAssuréHorsChamp
+  -- ParticipationAssuréDonnéeManquante
+
+déclaration champ d'application CssR174_16:
+  entrée date_d_application contenu date
+  entrée dépense_comprise_dans_tarifs_journaliers_soins contenu optionnel de booléen
+  entrée établissement_heberge_personnes_agees_dependantes contenu optionnel de booléen
+  entrée est_assure_social contenu optionnel de booléen
+  résultat participation_assuré contenu CssR174_16IssueParticipationAssuré
+  interne depense_faux contenu booléen
+  interne depense_vrai contenu booléen
+  interne etab_faux contenu booléen
+  interne etab_vrai contenu booléen
+  interne assure_faux contenu booléen
+  interne assure_vrai contenu booléen
+
+champ d'application CssR174_16:
+  # Article R174-16, LEGIARTI000006747945 : début de validité de la version.
+  assertion date_d_application >= |2003-03-21|
+
+  # Article R174-16, A1 : Faits établis sur la dépense, l'établissement et la qualité d'assuré social.
+  définition depense_faux égal à
+    selon dépense_comprise_dans_tarifs_journaliers_soins sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  définition depense_vrai égal à
+    selon dépense_comprise_dans_tarifs_journaliers_soins sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  définition etab_faux égal à
+    selon établissement_heberge_personnes_agees_dependantes sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  définition etab_vrai égal à
+    selon établissement_heberge_personnes_agees_dependantes sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  définition assure_faux égal à
+    selon est_assure_social sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  définition assure_vrai égal à
+    selon est_assure_social sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article R174-16, A1 : La participation des assurés sociaux est supprimée (0 €) pour les dépenses de soins comprises dans les tarifs journaliers afférents aux soins, dans les établissements de la section 3 bis ; hors champ si l'un des trois faits est établi faux ; donnée …
+  définition participation_assuré égal à
+    si depense_faux ou etab_faux ou assure_faux alors ParticipationAssuréHorsChamp
+    sinon si depense_vrai et etab_vrai et assure_vrai alors ParticipationAssuréDéterminé contenu 0 €
+    sinon ParticipationAssuréDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_16ParticipationSupprimée:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16ParticipationSupprimée:
+  # Cas d'essai synthétique (Article R174-16) : Les trois faits sont vrais : la participation est supprimée, 0 €.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréDéterminé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestCssR174_16DépenseInconnue:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16DépenseInconnue:
+  # Cas d'essai synthétique (Article R174-16) : On ignore si la dépense est comprise dans les tarifs journaliers : donnée manquante, jamais 0 €.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Absent
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_16ÉtablissementInconnu:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16ÉtablissementInconnu:
+  # Cas d'essai synthétique (Article R174-16) : On ignore si l'établissement héberge des personnes âgées dépendantes : donnée manquante.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Absent
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_16AssuréInconnu:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AssuréInconnu:
+  # Cas d'essai synthétique (Article R174-16) : On ignore si la personne est assurée sociale : donnée manquante, pas 0 €.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Absent
+  assertion (cas.participation_assuré = (ParticipationAssuréDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_16DépenseHorsTarifsSoins:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16DépenseHorsTarifsSoins:
+  # Cas d'essai synthétique (Article R174-16) : Dépense non comprise dans les tarifs journaliers afférents aux soins : hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu faux
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16DépenseHorsChampAssuréInconnu:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16DépenseHorsChampAssuréInconnu:
+  # Cas d'essai synthétique (Article R174-16) : Dépense hors tarifs soins, qualité d'assuré inconnue : l'exclusion établie décide, hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu faux
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Absent
+  définition cas.est_assure_social égal à Absent
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16ÉtablissementHorsSection3Bis:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16ÉtablissementHorsSection3Bis:
+  # Cas d'essai synthétique (Article R174-16) : Établissement n'hébergeant pas de personnes âgées dépendantes : hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu faux
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16PersonneNonAssuréeSociale:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16PersonneNonAssuréeSociale:
+  # Cas d'essai synthétique (Article R174-16) : La personne n'est pas assurée sociale : l'article ne supprime que la participation des assurés sociaux, hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu faux
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16ToutInconnu:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16ToutInconnu:
+  # Cas d'essai synthétique (Article R174-16) : Aucun fait reçu : donnée manquante.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Absent
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Absent
+  définition cas.est_assure_social égal à Absent
+  assertion (cas.participation_assuré = (ParticipationAssuréDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_16AveugleParticipationSupprimee:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleParticipationSupprimee:
+  # Cas d'essai synthétique (Article R174-16) : Depense comprise dans les tarifs journaliers de soins, etablissement pour personnes agees dependantes, assure social : participation supprimee, 0 euro.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréDéterminé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleDepenseHorsTarifsDeSoins:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleDepenseHorsTarifsDeSoins:
+  # Cas d'essai synthétique (Article R174-16) : Depense non comprise dans les tarifs journaliers afferents aux soins : l'article ne regle rien, hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu faux
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleEtablissementHorsSection3Bis:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleEtablissementHorsSection3Bis:
+  # Cas d'essai synthétique (Article R174-16) : Etablissement n'hebergeant pas de personnes agees dependantes : hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu faux
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveuglePersonneNonAssureeSociale:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveuglePersonneNonAssureeSociale:
+  # Cas d'essai synthétique (Article R174-16) : Personne qui n'est pas assuree sociale : l'article ne supprime que la participation des assures sociaux, hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu faux
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleDepenseInconnue:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleDepenseInconnue:
+  # Cas d'essai synthétique (Article R174-16) : On ignore si la depense est comprise dans les tarifs journaliers de soins, autres faits vrais : donnee manquante, jamais 0 euro.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Absent
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleEtablissementInconnu:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleEtablissementInconnu:
+  # Cas d'essai synthétique (Article R174-16) : On ignore si l'etablissement heberge des personnes agees dependantes : donnee manquante.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Absent
+  définition cas.est_assure_social égal à Présent contenu vrai
+  assertion (cas.participation_assuré = (ParticipationAssuréDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleAssureInconnu:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleAssureInconnu:
+  # Cas d'essai synthétique (Article R174-16) : On ignore si la personne est assuree sociale : donnee manquante, la participation ne vaut pas 0 euro.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu vrai
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Absent
+  assertion (cas.participation_assuré = (ParticipationAssuréDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleToutInconnu:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleToutInconnu:
+  # Cas d'essai synthétique (Article R174-16) : Aucun des trois faits recu : donnee manquante.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Absent
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Absent
+  définition cas.est_assure_social égal à Absent
+  assertion (cas.participation_assuré = (ParticipationAssuréDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleDepenseHorsTarifsAssureInconnu:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleDepenseHorsTarifsAssureInconnu:
+  # Cas d'essai synthétique (Article R174-16) : Depense hors tarifs de soins et statut d'assure inconnu : l'exclusion etablie decide, hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu faux
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Absent
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleEtablissementExcluAutresInconnus:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleEtablissementExcluAutresInconnus:
+  # Cas d'essai synthétique (Article R174-16) : Etablissement hors section 3 bis, depense et statut inconnus : l'exclusion etablie decide, hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Absent
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu faux
+  définition cas.est_assure_social égal à Absent
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleNonAssureAutresInconnus:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleNonAssureAutresInconnus:
+  # Cas d'essai synthétique (Article R174-16) : Personne non assuree sociale, depense et etablissement inconnus : l'exclusion etablie decide, hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Absent
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Absent
+  définition cas.est_assure_social égal à Présent contenu faux
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_16AveugleDeuxExclusions:
+  cas champ d'application CssR174_16
+
+champ d'application TestCssR174_16AveugleDeuxExclusions:
+  # Cas d'essai synthétique (Article R174-16) : Depense hors tarifs de soins et personne non assuree : plusieurs exclusions etablies, hors champ.
+  définition cas.date_d_application égal à |2003-03-21|
+  définition cas.dépense_comprise_dans_tarifs_journaliers_soins égal à Présent contenu faux
+  définition cas.établissement_heberge_personnes_agees_dependantes égal à Présent contenu vrai
+  définition cas.est_assure_social égal à Présent contenu faux
+  assertion (cas.participation_assuré = (ParticipationAssuréHorsChamp))
+
+```

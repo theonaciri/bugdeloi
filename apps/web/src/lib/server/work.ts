@@ -41,6 +41,7 @@ import {
   currentDeskTask,
   neededDeskTask,
   newDeskTaskFilter,
+  returnedTaskOrder,
   taskLabel,
   translatedReference,
 } from './desk-catalog.ts'
@@ -137,7 +138,7 @@ export async function availableCount(filter: AvailableFilter): Promise<{ returne
 const excerpt = sql<string>`left(regexp_replace(${legalArticle.contentText}, '\\s+', ' ', 'g'), 240)`
 
 /**
- * Tâches à prendre, dans l'ordre exact du guichet : d'abord les tâches rendues (par identifiant),
+ * Tâches à prendre, dans l'ordre exact du guichet : d'abord les tâches rendues (la plus anciennement prise ou rendue en tête),
  * puis les tâches jamais distribuées (par LEGIARTI).
  */
 export async function availableTasks(
@@ -165,7 +166,7 @@ export async function availableTasks(
       .from(deskTask)
       .innerJoin(legalArticle, eq(legalArticle.id, taskNode))
       .where(and(inscribedOpen(filter.role), ...filters))
-      .orderBy(asc(deskTask.id))
+      .orderBy(...returnedTaskOrder)
       .limit(size)
       .offset(offset)
     for (const r of a) {
@@ -346,7 +347,15 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
       db()
         .select({ n: count() })
         .from(deskTask)
-        .where(and(inscribedOpen(role), row ? lt(deskTask.id, id) : sql`true`)),
+        .where(
+          and(
+            inscribedOpen(role),
+            // Même ordre que `returnedTaskOrder` : jamais prises, puis la plus ancienne, puis l'identifiant.
+            row
+              ? sql`(coalesce(${deskTask.touchedAt}, '-infinity'), ${deskTask.id}) < (select coalesce(t.touched_at, '-infinity'), t.id from ${deskTask} t where t.id = ${id})`
+              : sql`true`,
+          ),
+        ),
       row
         ? Promise.resolve([{ n: 0 }])
         : db()

@@ -1,0 +1,71 @@
+#### Article R518-37|LEGIARTI000006685402
+
+La Caisse des dépôts et consignations et ses préposés ne peuvent, sous aucun prétexte, exiger de droit de garde ni aucune rétribution, sous quelque dénomination que ce soit, tant lors du dépôt prévu à l'article R. 518-35 que lors de sa restitution.
+
+Interface `FraisDeGardeCaisseDesDépôts@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration champ d'application FraisDeGardeCaisseDesDépôts:
+  entrée date_d_application contenu date
+  entrée droits_de_garde_et_rétributions_perçus contenu liste de argent
+  résultat total_perçu contenu argent
+  résultat gratuité_respectée contenu booléen
+
+champ d'application FraisDeGardeCaisseDesDépôts:
+  # LEGIARTI000006685402, version applicable du 2005-08-25 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # Article R518-37 : les droits de garde et rétributions perçus sont totalisés.
+  définition total_perçu égal à Argent.somme de droits_de_garde_et_rétributions_perçus
+
+  # Article R518-37 : aucune rétribution ne peut être exigée, sous quelque dénomination que ce soit ; le seuil est donc zéro.
+  définition gratuité_respectée égal à non (existe montant parmi droits_de_garde_et_rétributions_perçus tel que montant > 0 €)
+
+#[test]
+déclaration champ d'application TestFraisDeGardeCaisseDesDépôtsAucunePerception:
+  cas champ d'application FraisDeGardeCaisseDesDépôts
+
+champ d'application TestFraisDeGardeCaisseDesDépôtsAucunePerception:
+  # LEGIARTI000006685402, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : liste vide, absente du texte ; aucune perception, donc total nul et gratuité respectée.
+  définition cas.droits_de_garde_et_rétributions_perçus égal à []
+  assertion cas.total_perçu = 0 €
+  assertion cas.gratuité_respectée = vrai
+
+#[test]
+déclaration champ d'application TestFraisDeGardeCaisseDesDépôtsPerceptionPositive:
+  cas champ d'application FraisDeGardeCaisseDesDépôts
+
+champ d'application TestFraisDeGardeCaisseDesDépôtsPerceptionPositive:
+  # LEGIARTI000006685402, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : deux perceptions positives, absentes du texte ; 50 € + 25 € = 75 €.
+  définition cas.droits_de_garde_et_rétributions_perçus égal à [50 €; 25 €]
+  assertion cas.total_perçu = 75 €
+  assertion cas.gratuité_respectée = faux
+
+#[test]
+déclaration champ d'application TestFraisDeGardeCaisseDesDépôtsRestitutionSeule:
+  cas champ d'application FraisDeGardeCaisseDesDépôts
+
+champ d'application TestFraisDeGardeCaisseDesDépôtsRestitutionSeule:
+  # LEGIARTI000006685402, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : restitution d’un trop-perçu, absente du texte ; un montant négatif n’est pas une perception positive.
+  définition cas.droits_de_garde_et_rétributions_perçus égal à [(0 € - 30 €)]
+  assertion cas.total_perçu = (0 € - 30 €)
+  assertion cas.gratuité_respectée = vrai
+
+#[test]
+déclaration champ d'application TestFraisDeGardeCaisseDesDépôtsCompensationInterdite:
+  cas champ d'application FraisDeGardeCaisseDesDépôts
+
+champ d'application TestFraisDeGardeCaisseDesDépôtsCompensationInterdite:
+  # LEGIARTI000006685402, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : une perception positive et une restitution égale, absentes du texte ; le total est nul mais la gratuité n’est pas respectée.
+  définition cas.droits_de_garde_et_rétributions_perçus égal à [100 €; (0 € - 100 €)]
+  assertion cas.total_perçu = 0 €
+  assertion cas.gratuité_respectée = faux
+```
