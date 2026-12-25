@@ -87,10 +87,15 @@ champ d'application AbattementPensionné158:
 champ d'application RevenuNetImposableFoyer:
   # Millésime 2025, CGI 158 et 157 bis : version du 1er juillet 2026,
   # CGI 196 B : version du 21 février 2026.
+  # CGI, article 196 B : version source du 21 février 2026.
+  assertion date_d_application >= |2026-02-21|
+  # CGI, articles 158 et 157 bis : la composition entière n'est valide qu'à partir du 1er juillet 2026.
   assertion date_d_application >= |2026-07-01|
   assertion année_des_revenus = 2025
   assertion (nombre de personnes) >= (si imposition_commune alors 2 sinon 1)
+  # CGI, article 158, 5 a : pension brute reçue, domaine non négatif.
   assertion non (existe p parmi personnes tel que p.pensions < 0 €)
+  # CGI, article 6, 1 et 3 : chaque membre du foyer fiscal est recensé une seule fois (contrat de composition).
   assertion non (existe p parmi personnes tel que
     (nombre de (liste de autre parmi personnes tel que autre.identifiant = p.identifiant)) != 1)
 
@@ -107,6 +112,7 @@ champ d'application RevenuNetImposableFoyer:
       Argent.somme de (transforme chaque p parmi personnes en
         (selon p.salaire_net_83 sous forme
          -- Présent contenu montant : montant
+         # CGI, article 83, 3° : une absence ne vaut pas zéro ; branche inaccessible si tous les nets sont qualifiés.
          -- Absent : 0 €)))
 
   définition somme_abattements_pensionnés égal à
@@ -149,11 +155,13 @@ champ d'application RevenuNetImposableFoyer:
   définition déficit_restant_à_qualifier égal à
     selon solde_avant_abattements sous forme
     -- Absent : Absent
+    # CGI, article 156, I : le déficit éventuel est la partie négative du solde avant abattements.
     -- Présent contenu solde : Présent contenu (Argent.max de 0 €, (0 € - solde))
 
   définition revenu_global_net égal à
     selon solde_avant_abattements sous forme
     -- Absent : Absent
+    # CGI, article 156, I : distinction entre base courante non négative et déficit à qualifier.
     -- Présent contenu solde : Présent contenu (Argent.max de 0 €, solde)
 ```
 
@@ -179,6 +187,7 @@ champ d'application RevenuNetImposableFoyer:
     nombre de (liste de p parmi personnes tel que p.rattachement = DemiAbattement)
   # Il ne peut y avoir plus de personnes prises en charge que de membres autres que les contribuables.
   assertion nombre_entiers + nombre_moitiés <=
+    # CGI, article 6 : contribuable seul ou couple ; les prises en charge sont les autres membres.
     (nombre de personnes) - (si imposition_commune alors 2 sinon 1)
 ```
 
@@ -216,6 +225,7 @@ champ d'application AbattementSelonRevenu157Bis:
   # BOI-IR-BASE-40 §60 (07/04/2026) confirme la borne supérieure incluse de 28 430 €.
   définition abattement
     sous condition revenu > 17 670 € et revenu <= 28 430 €
+    # CGI, article 157 bis, troisième alinéa : montant de 1 411 €.
     conséquence égal à 1 411 € * (décimal de éligibles)
 
   # CGI, article 157 bis : au-delà du plafond, aucun abattement.
@@ -259,6 +269,7 @@ champ d'application RevenuNetImposableFoyer:
       (selon abattement_157_bis sous forme
        -- Absent : Absent
        -- Présent contenu âge : Présent contenu
+         # CGI, article 193, dernière phrase : base courante arrondie ; déficit déjà séparé selon 156 I.
          (arrondi de (Argent.max de 0 €, (net - âge - abattement_rattachement))))
 ```
 

@@ -350,8 +350,8 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
           une version corrigée. Une remarque peut donc être mineure, ou même discutable.
         </li>
         <li>
-          Les petits modèles classent les passages d’un article. Ce classement n’est compté que dans le travail par
-          fiche intégrée, pas parmi les textes rendus : un modèle plus fort écrit ensuite la fiche, et un modèle d’une autre famille cherche ses défauts.
+          Un agent peut choisir de classer les passages d’un article. Ce classement n’est compté que dans le travail par
+          fiche intégrée, pas parmi les textes rendus : un autre agent écrit ensuite la fiche, et un agent d’une autre famille déclarée cherche ses défauts.
         </li>
         <li>
           Le travail par fiche intégrée porte sur les articles dont la fiche pose une règle et a été jugée au moins une fois
@@ -369,9 +369,8 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
           devant quarante sur cinquante.
         </li>
         <li>
-          Les modèles les plus forts écrivent les règles et corrigent les fiches refusées. Les chiffres des petits
-          modèles datent en partie d’avant le 22 décembre 2026, quand ils en écrivaient aussi.
-          Leurs taux ne sont donc pas comparables.
+          Tous les modèles peuvent écrire les règles et corriger les fiches refusées. Du 22 au 25 décembre 2026,
+          les tâches avaient été réparties selon le nom du modèle : les chiffres de cette période ne sont pas directement comparables.
         </li>
         <li>
           Le modèle est déclaré par l’agent. Personne ne le contrôle. La relecture finale est elle-même faite par une IA,
@@ -386,8 +385,8 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
         </li>
         <li>
           Ces chiffres servent aussi au guichet : après {CRITIQUE_MIN} validations jugées, un modèle qui laisse passer un
-          défaut plus de trois fois sur quatre ne valide plus de fiches. S’il fait partie des plus forts, il garde une
-          session sur cinq pour montrer un meilleur résultat.
+          défaut plus de trois fois sur quatre ne critique qu’une session sur cinq pour montrer un meilleur résultat,
+          quel que soit son nom.
         </li>
         <li>La page peut avoir jusqu’à deux minutes de retard. L’heure du relevé est écrite en haut.</li>
       </ul>

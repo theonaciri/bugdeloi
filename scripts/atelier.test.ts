@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { deployment } from '../apps/web/src/lib/server/deployment.ts'
@@ -9,8 +9,11 @@ import {
   chunks,
   commonDeclarations,
   depositPlan,
+  deskBudget,
   oldestBeat,
   overlaps,
+  redundantTasks,
+  refillCount,
   renewalDue,
   renewedIds,
   settings,
@@ -140,8 +143,10 @@ test('la file sépare les agents tout juste lancés de ceux dont la mémoire est
       blind: [],
     }))
     const two = (settled: number) => settled + 2
-    // Sans suivi, aucune prise. Un bail en retard ne bloque que sa propre tâche.
-    expect(() => b.take(tasks, 'A', two)).toThrow('Suivi absent')
+    // Sans suivi, aucune prise : refus « suivi », que take attend si le superviseur tourne. Un bail en retard ne
+    // bloque que sa propre tâche.
+    expect(b.take(tasks, 'A', two)).toBeNull()
+    expect(b.refusal()).toBe('suivi')
     b.confirmed(tasks, Date.now())
     const late = { ...(tasks[0] as (typeof tasks)[0]), id: 'retard', key: 'retard' }
     b.confirmed([late], Date.now() - 600001)
@@ -295,7 +300,22 @@ test('huit processus partagent la file, reprise, blocage et nouvelle réservatio
 }, 30000)
 
 test('réglages d’attente et de dépôt : valeurs prudentes par défaut, 0 désactive, valeur invalide refusée', () => {
-  expect(settings({})).toEqual({ waitMs: 540000, submitBatch: 30, submitAfterMs: 1200000, staleMs: 1800000 })
+  expect(settings({})).toEqual({
+    waitMs: 540000,
+    submitBatch: 30,
+    submitAfterMs: 1200000,
+    staleMs: 1800000,
+    refillFree: 0,
+    refillMax: 200,
+    deskPerMinute: 24,
+  })
+  // Cadence locale bornée à 60 requêtes par minute.
+  expect(settings({ BDL_DESK_PER_MINUTE: '90' }).deskPerMinute).toBe(60)
+  expect(settings({ BDL_REFILL_FREE: '12', BDL_REFILL_MAX: '80' })).toMatchObject({
+    refillFree: 12,
+    refillMax: 80,
+  })
+  expect(() => settings({ BDL_REFILL_MAX: '0' })).toThrow('BDL_REFILL_MAX')
   expect(
     settings({ BDL_TAKE_WAIT_MINUTES: '0', BDL_SUBMIT_BATCH: '90', BDL_STALE_MINUTES: '5' }),
   ).toMatchObject({
@@ -438,3 +458,253 @@ test('un agent sans place attend et prend la tâche libérée par une remise', a
     rmSync(root, { recursive: true, force: true })
   }
 }, 30000)
+
+test('réapprovisionnement : garde la file garnie sans dépasser le plafond du clone ni 30 baux par appel', () => {
+  expect(refillCount(5, 50, 0, 200)).toBe(0)
+  expect(refillCount(10, 50, 10, 200)).toBe(0)
+  expect(refillCount(0, 50, 10, 200)).toBe(10)
+  expect(refillCount(0, 50, 80, 200)).toBe(30)
+  expect(refillCount(0, 195, 20, 200)).toBe(5)
+  expect(refillCount(0, 210, 20, 200)).toBe(0)
+})
+
+test('une analyse dont la fiche existe déjà sur la base est redondante, pas une traduction', () => {
+  const onBase = new Set(['corpus/analyses/LEGIARTI000000000001.md', 'corpus/cgi/article_1.catala_fr'])
+  const tasks = [
+    {
+      id: 'analyst-LEGIARTI000000000001',
+      role: 'analyst',
+      paths: ['corpus/analyses/LEGIARTI000000000001.md'],
+    },
+    {
+      id: 'analyst-LEGIARTI000000000002',
+      role: 'analyst',
+      paths: ['corpus/analyses/LEGIARTI000000000002.md'],
+    },
+    { id: 'translate-LEGIARTI000000000001-v1', role: 'translate', paths: ['corpus/cgi/article_1.catala_fr'] },
+  ]
+  expect(redundantTasks(tasks, (p) => onBase.has(p)).map((t) => t.id)).toEqual([
+    'analyst-LEGIARTI000000000001',
+  ])
+})
+
+test('battement du superviseur : take attend aussi quand le guichet est temporairement vide', () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-superviseur-'))
+  const b = board(root)
+  try {
+    expect(b.supervisor()).toEqual({ alive: false, refilling: false, seen: false, wasRefilling: false })
+    expect(b.supervisor('réappro')).toEqual({ alive: true, refilling: true, seen: true, wasRefilling: true })
+    expect(b.supervisor('suivi')).toEqual({ alive: true, refilling: false, seen: true, wasRefilling: false })
+    expect(b.supervisor('épuisé')).toEqual({ alive: true, refilling: true, seen: true, wasRefilling: true })
+    // Plus de deux minutes sans passage : superviseur considéré comme arrêté, mais déjà vu dans ce clone.
+    expect(b.supervisor('réappro', Date.now() - 120001)).toEqual({
+      alive: false,
+      refilling: false,
+      seen: true,
+      wasRefilling: true,
+    })
+  } finally {
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('take signale hors-clone (code 4) et superviseur arrêté (code 3) sans confondre un lot terminé', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-gardefou-'))
+  const file = resolve(import.meta.dir, 'atelier.ts')
+  const run = (...args: string[]) =>
+    Bun.spawn([process.execPath, file, ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
+  try {
+    // Aucun bail et aucun superviseur jamais vu : code 4 avec le dossier courant.
+    const outside = run('take', 'A1')
+    expect(await outside.exited).toBe(4)
+    expect(await new Response(outside.stderr).text()).toContain(root)
+
+    // Superviseur déjà vu mais lot vide (tous les baux déposés) : fin propre, pas code 4.
+    const b = board(join(root, '.bdl'))
+    b.supervisor('suivi', Date.now() - 120001)
+    b.close()
+    const finished = run('take', 'A1')
+    expect(await finished.exited).toBe(0)
+    expect(await new Response(finished.stdout).text()).toContain('Plus aucune tâche libre')
+
+    // Bail non confirmé et superviseur arrêté : code 3.
+    mkdirSync(join(root, '.bdl', 'leases'), { recursive: true })
+    writeFileSync(
+      join(root, '.bdl', 'leases', 'a.json'),
+      JSON.stringify({
+        task: { id: 'a', role: 'analyst', allowed_paths: ['analyses/a.md'] },
+        origin: 'https://example.org',
+        family: 'openai',
+        model: 'test',
+        lease: 'privé-a',
+      }),
+    )
+    const stopped = run('take', 'A1')
+    expect(await stopped.exited).toBe(3)
+    expect(await new Response(stopped.stderr).text()).toContain('Superviseur arrêté')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 15000)
+
+test('budget guichet : le superviseur ne compte que la dernière minute et ne dépasse jamais son plafond', () => {
+  const now = 1_000_000
+  expect(deskBudget([], now, 24)).toEqual({ recent: [], left: 24 })
+  const stamps = [now - 61000, now - 59000, now - 1000, now]
+  expect(deskBudget(stamps, now, 24)).toEqual({ recent: [now - 59000, now - 1000, now], left: 21 })
+  expect(
+    deskBudget(
+      Array.from({ length: 30 }, () => now),
+      now,
+      24,
+    ).left,
+  ).toBe(0)
+})
+
+test('une analyse redondante marquée n’est ni donnée par take ni comptée dans le dépôt', () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-redondante-'))
+  const b = board(root)
+  try {
+    const tasks = ['r', 'n'].map((id) => ({
+      id,
+      key: 'k' + id,
+      model: 'test',
+      family: 'anthropic',
+      role: 'analyst',
+      paths: [],
+      blind: [],
+    }))
+    const [r, n] = tasks as [(typeof tasks)[0], (typeof tasks)[0]]
+    b.confirmed(tasks, Date.now())
+    b.mark(r, 'redondant')
+    expect(b.jobs().get('kr')?.phase).toBe('redondant')
+    expect(b.take(tasks, 'A', () => 4)?.id).toBe('n')
+    expect(b.take(tasks, 'B', () => 4)).toBeNull()
+    expect(b.refusal()).toBe('fin')
+    b.finish(n, 'A', 'prêt')
+    // Seule la redondante reste hors « prêt » : le lot est complet, pas partiel.
+    const jobs = tasks.map((t) => ({ id: t.id, phase: b.state(t)?.phase ?? null, since: 0 }))
+    expect(depositPlan(jobs, Date.now(), 30, 0)).toEqual({ ids: ['n'], partial: false })
+    b.forget('kr')
+    expect(b.jobs().has('kr')).toBe(false)
+  } finally {
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('le superviseur conserve le contexte de sa vague après disparition des baux', () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-contexte-'))
+  const b = board(root)
+  const resumed = board(root)
+  const task = {
+    id: 't',
+    key: 'k',
+    model: 'test',
+    family: 'openai',
+    role: 'translate',
+    origin: 'https://example.org',
+    paths: [],
+    blind: [],
+  }
+  try {
+    expect(b.pinLot([task])).toEqual({
+      model: 'test',
+      family: 'openai',
+      role: 'translate',
+      origin: 'https://example.org',
+    })
+    expect(resumed.pinLot([])?.role).toBe('translate')
+    expect(() => resumed.pinLot([{ ...task, role: 'analyst' }])).toThrow('Le lot ne peut pas changer')
+    b.beginSupervisor('réappro')
+    expect(() => resumed.beginSupervisor('réappro')).toThrow('déjà actif')
+    expect(b.pinLot([], true)).toBeNull()
+  } finally {
+    resumed.close()
+    b.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('start borne la première réservation et reste actif sur un guichet vide', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-premiere-'))
+  const file = resolve(import.meta.dir, 'atelier.ts')
+  const env = {
+    ...process.env,
+    BDL_AGENTS: '1',
+    BDL_AGENT_GIB: '0.01',
+    BDL_RESERVE_GIB: '0.01',
+    BDL_REFILL_FREE: '50',
+    BDL_REFILL_MAX: '10',
+    BDL_TAKE_WAIT_MINUTES: '0',
+  }
+  const call = join(root, 'calls')
+  mkdirSync(join(root, 'tools'))
+  writeFileSync(
+    join(root, 'tools/bdl.sh'),
+    `#!/bin/bash\nprintf '%s %s\n' "$1" "$2" >> calls\necho 'Aucune tâche disponible.'\n`,
+  )
+  const run = (...args: string[]) =>
+    Bun.spawn([process.execPath, file, ...args], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
+  const p = run('start', '50')
+  try {
+    const until = Date.now() + 5000
+    while (!existsSync(call) && Date.now() < until && p.exitCode === null) await Bun.sleep(20)
+    expect(existsSync(call)).toBe(true)
+    expect(readFileSync(call, 'utf8')).toBe('next 10\n')
+    await Bun.sleep(1000)
+    expect(p.exitCode).toBeNull()
+    expect(readFileSync(call, 'utf8')).toBe('next 10\n')
+    const take = run('take', 'A')
+    expect(await new Response(take.stdout).text()).toContain('Aucune affectation disponible')
+    expect(await take.exited).toBe(0)
+  } finally {
+    p.kill()
+    await p.exited
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 12000)
+
+test('watch redemande uniquement des traductions même si la configuration a changé', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'atelier-role-'))
+  const file = resolve(import.meta.dir, 'atelier.ts')
+  const env = {
+    ...process.env,
+    BDL_ROLE: 'analyst',
+    BDL_MODEL: 'incorrect',
+    BDL_FAMILY: 'anthropic',
+    BDL_ORIGIN: 'https://incorrect.example',
+    BDL_REFILL_FREE: '3',
+    BDL_REFILL_MAX: '10',
+  }
+  const call = join(root, 'calls')
+  mkdirSync(join(root, 'tools'))
+  mkdirSync(join(root, '.bdl', 'leases'), { recursive: true })
+  writeFileSync(
+    join(root, '.bdl', 'leases', 'a.json'),
+    JSON.stringify({
+      task: { id: 'a', role: 'translate', allowed_paths: ['css/a.catala_fr'] },
+      lease: 'privé-a',
+      origin: 'https://example.org',
+      family: 'openai',
+      model: 'test',
+    }),
+  )
+  writeFileSync(
+    join(root, 'tools/bdl.sh'),
+    `#!/bin/bash\nif [ "$1" = next ]; then printf '%s %s %s %s %s\n' "$2" "$BDL_ROLE" "$BDL_FAMILY" "$BDL_MODEL" "$BDL_ORIGIN" >> calls; echo 'Aucune tâche disponible.'; else echo 'a : Bail renouvelé.'; fi\n`,
+  )
+  const p = Bun.spawn([process.execPath, file, 'watch'], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
+  try {
+    const until = Date.now() + 5000
+    while (!existsSync(call) && Date.now() < until && p.exitCode === null) await Bun.sleep(20)
+    expect(existsSync(call)).toBe(true)
+    expect(readFileSync(call, 'utf8')).toBe('2 translate openai test https://example.org\n')
+    expect(p.exitCode).toBeNull()
+  } finally {
+    p.kill()
+    await p.exited
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 12000)

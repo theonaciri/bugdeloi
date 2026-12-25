@@ -10,15 +10,25 @@
  * Une PR qui ne correspond pas exactement à un train enregistré n'est jamais touchée. Un passage fait, dans l'ordre :
  * 1. pour chaque train ouvert, retirer les fiches que la relecture ou la CI met en cause et les rendre au guichet
  *    avec la remarque. Les autres fiches du train ne l'attendent pas ;
- * 2. fusionner un train vert et relu, au SHA contrôlé (AGENTS.md §10). Sans relecture après DELAI_RELECTURE_MS,
- *    les fiches sans interface partent, les fiches calculables repassent dans un train suivant ;
+ * 2. fusionner un train vert et relu, au SHA contrôlé (AGENTS.md §10). Aucune fiche ne part sans relecture : une exclusion
+ *    à tort retire une règle du corpus sans que rien ne le montre ;
  * 3. ouvrir un nouveau train quand assez de fiches attendent.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from '../packages/db/node_modules/drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  or,
+  sql,
+} from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
@@ -34,7 +44,6 @@ export const REGLAGES = {
   attenteMs: 10 * 60_000,
   trainsOuverts: 8,
   trainsBloques: 3,
-  relectureMs: 2 * 60 * 60_000,
   /** La relecture vient en deux minutes. Au-delà de ce délai, si une PR plus récente a eu la sienne, ce train a été oublié. */
   oubliMs: 20 * 60_000,
 }
@@ -70,14 +79,40 @@ export type Decision =
   | { action: 'detacher'; paths: string[] }
   | { action: 'clore' }
   | { action: 'fusionner' }
-  | { action: 'delester' }
   | { action: 'examiner'; raison: string }
   | { action: 'attendre'; raison: string }
 
+const EN_LETTRES = ['une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix']
+
+/**
+ * Nombre de fichiers qu'une revue dit avoir lus, 0 si elle n'annonce aucune relecture achevée (docs/review/consignes-corpus.md) :
+ * « Relecture terminée au SHA … » vaut pour toute la PR, « Relecture statique des quatre fiches au SHA … » pour quatre fichiers.
+ * Le SHA est celui du commit commenté. Un compte rendu en cours, partiel ou sans nombre ne compte pas.
+ */
+export function fichiersRelus({ body, commit }: { body: string; commit: { oid: string } | null }): number {
+  // Forme fermée : le nombre porte sur des fichiers, et rien ne s'intercale entre l'annonce, le SHA et la ponctuation.
+  const annonce =
+    /^[\s#*>]*(?:relecture (terminée)|(?:relecture|revue) statique (?:des (\p{L}+|\d+) (?:fichiers|fiches|traductions|analyses)|de la (?:fiche|traduction)|du fichier)(?: N[12]| v\d+)*) au SHA `?([0-9a-f]{7,40})`?(?=\s?[.,:]|\s*$)([^.;]*)/iu.exec(
+      body,
+    )
+  if (!commit || !annonce || !commit.oid.startsWith((annonce[3] ?? '').toLowerCase())) return 0
+  // Filet, au cas où la suite dirait que rien n'a été lu.
+  if (
+    /impossible|inaccessible|incompl[eè]t|partielle|interrompue|reportée|je (?:poursuis|continue|passe)|reste(?:nt)? à (?:lire|relire|examiner)|pas (?:re)?lu|pas pu (?:l[ae]s? |tout )?(?:re)?lire/i.test(
+      body.slice(0, 400),
+    ) ||
+    /en cours|à suivre/i.test(annonce[4] ?? '')
+  )
+    return 0
+  if (annonce[1]) return Number.POSITIVE_INFINITY
+  // « de la fiche », « d'une traduction » : un seul fichier.
+  const nombre = annonce[2] ?? '1'
+  return /^\d+$/.test(nombre) ? Number(nombre) : EN_LETTRES.indexOf(nombre.toLowerCase()) + 1
+}
 const ATTEND_RELECTURE = 'relecture en cours'
 
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
-export function decider(train: Train, now: number, relectureMs = REGLAGES.relectureMs): Decision {
+export function decider(train: Train): Decision {
   if (train.tronque)
     return { action: 'examiner', raison: 'trop de fils, de fichiers ou de contrôles pour décider' }
   const attendus = new Set(train.attendus)
@@ -103,9 +138,7 @@ export function decider(train: Train, now: number, relectureMs = REGLAGES.relect
   if (etats.includes('failure')) return { action: 'examiner', raison: 'un contrôle exigé a échoué' }
   if (etats.includes('pending')) return { action: 'attendre', raison: 'contrôles en cours' }
   if (train.relectures.length > 0) return { action: 'fusionner' }
-  return now - train.createdAt >= relectureMs
-    ? { action: 'delester' }
-    : { action: 'attendre', raison: ATTEND_RELECTURE }
+  return { action: 'attendre', raison: ATTEND_RELECTURE }
 }
 
 /** Fiches citées par les diagnostics de check-corpus-pr et check-sheets. */
@@ -128,7 +161,14 @@ const VERBES = { analyst: 'Analyser', translate: 'Traduire' } as const
 type Role = keyof typeof VERBES
 
 export function messageCommit(
-  depots: { taskId: string; family: string; model: string; role: string }[],
+  depots: {
+    taskId: string
+    family: string
+    model: string
+    role: string
+    auteur?: string | undefined
+    remaniee?: boolean
+  }[],
 ): string {
   const [premier] = depots
   if (!premier) throw new Error('Commit sans dépôt')
@@ -136,6 +176,17 @@ export function messageCommit(
     `${VERBES[premier.role as Role]} ${depots.length} article${depots.length > 1 ? 's' : ''} au guichet (${premier.model})`,
     '',
     ...depots.map((d) => `BugDeLoi-Task: ${d.taskId}`),
+    ...depots.flatMap((d) =>
+      d.auteur
+        ? [
+            d.remaniee
+              ? `BugDeLoi-Origine: ${d.taskId}, proposition initiale de « ${d.auteur} » par /api/traductions, corrigée ou arbitrée au guichet`
+              : `BugDeLoi-Origine: ${d.taskId}, dépôt externe par /api/traductions, auteur « ${d.auteur} »`,
+          ]
+        : [],
+    ),
+    // Gardé par la fusion en un seul commit : l'auteur reste nommé sur main.
+    ...[...new Set(depots.flatMap((d) => (d.auteur ? [`Co-authored-by: ${signature(d.auteur)}`] : [])))],
     `BugDeLoi-Role: ${premier.role}`,
     `BugDeLoi-Family: ${premier.family}`,
     `BugDeLoi-Model: ${premier.model}`,
@@ -238,7 +289,7 @@ function lirePr(branche: string): NoeudPr | undefined {
   return data.repository.pullRequests.nodes.find((pr) => !pr.isCrossRepository && pr.headRefName === branche)
 }
 
-function branchesOuvertes(): string[] {
+function branchesOuvertes(prefixe = BRANCHE): string[] {
   const { sortie } = commande(
     [
       'gh',
@@ -256,7 +307,7 @@ function branchesOuvertes(): string[] {
     RACINE,
   )
   return (JSON.parse(sortie) as { headRefName: string; isCrossRepository: boolean }[])
-    .filter((pr) => !pr.isCrossRepository && pr.headRefName.startsWith(BRANCHE))
+    .filter((pr) => !pr.isCrossRepository && pr.headRefName.startsWith(prefixe))
     .map((pr) => pr.headRefName)
 }
 
@@ -300,7 +351,11 @@ export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []
     createdAt: Date.parse(pr.createdAt),
     checks,
     relectures: duDepot
-      .filter((r) => (r.state === 'COMMENTED' || r.state === 'APPROVED') && r.body.trim().length > 40)
+      .filter(
+        (r) =>
+          (r.state === 'COMMENTED' || r.state === 'APPROVED') &&
+          fichiersRelus(r) >= Math.max(1, pr.files.totalCount),
+      )
       .flatMap((r) => (r.commit ? [r.commit.oid] : [])),
     // Le dernier avis tranché de chaque relecteur compte, pas ceux qu'il a remplacés.
     bloque: [...avis.values()].includes('CHANGES_REQUESTED'),
@@ -656,8 +711,8 @@ async function consignerFusion(branche: string, numero: number, fichiers: string
   })
 }
 
-/** Fusionne si l'état relu à l'instant donne encore `attendue`. Rien ne s'intercale entre la lecture et la fusion. */
-async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
+/** Fusionne si l'état relu à l'instant le permet encore. Rien ne s'intercale entre la lecture et la fusion. */
+async function fusionner(branche: string) {
   const avant = lirePr(branche)
   if (avant?.state !== 'OPEN') return
   // Contrôles lents d'abord (base, Git), puis une dernière lecture de GitHub juste avant la fusion. `gh` refuse en
@@ -666,15 +721,12 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
   const pr = lirePr(branche)
   if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head) return
   const frais = lireTrain(pr, train.attendus, train.rendus)
-  const decision = decider(
-    {
-      ...frais,
-      relectures: frais.relectures.filter((r) => train.relectures.includes(r)),
-      alteres: train.alteres,
-    },
-    Date.now(),
-  )
-  if (decision.action !== attendue)
+  const decision = decider({
+    ...frais,
+    relectures: frais.relectures.filter((r) => train.relectures.includes(r)),
+    alteres: train.alteres,
+  })
+  if (decision.action !== 'fusionner')
     return log(
       `train #${train.number} : état changé avant la fusion (${decision.action}), revu au prochain passage`,
     )
@@ -698,10 +750,6 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
   )
   await consignerFusion(branche, train.number, train.fichiers, new Date())
   log(`train #${train.number} fusionné`)
-  const motif =
-    attendue === 'fusionner'
-      ? 'relecture reçue'
-      : 'fiches sans interface seulement, aucune relecture dans le délai'
   commande(
     [
       'gh',
@@ -711,7 +759,7 @@ async function fusionner(branche: string, attendue: 'fusionner' | 'delester') {
       '--repo',
       REPO,
       '--body',
-      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, ${motif}, aucun fil ouvert.`,
+      `Décision : fusion au SHA \`${train.head}\`. Motif : \`verify\`, \`corpus-check\` et \`coderabbit-gate\` verts, relecture reçue, aucun fil ouvert.`,
     ],
     RACINE,
     true,
@@ -771,9 +819,9 @@ export function oublies(trains: Train[], now: number, oubliMs = REGLAGES.oubliMs
  * Dernière réponse de GitHub avant de fermer un train oublié : toujours ouvert, au même commit, sans aucune revue, même
  * courte, ni remarque. Le reste a été contrôlé pendant le passage.
  */
-export function toujoursOublie(avant: Train, pr: NoeudPr | undefined, now: number): boolean {
+export function toujoursOublie(avant: Train, pr: NoeudPr | undefined): boolean {
   if (pr?.state !== 'OPEN' || pr.headRefOid !== avant.head || pr.reviews.totalCount > 0) return false
-  const decision = decider({ ...lireTrain(pr, avant.attendus, avant.rendus), alteres: avant.alteres }, now)
+  const decision = decider({ ...lireTrain(pr, avant.attendus, avant.rendus), alteres: avant.alteres })
   return decision.action === 'attendre' && decision.raison === ATTEND_RELECTURE
 }
 
@@ -782,7 +830,7 @@ export function toujoursOublie(avant: Train, pr: NoeudPr | undefined, now: numbe
  * s'intercale entre la lecture de GitHub et la fermeture.
  */
 function rouvrirAilleurs(train: Train) {
-  if (!toujoursOublie(train, lirePr(train.branch), Date.now())) return
+  if (!toujoursOublie(train, lirePr(train.branch))) return
   fermer(
     train,
     'Relecture jamais venue, alors que des PR plus récentes ont eu la leur : ces fichiers repartent dans une nouvelle PR.',
@@ -1017,11 +1065,14 @@ async function ouvrir(role: Role): Promise<boolean> {
     const reprise = reprises.get(d.taskId)
     return Boolean(reprise) && (!reprise?.depuis || d.createdAt > new Date(reprise.depuis))
   }
+  const origines = await originesExternes(depots.map((d) => d.taskId))
   const places = new Map(
     depots.map((d) => {
       const fichier = join(DEPOT, d.path)
       const publie = existsSync(fichier) ? readFileSync(fichier, 'utf8') : null
-      return [d.id, placeDuDepot(d, publie, reprend(d))]
+      const place = placeDuDepot(d, publie, reprend(d))
+      // Un dépôt externe ne fait qu'ajouter au corpus : il ne remplace jamais un fichier de main.
+      return [d.id, origines.has(d.taskId) && place !== 'ajouter' ? 'ecarter' : place]
     }),
   )
   const deja = depots.filter((d) => places.get(d.id) === 'ecarter')
@@ -1065,12 +1116,31 @@ async function ouvrir(role: Role): Promise<boolean> {
   depots = depots.filter((d) => pris.some((p) => p.id === d.id))
   if (depots.length === 0) return false
 
-  const groupes = Map.groupBy(depots, (d) => `${d.family}\n${d.model}`)
+  const groupes = Map.groupBy(depots, (d) => {
+    const auteur = origines.get(d.taskId)?.auteur ?? ''
+    return `${d.family}\n${d.model}\n${auteur}\n${resteAuteur(d.handle, auteur)}`
+  })
   for (const groupe of groupes.values()) {
     git('add', '--', ...groupe.map((d) => d.path))
-    git('commit', '--quiet', '-m', messageCommit(groupe))
+    const auteur = origines.get(groupe[0]?.taskId ?? '')?.auteur
+    const signe = auteur !== undefined && resteAuteur(groupe[0]?.handle ?? '', auteur)
+    git(
+      'commit',
+      '--quiet',
+      ...(signe ? [`--author=${signature(auteur)}`] : []),
+      '-m',
+      messageCommit(groupe.map((d) => ({ ...d, auteur, remaniee: !signe }))),
+    )
   }
   git('push', '--quiet', 'origin', `HEAD:refs/heads/${branche}`)
+  const externes = new Map(
+    depots.flatMap((d) => {
+      const origine = origines.get(d.taskId)
+      return origine
+        ? [[d.taskId, { ...origine, remaniee: !resteAuteur(d.handle, origine.auteur) }] as const]
+        : []
+    }),
+  )
   const calculables = depots.filter((d) => /```catala/.test(d.content)).length
   const url = commande(
     [
@@ -1084,9 +1154,11 @@ async function ouvrir(role: Role): Promise<boolean> {
       '--head',
       branche,
       '--title',
-      `${VERBES[role]} ${depots.length} articles (guichet)`,
+      `${externes.size ? '[Auteur externe] ' : ''}${VERBES[role]} ${depots.length} articles (guichet)`,
       '--body',
-      role === 'translate' ? corpsTraductions(depots) : corpsPr(depots, calculables),
+      role === 'translate'
+        ? corpsOrigines(externes) + corpsTraductions(depots)
+        : corpsPr(depots, calculables),
     ],
     RACINE,
   ).sortie
@@ -1104,6 +1176,51 @@ async function ouvrir(role: Role): Promise<boolean> {
   return true
 }
 
+/**
+ * Tâches dont un auteur a déposé sans compte GitHub. La recherche porte sur la tâche : après un arbitrage ou une
+ * correction, le dépôt publié est celui d'un autre agent.
+ */
+async function originesExternes(taches: string[]): Promise<Map<string, { auteur: string }>> {
+  if (taches.length === 0) return new Map()
+  const lignes = await db
+    .select({ taskId: workSubmission.taskId, handle: workSubmission.handle })
+    .from(workSubmission)
+    .where(
+      and(
+        inArray(workSubmission.taskId, taches),
+        like(workSubmission.handle, 'api:%'),
+        // Une traduction rouverte est corrigée par le guichet : elle remplace le fichier et ne garde pas cette origine.
+        sql`not exists (select 1 from ${deskTask}
+          where ${deskTask.id} = ${workSubmission.taskId} and ${deskTask.payload} ? 'retraduction')`,
+      ),
+    )
+  return new Map(lignes.map((l) => [l.taskId, { auteur: l.handle.slice(4) }]))
+}
+
+/** Auteur Git d'un dépôt externe. Le domaine `.invalid` ne désigne aucune personne ni aucun compte. */
+/**
+ * Le dépôt externe n'est l'auteur que si la version retenue est restée la sienne. Après un arbitrage ou une correction,
+ * le guichet a pu réécrire les règles : le déposant garde le crédit de la proposition, pas la signature.
+ */
+export const resteAuteur = (handle: string, auteur: string) => handle === `api:${auteur}`
+
+export const signature = (auteur: string) => `${auteur} (dépôt externe) <${auteur}@depot-externe.invalid>`
+
+export function corpsOrigines(origines: Map<string, { auteur: string; remaniee?: boolean }>): string {
+  if (origines.size === 0) return ''
+  const lignes = [...origines].map(([tache, o]) =>
+    o.remaniee
+      ? `> - \`${tache}\` : proposé par « ${o.auteur} », puis corrigé ou arbitré au guichet.`
+      : `> - \`${tache}\` : écrit par « ${o.auteur} ».`,
+  )
+  return `> [!IMPORTANT]
+> **Le titulaire du compte qui ouvre cette PR n'est pas l'auteur des traductions ci-dessous.** Elles ont été
+> déposées sans compte GitHub par \`/api/traductions\`. Les pseudos sont déclarés et non vérifiés.
+${lignes.join('\n')}
+
+`
+}
+
 function corpsTraductions(
   depots: { node: string; path: string; model: string; content: string; divergences: string[] }[],
 ): string {
@@ -1116,6 +1233,8 @@ function corpsTraductions(
   return `${depots.length} traductions N2 écrites par formulaire au guichet.
 
 Contrôles déjà passés : texte officiel et interface recopiés par le serveur, compilation et tests avec Catala 1.3.2, constantes citées. Un second agent, qui n'avait que le texte et l'interface, a écrit des tests ; en cas de désaccord, un troisième a tranché. Ces tests d'agents ne valent pas un oracle N3.
+
+**Exclusions.** Une ligne « exclusion » retire l'article du corpus calculé : cherche-y d'abord une obligation, une assimilation, une affectation ou un renvoi conditionnel oublié.
 
 **Relecture.** Une remarque posée sur une traduction la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres ne l'attendent pas. Si le défaut vient de la fiche d'analyse, commencer la remarque par « Fiche : ».
 
@@ -1160,11 +1279,13 @@ function corpsPr(
   const ligne = (d: (typeof depots)[number]) => {
     const titre = /^# Article (.+)$/m.exec(d.content)?.[1] ?? d.node
     const lecture = parcours(d)
-    return `| ${titre} | \`${d.node}\` | ${/```catala/.test(d.content) ? 'avec interface' : 'hors périmètre'} | ${lecture} | ${d.model} |`
+    return `| ${titre} | \`${d.node}\` | ${/```catala/.test(d.content) ? 'avec interface' : /^## Règles non chiffrées/m.test(d.content) ? 'règle non chiffrée' : '**exclusion**'} | ${lecture} | ${d.model} |`
   }
   return `${depots.length} fiches N1 écrites par formulaire au guichet, dont ${calculables} avec une interface à relire en priorité.
 
 Contrôles déjà passés : chaque segment du texte est classé, chaque montant, taux, délai et date est expliqué, un exemple est associé à chaque borne (valeur contrôlée pour les montants et taux en chiffres). Le tableau dit, fiche par fiche, qui l'a relue avant cette PR.
+
+**Exclusions.** Une ligne « exclusion » retire l'article du corpus calculé : cherche-y d'abord une obligation, une assimilation, une affectation ou un renvoi conditionnel oublié.
 
 **Relecture.** Une remarque posée sur une fiche la retire de cette PR et la renvoie au guichet avec le texte de la remarque. Les autres fiches ne l'attendent pas. Une bonne remarque cite le segment et donne un cas concret où la fiche conclut à tort.
 
@@ -1188,23 +1309,211 @@ async function detacher(branche: string, paths: string[]) {
     )
 }
 
-/** Sans relecture dans le délai : seules les fiches sans interface partent. GitHub d'abord : `detacher` reprend. */
-async function delester(train: Train) {
-  const calculables = (await depotsDuTrain(train.branch))
-    .filter((d) => /```catala/.test(d.content))
-    .map((d) => d.path)
-  if (calculables.length === 0) return fusionner(train.branch, 'delester')
-  retirerDeLaBranche(
-    train,
-    calculables,
-    'Aucune relecture reçue dans le délai : ces fiches repartent dans un train suivant.',
+/**
+ * Une fiche que personne n'a approuvée par critique retourne au guichet, même déjà retenue ou partie dans un train.
+ * Sa PR la perd au passage : la base ne l'attend plus. La règle vaut pour tous les modèles.
+ */
+export async function rappelerSansCritique(base: Pick<typeof db, 'transaction'> = db): Promise<number> {
+  return base.transaction(
+    async (tx) => {
+      const rappelees = await tx
+        .update(workSubmission)
+        // La branche reste notée : le passage retrouve ainsi une PR qui vient de perdre sa dernière fiche, et la ferme.
+        .set({ status: 'a_critiquer', prNumber: null })
+        .where(
+          and(
+            eq(workSubmission.role, 'analyst'),
+            inArray(workSubmission.status, ['retenue', 'en_pr']),
+            or(
+              isNull(workSubmission.reviewerFamily),
+              eq(workSubmission.reviewerFamily, workSubmission.family),
+            ),
+          ),
+        )
+        .returning({ taskId: workSubmission.taskId })
+      if (rappelees.length > 0)
+        await tx
+          .update(deskTask)
+          .set({ completedAt: null, releaseReason: null, priority: PRIORITE_CRITIQUE })
+          .where(
+            inArray(
+              deskTask.id,
+              rappelees.map((d) => d.taskId),
+            ),
+          )
+      return rappelees.length
+    },
+    { accessMode: 'read write' },
   )
-  await detacher(train.branch, calculables)
-  log(`train #${train.number} : ${calculables.length} fiche(s) calculable(s) reportée(s)`)
+}
+/** Reprend les éventuels dépôts externes directs déjà retenus sans tests indépendants. */
+export async function rappelerTraductionsExternes(
+  base: Pick<typeof db, 'transaction'> = db,
+): Promise<number> {
+  return base.transaction(
+    async (tx) => {
+      const rappelees = await tx
+        .update(workSubmission)
+        .set({ status: 'lecture', step: 'traduction', prNumber: null })
+        .where(
+          and(
+            eq(workSubmission.role, 'translate'),
+            like(workSubmission.handle, 'api:%'),
+            inArray(workSubmission.status, ['retenue', 'en_pr']),
+            eq(workSubmission.step, 'lecture'),
+            isNull(workSubmission.reviewerFamily),
+          ),
+        )
+        .returning({ taskId: workSubmission.taskId })
+      if (rappelees.length)
+        await tx
+          .update(deskTask)
+          .set({ completedAt: null, releaseReason: null, priority: 10 })
+          .where(
+            inArray(
+              deskTask.id,
+              rappelees.map((d) => d.taskId),
+            ),
+          )
+      return rappelees.length
+    },
+    { accessMode: 'read write' },
+  )
+}
+
+/** Même valeur que `PRIORITE_CRITIQUE` du guichet (apps/web/src/lib/server/desk.ts). */
+const PRIORITE_CRITIQUE = 25
+
+const RECEPTION = 'reception/'
+const RECEPTIONS_OUVERTES = 8
+const RECEPTIONS_PAR_PASSAGE = 4
+
+/** Un aperçu ne constitue jamais un dépôt prêt à intégrer. La branche a sa propre garde, même hors brouillon. */
+export const brancheReception = (id: number) => `${RECEPTION}${id}`
+
+export function receptionEnAttente(d: Pick<Depot, 'role' | 'step' | 'status' | 'handle'>): boolean {
+  return (
+    d.role === 'translate' && d.step === 'traduction' && d.status === 'lecture' && d.handle.startsWith('api:')
+  )
+}
+
+/** Les propositions externes compilées sont visibles sans attendre la relecture ; elles restent dans la file
+ * de tests aveugles. Un aperçu n’est jamais un train et n’utilise pas les places de départ des trains. */
+async function receptions() {
+  const branches = branchesOuvertes(RECEPTION)
+  let ouvertes = branches.length
+  for (const branche of branches) {
+    const id = Number(branche.slice(RECEPTION.length))
+    if (!Number.isSafeInteger(id) || id <= 0 || brancheReception(id) !== branche) continue
+    const [d] = await db.select().from(workSubmission).where(eq(workSubmission.id, id)).limit(1)
+    if (d && receptionEnAttente(d)) continue
+    const pr = lirePr(branche)
+    if (pr?.state !== 'OPEN') continue
+    commande(
+      [
+        'gh',
+        'pr',
+        'close',
+        String(pr.number),
+        '--repo',
+        REPO,
+        '--comment',
+        'Fin de l’aperçu : la proposition a poursuivi son circuit au guichet ou a été écartée. Seule la PR de train validée pourra être intégrée.',
+      ],
+      RACINE,
+    )
+    ouvertes--
+  }
+  if (ouvertes >= RECEPTIONS_OUVERTES) return
+  // Les branches sont déterministes : une interruption entre push et création de PR se reprend au même endroit.
+  const candidats = await db
+    .select()
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.role, 'translate'),
+        eq(workSubmission.step, 'traduction'),
+        eq(workSubmission.status, 'lecture'),
+        like(workSubmission.handle, 'api:%'),
+        isNull(workSubmission.train),
+      ),
+    )
+    .orderBy(asc(workSubmission.id))
+    .limit(RECEPTIONS_PAR_PASSAGE * 8)
+  let creees = 0
+  for (const d of candidats) {
+    if (ouvertes >= RECEPTIONS_OUVERTES || creees >= RECEPTIONS_PAR_PASSAGE) break
+    if (!receptionEnAttente(d) || !FICHE.test(d.path)) continue
+    const branche = brancheReception(d.id)
+    // Le marqueur de réception reste sur le dépôt initial. Ne pas écrire prNumber : les statistiques de relecture
+    // comptent seulement les PR de train. Une fermeture manuelle est respectée.
+    const deja = lirePr(branche)
+    if (deja) {
+      await db.update(workSubmission).set({ train: branche }).where(eq(workSubmission.id, d.id))
+      continue
+    }
+    const auteur = d.handle.slice(4)
+    const chemin = join(DEPOT, d.path)
+    const distante = `origin/${branche}`
+    if (commande(['git', 'rev-parse', '--verify', distante], DEPOT, true).ok) {
+      // Crash après push, avant la création de PR : réutiliser uniquement l'arbre attendu.
+      placer(branche, distante)
+      const depart = pointDeDepart(distante)
+      if (
+        git('diff', '--name-only', depart, 'HEAD') !== d.path ||
+        !existsSync(chemin) ||
+        readFileSync(chemin, 'utf8') !== d.content
+      )
+        continue
+    } else {
+      placer(branche, 'origin/main')
+      if (existsSync(chemin)) continue
+      mkdirSync(dirname(chemin), { recursive: true })
+      writeFileSync(chemin, d.content)
+      git('add', '--', d.path)
+      git(
+        'commit',
+        '--quiet',
+        `--author=${signature(auteur)}`,
+        '-m',
+        `Aperçu de proposition externe ${d.node} (non admise)\n\nBugDeLoi-Family: local-autre\nBugDeLoi-Origine: dépôt externe non vérifié « ${auteur} »`,
+      )
+      git('push', '--quiet', 'origin', `HEAD:refs/heads/${branche}`)
+    }
+    const url = commande(
+      [
+        'gh',
+        'pr',
+        'create',
+        '--repo',
+        REPO,
+        '--base',
+        'main',
+        '--head',
+        branche,
+        '--draft',
+        '--title',
+        `[Proposition externe] ${d.node}`,
+        '--body',
+        `Proposition de « ${auteur} » (pseudo déclaré non vérifié). Le serveur a compilé la traduction et passé les tests de l’auteur. Les tests aveugles et la relecture restent à faire. **Cette PR ne sera jamais fusionnée :** une traduction admise partira dans un train distinct.\n\nTâche : \`${d.taskId}\`.`,
+      ],
+      RACINE,
+    ).sortie
+    const numero = Number(/\/pull\/(\d+)/.exec(url)?.[1])
+    if (!Number.isSafeInteger(numero) || numero <= 0) throw Error('Numéro de réception invalide')
+    await db.update(workSubmission).set({ train: branche }).where(eq(workSubmission.id, d.id))
+    log(`réception ouverte : ${url}`)
+    creees++
+    ouvertes++
+  }
 }
 
 async function passage() {
   preparerDepot()
+  const externes = dryRun ? 0 : await rappelerTraductionsExternes()
+  if (externes) log(`${externes} dépôt(s) externe(s) rappelé(s) pour tests aveugles`)
+  const rappelees = dryRun ? 0 : await rappelerSansCritique()
+  if (rappelees > 0) log(`${rappelees} fiche(s) rappelée(s) pour critique`)
   const branches = await db
     .selectDistinct({ train: workSubmission.train })
     .from(workSubmission)
@@ -1235,21 +1544,20 @@ async function passage() {
       ouverts++
       if (!dryRun) await sortirDepasses(branche)
       const train = await etatDuTrain(branche, pr)
-      const decision = decider(train, Date.now())
+      const decision = decider(train)
       const raison = 'raison' in decision ? `, ${decision.raison}` : ''
       log(`train #${train.number} (${train.fichiers.length} fiches) : ${decision.action}${raison}`)
       attendent.push(train)
       if (dryRun) continue
       if (decision.action === 'retirer') await retirer(train, decision.paths)
       else if (decision.action === 'clore') clore(train)
-      else if (decision.action === 'delester') await delester(train)
       else if (decision.action === 'examiner') {
         await examiner(train, decision.raison)
         // Un train bloqué ne retient pas les départs, tant qu'il reste rare.
         ouverts--
         bloques++
       } else if (decision.action === 'detacher') await detacher(branche, decision.paths)
-      else if (decision.action === 'fusionner') await fusionner(branche, 'fusionner')
+      else if (decision.action === 'fusionner') await fusionner(branche)
     } catch (error) {
       // Un train en panne n'arrête pas les autres. Le passage suivant repart de l'état réel sur GitHub.
       console.error(`[intégrateur] ${branche} :`, error instanceof Error ? error.message : error)
@@ -1273,10 +1581,12 @@ async function passage() {
     process.exitCode = 1
   }
   git('fetch', '--quiet', 'origin')
+  // Les trains gardent leur capacité ; les aperçus sont servis ensuite, avec leur propre budget.
   for (const role of ['analyst', 'translate', 'analyst', 'translate'] as const) {
     if (ouverts >= REGLAGES.trainsOuverts || bloques >= REGLAGES.trainsBloques) break
     if (await ouvrir(role)) ouverts++
   }
+  if (!dryRun) await receptions()
 }
 
 if (import.meta.main) {

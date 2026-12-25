@@ -29,7 +29,7 @@ export const alreadyTranslatedTask = sql`(${deskTask.role} = 'translate' and ${d
  * traduction qui attend une nouvelle fiche (priorité négative) : le guichet ne la donnerait pas.
  */
 export const neededDeskTask = sql`(${deskTask.priority} >= 0 and not ${alreadyTranslatedTask}
-  and not (${deskTask.role} = 'analyst' and exists (select 1 from ${articleStatus}
+  and not (${deskTask.role} = 'analyst' and not ${deskTask.payload} ? 'revision' and exists (select 1 from ${articleStatus}
     where ${articleStatus.articleId} = ${deskTask.payload}->>'node' and ${articleStatus.level} <> 'N0')))`
 
 /**

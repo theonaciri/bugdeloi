@@ -5,14 +5,18 @@ import Term from '#lib/components/Term.svelte'
 const CATEGORY_LIST = [
   { key: 'calculable', label: 'Calculable' },
   { key: 'mixte', label: 'Mixte (calculable + appréciation / hors périmètre)' },
-  { key: 'hors_perimetre', label: 'Hors périmètre' },
+  { key: 'non_chiffre', label: 'Règle non chiffrée' },
+  { key: 'hors_perimetre', label: 'Hors périmètre, relu' },
+  { key: 'a_relire', label: 'Exclusion à relire' },
   { key: 'autre', label: 'À préciser' },
 ] as const
 
 const CATEGORY_LABEL: Record<string, string> = {
   calculable: 'Calculable',
   mixte: 'Mixte',
-  hors_perimetre: 'Hors périmètre',
+  non_chiffre: 'Règle non chiffrée',
+  hors_perimetre: 'Hors périmètre, relu',
+  a_relire: 'Exclusion à relire',
   autre: 'À préciser',
 }
 

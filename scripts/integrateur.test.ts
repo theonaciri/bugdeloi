@@ -5,18 +5,23 @@ import { join } from 'node:path'
 import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
   aRelancer,
+  brancheReception,
   composer,
+  corpsOrigines,
   decider,
   depassee,
   fichesEnErreur,
+  fichiersRelus,
   lireTrain,
   memeContenu,
   messageCommit,
   oublies,
   parcours,
   placeDuDepot,
+  receptionEnAttente,
   remettreAuDepart,
   requeteFusions,
+  resteAuteur,
   siteAJour,
   sortDuDepot,
   type Train,
@@ -49,26 +54,26 @@ test('les dates de fusion de plusieurs PR se lisent en une requête', () => {
 })
 
 test('un train vert et relu fusionne ; une remarque ne retient que sa fiche', () => {
-  expect(decider(train, 1)).toEqual({ action: 'fusionner' })
+  expect(decider(train)).toEqual({ action: 'fusionner' })
   const remarques = [
     { thread: 't1', path: a, body: 'Cas faux.', robot: false },
     { thread: 't2', path: a, body: 'Autre cas.', robot: false },
   ]
-  expect(decider({ ...train, remarques }, 1)).toEqual({ action: 'retirer', paths: [a] })
+  expect(decider({ ...train, remarques })).toEqual({ action: 'retirer', paths: [a] })
   // Même pendant la CI : la fiche repart sans attendre.
-  expect(decider({ ...train, remarques, checks: {} }, 1).action).toBe('retirer')
+  expect(decider({ ...train, remarques, checks: {} }).action).toBe('retirer')
 })
 
 test('ne fusionne jamais sans contrôle vert, sans relecture ou avec un fil ouvert', () => {
   for (const nom of Object.keys(vert)) {
     const { [nom as keyof typeof vert]: _, ...reste } = vert
-    expect(decider({ ...train, checks: reste }, 1).action).toBe('attendre')
-    expect(decider({ ...train, checks: { ...vert, [nom]: 'failure' } }, 1).action).toBe('examiner')
+    expect(decider({ ...train, checks: reste }).action).toBe('attendre')
+    expect(decider({ ...train, checks: { ...vert, [nom]: 'failure' } }).action).toBe('examiner')
   }
-  expect(decider({ ...train, relectures: [] }, 10, 100).action).toBe('attendre')
-  expect(decider({ ...train, relectures: [] }, 100, 100).action).toBe('delester')
+  // Ouvert depuis 1970 : le temps ne remplace jamais une relecture, même pour des fiches sans interface.
+  expect(decider({ ...train, relectures: [] }).action).toBe('attendre')
   const ailleurs = [{ thread: 't', path: 'README.md', body: 'x', robot: false }]
-  expect(decider({ ...train, remarques: ailleurs }, 1).action).toBe('examiner')
+  expect(decider({ ...train, remarques: ailleurs }).action).toBe('examiner')
 })
 
 test('retrouve les fiches citées par la CI, par chemin ou par identifiant', () => {
@@ -76,7 +81,7 @@ test('retrouve les fiches citées par la CI, par chemin ou par identifiant', () 
   expect([...fichesEnErreur(sortie, [a, b]).keys()]).toEqual([a, b])
   const code = 'corpus/css/livre1/article_1.catala_fr'
   expect(fichesEnErreur('[N1 DOUBLON] x redéfini dans css/livre1/article_1.catala_fr.', [code]).size).toBe(1)
-  expect(decider({ ...train, fichiers: [code], attendus: [code] }, 1).action).toBe('fusionner')
+  expect(decider({ ...train, fichiers: [code], attendus: [code] }).action).toBe('fusionner')
   expect(fichesEnErreur(`[À RELIRE] ${b} : indice`, [a, b]).size).toBe(0)
 })
 
@@ -86,24 +91,51 @@ test('le commit déclare la tâche, le rôle, la famille et le modèle', () => {
   expect(message).toContain('BugDeLoi-Family: deepseek')
 })
 
+test('un dépôt reçu sans compte GitHub nomme son auteur dans le commit et la PR', () => {
+  const depot = {
+    taskId: 'translate-1',
+    family: 'humain',
+    model: 'humain',
+    role: 'translate',
+    auteur: 'marie',
+  }
+  const message = messageCommit([depot])
+  expect(message).toContain('BugDeLoi-Origine: translate-1')
+  expect(message).toContain('Co-authored-by: marie (dépôt externe) <marie@depot-externe.invalid>')
+  const corps = corpsOrigines(new Map([['translate-1', { auteur: 'marie' }]]))
+  expect(corps).toContain("n'est pas l'auteur")
+  expect(corps).toContain('écrit par « marie »')
+  expect(corpsOrigines(new Map())).toBe('')
+
+  // Arbitrage interne : le déposant garde le crédit, sans être présenté comme l'auteur des règles.
+  expect(resteAuteur('api:marie', 'marie')).toBe(true)
+  expect(resteAuteur('anonymous', 'marie')).toBe(false)
+  const arbitre = messageCommit([{ ...depot, remaniee: true }])
+  expect(arbitre).toContain('proposition initiale de « marie »')
+  expect(arbitre).toContain('Co-authored-by: marie')
+  expect(corpsOrigines(new Map([['translate-1', { auteur: 'marie', remaniee: true }]]))).toContain(
+    'proposé par « marie », puis corrigé ou arbitré',
+  )
+})
+
 test('reprend un retrait interrompu, puis clôt les fils des fiches parties', () => {
   // La base a déjà rendu la fiche, la PR la contient encore.
-  expect(decider({ ...train, attendus: [b] }, 1)).toEqual({ action: 'retirer', paths: [a] })
+  expect(decider({ ...train, attendus: [b] })).toEqual({ action: 'retirer', paths: [a] })
   const remarques = [{ thread: 't', path: a, body: 'Cas faux.', robot: false }]
-  expect(decider({ ...train, fichiers: [b], attendus: [b], remarques }, 1)).toEqual({ action: 'clore' })
+  expect(decider({ ...train, fichiers: [b], attendus: [b], remarques })).toEqual({ action: 'clore' })
   const robot = remarques.map((r) => ({ ...r, robot: true }))
-  expect(decider({ ...train, fichiers: [b], attendus: [b], remarques: robot }, 1).action).toBe('attendre')
+  expect(decider({ ...train, fichiers: [b], attendus: [b], remarques: robot }).action).toBe('attendre')
 })
 
 test('une fiche attendue mais absente de la PR empêche la fusion et repart en attente', () => {
-  expect(decider({ ...train, fichiers: [b] }, 1)).toEqual({ action: 'detacher', paths: [a] })
+  expect(decider({ ...train, fichiers: [b] })).toEqual({ action: 'detacher', paths: [a] })
 })
 
 test('ne décide rien sur une PR tronquée, bloquée ou qui sort de corpus/analyses', () => {
-  expect(decider({ ...train, tronque: true }, 1).action).toBe('examiner')
-  expect(decider({ ...train, bloque: true }, 1).action).toBe('examiner')
-  expect(decider({ ...train, alteres: [a] }, 1).action).toBe('examiner')
-  expect(decider({ ...train, fichiers: [a, b, 'package.json'] }, 1).action).toBe('examiner')
+  expect(decider({ ...train, tronque: true }).action).toBe('examiner')
+  expect(decider({ ...train, bloque: true }).action).toBe('examiner')
+  expect(decider({ ...train, alteres: [a] }).action).toBe('examiner')
+  expect(decider({ ...train, fichiers: [a, b, 'package.json'] }).action).toBe('examiner')
 })
 
 test('distingue une remarque sur la fiche d’une remarque sur la traduction', () => {
@@ -168,11 +200,11 @@ test('une traduction reprise puis rendue est retirée même si le premier retrai
     reviews: page([]),
     reviewThreads: page([]),
   } as Parameters<typeof lireTrain>[0]
-  expect(decider(lireTrain(pr, [t]), 1)).toMatchObject({ action: 'attendre' })
+  expect(decider(lireTrain(pr, [t]))).toMatchObject({ action: 'attendre' })
   // La base l'a rendue, GitHub la porte encore.
-  expect(decider(lireTrain(pr, [], [t]), 1)).toEqual({ action: 'retirer', paths: [t] })
+  expect(decider(lireTrain(pr, [], [t]))).toEqual({ action: 'retirer', paths: [t] })
   // Un fichier modifié que ce train n'a jamais porté reste à examiner.
-  expect(decider(lireTrain(pr, []), 1)).toMatchObject({ action: 'examiner' })
+  expect(decider(lireTrain(pr, []))).toMatchObject({ action: 'examiner' })
 })
 
 test('un retrait sort le fichier de la PR même si main a avancé dessus', () => {
@@ -317,19 +349,56 @@ test('un train relu pendant le passage n’est pas fermé', () => {
     reviewThreads: page([]),
   } as unknown as Pr
   const avant = { ...train, relectures: [] }
-  const reste = (change: object, t: Train = avant) =>
-    toujoursOublie(t, { ...pr, ...change } as Pr, Date.parse(ouvert) + 1)
+  const reste = (change: object, t: Train = avant) => toujoursOublie(t, { ...pr, ...change } as Pr)
   expect(reste({})).toBe(true)
   // Arrivées après l'état lu au début du passage : une approbation, même courte, ou une remarque.
-  const revue = { authorAssociation: 'OWNER', state: 'APPROVED', body: 'ok', commit: { oid: 'x' } }
+  const revue = { authorAssociation: 'OWNER', state: 'APPROVED', body: 'ok', commit: { oid: 'abcdef0123' } }
   expect(reste({ reviews: page([revue]) })).toBe(false)
+  // Seule une relecture annoncée comme faite autorise la fusion, quelle que soit la longueur du commentaire.
+  const relu = (body: string) =>
+    lireTrain({ ...pr, reviews: page([{ ...revue, state: 'COMMENTED', body }]) } as Pr, [a, b]).relectures
+  expect(relu('Je ne peux pas faire la relecture de cette PR cette semaine.')).toEqual([])
+  expect(relu('Relecture impossible : quota atteint, je reviendrai plus tard.')).toEqual([])
+  expect(relu('Relecture terminée au SHA abcdef0123 : aucun défaut retenu.')).toEqual(['abcdef0123'])
+  expect(relu('Revue statique des deux fiches au SHA `abcdef0`.')).toEqual(['abcdef0123'])
+  expect(relu('Relecture terminée au SHA 9999999 : aucun défaut.')).toEqual([])
+  expect(relu('Relecture terminée au SHA abcdef0999 : aucun défaut.')).toEqual([])
+  expect(relu('Relecture du commit abcdef0123 reportée à demain. Je n’ai examiné aucun changement.')).toEqual(
+    [],
+  )
+  // Le train porte deux fiches : une relecture en cours, partielle ou sans nombre ne le couvre pas.
+  expect(relu('Relecture statique des fiches au SHA abcdef0123 en cours. Je poursuis.')).toEqual([])
+  expect(relu('Relecture statique des deux fiches au SHA abcdef0123 en cours.')).toEqual([])
+  for (const partielle of [
+    'Relecture statique des deux fiches (SHA abcdef0123) en cours. Première fiche relue, je poursuis sur la seconde.',
+    'Relecture statique des deux fiches au SHA abcdef0123, en cours.',
+    'Relecture statique des deux fiches au SHA abcdef0123. Première relue, je passe à la seconde.',
+    'Relecture statique des deux alinéas de la première fiche au SHA abcdef0123. Je passe à la seconde fiche.',
+    'Relecture statique des deux premières fiches au SHA abcdef0123.',
+  ])
+    expect(relu(partielle)).toEqual([])
+  expect(
+    relu('Relecture statique des deux fiches N1 au SHA abcdef0123, textes LEGI compris. CI en cours.'),
+  ).toEqual(['abcdef0123'])
+  expect(relu('Relecture statique de la première fiche au SHA abcdef0123. La seconde suivra.')).toEqual([])
+  const seule = { body: 'Relecture statique de la fiche au SHA abcdef0123.', commit: { oid: 'abcdef0123' } }
+  expect(fichiersRelus(seule)).toBe(1)
+  expect(relu(seule.body)).toEqual([])
+  expect(relu('Relecture statique des quatre fiches v2 au SHA `abcdef0123`, comparées à LEGI.')).toEqual([
+    'abcdef0123',
+  ])
+  expect(relu('Relecture terminée au SHA abcdef0123. Aucun défaut sur le report des déficits.')).toEqual([
+    'abcdef0123',
+  ])
+  expect(relu('Relecture statique impossible, commit abcdef0123 inaccessible.')).toEqual([])
+  expect(relu('Relecture statique des fiches au SHA abcdef0123 : je n’ai pas pu les lire.')).toEqual([])
   const fil = { id: 't', path: a, isResolved: false, comments: { nodes: [{ body: 'Cas faux.' }] } }
   expect(reste({ reviewThreads: page([fil]) })).toBe(false)
   expect(reste({ headRefOid: 'autre' })).toBe(false)
   expect(reste({ state: 'MERGED' })).toBe(false)
   expect(reste({ commits: { nodes: [] } })).toBe(false)
   expect(reste({}, { ...avant, alteres: [a] })).toBe(false)
-  expect(toujoursOublie(avant, undefined, 1)).toBe(false)
+  expect(toujoursOublie(avant, undefined)).toBe(false)
 })
 
 test('un train oublié par la relecture repart, sauf si la relecture est en panne', () => {
@@ -347,4 +416,14 @@ test('un train oublié par la relecture repart, sauf si la relecture est en pann
   expect(numeros([t(1, 0, true), t(2, 5, true)], 60)).toEqual([])
   expect(numeros([t(1, 5, false), t(2, 0, true)], 60)).toEqual([])
   expect(numeros([t(1, 0, false), t(2, 5, false)], 60)).toEqual([])
+})
+
+test('une réception est exclusivement un dépôt externe compilé qui attend les tests aveugles', () => {
+  const d = { role: 'translate', step: 'traduction', status: 'lecture', handle: 'api:marie' } as const
+  expect(brancheReception(42)).toBe('reception/42')
+  expect(receptionEnAttente(d)).toBe(true)
+  expect(receptionEnAttente({ ...d, status: 'retenue' })).toBe(false)
+  expect(receptionEnAttente({ ...d, status: 'ecartee' })).toBe(false)
+  expect(receptionEnAttente({ ...d, handle: 'agent' })).toBe(false)
+  expect(receptionEnAttente({ ...d, step: 'tests' })).toBe(false)
 })

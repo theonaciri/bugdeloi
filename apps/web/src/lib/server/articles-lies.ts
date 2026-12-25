@@ -1,4 +1,5 @@
 import type { ArticleSource } from '@bugdeloi/core/fiche'
+import type { Cible } from '@bugdeloi/core/renvois'
 import { type ArticleLie, legalArticle, legalLink, legalText } from '@bugdeloi/db'
 import { articleInForce } from '@bugdeloi/db/predicates'
 import { and, eq, inArray, min, ne, sql } from 'drizzle-orm'
@@ -90,4 +91,30 @@ export function texteLies(lies: ArticleLie[]): string {
     '',
     '',
   ].join('\n')
+}
+
+/** Tous les articles en vigueur que LEGI rattache à ce texte, sans la limite des extraits joints aux agents. */
+export async function ciblesDe(tx: Tx, source: ArticleSource): Promise<Cible[]> {
+  const vise = alias(legalArticle, 'vise')
+  const lues = await tx
+    .selectDistinct({
+      legiarti: legalArticle.id,
+      num: legalArticle.num,
+      textId: legalArticle.textId,
+      code: legalText.title,
+      dateDebut: legalArticle.dateDebut,
+    })
+    .from(legalLink)
+    .innerJoin(vise, eq(vise.id, legalLink.targetId))
+    .innerJoin(legalArticle, and(eq(legalArticle.textId, vise.textId), eq(legalArticle.num, vise.num)))
+    .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
+    .where(
+      and(
+        eq(legalLink.articleId, source.legiarti),
+        eq(legalLink.sens, 'source'),
+        eq(legalLink.typeLien, 'CITATION'),
+        articleInForce(),
+      ),
+    )
+  return lues.flatMap((c) => (c.num ? [{ ...c, num: c.num }] : []))
 }

@@ -206,3 +206,113 @@ test('le contrôle global accepte le contrat N1 en attente et refuse N2 avant ap
     rmSync(dir, { recursive: true, force: true })
   }
 }, 30_000)
+
+test('les blocs catala-metadata portent l’interface d’un module et n’échappent à aucun contrôle', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bdl-metadata-'))
+  try {
+    const corpus = join(dir, 'corpus')
+    mkdirSync(join(corpus, 'analyses'), { recursive: true })
+    const id = 'LEGIARTI000000000001'
+    const declaration = "déclaration champ d'application Exemple:\n  entrée x contenu entier"
+    writeFileSync(
+      join(corpus, 'analyses', `${id}.md`),
+      [
+        `SHA-256 \`${sha256Hex('Exemple')}\``,
+        '> Exemple',
+        '## Interface proposée',
+        '`Exemple@v1`',
+        '```catala',
+        declaration,
+        '```',
+      ].join('\n'),
+    )
+    const ecrire = (metadata: string) =>
+      writeFileSync(
+        join(corpus, 'module.catala_fr'),
+        [
+          '> Module Module',
+          'Interface `Exemple@v1`.',
+          '```catala-metadata',
+          metadata,
+          '```',
+          `#### Article exemple|${id}`,
+          'Exemple',
+          '```catala',
+          "champ d'application Exemple:",
+          '  assertion x >= x',
+          '#[test]',
+          "déclaration champ d'application TestExemple:",
+          "  cas champ d'application Exemple",
+          "champ d'application TestExemple:",
+          '  définition cas.x égal à 1',
+          '  assertion cas.x = 1',
+          '```',
+        ].join('\n'),
+      )
+    ecrire(declaration)
+    git(dir, 'init', '-q')
+    let base = commit(dir)
+    const controler = () =>
+      Bun.spawnSync([process.execPath, join(import.meta.dir, 'check-corpus-pr.ts'), '--base', base], {
+        cwd: dir,
+      })
+    const bon = controler()
+    expect([bon.exitCode, bon.stderr.toString()]).toEqual([0, ''])
+    // Un type de même nom : permis entre deux modules, refusé avec un fichier ordinaire.
+    const autreId = 'LEGIARTI000000000002'
+    writeFileSync(
+      join(corpus, 'analyses', `${autreId}.md`),
+      [
+        `SHA-256 \`${sha256Hex('Exemple')}\``,
+        '> Exemple',
+        '## Interface proposée',
+        '`Exemple@v1`',
+        '```catala',
+        declaration,
+        '```',
+      ].join('\n'),
+    )
+    base = commit(dir)
+    const voisin = (tete: string, publicBloc: boolean) =>
+      writeFileSync(
+        join(corpus, 'voisin.catala_fr'),
+        [
+          tete,
+          'Interface `Exemple@v1`.',
+          publicBloc ? '```catala-metadata' : '```catala',
+          declaration,
+          '```',
+          `#### Article voisin|${autreId}`,
+          'Exemple',
+          '```catala',
+          "champ d'application Exemple:",
+          '  assertion x >= x',
+          '#[test]',
+          "déclaration champ d'application TestExemple:",
+          "  cas champ d'application Exemple",
+          "champ d'application TestExemple:",
+          '  définition cas.x égal à 1',
+          '  assertion cas.x = 1',
+          '```',
+        ].join('\n'),
+      )
+    voisin('> Module Voisin', true)
+    const deuxModules = controler()
+    expect([deuxModules.exitCode, deuxModules.stderr.toString()]).toEqual([0, ''])
+    voisin('> Module Module', true)
+    expect(controler().stderr.toString()).toContain('Module "Module" déjà défini')
+    voisin('> Module Voisin', false)
+    expect(controler().stderr.toString()).toContain('interface figée publique')
+    voisin('```text\n> Module Voisin\n```', false)
+    expect(controler().stderr.toString()).toContain('DOUBLON')
+    voisin('', false)
+    expect(controler().stderr.toString()).toContain('DOUBLON')
+    rmSync(join(corpus, 'voisin.catala_fr'))
+    ecrire(declaration.replace('entier', 'argent'))
+    expect(controler().stderr.toString()).toContain('diffère de la déclaration figée')
+    ecrire(`${declaration}\nchamp d'application Exemple:\n  assertion x >= 42`)
+    expect(controler().stderr.toString()).toContain('constante sans citation')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
