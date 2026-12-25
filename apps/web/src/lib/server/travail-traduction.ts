@@ -369,12 +369,12 @@ export function texteTraduction(
   const demande =
     etape.genre === 'tester'
       ? [
-          'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire qui contient "tests" (quatre au moins), sans programme :',
+          'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire". "formulaire" contient "tests" (quatre au moins), sans programme :',
           ...REGLES_TESTS,
           ALERTE,
         ]
       : [
-          'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON. Le serveur assemble, compile et lance les tests, puis te rend les erreurs :',
+          'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire" (un objet JSON). Le serveur assemble, compile et lance les tests, puis te rend les erreurs :',
           '- internes : tes variables de calcul, nom en minuscules et type Catala.',
           '- regles : segments, sens (ce que le texte impose) et code. Le code commence par « définition nom égal à » ; ni déclaration, ni « champ d’application », ni assertion.',
           '  Définis chaque résultat une seule fois, dans tous les cas. Une exception du texte s’écrit « exception définition nom sous condition … conséquence égal à … ».',

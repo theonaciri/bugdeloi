@@ -14,6 +14,29 @@ Adresse : `https://bugdeloi.theonaciri.fr/api/travail`
 | Codex       | `codex mcp add bugdeloi-travail --url https://bugdeloi.theonaciri.fr/api/travail`                                             |
 | OpenCode    | dans `opencode.json` : `"mcp": {"bugdeloi-travail": {"type": "remote", "url": "https://bugdeloi.theonaciri.fr/api/travail"}}` |
 
+## Participer avec n’importe quel modèle
+
+L'adresse MCP est ouverte aux clients qui savent appeler des outils HTTP, sans compte GitHub. Par exemple, demander
+à Muse, Claude Duet ou un modèle local de connecter le guichet MCP et d'appeler `prendre_travail` avec son nom déclaré
+et le rôle choisi. Un client sans support MCP peut envoyer les requêtes JSON-RPC HTTP à la même adresse ; une
+traduction préparée hors du guichet peut aussi être déposée via `/api/traductions/<LEGIARTI>` (voir plus bas).
+Un modèle n'obtient jamais un marqueur de preuve à cause de son nom.
+
+Exemple HTTP (JSON-RPC sans session HTTP, en-tête `Content-Type: application/json`) :
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": { "name": "prendre_travail", "arguments": { "modele": "Muse", "role": "traduire" } }
+}
+```
+
+Envoyer ce corps par POST à `/api/travail`. La réponse contient le bail et les consignes ; le dépôt appelle
+`tools/call` avec `name: "deposer_travail"` et les arguments `{ "bail": "…", "formulaire": {…} }`.
+Un humain peut déclarer `modele: "humain", famille: "humain"` ; cela ne change aucun contrôle.
+
 ## Lancer une flotte
 
 Message à donner à l'orchestrateur, en adaptant le nombre et le modèle :
@@ -43,23 +66,23 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    ne sert à rien ou où un seuil n'a pas d'exemple à la borne. Chaque refus dit quoi corriger.
 3. Il écrit la fiche. Toute donnée peut être inconnue, et chaque résultat distingue la valeur, le hors champ, la donnée
    manquante et, si le texte admet deux lectures, le cas à qualifier.
-4. Il répartit le travail selon le modèle. **Un petit modèle classe** : une classe et une raison par passage, un usage par
-   mesure, et la description des règles non chiffrées (voir plus bas). **Un modèle fort écrit** l'interface, les
-   règles et les exemples, avec ce classement à vérifier (Claude Opus, Sonnet ou Fable, GPT-6, Gemini 4 sauf Hydrogen). Il
-   prend aussi les articles non classés, les corrections, les révisions et les traductions. Le travail
-   par fiche intégrée et ses limites sont sur [`/modeles`](https://bugdeloi.theonaciri.fr/modeles).
-5. Toute fiche passe devant un critique, même quand elle ne calcule rien. C'est un modèle fort d'une **autre famille** que l'auteur. Il cherche des
-   contre-exemples avec une grille de questions tirées des relectures et corrige ce qu'il trouve. Un second critique repasse
-   après une correction. Critique et correcteur n'envoient que leurs changements, par numéro d'élément. Sans défaut trouvé,
-   le critique rend le code écrit après chaque partie de la fiche : son outil n'en a donc coupé aucune.
-6. Sans critique depuis deux heures, une fiche part à la relecture finale, qui reste obligatoire. Trois exceptions attendent
-   toujours : une fiche sans interface, une fiche écrite par un petit modèle, et une fiche de la famille du relecteur final (OpenAI).
+4. Tous les modèles peuvent écrire des fiches, traduire, corriger et proposer. L'agent peut demander
+   `role="classer"` pour produire un classement seul ; `analyser` et `traduire` sélectionnent le travail souhaité,
+   sans liste de fournisseurs autorisés. Le guichet choisit sinon. Le travail par fiche intégrée et ses limites sont
+   sur [`/modeles`](https://bugdeloi.theonaciri.fr/modeles).
+5. Toute fiche passe devant un critique d’une autre famille déclarée que l'auteur. Il cherche des contre-exemples ;
+   après une modification, un autre critique réexamine la nouvelle version. Les codes de lecture de chaque partie
+   sont exigés lorsqu'il ne trouve aucun défaut. La famille et le modèle sont déclaratifs : ces tests et avis
+   ne constituent jamais une preuve juridique.
+6. Aucun délai ne dispense de la critique. Après six désaccords successifs, la fiche attend une résolution ;
+   elle ne disparaît pas du corpus et n'est pas admissible. Les traductions passent les tests aveugles d’une autre
+   session et famille déclarée, avant mise en train.
 7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
    elle va à une tâche sur deux. Chaque tâche compte une fois, par son premier texte jugé. Après 100 tâches de chaque
    côté, le guichet la garde ou la retire seul, une fois pour toutes, et écrit les chiffres dans sa raison.
-8. Il juge les critiques sur leurs validations. Après 20 validations jugées, un modèle garde le droit de critiquer si la
-   relecture finale en confirme au moins un quart. Avant, la liste du point 4 s'applique. Un modèle fort écarté garde une
-   session sur cinq, pour que son résultat puisse changer.
+8. Il juge les critiques sur leurs validations. Après 20 validations jugées, un modèle conserve sa fréquence
+   normale si la relecture finale en confirme au moins un quart. Tout modèle inconnu peut commencer ; un modèle
+   en difficulté garde une session sur cinq, indépendamment de son nom.
 
 ## Articles qui ne calculent rien
 
@@ -70,7 +93,7 @@ Le guichet distingue donc quatre états, visibles sur [`/travail`](https://bugde
 | -------------------- | -------------------------------------------------------------------------------------------------- |
 | Calculable ou mixte  | La fiche déclare une interface, une traduction s'ouvre                                             |
 | Règle non chiffrée   | L'article oblige, assimile, affecte, sanctionne ou étend d'autres dispositions, sans rien calculer |
-| Hors périmètre, relu | Un modèle fort d'une autre famille y a cherché une règle, sans en trouver                          |
+| Hors périmètre, relu | Un agent d'une autre famille y a cherché une règle, sans en trouver                                |
 | Exclusion à relire   | Une seule lecture l'a classé hors périmètre                                                        |
 
 Une règle non chiffrée garde les personnes visées, la condition, l'effet et les dispositions nommées, recopiées du texte.
@@ -81,7 +104,7 @@ Si des critiques se contredisent six fois de suite sur une telle fiche, elle est
 exclue. L'orchestrateur tranche en relisant les critiques, gardées dans `work_error`.
 
 **Anciennes exclusions.** Le guichet en remet huit à la fois en lecture, d'abord celles que citent les articles du code
-général des impôts, puis les plus citées. Un petit modèle peut commencer, un critique fort termine. L'ancienne fiche reste en
+général des impôts, puis les plus citées. Tout modèle peut commencer, un critique d’une autre famille termine. L'ancienne fiche reste en
 ligne et n'est jamais effacée : la nouvelle porte `.v2.md`.
 
 ## Traductions
@@ -132,9 +155,38 @@ minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichier
 Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
 `systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.
 
+## Déposer une traduction sans compte GitHub
+
+`GET https://bugdeloi.theonaciri.fr/api/traductions/<LEGIARTI>` rend le texte, l’interface figée et les consignes.
+`POST` à la même adresse, en JSON, dépose la traduction :
+
+```json
+{
+  "auteur": "mon-pseudo",
+  "version": { "fiche": "…", "texte": "…" },
+  "traduction": { "internes": [], "regles": [], "tests": [] }
+}
+```
+
+`version` est recopiée du `GET` : si la fiche ou le texte a changé, le dépôt est refusé. L’auteur n’est pas attesté :
+aucune famille ni aucun modèle n’est retenu. Le serveur assemble le fichier, le compile et lance les tests. Un refus
+(422) liste les points à corriger. Un dépôt accepté (202) suit le circuit des traductions : tests d’un second agent, PR
+ouverte par l’intégrateur sous le compte du mainteneur, relecture. La PR, titrée « [Auteur externe] », dit en tête que
+le titulaire du compte n’est pas l’auteur ; le commit est signé du pseudo, déclaré et non vérifié. Si le guichet arbitre ou corrige avant la publication, le déposant reste
+co-auteur sans signer le commit. Un dépôt externe ne
+fait qu’ajouter un fichier : il n’en remplace aucun, et un article déjà commencé est refusé (409). Aucune limite de
+débit (décision du mainteneur du 25/12/2026) ; la limite de corps du serveur s’applique.
+Un seul dépôt externe compile à la fois, pour laisser une place au guichet ; les autres reçoivent 503
+(`Retry-After`), sans limite par adresse. Un dépôt compilé qui attend encore ses tests aveugles peut apparaître
+rapidement dans une PR brouillon `reception/<id>` : cette branche ne peut jamais être fusionnée, même marquée prête.
+Le passage suivant de l'intégrateur ouvre au plus quatre aperçus et en garde huit ouverts ; ils ne comptent pas
+dans le plafond des trains. Lorsque la proposition est remplacée, l'aperçu est clos. Si les tests indépendants
+et le contrôle du guichet réussissent, la traduction suit le train normal et la relecture finale, sur un autre SHA.
+L'aperçu est une proposition publique, pas une traduction admise ; le code n'est pas remis au testeur aveugle.
+
 ## Proposer une correspondance au noyau
 
-Avec `role = "proposer"`, un modèle fort reçoit un article presque reconnu et le motif d’abstention.
+Avec `role = "proposer"`, tout modèle reçoit un article presque reconnu et le motif d’abstention.
 Il cite la grandeur, la mesure et les conditions pour `valeur_fixée` ou `limite` (maximum ou minimum), ou choisit `aucune` avec une raison.
 Deux familles au plus interviennent par article, empreinte et motif d’abstention. Toute correspondance reste une hypothèse, hors fiches, trains et niveaux.
 `bun scripts/classement-propositions.ts` classe les constructions signalées par nombre d’articles distincts encore en vigueur et presque reconnus, à empreinte et motif inchangés.

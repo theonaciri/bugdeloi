@@ -57,6 +57,8 @@ export interface PullState {
   id: string
   number: number
   isDraft: boolean
+  /** Branche source : une réception publique ne peut jamais être fusionnée, même sortie du brouillon. */
+  branch?: string
   head: string
   headDate: string
   /** Branche visée. */
@@ -370,6 +372,10 @@ export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
   )
   if (guarded && !pull.guardApprovals.some((a) => a.admin && a.commit === pull.head && !a.edited))
     return wait(`Garde-fous modifiés : revue « ${GUARD_PHRASE} » d'un administrateur sur ce commit.`)
+  if (pull.branch?.startsWith('reception/'))
+    return fail(
+      'Proposition publique : seule une PR de train issue des contrôles du guichet peut partir vers main.',
+    )
   if (pull.isDraft) return wait('PR en brouillon.')
   if (!policy.corpusReview && corpusOnly(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
@@ -839,6 +845,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
         id: string
         isDraft: boolean
         headRefOid: string
+        headRefName: string
         baseRefOid: string
         baseRefName: string
         changedFiles: number
@@ -852,7 +859,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     }
   }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-      id isDraft headRefOid baseRefOid baseRefName changedFiles autoMergeRequest{enabledBy{login}}
+      id isDraft headRefOid headRefName baseRefOid baseRefName changedFiles autoMergeRequest{enabledBy{login}}
       author{login} commits(last:100){pageInfo{hasPreviousPage} nodes{commit{committedDate message}}}}}}`,
     { owner, name, number },
   )
@@ -954,6 +961,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     id: pr.id,
     number,
     isDraft: pr.isDraft,
+    branch: pr.headRefName,
     head: pr.headRefOid,
     base: pr.baseRefName,
     corpusPassed: corpus?.conclusion === 'success',

@@ -9,7 +9,6 @@ import { lireMesure } from '../../../../../packages/noyau/src/nombres.ts'
 import { presqueDuNoyau } from './certificats.ts'
 import { instantaneCourant } from './classement-propositions.ts'
 import { deployment } from './deployment.ts'
-import { fortParDefaut } from './desk.ts'
 import type { Identite, Remise, Verdict } from './travail.ts'
 
 const raisons = ['hors_primitives', 'mesure_absente', 'ambiguïté', 'citation_non_unique']
@@ -110,7 +109,6 @@ export async function examinerProposition(article: TexteEpingle, form: unknown, 
 const actif = and(isNull(p.outcome), gt(p.expires, sql`now()`))
 export async function proposer(db: Db, i: Identite, max: number): Promise<Remise> {
   const { session, famille, modele, pseudo } = i
-  if (!fortParDefaut(modele)) return { etat: 'relais', session }
   const liste = presqueDuNoyau()
   return db.transaction(
     async (tx) => {

@@ -8,11 +8,15 @@ import {
   USAGES,
 } from '@bugdeloi/core/fiche'
 
+// Même frontière pour le tri et la rédaction : la présence d'une condition ne transforme pas un effet en calcul.
+export const CLASSE_CALCULABLE =
+  '  calculable = fixe un montant, taux, seuil ou délai, ou détermine lui-même un résultat calculable. Une obligation, interdiction, sanction ou extension sans calcul est « effet », même conditionnelle. Exemple : CT L7233-5 étend L7233-4 à des dirigeants sous conditions ; c’est un effet, pas le calcul du droit étendu.'
+
 /** Ce que deviennent les passages qui ne calculent rien, dit de la même façon à tous les modèles. */
 export const CLASSES_SANS_CALCUL = [
   '  effet = change le droit sans rien calculer : obligation, interdiction, assimilation, affectation d’une charge, séparation imposée, sanction, ou renvoi qui rend d’autres dispositions applicables à des personnes ou à une situation. Un passage qui fixe un montant, un taux, un seuil ou un délai est calculable, pas effet.',
   '  hors_perimetre = aucun effet : annonce, habilitation nue (« un décret fixe les modalités »), présentation. Un renvoi conditionnel n’est jamais hors_perimetre. En cas de doute, ce n’est pas hors_perimetre.',
-  `- effets : un élément ou plus par segment « effet » : {"segment":"A2","genre":"extension","personnes":"qui est visé","condition":"quand, ou vide si le texte n’en pose aucune","effet":"ce que cela impose ou change","articles":["R. 331-5"]}. genre : ${GENRES.join(' | ')}. articles : les dispositions visées, recopiées mot pour mot du segment, ou []. Chaque article que le segment nomme doit y figurer.`,
+  `- effets : un élément ou plus par segment « effet » : {"segment":"A2","genre":"extension","personnes":"qui est visé","condition":"quand, ou vide si le texte n’en pose aucune","effet":"ce que cela impose ou change","articles":["R. 331-5"]}. genre : ${GENRES.join(' | ')}. articles : les dispositions visées, recopiées mot pour mot du segment, ou []. Chaque article que le segment nomme doit y figurer. Pour le genre « extension », la liste n’est jamais vide : sans numéro d’article, recopie les mots qui désignent les dispositions étendues (« la section 4 du chapitre 2 du présent titre », « les mêmes dispositions »). Les numéros nus comptent aussi, chacun séparément, quand le texte cite les articles d’un règlement européen, d’une loi ou d’un décret (« 2 », « 1er »).`,
 ]
 
 /**
@@ -31,16 +35,16 @@ export function texteTri(source: ArticleSource): string {
     ...segments.map((s) => `[${s.id}] ${s.texte}`),
     source.nota ? `NOTE LEGI : ${source.nota}` : '',
     '',
-    'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON qui contient seulement :',
+    'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire" (un objet JSON). "formulaire" contient seulement :',
     `- segments : [{id, classe, raison}], un par segment. classe : ${CLASSES.join(' | ')}.`,
-    '  calculable = fixe un montant, un taux, un seuil ou un délai, ou les conditions qui décident d’un droit ou d’un résultat. Une obligation, une interdiction ou une sanction sans rien de cela est « effet ».',
+    CLASSE_CALCULABLE,
     '  appreciation = dépend d’une notion que le texte ne définit pas (« motif légitime »). Cite cette notion dans la raison.',
     '  raison : à qui le passage s’applique, ce qu’il décide, sous quelle condition et avec quelle exception. Avec les mots du texte.',
     mesures.length
       ? `- mesures : [{id, usage, explication}], une par mesure : ${mesures.map((m) => `${m.id} = « ${m.texte} » (${m.segment})`).join(' ; ')}. usage : ${USAGES.join(' | ')}.`
       : '- mesures : [], le texte n’en contient aucune.',
     ...CLASSES_SANS_CALCUL,
-    '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, ajoute alors son identifiant.',
+    '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, même une habilitation nue, c’est une seconde lecture voulue : relis-le, puis ajoute son identifiant.',
     '',
     'Appuie-toi sur ce texte seul, jamais sur ta mémoire.',
   ].join('\n')

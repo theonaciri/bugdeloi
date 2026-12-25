@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
   aRelancer,
+  brancheReception,
   composer,
+  corpsOrigines,
   decider,
   depassee,
   fichesEnErreur,
@@ -16,8 +18,10 @@ import {
   oublies,
   parcours,
   placeDuDepot,
+  receptionEnAttente,
   remettreAuDepart,
   requeteFusions,
+  resteAuteur,
   siteAJour,
   sortDuDepot,
   type Train,
@@ -85,6 +89,33 @@ test('le commit déclare la tâche, le rôle, la famille et le modèle', () => {
   const message = messageCommit([{ taskId: 'analyst-1', family: 'deepseek', model: 'm', role: 'analyst' }])
   expect(message).toContain('BugDeLoi-Task: analyst-1')
   expect(message).toContain('BugDeLoi-Family: deepseek')
+})
+
+test('un dépôt reçu sans compte GitHub nomme son auteur dans le commit et la PR', () => {
+  const depot = {
+    taskId: 'translate-1',
+    family: 'humain',
+    model: 'humain',
+    role: 'translate',
+    auteur: 'marie',
+  }
+  const message = messageCommit([depot])
+  expect(message).toContain('BugDeLoi-Origine: translate-1')
+  expect(message).toContain('Co-authored-by: marie (dépôt externe) <marie@depot-externe.invalid>')
+  const corps = corpsOrigines(new Map([['translate-1', { auteur: 'marie' }]]))
+  expect(corps).toContain("n'est pas l'auteur")
+  expect(corps).toContain('écrit par « marie »')
+  expect(corpsOrigines(new Map())).toBe('')
+
+  // Arbitrage interne : le déposant garde le crédit, sans être présenté comme l'auteur des règles.
+  expect(resteAuteur('api:marie', 'marie')).toBe(true)
+  expect(resteAuteur('anonymous', 'marie')).toBe(false)
+  const arbitre = messageCommit([{ ...depot, remaniee: true }])
+  expect(arbitre).toContain('proposition initiale de « marie »')
+  expect(arbitre).toContain('Co-authored-by: marie')
+  expect(corpsOrigines(new Map([['translate-1', { auteur: 'marie', remaniee: true }]]))).toContain(
+    'proposé par « marie », puis corrigé ou arbitré',
+  )
 })
 
 test('reprend un retrait interrompu, puis clôt les fils des fiches parties', () => {
@@ -385,4 +416,14 @@ test('un train oublié par la relecture repart, sauf si la relecture est en pann
   expect(numeros([t(1, 0, true), t(2, 5, true)], 60)).toEqual([])
   expect(numeros([t(1, 5, false), t(2, 0, true)], 60)).toEqual([])
   expect(numeros([t(1, 0, false), t(2, 5, false)], 60)).toEqual([])
+})
+
+test('une réception est exclusivement un dépôt externe compilé qui attend les tests aveugles', () => {
+  const d = { role: 'translate', step: 'traduction', status: 'lecture', handle: 'api:marie' } as const
+  expect(brancheReception(42)).toBe('reception/42')
+  expect(receptionEnAttente(d)).toBe(true)
+  expect(receptionEnAttente({ ...d, status: 'retenue' })).toBe(false)
+  expect(receptionEnAttente({ ...d, status: 'ecartee' })).toBe(false)
+  expect(receptionEnAttente({ ...d, handle: 'agent' })).toBe(false)
+  expect(receptionEnAttente({ ...d, step: 'tests' })).toBe(false)
 })
