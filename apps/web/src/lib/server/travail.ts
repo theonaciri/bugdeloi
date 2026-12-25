@@ -325,7 +325,7 @@ export function texteTache(
     '',
     'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON :',
     `- segments : chaque segment, avec sa classe (${CLASSES.join(' | ')}) et une raison.`,
-    '  calculable = fixe une condition, un délai, un montant, un droit, une interdiction ou une sanction.',
+    '  calculable = fixe un montant, un taux, un seuil ou un délai, ou les conditions qui décident d’un droit ou d’un résultat. Une obligation, une interdiction ou une sanction sans rien de cela est « effet ».',
     '  appreciation = dépend d’une notion non définie (« motif légitime ») : reçois-la dans une entrée dont le nom commence par « appréciation_ », et écris une règle qui cite ce segment. ',
     ...CLASSES_SANS_CALCUL,
     `- mesures : chaque mesure, avec son usage (${USAGES.join(' | ')}) et une explication.`,
