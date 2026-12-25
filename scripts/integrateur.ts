@@ -151,7 +151,14 @@ const VERBES = { analyst: 'Analyser', translate: 'Traduire' } as const
 type Role = keyof typeof VERBES
 
 export function messageCommit(
-  depots: { taskId: string; family: string; model: string; role: string; auteur?: string | undefined }[],
+  depots: {
+    taskId: string
+    family: string
+    model: string
+    role: string
+    auteur?: string | undefined
+    remaniee?: boolean
+  }[],
 ): string {
   const [premier] = depots
   if (!premier) throw new Error('Commit sans dépôt')
@@ -161,7 +168,11 @@ export function messageCommit(
     ...depots.map((d) => `BugDeLoi-Task: ${d.taskId}`),
     ...depots.flatMap((d) =>
       d.auteur
-        ? [`BugDeLoi-Origine: ${d.taskId}, dépôt externe par /api/traductions, auteur « ${d.auteur} »`]
+        ? [
+            d.remaniee
+              ? `BugDeLoi-Origine: ${d.taskId}, proposition initiale de « ${d.auteur} » par /api/traductions, corrigée ou arbitrée au guichet`
+              : `BugDeLoi-Origine: ${d.taskId}, dépôt externe par /api/traductions, auteur « ${d.auteur} »`,
+          ]
         : [],
     ),
     // Gardé par la fusion en un seul commit : l'auteur reste nommé sur main.
@@ -1095,26 +1106,29 @@ async function ouvrir(role: Role): Promise<boolean> {
   depots = depots.filter((d) => pris.some((p) => p.id === d.id))
   if (depots.length === 0) return false
 
-  const groupes = Map.groupBy(
-    depots,
-    (d) => `${d.family}\n${d.model}\n${origines.get(d.taskId)?.auteur ?? ''}`,
-  )
+  const groupes = Map.groupBy(depots, (d) => {
+    const auteur = origines.get(d.taskId)?.auteur ?? ''
+    return `${d.family}\n${d.model}\n${auteur}\n${resteAuteur(d.handle, auteur)}`
+  })
   for (const groupe of groupes.values()) {
     git('add', '--', ...groupe.map((d) => d.path))
     const auteur = origines.get(groupe[0]?.taskId ?? '')?.auteur
+    const signe = auteur !== undefined && resteAuteur(groupe[0]?.handle ?? '', auteur)
     git(
       'commit',
       '--quiet',
-      ...(auteur ? [`--author=${signature(auteur)}`] : []),
+      ...(signe ? [`--author=${signature(auteur)}`] : []),
       '-m',
-      messageCommit(groupe.map((d) => ({ ...d, auteur: origines.get(d.taskId)?.auteur }))),
+      messageCommit(groupe.map((d) => ({ ...d, auteur, remaniee: !signe }))),
     )
   }
   git('push', '--quiet', 'origin', `HEAD:refs/heads/${branche}`)
   const externes = new Map(
     depots.flatMap((d) => {
       const origine = origines.get(d.taskId)
-      return origine ? [[d.taskId, origine] as const] : []
+      return origine
+        ? [[d.taskId, { ...origine, remaniee: !resteAuteur(d.handle, origine.auteur) }] as const]
+        : []
     }),
   )
   const calculables = depots.filter((d) => /```catala/.test(d.content)).length
@@ -1174,11 +1188,21 @@ async function originesExternes(taches: string[]): Promise<Map<string, { auteur:
 }
 
 /** Auteur Git d'un dépôt externe. Le domaine `.invalid` ne désigne aucune personne ni aucun compte. */
+/**
+ * Le dépôt externe n'est l'auteur que si la version retenue est restée la sienne. Après un arbitrage ou une correction,
+ * le guichet a pu réécrire les règles : le déposant garde le crédit de la proposition, pas la signature.
+ */
+export const resteAuteur = (handle: string, auteur: string) => handle === `api:${auteur}`
+
 export const signature = (auteur: string) => `${auteur} (dépôt externe) <${auteur}@depot-externe.invalid>`
 
-export function corpsOrigines(origines: Map<string, { auteur: string }>): string {
+export function corpsOrigines(origines: Map<string, { auteur: string; remaniee?: boolean }>): string {
   if (origines.size === 0) return ''
-  const lignes = [...origines].map(([tache, o]) => `> - \`${tache}\` : écrit par « ${o.auteur} ».`)
+  const lignes = [...origines].map(([tache, o]) =>
+    o.remaniee
+      ? `> - \`${tache}\` : proposé par « ${o.auteur} », puis corrigé ou arbitré au guichet.`
+      : `> - \`${tache}\` : écrit par « ${o.auteur} ».`,
+  )
   return `> [!IMPORTANT]
 > **Le titulaire du compte qui ouvre cette PR n'est pas l'auteur des traductions ci-dessous.** Elles ont été
 > déposées sans compte GitHub par \`/api/traductions\`. Les pseudos sont déclarés et non vérifiés.

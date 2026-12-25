@@ -19,6 +19,7 @@ import {
   placeDuDepot,
   remettreAuDepart,
   requeteFusions,
+  resteAuteur,
   siteAJour,
   sortDuDepot,
   type Train,
@@ -103,6 +104,16 @@ test('un dépôt reçu sans compte GitHub nomme son auteur dans le commit et la 
   expect(corps).toContain("n'est pas l'auteur")
   expect(corps).toContain('écrit par « marie »')
   expect(corpsOrigines(new Map())).toBe('')
+
+  // Arbitrage interne : le déposant garde le crédit, sans être présenté comme l'auteur des règles.
+  expect(resteAuteur('api:marie', 'marie')).toBe(true)
+  expect(resteAuteur('anonymous', 'marie')).toBe(false)
+  const arbitre = messageCommit([{ ...depot, remaniee: true }])
+  expect(arbitre).toContain('proposition initiale de « marie »')
+  expect(arbitre).toContain('Co-authored-by: marie')
+  expect(corpsOrigines(new Map([['translate-1', { auteur: 'marie', remaniee: true }]]))).toContain(
+    'proposé par « marie », puis corrigé ou arbitré',
+  )
 })
 
 test('reprend un retrait interrompu, puis clôt les fils des fiches parties', () => {
