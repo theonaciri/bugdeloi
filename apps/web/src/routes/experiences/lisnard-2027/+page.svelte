@@ -235,7 +235,7 @@ const snapshotDate = (value: string) =>
           <h3 class="text-xl text-ink">{selected.title}</h3>
           <p class="mb-5 mt-2 text-sm text-muted">{selected.description}</p>
           {#if selected.id === 'csg-salaires'}
-            <p class="mb-4 rounded-lg border border-line p-3 text-sm text-muted">
+            <p class="mb-4 text-sm leading-relaxed text-muted">
               Ce scénario isole le taux de 6,6 % annoncé le 2 décembre 2026. Le compte rendu de Lyon
               <a class="underline text-brand-strong" href="https://www.unenouvelleenergie.fr/a-lyon-le-souffle-de-lespoir-15-000-francais-reunis-autour-de-david-lisnard/" rel="external">publié le 18 décembre</a>
               évoque une variante à 6,2 %, non simulée ici. Il ne s’agit pas d’un chiffrage actualisé du programme.
