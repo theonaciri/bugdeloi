@@ -8,6 +8,10 @@ import {
   USAGES,
 } from '@bugdeloi/core/fiche'
 
+// Même frontière pour le tri et la rédaction : la présence d'une condition ne transforme pas un effet en calcul.
+export const CLASSE_CALCULABLE =
+  '  calculable = fixe un montant, taux, seuil ou délai, ou détermine lui-même un résultat calculable. Une obligation, interdiction, sanction ou extension sans calcul est « effet », même conditionnelle. Exemple : CT L7233-5 étend L7233-4 à des dirigeants sous conditions ; c’est un effet, pas le calcul du droit étendu.'
+
 /** Ce que deviennent les passages qui ne calculent rien, dit de la même façon à tous les modèles. */
 export const CLASSES_SANS_CALCUL = [
   '  effet = change le droit sans rien calculer : obligation, interdiction, assimilation, affectation d’une charge, séparation imposée, sanction, ou renvoi qui rend d’autres dispositions applicables à des personnes ou à une situation. Un passage qui fixe un montant, un taux, un seuil ou un délai est calculable, pas effet.',
@@ -33,7 +37,7 @@ export function texteTri(source: ArticleSource): string {
     '',
     'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire" (un objet JSON). "formulaire" contient seulement :',
     `- segments : [{id, classe, raison}], un par segment. classe : ${CLASSES.join(' | ')}.`,
-    '  calculable = fixe une condition, un délai, un montant, un droit, une interdiction ou une sanction.',
+    CLASSE_CALCULABLE,
     '  appreciation = dépend d’une notion que le texte ne définit pas (« motif légitime »). Cite cette notion dans la raison.',
     '  raison : à qui le passage s’applique, ce qu’il décide, sous quelle condition et avec quelle exception. Avec les mots du texte.',
     mesures.length

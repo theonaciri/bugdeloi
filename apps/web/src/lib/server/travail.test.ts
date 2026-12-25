@@ -40,6 +40,7 @@ import {
   recoitEssai,
   reprendreExclusions,
   signalerFiche,
+  texteTache,
   toutFinir,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
@@ -52,9 +53,32 @@ import {
   resumer,
   traductionPubliee,
 } from './travail-traduction.ts'
+import { CLASSE_CALCULABLE, texteTri } from './travail-tri.ts'
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
 setDefaultTimeout(30_000)
+
+test('tri et rédaction distinguent le renvoi conditionnel (L7233-5) du calcul', () => {
+  const text = 'Les dispositions de L. 7233-4 s’appliquent à des dirigeants sous conditions.'
+  const source = {
+    legiarti: 'LEGIARTI000006904707',
+    num: 'L7233-5',
+    textId: CODES.CT.id,
+    text,
+    html: `<p>${text}</p>`,
+    dateDebut: '2008-05-01',
+    dateFin: null,
+    sha256: sha256Hex(text),
+    sections: [],
+    nota: null,
+  }
+  for (const prompt of [texteTri(source), texteTache(source, [])]) {
+    expect(prompt).toContain(CLASSE_CALCULABLE)
+    expect(prompt).toContain('même conditionnelle')
+    expect(prompt).toContain('CT L7233-5 étend L7233-4')
+    expect(prompt).not.toContain('calculable = fixe une condition')
+  }
+})
 
 test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   const id = lireIdentite({ modele: 'gpt-6-luna', pseudo: 'a b', famille: 'inventée' })

@@ -122,7 +122,7 @@ import {
   texteTraduction,
   traductionPubliee,
 } from './travail-traduction.ts'
-import { CLASSES_SANS_CALCUL, texteClassement, texteTri } from './travail-tri.ts'
+import { CLASSE_CALCULABLE, CLASSES_SANS_CALCUL, texteClassement, texteTri } from './travail-tri.ts'
 
 const readWrite = { accessMode: 'read write' } as const
 const now = sql`statement_timestamp()`
@@ -330,7 +330,7 @@ export function texteTache(
     '',
     'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire" (un objet JSON). "formulaire" contient :',
     `- segments : chaque segment, avec sa classe (${CLASSES.join(' | ')}) et une raison.`,
-    '  calculable = fixe une condition, un délai, un montant, un droit, une interdiction ou une sanction.',
+    CLASSE_CALCULABLE,
     '  appreciation = dépend d’une notion non définie (« motif légitime ») : reçois-la dans une entrée dont le nom commence par « appréciation_ », et écris une règle qui cite ce segment. ',
     ...CLASSES_SANS_CALCUL,
     `- mesures : chaque mesure, avec son usage (${USAGES.join(' | ')}) et une explication.`,
