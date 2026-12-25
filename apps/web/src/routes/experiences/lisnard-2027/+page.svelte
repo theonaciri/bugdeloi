@@ -61,7 +61,7 @@ let { data }: PageProps = $props()
 let scenarios = $derived(data.results.scenarios as Scenario[])
 // Snapshot des données et modèles audités pour cette édition du dossier.
 const archive =
-  'https://github.com/theonaciri/bugdeloi/tree/16b4b6e4053fecd3415ea0eb2f7503eb2e0da4ca/replications/lisnard-2027'
+  'https://github.com/theonaciri/bugdeloi/tree/04e18c8b66eccde487b65ee9e5b3232d7f48217c/replications/lisnard-2027'
 const labels: Record<string, string> = {
   refute: 'Réfuté dans les textes cités',
   partiel: 'Partiellement étayé',
