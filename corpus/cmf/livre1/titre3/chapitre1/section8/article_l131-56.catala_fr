@@ -1,0 +1,268 @@
+#### Article L131-56|LEGIARTI000006645189
+
+Sauf les chèques au porteur, tout chèque émis dans un pays et payable dans un autre pays ou dans une partie d'outre-mer du même pays et vice versa, ou bien émis et payable dans la même partie ou dans diverses parties d'outre-mer du même pays, peut être tiré en plusieurs exemplaires identiques. Lorsqu'un chèque est établi en plusieurs exemplaires, ces exemplaires doivent être numérotés dans le texte même du titre, faute de quoi chacun d'eux est considéré comme un chèque distinct.
+
+Interface `ChèqueEnPlusieursExemplaires@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération RelationLieuxÉmissionPaiement:
+  -- PaysDifférents
+  -- PaysEtPartieOutreMerDuMêmePays
+  -- MêmePartieOutreMer
+  -- PartiesOutreMerDifférentesDuMêmePays
+  -- MêmeLieu
+
+déclaration champ d'application ChèqueEnPlusieursExemplaires:
+  entrée date_d_application contenu date
+  entrée chèque_au_porteur contenu booléen
+  entrée relation_lieux_émission_paiement contenu RelationLieuxÉmissionPaiement
+  entrée établi_en_plusieurs_exemplaires contenu booléen
+  entrée exemplaires_numérotés_dans_le_texte_du_titre contenu booléen
+  résultat peut_être_tiré_en_plusieurs_exemplaires_identiques contenu booléen
+  résultat exemplaire_considéré_comme_un_chèque_distinct contenu optionnel de booléen
+
+champ d'application ChèqueEnPlusieursExemplaires:
+  # Article L131-56, LEGIARTI000006645189 : début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-56, A1.1 : Sauf chèque au porteur, le chèque peut être tiré en plusieurs exemplaires identiques quand l'émission et le paiement se font en pays différents, entre un pays et une partie d'outre-mer du même pays, dans la même partie d
+  définition peut_être_tiré_en_plusieurs_exemplaires_identiques égal à
+    non chèque_au_porteur
+    et (selon relation_lieux_émission_paiement sous forme
+        -- PaysDifférents : vrai
+        -- PaysEtPartieOutreMerDuMêmePays : vrai
+        -- MêmePartieOutreMer : vrai
+        -- PartiesOutreMerDifférentesDuMêmePays : vrai
+        -- MêmeLieu : faux)
+
+  # Article L131-56, A1.2 : Un chèque établi en plusieurs exemplaires doit les numéroter dans le texte du titre ; sans numérotation chacun est un chèque distinct. La question ne se pose pas pour un chèque en un seul exemplaire.
+  définition exemplaire_considéré_comme_un_chèque_distinct égal à
+    si établi_en_plusieurs_exemplaires
+    alors Présent contenu (non exemplaires_numérotés_dans_le_texte_du_titre)
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesPaysDifférents:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesPaysDifférents:
+  # Cas d'essai synthétique (Article L131-56) : Émis dans un pays et payable dans un autre : le tirage en plusieurs exemplaires est permis ; exemplaires numérotés, donc pas de chèque distinct.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PaysDifférents
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Présent contenu faux))
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesChèqueAuPorteur:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesChèqueAuPorteur:
+  # Cas d'essai synthétique (Article L131-56) : Un chèque au porteur est exclu du tirage en plusieurs exemplaires, même si les pays diffèrent.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à vrai
+  définition cas.relation_lieux_émission_paiement égal à PaysDifférents
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (faux))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesMêmeLieu:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesMêmeLieu:
+  # Cas d'essai synthétique (Article L131-56) : Émission et paiement au même lieu : ce cas n'est pas permis par le texte.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à MêmeLieu
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (faux))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesMêmePartieDOutreMer:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesMêmePartieDOutreMer:
+  # Cas d'essai synthétique (Article L131-56) : Émis et payable dans la même partie d'outre-mer : le tirage est permis.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à MêmePartieOutreMer
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesPartiesDOutreMerDifférentes:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesPartiesDOutreMerDifférentes:
+  # Cas d'essai synthétique (Article L131-56) : Émis et payable dans diverses parties d'outre-mer du même pays : le tirage est permis.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PartiesOutreMerDifférentesDuMêmePays
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesPaysEtPartieDOutreMer:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesPaysEtPartieDOutreMer:
+  # Cas d'essai synthétique (Article L131-56) : Émis dans un pays et payable dans une partie d'outre-mer du même pays : le tirage est permis.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PaysEtPartieOutreMerDuMêmePays
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesExemplaireUnique:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesExemplaireUnique:
+  # Cas d'essai synthétique (Article L131-56) : Un chèque établi en un seul exemplaire est hors du champ de la seconde phrase : la sortie est absente.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PaysDifférents
+  définition cas.établi_en_plusieurs_exemplaires égal à faux
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Absent))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesExemplairesNonNumérotés:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesExemplairesNonNumérotés:
+  # Cas d'essai synthétique (Article L131-56) : Plusieurs exemplaires sans numéros dans le texte du titre : chacun est considéré comme un chèque distinct.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PaysDifférents
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à faux
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Présent contenu vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesAveuglePaysDifférents:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesAveuglePaysDifférents:
+  # Cas d'essai synthétique (Article L131-56) : Chèque émis dans un pays et payable dans un autre, non au porteur : le tirage en plusieurs exemplaires identiques est permis ; exemplaires numérotés, donc pas de chèque distinct.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PaysDifférents
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesAveugleChèqueAuPorteur:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesAveugleChèqueAuPorteur:
+  # Cas d'essai synthétique (Article L131-56) : Sauf les chèques au porteur : même payé dans un autre pays, il ne peut être tiré en plusieurs exemplaires identiques.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à vrai
+  définition cas.relation_lieux_émission_paiement égal à PaysDifférents
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (faux))
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesAveugleMêmeLieu:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesAveugleMêmeLieu:
+  # Cas d'essai synthétique (Article L131-56) : Émission et paiement au même lieu, hors des cas d'outre-mer visés : le tirage en plusieurs exemplaires n'est pas permis.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à MêmeLieu
+  définition cas.établi_en_plusieurs_exemplaires égal à faux
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (faux))
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Absent))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesAveuglePaysEtPartieDOutreMer:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesAveuglePaysEtPartieDOutreMer:
+  # Cas d'essai synthétique (Article L131-56) : Émis dans un pays, payable dans une partie d'outre-mer du même pays : cas visé, le tirage est permis.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PaysEtPartieOutreMerDuMêmePays
+  définition cas.établi_en_plusieurs_exemplaires égal à faux
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Absent))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesAveugleMêmePartieDOutreMer:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesAveugleMêmePartieDOutreMer:
+  # Cas d'essai synthétique (Article L131-56) : Émis et payable dans la même partie d'outre-mer : cas visé, le tirage est permis.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à MêmePartieOutreMer
+  définition cas.établi_en_plusieurs_exemplaires égal à faux
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Absent))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesAveuglePartiesDOutreMerDifférentes:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesAveuglePartiesDOutreMerDifférentes:
+  # Cas d'essai synthétique (Article L131-56) : Émis et payable dans diverses parties d'outre-mer du même pays : cas visé, le tirage est permis.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PartiesOutreMerDifférentesDuMêmePays
+  définition cas.établi_en_plusieurs_exemplaires égal à faux
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à vrai
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Absent))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesAveugleExemplairesNonNumérotés:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesAveugleExemplairesNonNumérotés:
+  # Cas d'essai synthétique (Article L131-56) : Chèque établi en plusieurs exemplaires sans numéro dans le texte du titre : chacun est considéré comme un chèque distinct.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PaysDifférents
+  définition cas.établi_en_plusieurs_exemplaires égal à vrai
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à faux
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestChèqueEnPlusieursExemplairesAveugleUnSeulExemplaire:
+  cas champ d'application ChèqueEnPlusieursExemplaires
+
+champ d'application TestChèqueEnPlusieursExemplairesAveugleUnSeulExemplaire:
+  # Cas d'essai synthétique (Article L131-56) : Chèque établi en un seul exemplaire : la règle de numérotation ne s'applique pas, la sortie est Absent.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.chèque_au_porteur égal à faux
+  définition cas.relation_lieux_émission_paiement égal à PaysDifférents
+  définition cas.établi_en_plusieurs_exemplaires égal à faux
+  définition cas.exemplaires_numérotés_dans_le_texte_du_titre égal à faux
+  assertion (cas.peut_être_tiré_en_plusieurs_exemplaires_identiques = (vrai))
+  assertion (cas.exemplaire_considéré_comme_un_chèque_distinct = (Absent))
+
+```

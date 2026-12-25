@@ -1,0 +1,73 @@
+#### Article R245-40|LEGIARTI000006905906
+
+Pour fixer les montants attribués au titre des divers éléments de cette prestation, la commission déduit les sommes versées correspondant à un droit de même nature ouvert au titre d'un régime de sécurité sociale.
+
+Interface `MontantPrestationCompensationR245_40@v1`. Version applicable à compter du 2006-06-17, sans date de fin connue.
+
+L’appelant fournit la date d’évaluation, le montant attribuable pour un élément de la prestation, l’existence d’un droit de même nature ouvert au titre d’un régime de sécurité sociale et les sommes versées au titre de ce droit ; la commission déduit ces sommes du montant attribuable lorsque ce droit est ouvert. Le montant attribué est borné à 0 € : ce plancher, absent du texte lorsque les sommes versées dépassent le montant attribuable, est signalé par un `# TODO juridique` dans le code.
+
+```catala
+déclaration champ d'application MontantPrestationCompensationR245_40:
+  entrée date_d_application contenu date
+  entrée montant_attribuable contenu argent
+  entrée droit_de_même_nature_ouvert_au_titre_d_un_régime_de_sécurité_sociale contenu booléen
+  entrée sommes_versées_au_titre_de_ce_droit contenu argent
+  résultat montant_déduit contenu argent
+  résultat montant_attribué contenu argent
+
+champ d'application MontantPrestationCompensationR245_40:
+  # LEGIARTI000006905906, version applicable du 2006-06-17 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-06-17|
+  # LEGIARTI000006905906, alinéa unique : la commission déduit les sommes versées correspondant à un droit de même nature ouvert au titre d’un régime de sécurité sociale.
+  définition montant_déduit sous condition droit_de_même_nature_ouvert_au_titre_d_un_régime_de_sécurité_sociale conséquence égal à sommes_versées_au_titre_de_ce_droit
+  # LEGIARTI000006905906, alinéa unique : à défaut d’un droit de même nature ouvert au titre d’un régime de sécurité sociale, aucune somme n’est déduite.
+  définition montant_déduit sous condition non droit_de_même_nature_ouvert_au_titre_d_un_régime_de_sécurité_sociale conséquence égal à 0 €
+  # TODO juridique : le texte ne dit pas ce qu’il advient lorsque les sommes versées dépassent le montant attribuable ; le plancher à zéro ci-dessous est un choix explicite.
+  # LEGIARTI000006905906, alinéa unique : le montant attribué est le montant attribuable diminué de la déduction.
+  définition montant_attribué sous condition montant_attribuable >= montant_déduit conséquence égal à montant_attribuable - montant_déduit
+  # TODO juridique : plancher à zéro retenu faute de règle dans le texte pour une déduction supérieure au montant attribuable.
+  # LEGIARTI000006905906, alinéa unique : lorsque la déduction dépasse le montant attribuable, le montant attribué ne peut pas être négatif dans la lecture retenue.
+  définition montant_attribué sous condition montant_attribuable < montant_déduit conséquence égal à 0 €
+
+#[test]
+déclaration champ d'application TestMontantPrestationCompensationR245_40AvecDroit:
+  cas champ d'application MontantPrestationCompensationR245_40
+
+champ d'application TestMontantPrestationCompensationR245_40AvecDroit:
+  # LEGIARTI000006905906, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € - 250 € = 750 €.
+  définition cas.montant_attribuable égal à 1 000 €
+  définition cas.droit_de_même_nature_ouvert_au_titre_d_un_régime_de_sécurité_sociale égal à vrai
+  définition cas.sommes_versées_au_titre_de_ce_droit égal à 250 €
+  assertion cas.montant_déduit = 250 €
+  assertion cas.montant_attribué = 750 €
+
+#[test]
+déclaration champ d'application TestMontantPrestationCompensationR245_40SansDroit:
+  cas champ d'application MontantPrestationCompensationR245_40
+
+champ d'application TestMontantPrestationCompensationR245_40SansDroit:
+  # LEGIARTI000006905906, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun droit ouvert, donc déduction de 0 € et montant attribué de 800 €.
+  définition cas.montant_attribuable égal à 800 €
+  définition cas.droit_de_même_nature_ouvert_au_titre_d_un_régime_de_sécurité_sociale égal à faux
+  définition cas.sommes_versées_au_titre_de_ce_droit égal à 250 €
+  assertion cas.montant_déduit = 0 €
+  assertion cas.montant_attribué = 800 €
+
+#[test]
+déclaration champ d'application TestMontantPrestationCompensationR245_40DeductionSuperieure:
+  cas champ d'application MontantPrestationCompensationR245_40
+
+champ d'application TestMontantPrestationCompensationR245_40DeductionSuperieure:
+  # LEGIARTI000006905906, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2006-06-17|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; déduction de 450 €, montant attribuable de 300 €, plancher à 0 €.
+  définition cas.montant_attribuable égal à 300 €
+  définition cas.droit_de_même_nature_ouvert_au_titre_d_un_régime_de_sécurité_sociale égal à vrai
+  définition cas.sommes_versées_au_titre_de_ce_droit égal à 450 €
+  assertion cas.montant_déduit = 450 €
+  assertion cas.montant_attribué = 0 €
+```

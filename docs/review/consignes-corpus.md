@@ -1,5 +1,9 @@
 # Consignes de relecture du corpus
 
+Commence ta revue par « Relecture terminée au SHA … » ou « Relecture statique des quatre fiches au SHA … »,
+avec le nombre exact de fichiers lus. S'il en manque un, la PR attend. L'intégrateur du guichet ne fusionne pas sans
+ces mots et ce SHA : un autre commentaire ne vaut pas relecture. Si tu n'as pas pu relire, dis-le sans les employer.
+
 La garde et les critères de fusion sont décrits dans [la procédure](../notes/review-gate.md).
 
 ## `corpus/**/*.catala_fr`
@@ -114,7 +118,9 @@ Concentre ta revue en un seul tour sur :
 ## `corpus/analyses/*.md`
 
 Une fiche d'analyse fusionnée fige l'interface que traduira l'agent suivant. Une fiche classée entièrement
-« hors périmètre » ou « à préciser » n'ouvre aucune traduction et n'a pas besoin de bloc `catala` factice.
+« hors périmètre », « règle non chiffrée » ou « à préciser » n'ouvre aucune traduction et n'a pas besoin de bloc `catala` factice.
+Une exclusion à tort fait disparaître une règle du corpus : cherche dans tout passage « hors périmètre » une obligation, une
+assimilation, une affectation, une séparation, une sanction ou un renvoi conditionnel, et signale-les avec un cas concret.
 Pour toute fiche « calculable » ou « mixte », vérifie que « ## Interface proposée » donne pour chaque entrée et
 sortie un type Catala (`booléen`, `entier`, `décimal`, `argent`, `date`, `durée`, `optionnel de …`, `liste de …`,
 ou une structure ou énumération dont les champs ou les cas sont listés). Un type décrit seulement en mots

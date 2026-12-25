@@ -1,0 +1,163 @@
+#### Article L5422-11|LEGIARTI000006903833
+
+L'allocation d'assurance peut être financée par des contributions forfaitaires à la charge de l'employeur à l'occasion de la fin d'un contrat de travail dont la durée permet l'ouverture du droit à l'allocation. Ces contributions forfaitaires ne sont pas applicables : 1° Au contrat d'apprentissage, au contrat d'accompagnement dans l'emploi et au contrat de professionnalisation ; 2° Au contrat conclu par une personne physique pour un service rendu à son domicile ; 3° Au contrat conclu par une personne physique pour un emploi d'assistant maternel agréé.
+
+Interface `ContributionsForfaitairesL5422_11@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ContributionsForfaitairesL5422_11CatégorieDeContrat:
+  -- ContributionsForfaitairesContratDApprentissage
+  -- ContributionsForfaitairesContratDAccompagnementDansLEmploi
+  -- ContributionsForfaitairesContratDeProfessionnalisation
+  -- ContributionsForfaitairesContratPersonnePhysiqueServiceÀDomicile
+  -- ContributionsForfaitairesContratPersonnePhysiqueAssistantMaternelAgréé
+  -- ContributionsForfaitairesAutreContrat
+  -- ContributionsForfaitairesCatégorieDeContratInconnue
+
+déclaration énumération ContributionsForfaitairesL5422_11Issue:
+  -- ContributionsForfaitairesApplicables
+  -- ContributionsForfaitairesNonApplicables
+  -- ContributionsForfaitairesIssueDonnéeManquante
+
+déclaration champ d'application ContributionsForfaitairesL5422_11:
+  entrée date_d_application contenu date
+  entrée catégorie_du_contrat contenu ContributionsForfaitairesL5422_11CatégorieDeContrat
+  entrée le_contrat_ouvre_le_droit_à_l_allocation contenu optionnel de booléen
+  résultat contributions_forfaitaires_applicables contenu ContributionsForfaitairesL5422_11Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ContributionsForfaitairesL5422_11:
+  # LEGIARTI000006903833, version applicable du 2008-05-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5422-11, premier alinéa : la contribution forfaitaire n’est due que pour un contrat non exclu dont la durée ouvre le droit à l’allocation.
+  définition contributions_forfaitaires_applicables égal à
+    selon catégorie_du_contrat sous forme
+    # Article L5422-11 : catégorie inconnue, la réponse ne peut pas être déterminée.
+    -- ContributionsForfaitairesCatégorieDeContratInconnue : ContributionsForfaitairesIssueDonnéeManquante
+    # Article L5422-11, 1° : le contrat d’apprentissage est exclu.
+    -- ContributionsForfaitairesContratDApprentissage : ContributionsForfaitairesNonApplicables
+    # Article L5422-11, 1° : le contrat d’accompagnement dans l’emploi est exclu.
+    -- ContributionsForfaitairesContratDAccompagnementDansLEmploi : ContributionsForfaitairesNonApplicables
+    # Article L5422-11, 1° : le contrat de professionnalisation est exclu.
+    -- ContributionsForfaitairesContratDeProfessionnalisation : ContributionsForfaitairesNonApplicables
+    # Article L5422-11, 2° : le contrat conclu pour un service rendu au domicile est exclu.
+    -- ContributionsForfaitairesContratPersonnePhysiqueServiceÀDomicile : ContributionsForfaitairesNonApplicables
+    # Article L5422-11, 3° : l’emploi d’assistant maternel agréé est exclu.
+    -- ContributionsForfaitairesContratPersonnePhysiqueAssistantMaternelAgréé : ContributionsForfaitairesNonApplicables
+    # Article L5422-11, premier alinéa : pour les autres contrats, l’ouverture du droit décide.
+    -- ContributionsForfaitairesAutreContrat : (selon le_contrat_ouvre_le_droit_à_l_allocation sous forme
+      # Article L5422-11, premier alinéa : la durée du contrat ouvre le droit.
+      -- Présent contenu ouverture_du_droit : (si ouverture_du_droit alors ContributionsForfaitairesApplicables sinon ContributionsForfaitairesNonApplicables)
+      # Article L5422-11, premier alinéa : l’information sur l’ouverture du droit manque.
+      -- Absent : ContributionsForfaitairesIssueDonnéeManquante)
+
+#[test]
+déclaration champ d'application TestCategorieInconnue:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestCategorieInconnue:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; catégorie inconnue, donc issue indéterminée.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesCatégorieDeContratInconnue
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Absent
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesIssueDonnéeManquante
+
+#[test]
+déclaration champ d'application TestContratDApprentissage:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestContratDApprentissage:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test ; l’ouverture du droit est absente pour montrer que l’exclusion ne l’interroge pas.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesContratDApprentissage
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Absent
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesNonApplicables
+
+#[test]
+déclaration champ d'application TestContratDAccompagnementDansLEmploi:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestContratDAccompagnementDansLEmploi:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test ; l’ouverture du droit est absente pour montrer que l’exclusion ne l’interroge pas.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesContratDAccompagnementDansLEmploi
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Absent
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesNonApplicables
+
+#[test]
+déclaration champ d'application TestContratDeProfessionnalisation:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestContratDeProfessionnalisation:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test ; l’ouverture du droit est absente pour montrer que l’exclusion ne l’interroge pas.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesContratDeProfessionnalisation
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Absent
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesNonApplicables
+
+#[test]
+déclaration champ d'application TestServiceADomicile:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestServiceADomicile:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test ; l’ouverture du droit est absente pour montrer que l’exclusion ne l’interroge pas.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesContratPersonnePhysiqueServiceÀDomicile
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Absent
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesNonApplicables
+
+#[test]
+déclaration champ d'application TestAssistantMaternelAgree:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestAssistantMaternelAgree:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test ; l’ouverture du droit est absente pour montrer que l’exclusion ne l’interroge pas.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesContratPersonnePhysiqueAssistantMaternelAgréé
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Absent
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesNonApplicables
+
+#[test]
+déclaration champ d'application TestAutreContratDroitOuvert:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestAutreContratDroitOuvert:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test ; autre contrat dont la durée ouvre le droit.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesAutreContrat
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Présent contenu vrai
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesApplicables
+
+#[test]
+déclaration champ d'application TestAutreContratDroitFerme:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestAutreContratDroitFerme:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test ; autre contrat dont la durée n’ouvre pas le droit.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesAutreContrat
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Présent contenu faux
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesNonApplicables
+
+#[test]
+déclaration champ d'application TestAutreContratAllocationAbsente:
+  situation champ d'application ContributionsForfaitairesL5422_11
+
+champ d'application TestAutreContratAllocationAbsente:
+  # LEGIARTI000006903833, date de début de la version : le cas s’applique dès le premier jour.
+  définition situation.date_d_application égal à |2008-05-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test ; la donnée d’ouverture du droit manque.
+  définition situation.catégorie_du_contrat égal à ContributionsForfaitairesAutreContrat
+  définition situation.le_contrat_ouvre_le_droit_à_l_allocation égal à Absent
+  assertion situation.contributions_forfaitaires_applicables = ContributionsForfaitairesIssueDonnéeManquante
+```

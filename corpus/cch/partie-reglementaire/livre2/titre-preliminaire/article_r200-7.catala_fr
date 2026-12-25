@@ -1,0 +1,162 @@
+#### Article R200-7|LEGIARTI000031682348
+
+L'achèvement de l'immeuble au sens de l'article L. 200-9 et du II de l'article L. 202-9 résulte de l'exécution des ouvrages et de l'installation des éléments d'équipement qui sont indispensables à l'utilisation, conformément à sa destination, de l'immeuble. Pour l'appréciation de cet achèvement, les défauts de conformité avec les prévisions statutaires ne sont pas pris en considération lorsqu'ils n'ont pas un caractère substantiel, ni les malfaçons qui ne rendent pas les ouvrages ou éléments mentionnés ci-dessus impropres à leur utilisation. L'achèvement de l'immeuble est constaté par un organisme de contrôle indépendant ou un homme de l'art.
+
+Interface `CchR2007AchèvementDeLImmeuble@v1`. Version applicable à compter du 2015-12-24, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CchR2007Achèvement:
+  -- CchR2007Achevé
+  -- CchR2007NonAchevé
+  -- CchR2007NonConstaté
+  -- CchR2007DonnéeManquante
+
+déclaration champ d'application CchR2007AchèvementDeLImmeuble:
+  entrée date_d_application contenu date
+  entrée ouvrages_indispensables_exécutés contenu optionnel de booléen
+  entrée éléments_d_équipement_indispensables_installés contenu optionnel de booléen
+  entrée défauts_de_conformité_avec_les_prévisions_statutaires_substantiels contenu booléen
+  entrée malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation contenu booléen
+  entrée achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art contenu booléen
+  résultat achèvement contenu CchR2007Achèvement
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CchR2007AchèvementDeLImmeuble:
+  # LEGIARTI000031682348, version applicable du 2015-12-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-24|
+
+  # CCH, article R200-7, troisième phrase : le constat par un organisme indépendant ou un homme de l'art est requis pour établir l'achèvement.
+  # CCH, article R200-7, première phrase : l'achèvement résulte de l'exécution des ouvrages et de l'installation des éléments indispensables.
+  # CCH, article R200-7, deuxième phrase : les défauts non substantiels et les malfaçons sans incidence sur l'utilisation ne sont pas pris en considération.
+  # En cas de recouvrement, l'ordre retenu est celui de la table de vérité de la fiche : constat, donnée manquante, non-achèvement, achèvement.
+  définition achèvement égal à
+    si non achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art alors CchR2007NonConstaté
+    sinon si ouvrages_indispensables_exécutés = Absent alors CchR2007DonnéeManquante
+    sinon si éléments_d_équipement_indispensables_installés = Absent alors CchR2007DonnéeManquante
+    sinon si ouvrages_indispensables_exécutés = Présent contenu faux alors CchR2007NonAchevé
+    sinon si éléments_d_équipement_indispensables_installés = Présent contenu faux alors CchR2007NonAchevé
+    sinon si défauts_de_conformité_avec_les_prévisions_statutaires_substantiels alors CchR2007NonAchevé
+    sinon si malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation alors CchR2007NonAchevé
+    sinon CchR2007Achevé
+
+#[test]
+déclaration champ d'application TestCchR2007AchevementAcheve:
+  cas champ d'application CchR2007AchèvementDeLImmeuble
+
+champ d'application TestCchR2007AchevementAcheve:
+  # LEGIARTI000031682348 : début de la version ; le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : tout est exécuté et installé, constaté, sans défaut substantiel ni malfaçon impropre.
+  définition cas.ouvrages_indispensables_exécutés égal à Présent contenu vrai
+  définition cas.éléments_d_équipement_indispensables_installés égal à Présent contenu vrai
+  définition cas.défauts_de_conformité_avec_les_prévisions_statutaires_substantiels égal à faux
+  définition cas.malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation égal à faux
+  définition cas.achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art égal à vrai
+  assertion cas.achèvement = CchR2007Achevé
+
+#[test]
+déclaration champ d'application TestCchR2007AchevementNonAcheveOuvrages:
+  cas champ d'application CchR2007AchèvementDeLImmeuble
+
+champ d'application TestCchR2007AchevementNonAcheveOuvrages:
+  # LEGIARTI000031682348 : début de la version ; le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : les ouvrages indispensables ne sont pas exécutés.
+  définition cas.ouvrages_indispensables_exécutés égal à Présent contenu faux
+  définition cas.éléments_d_équipement_indispensables_installés égal à Présent contenu vrai
+  définition cas.défauts_de_conformité_avec_les_prévisions_statutaires_substantiels égal à faux
+  définition cas.malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation égal à faux
+  définition cas.achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art égal à vrai
+  assertion cas.achèvement = CchR2007NonAchevé
+
+#[test]
+déclaration champ d'application TestCchR2007AchevementNonAcheveEquipements:
+  cas champ d'application CchR2007AchèvementDeLImmeuble
+
+champ d'application TestCchR2007AchevementNonAcheveEquipements:
+  # LEGIARTI000031682348 : début de la version ; le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : les éléments d’équipement indispensables ne sont pas installés.
+  définition cas.ouvrages_indispensables_exécutés égal à Présent contenu vrai
+  définition cas.éléments_d_équipement_indispensables_installés égal à Présent contenu faux
+  définition cas.défauts_de_conformité_avec_les_prévisions_statutaires_substantiels égal à faux
+  définition cas.malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation égal à faux
+  définition cas.achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art égal à vrai
+  assertion cas.achèvement = CchR2007NonAchevé
+
+#[test]
+déclaration champ d'application TestCchR2007AchevementNonAcheveDefautsSubstantiels:
+  cas champ d'application CchR2007AchèvementDeLImmeuble
+
+champ d'application TestCchR2007AchevementNonAcheveDefautsSubstantiels:
+  # LEGIARTI000031682348 : début de la version ; le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : des défauts de conformité substantiels subsistent.
+  définition cas.ouvrages_indispensables_exécutés égal à Présent contenu vrai
+  définition cas.éléments_d_équipement_indispensables_installés égal à Présent contenu vrai
+  définition cas.défauts_de_conformité_avec_les_prévisions_statutaires_substantiels égal à vrai
+  définition cas.malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation égal à faux
+  définition cas.achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art égal à vrai
+  assertion cas.achèvement = CchR2007NonAchevé
+
+#[test]
+déclaration champ d'application TestCchR2007AchevementNonAcheveMalfacons:
+  cas champ d'application CchR2007AchèvementDeLImmeuble
+
+champ d'application TestCchR2007AchevementNonAcheveMalfacons:
+  # LEGIARTI000031682348 : début de la version ; le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : des malfaçons rendent les ouvrages ou équipements impropres à leur utilisation.
+  définition cas.ouvrages_indispensables_exécutés égal à Présent contenu vrai
+  définition cas.éléments_d_équipement_indispensables_installés égal à Présent contenu vrai
+  définition cas.défauts_de_conformité_avec_les_prévisions_statutaires_substantiels égal à faux
+  définition cas.malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation égal à vrai
+  définition cas.achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art égal à vrai
+  assertion cas.achèvement = CchR2007NonAchevé
+
+#[test]
+déclaration champ d'application TestCchR2007AchevementNonConstate:
+  cas champ d'application CchR2007AchèvementDeLImmeuble
+
+champ d'application TestCchR2007AchevementNonConstate:
+  # LEGIARTI000031682348 : début de la version ; le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : l’achèvement n’est pas constaté par un organisme indépendant ou un homme de l’art.
+  définition cas.ouvrages_indispensables_exécutés égal à Présent contenu vrai
+  définition cas.éléments_d_équipement_indispensables_installés égal à Présent contenu vrai
+  définition cas.défauts_de_conformité_avec_les_prévisions_statutaires_substantiels égal à faux
+  définition cas.malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation égal à faux
+  définition cas.achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art égal à faux
+  assertion cas.achèvement = CchR2007NonConstaté
+
+#[test]
+déclaration champ d'application TestCchR2007AchevementDonneeManquanteOuvrages:
+  cas champ d'application CchR2007AchèvementDeLImmeuble
+
+champ d'application TestCchR2007AchevementDonneeManquanteOuvrages:
+  # LEGIARTI000031682348 : début de la version ; le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : l’exécution des ouvrages n’est pas reçue.
+  définition cas.ouvrages_indispensables_exécutés égal à Absent
+  définition cas.éléments_d_équipement_indispensables_installés égal à Présent contenu vrai
+  définition cas.défauts_de_conformité_avec_les_prévisions_statutaires_substantiels égal à faux
+  définition cas.malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation égal à faux
+  définition cas.achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art égal à vrai
+  assertion cas.achèvement = CchR2007DonnéeManquante
+
+#[test]
+déclaration champ d'application TestCchR2007AchevementDonneeManquanteEquipements:
+  cas champ d'application CchR2007AchèvementDeLImmeuble
+
+champ d'application TestCchR2007AchevementDonneeManquanteEquipements:
+  # LEGIARTI000031682348 : début de la version ; le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : l’installation des équipements n’est pas reçue.
+  définition cas.ouvrages_indispensables_exécutés égal à Présent contenu vrai
+  définition cas.éléments_d_équipement_indispensables_installés égal à Absent
+  définition cas.défauts_de_conformité_avec_les_prévisions_statutaires_substantiels égal à faux
+  définition cas.malfaçons_rendant_les_ouvrages_ou_équipements_impropres_à_leur_utilisation égal à faux
+  définition cas.achèvement_constaté_par_un_organisme_de_contrôle_indépendant_ou_un_homme_de_l_art égal à vrai
+  assertion cas.achèvement = CchR2007DonnéeManquante
+```

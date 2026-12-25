@@ -1,0 +1,169 @@
+#### Article R201-1|LEGIARTI000031682352
+
+La dérogation mentionnée à l'article R. 200-1 ne peut excéder une durée de trois ans non reconductible. Lorsque la dérogation fait suite à une décision de l'assemblée générale, le délai de trois ans court à compter de la date de l'assemblée générale ayant pris cette décision. Lorsque la dérogation est réputée accordée, le délai de trois ans court à compter de la date limite à laquelle l'assemblée générale aurait, en application de l'article R. 200-4, dû se prononcer sur la demande. Lorsque la dérogation est de droit, le délai court à compter de la date indiquée dans la notification mentionnée au dernier alinéa de l'article R. 200-1. Lorsque l'associé confère un droit d'occupation temporaire sur le logement conformément aux dispositions de l'article L. 200-9-1, le paiement de la part acquisitive et de la part locative reste à sa charge exclusive.
+
+Interface `DérogationR201_1@v1`. Version applicable à compter du 2015-12-24, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération R201_1OrigineDeLaDérogation:
+  -- DécisionDeLAssembléeGénérale
+  -- DérogationRéputéeAccordée
+  -- DérogationDeDroit
+
+déclaration champ d'application DérogationR201_1:
+  entrée date_d_application contenu date
+  entrée origine_de_la_dérogation contenu R201_1OrigineDeLaDérogation
+  entrée date_de_l_assemblée_générale contenu optionnel de date
+  entrée date_limite_de_décision_de_l_assemblée_générale_au_titre_de_R200_4 contenu optionnel de date
+  entrée date_indiquée_dans_la_notification_au_titre_de_R200_1 contenu optionnel de date
+  entrée associé_a_conféré_un_droit_d_occupation_temporaire_sur_le_logement contenu booléen
+  résultat date_de_début_du_délai contenu optionnel de date
+  résultat date_de_fin_du_délai contenu optionnel de date
+  résultat dérogation_reconductible contenu booléen
+  résultat paiement_des_parts_à_la_charge_exclusive_de_l_associé contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application DérogationR201_1:
+  # LEGIARTI000031682352, version applicable du 2015-12-24 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-24|
+
+  # CCH, article R201-1, deuxième à quatrième phrases : le délai part de la date attachée à l'origine retenue.
+  définition date_de_début_du_délai égal à
+    selon origine_de_la_dérogation sous forme
+    # CCH, article R201-1, deuxième phrase : décision de l'assemblée générale.
+    -- DécisionDeLAssembléeGénérale : date_de_l_assemblée_générale
+    # CCH, article R201-1, troisième phrase : dérogation réputée accordée.
+    -- DérogationRéputéeAccordée : date_limite_de_décision_de_l_assemblée_générale_au_titre_de_R200_4
+    # CCH, article R201-1, quatrième phrase : dérogation de droit.
+    -- DérogationDeDroit : date_indiquée_dans_la_notification_au_titre_de_R200_1
+
+  # CCH, article R201-1, première à quatrième phrases : le terme du délai suit son début.
+  définition date_de_fin_du_délai égal à
+    selon date_de_début_du_délai sous forme
+    # CCH, article R201-1, première phrase : durée de trois ans.
+    # Article 641 du code civil : computation du délai de date à date.
+    -- Présent contenu date_retenue : Présent contenu (Date.ajout_arrondi_inférieur de date_retenue, 3 an)
+    -- Absent : Absent
+
+  # CCH, article R201-1, première phrase : la dérogation ne peut excéder trois ans non reconductibles.
+  définition dérogation_reconductible égal à faux
+
+  # CCH, article R201-1, dernière phrase : le paiement reste à la charge exclusive de l'associé qui confère un droit d'occupation temporaire.
+  définition paiement_des_parts_à_la_charge_exclusive_de_l_associé égal à associé_a_conféré_un_droit_d_occupation_temporaire_sur_le_logement
+
+#[test]
+déclaration champ d'application TestDérogationR201_1DécisionDeLAssembléeGénérale:
+  cas champ d'application DérogationR201_1
+
+champ d'application TestDérogationR201_1DécisionDeLAssembléeGénérale:
+  # LEGIARTI000031682352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : origine choisie pour le test.
+  définition cas.origine_de_la_dérogation égal à DécisionDeLAssembléeGénérale
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_de_l_assemblée_générale égal à Présent contenu |2016-06-15|
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_limite_de_décision_de_l_assemblée_générale_au_titre_de_R200_4 égal à Présent contenu |2017-01-01|
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_indiquée_dans_la_notification_au_titre_de_R200_1 égal à Présent contenu |2017-02-01|
+  # Cas d’essai synthétique : booléen choisi pour le test, absent du texte.
+  définition cas.associé_a_conféré_un_droit_d_occupation_temporaire_sur_le_logement égal à faux
+  # 2016-06-15 + trois ans = 2019-06-15 ; seule la date de l'assemblée générale est retenue.
+  assertion cas.date_de_début_du_délai = Présent contenu |2016-06-15|
+  assertion cas.date_de_fin_du_délai = Présent contenu |2019-06-15|
+  assertion cas.dérogation_reconductible = faux
+  assertion cas.paiement_des_parts_à_la_charge_exclusive_de_l_associé = faux
+
+#[test]
+déclaration champ d'application TestDérogationR201_1DérogationRéputéeAccordée:
+  cas champ d'application DérogationR201_1
+
+champ d'application TestDérogationR201_1DérogationRéputéeAccordée:
+  # LEGIARTI000031682352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : origine choisie pour le test.
+  définition cas.origine_de_la_dérogation égal à DérogationRéputéeAccordée
+  # Cas d’essai synthétique : date absente pour vérifier que seule la date limite est retenue.
+  définition cas.date_de_l_assemblée_générale égal à Absent
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_limite_de_décision_de_l_assemblée_générale_au_titre_de_R200_4 égal à Présent contenu |2016-09-30|
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_indiquée_dans_la_notification_au_titre_de_R200_1 égal à Présent contenu |2016-10-15|
+  # Cas d’essai synthétique : booléen choisi pour le test, absent du texte.
+  définition cas.associé_a_conféré_un_droit_d_occupation_temporaire_sur_le_logement égal à faux
+  # 2016-09-30 + trois ans = 2019-09-30 ; la date limite de l'article R. 200-4 est retenue.
+  assertion cas.date_de_début_du_délai = Présent contenu |2016-09-30|
+  assertion cas.date_de_fin_du_délai = Présent contenu |2019-09-30|
+  assertion cas.dérogation_reconductible = faux
+  assertion cas.paiement_des_parts_à_la_charge_exclusive_de_l_associé = faux
+
+#[test]
+déclaration champ d'application TestDérogationR201_1DérogationDeDroit:
+  cas champ d'application DérogationR201_1
+
+champ d'application TestDérogationR201_1DérogationDeDroit:
+  # LEGIARTI000031682352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : origine choisie pour le test.
+  définition cas.origine_de_la_dérogation égal à DérogationDeDroit
+  # Cas d’essai synthétique : date absente pour vérifier que la notification est retenue.
+  définition cas.date_de_l_assemblée_générale égal à Absent
+  # Cas d’essai synthétique : date absente pour vérifier que la notification est retenue.
+  définition cas.date_limite_de_décision_de_l_assemblée_générale_au_titre_de_R200_4 égal à Absent
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_indiquée_dans_la_notification_au_titre_de_R200_1 égal à Présent contenu |2017-03-01|
+  # Cas d’essai synthétique : booléen choisi pour le test, absent du texte.
+  définition cas.associé_a_conféré_un_droit_d_occupation_temporaire_sur_le_logement égal à faux
+  # 2017-03-01 + trois ans = 2020-03-01 ; la date de notification est retenue.
+  assertion cas.date_de_début_du_délai = Présent contenu |2017-03-01|
+  assertion cas.date_de_fin_du_délai = Présent contenu |2020-03-01|
+  assertion cas.dérogation_reconductible = faux
+  assertion cas.paiement_des_parts_à_la_charge_exclusive_de_l_associé = faux
+
+#[test]
+déclaration champ d'application TestDérogationR201_1DateDeDébutAbsente:
+  cas champ d'application DérogationR201_1
+
+champ d'application TestDérogationR201_1DateDeDébutAbsente:
+  # LEGIARTI000031682352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : origine choisie pour le test.
+  définition cas.origine_de_la_dérogation égal à DécisionDeLAssembléeGénérale
+  # Cas d’essai synthétique : date absente pour vérifier que le début et la fin restent absents.
+  définition cas.date_de_l_assemblée_générale égal à Absent
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_limite_de_décision_de_l_assemblée_générale_au_titre_de_R200_4 égal à Présent contenu |2017-01-01|
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_indiquée_dans_la_notification_au_titre_de_R200_1 égal à Présent contenu |2017-02-01|
+  # Cas d’essai synthétique : booléen choisi pour le test, absent du texte.
+  définition cas.associé_a_conféré_un_droit_d_occupation_temporaire_sur_le_logement égal à faux
+  # La date correspondant à l'origine retenue manque : le début et la fin sont absents.
+  assertion cas.date_de_début_du_délai = Absent
+  assertion cas.date_de_fin_du_délai = Absent
+  assertion cas.dérogation_reconductible = faux
+  assertion cas.paiement_des_parts_à_la_charge_exclusive_de_l_associé = faux
+
+#[test]
+déclaration champ d'application TestDérogationR201_1DroitDOccupationTemporaire:
+  cas champ d'application DérogationR201_1
+
+champ d'application TestDérogationR201_1DroitDOccupationTemporaire:
+  # LEGIARTI000031682352, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-24|
+  # Cas d’essai synthétique : origine choisie pour le test.
+  définition cas.origine_de_la_dérogation égal à DérogationDeDroit
+  # Cas d’essai synthétique : date absente sauf la notification.
+  définition cas.date_de_l_assemblée_générale égal à Absent
+  # Cas d’essai synthétique : date absente sauf la notification.
+  définition cas.date_limite_de_décision_de_l_assemblée_générale_au_titre_de_R200_4 égal à Absent
+  # Cas d’essai synthétique : date choisie pour le test, absente du texte.
+  définition cas.date_indiquée_dans_la_notification_au_titre_de_R200_1 égal à Présent contenu |2018-04-10|
+  # Cas d’essai synthétique : le droit d'occupation temporaire est conféré.
+  définition cas.associé_a_conféré_un_droit_d_occupation_temporaire_sur_le_logement égal à vrai
+  # 2018-04-10 + trois ans = 2021-04-10.
+  assertion cas.date_de_début_du_délai = Présent contenu |2018-04-10|
+  assertion cas.date_de_fin_du_délai = Présent contenu |2021-04-10|
+  assertion cas.dérogation_reconductible = faux
+  assertion cas.paiement_des_parts_à_la_charge_exclusive_de_l_associé = vrai
+```

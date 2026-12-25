@@ -1,0 +1,194 @@
+#### Article L1442-14|LEGIARTI000031091204
+
+Les sanctions disciplinaires applicables aux conseillers prud'hommes sont : 1° Le blâme ; 2° La suspension pour une durée ne pouvant excéder six mois ; 3° La déchéance assortie d'une interdiction d'exercer les fonctions de conseiller prud'homme pour une durée maximale de dix ans ; 4° La déchéance assortie d'une interdiction définitive d'exercer les fonctions de conseiller prud'homme.
+
+Interface `SanctionsPrudhommesL1442_14@v1`. Version applicable à compter du 2017-02-01, sans date de fin connue.
+
+L'appelant décrit une sanction disciplinaire envisagée à l'égard d'un conseiller prud'homme : son type, ainsi que, le cas échéant, la durée de la suspension en mois ou de l'interdiction en années. La sortie indique si la sanction figure dans la liste légale et si sa durée respecte le plafond, les bornes étant des maxima inclus ; une ligne correspond à une sanction.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération SanctionsPrudhommesL1442_14Type:
+  -- SanctionBlâme
+  -- SanctionSuspension
+  -- SanctionDéchéanceAvecInterdiction
+  -- SanctionDéchéanceDéfinitive
+  -- SanctionAutre
+  -- SanctionInconnue
+
+déclaration énumération SanctionsPrudhommesL1442_14Durée:
+  -- DuréeConnue contenu entier
+  -- DuréeInconnue
+
+déclaration énumération SanctionsPrudhommesL1442_14Conformité:
+  -- SanctionConforme
+  -- SanctionNonConforme
+  -- ConformitéSanctionInconnue
+
+déclaration champ d'application SanctionsPrudhommesL1442_14:
+  entrée date_d_application contenu date
+  entrée type_de_sanction contenu SanctionsPrudhommesL1442_14Type
+  entrée durée_de_la_suspension_en_mois contenu SanctionsPrudhommesL1442_14Durée
+  entrée durée_de_l_interdiction_en_années contenu SanctionsPrudhommesL1442_14Durée
+  résultat sanction_conforme contenu SanctionsPrudhommesL1442_14Conformité
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application SanctionsPrudhommesL1442_14:
+  # LEGIARTI000031091204, version applicable du 2017-02-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2017-02-01|
+
+  # LEGIARTI000031091204, 1° et 4° : le blâme et la déchéance avec interdiction définitive sont énumérés, sans grandeur à comparer.
+  # LEGIARTI000031091204, 2° : la suspension est bornée par une durée ne pouvant excéder six mois.
+  # LEGIARTI000031091204, 3° : l'interdiction est bornée par une durée maximale de dix ans.
+  # LEGIARTI000031091204 : la liste est fermée aux quatre sanctions énumérées ; toute autre est non conforme.
+  définition sanction_conforme égal à
+    selon type_de_sanction sous forme
+    # LEGIARTI000031091204, 1° : le blâme est une sanction conforme de la liste.
+    -- SanctionBlâme : SanctionConforme
+    # LEGIARTI000031091204, 2° : une suspension est conforme lorsque sa durée connue ne dépasse pas le plafond.
+    -- SanctionSuspension : (selon durée_de_la_suspension_en_mois sous forme
+    --  DuréeInconnue : ConformitéSanctionInconnue
+    # LEGIARTI000031091204, 2° : plafond de six mois pour la suspension, borne maximale inclusive.
+    --  DuréeConnue contenu d : si d > 6 alors SanctionNonConforme sinon SanctionConforme)
+    # LEGIARTI000031091204, 3° : une déchéance avec interdiction est conforme lorsque sa durée connue est dans le plafond.
+    -- SanctionDéchéanceAvecInterdiction : (selon durée_de_l_interdiction_en_années sous forme
+    --  DuréeInconnue : ConformitéSanctionInconnue
+    # LEGIARTI000031091204, 3° : plafond de dix ans pour l'interdiction, borne maximale inclusive.
+    --  DuréeConnue contenu d : si d > 10 alors SanctionNonConforme sinon SanctionConforme)
+    # LEGIARTI000031091204, 4° : l'interdiction définitive est une sanction conforme de la liste.
+    -- SanctionDéchéanceDéfinitive : SanctionConforme
+    # LEGIARTI000031091204 : une sanction qui n'est pas l'une des quatre est non conforme.
+    -- SanctionAutre : SanctionNonConforme
+    # LEGIARTI000031091204 : un type de sanction inconnu ne permet pas de conclure à la conformité.
+    -- SanctionInconnue : ConformitéSanctionInconnue
+
+#[test]
+déclaration champ d'application TestBlâme:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestBlâme:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : durées sans objet pour le blâme, mises à DuréeInconnue pour le test ; le blâme est conforme.
+  définition cas.type_de_sanction égal à SanctionBlâme
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeInconnue
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeInconnue
+  assertion cas.sanction_conforme = SanctionConforme
+
+#[test]
+déclaration champ d'application TestSuspensionSixMois:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestSuspensionSixMois:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : six mois, valeur choisie égale au plafond ; la borne maximale est inclusive.
+  définition cas.type_de_sanction égal à SanctionSuspension
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeConnue contenu 6
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeInconnue
+  assertion cas.sanction_conforme = SanctionConforme
+
+#[test]
+déclaration champ d'application TestSuspensionSeptMois:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestSuspensionSeptMois:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : sept mois, valeur choisie juste au-delà du plafond de six mois.
+  définition cas.type_de_sanction égal à SanctionSuspension
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeConnue contenu 7
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeInconnue
+  assertion cas.sanction_conforme = SanctionNonConforme
+
+#[test]
+déclaration champ d'application TestSuspensionDuréeInconnue:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestSuspensionDuréeInconnue:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : durée de suspension inconnue, aucune valeur chiffrée attribuée au texte.
+  définition cas.type_de_sanction égal à SanctionSuspension
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeInconnue
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeInconnue
+  assertion cas.sanction_conforme = ConformitéSanctionInconnue
+
+#[test]
+déclaration champ d'application TestInterdictionDixAns:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestInterdictionDixAns:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : dix ans, valeur choisie égale au plafond ; la borne maximale est inclusive.
+  définition cas.type_de_sanction égal à SanctionDéchéanceAvecInterdiction
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeInconnue
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeConnue contenu 10
+  assertion cas.sanction_conforme = SanctionConforme
+
+#[test]
+déclaration champ d'application TestInterdictionOnzeAns:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestInterdictionOnzeAns:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : onze ans, valeur choisie juste au-delà du plafond de dix ans.
+  définition cas.type_de_sanction égal à SanctionDéchéanceAvecInterdiction
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeInconnue
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeConnue contenu 11
+  assertion cas.sanction_conforme = SanctionNonConforme
+
+#[test]
+déclaration champ d'application TestInterdictionDuréeInconnue:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestInterdictionDuréeInconnue:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : durée d'interdiction inconnue, aucune valeur chiffrée attribuée au texte.
+  définition cas.type_de_sanction égal à SanctionDéchéanceAvecInterdiction
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeInconnue
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeInconnue
+  assertion cas.sanction_conforme = ConformitéSanctionInconnue
+
+#[test]
+déclaration champ d'application TestDéchéanceDéfinitive:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestDéchéanceDéfinitive:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : durées sans objet pour la déchéance définitive, mises à DuréeInconnue pour le test.
+  définition cas.type_de_sanction égal à SanctionDéchéanceDéfinitive
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeInconnue
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeInconnue
+  assertion cas.sanction_conforme = SanctionConforme
+
+#[test]
+déclaration champ d'application TestSanctionAutre:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestSanctionAutre:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : aucune durée attribuée au texte ; la sanction est hors de la liste légale.
+  définition cas.type_de_sanction égal à SanctionAutre
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeInconnue
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeInconnue
+  assertion cas.sanction_conforme = SanctionNonConforme
+
+#[test]
+déclaration champ d'application TestSanctionInconnue:
+  cas champ d'application SanctionsPrudhommesL1442_14
+
+champ d'application TestSanctionInconnue:
+  # LEGIARTI000031091204, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-02-01|
+  # Cas d’essai synthétique : aucune durée attribuée au texte ; le type de sanction est inconnu.
+  définition cas.type_de_sanction égal à SanctionInconnue
+  définition cas.durée_de_la_suspension_en_mois égal à DuréeInconnue
+  définition cas.durée_de_l_interdiction_en_années égal à DuréeInconnue
+  assertion cas.sanction_conforme = ConformitéSanctionInconnue
+```

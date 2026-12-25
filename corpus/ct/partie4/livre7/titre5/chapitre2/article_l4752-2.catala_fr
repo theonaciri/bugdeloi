@@ -1,0 +1,142 @@
+#### Article L4752-2|LEGIARTI000032376339
+
+Le fait pour l'employeur de ne pas se conformer aux demandes de vérifications, de mesures ou d'analyses prises par l'agent de contrôle de l'inspection du travail mentionné à l'article L. 8112-1 en application de l'article L. 4722-1 et aux dispositions réglementaires prises pour l'application du même article, est passible d'une amende maximale de 10 000 euros.
+
+Interface `TravL47522AmendeNonConformitéDemandes@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité d'employeur, l'existence des demandes de vérifications, de mesures ou d'analyses prises par l'agent de contrôle et le fait de ne pas s'y conformer ; `issue_de_l_amende` qualifie l'amende encourue, dont le texte fixe seulement le maximum de 10 000 euros.
+
+```catala
+déclaration énumération TravL47522Issue:
+  -- TravL47522AmendeMaximaleDe10000Euros contenu argent
+  -- TravL47522AucuneAmendeAuTitreDeCetArticle
+  -- TravL47522HorsChamp
+  -- TravL47522AmendeÀQualifier
+
+déclaration champ d'application TravL47522AmendeNonConformitéDemandes:
+  entrée date_d_application contenu date
+  entrée qualité_d_employeur contenu optionnel de booléen
+  entrée demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article contenu optionnel de booléen
+  entrée non_conformité_aux_demandes_et_aux_dispositions_réglementaires contenu optionnel de booléen
+  résultat issue_de_l_amende contenu TravL47522Issue
+  interne issue_du_manquement contenu TravL47522Issue
+
+champ d'application TravL47522AmendeNonConformitéDemandes:
+  # LEGIARTI000032376339, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4752-2, alinéa unique : « est passible d'une amende maximale de 10 000 euros ».
+  définition issue_du_manquement égal à
+    # Article L4752-2, alinéa unique : le manquement établi est passible de l'amende maximale de 10 000 euros.
+    si non_conformité_aux_demandes_et_aux_dispositions_réglementaires = Présent contenu vrai alors TravL47522AmendeMaximaleDe10000Euros contenu 10 000 €
+    # Article L4752-2, alinéa unique : le fait de ne pas se conformer n'étant pas établi, aucune amende n'est encourue.
+    sinon si non_conformité_aux_demandes_et_aux_dispositions_réglementaires = Présent contenu faux alors TravL47522AucuneAmendeAuTitreDeCetArticle
+    # Interface TravL47522AmendeNonConformitéDemandes@v1 : état du manquement inconnu (Absent), seul cas restant.
+    sinon TravL47522AmendeÀQualifier
+
+  # Interface TravL47522AmendeNonConformitéDemandes@v1 : préconditions de champ testées avant l'amende ; un défaut connu l'emporte sur une inconnue.
+  définition issue_de_l_amende égal à
+    # Article L4752-2, alinéa unique : hors champ si la qualité d'employeur ou l'existence des demandes fait défaut.
+    si (qualité_d_employeur = Présent contenu faux) ou (demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article = Présent contenu faux) alors TravL47522HorsChamp
+    # Interface TravL47522AmendeNonConformitéDemandes@v1 : condition de champ inconnue, amende à qualifier.
+    sinon si (qualité_d_employeur = Absent) ou (demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article = Absent) alors TravL47522AmendeÀQualifier
+    # Interface TravL47522AmendeNonConformitéDemandes@v1 : les deux conditions de champ sont remplies, l'amende dépend du manquement.
+    sinon issue_du_manquement
+
+#[test]
+déclaration champ d'application TestTravL47522ManquementÉtabli:
+  cas champ d'application TravL47522AmendeNonConformitéDemandes
+
+champ d'application TestTravL47522ManquementÉtabli:
+  # LEGIARTI000032376339, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le manquement établi appelle le maximum de 10 000 euros.
+  définition cas.qualité_d_employeur égal à Présent contenu vrai
+  définition cas.demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article égal à Présent contenu vrai
+  définition cas.non_conformité_aux_demandes_et_aux_dispositions_réglementaires égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47522AmendeMaximaleDe10000Euros contenu 10 000 €
+
+#[test]
+déclaration champ d'application TestTravL47522QualitéEmployeurÉcartée:
+  cas champ d'application TravL47522AmendeNonConformitéDemandes
+
+champ d'application TestTravL47522QualitéEmployeurÉcartée:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la qualité d'employeur fait défaut, hors champ malgré un manquement établi.
+  définition cas.qualité_d_employeur égal à Présent contenu faux
+  définition cas.demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article égal à Présent contenu vrai
+  définition cas.non_conformité_aux_demandes_et_aux_dispositions_réglementaires égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47522HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47522DemandesÉcartées:
+  cas champ d'application TravL47522AmendeNonConformitéDemandes
+
+champ d'application TestTravL47522DemandesÉcartées:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : les demandes de vérifications, de mesures ou d'analyses font défaut, hors champ malgré un manquement établi.
+  définition cas.qualité_d_employeur égal à Présent contenu vrai
+  définition cas.demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article égal à Présent contenu faux
+  définition cas.non_conformité_aux_demandes_et_aux_dispositions_réglementaires égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47522HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL47522AucunManquement:
+  cas champ d'application TravL47522AmendeNonConformitéDemandes
+
+champ d'application TestTravL47522AucunManquement:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : dans le champ, mais le fait de ne pas se conformer n'est pas établi.
+  définition cas.qualité_d_employeur égal à Présent contenu vrai
+  définition cas.demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article égal à Présent contenu vrai
+  définition cas.non_conformité_aux_demandes_et_aux_dispositions_réglementaires égal à Présent contenu faux
+  assertion cas.issue_de_l_amende = TravL47522AucuneAmendeAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestTravL47522QualitéEmployeurInconnue:
+  cas champ d'application TravL47522AmendeNonConformitéDemandes
+
+champ d'application TestTravL47522QualitéEmployeurInconnue:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : la qualité d'employeur est inconnue (Absent), l'amende est à qualifier.
+  définition cas.qualité_d_employeur égal à Absent
+  définition cas.demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article égal à Présent contenu vrai
+  définition cas.non_conformité_aux_demandes_et_aux_dispositions_réglementaires égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47522AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47522DemandesInconnues:
+  cas champ d'application TravL47522AmendeNonConformitéDemandes
+
+champ d'application TestTravL47522DemandesInconnues:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : l'existence des demandes est inconnue (Absent), l'amende est à qualifier.
+  définition cas.qualité_d_employeur égal à Présent contenu vrai
+  définition cas.demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article égal à Absent
+  définition cas.non_conformité_aux_demandes_et_aux_dispositions_réglementaires égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47522AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47522ManquementInconnu:
+  cas champ d'application TravL47522AmendeNonConformitéDemandes
+
+champ d'application TestTravL47522ManquementInconnu:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : conditions de champ remplies, mais l'état du manquement est inconnu (Absent).
+  définition cas.qualité_d_employeur égal à Présent contenu vrai
+  définition cas.demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article égal à Présent contenu vrai
+  définition cas.non_conformité_aux_demandes_et_aux_dispositions_réglementaires égal à Absent
+  assertion cas.issue_de_l_amende = TravL47522AmendeÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL47522DéfautPrimeSurInconnue:
+  cas champ d'application TravL47522AmendeNonConformitéDemandes
+
+champ d'application TestTravL47522DéfautPrimeSurInconnue:
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : un défaut connu de qualité d'employeur l'emporte sur l'inconnue des demandes, hors champ.
+  définition cas.qualité_d_employeur égal à Présent contenu faux
+  définition cas.demandes_de_vérifications_de_mesures_ou_d_analyses_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4722_1_et_des_dispositions_réglementaires_prises_pour_l_application_du_même_article égal à Absent
+  définition cas.non_conformité_aux_demandes_et_aux_dispositions_réglementaires égal à Présent contenu vrai
+  assertion cas.issue_de_l_amende = TravL47522HorsChamp
+```

@@ -1,0 +1,134 @@
+#### Article R121-3|LEGIARTI000006746844
+
+Les représentants du personnel au conseil ou au conseil d'administration d'un organisme de sécurité sociale ne peuvent participer aux délibérations dudit conseil, des commissions constituées par ledit conseil ou des commissions fonctionnant auprès d'un organisme de sécurité sociale, lorsque ces délibérations sont relatives à des questions d'ordre individuel concernant le personnel des organismes de sécurité sociale. Les dispositions du présent article ont le même champ d'application que les dispositions de l'article R. 121-2.
+
+Interface `ParticipationDeliberationsR121_3@v1`. Version applicable à compter du 2004-10-13, sans date de fin connue.
+
+L'appelant fournit la qualité de représentant du personnel, l'instance concernée, l'appartenance au champ de l'article R. 121-2 et la nature appréciée de l'objet de la délibération ; la sortie indique si cet article interdit la participation, ne l'interdit pas, ou ne permet pas de conclure tant que l'objet n'est pas apprécié.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération DeliberationR121_3Objet:
+  -- QuestionIndividuelleConcernantLePersonnel
+  -- AutreQuestion
+  -- ObjetNonApprécié
+déclaration énumération DeliberationR121_3Participation:
+  -- ParticipationInterdite
+  -- ParticipationNonInterditeParCetArticle
+  -- ParticipationÀDéterminer
+
+déclaration champ d'application ParticipationDeliberationsR121_3:
+  entrée date_d_application contenu date
+  entrée membre_représentant_du_personnel contenu booléen
+  entrée instance_visée contenu booléen
+  entrée champ_de_l_article_r121_2 contenu booléen
+  entrée appréciation_objet contenu DeliberationR121_3Objet
+  résultat participation contenu DeliberationR121_3Participation
+
+# Corps : l'assertion de date d'abord, puis les règles.
+champ d'application ParticipationDeliberationsR121_3:
+  # LEGIARTI000006746844, version applicable du 2004-10-13 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2004-10-13|
+
+  # Article R121-3, première phrase : un représentant du personnel au conseil, à ses commissions ou à une commission fonctionnant auprès d'un organisme ne peut participer à une délibération relative à une question d'ordre individuel concernant le personnel.
+  définition participation sous condition champ_de_l_article_r121_2 et membre_représentant_du_personnel et instance_visée et (appréciation_objet = QuestionIndividuelleConcernantLePersonnel) conséquence égal à ParticipationInterdite
+
+  # Article R121-3, première phrase : l'objet de la délibération n'est pas apprécié ; l'interdiction ne peut être ni établie ni écartée.
+  définition participation sous condition champ_de_l_article_r121_2 et membre_représentant_du_personnel et instance_visée et (appréciation_objet = ObjetNonApprécié) conséquence égal à ParticipationÀDéterminer
+
+  # Article R121-3, seconde phrase : le présent article a le même champ d'application que l'article R121-2 ; hors de ce champ, il n'interdit pas la participation.
+  définition participation sous condition (non champ_de_l_article_r121_2) conséquence égal à ParticipationNonInterditeParCetArticle
+
+  # Article R121-3, première phrase : la personne n'est pas représentante du personnel ; l'interdiction ne la vise pas.
+  définition participation sous condition champ_de_l_article_r121_2 et (non membre_représentant_du_personnel) conséquence égal à ParticipationNonInterditeParCetArticle
+
+  # Article R121-3, première phrase : la délibération ne relève pas du conseil, d'une de ses commissions ou d'une commission fonctionnant auprès d'un organisme.
+  définition participation sous condition champ_de_l_article_r121_2 et membre_représentant_du_personnel et (non instance_visée) conséquence égal à ParticipationNonInterditeParCetArticle
+
+  # Article R121-3, première phrase : la délibération ne porte pas sur une question d'ordre individuel concernant le personnel.
+  définition participation sous condition champ_de_l_article_r121_2 et membre_représentant_du_personnel et instance_visée et (appréciation_objet = AutreQuestion) conséquence égal à ParticipationNonInterditeParCetArticle
+
+#[test]
+déclaration champ d'application TestInterdiction:
+  cas_interdiction champ d'application ParticipationDeliberationsR121_3
+
+champ d'application TestInterdiction:
+  # LEGIARTI000006746844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_interdiction.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; représentant du personnel, instance visée et question individuelle : participation interdite.
+  définition cas_interdiction.membre_représentant_du_personnel égal à vrai
+  définition cas_interdiction.instance_visée égal à vrai
+  définition cas_interdiction.champ_de_l_article_r121_2 égal à vrai
+  définition cas_interdiction.appréciation_objet égal à QuestionIndividuelleConcernantLePersonnel
+  assertion cas_interdiction.participation = ParticipationInterdite
+
+#[test]
+déclaration champ d'application TestMembreNonReprésentant:
+  cas_non_représentant champ d'application ParticipationDeliberationsR121_3
+
+champ d'application TestMembreNonReprésentant:
+  # LEGIARTI000006746844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_non_représentant.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; même situation, mais la personne n'est pas représentante du personnel : participation non interdite par cet article.
+  définition cas_non_représentant.membre_représentant_du_personnel égal à faux
+  définition cas_non_représentant.instance_visée égal à vrai
+  définition cas_non_représentant.champ_de_l_article_r121_2 égal à vrai
+  définition cas_non_représentant.appréciation_objet égal à QuestionIndividuelleConcernantLePersonnel
+  assertion cas_non_représentant.participation = ParticipationNonInterditeParCetArticle
+
+#[test]
+déclaration champ d'application TestInstanceNonVisée:
+  cas_instance_autre champ d'application ParticipationDeliberationsR121_3
+
+champ d'application TestInstanceNonVisée:
+  # LEGIARTI000006746844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_instance_autre.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la délibération ne relève pas du conseil, de ses commissions ou d'une commission fonctionnant auprès d'un organisme : participation non interdite par cet article.
+  définition cas_instance_autre.membre_représentant_du_personnel égal à vrai
+  définition cas_instance_autre.instance_visée égal à faux
+  définition cas_instance_autre.champ_de_l_article_r121_2 égal à vrai
+  définition cas_instance_autre.appréciation_objet égal à QuestionIndividuelleConcernantLePersonnel
+  assertion cas_instance_autre.participation = ParticipationNonInterditeParCetArticle
+
+#[test]
+déclaration champ d'application TestHorsChamp:
+  cas_hors_champ champ d'application ParticipationDeliberationsR121_3
+
+champ d'application TestHorsChamp:
+  # LEGIARTI000006746844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_hors_champ.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la situation est hors du champ de l'article R. 121-2 : participation non interdite par cet article.
+  définition cas_hors_champ.membre_représentant_du_personnel égal à vrai
+  définition cas_hors_champ.instance_visée égal à vrai
+  définition cas_hors_champ.champ_de_l_article_r121_2 égal à faux
+  définition cas_hors_champ.appréciation_objet égal à QuestionIndividuelleConcernantLePersonnel
+  assertion cas_hors_champ.participation = ParticipationNonInterditeParCetArticle
+
+#[test]
+déclaration champ d'application TestAutreQuestion:
+  cas_autre_question champ d'application ParticipationDeliberationsR121_3
+
+champ d'application TestAutreQuestion:
+  # LEGIARTI000006746844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_autre_question.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la question ne relève pas de l'ordre individuel concernant le personnel : participation non interdite par cet article.
+  définition cas_autre_question.membre_représentant_du_personnel égal à vrai
+  définition cas_autre_question.instance_visée égal à vrai
+  définition cas_autre_question.champ_de_l_article_r121_2 égal à vrai
+  définition cas_autre_question.appréciation_objet égal à AutreQuestion
+  assertion cas_autre_question.participation = ParticipationNonInterditeParCetArticle
+
+#[test]
+déclaration champ d'application TestObjetNonApprécié:
+  cas_non_apprécié champ d'application ParticipationDeliberationsR121_3
+
+champ d'application TestObjetNonApprécié:
+  # LEGIARTI000006746844, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas_non_apprécié.date_d_application égal à |2004-10-13|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'objet n'est pas apprécié : participation à déterminer.
+  définition cas_non_apprécié.membre_représentant_du_personnel égal à vrai
+  définition cas_non_apprécié.instance_visée égal à vrai
+  définition cas_non_apprécié.champ_de_l_article_r121_2 égal à vrai
+  définition cas_non_apprécié.appréciation_objet égal à ObjetNonApprécié
+  assertion cas_non_apprécié.participation = ParticipationÀDéterminer
+```

@@ -60,7 +60,7 @@ let { data }: PageProps = $props()
 let scenarios = $derived(data.results.scenarios as Scenario[])
 // Snapshot des données et modèles audités pour cette édition du dossier.
 const archive =
-  'https://github.com/theonaciri/bugdeloi/tree/5b9f4cac13e81c4b9195d48739d9003f7ee489b9/replications/lisnard-2027'
+  'https://github.com/theonaciri/bugdeloi/tree/16b4b6e4053fecd3415ea0eb2f7503eb2e0da4ca/replications/lisnard-2027'
 const labels: Record<string, string> = {
   refute: 'Réfuté dans les textes cités',
   partiel: 'Partiellement étayé',
@@ -192,12 +192,12 @@ const snapshotDate = (value: string) =>
               <h4 class="mt-4 text-sm font-semibold text-ink">Ce qui pourrait changer la conclusion</h4>
               <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">{#each fact.missing as item, i (i)}<li>{item}</li>{/each}</ul>
             {/if}
-            {#if fact.coverage}<p class="mt-4 text-sm text-muted"><strong>État du corpus :</strong> {fact.coverage}</p>{/if}
+            {#if fact.coverage}<p class="mt-4 text-sm text-muted"><strong>État du corpus au {snapshotDate(data.facts.checkedAt)} :</strong> {fact.coverage}</p>{/if}
             <ul class="mt-4 space-y-1 text-sm">
               {#each fact.sources as source, i (i)}
                 <li class="flex flex-wrap gap-x-2">
                   {#if source.kind === 'corpus' && source.articleId}
-                    <a class="text-brand-strong underline" href={resolve('/article/[legiarti]', { legiarti: source.articleId })}>{source.label}{source.level ? ' · ' + source.level : ''}</a>
+                    <a class="text-brand-strong underline" href={resolve('/article/[legiarti]', { legiarti: source.articleId })}>{source.label}{source.level ? ' · ' + source.level + ' au relevé' : ''}</a>
                   {:else}
                     <a class="text-brand-strong underline" href={source.url} rel="external">{source.label}</a>
                   {/if}

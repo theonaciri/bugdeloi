@@ -1,0 +1,160 @@
+#### Article L264-5|LEGIARTI000006797347
+
+L'organisme qui assure la domiciliation y met fin lorsque l'intéressé le demande, lorsqu'il acquiert un domicile stable ou lorsqu'il ne se manifeste plus.
+
+Interface `FinDeLaDomiciliationL264_5@v1`. Version applicable à compter du 2007-07-01, sans date de fin connue. L’appelant fournit la date, la demande de l’intéressé et les deux appréciations ; la sortie indique si un motif de fin est établi, ou pourquoi il ne peut pas l’être.
+
+```catala
+déclaration énumération MotifDeFinL264_5:
+  -- FinÀLaDemandeDeLIntéressé
+  -- FinParAcquisitionDUnDomicileStable
+  -- FinFauteDeManifestation
+  -- AucunMotifDeFin
+  -- MotifInconnuL264_5
+  -- MotifÀQualifierL264_5
+
+déclaration champ d'application FinDeLaDomiciliationL264_5:
+  entrée date_d_application contenu date
+  entrée demande_de_l_intéressé contenu optionnel de booléen
+  entrée appréciation_domicile_stable_acquis contenu optionnel de booléen
+  entrée appréciation_ne_se_manifeste_plus contenu optionnel de booléen
+  résultat motif_de_fin contenu MotifDeFinL264_5
+
+champ d'application FinDeLaDomiciliationL264_5:
+  # LEGIARTI000006797347, version applicable du 2007-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2007-07-01|
+
+  # Article L264-5 : « L'organisme qui assure la domiciliation y met fin lorsque l'intéressé le demande,
+  # lorsqu'il acquiert un domicile stable ou lorsqu'il ne se manifeste plus. »
+  # Les trois motifs sont examinés dans l'ordre du texte ; à défaut de motif vrai, une entrée absente empêche de conclure.
+  définition motif_de_fin égal à
+    # Article L264-5 : premier motif, la demande de l'intéressé.
+    si demande_de_l_intéressé = Présent contenu vrai alors FinÀLaDemandeDeLIntéressé
+    # Article L264-5 : deuxième motif, l'acquisition d'un domicile stable.
+    sinon si appréciation_domicile_stable_acquis = Présent contenu vrai alors FinParAcquisitionDUnDomicileStable
+    # Article L264-5 : troisième motif, la non-manifestation de l'intéressé.
+    sinon si appréciation_ne_se_manifeste_plus = Présent contenu vrai alors FinFauteDeManifestation
+    # Fiche N1, règle 2 : aucun motif vrai et la demande est inconnue.
+    sinon si demande_de_l_intéressé = Absent alors MotifInconnuL264_5
+    # Fiche N1, règle 3 : aucun motif vrai et une appréciation est inconnue.
+    sinon si (appréciation_domicile_stable_acquis = Absent) ou (appréciation_ne_se_manifeste_plus = Absent) alors MotifÀQualifierL264_5
+    # Fiche N1, règle 4 : les trois entrées sont présentes et fausses.
+    sinon AucunMotifDeFin
+
+#[test]
+déclaration champ d'application TestDemandePrioritaire:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestDemandePrioritaire:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : les trois motifs sont vrais ; le premier dans l'ordre du texte, la demande, l'emporte.
+  définition cas.demande_de_l_intéressé égal à Présent contenu vrai
+  définition cas.appréciation_domicile_stable_acquis égal à Présent contenu vrai
+  définition cas.appréciation_ne_se_manifeste_plus égal à Présent contenu vrai
+  assertion cas.motif_de_fin = FinÀLaDemandeDeLIntéressé
+
+#[test]
+déclaration champ d'application TestDomicileStable:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestDomicileStable:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : demande fausse, domicile stable et non-manifestation vrais ; le domicile stable vient avant la non-manifestation.
+  définition cas.demande_de_l_intéressé égal à Présent contenu faux
+  définition cas.appréciation_domicile_stable_acquis égal à Présent contenu vrai
+  définition cas.appréciation_ne_se_manifeste_plus égal à Présent contenu vrai
+  assertion cas.motif_de_fin = FinParAcquisitionDUnDomicileStable
+
+#[test]
+déclaration champ d'application TestNonManifestation:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestNonManifestation:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : seule la non-manifestation est vraie.
+  définition cas.demande_de_l_intéressé égal à Présent contenu faux
+  définition cas.appréciation_domicile_stable_acquis égal à Présent contenu faux
+  définition cas.appréciation_ne_se_manifeste_plus égal à Présent contenu vrai
+  assertion cas.motif_de_fin = FinFauteDeManifestation
+
+#[test]
+déclaration champ d'application TestAucunMotif:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestAucunMotif:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : les trois entrées sont présentes et fausses.
+  définition cas.demande_de_l_intéressé égal à Présent contenu faux
+  définition cas.appréciation_domicile_stable_acquis égal à Présent contenu faux
+  définition cas.appréciation_ne_se_manifeste_plus égal à Présent contenu faux
+  assertion cas.motif_de_fin = AucunMotifDeFin
+
+#[test]
+déclaration champ d'application TestDemandeAbsente:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestDemandeAbsente:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : aucun motif vrai et la demande est inconnue.
+  définition cas.demande_de_l_intéressé égal à Absent
+  définition cas.appréciation_domicile_stable_acquis égal à Présent contenu faux
+  définition cas.appréciation_ne_se_manifeste_plus égal à Présent contenu faux
+  assertion cas.motif_de_fin = MotifInconnuL264_5
+
+#[test]
+déclaration champ d'application TestDomicileStableInconnu:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestDomicileStableInconnu:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : aucun motif vrai, la demande est fausse et l'appréciation de domicile stable est inconnue.
+  définition cas.demande_de_l_intéressé égal à Présent contenu faux
+  définition cas.appréciation_domicile_stable_acquis égal à Absent
+  définition cas.appréciation_ne_se_manifeste_plus égal à Présent contenu faux
+  assertion cas.motif_de_fin = MotifÀQualifierL264_5
+
+#[test]
+déclaration champ d'application TestNonManifestationInconnue:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestNonManifestationInconnue:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : aucun motif vrai, la demande est fausse et l'appréciation de non-manifestation est inconnue.
+  définition cas.demande_de_l_intéressé égal à Présent contenu faux
+  définition cas.appréciation_domicile_stable_acquis égal à Présent contenu faux
+  définition cas.appréciation_ne_se_manifeste_plus égal à Absent
+  assertion cas.motif_de_fin = MotifÀQualifierL264_5
+
+#[test]
+déclaration champ d'application TestMotifPrimeSurDemandeAbsente:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestMotifPrimeSurDemandeAbsente:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : la demande est inconnue mais le domicile stable est vrai ; un motif vrai l'emporte sur l'incertitude.
+  définition cas.demande_de_l_intéressé égal à Absent
+  définition cas.appréciation_domicile_stable_acquis égal à Présent contenu vrai
+  définition cas.appréciation_ne_se_manifeste_plus égal à Présent contenu faux
+  assertion cas.motif_de_fin = FinParAcquisitionDUnDomicileStable
+
+#[test]
+déclaration champ d'application TestDemandeAbsentePrimeSurAppreciationAbsente:
+  cas champ d'application FinDeLaDomiciliationL264_5
+
+champ d'application TestDemandeAbsentePrimeSurAppreciationAbsente:
+  # LEGIARTI000006797347, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2007-07-01|
+  # Cas d’essai synthétique : la fiche énonce la règle 2 (demande absente) avant la règle 3 (appréciation absente) ; la demande absente l'emporte.
+  définition cas.demande_de_l_intéressé égal à Absent
+  définition cas.appréciation_domicile_stable_acquis égal à Absent
+  définition cas.appréciation_ne_se_manifeste_plus égal à Présent contenu faux
+  assertion cas.motif_de_fin = MotifInconnuL264_5
+```

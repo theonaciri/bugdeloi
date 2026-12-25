@@ -1,0 +1,172 @@
+#### Article L6325-8|LEGIARTI000006904260
+
+Sauf dispositions conventionnelles ou contractuelles plus favorables, le salarié âgé de moins de vingt-six ans et titulaire d'un contrat de professionnalisation perçoit pendant la durée du contrat à durée déterminée ou de l'action de professionnalisation du contrat à durée indéterminée une rémunération calculée en fonction du salaire minimum de croissance. Le montant de cette rémunération peut varier en fonction de l'âge du bénéficiaire et du niveau de sa formation. Un décret détermine ce montant et les conditions de déduction des avantages en nature.
+
+Interface `RémunérationContratProfessionnalisation@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la situation du salarié et le montant fixé par le décret ; la sortie indique si la règle s'applique, la rémunération due et le statut retenu.
+
+```catala
+déclaration énumération RémunérationContratProfessionnalisationStatut:
+  -- RémunérationSansObjet
+  -- RémunérationLégaleAppliquée
+  -- RémunérationConventionnelleAppliquée
+
+déclaration champ d'application RémunérationContratProfessionnalisation:
+  entrée date_d_application contenu date
+  entrée âge_du_salarié contenu entier
+  entrée titulaire_d_un_contrat_de_professionnalisation contenu booléen
+  entrée pendant_la_période_de_professionnalisation contenu booléen
+  entrée rémunération_légale_fixée_par_le_décret contenu argent
+  entrée rémunération_conventionnelle_ou_contractuelle contenu optionnel de argent
+  résultat bénéficiaire_de_la_règle contenu booléen
+  résultat rémunération_due contenu optionnel de argent
+  résultat statut contenu RémunérationContratProfessionnalisationStatut
+  interne rémunération_conventionnelle_plus_favorable contenu booléen
+
+champ d'application RémunérationContratProfessionnalisation:
+  # LEGIARTI000006904260, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6325-8, premier alinéa : « le salarié âgé de moins de vingt-six ans ».
+  définition bénéficiaire_de_la_règle égal à
+    (âge_du_salarié < 26) et titulaire_d_un_contrat_de_professionnalisation et pendant_la_période_de_professionnalisation
+
+  # Article L6325-8, premier alinéa : « Sauf dispositions conventionnelles ou contractuelles plus favorables ».
+  définition rémunération_conventionnelle_plus_favorable égal à
+    selon rémunération_conventionnelle_ou_contractuelle sous forme
+    -- Présent contenu montant_conventionnel : montant_conventionnel > rémunération_légale_fixée_par_le_décret
+    -- Absent : faux
+
+  # Article L6325-8, premier alinéa : la rémunération n'est due qu'au bénéficiaire de la règle ;
+  # une disposition plus favorable l'emporte sur la rémunération légale.
+  définition rémunération_due égal à
+    si non bénéficiaire_de_la_règle alors Absent
+    sinon si rémunération_conventionnelle_plus_favorable alors rémunération_conventionnelle_ou_contractuelle
+    sinon Présent contenu rémunération_légale_fixée_par_le_décret
+
+  # Article L6325-8, premier alinéa : statut de la rémunération retenue.
+  définition statut égal à
+    si non bénéficiaire_de_la_règle alors RémunérationSansObjet
+    sinon si rémunération_conventionnelle_plus_favorable alors RémunérationConventionnelleAppliquée
+    sinon RémunérationLégaleAppliquée
+
+#[test]
+déclaration champ d'application TestRémunérationContratProfessionnalisationSansConvention:
+  bénéficiaire champ d'application RémunérationContratProfessionnalisation
+
+champ d'application TestRémunérationContratProfessionnalisationSansConvention:
+  # LEGIARTI000006904260, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 25 ans, contrat de professionnalisation, période en cours, aucune disposition conventionnelle, rémunération légale de 1 000 €.
+  définition bénéficiaire.âge_du_salarié égal à 25
+  définition bénéficiaire.titulaire_d_un_contrat_de_professionnalisation égal à vrai
+  définition bénéficiaire.pendant_la_période_de_professionnalisation égal à vrai
+  définition bénéficiaire.rémunération_légale_fixée_par_le_décret égal à 1 000 €
+  définition bénéficiaire.rémunération_conventionnelle_ou_contractuelle égal à Absent
+  assertion bénéficiaire.bénéficiaire_de_la_règle = vrai
+  assertion bénéficiaire.rémunération_due = Présent contenu 1 000 €
+  assertion bénéficiaire.statut = RémunérationLégaleAppliquée
+
+#[test]
+déclaration champ d'application TestRémunérationContratProfessionnalisationConventionSupérieure:
+  bénéficiaire champ d'application RémunérationContratProfessionnalisation
+
+champ d'application TestRémunérationContratProfessionnalisationConventionSupérieure:
+  # LEGIARTI000006904260, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la disposition conventionnelle (1 200 €) dépasse la rémunération légale (1 000 €).
+  définition bénéficiaire.âge_du_salarié égal à 25
+  définition bénéficiaire.titulaire_d_un_contrat_de_professionnalisation égal à vrai
+  définition bénéficiaire.pendant_la_période_de_professionnalisation égal à vrai
+  définition bénéficiaire.rémunération_légale_fixée_par_le_décret égal à 1 000 €
+  définition bénéficiaire.rémunération_conventionnelle_ou_contractuelle égal à Présent contenu 1 200 €
+  assertion bénéficiaire.bénéficiaire_de_la_règle = vrai
+  assertion bénéficiaire.rémunération_due = Présent contenu 1 200 €
+  assertion bénéficiaire.statut = RémunérationConventionnelleAppliquée
+
+#[test]
+déclaration champ d'application TestRémunérationContratProfessionnalisationConventionInférieure:
+  bénéficiaire champ d'application RémunérationContratProfessionnalisation
+
+champ d'application TestRémunérationContratProfessionnalisationConventionInférieure:
+  # LEGIARTI000006904260, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la disposition conventionnelle (800 €) est inférieure à la rémunération légale (1 000 €).
+  définition bénéficiaire.âge_du_salarié égal à 25
+  définition bénéficiaire.titulaire_d_un_contrat_de_professionnalisation égal à vrai
+  définition bénéficiaire.pendant_la_période_de_professionnalisation égal à vrai
+  définition bénéficiaire.rémunération_légale_fixée_par_le_décret égal à 1 000 €
+  définition bénéficiaire.rémunération_conventionnelle_ou_contractuelle égal à Présent contenu 800 €
+  assertion bénéficiaire.bénéficiaire_de_la_règle = vrai
+  assertion bénéficiaire.rémunération_due = Présent contenu 1 000 €
+  assertion bénéficiaire.statut = RémunérationLégaleAppliquée
+
+#[test]
+déclaration champ d'application TestRémunérationContratProfessionnalisationConventionEgale:
+  bénéficiaire champ d'application RémunérationContratProfessionnalisation
+
+champ d'application TestRémunérationContratProfessionnalisationConventionEgale:
+  # LEGIARTI000006904260, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la disposition conventionnelle (1 000 €) égale la rémunération légale (1 000 €), elle n'est pas strictement supérieure.
+  définition bénéficiaire.âge_du_salarié égal à 25
+  définition bénéficiaire.titulaire_d_un_contrat_de_professionnalisation égal à vrai
+  définition bénéficiaire.pendant_la_période_de_professionnalisation égal à vrai
+  définition bénéficiaire.rémunération_légale_fixée_par_le_décret égal à 1 000 €
+  définition bénéficiaire.rémunération_conventionnelle_ou_contractuelle égal à Présent contenu 1 000 €
+  assertion bénéficiaire.bénéficiaire_de_la_règle = vrai
+  assertion bénéficiaire.rémunération_due = Présent contenu 1 000 €
+  assertion bénéficiaire.statut = RémunérationLégaleAppliquée
+
+#[test]
+déclaration champ d'application TestRémunérationContratProfessionnalisationAgeHorsChamp:
+  bénéficiaire champ d'application RémunérationContratProfessionnalisation
+
+champ d'application TestRémunérationContratProfessionnalisationAgeHorsChamp:
+  # LEGIARTI000006904260, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 26 ans, borne stricte « moins de vingt-six ans » dépassée.
+  définition bénéficiaire.âge_du_salarié égal à 26
+  définition bénéficiaire.titulaire_d_un_contrat_de_professionnalisation égal à vrai
+  définition bénéficiaire.pendant_la_période_de_professionnalisation égal à vrai
+  définition bénéficiaire.rémunération_légale_fixée_par_le_décret égal à 1 000 €
+  définition bénéficiaire.rémunération_conventionnelle_ou_contractuelle égal à Absent
+  assertion bénéficiaire.bénéficiaire_de_la_règle = faux
+  assertion bénéficiaire.rémunération_due = Absent
+  assertion bénéficiaire.statut = RémunérationSansObjet
+
+#[test]
+déclaration champ d'application TestRémunérationContratProfessionnalisationSansContrat:
+  bénéficiaire champ d'application RémunérationContratProfessionnalisation
+
+champ d'application TestRémunérationContratProfessionnalisationSansContrat:
+  # LEGIARTI000006904260, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le salarié n'est pas titulaire d'un contrat de professionnalisation.
+  définition bénéficiaire.âge_du_salarié égal à 25
+  définition bénéficiaire.titulaire_d_un_contrat_de_professionnalisation égal à faux
+  définition bénéficiaire.pendant_la_période_de_professionnalisation égal à vrai
+  définition bénéficiaire.rémunération_légale_fixée_par_le_décret égal à 1 000 €
+  définition bénéficiaire.rémunération_conventionnelle_ou_contractuelle égal à Absent
+  assertion bénéficiaire.bénéficiaire_de_la_règle = faux
+  assertion bénéficiaire.rémunération_due = Absent
+  assertion bénéficiaire.statut = RémunérationSansObjet
+
+#[test]
+déclaration champ d'application TestRémunérationContratProfessionnalisationHorsPériode:
+  bénéficiaire champ d'application RémunérationContratProfessionnalisation
+
+champ d'application TestRémunérationContratProfessionnalisationHorsPériode:
+  # LEGIARTI000006904260, date de début de la version : le cas s'applique dès le premier jour.
+  définition bénéficiaire.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; on n'est pas pendant la durée du contrat ou de l'action de professionnalisation.
+  définition bénéficiaire.âge_du_salarié égal à 25
+  définition bénéficiaire.titulaire_d_un_contrat_de_professionnalisation égal à vrai
+  définition bénéficiaire.pendant_la_période_de_professionnalisation égal à faux
+  définition bénéficiaire.rémunération_légale_fixée_par_le_décret égal à 1 000 €
+  définition bénéficiaire.rémunération_conventionnelle_ou_contractuelle égal à Absent
+  assertion bénéficiaire.bénéficiaire_de_la_règle = faux
+  assertion bénéficiaire.rémunération_due = Absent
+  assertion bénéficiaire.statut = RémunérationSansObjet
+```

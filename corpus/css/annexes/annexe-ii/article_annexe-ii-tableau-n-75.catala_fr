@@ -1,0 +1,168 @@
+#### Article Annexe II : Tableau n° 75|LEGIARTI000006746394
+
+AFFECTIONS PROFESSIONNELLES RESULTANT DE L'EXPOSITION AU SELENIUM ET A SES DERIVES MINERAUX. Date de création : 26 juin 1984. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE INDICATIVE DES PRINCIPAUX TRAVAUX susceptibles de provoquer ces maladies Affections des voies aériennes. 5 jours Emploi des sels de sélénium dans l'industrie métallurgique et l'électronique. Oedème pulmonaire. 5 jours Utilisation de pigments contenant du sélénium. Brûlures et irritations cutanées. 5 jours Fabrication et emploi d'additifs alimentaires contenant du sélénium. Brûlures oculaires et conjonctivite. 5 jours Travaux de laboratoire faisant intervenir le sélénium comme réactif chimique. Fabrication de produits contenant des dérivés du sélénium dans les industries de cosmétologie, de phytopharmacie, de photographie et de photocopie.
+
+Interface `MaladieProfessionnelleTableau75@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit l'affection constatée, la date de première constatation médicale, si l'exposition à l'agent est encore en cours et si elle est appréciée, et la fin d'exposition lorsqu'elle est reçue ; le champ d'application donne le délai de prise en charge et indique si le délai est respecté. Le tableau ne fixant ni le point de départ ni le comptage du jour de fin d'exposition, la première constatation est comparée à la fin d'exposition : en deçà de cinq jours, les deux comptages concordent sur le respect du délai ; au-delà, ils concordent sur l'expiration ; à exactement cinq jours, ils divergent et le résultat est ÀQualifier.
+
+```catala
+déclaration énumération MaladieProfessionnelleTableau75Affection:
+  -- AffectionsDesVoiesAériennes
+  -- OedèmePulmonaire
+  -- BrûluresEtIrritationsCutanées
+  -- BrûluresOculairesEtConjonctivite
+
+déclaration énumération MaladieProfessionnelleTableau75RésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- SansObjet
+
+déclaration champ d'application MaladieProfessionnelleTableau75:
+  entrée date_d_application contenu date
+  entrée affection_constatée contenu MaladieProfessionnelleTableau75Affection
+  entrée date_de_première_constatation_médicale contenu date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée appréciation_exposition_à_l_agent contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu MaladieProfessionnelleTableau75RésultatDuDélai
+  interne fin_d_exposition_reçue contenu booléen
+  interne constatation_dans_le_délai_comptage_inclusif contenu booléen
+  interne constatation_dans_le_délai_comptage_exclusif contenu booléen
+
+champ d'application MaladieProfessionnelleTableau75:
+  # LEGIARTI000006746394, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006746394 : le délai de prise en charge est de 5 jours pour chacune des quatre affections du tableau.
+  définition délai_de_prise_en_charge égal à 5 jour
+
+  # TODO juridique : le tableau ne fixe ni le point de départ du délai ni le comptage du jour de fin d’exposition. Lecture retenue : la première constatation médicale est comparée à la fin d’exposition ; elle est dans le délai en comptage inclusif du jour de fin si elle précède la fin d’exposition augmentée du délai, et en comptage exclusif si elle est inférieure ou égale à cette même date. Les booléens ci-dessous valent faux quand la fin d’exposition est absente, mais ils ne sont utilisés que sous la condition fin_d_exposition_reçue.
+  définition fin_d_exposition_reçue égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu date_de_fin : vrai
+    -- Absent : faux
+
+  définition constatation_dans_le_délai_comptage_inclusif égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu date_de_fin : date_de_première_constatation_médicale < date_de_fin + délai_de_prise_en_charge
+    -- Absent : faux
+
+  définition constatation_dans_le_délai_comptage_exclusif égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu date_de_fin : date_de_première_constatation_médicale <= date_de_fin + délai_de_prise_en_charge
+    -- Absent : faux
+
+  # LEGIARTI000006746394 : la présomption suppose une exposition au sélénium ou à ses dérivés minéraux ; sans exposition appréciée, le délai est sans objet.
+  définition délai_respecté sous condition non appréciation_exposition_à_l_agent conséquence égal à SansObjet
+
+  # LEGIARTI000006746394 : le tableau ne dit pas si le délai court tant que l’exposition est encore en cours.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et exposition_encore_en_cours conséquence égal à ÀQualifier
+
+  # LEGIARTI000006746394 : quand l’exposition a cessé mais que la fin d’exposition n’est pas reçue, le respect du délai est inconnu.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et non exposition_encore_en_cours et non fin_d_exposition_reçue conséquence égal à Inconnu
+
+  # LEGIARTI000006746394 : la première constatation dans les cinq jours suivant la fin d’exposition respecte le délai dans les deux comptages possibles.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et non exposition_encore_en_cours et fin_d_exposition_reçue et constatation_dans_le_délai_comptage_inclusif conséquence égal à Respecté
+
+  # TODO juridique : à exactement cinq jours de la fin d’exposition, le comptage inclusif du jour de fin et le comptage exclusif divergent ; le résultat est laissé à qualifier.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et non exposition_encore_en_cours et fin_d_exposition_reçue et non constatation_dans_le_délai_comptage_inclusif et constatation_dans_le_délai_comptage_exclusif conséquence égal à ÀQualifier
+
+  # LEGIARTI000006746394 : la première constatation au-delà des cinq jours suivant la fin d’exposition dépasse le délai dans les deux comptages possibles.
+  définition délai_respecté sous condition appréciation_exposition_à_l_agent et non exposition_encore_en_cours et fin_d_exposition_reçue et non constatation_dans_le_délai_comptage_inclusif et non constatation_dans_le_délai_comptage_exclusif conséquence égal à Expiré
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau75Respecte:
+  cas champ d'application MaladieProfessionnelleTableau75
+
+champ d'application TestMaladieProfessionnelleTableau75Respecte:
+  # LEGIARTI000006746394, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d’exposition le 2025-01-01 et première constatation le 2025-01-05, soit un écart de quatre jours, inférieur à cinq jours dans les deux comptages.
+  définition cas.affection_constatée égal à AffectionsDesVoiesAériennes
+  définition cas.date_de_première_constatation_médicale égal à |2025-01-05|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2025-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = Respecté
+  # LEGIARTI000006746394 : délai de prise en charge de 5 jours.
+  assertion cas.délai_de_prise_en_charge = 5 jour
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau75Ambigue:
+  cas champ d'application MaladieProfessionnelleTableau75
+
+champ d'application TestMaladieProfessionnelleTableau75Ambigue:
+  # LEGIARTI000006746394, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d’exposition le 2025-02-01 et première constatation le 2025-02-06, soit un écart de cinq jours, où les deux comptages divergent.
+  définition cas.affection_constatée égal à OedèmePulmonaire
+  définition cas.date_de_première_constatation_médicale égal à |2025-02-06|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2025-02-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau75Expire:
+  cas champ d'application MaladieProfessionnelleTableau75
+
+champ d'application TestMaladieProfessionnelleTableau75Expire:
+  # LEGIARTI000006746394, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d’exposition le 2025-03-01 et première constatation le 2025-03-07, soit un écart de six jours, supérieur à cinq jours dans les deux comptages.
+  définition cas.affection_constatée égal à BrûluresEtIrritationsCutanées
+  définition cas.date_de_première_constatation_médicale égal à |2025-03-07|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2025-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = Expiré
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau75EnCours:
+  cas champ d'application MaladieProfessionnelleTableau75
+
+champ d'application TestMaladieProfessionnelleTableau75EnCours:
+  # LEGIARTI000006746394, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition encore en cours et fin d’exposition non reçue.
+  définition cas.affection_constatée égal à BrûluresOculairesEtConjonctivite
+  définition cas.date_de_première_constatation_médicale égal à |2025-04-03|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau75Inconnu:
+  cas champ d'application MaladieProfessionnelleTableau75
+
+champ d'application TestMaladieProfessionnelleTableau75Inconnu:
+  # LEGIARTI000006746394, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition ayant cessé mais fin d’exposition non reçue.
+  définition cas.affection_constatée égal à AffectionsDesVoiesAériennes
+  définition cas.date_de_première_constatation_médicale égal à |2025-05-03|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = Inconnu
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau75SansObjet:
+  cas champ d'application MaladieProfessionnelleTableau75
+
+champ d'application TestMaladieProfessionnelleTableau75SansObjet:
+  # LEGIARTI000006746394, version applicable du 1985-12-21 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition à l’agent non appréciée, malgré des dates dans le délai.
+  définition cas.affection_constatée égal à OedèmePulmonaire
+  définition cas.date_de_première_constatation_médicale égal à |2025-06-03|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2025-06-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion cas.délai_respecté = SansObjet
+```

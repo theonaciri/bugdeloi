@@ -1,0 +1,110 @@
+#### Article R4231-4|LEGIARTI000031356456
+
+Les injonctions et les informations mentionnées aux articles R. 4231-1 et R. 4231-2 sont effectuées par tout moyen permettant de leur conférer date certaine.
+
+Interface `FormeDesActesR4231_4@v1`. Version applicable à compter du 2015-10-24, sans date de fin connue.
+
+L'appelant fournit la date d'application, la nature de l'acte et les faits reçus sur son effectuation et sur la date certaine du moyen ; la sortie qualifie la forme de l'acte.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération CtR4231_4NatureDeL_Acte:
+  -- ActeInjonction
+  -- ActeInformation
+
+déclaration énumération CtR4231_4Forme:
+  -- FormeConforme
+  -- FormeMoyenSansDateCertaine
+  -- FormeActeNonEffectué
+  -- FormeÀQualifier
+
+déclaration champ d'application FormeDesActesR4231_4:
+  entrée date_d_application contenu date
+  entrée nature_de_l_acte contenu CtR4231_4NatureDeL_Acte
+  entrée acte_effectué contenu optionnel de booléen
+  entrée moyen_utilisé_confère_date_certaine contenu optionnel de booléen
+  résultat état_de_la_forme contenu CtR4231_4Forme
+  interne forme_du_moyen contenu CtR4231_4Forme
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application FormeDesActesR4231_4:
+  # LEGIARTI000031356456, version applicable du 2015-10-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-10-24|
+
+  # Article R4231-4, alinéa unique : le moyen employé doit permettre de conférer date certaine à l'acte.
+  définition forme_du_moyen égal à
+    selon moyen_utilisé_confère_date_certaine sous forme
+    -- Absent : FormeÀQualifier
+    -- Présent contenu confère_date_certaine : si confère_date_certaine alors FormeConforme sinon FormeMoyenSansDateCertaine
+
+  # Article R4231-4, alinéa unique : un acte non effectué est qualifié tel quel ; sinon, la date certaine du moyen décide.
+  définition état_de_la_forme égal à
+    selon acte_effectué sous forme
+    -- Absent : FormeÀQualifier
+    -- Présent contenu acte_est_fait : si acte_est_fait alors forme_du_moyen sinon FormeActeNonEffectué
+
+#[test]
+déclaration champ d'application TestFormeDesActesR4231_4ActeNonEffectue:
+  cas champ d'application FormeDesActesR4231_4
+
+champ d'application TestFormeDesActesR4231_4ActeNonEffectue:
+  # LEGIARTI000031356456, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'acte n'est pas effectué.
+  définition cas.nature_de_l_acte égal à ActeInjonction
+  définition cas.acte_effectué égal à Présent contenu faux
+  définition cas.moyen_utilisé_confère_date_certaine égal à Présent contenu vrai
+  assertion cas.état_de_la_forme = FormeActeNonEffectué
+
+#[test]
+déclaration champ d'application TestFormeDesActesR4231_4FormeConforme:
+  cas champ d'application FormeDesActesR4231_4
+
+champ d'application TestFormeDesActesR4231_4FormeConforme:
+  # LEGIARTI000031356456, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'acte est effectué par un moyen conférant date certaine.
+  définition cas.nature_de_l_acte égal à ActeInformation
+  définition cas.acte_effectué égal à Présent contenu vrai
+  définition cas.moyen_utilisé_confère_date_certaine égal à Présent contenu vrai
+  assertion cas.état_de_la_forme = FormeConforme
+
+#[test]
+déclaration champ d'application TestFormeDesActesR4231_4MoyenSansDateCertaine:
+  cas champ d'application FormeDesActesR4231_4
+
+champ d'application TestFormeDesActesR4231_4MoyenSansDateCertaine:
+  # LEGIARTI000031356456, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'acte est effectué par un moyen ne conférant pas date certaine.
+  définition cas.nature_de_l_acte égal à ActeInjonction
+  définition cas.acte_effectué égal à Présent contenu vrai
+  définition cas.moyen_utilisé_confère_date_certaine égal à Présent contenu faux
+  assertion cas.état_de_la_forme = FormeMoyenSansDateCertaine
+
+#[test]
+déclaration champ d'application TestFormeDesActesR4231_4AQualifierActeAbsent:
+  cas champ d'application FormeDesActesR4231_4
+
+champ d'application TestFormeDesActesR4231_4AQualifierActeAbsent:
+  # LEGIARTI000031356456, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le fait que l'acte ait été effectué n'est pas reçu.
+  définition cas.nature_de_l_acte égal à ActeInformation
+  définition cas.acte_effectué égal à Absent
+  définition cas.moyen_utilisé_confère_date_certaine égal à Présent contenu vrai
+  assertion cas.état_de_la_forme = FormeÀQualifier
+
+#[test]
+déclaration champ d'application TestFormeDesActesR4231_4AQualifierMoyenAbsent:
+  cas champ d'application FormeDesActesR4231_4
+
+champ d'application TestFormeDesActesR4231_4AQualifierMoyenAbsent:
+  # LEGIARTI000031356456, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-10-24|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'acte est effectué, mais la date certaine du moyen n'est pas reçue.
+  définition cas.nature_de_l_acte égal à ActeInjonction
+  définition cas.acte_effectué égal à Présent contenu vrai
+  définition cas.moyen_utilisé_confère_date_certaine égal à Absent
+  assertion cas.état_de_la_forme = FormeÀQualifier
+```

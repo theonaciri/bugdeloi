@@ -1,0 +1,139 @@
+#### Article R232-10-1|LEGIARTI000032133764
+
+Le coût des aides techniques et des travaux d'adaptation du logement mentionnés au premier alinéa du III de l'article R. 232-7, dont le financement ne peut être assuré par l'allocation personnalisée d'autonomie compte tenu des plafonds calculés en application de l'article R. 232-10, peut être pris en charge au titre du 1° de l'article L. 233-1 dans les conditions prévues au chapitre III du titre III du livre II.
+
+Interface `CasfR232_10_1@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssuePriseEnChargeR232_10_1:
+  -- PriseEnChargePossible
+  -- PriseEnChargeNonPossible
+  -- PriseEnChargeHorsChamp
+  -- PriseEnChargeInconnue
+
+déclaration champ d'application CasfR232_10_1:
+  entrée date_d_application contenu date
+  entrée dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 contenu booléen
+  entrée coût_des_aides_techniques_et_travaux_d_adaptation_du_logement contenu argent
+  entrée montant_pouvant_être_financé_par_l_apa_compte_tenu_des_plafonds_de_R_232_10 contenu optionnel de argent
+  entrée conditions_du_chapitre_III_du_titre_III_du_livre_II_remplies contenu booléen
+  résultat issue_prise_en_charge contenu IssuePriseEnChargeR232_10_1
+  résultat coût_non_couvert_par_apa contenu optionnel de argent
+
+champ d'application CasfR232_10_1:
+  # LEGIARTI000032133764, version applicable du 2016-03-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  # Article R232-10-1 : hors du champ des dépenses mentionnées au premier alinéa du III de l'article R. 232-7, aucune prise en charge n'est calculable.
+  définition issue_prise_en_charge sous condition non dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 conséquence égal à PriseEnChargeHorsChamp
+  définition coût_non_couvert_par_apa sous condition non dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 conséquence égal à Absent
+
+  # Article R232-10-1 : le coût non couvert est la différence positive entre le coût des aides et travaux et le montant finançable par l'APA ; un montant finançable inconnu laisse le coût inconnu.
+  définition coût_non_couvert_par_apa sous condition dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 conséquence égal à
+    selon montant_pouvant_être_financé_par_l_apa_compte_tenu_des_plafonds_de_R_232_10 sous forme
+    -- Absent : Absent
+    # Article R232-10-1 : une différence négative est ramenée à 0 €.
+    -- Présent contenu montant_finançable : Présent contenu (si coût_des_aides_techniques_et_travaux_d_adaptation_du_logement > montant_finançable alors coût_des_aides_techniques_et_travaux_d_adaptation_du_logement - montant_finançable sinon 0 €)
+
+  # Article R232-10-1 : la prise en charge au titre du 1° de l'article L. 233-1 n'est qu'une possibilité, subordonnée aux conditions du chapitre III du titre III du livre II et à un coût non couvert strictement positif.
+  définition issue_prise_en_charge sous condition dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 conséquence égal à
+    selon montant_pouvant_être_financé_par_l_apa_compte_tenu_des_plafonds_de_R_232_10 sous forme
+    -- Absent : PriseEnChargeInconnue
+    # Article R232-10-1 : la possibilité de prise en charge suppose un coût non couvert strictement supérieur à 0 €.
+    -- Présent contenu montant_finançable : si conditions_du_chapitre_III_du_titre_III_du_livre_II_remplies et ((coût_des_aides_techniques_et_travaux_d_adaptation_du_logement - montant_finançable) > 0 €) alors PriseEnChargePossible sinon PriseEnChargeNonPossible
+
+#[test]
+déclaration champ d'application TestCasfR232_10_1Possible:
+  cas champ d'application CasfR232_10_1
+
+champ d'application TestCasfR232_10_1Possible:
+  # LEGIARTI000032133764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : dépenses du premier alinéa du III de l'article R. 232-7 mentionnées.
+  définition cas.dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 égal à vrai
+  # Cas d'essai synthétique : coût des aides et travaux, absent du texte.
+  définition cas.coût_des_aides_techniques_et_travaux_d_adaptation_du_logement égal à 1 000 €
+  # Cas d'essai synthétique : montant finançable par l'APA, absent du texte.
+  définition cas.montant_pouvant_être_financé_par_l_apa_compte_tenu_des_plafonds_de_R_232_10 égal à Présent contenu 400 €
+  # Cas d'essai synthétique : conditions du chapitre III réunies.
+  définition cas.conditions_du_chapitre_III_du_titre_III_du_livre_II_remplies égal à vrai
+  # Attendu : 1 000 € − 400 € = 600 € ; conditions réunies et coût positif.
+  assertion cas.coût_non_couvert_par_apa = Présent contenu 600 €
+  assertion cas.issue_prise_en_charge = PriseEnChargePossible
+
+#[test]
+déclaration champ d'application TestCasfR232_10_1ConditionsNonRemplies:
+  cas champ d'application CasfR232_10_1
+
+champ d'application TestCasfR232_10_1ConditionsNonRemplies:
+  # LEGIARTI000032133764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : dépenses du premier alinéa du III de l'article R. 232-7 mentionnées.
+  définition cas.dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 égal à vrai
+  # Cas d'essai synthétique : coût des aides et travaux, absent du texte.
+  définition cas.coût_des_aides_techniques_et_travaux_d_adaptation_du_logement égal à 1 000 €
+  # Cas d'essai synthétique : montant finançable par l'APA, absent du texte.
+  définition cas.montant_pouvant_être_financé_par_l_apa_compte_tenu_des_plafonds_de_R_232_10 égal à Présent contenu 400 €
+  # Cas d'essai synthétique : conditions du chapitre III non réunies.
+  définition cas.conditions_du_chapitre_III_du_titre_III_du_livre_II_remplies égal à faux
+  # Attendu : coût non couvert inchangé, 1 000 € − 400 € = 600 €, mais prise en charge non possible.
+  assertion cas.coût_non_couvert_par_apa = Présent contenu 600 €
+  assertion cas.issue_prise_en_charge = PriseEnChargeNonPossible
+
+#[test]
+déclaration champ d'application TestCasfR232_10_1CoutNul:
+  cas champ d'application CasfR232_10_1
+
+champ d'application TestCasfR232_10_1CoutNul:
+  # LEGIARTI000032133764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : dépenses du premier alinéa du III de l'article R. 232-7 mentionnées.
+  définition cas.dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 égal à vrai
+  # Cas d'essai synthétique : coût inférieur au montant finançable.
+  définition cas.coût_des_aides_techniques_et_travaux_d_adaptation_du_logement égal à 300 €
+  # Cas d'essai synthétique : montant finançable supérieur au coût.
+  définition cas.montant_pouvant_être_financé_par_l_apa_compte_tenu_des_plafonds_de_R_232_10 égal à Présent contenu 400 €
+  # Cas d'essai synthétique : conditions du chapitre III réunies.
+  définition cas.conditions_du_chapitre_III_du_titre_III_du_livre_II_remplies égal à vrai
+  # Attendu : 300 € − 400 € < 0, donc coût non couvert nul ; la prise en charge n'est pas possible.
+  assertion cas.coût_non_couvert_par_apa = Présent contenu 0 €
+  assertion cas.issue_prise_en_charge = PriseEnChargeNonPossible
+
+#[test]
+déclaration champ d'application TestCasfR232_10_1MontantInconnu:
+  cas champ d'application CasfR232_10_1
+
+champ d'application TestCasfR232_10_1MontantInconnu:
+  # LEGIARTI000032133764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : dépenses du premier alinéa du III de l'article R. 232-7 mentionnées.
+  définition cas.dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 égal à vrai
+  # Cas d'essai synthétique : coût des aides et travaux, absent du texte.
+  définition cas.coût_des_aides_techniques_et_travaux_d_adaptation_du_logement égal à 1 000 €
+  # Cas d'essai synthétique : montant finançable inconnu.
+  définition cas.montant_pouvant_être_financé_par_l_apa_compte_tenu_des_plafonds_de_R_232_10 égal à Absent
+  # Cas d'essai synthétique : conditions du chapitre III réunies.
+  définition cas.conditions_du_chapitre_III_du_titre_III_du_livre_II_remplies égal à vrai
+  # Attendu : le montant finançable inconnu laisse le coût inconnu et l'issue inconnue.
+  assertion cas.coût_non_couvert_par_apa = Absent
+  assertion cas.issue_prise_en_charge = PriseEnChargeInconnue
+
+#[test]
+déclaration champ d'application TestCasfR232_10_1HorsChamp:
+  cas champ d'application CasfR232_10_1
+
+champ d'application TestCasfR232_10_1HorsChamp:
+  # LEGIARTI000032133764, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d'essai synthétique : dépenses du III de l'article R. 232-7 non mentionnées.
+  définition cas.dépenses_mentionnées_au_premier_alinéa_du_III_de_l_article_R_232_7 égal à faux
+  # Cas d'essai synthétique : coût des aides et travaux, absent du texte.
+  définition cas.coût_des_aides_techniques_et_travaux_d_adaptation_du_logement égal à 1 000 €
+  # Cas d'essai synthétique : montant finançable par l'APA, absent du texte.
+  définition cas.montant_pouvant_être_financé_par_l_apa_compte_tenu_des_plafonds_de_R_232_10 égal à Présent contenu 400 €
+  # Cas d'essai synthétique : conditions du chapitre III réunies.
+  définition cas.conditions_du_chapitre_III_du_titre_III_du_livre_II_remplies égal à vrai
+  # Attendu : hors champ, aucune prise en charge calculable.
+  assertion cas.coût_non_couvert_par_apa = Absent
+  assertion cas.issue_prise_en_charge = PriseEnChargeHorsChamp
+```

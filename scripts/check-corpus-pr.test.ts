@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sha256Hex } from '../packages/core/src/legi.ts'
@@ -150,6 +150,36 @@ test('le contrôle global accepte le contrat N1 en attente et refuse N2 avant ap
     writeFileSync(catala, translation(2, 'décimal'))
     expect(check(first).stderr.toString()).toContain('Déposer la fiche séparément')
     writeFileSync(catala, translation(1, 'entier'))
+
+    // Une fiche v2 peut conclure que l'article ne calcule rien, sauf si une traduction en dépend déjà.
+    const autre = 'LEGIARTI000000000002'
+    const sansCalcul = (article: string) =>
+      writeFileSync(
+        join(corpus, 'analyses', `${article}.v2.md`),
+        `SHA-256 \`${sha256Hex('Exemple')}\`\n\n> Exemple\n\n## Classement\n\n- hors périmètre : simple renvoi.\n`,
+      )
+    writeFileSync(
+      join(corpus, 'analyses', `${autre}.md`),
+      sheet(1, 'entier').replaceAll('Exemple@', 'Autre@'),
+    )
+    sansCalcul(autre)
+    expect(check(first).exitCode).toBe(0)
+    for (const suffixe of ['v0', 'v1', 'v02']) {
+      const invalide = join(corpus, 'analyses', `${autre}.${suffixe}.md`)
+      copyFileSync(join(corpus, 'analyses', `${autre}.v2.md`), invalide)
+      expect(check(first).stderr.toString()).toContain('une nouvelle version de fiche se nomme')
+      rmSync(invalide)
+    }
+    rmSync(join(corpus, 'analyses', `${autre}.md`))
+    rmSync(join(corpus, 'analyses', `${autre}.v2.md`))
+    sansCalcul(id)
+    expect(check(first).stderr.toString()).toContain('doit déclarer son interface')
+    // La v3 rétablit le calcul : la v2 hors périmètre, historique, n'a pas à recevoir de déclaration.
+    const v3 = join(corpus, 'analyses', `${id}.v3.md`)
+    writeFileSync(v3, sheet(3, 'décimal'))
+    expect(check(first).stderr.toString()).not.toContain('doit déclarer son interface')
+    rmSync(v3)
+    writeFileSync(v2, sheet(2, 'décimal'))
     const second = commit(dir)
 
     writeFileSync(catala, translation(1, 'entier') + '\nChangement sur le vieux contrat.')
@@ -175,4 +205,4 @@ test('le contrôle global accepte le contrat N1 en attente et refuse N2 avant ap
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
-})
+}, 30_000)

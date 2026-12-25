@@ -1,0 +1,94 @@
+#### Article L322-8|LEGIARTI000031094465
+
+Tout membre qui ne verse pas au fonds de garantie des dépôts et de résolution sa cotisation appelée est passible des sanctions prévues par l'article L. 621-15 et de pénalités de retard versées directement au fonds de garantie des dépôts et de résolution selon des modalités fixées par le règlement intérieur de celui-ci.
+
+Interface `CotisationFondsDeGarantieL322_8@v1`. Version applicable à compter du 2015-08-22, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité de membre du fonds de garantie des dépôts et de résolution, la cotisation appelée et la cotisation versée ; la sortie donne le reste à verser, borné à zéro, et, pour un membre, s'il est passible des sanctions et des pénalités de retard (`Absent` hors du fonds).
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application CotisationFondsDeGarantieL322_8:
+  entrée date_d_application contenu date
+  entrée est_membre_du_fonds_de_garantie_des_dépôts_et_de_résolution contenu booléen
+  entrée cotisation_appelée contenu argent
+  entrée cotisation_versée contenu argent
+  résultat reste_à_verser contenu argent
+  résultat passible_des_sanctions_et_pénalités contenu optionnel de booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CotisationFondsDeGarantieL322_8:
+  # LEGIARTI000031094465, version applicable du 2015-08-22 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-08-22|
+
+  # Article L322-8 : tant que le versement n'atteint pas l'appel, le reste dû est la différence.
+  définition reste_à_verser sous condition cotisation_versée < cotisation_appelée conséquence égal à cotisation_appelée - cotisation_versée
+
+  # Article L322-8 : un versement au moins égal à l'appel éteint la cotisation.
+  définition reste_à_verser sous condition cotisation_versée >= cotisation_appelée conséquence égal à 0 €
+
+  # Article L322-8 : hors du fonds de garantie (non-membre), la sortie est absente, seule cause d'absence.
+  définition passible_des_sanctions_et_pénalités sous condition non est_membre_du_fonds_de_garantie_des_dépôts_et_de_résolution conséquence égal à Absent
+
+  # Article L322-8 : « Tout membre qui ne verse pas ... sa cotisation appelée est passible... ».
+  définition passible_des_sanctions_et_pénalités sous condition est_membre_du_fonds_de_garantie_des_dépôts_et_de_résolution et cotisation_versée < cotisation_appelée conséquence égal à Présent contenu vrai
+
+  # Article L322-8 : le membre qui a versé toute la cotisation appelée ne l'est pas.
+  définition passible_des_sanctions_et_pénalités sous condition est_membre_du_fonds_de_garantie_des_dépôts_et_de_résolution et cotisation_versée >= cotisation_appelée conséquence égal à Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL322_8VersementPartiel:
+  cas champ d'application CotisationFondsDeGarantieL322_8
+
+champ d'application TestL322_8VersementPartiel:
+  # LEGIARTI000031094465, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 000 € - 400 € = 600 €, versement incomplet donc passible.
+  définition cas.est_membre_du_fonds_de_garantie_des_dépôts_et_de_résolution égal à vrai
+  définition cas.cotisation_appelée égal à 1 000 €
+  définition cas.cotisation_versée égal à 400 €
+  assertion cas.reste_à_verser = 600 €
+  assertion cas.passible_des_sanctions_et_pénalités = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestL322_8VersementIntegral:
+  cas champ d'application CotisationFondsDeGarantieL322_8
+
+champ d'application TestL322_8VersementIntegral:
+  # LEGIARTI000031094465, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement égal à l'appel, reste nul et non passible.
+  définition cas.est_membre_du_fonds_de_garantie_des_dépôts_et_de_résolution égal à vrai
+  définition cas.cotisation_appelée égal à 1 000 €
+  définition cas.cotisation_versée égal à 1 000 €
+  assertion cas.reste_à_verser = 0 €
+  assertion cas.passible_des_sanctions_et_pénalités = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL322_8VersementExcedentaire:
+  cas champ d'application CotisationFondsDeGarantieL322_8
+
+champ d'application TestL322_8VersementExcedentaire:
+  # LEGIARTI000031094465, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; versement supérieur à l'appel, le reste est borné à zéro.
+  définition cas.est_membre_du_fonds_de_garantie_des_dépôts_et_de_résolution égal à vrai
+  définition cas.cotisation_appelée égal à 1 000 €
+  définition cas.cotisation_versée égal à 1 200 €
+  assertion cas.reste_à_verser = 0 €
+  assertion cas.passible_des_sanctions_et_pénalités = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestL322_8HorsFonds:
+  cas champ d'application CotisationFondsDeGarantieL322_8
+
+champ d'application TestL322_8HorsFonds:
+  # LEGIARTI000031094465, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; non-membre, la sortie optionnelle est Absent et le reste reste calculé.
+  définition cas.est_membre_du_fonds_de_garantie_des_dépôts_et_de_résolution égal à faux
+  définition cas.cotisation_appelée égal à 1 000 €
+  définition cas.cotisation_versée égal à 0 €
+  assertion cas.reste_à_verser = 1 000 €
+  assertion cas.passible_des_sanctions_et_pénalités = Absent
+```

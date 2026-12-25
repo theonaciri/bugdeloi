@@ -1,0 +1,112 @@
+#### Article R313-26|LEGIARTI000032807576
+
+En cas de défaillance de l'emprunteur et lorsque le remboursement immédiat du capital n'est pas demandé, la majoration de taux prévue à l'article L. 313-50 ne peut excéder trois points d'intérêt.
+
+Interface `ConsoR313_26@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application ConsoR313_26:
+  entrée date_d_application contenu date
+  entrée défaillance_de_l_emprunteur contenu booléen
+  entrée remboursement_immédiat_du_capital_demandé contenu booléen
+  entrée majoration_de_taux_envisagée_en_points_d_intérêt contenu optionnel de décimal
+  résultat plafond_de_majoration_en_points_d_intérêt contenu optionnel de décimal
+  résultat majoration_respecte_le_plafond contenu optionnel de booléen
+  interne conditions_de_majoration_reunies contenu booléen
+  interne plafond_reglementaire_en_points_d_intérêt contenu décimal
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoR313_26:
+  # LEGIARTI000032807576, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+  # Article R313-26 : les deux conditions sont cumulatives, défaillance et absence de remboursement immédiat.
+  définition conditions_de_majoration_reunies égal à
+    défaillance_de_l_emprunteur et non remboursement_immédiat_du_capital_demandé
+  # Article R313-26 : « trois points d'intérêt » fixe le plafond à 3.
+  définition plafond_reglementaire_en_points_d_intérêt égal à 3,0
+  # Article R313-26 : le plafond n'existe que si les deux conditions sont réunies.
+  définition plafond_de_majoration_en_points_d_intérêt égal à
+    si conditions_de_majoration_reunies alors
+      Présent contenu plafond_reglementaire_en_points_d_intérêt
+    sinon Absent
+  # Article R313-26 : la majoration envisagée est comparée au plafond, si elle est fournie.
+  définition majoration_respecte_le_plafond égal à
+    selon majoration_de_taux_envisagée_en_points_d_intérêt sous forme
+    -- Présent contenu majoration :
+      # Article R313-26 : « ne peut excéder » admet l'égalité.
+      si conditions_de_majoration_reunies alors
+        Présent contenu (majoration <= plafond_reglementaire_en_points_d_intérêt)
+      sinon Absent
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_26Application:
+  cas champ d'application ConsoR313_26
+
+champ d'application TestConsoR313_26Application:
+  # LEGIARTI000032807576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration de 3 points, égale au plafond, donc admise.
+  définition cas.défaillance_de_l_emprunteur égal à vrai
+  définition cas.remboursement_immédiat_du_capital_demandé égal à faux
+  définition cas.majoration_de_taux_envisagée_en_points_d_intérêt égal à Présent contenu 3,0
+  assertion cas.plafond_de_majoration_en_points_d_intérêt = Présent contenu 3,0
+  assertion cas.majoration_respecte_le_plafond = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoR313_26SansDefaillance:
+  cas champ d'application ConsoR313_26
+
+champ d'application TestConsoR313_26SansDefaillance:
+  # LEGIARTI000032807576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans défaillance, le plafond et le contrôle sont absents.
+  définition cas.défaillance_de_l_emprunteur égal à faux
+  définition cas.remboursement_immédiat_du_capital_demandé égal à faux
+  définition cas.majoration_de_taux_envisagée_en_points_d_intérêt égal à Présent contenu 2,0
+  assertion cas.plafond_de_majoration_en_points_d_intérêt = Absent
+  assertion cas.majoration_respecte_le_plafond = Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_26RemboursementImmediat:
+  cas champ d'application ConsoR313_26
+
+champ d'application TestConsoR313_26RemboursementImmediat:
+  # LEGIARTI000032807576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement immédiat demandé, le plafond et le contrôle sont absents.
+  définition cas.défaillance_de_l_emprunteur égal à vrai
+  définition cas.remboursement_immédiat_du_capital_demandé égal à vrai
+  définition cas.majoration_de_taux_envisagée_en_points_d_intérêt égal à Présent contenu 2,0
+  assertion cas.plafond_de_majoration_en_points_d_intérêt = Absent
+  assertion cas.majoration_respecte_le_plafond = Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_26MajorationAbsente:
+  cas champ d'application ConsoR313_26
+
+champ d'application TestConsoR313_26MajorationAbsente:
+  # LEGIARTI000032807576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration non fournie, le plafond reste calculable mais le contrôle est absent.
+  définition cas.défaillance_de_l_emprunteur égal à vrai
+  définition cas.remboursement_immédiat_du_capital_demandé égal à faux
+  définition cas.majoration_de_taux_envisagée_en_points_d_intérêt égal à Absent
+  assertion cas.plafond_de_majoration_en_points_d_intérêt = Présent contenu 3,0
+  assertion cas.majoration_respecte_le_plafond = Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_26MajorationExcedentaire:
+  cas champ d'application ConsoR313_26
+
+champ d'application TestConsoR313_26MajorationExcedentaire:
+  # LEGIARTI000032807576, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; majoration de 4 points, au-delà du plafond, donc refusée.
+  définition cas.défaillance_de_l_emprunteur égal à vrai
+  définition cas.remboursement_immédiat_du_capital_demandé égal à faux
+  définition cas.majoration_de_taux_envisagée_en_points_d_intérêt égal à Présent contenu 4,0
+  assertion cas.plafond_de_majoration_en_points_d_intérêt = Présent contenu 3,0
+  assertion cas.majoration_respecte_le_plafond = Présent contenu faux
+```

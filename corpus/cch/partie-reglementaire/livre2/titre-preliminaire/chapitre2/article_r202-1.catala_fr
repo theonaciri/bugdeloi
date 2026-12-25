@@ -1,0 +1,279 @@
+#### Article R202-1|LEGIARTI000031682360
+
+La dérogation mentionnée à l'article R. 200-1 ne peut excéder une durée de six ans non reconductible. Lorsque la dérogation fait suite à une décision de l'assemblée générale, le délai de six ans court à compter de la date à laquelle l'assemblée générale a pris cette décision. Lorsque la dérogation est réputée donnée, le délai de six ans court à compter de la date limite à laquelle l'assemblée générale aurait, en application de l'article R. 200-4, dû se prononcer sur la demande. Lorsque la dérogation est de droit, le délai court à compter de la notification mentionnée au dernier alinéa de l'article R. 200-1.
+
+Interface `DélaiDeLaDérogationR202_1@v1`. Version applicable à compter du 2015-12-24, sans date de fin connue.
+
+L'appelant fournit la date d'application, l'origine de la dérogation et la seule date qui correspond à cette origine ; la sortie donne le point de départ du délai, l'échéance des six ans non reconductibles et l'état de la dérogation à la date d'application. Quand le 29 février rend l'ajout de six ans ambigu et que la lecture n'est pas choisie, la fin et l'état restent à qualifier.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération R202_1Origine:
+  -- DérogationParDécisionDeLAssembléeGénérale
+  -- DérogationRéputéeDonnée
+  -- DérogationDeDroit
+  -- OrigineDeLaDérogationInconnue
+
+déclaration énumération R202_1LectureDeLAjoutDAnnées:
+  -- RepliSurLeDernierJourDuMois
+  -- PassageAuPremierJourDuMoisSuivant
+  -- LectureNonChoisie
+
+déclaration énumération R202_1Départ:
+  -- DépartLe contenu date
+  -- DépartÀQualifier
+
+déclaration énumération R202_1Fin:
+  -- FinLe contenu date
+  -- FinÀQualifier
+
+déclaration énumération R202_1État:
+  -- DérogationEnCours
+  -- DérogationExpirée
+  -- DérogationÉtatÀQualifier
+
+déclaration champ d'application DélaiDeLaDérogationR202_1:
+  entrée date_d_application contenu date
+  entrée origine_de_la_dérogation contenu R202_1Origine
+  entrée date_de_la_décision_de_l_assemblée_générale contenu optionnel de date
+  entrée date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 contenu optionnel de date
+  entrée date_de_notification_selon_le_dernier_alinéa_de_R200_1 contenu optionnel de date
+  entrée lecture_de_l_ajout_d_années contenu R202_1LectureDeLAjoutDAnnées
+  résultat date_de_départ_du_délai contenu R202_1Départ
+  résultat date_de_fin_de_la_dérogation contenu R202_1Fin
+  résultat état_de_la_dérogation_à_la_date_d_application contenu R202_1État
+  interne date_retenue_pour_le_départ contenu optionnel de date
+  interne échéance_avec_repli_sur_le_mois contenu optionnel de date
+  interne échéance_avec_passage_au_mois_suivant contenu optionnel de date
+  interne échéance_selon_la_lecture contenu optionnel de date
+  interne fin_selon_la_lecture contenu R202_1Fin
+  interne la_lecture_est_ambigue contenu booléen
+
+# Fonctions auxiliaires : ajout de six années, dans les deux lectures possibles.
+# Article R. 202-1, premier alinéa : la dérogation ne peut excéder six ans non reconductibles.
+déclaration échéance_avec_repli contenu date
+  dépend de date_de_départ contenu date
+  égal à Date.ajout_arrondi_inférieur de date_de_départ, 6 an
+
+# Article R. 202-1, premier alinéa : lecture « passage au premier jour du mois suivant ».
+déclaration échéance_avec_passage contenu date
+  dépend de date_de_départ contenu date
+  égal à
+    # Article R. 202-1, premier alinéa : le passage au mois suivant ajoute un jour au repli.
+    si (Date.accès_jour de (échéance_avec_repli de date_de_départ)) = (Date.accès_jour de date_de_départ)
+    alors échéance_avec_repli de date_de_départ
+    sinon (échéance_avec_repli de date_de_départ) + 1 jour
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application DélaiDeLaDérogationR202_1:
+  # LEGIARTI000031682360, version applicable du 2015-12-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-24|
+
+  # Article R. 202-1, deuxième à quatrième phrases : une seule des trois dates sert, selon l'origine.
+  définition date_retenue_pour_le_départ égal à
+    selon origine_de_la_dérogation sous forme
+    -- DérogationParDécisionDeLAssembléeGénérale : date_de_la_décision_de_l_assemblée_générale
+    -- DérogationRéputéeDonnée : date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4
+    -- DérogationDeDroit : date_de_notification_selon_le_dernier_alinéa_de_R200_1
+    -- OrigineDeLaDérogationInconnue : Absent
+
+  # Article R. 202-1 : le départ est la date retenue ; sans origine connue ni date, il reste à qualifier.
+  définition date_de_départ_du_délai égal à
+    selon date_retenue_pour_le_départ sous forme
+    -- Présent contenu date_retenue : DépartLe contenu date_retenue
+    -- Absent : DépartÀQualifier
+
+  # Article R. 202-1, premier alinéa : six ans à compter du départ, avec repli sur le dernier jour du mois.
+  définition échéance_avec_repli_sur_le_mois égal à
+    selon date_de_départ_du_délai sous forme
+    -- DépartLe contenu date_de_départ : Présent contenu (échéance_avec_repli de date_de_départ)
+    -- DépartÀQualifier : Absent
+
+  # Article R. 202-1, premier alinéa : même ajout, mais au premier jour du mois suivant.
+  définition échéance_avec_passage_au_mois_suivant égal à
+    selon date_de_départ_du_délai sous forme
+    -- DépartLe contenu date_de_départ : Présent contenu (échéance_avec_passage de date_de_départ)
+    -- DépartÀQualifier : Absent
+
+  # Article R. 202-1, premier alinéa : l'échéance retenue dépend de la lecture choisie.
+  définition échéance_selon_la_lecture égal à
+    selon lecture_de_l_ajout_d_années sous forme
+    -- RepliSurLeDernierJourDuMois : échéance_avec_repli_sur_le_mois
+    -- PassageAuPremierJourDuMoisSuivant : échéance_avec_passage_au_mois_suivant
+    -- LectureNonChoisie : échéance_avec_repli_sur_le_mois
+
+  # Article R. 202-1, premier alinéa : sans lecture choisie, deux échéances différentes laissent la fin indéterminée.
+  définition la_lecture_est_ambigue égal à (lecture_de_l_ajout_d_années = LectureNonChoisie) et non (échéance_avec_repli_sur_le_mois = échéance_avec_passage_au_mois_suivant)
+
+  # Article R. 202-1, premier alinéa : l'échéance des six ans, non reconductible.
+  définition fin_selon_la_lecture égal à
+    selon échéance_selon_la_lecture sous forme
+    -- Présent contenu date_d_échéance : FinLe contenu date_d_échéance
+    -- Absent : FinÀQualifier
+
+  # Article R. 202-1, premier alinéa : une ambiguïté non tranchée laisse la fin à qualifier.
+  définition date_de_fin_de_la_dérogation égal à si la_lecture_est_ambigue alors FinÀQualifier sinon fin_selon_la_lecture
+
+  # Article R. 202-1 : en cours jusqu'à la fin incluse, expirée après.
+  définition état_de_la_dérogation_à_la_date_d_application égal à
+    selon date_de_fin_de_la_dérogation sous forme
+    -- FinLe contenu jour_de_fin : (si date_d_application <= jour_de_fin alors DérogationEnCours sinon DérogationExpirée)
+    -- FinÀQualifier : DérogationÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestDécisionAvecRepliSurLeMois:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDécisionAvecRepliSurLeMois:
+  # Cas d'essai synthétique : décision le 2024-02-29 ; 2030 n'est pas bissextile, repli au 2030-02-28.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.origine_de_la_dérogation égal à DérogationParDécisionDeLAssembléeGénérale
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2024-02-29|
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Absent
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Absent
+  définition cas.lecture_de_l_ajout_d_années égal à RepliSurLeDernierJourDuMois
+  assertion cas.date_de_départ_du_délai = DépartLe contenu |2024-02-29|
+  assertion cas.date_de_fin_de_la_dérogation = FinLe contenu |2030-02-28|
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationEnCours
+
+#[test]
+déclaration champ d'application TestDécisionAvecPassageAuMoisSuivant:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDécisionAvecPassageAuMoisSuivant:
+  # Cas d'essai synthétique : décision le 2024-02-29 ; passage au 2030-03-01.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.origine_de_la_dérogation égal à DérogationParDécisionDeLAssembléeGénérale
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2024-02-29|
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Absent
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Absent
+  définition cas.lecture_de_l_ajout_d_années égal à PassageAuPremierJourDuMoisSuivant
+  assertion cas.date_de_départ_du_délai = DépartLe contenu |2024-02-29|
+  assertion cas.date_de_fin_de_la_dérogation = FinLe contenu |2030-03-01|
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationEnCours
+
+#[test]
+déclaration champ d'application TestDécisionSansLectureChoisieAmbigue:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDécisionSansLectureChoisieAmbigue:
+  # Cas d'essai synthétique : décision le 2024-02-29, lecture non choisie ; les deux lectures divergent.
+  définition cas.date_d_application égal à |2030-03-01|
+  définition cas.origine_de_la_dérogation égal à DérogationParDécisionDeLAssembléeGénérale
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2024-02-29|
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Absent
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Absent
+  définition cas.lecture_de_l_ajout_d_années égal à LectureNonChoisie
+  assertion cas.date_de_départ_du_délai = DépartLe contenu |2024-02-29|
+  assertion cas.date_de_fin_de_la_dérogation = FinÀQualifier
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestDécisionSansLectureChoisieConcordante:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDécisionSansLectureChoisieConcordante:
+  # Cas d'essai synthétique : décision le 2023-12-31, les deux lectures donnent 2029-12-31.
+  définition cas.date_d_application égal à |2029-12-31|
+  définition cas.origine_de_la_dérogation égal à DérogationParDécisionDeLAssembléeGénérale
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2023-12-31|
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Absent
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Absent
+  définition cas.lecture_de_l_ajout_d_années égal à LectureNonChoisie
+  assertion cas.date_de_fin_de_la_dérogation = FinLe contenu |2029-12-31|
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationEnCours
+
+#[test]
+déclaration champ d'application TestDérogationEnCoursLeJourDeLaFin:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDérogationEnCoursLeJourDeLaFin:
+  # Cas d'essai synthétique : décision le 2020-01-01, fin 2026-01-01, date d'application le jour même.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.origine_de_la_dérogation égal à DérogationParDécisionDeLAssembléeGénérale
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2020-01-01|
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Absent
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Absent
+  définition cas.lecture_de_l_ajout_d_années égal à RepliSurLeDernierJourDuMois
+  assertion cas.date_de_fin_de_la_dérogation = FinLe contenu |2026-01-01|
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationEnCours
+
+#[test]
+déclaration champ d'application TestDérogationExpiréeLeLendemainDeLaFin:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDérogationExpiréeLeLendemainDeLaFin:
+  # Cas d'essai synthétique : décision le 2020-01-01, fin 2026-01-01, date d'application le lendemain.
+  définition cas.date_d_application égal à |2026-01-02|
+  définition cas.origine_de_la_dérogation égal à DérogationParDécisionDeLAssembléeGénérale
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Présent contenu |2020-01-01|
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Absent
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Absent
+  définition cas.lecture_de_l_ajout_d_années égal à RepliSurLeDernierJourDuMois
+  assertion cas.date_de_fin_de_la_dérogation = FinLe contenu |2026-01-01|
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationExpirée
+
+#[test]
+déclaration champ d'application TestDérogationRéputéeDonnée:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDérogationRéputéeDonnée:
+  # Cas d'essai synthétique : dérogation réputée donnée, date limite de prononcé 2020-06-30.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.origine_de_la_dérogation égal à DérogationRéputéeDonnée
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Absent
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Présent contenu |2020-06-30|
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Absent
+  définition cas.lecture_de_l_ajout_d_années égal à RepliSurLeDernierJourDuMois
+  assertion cas.date_de_départ_du_délai = DépartLe contenu |2020-06-30|
+  assertion cas.date_de_fin_de_la_dérogation = FinLe contenu |2026-06-30|
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationEnCours
+
+#[test]
+déclaration champ d'application TestDérogationDeDroit:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDérogationDeDroit:
+  # Cas d'essai synthétique : dérogation de droit, notification 2021-01-15.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.origine_de_la_dérogation égal à DérogationDeDroit
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Absent
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Absent
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Présent contenu |2021-01-15|
+  définition cas.lecture_de_l_ajout_d_années égal à RepliSurLeDernierJourDuMois
+  assertion cas.date_de_départ_du_délai = DépartLe contenu |2021-01-15|
+  assertion cas.date_de_fin_de_la_dérogation = FinLe contenu |2027-01-15|
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationEnCours
+
+#[test]
+déclaration champ d'application TestOrigineInconnue:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestOrigineInconnue:
+  # Cas d'essai synthétique : origine inconnue et aucune date reçue.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.origine_de_la_dérogation égal à OrigineDeLaDérogationInconnue
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Absent
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Absent
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Absent
+  définition cas.lecture_de_l_ajout_d_années égal à RepliSurLeDernierJourDuMois
+  assertion cas.date_de_départ_du_délai = DépartÀQualifier
+  assertion cas.date_de_fin_de_la_dérogation = FinÀQualifier
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestDateDeLaDécisionAbsente:
+  cas champ d'application DélaiDeLaDérogationR202_1
+
+champ d'application TestDateDeLaDécisionAbsente:
+  # Cas d'essai synthétique : origine connue mais date correspondante non reçue.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.origine_de_la_dérogation égal à DérogationParDécisionDeLAssembléeGénérale
+  définition cas.date_de_la_décision_de_l_assemblée_générale égal à Absent
+  définition cas.date_limite_de_prononcé_de_l_assemblée_générale_selon_R200_4 égal à Présent contenu |2020-06-30|
+  définition cas.date_de_notification_selon_le_dernier_alinéa_de_R200_1 égal à Présent contenu |2021-01-15|
+  définition cas.lecture_de_l_ajout_d_années égal à RepliSurLeDernierJourDuMois
+  assertion cas.date_de_départ_du_délai = DépartÀQualifier
+  assertion cas.date_de_fin_de_la_dérogation = FinÀQualifier
+  assertion cas.état_de_la_dérogation_à_la_date_d_application = DérogationÉtatÀQualifier
+```

@@ -1,0 +1,90 @@
+#### Article L512-32|LEGIARTI000032225053
+
+Les produits, objets ou appareils saisis sont laissés à la garde de leur détenteur ou, à défaut, déposés dans un local désigné par les agents habilités.
+
+Interface `ConsoL512_32@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL512_32SituationDuDétenteur:
+  -- ConsoL512_32DétenteurPrésent
+  -- ConsoL512_32DétenteurAbsentOuDéfaillant
+  -- ConsoL512_32SituationDuDétenteurInconnue
+
+déclaration énumération ConsoL512_32LieuDeGarde:
+  -- ConsoL512_32LaisséÀLaGardeDuDétenteur
+  -- ConsoL512_32DéposéDansUnLocalDésignéParLesAgentsHabilités
+  -- ConsoL512_32LieuDeGardeInconnu
+  -- ConsoL512_32LieuDeGardeHorsChamp
+
+déclaration champ d'application ConsoL512_32:
+  entrée date_d_application contenu date
+  entrée des_produits_objets_ou_appareils_sont_saisis contenu booléen
+  entrée situation_du_détenteur_des_produits_objets_ou_appareils_saisis contenu ConsoL512_32SituationDuDétenteur
+  résultat lieu_de_garde contenu ConsoL512_32LieuDeGarde
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL512_32:
+  # LEGIARTI000032225053, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L512-32, alinéa unique : l'article ne règle pas le sort de biens non saisis.
+  définition lieu_de_garde sous condition non des_produits_objets_ou_appareils_sont_saisis conséquence égal à ConsoL512_32LieuDeGardeHorsChamp
+
+  # Article L512-32, alinéa unique : les produits saisis sont laissés à la garde de leur détenteur.
+  définition lieu_de_garde sous condition des_produits_objets_ou_appareils_sont_saisis et (situation_du_détenteur_des_produits_objets_ou_appareils_saisis = ConsoL512_32DétenteurPrésent) conséquence égal à ConsoL512_32LaisséÀLaGardeDuDétenteur
+
+  # Article L512-32, alinéa unique : à défaut, les produits sont déposés dans un local désigné par les agents habilités.
+  définition lieu_de_garde sous condition des_produits_objets_ou_appareils_sont_saisis et (situation_du_détenteur_des_produits_objets_ou_appareils_saisis = ConsoL512_32DétenteurAbsentOuDéfaillant) conséquence égal à ConsoL512_32DéposéDansUnLocalDésignéParLesAgentsHabilités
+
+  # Article L512-32, alinéa unique : la situation du détenteur est inconnue ; l'absence de mention ne vaut pas défaillance.
+  définition lieu_de_garde sous condition des_produits_objets_ou_appareils_sont_saisis et (situation_du_détenteur_des_produits_objets_ou_appareils_saisis = ConsoL512_32SituationDuDétenteurInconnue) conséquence égal à ConsoL512_32LieuDeGardeInconnu
+
+#[test]
+déclaration champ d'application TestConsoL512_32DetenteurPresent:
+  cas champ d'application ConsoL512_32
+
+champ d'application TestConsoL512_32DetenteurPresent:
+  # LEGIARTI000032225053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : biens saisis et détenteur présent ; attendu : laissé à la garde du détenteur.
+  définition cas.des_produits_objets_ou_appareils_sont_saisis égal à vrai
+  définition cas.situation_du_détenteur_des_produits_objets_ou_appareils_saisis égal à ConsoL512_32DétenteurPrésent
+  assertion cas.lieu_de_garde = ConsoL512_32LaisséÀLaGardeDuDétenteur
+
+#[test]
+déclaration champ d'application TestConsoL512_32HorsChamp:
+  cas champ d'application ConsoL512_32
+
+champ d'application TestConsoL512_32HorsChamp:
+  # LEGIARTI000032225053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : aucun bien saisi, détenteur présent ; attendu : hors champ.
+  définition cas.des_produits_objets_ou_appareils_sont_saisis égal à faux
+  définition cas.situation_du_détenteur_des_produits_objets_ou_appareils_saisis égal à ConsoL512_32DétenteurPrésent
+  assertion cas.lieu_de_garde = ConsoL512_32LieuDeGardeHorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL512_32DetenteurAbsent:
+  cas champ d'application ConsoL512_32
+
+champ d'application TestConsoL512_32DetenteurAbsent:
+  # LEGIARTI000032225053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : biens saisis et détenteur absent ou défaillant ; attendu : dépôt dans un local désigné.
+  définition cas.des_produits_objets_ou_appareils_sont_saisis égal à vrai
+  définition cas.situation_du_détenteur_des_produits_objets_ou_appareils_saisis égal à ConsoL512_32DétenteurAbsentOuDéfaillant
+  assertion cas.lieu_de_garde = ConsoL512_32DéposéDansUnLocalDésignéParLesAgentsHabilités
+
+#[test]
+déclaration champ d'application TestConsoL512_32SituationInconnue:
+  cas champ d'application ConsoL512_32
+
+champ d'application TestConsoL512_32SituationInconnue:
+  # LEGIARTI000032225053, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : biens saisis et situation du détenteur inconnue ; attendu : lieu de garde inconnu.
+  définition cas.des_produits_objets_ou_appareils_sont_saisis égal à vrai
+  définition cas.situation_du_détenteur_des_produits_objets_ou_appareils_saisis égal à ConsoL512_32SituationDuDétenteurInconnue
+  assertion cas.lieu_de_garde = ConsoL512_32LieuDeGardeInconnu
+```

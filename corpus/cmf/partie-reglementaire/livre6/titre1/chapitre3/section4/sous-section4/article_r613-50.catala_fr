@@ -1,0 +1,269 @@
+#### Article R613-50|LEGIARTI000031185806
+
+Les notifications prévues au III de l'article L. 613-46-4 interviennent au plus tard dans un délai de deux jours à compter de l'approbation expresse mentionnée au 3° du I de l'article L. 613-46-3. La notification comprend la décision motivée ainsi que les éléments devant figurer dans les clauses de l'accord mentionnées au II et au III de l'article R. 613-49. Elle atteste du respect des conditions prévues au I de l'article L. 613-46-4.
+
+Interface `NotificationSoutienFinancierR613_50@v1`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+Unité de calcul : une notification prévue au III de l'article L. 613-46-4, faite ou à faire après une approbation expresse, et son contenu. L'interface calcule la date limite de deux jours, si la notification est intervenue dans ce délai et si les mentions obligatoires de son contenu sont réunies. Les conditions, le détail des clauses de l'accord et le contenu des notifications relèvent des articles cités, non reproduits : ils sont reçus en entrée.
+
+```catala
+déclaration énumération ApprobationExpresseR613_50:
+  -- ApprobationIntervenueLeR613_50 contenu date
+  -- ApprobationNonIntervenueR613_50
+  -- ApprobationDateInconnueR613_50
+
+déclaration énumération ÉtatDeLaNotificationR613_50:
+  -- NotificationIntervenueLeR613_50 contenu date
+  -- NotificationIntervenueDateInconnueR613_50
+  -- NotificationNonIntervenueR613_50
+  -- NotificationExistenceInconnueR613_50
+
+déclaration énumération DécompteDeuxJoursR613_50:
+  -- JourDeLApprobationComptéR613_50
+  -- JourDeLApprobationNonComptéR613_50
+
+déclaration énumération ÉchéanceNotificationR613_50:
+  -- ÉchéanceNotificationFixéeR613_50 contenu date
+  -- ÉchéanceNotificationÀQualifierR613_50
+  -- ÉchéanceNotificationInconnueR613_50
+  -- ÉchéanceNotificationNonOuverteR613_50
+
+déclaration énumération RespectDélaiR613_50:
+  -- NotificationDansLeDélaiR613_50
+  -- NotificationHorsDélaiR613_50
+  -- DélaiÉchuSansNotificationR613_50
+  -- DélaiNonÉchuSansNotificationR613_50
+  -- RespectDélaiÀQualifierR613_50
+  -- RespectDélaiInconnuR613_50
+  -- RespectDélaiHorsChampR613_50
+
+déclaration énumération ContenuNotificationR613_50:
+  -- ContenuCompletR613_50
+  -- ContenuIncompletR613_50
+  -- ContenuSansObjetR613_50
+  -- ContenuInconnuR613_50
+
+déclaration champ d'application NotificationSoutienFinancierR613_50:
+  entrée date_d_application contenu date
+  entrée approbation_expresse contenu ApprobationExpresseR613_50
+  entrée notification contenu ÉtatDeLaNotificationR613_50
+  entrée date_d_observation contenu date
+  entrée décision_motivée_présente contenu booléen
+  entrée éléments_des_clauses_présents contenu booléen
+  entrée attestation_des_conditions_présente contenu booléen
+  entrée appréciation_décompte_des_deux_jours contenu optionnel de DécompteDeuxJoursR613_50
+  résultat délai_de_notification contenu durée
+  résultat date_limite_de_notification contenu ÉchéanceNotificationR613_50
+  résultat respect_du_délai contenu RespectDélaiR613_50
+  résultat contenu_de_la_notification contenu ContenuNotificationR613_50
+
+champ d'application NotificationSoutienFinancierR613_50:
+  # LEGIARTI000031185806, version applicable du 2015-09-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+
+  # Cohérence des entrées : quand l'approbation est datée, l'observation lui est postérieure ou égale.
+  assertion
+    selon approbation_expresse sous forme
+    -- ApprobationIntervenueLeR613_50 contenu a : date_d_observation >= a
+    -- ApprobationNonIntervenueR613_50 : vrai
+    -- ApprobationDateInconnueR613_50 : vrai
+
+  # Cohérence des entrées : quand l'approbation et la notification sont datées, la notification suit l'approbation.
+  assertion
+    selon approbation_expresse sous forme
+    -- ApprobationIntervenueLeR613_50 contenu a :
+      (selon notification sous forme
+      -- NotificationIntervenueLeR613_50 contenu n : n >= a
+      -- NotificationIntervenueDateInconnueR613_50 : vrai
+      -- NotificationNonIntervenueR613_50 : vrai
+      -- NotificationExistenceInconnueR613_50 : vrai)
+    -- ApprobationNonIntervenueR613_50 : vrai
+    -- ApprobationDateInconnueR613_50 : vrai
+
+  # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : « au plus tard dans un délai de deux jours... ».
+  définition délai_de_notification égal à 2 jour
+
+  # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : la date limite se calcule à compter de l'approbation expresse.
+  définition date_limite_de_notification égal à
+    selon approbation_expresse sous forme
+    -- ApprobationNonIntervenueR613_50 : ÉchéanceNotificationNonOuverteR613_50
+    -- ApprobationDateInconnueR613_50 : ÉchéanceNotificationInconnueR613_50
+    -- ApprobationIntervenueLeR613_50 contenu a :
+      (selon appréciation_décompte_des_deux_jours sous forme
+      -- Présent contenu décompte :
+        (selon décompte sous forme
+        # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : jour de l'approbation compté, délai de deux jours.
+        -- JourDeLApprobationComptéR613_50 :
+          ÉchéanceNotificationFixéeR613_50 contenu (a + 1 jour)
+        # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : jour de l'approbation non compté, délai de deux jours.
+        -- JourDeLApprobationNonComptéR613_50 :
+          ÉchéanceNotificationFixéeR613_50 contenu (a + 2 jour))
+      -- Absent : ÉchéanceNotificationÀQualifierR613_50)
+
+  # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : le respect du délai s'apprécie à compter de l'approbation expresse.
+  définition respect_du_délai égal à
+    selon approbation_expresse sous forme
+    -- ApprobationNonIntervenueR613_50 : RespectDélaiHorsChampR613_50
+    -- ApprobationDateInconnueR613_50 : RespectDélaiInconnuR613_50
+    -- ApprobationIntervenueLeR613_50 contenu a :
+      (selon notification sous forme
+      -- NotificationIntervenueDateInconnueR613_50 : RespectDélaiInconnuR613_50
+      -- NotificationExistenceInconnueR613_50 : RespectDélaiInconnuR613_50
+      -- NotificationIntervenueLeR613_50 contenu n :
+        (selon appréciation_décompte_des_deux_jours sous forme
+        -- Présent contenu décompte :
+          (selon décompte sous forme
+          # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : jour de l'approbation compté, délai de deux jours.
+          -- JourDeLApprobationComptéR613_50 :
+            si n <= a + 1 jour alors NotificationDansLeDélaiR613_50
+            sinon NotificationHorsDélaiR613_50
+          # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : jour de l'approbation non compté, délai de deux jours.
+          -- JourDeLApprobationNonComptéR613_50 :
+            si n <= a + 2 jour alors NotificationDansLeDélaiR613_50
+            sinon NotificationHorsDélaiR613_50)
+        -- Absent :
+          # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : sans appréciation, les deux lectures concordent ou divergent.
+          si n <= a + 1 jour alors NotificationDansLeDélaiR613_50
+          sinon si n > a + 2 jour alors NotificationHorsDélaiR613_50
+          sinon RespectDélaiÀQualifierR613_50)
+      -- NotificationNonIntervenueR613_50 :
+        (selon appréciation_décompte_des_deux_jours sous forme
+        -- Présent contenu décompte :
+          (selon décompte sous forme
+          # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : jour de l'approbation compté, délai de deux jours.
+          -- JourDeLApprobationComptéR613_50 :
+            si date_d_observation > a + 1 jour alors DélaiÉchuSansNotificationR613_50
+            sinon DélaiNonÉchuSansNotificationR613_50
+          # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : jour de l'approbation non compté, délai de deux jours.
+          -- JourDeLApprobationNonComptéR613_50 :
+            si date_d_observation > a + 2 jour alors DélaiÉchuSansNotificationR613_50
+            sinon DélaiNonÉchuSansNotificationR613_50)
+        -- Absent :
+          # LEGIARTI000031185806, version applicable du 2015-09-21, première phrase : sans appréciation, les deux lectures concordent ou divergent.
+          si date_d_observation <= a + 1 jour alors DélaiNonÉchuSansNotificationR613_50
+          sinon si date_d_observation > a + 2 jour alors DélaiÉchuSansNotificationR613_50
+          sinon RespectDélaiÀQualifierR613_50))
+
+  # LEGIARTI000031185806, version applicable du 2015-09-21, deuxième et troisième phrases : la notification comprend la décision motivée, les éléments des clauses et l'attestation des conditions.
+  définition contenu_de_la_notification égal à
+    selon notification sous forme
+    -- NotificationNonIntervenueR613_50 : ContenuSansObjetR613_50
+    -- NotificationExistenceInconnueR613_50 : ContenuInconnuR613_50
+    -- NotificationIntervenueLeR613_50 contenu n :
+      si décision_motivée_présente et éléments_des_clauses_présents
+        et attestation_des_conditions_présente
+      alors ContenuCompletR613_50
+      sinon ContenuIncompletR613_50
+    -- NotificationIntervenueDateInconnueR613_50 :
+      si décision_motivée_présente et éléments_des_clauses_présents
+        et attestation_des_conditions_présente
+      alors ContenuCompletR613_50
+      sinon ContenuIncompletR613_50
+
+#[test]
+déclaration champ d'application TestNotificationDansDelaiJourCompte:
+  cas champ d'application NotificationSoutienFinancierR613_50
+
+champ d'application TestNotificationDansDelaiJourCompte:
+  # LEGIARTI000031185806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; approbation 2026-03-10, notification 2026-03-11, jour compté.
+  définition cas.approbation_expresse égal à
+    ApprobationIntervenueLeR613_50 contenu |2026-03-10|
+  définition cas.notification égal à
+    NotificationIntervenueLeR613_50 contenu |2026-03-11|
+  définition cas.date_d_observation égal à |2026-03-11|
+  définition cas.décision_motivée_présente égal à vrai
+  définition cas.éléments_des_clauses_présents égal à vrai
+  définition cas.attestation_des_conditions_présente égal à vrai
+  définition cas.appréciation_décompte_des_deux_jours égal à
+    Présent contenu JourDeLApprobationComptéR613_50
+  # LEGIARTI000031185806, première phrase : délai de deux jours.
+  assertion cas.délai_de_notification = 2 jour
+  assertion cas.date_limite_de_notification =
+    ÉchéanceNotificationFixéeR613_50 contenu |2026-03-11|
+  assertion cas.respect_du_délai = NotificationDansLeDélaiR613_50
+  assertion cas.contenu_de_la_notification = ContenuCompletR613_50
+
+#[test]
+déclaration champ d'application TestNotificationHorsDelaiJourCompte:
+  cas champ d'application NotificationSoutienFinancierR613_50
+
+champ d'application TestNotificationHorsDelaiJourCompte:
+  # LEGIARTI000031185806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; approbation 2026-03-10, notification 2026-03-12, jour compté.
+  définition cas.approbation_expresse égal à
+    ApprobationIntervenueLeR613_50 contenu |2026-03-10|
+  définition cas.notification égal à
+    NotificationIntervenueLeR613_50 contenu |2026-03-12|
+  définition cas.date_d_observation égal à |2026-03-12|
+  définition cas.décision_motivée_présente égal à vrai
+  définition cas.éléments_des_clauses_présents égal à faux
+  définition cas.attestation_des_conditions_présente égal à vrai
+  définition cas.appréciation_décompte_des_deux_jours égal à
+    Présent contenu JourDeLApprobationComptéR613_50
+  assertion cas.date_limite_de_notification =
+    ÉchéanceNotificationFixéeR613_50 contenu |2026-03-11|
+  assertion cas.respect_du_délai = NotificationHorsDélaiR613_50
+  assertion cas.contenu_de_la_notification = ContenuIncompletR613_50
+
+#[test]
+déclaration champ d'application TestNotificationAQualifierSansAppreciation:
+  cas champ d'application NotificationSoutienFinancierR613_50
+
+champ d'application TestNotificationAQualifierSansAppreciation:
+  # LEGIARTI000031185806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; approbation 2026-03-10, notification 2026-03-12, sans appréciation.
+  définition cas.approbation_expresse égal à
+    ApprobationIntervenueLeR613_50 contenu |2026-03-10|
+  définition cas.notification égal à
+    NotificationIntervenueLeR613_50 contenu |2026-03-12|
+  définition cas.date_d_observation égal à |2026-03-12|
+  définition cas.décision_motivée_présente égal à vrai
+  définition cas.éléments_des_clauses_présents égal à vrai
+  définition cas.attestation_des_conditions_présente égal à vrai
+  définition cas.appréciation_décompte_des_deux_jours égal à Absent
+  assertion cas.date_limite_de_notification = ÉchéanceNotificationÀQualifierR613_50
+  assertion cas.respect_du_délai = RespectDélaiÀQualifierR613_50
+
+#[test]
+déclaration champ d'application TestSansNotificationEchuJourCompte:
+  cas champ d'application NotificationSoutienFinancierR613_50
+
+champ d'application TestSansNotificationEchuJourCompte:
+  # LEGIARTI000031185806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; approbation 2026-03-10, sans notification, observation 2026-03-12, jour compté.
+  définition cas.approbation_expresse égal à
+    ApprobationIntervenueLeR613_50 contenu |2026-03-10|
+  définition cas.notification égal à NotificationNonIntervenueR613_50
+  définition cas.date_d_observation égal à |2026-03-12|
+  définition cas.décision_motivée_présente égal à faux
+  définition cas.éléments_des_clauses_présents égal à faux
+  définition cas.attestation_des_conditions_présente égal à faux
+  définition cas.appréciation_décompte_des_deux_jours égal à
+    Présent contenu JourDeLApprobationComptéR613_50
+  assertion cas.respect_du_délai = DélaiÉchuSansNotificationR613_50
+  assertion cas.contenu_de_la_notification = ContenuSansObjetR613_50
+
+#[test]
+déclaration champ d'application TestApprobationNonIntervenue:
+  cas champ d'application NotificationSoutienFinancierR613_50
+
+champ d'application TestApprobationNonIntervenue:
+  # LEGIARTI000031185806, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; approbation non intervenue.
+  définition cas.approbation_expresse égal à ApprobationNonIntervenueR613_50
+  définition cas.notification égal à NotificationNonIntervenueR613_50
+  définition cas.date_d_observation égal à |2026-03-12|
+  définition cas.décision_motivée_présente égal à faux
+  définition cas.éléments_des_clauses_présents égal à faux
+  définition cas.attestation_des_conditions_présente égal à faux
+  définition cas.appréciation_décompte_des_deux_jours égal à Absent
+  assertion cas.date_limite_de_notification = ÉchéanceNotificationNonOuverteR613_50
+  assertion cas.respect_du_délai = RespectDélaiHorsChampR613_50
+  assertion cas.contenu_de_la_notification = ContenuSansObjetR613_50
+```

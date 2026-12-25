@@ -153,6 +153,10 @@ SHORT="${SHA:0:12}"
 DEST="$RELEASES/$SHORT"
 CURRENT_TARGET="$(readlink -f "$CURRENT" 2>/dev/null || true)"
 
+# Signal de nightly-sync.sh : LEGI a pu modifier un texte cité, le corpus inchangé est à recontrôler.
+LEGI_UPDATED="$HOME/.cache/bugdeloi/legi-updated"
+if [[ -f "$LEGI_UPDATED" ]]; then rm -f -- "$PROMOTED" "$LEGI_UPDATED"; fi
+
 # Le lien et le PID peuvent déjà désigner un démarrage interrompu avant le contrôle de santé.
 PREVIOUS=
 if [[ -f "$HEALTHY" ]]; then
@@ -221,6 +225,8 @@ if [[ ! -d "$DEST" ]]; then
     nice -n 10 "$BUN" install --frozen-lockfile
     log "migrations de la base"
     "$BUN" run db:migrate
+    # Le service en lecture seule ne peut pas remplir lui-même le cache de Z3.
+    nice -n 10 "$BUN" -e 'import { installerSolveur } from "./packages/noyau/src/solveur.ts"; await installerSolveur()'
     log "construction du site"
     nice -n 10 "$BUN" run --filter @bugdeloi/web build
   )

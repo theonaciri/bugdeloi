@@ -1,0 +1,194 @@
+#### Article Annexe II : Tableau n° 81|LEGIARTI000006746402
+
+AFFECTIONS MALIGNES PROVOQUEES PAR LE BIS (CHLOROMETHYLE) ETHER DÉSIGNATION DE LA MALADIE DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer cette maladie Cancer bronchique primitif. 40 ans Travaux de fabrication du chlorométhyl-méthyléther.
+
+Interface `MaladieProfessionnelleTableau81@v1`. Version applicable à compter du 1987-07-28, sans date de fin connue.
+
+L'appelant fournit le diagnostic, les dates d'exposition et de première constatation et les appréciations de conformité ; la sortie donne le délai de prise en charge et indique s'il est respecté, sans objet, inconnu ou à qualifier. Quand la maladie ou l'exposition aux travaux visés est hors du tableau, le délai est sans objet ; quand l'exposition est encore en cours ou que les deux lectures du décompte divergent, le résultat est à qualifier.
+
+```catala
+déclaration énumération MaladieProfessionnelleTableau81RésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- SansObjet
+
+déclaration champ d'application MaladieProfessionnelleTableau81:
+  entrée date_d_application contenu date
+  entrée appréciation_maladie_conforme_à_la_désignation contenu booléen
+  entrée date_de_première_constatation_médicale contenu date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée appréciation_exposition_à_l_agent contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu MaladieProfessionnelleTableau81RésultatDuDélai
+  interne fin_d_exposition_reçue contenu booléen
+  interne constatation_dans_le_délai_en_jours contenu booléen
+  interne constatation_dans_le_délai_par_anniversaire contenu booléen
+
+champ d'application MaladieProfessionnelleTableau81:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1987-07-28|
+
+  # CSS, annexe II, tableau n° 81 : délai de prise en charge de 40 ans.
+  définition délai_de_prise_en_charge égal à 40 an
+
+  # Les internes de comparaison valent faux lorsque fin_d_exposition est Absent ; ils ne sont mobilisés par les conditions du résultat que lorsque fin_d_exposition_reçue vaut vrai.
+  définition fin_d_exposition_reçue égal à
+    selon fin_d_exposition sous forme
+    -- Présent contenu jour_de_fin : vrai
+    -- Absent : faux
+
+  définition constatation_dans_le_délai_en_jours égal à
+    selon fin_d_exposition sous forme
+    # LEGIARTI000006746402, tableau n° 81 : délai de prise en charge de 40 ans, lu en jours de 365 jours dans le candidat AMBIGUITE (40 × 365 = 14600 jours).
+    -- Présent contenu jour_de_fin : date_de_première_constatation_médicale <= Date.ajout_arrondi_inférieur de jour_de_fin, 14600 jour
+    -- Absent : faux
+
+  définition constatation_dans_le_délai_par_anniversaire égal à
+    selon fin_d_exposition sous forme
+    # LEGIARTI000006746402, tableau n° 81 : délai de prise en charge de 40 ans, lu par anniversaire dans le candidat AMBIGUITE.
+    -- Présent contenu jour_de_fin : date_de_première_constatation_médicale <= Date.ajout_arrondi_inférieur de jour_de_fin, 40 an
+    -- Absent : faux
+
+  # CSS, annexe II, tableau n° 81 : la présomption suppose le cancer bronchique primitif désigné et une exposition aux travaux de fabrication du chlorométhyl-méthyléther ; à défaut de l'une de ces appréciations, le délai est sans objet.
+  définition délai_respecté sous condition (non appréciation_maladie_conforme_à_la_désignation) ou (non appréciation_exposition_à_l_agent) conséquence égal à SansObjet
+
+  # LEGIARTI000006746402, tableau n° 81 : le texte ne dit pas si le délai court tant que l'exposition à l'agent n'a pas cessé.
+  définition délai_respecté sous condition appréciation_maladie_conforme_à_la_désignation et appréciation_exposition_à_l_agent et exposition_encore_en_cours conséquence égal à ÀQualifier
+
+  # LEGIARTI000006746402, tableau n° 81 : sans date de fin d'exposition reçue alors que l'exposition a cessé, le délai ne peut pas être décompté.
+  définition délai_respecté sous condition appréciation_maladie_conforme_à_la_désignation et appréciation_exposition_à_l_agent et (non exposition_encore_en_cours) et (non fin_d_exposition_reçue) conséquence égal à Inconnu
+
+  # LEGIARTI000006746402, tableau n° 81 : la première constatation est dans le délai de prise en charge selon les deux lectures du décompte.
+  définition délai_respecté sous condition appréciation_maladie_conforme_à_la_désignation et appréciation_exposition_à_l_agent et (non exposition_encore_en_cours) et fin_d_exposition_reçue et constatation_dans_le_délai_en_jours et constatation_dans_le_délai_par_anniversaire conséquence égal à Respecté
+
+  # LEGIARTI000006746402, tableau n° 81 : la première constatation est postérieure au délai de prise en charge selon les deux lectures du décompte.
+  définition délai_respecté sous condition appréciation_maladie_conforme_à_la_désignation et appréciation_exposition_à_l_agent et (non exposition_encore_en_cours) et fin_d_exposition_reçue et (non constatation_dans_le_délai_en_jours) et (non constatation_dans_le_délai_par_anniversaire) conséquence égal à Expiré
+
+  # LEGIARTI000006746402, tableau n° 81 : les lectures en jours et par anniversaire du délai de prise en charge donnent des résultats différents.
+  définition délai_respecté sous condition appréciation_maladie_conforme_à_la_désignation et appréciation_exposition_à_l_agent et (non exposition_encore_en_cours) et fin_d_exposition_reçue et ((constatation_dans_le_délai_par_anniversaire et (non constatation_dans_le_délai_en_jours)) ou ((non constatation_dans_le_délai_par_anniversaire) et constatation_dans_le_délai_en_jours)) conséquence égal à ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau81Respecte:
+  cas champ d'application MaladieProfessionnelleTableau81
+
+champ d'application TestMaladieProfessionnelleTableau81Respecte:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d’exposition le 2020-01-01, limite à 14600 jours le 2059-12-22 et par anniversaire le 2060-01-01, première constatation le 2059-12-22.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2059-12-22|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  # LEGIARTI000006746402, tableau n° 81 : délai de prise en charge de 40 ans.
+  assertion cas.délai_de_prise_en_charge = 40 an
+  assertion cas.délai_respecté = Respecté
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau81Expire:
+  cas champ d'application MaladieProfessionnelleTableau81
+
+champ d'application TestMaladieProfessionnelleTableau81Expire:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d’exposition le 2020-01-01, limite par anniversaire le 2060-01-01, première constatation le 2060-01-02.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-02|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = Expiré
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau81AQualifierDelaisDivergents:
+  cas champ d'application MaladieProfessionnelleTableau81
+
+champ d'application TestMaladieProfessionnelleTableau81AQualifierDelaisDivergents:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d’exposition le 2020-01-01, limite à 14600 jours le 2059-12-22, limite par anniversaire le 2060-01-01, première constatation le 2059-12-23.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2059-12-23|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau81AQualifierBorneAnniversaire:
+  cas champ d'application MaladieProfessionnelleTableau81
+
+champ d'application TestMaladieProfessionnelleTableau81AQualifierBorneAnniversaire:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; fin d’exposition le 2020-01-01, limite par anniversaire le 2060-01-01, première constatation ce jour-là.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2060-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau81AQualifierExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau81
+
+champ d'application TestMaladieProfessionnelleTableau81AQualifierExpositionEnCours:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition encore en cours et fin d’exposition non reçue.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-06-01|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = ÀQualifier
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau81Inconnu:
+  cas champ d'application MaladieProfessionnelleTableau81
+
+champ d'application TestMaladieProfessionnelleTableau81Inconnu:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition cessée et fin d’exposition non reçue.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-06-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = Inconnu
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau81SansObjetMaladie:
+  cas champ d'application MaladieProfessionnelleTableau81
+
+champ d'application TestMaladieProfessionnelleTableau81SansObjetMaladie:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; maladie hors désignation, dates par ailleurs dans le délai.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2020-06-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion cas.délai_respecté = SansObjet
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau81SansObjetExposition:
+  cas champ d'application MaladieProfessionnelleTableau81
+
+champ d'application TestMaladieProfessionnelleTableau81SansObjetExposition:
+  # LEGIARTI000006746402, version applicable du 1987-07-28 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1987-07-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; exposition aux travaux visés absente, dates par ailleurs dans le délai.
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-06-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion cas.délai_respecté = SansObjet
+```

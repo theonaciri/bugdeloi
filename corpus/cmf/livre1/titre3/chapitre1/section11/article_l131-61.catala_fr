@@ -1,0 +1,259 @@
+#### Article L131-61|LEGIARTI000006645255
+
+Le protêt doit être fait, par un notaire ou par un huissier, au domicile de celui sur qui le chèque était payable, ou à son dernier domicile connu. En cas de fausse indication de domicile, le protêt est précédé d'un acte de perquisition.
+
+Interface `ProtetCheque@v1`. Version applicable à compter du 2005-12-31, sans date de fin connue.
+
+```catala
+déclaration énumération AuteurProtet:
+  -- Notaire
+  -- Huissier
+  -- AutreAuteur
+
+déclaration énumération LieuProtet:
+  -- DomicileDuTiré
+  -- DernierDomicileConnu
+  -- AutreLieu
+
+déclaration champ d'application ProtetCheque:
+  entrée date_d_application contenu date
+  entrée auteur_protet contenu AuteurProtet
+  entrée lieu_protet contenu LieuProtet
+  entrée fausse_indication_domicile contenu booléen
+  entrée perquisition_prealable_effectuee contenu booléen
+  résultat auteur_habilité contenu booléen
+  résultat lieu_conforme contenu booléen
+  résultat perquisition_requise contenu booléen
+  résultat perquisition_omise contenu booléen
+  résultat protet_irregulier contenu booléen
+
+champ d'application ProtetCheque:
+  # Article L131-61, LEGIARTI000006645255 : début de validité de la version.
+  assertion date_d_application >= |2005-12-31|
+
+  # Article L131-61, A1.1 : Le protêt doit être fait par un notaire ou un huissier.
+  définition auteur_habilité égal à
+    selon auteur_protet sous forme
+    -- AutreAuteur : faux
+    -- n'importe quel : vrai
+
+  # Article L131-61, A1.1 : Le protêt doit être fait au domicile de celui sur qui le chèque était payable ou à son dernier domicile connu.
+  définition lieu_conforme égal à
+    selon lieu_protet sous forme
+    -- AutreLieu : faux
+    -- n'importe quel : vrai
+
+  # Article L131-61, A1.2 : En cas de fausse indication de domicile, le protêt est précédé d'un acte de perquisition ; il est omis si cet acte n'a pas été fait.
+  définition perquisition_requise égal à
+    fausse_indication_domicile
+
+  définition perquisition_omise égal à
+    perquisition_requise et non perquisition_prealable_effectuee
+
+  # Article L131-61, A1.1, A1.2 : Le protêt est irrégulier si l'auteur n'est pas habilité, si le lieu n'est pas conforme ou si la perquisition est omise.
+  définition protet_irregulier égal à
+    non auteur_habilité ou non lieu_conforme ou perquisition_omise
+```
+
+```catala
+#[test]
+déclaration champ d'application TestProtetChequeNotaireAuDomicileDuTiré:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeNotaireAuDomicileDuTiré:
+  # Cas d'essai synthétique (Article L131-61) : Notaire, domicile du tiré, aucune fausse indication : tout est régulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à DomicileDuTiré
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.lieu_conforme = (vrai))
+  assertion (cas.auteur_habilité = (vrai))
+  assertion (cas.protet_irregulier = (faux))
+  assertion (cas.perquisition_omise = (faux))
+  assertion (cas.perquisition_requise = (faux))
+
+#[test]
+déclaration champ d'application TestProtetChequeHuissierAuDernierDomicileConnu:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeHuissierAuDernierDomicileConnu:
+  # Cas d'essai synthétique (Article L131-61) : Huissier, dernier domicile connu : auteur habilité et lieu conforme.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Huissier
+  définition cas.lieu_protet égal à DernierDomicileConnu
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.lieu_conforme = (vrai))
+  assertion (cas.auteur_habilité = (vrai))
+  assertion (cas.protet_irregulier = (faux))
+
+#[test]
+déclaration champ d'application TestProtetChequeAuteurNonHabilité:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeAuteurNonHabilité:
+  # Cas d'essai synthétique (Article L131-61) : Un autre auteur que le notaire ou l'huissier rend le protêt irrégulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à AutreAuteur
+  définition cas.lieu_protet égal à DomicileDuTiré
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.auteur_habilité = (faux))
+  assertion (cas.protet_irregulier = (vrai))
+
+#[test]
+déclaration champ d'application TestProtetChequeLieuNonConforme:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeLieuNonConforme:
+  # Cas d'essai synthétique (Article L131-61) : Le protêt fait en un autre lieu que le domicile ou le dernier domicile connu est irrégulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à AutreLieu
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.lieu_conforme = (faux))
+  assertion (cas.protet_irregulier = (vrai))
+
+#[test]
+déclaration champ d'application TestProtetChequePerquisitionFaite:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequePerquisitionFaite:
+  # Cas d'essai synthétique (Article L131-61) : Fausse indication de domicile mais perquisition préalable faite : elle est requise, pas omise, et le protêt reste régulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à DomicileDuTiré
+  définition cas.fausse_indication_domicile égal à vrai
+  définition cas.perquisition_prealable_effectuee égal à vrai
+  assertion (cas.protet_irregulier = (faux))
+  assertion (cas.perquisition_omise = (faux))
+  assertion (cas.perquisition_requise = (vrai))
+
+#[test]
+déclaration champ d'application TestProtetChequePerquisitionOmise:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequePerquisitionOmise:
+  # Cas d'essai synthétique (Article L131-61) : Fausse indication de domicile sans perquisition préalable : la perquisition est omise et le protêt irrégulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à DernierDomicileConnu
+  définition cas.fausse_indication_domicile égal à vrai
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.protet_irregulier = (vrai))
+  assertion (cas.perquisition_omise = (vrai))
+  assertion (cas.perquisition_requise = (vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestProtetChequeAveugleProtêtRégulierAuDomicileDuTiré:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeAveugleProtêtRégulierAuDomicileDuTiré:
+  # Cas d'essai synthétique (Article L131-61) : A1 : un notaire instrumente au domicile de celui sur qui le chèque était payable ; aucune fausse indication n'est révélée, donc aucune perquisition n'est requise.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à DomicileDuTiré
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.auteur_habilité = (vrai))
+  assertion (cas.lieu_conforme = (vrai))
+  assertion (cas.perquisition_requise = (faux))
+  assertion (cas.perquisition_omise = (faux))
+  assertion (cas.protet_irregulier = (faux))
+
+#[test]
+déclaration champ d'application TestProtetChequeAveugleHuissierAuDernierDomicileConnu:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeAveugleHuissierAuDernierDomicileConnu:
+  # Cas d'essai synthétique (Article L131-61) : A1 : l'huissier est habilité comme le notaire, et le protêt peut être fait au dernier domicile connu du tiré.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Huissier
+  définition cas.lieu_protet égal à DernierDomicileConnu
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.auteur_habilité = (vrai))
+  assertion (cas.lieu_conforme = (vrai))
+  assertion (cas.protet_irregulier = (faux))
+
+#[test]
+déclaration champ d'application TestProtetChequeAveugleAuteurNonHabilité:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeAveugleAuteurNonHabilité:
+  # Cas d'essai synthétique (Article L131-61) : A1 : seul un notaire ou un huissier peut faire le protêt ; un autre auteur le rend irrégulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à AutreAuteur
+  définition cas.lieu_protet égal à DomicileDuTiré
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.auteur_habilité = (faux))
+  assertion (cas.protet_irregulier = (vrai))
+
+#[test]
+déclaration champ d'application TestProtetChequeAveugleLieuNonConforme:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeAveugleLieuNonConforme:
+  # Cas d'essai synthétique (Article L131-61) : A1 : le protêt doit être fait au domicile du tiré ou à son dernier domicile connu ; un autre lieu le rend irrégulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à AutreLieu
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.lieu_conforme = (faux))
+  assertion (cas.protet_irregulier = (vrai))
+
+#[test]
+déclaration champ d'application TestProtetChequeAveuglePerquisitionRequiseEtOmise:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeAveuglePerquisitionRequiseEtOmise:
+  # Cas d'essai synthétique (Article L131-61) : A1.2 : en cas de fausse indication de domicile, le protêt est précédé d'un acte de perquisition ; à défaut la perquisition est omise et le protêt irrégulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à DomicileDuTiré
+  définition cas.fausse_indication_domicile égal à vrai
+  définition cas.perquisition_prealable_effectuee égal à faux
+  assertion (cas.perquisition_requise = (vrai))
+  assertion (cas.perquisition_omise = (vrai))
+  assertion (cas.protet_irregulier = (vrai))
+
+#[test]
+déclaration champ d'application TestProtetChequeAveuglePerquisitionRequiseEtFaite:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeAveuglePerquisitionRequiseEtFaite:
+  # Cas d'essai synthétique (Article L131-61) : A1.2 : la fausse indication est révélée et la perquisition a précédé le protêt ; l'acte reste régulier.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à DomicileDuTiré
+  définition cas.fausse_indication_domicile égal à vrai
+  définition cas.perquisition_prealable_effectuee égal à vrai
+  assertion (cas.perquisition_requise = (vrai))
+  assertion (cas.perquisition_omise = (faux))
+  assertion (cas.protet_irregulier = (faux))
+
+#[test]
+déclaration champ d'application TestProtetChequeAveuglePerquisitionFaiteSansYÊtreTenu:
+  cas champ d'application ProtetCheque
+
+champ d'application TestProtetChequeAveuglePerquisitionFaiteSansYÊtreTenu:
+  # Cas d'essai synthétique (Article L131-61) : A1.2 : sans fausse indication de domicile, la perquisition n'est pas requise ; son existence est sans effet.
+  définition cas.date_d_application égal à |2005-12-31|
+  définition cas.auteur_protet égal à Notaire
+  définition cas.lieu_protet égal à DomicileDuTiré
+  définition cas.fausse_indication_domicile égal à faux
+  définition cas.perquisition_prealable_effectuee égal à vrai
+  assertion (cas.perquisition_requise = (faux))
+  assertion (cas.perquisition_omise = (faux))
+  assertion (cas.protet_irregulier = (faux))
+
+```

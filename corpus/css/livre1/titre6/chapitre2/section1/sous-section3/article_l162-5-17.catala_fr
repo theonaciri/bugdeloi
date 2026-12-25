@@ -1,0 +1,84 @@
+#### Article L162-5-17|LEGIARTI000031688083
+
+A défaut d'identification par le numéro personnel mentionné à l'article L. 162-5-15 des prescriptions de spécialités pharmaceutiques mentionnées aux articles L. 162-22-7 et L. 162-23-6, les dépenses y afférentes ne sont pas prises en charge par les organismes de sécurité sociale. Ces dépenses ne peuvent être facturées au patient.
+
+Interface `PrescriptionSpecialitesL162_5_17@v1`. Version applicable à compter du 2017-01-01, sans date de fin connue.
+
+L'appelant fournit la date d'application et l'appréciation de l'identification de la prescription par le numéro personnel ; `prise_en_charge` dit si les dépenses sont prises en charge par les organismes de sécurité sociale, et `facturation_au_patient` en tire la conséquence sur la facturation au patient.
+
+```catala
+déclaration énumération L162_5_17Appreciation:
+  -- AppreciationSatisfaite
+  -- AppreciationNonSatisfaite
+  -- AppreciationAQualifier
+
+déclaration énumération L162_5_17PriseEnCharge:
+  -- PriseEnChargeParLesOrganismes
+  -- AbsenceDePriseEnCharge
+  -- PriseEnChargeAQualifier
+
+déclaration énumération L162_5_17Facturation:
+  -- FacturationAuPatientInterdite
+  -- FacturationSansObjet
+  -- FacturationAQualifier
+
+déclaration champ d'application PrescriptionSpecialitesL162_5_17:
+  entrée date_d_application contenu date
+  entrée prescription_identifiee_par_numero_personnel contenu L162_5_17Appreciation
+  résultat prise_en_charge contenu L162_5_17PriseEnCharge
+  résultat facturation_au_patient contenu L162_5_17Facturation
+
+champ d'application PrescriptionSpecialitesL162_5_17:
+  # LEGIARTI000031688083, version applicable du 2017-01-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2017-01-01|
+
+  # Article L162-5-17, première phrase : à défaut d'identification par le numéro personnel, les dépenses ne sont pas prises en charge.
+  définition prise_en_charge égal à
+    selon prescription_identifiee_par_numero_personnel sous forme
+    -- AppreciationSatisfaite : PriseEnChargeParLesOrganismes
+    -- AppreciationNonSatisfaite : AbsenceDePriseEnCharge
+    -- AppreciationAQualifier : PriseEnChargeAQualifier
+
+  # Article L162-5-17, seconde phrase : ces dépenses ne peuvent être facturées au patient.
+  définition facturation_au_patient égal à
+    selon prise_en_charge sous forme
+    -- PriseEnChargeParLesOrganismes : FacturationSansObjet
+    -- AbsenceDePriseEnCharge : FacturationAuPatientInterdite
+    -- PriseEnChargeAQualifier : FacturationAQualifier
+
+#[test]
+déclaration champ d'application TestPrescriptionIdentifiee:
+  cas champ d'application PrescriptionSpecialitesL162_5_17
+
+champ d'application TestPrescriptionIdentifiee:
+  # LEGIARTI000031688083, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d'essai synthétique : la prescription est identifiée par le numéro personnel ; prise en charge acquise, facturation sans objet.
+  définition cas.prescription_identifiee_par_numero_personnel égal à AppreciationSatisfaite
+  assertion cas.prise_en_charge = PriseEnChargeParLesOrganismes
+  assertion cas.facturation_au_patient = FacturationSansObjet
+
+#[test]
+déclaration champ d'application TestPrescriptionNonIdentifiee:
+  cas champ d'application PrescriptionSpecialitesL162_5_17
+
+champ d'application TestPrescriptionNonIdentifiee:
+  # LEGIARTI000031688083, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d'essai synthétique : la prescription n'est pas identifiée par le numéro personnel ; absence de prise en charge, facturation au patient interdite.
+  définition cas.prescription_identifiee_par_numero_personnel égal à AppreciationNonSatisfaite
+  assertion cas.prise_en_charge = AbsenceDePriseEnCharge
+  assertion cas.facturation_au_patient = FacturationAuPatientInterdite
+
+#[test]
+déclaration champ d'application TestPrescriptionAQualifier:
+  cas champ d'application PrescriptionSpecialitesL162_5_17
+
+champ d'application TestPrescriptionAQualifier:
+  # LEGIARTI000031688083, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2017-01-01|
+  # Cas d'essai synthétique : l'identification de la prescription est à qualifier ; prise en charge et facturation à qualifier.
+  définition cas.prescription_identifiee_par_numero_personnel égal à AppreciationAQualifier
+  assertion cas.prise_en_charge = PriseEnChargeAQualifier
+  assertion cas.facturation_au_patient = FacturationAQualifier
+```

@@ -1,0 +1,247 @@
+#### Article L232-3-2|LEGIARTI000031716529
+
+Le proche aidant qui assure une présence ou une aide indispensables au soutien à domicile d'un bénéficiaire de l'allocation personnalisée d'autonomie et qui ne peut être remplacé peut ouvrir droit, dans le cadre de l'allocation personnalisée d'autonomie et sans préjudice du plafond mentionné à l'article L. 232-3-1, à des dispositifs répondant à des besoins de répit. Ces dispositifs, qui doivent être adaptés à la personne aidée, sont définis dans le plan d'aide, en fonction du besoin de répit évalué par l'équipe médico-sociale lors de la demande d'allocation, ou dans le cadre d'une demande de révision, dans la limite d'un plafond et suivant des modalités fixées par décret.
+
+Interface `RépitProcheAidantL232_3_2@v1`. Version applicable à compter du 2015-12-30, sans date de fin connue.
+
+```catala
+déclaration énumération DroitAuRépitL232_3_2:
+  -- DroitOuvert
+  -- DroitNonOuvert
+  -- DroitDonnéeInconnue
+
+déclaration énumération PlafondRépitL232_3_2:
+  -- MontantDansLePlafond
+  -- MontantHorsDuPlafond
+  -- PlafondDonnéeInconnue
+
+déclaration champ d'application RépitProcheAidantL232_3_2:
+  entrée date_d_application contenu date
+  entrée bénéficiaire_de_l_allocation_personnalisée_d_autonomie contenu optionnel de booléen
+  entrée proche_aidant_assure_une_présence_ou_une_aide_indispensables contenu optionnel de booléen
+  entrée proche_aidant_ne_peut_être_remplacé contenu optionnel de booléen
+  entrée dispositif_adapté_à_la_personne_aidée contenu optionnel de booléen
+  entrée besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision contenu optionnel de booléen
+  entrée dispositif_défini_dans_le_plan_d_aide contenu optionnel de booléen
+  entrée montant_affecté_aux_dispositifs_de_répit contenu optionnel de argent
+  entrée plafond_fixé_par_décret contenu optionnel de argent
+  résultat droit_aux_dispositifs_de_répit contenu DroitAuRépitL232_3_2
+  résultat montant_dans_le_plafond contenu PlafondRépitL232_3_2
+
+champ d'application RépitProcheAidantL232_3_2:
+  # LEGIARTI000031716529, version applicable du 2015-12-30 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-12-30|
+
+  # Article L232-3-2, première et deuxième phrases : le droit au répit suppose un bénéficiaire de l’APA,
+  # un proche aidant assurant une présence ou une aide indispensables, sans remplaçant, un dispositif
+  # adapté, un besoin de répit évalué (ou une révision demandée) et un dispositif défini dans le plan d’aide.
+  définition droit_aux_dispositifs_de_répit égal à
+    si ((bénéficiaire_de_l_allocation_personnalisée_d_autonomie = Présent contenu faux)
+        ou (proche_aidant_assure_une_présence_ou_une_aide_indispensables = Présent contenu faux)
+        ou (proche_aidant_ne_peut_être_remplacé = Présent contenu faux)
+        ou (dispositif_adapté_à_la_personne_aidée = Présent contenu faux)
+        ou (besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision = Présent contenu faux)
+        ou (dispositif_défini_dans_le_plan_d_aide = Présent contenu faux)) alors DroitNonOuvert
+    sinon si ((bénéficiaire_de_l_allocation_personnalisée_d_autonomie = Présent contenu vrai)
+              et (proche_aidant_assure_une_présence_ou_une_aide_indispensables = Présent contenu vrai)
+              et (proche_aidant_ne_peut_être_remplacé = Présent contenu vrai)
+              et (dispositif_adapté_à_la_personne_aidée = Présent contenu vrai)
+              et (besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision = Présent contenu vrai)
+              et (dispositif_défini_dans_le_plan_d_aide = Présent contenu vrai)) alors DroitOuvert
+    # Article L232-3-2 : aucune condition n’est établie comme fausse, mais toutes ne sont pas connues.
+    sinon DroitDonnéeInconnue
+
+  # Article L232-3-2, deuxième phrase : « dans la limite d’un plafond » fixé par décret.
+  définition montant_dans_le_plafond égal à
+    selon montant_affecté_aux_dispositifs_de_répit sous forme
+    -- Absent : PlafondDonnéeInconnue
+    -- Présent contenu montant_reçu :
+      (selon plafond_fixé_par_décret sous forme
+       -- Absent : PlafondDonnéeInconnue
+       -- Présent contenu plafond_reçu :
+         si montant_reçu <= plafond_reçu alors MontantDansLePlafond sinon MontantHorsDuPlafond)
+
+#[test]
+déclaration champ d'application TestDroitOuvert:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestDroitOuvert:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : toutes les conditions sont remplies ; 1 000 € ≤ 1 000 €.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu vrai
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu vrai
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu vrai
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu vrai
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu vrai
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu vrai
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 1 000 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitOuvert
+  assertion cas.montant_dans_le_plafond = MontantDansLePlafond
+
+#[test]
+déclaration champ d'application TestBeneficiaireHorsApa:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestBeneficiaireHorsApa:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : le bénéficiaire ne relève pas de l’APA, les autres conditions sont remplies.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu faux
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu vrai
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu vrai
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu vrai
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu vrai
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu vrai
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 500 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestPresenceNonIndispensable:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestPresenceNonIndispensable:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : la présence ou l’aide du proche aidant n’est pas indispensable.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu vrai
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu faux
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu vrai
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu vrai
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu vrai
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu vrai
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 500 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestRemplacantExiste:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestRemplacantExiste:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : le proche aidant peut être remplacé.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu vrai
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu vrai
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu faux
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu vrai
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu vrai
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu vrai
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 500 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestDispositifNonAdapte:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestDispositifNonAdapte:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : le dispositif n’est pas adapté à la personne aidée.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu vrai
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu vrai
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu vrai
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu faux
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu vrai
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu vrai
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 500 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestBesoinNonEvalue:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestBesoinNonEvalue:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : le besoin de répit n’est pas évalué et aucune révision n’est demandée.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu vrai
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu vrai
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu vrai
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu vrai
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu faux
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu vrai
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 500 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestDispositifHorsPlan:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestDispositifHorsPlan:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : le dispositif n’est pas défini dans le plan d’aide.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu vrai
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu vrai
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu vrai
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu vrai
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu vrai
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu faux
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 500 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitNonOuvert
+
+#[test]
+déclaration champ d'application TestDonneeInconnue:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestDonneeInconnue:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : aucune condition ni aucun montant affecté ne sont reçus ; le plafond seul est connu.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Absent
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Absent
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Absent
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Absent
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Absent
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Absent
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Absent
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitDonnéeInconnue
+  assertion cas.montant_dans_le_plafond = PlafondDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestMontantHorsPlafond:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestMontantHorsPlafond:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : toutes les conditions sont remplies ; 1 000,01 € > 1 000 €.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu vrai
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu vrai
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu vrai
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu vrai
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu vrai
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu vrai
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 1 000,01 €
+  définition cas.plafond_fixé_par_décret égal à Présent contenu 1 000 €
+  assertion cas.droit_aux_dispositifs_de_répit = DroitOuvert
+  assertion cas.montant_dans_le_plafond = MontantHorsDuPlafond
+
+#[test]
+déclaration champ d'application TestPlafondInconnu:
+  cas champ d'application RépitProcheAidantL232_3_2
+
+champ d'application TestPlafondInconnu:
+  # LEGIARTI000031716529, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-12-30|
+  # Cas d’essai synthétique : toutes les conditions sont remplies, mais le plafond du décret n’est pas reçu.
+  définition cas.bénéficiaire_de_l_allocation_personnalisée_d_autonomie égal à Présent contenu vrai
+  définition cas.proche_aidant_assure_une_présence_ou_une_aide_indispensables égal à Présent contenu vrai
+  définition cas.proche_aidant_ne_peut_être_remplacé égal à Présent contenu vrai
+  définition cas.dispositif_adapté_à_la_personne_aidée égal à Présent contenu vrai
+  définition cas.besoin_de_répit_évalué_par_l_équipe_médico_sociale_ou_demande_de_révision égal à Présent contenu vrai
+  définition cas.dispositif_défini_dans_le_plan_d_aide égal à Présent contenu vrai
+  définition cas.montant_affecté_aux_dispositifs_de_répit égal à Présent contenu 500 €
+  définition cas.plafond_fixé_par_décret égal à Absent
+  assertion cas.droit_aux_dispositifs_de_répit = DroitOuvert
+  assertion cas.montant_dans_le_plafond = PlafondDonnéeInconnue
+```

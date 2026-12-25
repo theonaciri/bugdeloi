@@ -1,0 +1,174 @@
+#### Article R613-3-11|LEGIARTI000031185521
+
+L'Autorité de contrôle prudentiel et de résolution adopte une décision en application du III de l'article L. 613-20-6 dans un délai de cinq jours suivant la notification mentionnée au I du même article.
+
+Interface `DécisionDeLACPRR613_3_11V2@v2`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+L'appelant fournit la date d'application, la date de notification (optionnelle) et la qualification de l'adoption de la décision. La sortie donne l'échéance de la décision et son état au regard du délai de cinq jours suivant la notification du I de L613-20-6.
+
+```catala
+déclaration énumération AdoptionDécisionR613_3_11V2:
+  -- AdoptionDécisionR613_3_11V2FaiteLe contenu date
+  -- AdoptionDécisionR613_3_11V2FaiteDateInconnue
+  -- AdoptionDécisionR613_3_11V2NonFaite
+  -- AdoptionDécisionR613_3_11V2FaitInconnu
+
+déclaration énumération ÉtatDeLaDécisionR613_3_11V2:
+  -- ÉtatDeLaDécisionR613_3_11V2DansLeDélai
+  -- ÉtatDeLaDécisionR613_3_11V2HorsDélai
+  -- ÉtatDeLaDécisionR613_3_11V2ChronologieIncohérente
+  -- ÉtatDeLaDécisionR613_3_11V2NonAdoptée
+  -- ÉtatDeLaDécisionR613_3_11V2ÀQualifier
+
+déclaration champ d'application DécisionDeLACPRR613_3_11V2:
+  entrée date_d_application contenu date
+  entrée date_de_notification contenu optionnel de date
+  entrée adoption_de_la_décision contenu AdoptionDécisionR613_3_11V2
+  résultat date_limite_de_décision contenu optionnel de date
+  résultat décision_dans_le_délai contenu ÉtatDeLaDécisionR613_3_11V2
+
+# Corps : l'assertion de date vient en premier, puis les règles.
+champ d'application DécisionDeLACPRR613_3_11V2:
+  # LEGIARTI000031185521, version applicable du 2015-09-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+
+  # Article R613-3-11, alinéa unique : l'échéance est la notification augmentée de cinq jours,
+  # jour de notification non compté, borne incluse ; elle reste absente si la date de notification manque.
+  définition date_limite_de_décision égal à
+    selon date_de_notification sous forme
+    # Article R613-3-11, alinéa unique : délai de cinq jours suivant la notification.
+    -- Présent contenu date_notifiée : Présent contenu (date_notifiée + 5 jour)
+    -- Absent : Absent
+
+  # Article R613-3-11, alinéa unique : état de la décision au regard de la chronologie et du délai.
+  définition décision_dans_le_délai égal à
+    selon adoption_de_la_décision sous forme
+    -- AdoptionDécisionR613_3_11V2FaitInconnu : ÉtatDeLaDécisionR613_3_11V2ÀQualifier
+    -- AdoptionDécisionR613_3_11V2FaiteDateInconnue : ÉtatDeLaDécisionR613_3_11V2ÀQualifier
+    -- AdoptionDécisionR613_3_11V2NonFaite : ÉtatDeLaDécisionR613_3_11V2NonAdoptée
+    -- AdoptionDécisionR613_3_11V2FaiteLe contenu date_adoptée : (selon date_de_notification sous forme
+      -- Absent : ÉtatDeLaDécisionR613_3_11V2ÀQualifier
+      -- Présent contenu date_notifiée :
+        (si date_adoptée < date_notifiée alors ÉtatDeLaDécisionR613_3_11V2ChronologieIncohérente
+        # Article R613-3-11, alinéa unique : du jour de la notification à l'échéance incluse, la décision est dans le délai.
+        sinon si date_adoptée <= (date_notifiée + 5 jour) alors ÉtatDeLaDécisionR613_3_11V2DansLeDélai
+        # Article R613-3-11, alinéa unique : au-delà de l'échéance, la décision est hors délai.
+        sinon ÉtatDeLaDécisionR613_3_11V2HorsDélai))
+
+#[test]
+déclaration champ d'application TestChronologieIncoherente:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestChronologieIncoherente:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification le 2026-03-01, décision le 2026-02-28, absents du texte ; échéance 2026-03-06.
+  définition cas.date_de_notification égal à Présent contenu |2026-03-01|
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2FaiteLe contenu |2026-02-28|
+  assertion cas.date_limite_de_décision = Présent contenu |2026-03-06|
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2ChronologieIncohérente
+
+#[test]
+déclaration champ d'application TestDansLeDelaiMemeJour:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestDansLeDelaiMemeJour:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification et décision le 2026-03-01, la décision ayant suivi la notification ; l'ordre infrajournalier ne se déduit pas de deux dates égales.
+  définition cas.date_de_notification égal à Présent contenu |2026-03-01|
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2FaiteLe contenu |2026-03-01|
+  assertion cas.date_limite_de_décision = Présent contenu |2026-03-06|
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2DansLeDélai
+
+#[test]
+déclaration champ d'application TestDansLeDelaiAvantEcheance:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestDansLeDelaiAvantEcheance:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification le 2026-03-01, décision le 2026-03-05, absents du texte ; échéance 2026-03-06.
+  définition cas.date_de_notification égal à Présent contenu |2026-03-01|
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2FaiteLe contenu |2026-03-05|
+  assertion cas.date_limite_de_décision = Présent contenu |2026-03-06|
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2DansLeDélai
+
+#[test]
+déclaration champ d'application TestDansLeDelaiEcheance:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestDansLeDelaiEcheance:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification le 2026-03-01, décision le 2026-03-06, absents du texte ; échéance 2026-03-06 incluse.
+  définition cas.date_de_notification égal à Présent contenu |2026-03-01|
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2FaiteLe contenu |2026-03-06|
+  assertion cas.date_limite_de_décision = Présent contenu |2026-03-06|
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2DansLeDélai
+
+#[test]
+déclaration champ d'application TestHorsDelai:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestHorsDelai:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification le 2026-03-01, décision le 2026-03-07, absents du texte ; échéance 2026-03-06.
+  définition cas.date_de_notification égal à Présent contenu |2026-03-01|
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2FaiteLe contenu |2026-03-07|
+  assertion cas.date_limite_de_décision = Présent contenu |2026-03-06|
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2HorsDélai
+
+#[test]
+déclaration champ d'application TestNonAdoptee:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestNonAdoptee:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification le 2026-03-01, absence établie de décision, absents du texte ; échéance 2026-03-06, sans jugement sur l'expiration du délai.
+  définition cas.date_de_notification égal à Présent contenu |2026-03-01|
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2NonFaite
+  assertion cas.date_limite_de_décision = Présent contenu |2026-03-06|
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2NonAdoptée
+
+#[test]
+déclaration champ d'application TestAQualifierDateAdoptionInconnue:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestAQualifierDateAdoptionInconnue:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification le 2026-03-01, adoption établie mais non datée, absents du texte ; échéance 2026-03-06.
+  définition cas.date_de_notification égal à Présent contenu |2026-03-01|
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2FaiteDateInconnue
+  assertion cas.date_limite_de_décision = Présent contenu |2026-03-06|
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2ÀQualifier
+
+#[test]
+déclaration champ d'application TestAQualifierFaitInconnu:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestAQualifierFaitInconnu:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification le 2026-03-01, adoption non renseignée, absents du texte ; échéance 2026-03-06, conservée malgré l'adoption inconnue.
+  définition cas.date_de_notification égal à Présent contenu |2026-03-01|
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2FaitInconnu
+  assertion cas.date_limite_de_décision = Présent contenu |2026-03-06|
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2ÀQualifier
+
+#[test]
+déclaration champ d'application TestAQualifierNotificationDateInconnue:
+  cas champ d'application DécisionDeLACPRR613_3_11V2
+
+champ d'application TestAQualifierNotificationDateInconnue:
+  # LEGIARTI000031185521, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : notification établie non datée, adoption le 2026-03-01, absents du texte ; échéance absente.
+  définition cas.date_de_notification égal à Absent
+  définition cas.adoption_de_la_décision égal à AdoptionDécisionR613_3_11V2FaiteLe contenu |2026-03-01|
+  assertion cas.date_limite_de_décision = Absent
+  assertion cas.décision_dans_le_délai = ÉtatDeLaDécisionR613_3_11V2ÀQualifier
+```

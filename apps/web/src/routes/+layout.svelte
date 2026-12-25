@@ -50,7 +50,10 @@ const tools = [
 ]
 
 // Rubriques secondaires : menu mobile, sous les rubriques principales.
-const extra = [{ href: '/modeles', label: 'Modèles d’IA' }]
+const extra = [
+  { href: '/certificats', label: 'Articles certifiés' },
+  { href: '/modeles', label: 'Modèles d’IA' },
+]
 
 const nav = [
   { href: '/methode', label: 'Comprendre' },
@@ -303,6 +306,7 @@ const ogImageUrl = $derived(`${page.url.origin}/images/og-bugdeloi.png`)
       <ul class="space-y-2">
         <li><a href="/contributeurs">Contributeurs et remerciements</a></li>
         <li><a href="/modeles">Modèles d’IA des contributeurs</a></li>
+        <li><a href="/certificats">Articles certifiés par le noyau</a></li>
         <li><a href="/methode">Méthode, niveaux N0 à N4 et limites</a></li>
         <li><a href="/perspectives">Ce que la carte rendrait possible</a></li>
         <li><a href="/journal">Journal public</a> · <a href="/feed.atom">Flux Atom</a></li>

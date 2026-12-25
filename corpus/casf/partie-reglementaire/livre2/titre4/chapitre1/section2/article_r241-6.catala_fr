@@ -1,0 +1,139 @@
+#### Article R241-6|LEGIARTI000006905694
+
+L'allocation différentielle est également versée aux personnes qui ne remplissent pas une ou plusieurs des conditions exigées pour obtenir les avantages prévus aux articles L. 242-14, L. 244-1 et L. 245-1, tout en continuant de satisfaire à celles qui étaient mises à l'octroi des avantages supprimés. Dans ce cas, l'allocation versée est égale, initialement, au montant des avantages énumérés au 1° de l'article R. 241-4, auxquels les intéressés pouvaient avoir droit à la date mentionnée au 1° de l'article R. 241-4.
+
+Interface `AllocationDifférentielleR241_6@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+L'appelant fournit les deux qualifications et, le cas échéant, le montant global des avantages supprimés ; la sortie indique si l'extension s'applique et, dans ce cas seulement, le montant initialement versé, sans trancher le cas principal de l'article R241-4.
+
+```catala
+déclaration énumération ÉtatAllocationR241_6:
+  -- VerséeR241_6
+  -- HorsChampR241_6
+  -- DonnéeInconnueR241_6
+
+déclaration structure RéponseAllocationR241_6:
+  donnée situation contenu ÉtatAllocationR241_6
+  donnée montant_initial contenu optionnel de argent
+
+déclaration champ d'application AllocationDifférentielleR241_6:
+  entrée date_d_application contenu date
+  entrée toutes_conditions_avantages_prévus_remplies contenu optionnel de booléen
+  entrée satisfait_conditions_avantages_supprimés contenu optionnel de booléen
+  entrée montant_avantages_supprimés_r241_4_1 contenu optionnel de argent
+  résultat réponse_allocation contenu RéponseAllocationR241_6
+  interne exclusion_etablie contenu booléen
+  interne conditions_requises_reunies contenu booléen
+
+champ d'application AllocationDifférentielleR241_6:
+  # LEGIARTI000006905694, version applicable du 2004-10-26 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R241-6, alinéa 1 : exclusion établie si toutes les conditions actuelles sont remplies ou si les conditions des avantages supprimés ne sont plus satisfaites.
+  définition exclusion_etablie égal à (toutes_conditions_avantages_prévus_remplies = Présent contenu vrai) ou (satisfait_conditions_avantages_supprimés = Présent contenu faux)
+
+  # Article R241-6, alinéa 1 : conditions requises si une ou plusieurs conditions actuelles ne sont pas remplies et si les conditions des avantages supprimés continuent d’être satisfaites.
+  définition conditions_requises_reunies égal à (toutes_conditions_avantages_prévus_remplies = Présent contenu faux) et (satisfait_conditions_avantages_supprimés = Présent contenu vrai)
+
+  # Article R241-6, alinéa 1 : « également versée » lorsque les conditions requises sont réunies ; le montant initial est alors le montant d’entrée des avantages supprimés.
+  étiquette allocation_versee
+  définition réponse_allocation sous condition conditions_requises_reunies conséquence égal à RéponseAllocationR241_6 { -- situation: VerséeR241_6 -- montant_initial: montant_avantages_supprimés_r241_4_1 }
+
+  # Article R241-6, alinéa 1 : hors extension lorsque toutes les conditions actuelles sont remplies ou lorsque les conditions des avantages supprimés ne sont plus satisfaites.
+  exception allocation_versee
+  définition réponse_allocation sous condition exclusion_etablie conséquence égal à RéponseAllocationR241_6 { -- situation: HorsChampR241_6 -- montant_initial: Absent }
+
+  # Article R241-6, alinéa 1 : qualification absente, ni extension ni exclusion établie.
+  définition réponse_allocation sous condition (non exclusion_etablie) et (non conditions_requises_reunies) conséquence égal à RéponseAllocationR241_6 { -- situation: DonnéeInconnueR241_6 -- montant_initial: Absent }
+
+#[test]
+déclaration champ d'application TestR241_6Versee:
+  cas champ d'application AllocationDifférentielleR241_6
+
+champ d'application TestR241_6Versee:
+  # LEGIARTI000006905694, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.toutes_conditions_avantages_prévus_remplies égal à Présent contenu faux
+  définition cas.satisfait_conditions_avantages_supprimés égal à Présent contenu vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.montant_avantages_supprimés_r241_4_1 égal à Présent contenu 1 200 €
+  assertion cas.réponse_allocation.situation = VerséeR241_6
+  # Cas d’essai synthétique : montant attendu égal au montant d’entrée.
+  assertion cas.réponse_allocation.montant_initial = Présent contenu 1 200 €
+
+#[test]
+déclaration champ d'application TestR241_6VerseeSansMontant:
+  cas champ d'application AllocationDifférentielleR241_6
+
+champ d'application TestR241_6VerseeSansMontant:
+  # LEGIARTI000006905694, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.toutes_conditions_avantages_prévus_remplies égal à Présent contenu faux
+  définition cas.satisfait_conditions_avantages_supprimés égal à Présent contenu vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.montant_avantages_supprimés_r241_4_1 égal à Absent
+  assertion cas.réponse_allocation.situation = VerséeR241_6
+  assertion cas.réponse_allocation.montant_initial = Absent
+
+#[test]
+déclaration champ d'application TestR241_6HorsChampToutesRemplies:
+  cas champ d'application AllocationDifférentielleR241_6
+
+champ d'application TestR241_6HorsChampToutesRemplies:
+  # LEGIARTI000006905694, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.toutes_conditions_avantages_prévus_remplies égal à Présent contenu vrai
+  définition cas.satisfait_conditions_avantages_supprimés égal à Absent
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.montant_avantages_supprimés_r241_4_1 égal à Présent contenu 850 €
+  assertion cas.réponse_allocation.situation = HorsChampR241_6
+  assertion cas.réponse_allocation.montant_initial = Absent
+
+#[test]
+déclaration champ d'application TestR241_6HorsChampNonSatisfait:
+  cas champ d'application AllocationDifférentielleR241_6
+
+champ d'application TestR241_6HorsChampNonSatisfait:
+  # LEGIARTI000006905694, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.toutes_conditions_avantages_prévus_remplies égal à Absent
+  définition cas.satisfait_conditions_avantages_supprimés égal à Présent contenu faux
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.montant_avantages_supprimés_r241_4_1 égal à Présent contenu 640 €
+  assertion cas.réponse_allocation.situation = HorsChampR241_6
+  assertion cas.réponse_allocation.montant_initial = Absent
+
+#[test]
+déclaration champ d'application TestR241_6DonneeInconnue:
+  cas champ d'application AllocationDifférentielleR241_6
+
+champ d'application TestR241_6DonneeInconnue:
+  # LEGIARTI000006905694, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.toutes_conditions_avantages_prévus_remplies égal à Absent
+  définition cas.satisfait_conditions_avantages_supprimés égal à Présent contenu vrai
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.montant_avantages_supprimés_r241_4_1 égal à Présent contenu 970 €
+  assertion cas.réponse_allocation.situation = DonnéeInconnueR241_6
+  assertion cas.réponse_allocation.montant_initial = Absent
+
+#[test]
+déclaration champ d'application TestR241_6DonneeInconnueSatisfaction:
+  cas champ d'application AllocationDifférentielleR241_6
+
+champ d'application TestR241_6DonneeInconnueSatisfaction:
+  # LEGIARTI000006905694, version applicable du 2004-10-26 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2004-10-26|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.toutes_conditions_avantages_prévus_remplies égal à Présent contenu faux
+  définition cas.satisfait_conditions_avantages_supprimés égal à Absent
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.montant_avantages_supprimés_r241_4_1 égal à Absent
+  assertion cas.réponse_allocation.situation = DonnéeInconnueR241_6
+  assertion cas.réponse_allocation.montant_initial = Absent
+```

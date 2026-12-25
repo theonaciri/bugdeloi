@@ -1,0 +1,132 @@
+#### Article D3324-33|LEGIARTI000031588620
+
+Les sommes attribuées au titre de la participation et affectées à un fonds d'investissement de l'entreprise sont rémunérées pour tous les salariés à un taux identique. Ce taux ne peut être inférieur au taux mentionné à l'article 14 de la loi n° 47-1775 du 10 septembre 1947 portant statut de la coopération.
+
+Interface `RémunérationDuFondsDInvestissementD3324_33@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssueTaux:
+  -- TauxConforme
+  -- TauxNonIdentiquePourTousLesSalariés
+  -- TauxInférieurAuMinimumLégal
+  -- TauxÀQualifier
+
+déclaration champ d'application RémunérationDuFondsDInvestissementD3324_33:
+  entrée date_d_application contenu date
+  entrée taux_appliqué_aux_salariés contenu optionnel de décimal
+  entrée taux_minimal_de_l_article_14_loi_47_1775 contenu optionnel de décimal
+  entrée taux_identique_pour_tous_les_salariés contenu optionnel de booléen
+  résultat issue_taux contenu IssueTaux
+  interne taux_en_dessous_du_minimum contenu optionnel de booléen
+
+champ d'application RémunérationDuFondsDInvestissementD3324_33:
+  # LEGIARTI000031588620, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article D3324-33, seconde phrase : « Ce taux ne peut être inférieur au taux mentionné à
+  # l’article 14 de la loi n° 47-1775 du 10 septembre 1947 » ; l’égalité est donc admise.
+  définition taux_en_dessous_du_minimum égal à
+    selon taux_appliqué_aux_salariés sous forme
+    -- Présent contenu taux_appliqué :
+      (selon taux_minimal_de_l_article_14_loi_47_1775 sous forme
+       # LEGIARTI000031588620, article D3324-33 : seul un taux strictement inférieur manque au minimum.
+       -- Présent contenu taux_minimal : Présent contenu (taux_appliqué < taux_minimal)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article D3324-33, première phrase : la non-identité établie l’emporte sur tout autre constat.
+  # Article D3324-33, seconde phrase : puis le taux insuffisant, puis l’incertitude, puis la conformité.
+  définition issue_taux égal à
+    selon taux_identique_pour_tous_les_salariés sous forme
+    -- Présent contenu identique :
+      (si non identique alors TauxNonIdentiquePourTousLesSalariés
+       sinon (selon taux_en_dessous_du_minimum sous forme
+         # LEGIARTI000031588620, article D3324-33 : taux identique et au moins égal au minimum.
+         -- Présent contenu en_dessous : si en_dessous alors TauxInférieurAuMinimumLégal sinon TauxConforme
+         -- Absent : TauxÀQualifier))
+    -- Absent :
+      (selon taux_en_dessous_du_minimum sous forme
+       # LEGIARTI000031588620, article D3324-33 : l’identité n’est pas établie, mais un taux insuffisant l’est.
+       -- Présent contenu en_dessous : si en_dessous alors TauxInférieurAuMinimumLégal sinon TauxÀQualifier
+       -- Absent : TauxÀQualifier)
+
+#[test]
+déclaration champ d'application TestRémunérationDuFondsDInvestissementD3324_33TauxConforme:
+  cas champ d'application RémunérationDuFondsDInvestissementD3324_33
+
+champ d'application TestRémunérationDuFondsDInvestissementD3324_33TauxConforme:
+  # LEGIARTI000031588620, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, 5 % appliqué, absent du texte.
+  définition cas.taux_appliqué_aux_salariés égal à Présent contenu 5,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, minimum de 4 %, absent du texte.
+  définition cas.taux_minimal_de_l_article_14_loi_47_1775 égal à Présent contenu 4,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, identité du taux établie.
+  définition cas.taux_identique_pour_tous_les_salariés égal à Présent contenu vrai
+  # 5 % ≥ 4 % et le taux est identique : conforme.
+  assertion cas.issue_taux = TauxConforme
+
+#[test]
+déclaration champ d'application TestRémunérationDuFondsDInvestissementD3324_33TauxNonIdentique:
+  cas champ d'application RémunérationDuFondsDInvestissementD3324_33
+
+champ d'application TestRémunérationDuFondsDInvestissementD3324_33TauxNonIdentique:
+  # LEGIARTI000031588620, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, 3 % appliqué, absent du texte.
+  définition cas.taux_appliqué_aux_salariés égal à Présent contenu 3,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, minimum de 4 %, absent du texte.
+  définition cas.taux_minimal_de_l_article_14_loi_47_1775 égal à Présent contenu 4,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, non-identité établie.
+  définition cas.taux_identique_pour_tous_les_salariés égal à Présent contenu faux
+  # La non-identité l’emporte même si 3 % < 4 %.
+  assertion cas.issue_taux = TauxNonIdentiquePourTousLesSalariés
+
+#[test]
+déclaration champ d'application TestRémunérationDuFondsDInvestissementD3324_33TauxInférieur:
+  cas champ d'application RémunérationDuFondsDInvestissementD3324_33
+
+champ d'application TestRémunérationDuFondsDInvestissementD3324_33TauxInférieur:
+  # LEGIARTI000031588620, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, 3 % appliqué, absent du texte.
+  définition cas.taux_appliqué_aux_salariés égal à Présent contenu 3,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, minimum de 4 %, absent du texte.
+  définition cas.taux_minimal_de_l_article_14_loi_47_1775 égal à Présent contenu 4,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, identité du taux établie.
+  définition cas.taux_identique_pour_tous_les_salariés égal à Présent contenu vrai
+  # 3 % < 4 % : le taux est inférieur au minimum.
+  assertion cas.issue_taux = TauxInférieurAuMinimumLégal
+
+#[test]
+déclaration champ d'application TestRémunérationDuFondsDInvestissementD3324_33ÉgalitéAuMinimum:
+  cas champ d'application RémunérationDuFondsDInvestissementD3324_33
+
+champ d'application TestRémunérationDuFondsDInvestissementD3324_33ÉgalitéAuMinimum:
+  # LEGIARTI000031588620, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, 4 % appliqué, absent du texte.
+  définition cas.taux_appliqué_aux_salariés égal à Présent contenu 4,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, minimum de 4 %, absent du texte.
+  définition cas.taux_minimal_de_l_article_14_loi_47_1775 égal à Présent contenu 4,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, identité du taux établie.
+  définition cas.taux_identique_pour_tous_les_salariés égal à Présent contenu vrai
+  # « Ne peut être inférieur » : l’égalité à 4 % est admise.
+  assertion cas.issue_taux = TauxConforme
+
+#[test]
+déclaration champ d'application TestRémunérationDuFondsDInvestissementD3324_33ÀQualifier:
+  cas champ d'application RémunérationDuFondsDInvestissementD3324_33
+
+champ d'application TestRémunérationDuFondsDInvestissementD3324_33ÀQualifier:
+  # LEGIARTI000031588620, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, 5 % appliqué, absent du texte.
+  définition cas.taux_appliqué_aux_salariés égal à Présent contenu 5,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, minimum de 4 %, absent du texte.
+  définition cas.taux_minimal_de_l_article_14_loi_47_1775 égal à Présent contenu 4,0
+  # LEGIARTI000031588620, article D3324-33 : cas d’essai synthétique, identité non établie.
+  définition cas.taux_identique_pour_tous_les_salariés égal à Absent
+  # Aucun manquement établi, mais l’identité du taux est inconnue : à qualifier.
+  assertion cas.issue_taux = TauxÀQualifier
+```

@@ -17,9 +17,20 @@ function translationIntegrated(legiarti: SQL | AnyPgColumn) {
     and (${articleStatus.level} in ('N2', 'N3', 'N4') or ${translatedReference}))`
 }
 
-/** Écarte une traduction rendue dont l'article a été traduit entre-temps : la refaire ne changerait rien. */
-export const neededDeskTask = sql`not (${deskTask.role} = 'translate'
+/**
+ * Tâche de traduction dont l'article est déjà traduit, par exemple par une PR faite hors du guichet. Une reprise
+ * demandée (`retraduction`) remplace la traduction publiée : elle reste à faire.
+ */
+export const alreadyTranslatedTask = sql`(${deskTask.role} = 'translate' and ${deskTask.payload}->'retraduction' is null
   and ${translationIntegrated(sql`${deskTask.payload}->>'node'`)})`
+
+/**
+ * Écarte une analyse ou une traduction rendue dont l'étape a été franchie entre-temps par une autre voie, et une
+ * traduction qui attend une nouvelle fiche (priorité négative) : le guichet ne la donnerait pas.
+ */
+export const neededDeskTask = sql`(${deskTask.priority} >= 0 and not ${alreadyTranslatedTask}
+  and not (${deskTask.role} = 'analyst' and not ${deskTask.payload} ? 'revision' and exists (select 1 from ${articleStatus}
+    where ${articleStatus.articleId} = ${deskTask.payload}->>'node' and ${articleStatus.level} <> 'N0')))`
 
 /**
  * Articles pour lesquels le guichet créerait une tâche au prochain appel.
@@ -74,6 +85,9 @@ export function newDeskTaskFilter(role: 'analyst' | 'translate' | 'oracle') {
       where ${articleStatus.articleId} = ${legalArticle.id} and ${articleStatus.level} <> 'N0')`,
   )
 }
+
+/** Ordre des tâches inscrites, partagé par le guichet et la page /taches : une tâche rendue ou abandonnée attend son tour. */
+export const returnedTaskOrder = [sql`${deskTask.touchedAt} asc nulls first`, sql`${deskTask.id} asc`]
 
 /** Écarte les tâches dont une version ou une empreinte LEGI n'est plus courante. */
 export const currentDeskTask = sql`not exists (

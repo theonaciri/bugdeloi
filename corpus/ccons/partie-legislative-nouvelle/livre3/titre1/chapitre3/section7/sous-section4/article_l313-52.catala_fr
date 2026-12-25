@@ -1,0 +1,268 @@
+#### Article L313-52|LEGIARTI000032310660
+
+Aucune indemnité ni aucun coût autres que ceux qui sont mentionnés à l'article L. 313-51 ne peuvent être mis à la charge de l'emprunteur dans les cas de défaillance prévus par les dispositions de cet article. Toutefois, le prêteur peut réclamer à l'emprunteur, en cas de défaillance de celui-ci, le remboursement, sur justification, des frais taxables qui lui ont été occasionnés par cette défaillance à l'exclusion de tout remboursement forfaitaire de frais de recouvrement.
+
+Interface `ConsoL313_52@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la date de version, l'indication que la défaillance entre dans les prévisions de l'article L. 313-51 et la liste des coûts mis à la charge de l'emprunteur ; la sortie qualifie cette liste (aucun coût interdit, coût interdit, à qualifier, hors champ) et donne, lorsqu'elle est déterminable, la somme des montants irréguliers.
+
+```catala
+déclaration énumération L313_52NatureCout:
+  -- L313_52CoutMentionneParL313_51
+  -- L313_52FraisTaxableJustifie
+  -- L313_52FraisTaxableNonJustifie
+  -- L313_52ForfaitRecouvrement
+  -- L313_52AutreIndemniteOuCout
+  -- L313_52NatureInconnue
+
+déclaration structure L313_52Cout:
+  donnée nature contenu L313_52NatureCout
+  donnée montant contenu optionnel de argent
+
+déclaration énumération L313_52Issue:
+  -- L313_52AucunCoutInterdit
+  -- L313_52CoutInterdit
+  -- L313_52AQualifier
+  -- L313_52HorsChamp
+
+déclaration champ d'application ConsoL313_52:
+  entrée date_d_application contenu date
+  entrée cas_de_defaillance_prevu_par_L313_51 contenu booléen
+  entrée couts_mis_a_la_charge contenu liste de L313_52Cout
+  résultat issue contenu L313_52Issue
+  résultat montant_total_irregulier contenu optionnel de argent
+  interne couts_interdits contenu liste de L313_52Cout
+  interne a_une_nature_inconnue contenu booléen
+  interne montant_irregulier_si_connu contenu optionnel de argent
+
+champ d'application ConsoL313_52:
+  # LEGIARTI000032310660, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032310660, alinéa 1 : nature que l'énumération ne permet pas de qualifier.
+  définition a_une_nature_inconnue égal à
+    existe c parmi couts_mis_a_la_charge tel que c.nature = L313_52NatureInconnue
+
+  # LEGIARTI000032310660, alinéa 1 et alinéa 2 : les frais taxables non justifiés, le forfait de
+  # recouvrement et toute autre indemnité ou coût ne relèvent pas des exceptions autorisées.
+  définition couts_interdits égal à
+    liste de c parmi couts_mis_a_la_charge tel que
+      (c.nature = L313_52FraisTaxableNonJustifie
+       ou c.nature = L313_52ForfaitRecouvrement
+       ou c.nature = L313_52AutreIndemniteOuCout)
+
+  # LEGIARTI000032310660, alinéa 1 : hors des cas de défaillance prévus par L. 313-51, l'article ne s'applique pas.
+  définition issue égal à
+    si non cas_de_defaillance_prevu_par_L313_51 alors L313_52HorsChamp
+    # LEGIARTI000032310660, alinéa 1 : un coût interdit l'emporte sur une nature inconnue.
+    sinon si (nombre de couts_interdits) > 0 alors L313_52CoutInterdit
+    # LEGIARTI000032310660 : une nature inconnue laisse la qualification indéterminée.
+    sinon si a_une_nature_inconnue alors L313_52AQualifier
+    sinon L313_52AucunCoutInterdit
+
+  # LEGIARTI000032310660, alinéa 2 : total des coûts interdits, à condition que tous leurs montants soient connus.
+  définition montant_irregulier_si_connu égal à
+    # Article L313-52 : en l'absence de coût interdit, le total irrégulier vaut 0 €.
+    combine tout c parmi couts_interdits
+    dans s initialement (Présent contenu 0 €)
+    avec (
+      selon s sous forme
+      -- Présent contenu total :
+        (selon c.montant sous forme
+         -- Présent contenu m : Présent contenu (total + m)
+         -- Absent : Absent)
+      -- Absent : Absent
+    )
+
+  # LEGIARTI000032310660, alinéa 1 : hors champ, le montant n'est pas calculé ; une nature
+  # inconnue n'est jamais remplacée par zéro.
+  définition montant_total_irregulier égal à
+    si non cas_de_defaillance_prevu_par_L313_51 alors Absent
+    sinon si a_une_nature_inconnue alors Absent
+    sinon montant_irregulier_si_connu
+
+#[test]
+déclaration champ d'application TestConsoL313_52HorsChamp:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52HorsChamp:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : défaillance hors des prévisions de L. 313-51, malgré un forfait interdit.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à faux
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52ForfaitRecouvrement -- montant: Présent contenu 50 € }]
+  assertion cas.issue = L313_52HorsChamp
+  assertion cas.montant_total_irregulier = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_52AucunCout:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52AucunCout:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : aucune dépense mise à la charge de l'emprunteur.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à []
+  assertion cas.issue = L313_52AucunCoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL313_52CoutMentionne:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52CoutMentionne:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : coût mentionné à L. 313-51, autorisé.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52CoutMentionneParL313_51 -- montant: Présent contenu 120 € }]
+  assertion cas.issue = L313_52AucunCoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL313_52FraisTaxableJustifie:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52FraisTaxableJustifie:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : frais taxable justifié, admis par la réserve du second alinéa.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52FraisTaxableJustifie -- montant: Présent contenu 80 € }]
+  assertion cas.issue = L313_52AucunCoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL313_52FraisTaxableNonJustifie:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52FraisTaxableNonJustifie:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : frais taxable non justifié, interdit.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52FraisTaxableNonJustifie -- montant: Présent contenu 80 € }]
+  assertion cas.issue = L313_52CoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 80 €
+
+#[test]
+déclaration champ d'application TestConsoL313_52ForfaitRecouvrement:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52ForfaitRecouvrement:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : remboursement forfaitaire de frais de recouvrement, interdit.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52ForfaitRecouvrement -- montant: Présent contenu 50 € }]
+  assertion cas.issue = L313_52CoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 50 €
+
+#[test]
+déclaration champ d'application TestConsoL313_52AutreIndemnite:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52AutreIndemnite:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : autre indemnité ou coût, interdite.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52AutreIndemniteOuCout -- montant: Présent contenu 30 € }]
+  assertion cas.issue = L313_52CoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 30 €
+
+#[test]
+déclaration champ d'application TestConsoL313_52NatureInconnue:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52NatureInconnue:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : nature indéterminée, la qualification reste à faire.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52NatureInconnue -- montant: Présent contenu 10 € }]
+  assertion cas.issue = L313_52AQualifier
+  assertion cas.montant_total_irregulier = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_52MontantAbsent:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52MontantAbsent:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : coût interdit sans montant, le total reste inconnu.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52FraisTaxableNonJustifie -- montant: Absent }]
+  assertion cas.issue = L313_52CoutInterdit
+  assertion cas.montant_total_irregulier = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_52SommeInterdite:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52SommeInterdite:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : 40 € + 20 € + 10 € = 70 € de coûts interdits.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52FraisTaxableNonJustifie -- montant: Présent contenu 40 € };
+     L313_52Cout { -- nature: L313_52ForfaitRecouvrement -- montant: Présent contenu 20 € };
+     L313_52Cout { -- nature: L313_52AutreIndemniteOuCout -- montant: Présent contenu 10 € }]
+  assertion cas.issue = L313_52CoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 70 €
+
+#[test]
+déclaration champ d'application TestConsoL313_52InterditEtInconnu:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52InterditEtInconnu:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : un coût interdit l'emporte sur la nature inconnue, mais le total reste inconnu.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52FraisTaxableNonJustifie -- montant: Présent contenu 40 € };
+     L313_52Cout { -- nature: L313_52NatureInconnue -- montant: Présent contenu 10 € }]
+  assertion cas.issue = L313_52CoutInterdit
+  assertion cas.montant_total_irregulier = Absent
+
+#[test]
+déclaration champ d'application TestConsoL313_52AutoriseSansMontant:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52AutoriseSansMontant:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : coût autorisé sans montant, sans incidence sur le total.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52FraisTaxableJustifie -- montant: Absent }]
+  assertion cas.issue = L313_52AucunCoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 0 €
+
+#[test]
+déclaration champ d'application TestConsoL313_52InterditEtAutorise:
+  cas champ d'application ConsoL313_52
+
+champ d'application TestConsoL313_52InterditEtAutorise:
+  # LEGIARTI000032310660, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seul le coût interdit de 40 € entre dans le total, pas les 100 € autorisés.
+  définition cas.cas_de_defaillance_prevu_par_L313_51 égal à vrai
+  définition cas.couts_mis_a_la_charge égal à
+    [L313_52Cout { -- nature: L313_52FraisTaxableNonJustifie -- montant: Présent contenu 40 € };
+     L313_52Cout { -- nature: L313_52FraisTaxableJustifie -- montant: Présent contenu 100 € }]
+  assertion cas.issue = L313_52CoutInterdit
+  assertion cas.montant_total_irregulier = Présent contenu 40 €
+```

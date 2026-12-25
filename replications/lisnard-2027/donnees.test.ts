@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import contexte from './contexte.json'
 import facts from './fact-check.json'
 import programme from './programme.json'
+import fixtures from './scenarios/fixtures.json'
 import quotient from './scenarios/quotient.json'
 import results from './scenarios/results.json'
 
@@ -46,4 +49,29 @@ test('les statistiques observées ne sont pas agrégées aux cas fictifs', () =>
     expect(item.year).toBeLessThan(results.referenceYear)
     expect(isHttp(item.url)).toBe(true)
   }
+})
+
+const empreinte = (url: URL) => createHash('sha256').update(readFileSync(url)).digest('hex')
+
+function canonique(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonique).join(',')}]`
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonique(v)}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+test('les résultats affichés correspondent aux modèles et profils épinglés', () => {
+  expect(empreinte(new URL('./scenarios/modeles.catala_fr', import.meta.url))).toBe(
+    results.provenance.modelSha256,
+  )
+  expect(empreinte(new URL('./scenarios/quotient.catala_fr', import.meta.url))).toBe(
+    quotient.provenance.modelSha256,
+  )
+  expect(createHash('sha256').update(canonique(fixtures)).digest('hex')).toBe(
+    results.provenance.fixturesSha256,
+  )
 })

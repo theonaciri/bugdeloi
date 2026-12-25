@@ -1,0 +1,92 @@
+#### Article L521-14|LEGIARTI000032224941
+
+Lorsque les informations prévues à l'article L. 423-1 sont insuffisantes, l'autorité administrative peut ordonner par arrêté, dans un délai qu'elle fixe, qu'elles figurent sur les produits, sur leurs emballages ou dans les documents les accompagnant.
+
+Interface `ConsoL521_14@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’appréciation – éventuellement non qualifiée – de l’insuffisance des informations prévues à l’article L. 423-1, et le délai en jours fixé par l’autorité administrative lorsqu’il est connu. La sortie indique si l’injonction est possible, hors champ ou à qualifier, et ne reprend le délai d’injonction que lorsque l’injonction est possible.
+
+```catala
+déclaration énumération ConsoL521_14IssueInjonction:
+  -- ConsoL521_14InjonctionPossible
+  -- ConsoL521_14InjonctionHorsChamp
+  -- ConsoL521_14InjonctionAQualifier
+
+déclaration champ d'application ConsoL521_14:
+  entrée date_d_application contenu date
+  entrée appréciation_informations_l423_1_insuffisantes contenu optionnel de booléen
+  entrée delai_fixe_par_autorite_jours contenu optionnel de entier
+  résultat issue_injonction_informations contenu ConsoL521_14IssueInjonction
+  résultat delai_injonction_jours contenu optionnel de entier
+
+champ d'application ConsoL521_14:
+  # LEGIARTI000032224941, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L521-14, alinéa unique : « Lorsque les informations prévues à l'article L. 423-1 sont insuffisantes » - l'appréciation reçue n'étant pas qualifiée, l'issue reste à qualifier.
+  définition issue_injonction_informations sous condition appréciation_informations_l423_1_insuffisantes = Absent conséquence égal à ConsoL521_14InjonctionAQualifier
+
+  # Article L521-14, alinéa unique : l'insuffisance des informations n'est pas établie, la condition de champ n'est pas remplie.
+  définition issue_injonction_informations sous condition appréciation_informations_l423_1_insuffisantes = Présent contenu faux conséquence égal à ConsoL521_14InjonctionHorsChamp
+
+  # Article L521-14, alinéa unique : les informations sont insuffisantes, « l'autorité administrative peut ordonner » une injonction.
+  définition issue_injonction_informations sous condition appréciation_informations_l423_1_insuffisantes = Présent contenu vrai conséquence égal à ConsoL521_14InjonctionPossible
+
+  # Article L521-14, alinéa unique : « dans un délai qu'elle fixe » - le délai fixé par l'autorité est repris quand l'injonction est possible.
+  définition delai_injonction_jours sous condition appréciation_informations_l423_1_insuffisantes = Présent contenu vrai conséquence égal à delai_fixe_par_autorite_jours
+
+  # Article L521-14, alinéa unique : hors champ ou appréciation non qualifiée, aucun délai d'injonction n'est retenu.
+  définition delai_injonction_jours sous condition non (appréciation_informations_l423_1_insuffisantes = Présent contenu vrai) conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestConsoL521_14InjonctionPossible:
+  injonction champ d'application ConsoL521_14
+
+champ d'application TestConsoL521_14InjonctionPossible:
+  # LEGIARTI000032224941, date de début de la version : le cas s'applique dès le premier jour.
+  définition injonction.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insuffisance établie et délai de 30 jours fourni, le délai est repris.
+  définition injonction.appréciation_informations_l423_1_insuffisantes égal à Présent contenu vrai
+  définition injonction.delai_fixe_par_autorite_jours égal à Présent contenu 30
+  assertion injonction.issue_injonction_informations = ConsoL521_14InjonctionPossible
+  assertion injonction.delai_injonction_jours = Présent contenu 30
+
+#[test]
+déclaration champ d'application TestConsoL521_14InjonctionHorsChamp:
+  injonction champ d'application ConsoL521_14
+
+champ d'application TestConsoL521_14InjonctionHorsChamp:
+  # LEGIARTI000032224941, date de début de la version : le cas s'applique dès le premier jour.
+  définition injonction.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insuffisance non établie, le délai fourni n'est pas repris.
+  définition injonction.appréciation_informations_l423_1_insuffisantes égal à Présent contenu faux
+  définition injonction.delai_fixe_par_autorite_jours égal à Présent contenu 30
+  assertion injonction.issue_injonction_informations = ConsoL521_14InjonctionHorsChamp
+  assertion injonction.delai_injonction_jours = Absent
+
+#[test]
+déclaration champ d'application TestConsoL521_14InjonctionAQualifier:
+  injonction champ d'application ConsoL521_14
+
+champ d'application TestConsoL521_14InjonctionAQualifier:
+  # LEGIARTI000032224941, date de début de la version : le cas s'applique dès le premier jour.
+  définition injonction.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; appréciation non qualifiée, le délai fourni n'est pas repris.
+  définition injonction.appréciation_informations_l423_1_insuffisantes égal à Absent
+  définition injonction.delai_fixe_par_autorite_jours égal à Présent contenu 30
+  assertion injonction.issue_injonction_informations = ConsoL521_14InjonctionAQualifier
+  assertion injonction.delai_injonction_jours = Absent
+
+#[test]
+déclaration champ d'application TestConsoL521_14InjonctionPossibleSansDelai:
+  injonction champ d'application ConsoL521_14
+
+champ d'application TestConsoL521_14InjonctionPossibleSansDelai:
+  # LEGIARTI000032224941, date de début de la version : le cas s'applique dès le premier jour.
+  définition injonction.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; insuffisance établie, délai non fourni (Absent, jamais 0).
+  définition injonction.appréciation_informations_l423_1_insuffisantes égal à Présent contenu vrai
+  définition injonction.delai_fixe_par_autorite_jours égal à Absent
+  assertion injonction.issue_injonction_informations = ConsoL521_14InjonctionPossible
+  assertion injonction.delai_injonction_jours = Absent
+```

@@ -1,0 +1,85 @@
+#### Article L132-7|LEGIARTI000032227110
+
+Le refus de communication des éléments de justification ou des publicités diffusées dans les conditions prévues à l'article L. 132-6 est puni d'un emprisonnement de deux ans et d'une amende de 300 000 euros.
+
+Interface `ConsoL132_7@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant fournit la date d’application et la qualification du refus de communication ; la sortie donne l’issue et, le cas échéant, les peines maximales encourues, le prononcé effectif relevant du juge.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL132_7Issue:
+  -- ConsoL132_7SanctionEncourue
+  -- ConsoL132_7HorsChamp
+  -- ConsoL132_7SanctionÀQualifier
+
+déclaration champ d'application ConsoL132_7:
+  entrée date_d_application contenu date
+  entrée refus_de_communication_des_éléments_de_justification_ou_des_publicités_diffusées_dans_les_conditions_prévues_à_L132_6 contenu optionnel de booléen
+  résultat issue contenu ConsoL132_7Issue
+  résultat emprisonnement_maximal_en_annees contenu optionnel de entier
+  résultat amende_fixe_encourue contenu optionnel de argent
+
+champ d'application ConsoL132_7:
+  # LEGIARTI000032227110, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L132-7, alinéa unique : le refus établi est sanctionné ; le refus non établi sort du champ.
+  définition issue égal à
+    selon refus_de_communication_des_éléments_de_justification_ou_des_publicités_diffusées_dans_les_conditions_prévues_à_L132_6 sous forme
+    -- Présent contenu refus : (si refus alors ConsoL132_7SanctionEncourue sinon ConsoL132_7HorsChamp)
+    -- Absent : ConsoL132_7SanctionÀQualifier
+
+  # Article L132-7, alinéa unique : « emprisonnement de deux ans ».
+  définition emprisonnement_maximal_en_annees égal à
+    selon issue sous forme
+    -- ConsoL132_7SanctionEncourue : Présent contenu 2
+    -- ConsoL132_7HorsChamp : Absent
+    -- ConsoL132_7SanctionÀQualifier : Absent
+
+  # Article L132-7, alinéa unique : « amende de 300 000 euros ».
+  définition amende_fixe_encourue égal à
+    selon issue sous forme
+    -- ConsoL132_7SanctionEncourue : Présent contenu 300 000 €
+    -- ConsoL132_7HorsChamp : Absent
+    -- ConsoL132_7SanctionÀQualifier : Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_7RefusEtabli:
+  cas champ d'application ConsoL132_7
+
+champ d'application TestConsoL132_7RefusEtabli:
+  # LEGIARTI000032227110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : refus établi, valeurs choisies pour le test, absentes du texte ; deux ans et 300 000 €.
+  définition cas.refus_de_communication_des_éléments_de_justification_ou_des_publicités_diffusées_dans_les_conditions_prévues_à_L132_6 égal à Présent contenu vrai
+  assertion cas.issue = ConsoL132_7SanctionEncourue
+  assertion cas.emprisonnement_maximal_en_annees = Présent contenu 2
+  assertion cas.amende_fixe_encourue = Présent contenu 300 000 €
+
+#[test]
+déclaration champ d'application TestConsoL132_7RefusNonEtabli:
+  cas champ d'application ConsoL132_7
+
+champ d'application TestConsoL132_7RefusNonEtabli:
+  # LEGIARTI000032227110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : refus non établi, aucune peine n’est prononcée et la sortie n’est pas 0 €.
+  définition cas.refus_de_communication_des_éléments_de_justification_ou_des_publicités_diffusées_dans_les_conditions_prévues_à_L132_6 égal à Présent contenu faux
+  assertion cas.issue = ConsoL132_7HorsChamp
+  assertion cas.emprisonnement_maximal_en_annees = Absent
+  assertion cas.amende_fixe_encourue = Absent
+
+#[test]
+déclaration champ d'application TestConsoL132_7QualificationAbsente:
+  cas champ d'application ConsoL132_7
+
+champ d'application TestConsoL132_7QualificationAbsente:
+  # LEGIARTI000032227110, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : qualification non reçue, l’issue reste à qualifier.
+  définition cas.refus_de_communication_des_éléments_de_justification_ou_des_publicités_diffusées_dans_les_conditions_prévues_à_L132_6 égal à Absent
+  assertion cas.issue = ConsoL132_7SanctionÀQualifier
+  assertion cas.emprisonnement_maximal_en_annees = Absent
+  assertion cas.amende_fixe_encourue = Absent
+```

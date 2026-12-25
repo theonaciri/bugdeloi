@@ -1,0 +1,110 @@
+#### Article L7123-2-1|LEGIARTI000031918223
+
+L'exercice de l'activité de mannequin est conditionné à la délivrance d'un certificat médical. Ce certificat atteste que l'évaluation globale de l'état de santé du mannequin, évalué notamment au regard de son indice de masse corporelle, est compatible avec l'exercice de son métier. Un arrêté des ministres chargés de la santé et du travail, pris après avis de la Haute Autorité de santé, définit les modalités d'application du premier alinéa.
+
+Interface `TravL7123_2_1@v1`. Version applicable à compter du 2016-01-28, sans date de fin connue.
+
+L’appelant indique si un certificat médical a été délivré et, le cas échéant, si l’évaluation globale de l’état de santé a été appréciée compatible avec l’exercice du métier de mannequin ; la sortie autorise l’exercice, le refuse, ou laisse l’autorisation à qualifier faute d’appréciation reçue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravL7123_2_1AutorisationExercice:
+  -- ExerciceDeLActivitéDeMannequinAutorisé
+  -- ExerciceDeLActivitéDeMannequinNonAutorisé
+  -- AutorisationDExerciceÀQualifier
+
+déclaration champ d'application TravL7123_2_1:
+  entrée date_d_application contenu date
+  entrée certificat_médical_délivré contenu booléen
+  entrée appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier contenu optionnel de booléen
+  résultat autorisation_d_exercice_de_l_activité_de_mannequin contenu TravL7123_2_1AutorisationExercice
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravL7123_2_1:
+  # LEGIARTI000031918223, version applicable du 2016-01-28 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-28|
+
+  # Article L. 7123-2-1, premier alinéa : sans certificat médical délivré, l’exercice de l’activité de mannequin n’est pas autorisé.
+  définition autorisation_d_exercice_de_l_activité_de_mannequin sous condition non certificat_médical_délivré conséquence égal à ExerciceDeLActivitéDeMannequinNonAutorisé
+
+  # Article L. 7123-2-1, premier et deuxième alinéas : certificat délivré mais appréciation de compatibilité non reçue, l’autorisation reste à qualifier.
+  définition autorisation_d_exercice_de_l_activité_de_mannequin sous condition certificat_médical_délivré et (appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier = Absent) conséquence égal à AutorisationDExerciceÀQualifier
+
+  # Article L. 7123-2-1, deuxième alinéa : l’évaluation globale de l’état de santé est appréciée compatible avec l’exercice du métier.
+  définition autorisation_d_exercice_de_l_activité_de_mannequin sous condition certificat_médical_délivré et (appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier = Présent contenu vrai) conséquence égal à ExerciceDeLActivitéDeMannequinAutorisé
+
+  # Article L. 7123-2-1, deuxième alinéa : l’évaluation globale de l’état de santé est appréciée incompatible avec l’exercice du métier.
+  définition autorisation_d_exercice_de_l_activité_de_mannequin sous condition certificat_médical_délivré et (appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier = Présent contenu faux) conséquence égal à ExerciceDeLActivitéDeMannequinNonAutorisé
+
+#[test]
+déclaration champ d'application TestTravL7123_2_1CertificatEtCompatibilite:
+  essai champ d'application TravL7123_2_1
+
+champ d'application TestTravL7123_2_1CertificatEtCompatibilite:
+  # LEGIARTI000031918223, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; certificat délivré et compatibilité appréciée vraie donnent l’autorisation.
+  définition essai.certificat_médical_délivré égal à vrai
+  définition essai.appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier égal à Présent contenu vrai
+  assertion essai.autorisation_d_exercice_de_l_activité_de_mannequin = ExerciceDeLActivitéDeMannequinAutorisé
+
+#[test]
+déclaration champ d'application TestTravL7123_2_1CertificatEtIncompatibilite:
+  essai champ d'application TravL7123_2_1
+
+champ d'application TestTravL7123_2_1CertificatEtIncompatibilite:
+  # LEGIARTI000031918223, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; certificat délivré et compatibilité appréciée fausse donnent le refus.
+  définition essai.certificat_médical_délivré égal à vrai
+  définition essai.appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier égal à Présent contenu faux
+  assertion essai.autorisation_d_exercice_de_l_activité_de_mannequin = ExerciceDeLActivitéDeMannequinNonAutorisé
+
+#[test]
+déclaration champ d'application TestTravL7123_2_1CertificatSansAppreciation:
+  essai champ d'application TravL7123_2_1
+
+champ d'application TestTravL7123_2_1CertificatSansAppreciation:
+  # LEGIARTI000031918223, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; certificat délivré sans appréciation reçue laisse l’autorisation à qualifier.
+  définition essai.certificat_médical_délivré égal à vrai
+  définition essai.appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier égal à Absent
+  assertion essai.autorisation_d_exercice_de_l_activité_de_mannequin = AutorisationDExerciceÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL7123_2_1SansCertificatSansAppreciation:
+  essai champ d'application TravL7123_2_1
+
+champ d'application TestTravL7123_2_1SansCertificatSansAppreciation:
+  # LEGIARTI000031918223, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le défaut connu de certificat conclut au refus avant l’inconnue sur la compatibilité.
+  définition essai.certificat_médical_délivré égal à faux
+  définition essai.appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier égal à Absent
+  assertion essai.autorisation_d_exercice_de_l_activité_de_mannequin = ExerciceDeLActivitéDeMannequinNonAutorisé
+
+#[test]
+déclaration champ d'application TestTravL7123_2_1SansCertificatCompatibiliteVraie:
+  essai champ d'application TravL7123_2_1
+
+champ d'application TestTravL7123_2_1SansCertificatCompatibiliteVraie:
+  # LEGIARTI000031918223, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le défaut de certificat prime sur une compatibilité appréciée vraie.
+  définition essai.certificat_médical_délivré égal à faux
+  définition essai.appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier égal à Présent contenu vrai
+  assertion essai.autorisation_d_exercice_de_l_activité_de_mannequin = ExerciceDeLActivitéDeMannequinNonAutorisé
+
+#[test]
+déclaration champ d'application TestTravL7123_2_1SansCertificatIncompatibilite:
+  essai champ d'application TravL7123_2_1
+
+champ d'application TestTravL7123_2_1SansCertificatIncompatibilite:
+  # LEGIARTI000031918223, date de début de la version : le cas s’applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-01-28|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le défaut de certificat prime sur une compatibilité appréciée fausse.
+  définition essai.certificat_médical_délivré égal à faux
+  définition essai.appréciation_évaluation_globale_de_l_état_de_santé_compatible_avec_l_exercice_du_métier égal à Présent contenu faux
+  assertion essai.autorisation_d_exercice_de_l_activité_de_mannequin = ExerciceDeLActivitéDeMannequinNonAutorisé
+```

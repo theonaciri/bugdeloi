@@ -1,0 +1,123 @@
+#### Article L4532-7|LEGIARTI000006903269
+
+Pour les opérations de bâtiment ou de génie civil entreprises par un particulier pour son usage personnel, celui de son conjoint, partenaire lié par un pacte civil de solidarité, concubin ou de ses ascendants ou descendants, la coordination est assurée : 1° Lorsqu'il s'agit d'opérations soumises à l'obtention d'un permis de construire, par la personne chargée de la maîtrise d'oeuvre pendant la phase de conception, d'étude et d'élaboration du projet, et par la personne qui assure effectivement la maîtrise du chantier pendant la phase de réalisation de l'ouvrage ; 2° Lorsqu'il s'agit d'opérations non soumises à l'obtention d'un permis de construire, par l'un des entrepreneurs présents sur le chantier au cours des travaux.
+
+Interface `CoordinationParticulierL4532_7@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la qualité de l'opération (soumise ou non à un permis de construire), la phase des travaux et la liste des entrepreneurs présents sur le chantier. La sortie désigne la fonction qui assure la coordination et, hors permis, l'ensemble des entrepreneurs candidats.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération PhaseDesTravaux:
+  -- ConceptionÉtudeÉlaboration
+  -- Réalisation
+
+déclaration énumération TitulaireDeLaCoordination:
+  -- ParLeMaîtreDOeuvre
+  -- ParLeMaîtreDeChantier
+  -- ParUnEntrepreneur
+  -- ParAucunEntrepreneur
+
+déclaration champ d'application CoordinationParticulierL4532_7:
+  entrée date_d_application contenu date
+  entrée opération_soumise_à_permis_de_construire contenu booléen
+  entrée phase_des_travaux contenu PhaseDesTravaux
+  entrée entrepreneurs_présents_sur_le_chantier contenu liste de entier
+  interne présence_d_entrepreneurs contenu booléen
+  résultat coordination_assurée_par contenu TitulaireDeLaCoordination
+  résultat entrepreneurs_pouvant_assurer_la_coordination contenu liste de entier
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application CoordinationParticulierL4532_7:
+  # LEGIARTI000006903269, version applicable du 2008-05-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L4532-7, 2° : « l'un des entrepreneurs présents » suppose au moins un entrepreneur.
+  définition présence_d_entrepreneurs égal à (nombre de entrepreneurs_présents_sur_le_chantier) > 0
+
+  # Article L4532-7, 1° : opérations soumises à permis, pendant la phase de conception, d'étude et d'élaboration du projet.
+  définition coordination_assurée_par sous condition
+    opération_soumise_à_permis_de_construire et phase_des_travaux = ConceptionÉtudeÉlaboration
+    conséquence égal à ParLeMaîtreDOeuvre
+
+  # Article L4532-7, 1° : opérations soumises à permis, pendant la phase de réalisation de l'ouvrage.
+  définition coordination_assurée_par sous condition
+    opération_soumise_à_permis_de_construire et phase_des_travaux = Réalisation
+    conséquence égal à ParLeMaîtreDeChantier
+
+  # Article L4532-7, 2° : opérations non soumises à permis, avec au moins un entrepreneur présent.
+  définition coordination_assurée_par sous condition
+    non opération_soumise_à_permis_de_construire et présence_d_entrepreneurs
+    conséquence égal à ParUnEntrepreneur
+
+  # Article L4532-7, 2° : opérations non soumises à permis, sans entrepreneur présent.
+  définition coordination_assurée_par sous condition
+    non opération_soumise_à_permis_de_construire et non présence_d_entrepreneurs
+    conséquence égal à ParAucunEntrepreneur
+
+  # Article L4532-7, 1° : sous permis, aucun entrepreneur n'est candidat à la coordination.
+  définition entrepreneurs_pouvant_assurer_la_coordination sous condition
+    opération_soumise_à_permis_de_construire
+    conséquence égal à []
+
+  # Article L4532-7, 2° : hors permis, la liste reçue des entrepreneurs présents (sans doublon) est candidate.
+  définition entrepreneurs_pouvant_assurer_la_coordination sous condition
+    non opération_soumise_à_permis_de_construire
+    conséquence égal à entrepreneurs_présents_sur_le_chantier
+
+#[test]
+déclaration champ d'application TestCoordinationParticulierL4532_7PermisConception:
+  cas champ d'application CoordinationParticulierL4532_7
+
+champ d'application TestCoordinationParticulierL4532_7PermisConception:
+  # LEGIARTI000006903269, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sous permis, la phase de conception désigne la maîtrise d'oeuvre et la liste des entrepreneurs est sans effet.
+  définition cas.opération_soumise_à_permis_de_construire égal à vrai
+  définition cas.phase_des_travaux égal à ConceptionÉtudeÉlaboration
+  définition cas.entrepreneurs_présents_sur_le_chantier égal à [12; 34]
+  assertion cas.coordination_assurée_par = ParLeMaîtreDOeuvre
+  assertion (nombre de cas.entrepreneurs_pouvant_assurer_la_coordination) = 0
+
+#[test]
+déclaration champ d'application TestCoordinationParticulierL4532_7PermisRéalisation:
+  cas champ d'application CoordinationParticulierL4532_7
+
+champ d'application TestCoordinationParticulierL4532_7PermisRéalisation:
+  # LEGIARTI000006903269, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sous permis, la phase de réalisation désigne la maîtrise du chantier.
+  définition cas.opération_soumise_à_permis_de_construire égal à vrai
+  définition cas.phase_des_travaux égal à Réalisation
+  définition cas.entrepreneurs_présents_sur_le_chantier égal à [7]
+  assertion cas.coordination_assurée_par = ParLeMaîtreDeChantier
+  assertion (nombre de cas.entrepreneurs_pouvant_assurer_la_coordination) = 0
+
+#[test]
+déclaration champ d'application TestCoordinationParticulierL4532_7SansPermisAvecEntrepreneurs:
+  cas champ d'application CoordinationParticulierL4532_7
+
+champ d'application TestCoordinationParticulierL4532_7SansPermisAvecEntrepreneurs:
+  # LEGIARTI000006903269, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors permis, la phase est sans effet et les deux entrepreneurs présents sont candidats.
+  définition cas.opération_soumise_à_permis_de_construire égal à faux
+  définition cas.phase_des_travaux égal à Réalisation
+  définition cas.entrepreneurs_présents_sur_le_chantier égal à [5; 9]
+  assertion cas.coordination_assurée_par = ParUnEntrepreneur
+  assertion (nombre de cas.entrepreneurs_pouvant_assurer_la_coordination) = 2
+
+#[test]
+déclaration champ d'application TestCoordinationParticulierL4532_7SansPermisSansEntrepreneur:
+  cas champ d'application CoordinationParticulierL4532_7
+
+champ d'application TestCoordinationParticulierL4532_7SansPermisSansEntrepreneur:
+  # LEGIARTI000006903269, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors permis et sans entrepreneur, aucun titulaire n'est possible.
+  définition cas.opération_soumise_à_permis_de_construire égal à faux
+  définition cas.phase_des_travaux égal à ConceptionÉtudeÉlaboration
+  définition cas.entrepreneurs_présents_sur_le_chantier égal à []
+  assertion cas.coordination_assurée_par = ParAucunEntrepreneur
+  assertion (nombre de cas.entrepreneurs_pouvant_assurer_la_coordination) = 0
+```

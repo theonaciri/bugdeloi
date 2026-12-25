@@ -1,0 +1,187 @@
+#### Article L121-10|LEGIARTI000032227274
+
+Est interdit le fait d'abuser de la faiblesse ou de l'ignorance d'une personne pour se faire remettre, sans contreparties réelles, des sommes en numéraire ou par virement, des chèques bancaires ou postaux, des ordres de paiement par carte de paiement ou carte de crédit ou bien des valeurs mobilières, au sens de l'article 529 du code civil.
+
+Interface `ConsoL121_10@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit l'objet remis, les deux appréciations qualitatives (une valeur `Absent` signifie que la qualification n'est pas retenue) et la date d'application. La sortie distingue l'interdiction, la non-interdiction, le cas à qualifier et le hors-champ.
+
+```catala
+déclaration énumération ConsoL121_10ObjetRemis:
+  -- ConsoL121_10SommesEnNuméraire
+  -- ConsoL121_10SommesParVirement
+  -- ConsoL121_10ChèqueBancaire
+  -- ConsoL121_10ChèquePostal
+  -- ConsoL121_10OrdreDePaiementParCarteDePaiement
+  -- ConsoL121_10OrdreDePaiementParCarteDeCrédit
+  -- ConsoL121_10ValeurMobilièreAuSensDeL_Article529DuCodeCivil
+  -- ConsoL121_10AutreObjetNonVisé
+
+déclaration énumération ConsoL121_10Issue:
+  -- ConsoL121_10Interdit
+  -- ConsoL121_10NonInterdit
+  -- ConsoL121_10ÀQualifier
+  -- ConsoL121_10HorsChamp
+
+déclaration champ d'application ConsoL121_10:
+  entrée date_d_application contenu date
+  entrée objet_remis contenu ConsoL121_10ObjetRemis
+  entrée appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne contenu optionnel de booléen
+  entrée appréciation_absence_de_contreparties_réelles contenu optionnel de booléen
+  interne issue_des_appréciations contenu ConsoL121_10Issue
+  résultat issue contenu ConsoL121_10Issue
+
+champ d'application ConsoL121_10:
+  # LEGIARTI000032227274, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # LEGIARTI000032227274, alinéa unique : une appréciation fausse écarte l'interdiction.
+  définition issue_des_appréciations égal à
+    selon appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne sous forme
+    -- Présent contenu abus :
+      (si abus alors
+        (selon appréciation_absence_de_contreparties_réelles sous forme
+         -- Présent contenu absence : si absence alors ConsoL121_10Interdit sinon ConsoL121_10NonInterdit
+         -- Absent : ConsoL121_10ÀQualifier)
+      sinon ConsoL121_10NonInterdit)
+    -- Absent :
+      (selon appréciation_absence_de_contreparties_réelles sous forme
+       -- Présent contenu absence : si absence alors ConsoL121_10ÀQualifier sinon ConsoL121_10NonInterdit
+       -- Absent : ConsoL121_10ÀQualifier)
+
+  # LEGIARTI000032227274, alinéa unique : la prohibition ne vise que les objets énumérés.
+  définition issue égal à
+    selon objet_remis sous forme
+    -- ConsoL121_10AutreObjetNonVisé : ConsoL121_10HorsChamp
+    -- n'importe quel : issue_des_appréciations
+
+#[test]
+déclaration champ d'application TestInterditSommesEnNuméraire:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestInterditSommesEnNuméraire:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : objet nommé par l'article et deux qualifications retenues ; l'abus est interdit.
+  définition cas.objet_remis égal à ConsoL121_10SommesEnNuméraire
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Présent contenu vrai
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Présent contenu vrai
+  assertion cas.issue = ConsoL121_10Interdit
+
+#[test]
+déclaration champ d'application TestInterditSommesParVirement:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestInterditSommesParVirement:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : second objet nommé, avec les deux qualifications retenues ; l'abus est interdit.
+  définition cas.objet_remis égal à ConsoL121_10SommesParVirement
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Présent contenu vrai
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Présent contenu vrai
+  assertion cas.issue = ConsoL121_10Interdit
+
+#[test]
+déclaration champ d'application TestNonInterditAbusFaux:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestNonInterditAbusFaux:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : l'absence d'abus est établie ; l'interdiction est écartée.
+  définition cas.objet_remis égal à ConsoL121_10ChèqueBancaire
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Présent contenu faux
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Présent contenu vrai
+  assertion cas.issue = ConsoL121_10NonInterdit
+
+#[test]
+déclaration champ d'application TestNonInterditContrepartiesPrésentes:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestNonInterditContrepartiesPrésentes:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : des contreparties réelles existent ; l'interdiction est écartée.
+  définition cas.objet_remis égal à ConsoL121_10ChèquePostal
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Présent contenu vrai
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Présent contenu faux
+  assertion cas.issue = ConsoL121_10NonInterdit
+
+#[test]
+déclaration champ d'application TestNonInterditAbusAbsent:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestNonInterditAbusAbsent:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : contreparties réelles établies, abus non qualifié ; l'interdiction est écartée.
+  définition cas.objet_remis égal à ConsoL121_10SommesEnNuméraire
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Absent
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Présent contenu faux
+  assertion cas.issue = ConsoL121_10NonInterdit
+
+#[test]
+déclaration champ d'application TestNonInterditContrepartiesAbsentes:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestNonInterditContrepartiesAbsentes:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : absence d'abus établie, contreparties non qualifiées ; l'interdiction est écartée.
+  définition cas.objet_remis égal à ConsoL121_10SommesParVirement
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Présent contenu faux
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Absent
+  assertion cas.issue = ConsoL121_10NonInterdit
+
+#[test]
+déclaration champ d'application TestÀQualifierAbusAbsent:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestÀQualifierAbusAbsent:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : contreparties réelles absentes établies, abus non qualifié ; le cas reste à qualifier.
+  définition cas.objet_remis égal à ConsoL121_10OrdreDePaiementParCarteDePaiement
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Absent
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Présent contenu vrai
+  assertion cas.issue = ConsoL121_10ÀQualifier
+
+#[test]
+déclaration champ d'application TestÀQualifierContrepartiesAbsentes:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestÀQualifierContrepartiesAbsentes:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : abus établi, contreparties non qualifiées ; le cas reste à qualifier.
+  définition cas.objet_remis égal à ConsoL121_10OrdreDePaiementParCarteDeCrédit
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Présent contenu vrai
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Absent
+  assertion cas.issue = ConsoL121_10ÀQualifier
+
+#[test]
+déclaration champ d'application TestÀQualifierLesDeuxAbsentes:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestÀQualifierLesDeuxAbsentes:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucune des deux qualifications n'est retenue ; le cas reste à qualifier.
+  définition cas.objet_remis égal à ConsoL121_10ValeurMobilièreAuSensDeL_Article529DuCodeCivil
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Absent
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Absent
+  assertion cas.issue = ConsoL121_10ÀQualifier
+
+#[test]
+déclaration champ d'application TestHorsChampAutreObjet:
+  cas champ d'application ConsoL121_10
+
+champ d'application TestHorsChampAutreObjet:
+  # LEGIARTI000032227274, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : objet non visé ; le hors-champ l'emporte malgré les deux qualifications retenues.
+  définition cas.objet_remis égal à ConsoL121_10AutreObjetNonVisé
+  définition cas.appréciation_abus_de_la_faiblesse_ou_de_l_ignorance_d_une_personne égal à Présent contenu vrai
+  définition cas.appréciation_absence_de_contreparties_réelles égal à Présent contenu vrai
+  assertion cas.issue = ConsoL121_10HorsChamp
+```

@@ -32,6 +32,7 @@ const ROUTES = [
   '/experiences/impot-revenu',
   '/experiences/lisnard-2027',
   '/contributeurs',
+  '/certificats',
   '/modeles',
   '/join',
   '/join.txt',

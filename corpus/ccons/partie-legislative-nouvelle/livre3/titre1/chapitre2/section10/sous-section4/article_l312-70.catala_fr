@@ -1,0 +1,156 @@
+#### Article L312-70|LEGIARTI000032226029
+
+Lorsqu'une carte de paiement émise par un établissement de crédit est associée soit à un compte de dépôt et à un crédit renouvelable, soit à un compte de paiement et à un crédit renouvelable, l'utilisation du crédit résulte de l'accord exprès du consommateur exprimé lors du paiement avec la carte ou dans un délai raisonnable, à réception de l'état actualisé de l'exécution du contrat de crédit prévu à l'article L. 312-71.
+
+Interface `ConsoL312_70@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant fournit la configuration de la carte, l'expression de l'accord du consommateur et, le cas échéant, l'appréciation du délai raisonnable ; `issue` indique si l'utilisation du crédit résulte d'un accord exprès, n'en résulte pas, reste à qualifier, ou si l'article ne s'applique pas.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoL312_70ConfigurationDeLaCarte:
+  -- ConsoL312_70CompteDeDépôtEtCréditRenouvelable
+  -- ConsoL312_70CompteDePaiementEtCréditRenouvelable
+  -- ConsoL312_70AutreConfiguration
+
+déclaration énumération ConsoL312_70ExpressionDeLAccord:
+  -- ConsoL312_70AccordExpriméLorsDuPaiement
+  -- ConsoL312_70AccordExpriméAprèsRéceptionDeLÉtatActualisé
+  -- ConsoL312_70AucunAccordExprimé
+
+déclaration énumération ConsoL312_70Issue:
+  -- ConsoL312_70UtilisationRésulteDeLAccordExprès
+  -- ConsoL312_70UtilisationNeRésultePasDeLAccordExprès
+  -- ConsoL312_70UtilisationÀQualifier
+  -- ConsoL312_70HorsChamp
+
+déclaration champ d'application ConsoL312_70:
+  entrée date_d_application contenu date
+  entrée configuration_de_la_carte contenu ConsoL312_70ConfigurationDeLaCarte
+  entrée expression_de_l_accord_du_consommateur contenu ConsoL312_70ExpressionDeLAccord
+  entrée appréciation_délai_raisonnable_entre_réception_et_accord contenu optionnel de booléen
+  interne issue_pour_accord_après_réception contenu ConsoL312_70Issue
+  interne issue_pour_configuration_visée contenu ConsoL312_70Issue
+  résultat issue contenu ConsoL312_70Issue
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoL312_70:
+  # LEGIARTI000032226029, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L312-70 : à réception de l'état actualisé, l'accord n'est efficace que dans un délai raisonnable ; l'appréciation de ce délai est reçue en entrée et peut manquer.
+  définition issue_pour_accord_après_réception égal à
+    selon appréciation_délai_raisonnable_entre_réception_et_accord sous forme
+    # Article L312-70 : le caractère raisonnable du délai n'est pas qualifié.
+    -- Absent : ConsoL312_70UtilisationÀQualifier
+    # Article L312-70 : le délai est qualifié, raisonnable ou non.
+    -- Présent contenu dans_le_délai : (si dans_le_délai alors ConsoL312_70UtilisationRésulteDeLAccordExprès sinon ConsoL312_70UtilisationNeRésultePasDeLAccordExprès)
+
+  # Article L312-70 : la carte est associée à un compte de dépôt ou de paiement et à un crédit renouvelable ; l'utilisation du crédit résulte de l'accord exprès du consommateur.
+  définition issue_pour_configuration_visée égal à
+    selon expression_de_l_accord_du_consommateur sous forme
+    # Article L312-70 : accord exprès exprimé lors du paiement avec la carte.
+    -- ConsoL312_70AccordExpriméLorsDuPaiement : ConsoL312_70UtilisationRésulteDeLAccordExprès
+    # Article L312-70 : aucun accord exprès du consommateur n'est exprimé.
+    -- ConsoL312_70AucunAccordExprimé : ConsoL312_70UtilisationNeRésultePasDeLAccordExprès
+    # Article L312-70 : accord exprimé à réception de l'état actualisé de l'exécution du contrat de crédit prévu à l'article L. 312-71.
+    -- ConsoL312_70AccordExpriméAprèsRéceptionDeLÉtatActualisé : issue_pour_accord_après_réception
+
+  # Article L312-70 : hors des deux configurations visées, l'article ne s'applique pas.
+  définition issue égal à
+    selon configuration_de_la_carte sous forme
+    -- ConsoL312_70AutreConfiguration : ConsoL312_70HorsChamp
+    -- ConsoL312_70CompteDeDépôtEtCréditRenouvelable : issue_pour_configuration_visée
+    -- ConsoL312_70CompteDePaiementEtCréditRenouvelable : issue_pour_configuration_visée
+
+#[test]
+déclaration champ d'application TestConsoL312_70CompteDeDépôtEtPaiement:
+  cas champ d'application ConsoL312_70
+
+champ d'application TestConsoL312_70CompteDeDépôtEtPaiement:
+  # LEGIARTI000032226029, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte associée à un compte de dépôt et à un crédit renouvelable, accord exprimé lors du paiement.
+  définition cas.configuration_de_la_carte égal à ConsoL312_70CompteDeDépôtEtCréditRenouvelable
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_70AccordExpriméLorsDuPaiement
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Absent
+  assertion cas.issue = ConsoL312_70UtilisationRésulteDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_70CompteDePaiement:
+  cas champ d'application ConsoL312_70
+
+champ d'application TestConsoL312_70CompteDePaiement:
+  # LEGIARTI000032226029, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; carte associée à un compte de paiement et à un crédit renouvelable, accord lors du paiement : l'appréciation du délai ne joue pas.
+  définition cas.configuration_de_la_carte égal à ConsoL312_70CompteDePaiementEtCréditRenouvelable
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_70AccordExpriméLorsDuPaiement
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Présent contenu faux
+  assertion cas.issue = ConsoL312_70UtilisationRésulteDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_70AutreConfiguration:
+  cas champ d'application ConsoL312_70
+
+champ d'application TestConsoL312_70AutreConfiguration:
+  # LEGIARTI000032226029, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la carte n'est associée à aucune des deux configurations visées.
+  définition cas.configuration_de_la_carte égal à ConsoL312_70AutreConfiguration
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_70AccordExpriméLorsDuPaiement
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Absent
+  assertion cas.issue = ConsoL312_70HorsChamp
+
+#[test]
+déclaration champ d'application TestConsoL312_70AucunAccord:
+  cas champ d'application ConsoL312_70
+
+champ d'application TestConsoL312_70AucunAccord:
+  # LEGIARTI000032226029, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun accord exprès n'est exprimé, même si un délai est qualifié.
+  définition cas.configuration_de_la_carte égal à ConsoL312_70CompteDeDépôtEtCréditRenouvelable
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_70AucunAccordExprimé
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Présent contenu vrai
+  assertion cas.issue = ConsoL312_70UtilisationNeRésultePasDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_70DélaiRaisonnable:
+  cas champ d'application ConsoL312_70
+
+champ d'application TestConsoL312_70DélaiRaisonnable:
+  # LEGIARTI000032226029, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord exprimé à réception de l'état actualisé dans un délai qualifié raisonnable.
+  définition cas.configuration_de_la_carte égal à ConsoL312_70CompteDeDépôtEtCréditRenouvelable
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_70AccordExpriméAprèsRéceptionDeLÉtatActualisé
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Présent contenu vrai
+  assertion cas.issue = ConsoL312_70UtilisationRésulteDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_70DélaiNonRaisonnable:
+  cas champ d'application ConsoL312_70
+
+champ d'application TestConsoL312_70DélaiNonRaisonnable:
+  # LEGIARTI000032226029, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord exprimé à réception de l'état actualisé hors d'un délai raisonnable.
+  définition cas.configuration_de_la_carte égal à ConsoL312_70CompteDePaiementEtCréditRenouvelable
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_70AccordExpriméAprèsRéceptionDeLÉtatActualisé
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Présent contenu faux
+  assertion cas.issue = ConsoL312_70UtilisationNeRésultePasDeLAccordExprès
+
+#[test]
+déclaration champ d'application TestConsoL312_70DélaiNonQualifié:
+  cas champ d'application ConsoL312_70
+
+champ d'application TestConsoL312_70DélaiNonQualifié:
+  # LEGIARTI000032226029, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; accord exprimé à réception de l'état actualisé sans que le caractère raisonnable du délai soit qualifié.
+  définition cas.configuration_de_la_carte égal à ConsoL312_70CompteDePaiementEtCréditRenouvelable
+  définition cas.expression_de_l_accord_du_consommateur égal à ConsoL312_70AccordExpriméAprèsRéceptionDeLÉtatActualisé
+  définition cas.appréciation_délai_raisonnable_entre_réception_et_accord égal à Absent
+  assertion cas.issue = ConsoL312_70UtilisationÀQualifier
+```

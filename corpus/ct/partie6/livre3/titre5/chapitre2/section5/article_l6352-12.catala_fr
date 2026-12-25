@@ -1,0 +1,185 @@
+#### Article L6352-12|LEGIARTI000006904409
+
+Lorsque la publicité réalisée par un organisme de formation fait mention de la déclaration d'activité, elle doit l'être sous la seule forme : "Enregistrée sous le numéro... Cet enregistrement ne vaut pas agrément de l'Etat."
+
+Interface `PublicitéOrganismeFormationL6352_12@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+L'appelant décrit la publicité et chacun des éléments de la mention ; les sorties indiquent si l'obligation de forme s'applique, si la mention est conforme et, sinon, quels éléments manquent. L'exactitude du numéro de déclaration est reçue en fait, l'article ne donnant aucune règle pour le calculer.
+
+```catala
+déclaration énumération PublicitéOrganismeFormationL6352_12ÉlémentManquant:
+  -- NuméroDeDéclaration
+  -- AvertissementAgrément
+  -- ExclusivitéDeLaForme
+
+déclaration énumération PublicitéOrganismeFormationL6352_12ÉtatDeLaMention:
+  -- Conforme
+  -- NonConforme
+  -- HorsChamp
+
+déclaration champ d'application PublicitéOrganismeFormationL6352_12:
+  entrée date_d_application contenu date
+  entrée publicité_par_organisme_de_formation contenu booléen
+  entrée publicité_mentionne_déclaration_activité contenu booléen
+  entrée mention_indique_numéro_déclaration contenu booléen
+  entrée mention_indique_avertissement_agrément contenu booléen
+  entrée mention_sous_autre_forme contenu booléen
+  résultat obligation_de_forme_applicable contenu booléen
+  résultat état_de_la_mention contenu PublicitéOrganismeFormationL6352_12ÉtatDeLaMention
+  résultat éléments_manquants contenu liste de PublicitéOrganismeFormationL6352_12ÉlémentManquant
+
+champ d'application PublicitéOrganismeFormationL6352_12:
+  # LEGIARTI000006904409, version applicable du 2008-05-01 : aucune date de fin connue n'est opposable.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6352-12, alinéa unique : l'obligation de forme suppose une publicité d'organisme de formation
+  # qui mentionne la déclaration d'activité.
+  définition obligation_de_forme_applicable égal à
+    publicité_par_organisme_de_formation et publicité_mentionne_déclaration_activité
+
+  # Article L6352-12, alinéa unique : la mention est conforme si elle réunit les deux éléments exigés
+  # et n'emploie aucune autre forme.
+  définition état_de_la_mention égal à
+    si non obligation_de_forme_applicable alors HorsChamp
+    sinon si (mention_indique_numéro_déclaration et mention_indique_avertissement_agrément et non mention_sous_autre_forme) alors Conforme
+    sinon NonConforme
+
+  # Article L6352-12, alinéa unique : hors champ ou mention conforme, la liste est vide ; sinon
+  # chaque élément qui fait défaut est listé dans l'ordre de l'énumération, sans priorité entre eux.
+  définition éléments_manquants égal à
+    si non obligation_de_forme_applicable alors []
+    sinon si (mention_indique_numéro_déclaration et mention_indique_avertissement_agrément et non mention_sous_autre_forme) alors []
+    sinon si mention_indique_numéro_déclaration et mention_indique_avertissement_agrément alors [ExclusivitéDeLaForme]
+    sinon si mention_indique_numéro_déclaration et mention_sous_autre_forme alors [AvertissementAgrément; ExclusivitéDeLaForme]
+    sinon si mention_indique_numéro_déclaration alors [AvertissementAgrément]
+    sinon si mention_indique_avertissement_agrément et mention_sous_autre_forme alors [NuméroDeDéclaration; ExclusivitéDeLaForme]
+    sinon si mention_indique_avertissement_agrément alors [NuméroDeDéclaration]
+    sinon si mention_sous_autre_forme alors [NuméroDeDéclaration; AvertissementAgrément; ExclusivitéDeLaForme]
+    sinon [NuméroDeDéclaration; AvertissementAgrément]
+
+#[test]
+déclaration champ d'application TestPublicitéOrganismeFormationL6352_12Conforme:
+  x champ d'application PublicitéOrganismeFormationL6352_12
+
+champ d'application TestPublicitéOrganismeFormationL6352_12Conforme:
+  # LEGIARTI000006904409, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : publicité d'un organisme de formation, mention complète et exclusive ;
+  # les deux éléments exigés sont présents, aucun ne manque.
+  définition x.publicité_par_organisme_de_formation égal à vrai
+  définition x.publicité_mentionne_déclaration_activité égal à vrai
+  définition x.mention_indique_numéro_déclaration égal à vrai
+  définition x.mention_indique_avertissement_agrément égal à vrai
+  définition x.mention_sous_autre_forme égal à faux
+  assertion x.obligation_de_forme_applicable = vrai
+  assertion x.état_de_la_mention = Conforme
+  assertion (nombre de x.éléments_manquants) = 0
+
+#[test]
+déclaration champ d'application TestPublicitéOrganismeFormationL6352_12HorsChampOrganisme:
+  x champ d'application PublicitéOrganismeFormationL6352_12
+
+champ d'application TestPublicitéOrganismeFormationL6352_12HorsChampOrganisme:
+  # LEGIARTI000006904409, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la publicité n'émane pas d'un organisme de formation.
+  définition x.publicité_par_organisme_de_formation égal à faux
+  définition x.publicité_mentionne_déclaration_activité égal à vrai
+  définition x.mention_indique_numéro_déclaration égal à vrai
+  définition x.mention_indique_avertissement_agrément égal à vrai
+  définition x.mention_sous_autre_forme égal à faux
+  assertion x.obligation_de_forme_applicable = faux
+  assertion x.état_de_la_mention = HorsChamp
+  assertion (nombre de x.éléments_manquants) = 0
+
+#[test]
+déclaration champ d'application TestPublicitéOrganismeFormationL6352_12HorsChampDéclaration:
+  x champ d'application PublicitéOrganismeFormationL6352_12
+
+champ d'application TestPublicitéOrganismeFormationL6352_12HorsChampDéclaration:
+  # LEGIARTI000006904409, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la publicité ne mentionne pas la déclaration d'activité.
+  définition x.publicité_par_organisme_de_formation égal à vrai
+  définition x.publicité_mentionne_déclaration_activité égal à faux
+  définition x.mention_indique_numéro_déclaration égal à vrai
+  définition x.mention_indique_avertissement_agrément égal à vrai
+  définition x.mention_sous_autre_forme égal à faux
+  assertion x.obligation_de_forme_applicable = faux
+  assertion x.état_de_la_mention = HorsChamp
+  assertion (nombre de x.éléments_manquants) = 0
+
+#[test]
+déclaration champ d'application TestPublicitéOrganismeFormationL6352_12NuméroManquant:
+  x champ d'application PublicitéOrganismeFormationL6352_12
+
+champ d'application TestPublicitéOrganismeFormationL6352_12NuméroManquant:
+  # LEGIARTI000006904409, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la mention omet le numéro de la déclaration.
+  définition x.publicité_par_organisme_de_formation égal à vrai
+  définition x.publicité_mentionne_déclaration_activité égal à vrai
+  définition x.mention_indique_numéro_déclaration égal à faux
+  définition x.mention_indique_avertissement_agrément égal à vrai
+  définition x.mention_sous_autre_forme égal à faux
+  assertion x.obligation_de_forme_applicable = vrai
+  assertion x.état_de_la_mention = NonConforme
+  assertion (nombre de x.éléments_manquants) = 1
+  assertion (existe e parmi x.éléments_manquants tel que e = NuméroDeDéclaration)
+
+#[test]
+déclaration champ d'application TestPublicitéOrganismeFormationL6352_12AvertissementManquant:
+  x champ d'application PublicitéOrganismeFormationL6352_12
+
+champ d'application TestPublicitéOrganismeFormationL6352_12AvertissementManquant:
+  # LEGIARTI000006904409, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la mention omet l'avertissement sur l'agrément.
+  définition x.publicité_par_organisme_de_formation égal à vrai
+  définition x.publicité_mentionne_déclaration_activité égal à vrai
+  définition x.mention_indique_numéro_déclaration égal à vrai
+  définition x.mention_indique_avertissement_agrément égal à faux
+  définition x.mention_sous_autre_forme égal à faux
+  assertion x.obligation_de_forme_applicable = vrai
+  assertion x.état_de_la_mention = NonConforme
+  assertion (nombre de x.éléments_manquants) = 1
+  assertion (existe e parmi x.éléments_manquants tel que e = AvertissementAgrément)
+
+#[test]
+déclaration champ d'application TestPublicitéOrganismeFormationL6352_12AutreForme:
+  x champ d'application PublicitéOrganismeFormationL6352_12
+
+champ d'application TestPublicitéOrganismeFormationL6352_12AutreForme:
+  # LEGIARTI000006904409, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : la déclaration est aussi mentionnée sous une autre forme.
+  définition x.publicité_par_organisme_de_formation égal à vrai
+  définition x.publicité_mentionne_déclaration_activité égal à vrai
+  définition x.mention_indique_numéro_déclaration égal à vrai
+  définition x.mention_indique_avertissement_agrément égal à vrai
+  définition x.mention_sous_autre_forme égal à vrai
+  assertion x.obligation_de_forme_applicable = vrai
+  assertion x.état_de_la_mention = NonConforme
+  assertion (nombre de x.éléments_manquants) = 1
+  assertion (existe e parmi x.éléments_manquants tel que e = ExclusivitéDeLaForme)
+
+#[test]
+déclaration champ d'application TestPublicitéOrganismeFormationL6352_12TousManquants:
+  x champ d'application PublicitéOrganismeFormationL6352_12
+
+champ d'application TestPublicitéOrganismeFormationL6352_12TousManquants:
+  # LEGIARTI000006904409, date de début de la version : le cas s'applique dès le premier jour.
+  définition x.date_d_application égal à |2008-05-01|
+  # Cas d'essai synthétique : aucun élément exigé n'est présent et une autre forme est employée.
+  définition x.publicité_par_organisme_de_formation égal à vrai
+  définition x.publicité_mentionne_déclaration_activité égal à vrai
+  définition x.mention_indique_numéro_déclaration égal à faux
+  définition x.mention_indique_avertissement_agrément égal à faux
+  définition x.mention_sous_autre_forme égal à vrai
+  assertion x.obligation_de_forme_applicable = vrai
+  assertion x.état_de_la_mention = NonConforme
+  assertion (nombre de x.éléments_manquants) = 3
+  assertion (existe e parmi x.éléments_manquants tel que e = NuméroDeDéclaration)
+  assertion (existe e parmi x.éléments_manquants tel que e = AvertissementAgrément)
+  assertion (existe e parmi x.éléments_manquants tel que e = ExclusivitéDeLaForme)
+```

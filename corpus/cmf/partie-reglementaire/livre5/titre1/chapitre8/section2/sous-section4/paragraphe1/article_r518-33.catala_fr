@@ -1,0 +1,230 @@
+#### Article R518-33|LEGIARTI000006685365
+
+Les préposés de la Caisse des dépôts et consignations ne peuvent refuser les remises réclamées que dans les cas suivants : 1° Sur le fondement d'opposition dans leurs mains, soit sur la généralité de la consignation, soit sur la portion réclamée, soit sur la personne requérante ; 2° Sur le défaut de régularité des pièces produites à l'appui de la demande de paiement. Ils doivent, dans ce cas, avant l'expiration du dixième jour, dénoncer lesdites oppositions ou irrégularités aux requérants, par signification au domicile élu, et ne sont contraignables que dix jours après la signification des mainlevées ou du rapport des pièces régularisées.
+
+Interface `RefusRemise518_33@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+```catala
+déclaration énumération RefusRemise518_33Motif:
+  -- OppositionSurLaGénéralitéDeLaConsignation
+  -- OppositionSurLaPortionRéclamée
+  -- OppositionSurLaPersonneRequérante
+  -- DéfautDeRégularitéDesPièces
+
+déclaration énumération RefusRemise518_33DécompteDuDélai:
+  -- JourDuRefusPremierJour
+  -- LendemainDuRefusPremierJour
+
+déclaration énumération RefusRemise518_33VoieDeDénonciation:
+  -- SignificationAuDomicileÉlu
+  -- AutreVoie
+
+déclaration champ d'application RefusRemise518_33:
+  entrée date_d_application contenu date
+  entrée date_du_refus contenu date
+  entrée appréciation_décompte_du_délai contenu optionnel de RefusRemise518_33DécompteDuDélai
+  entrée motifs_invoqués contenu liste de RefusRemise518_33Motif
+  entrée date_de_dénonciation_aux_requérants contenu optionnel de date
+  entrée voie_de_dénonciation contenu optionnel de RefusRemise518_33VoieDeDénonciation
+  entrée date_de_signification_des_mainlevées_ou_du_rapport_des_pièces contenu optionnel de date
+  entrée date_d_observation contenu date
+  résultat refus_recevable contenu booléen
+  résultat dénonciation_à_temps contenu optionnel de booléen
+  résultat dénonciation_par_voie_conforme contenu optionnel de booléen
+  résultat préposés_contraignables contenu optionnel de booléen
+  interne date_limite_si_jour_du_refus_premier_jour contenu date
+  interne date_limite_si_lendemain_du_refus_premier_jour contenu date
+  interne dénonciation_à_temps_si_jour_du_refus_premier_jour contenu optionnel de booléen
+  interne dénonciation_à_temps_si_lendemain_du_refus_premier_jour contenu optionnel de booléen
+
+champ d'application RefusRemise518_33:
+  # LEGIARTI000006685365, version applicable du 2005-08-25 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # CMF, article R518-33, alinéa 1 : le refus n'est recevable que dans les quatre cas limitativement énumérés ; une liste vide n'en invoque aucun.
+  définition refus_recevable égal à (nombre de motifs_invoqués) > 0
+
+  # CMF, article R518-33, alinéa 1 : si le jour du refus est le premier jour, le dixième jour est neuf jours après.
+  définition date_limite_si_jour_du_refus_premier_jour égal à date_du_refus + 9 jour
+
+  # CMF, article R518-33, alinéa 1 : si le lendemain du refus est le premier jour, le dixième jour est dix jours après.
+  définition date_limite_si_lendemain_du_refus_premier_jour égal à date_du_refus + 10 jour
+
+  # CMF, article R518-33, alinéa 1 : la dénonciation doit être postérieure au refus qu'elle dénonce et au plus tard le dixième jour, jour du refus compté.
+  définition dénonciation_à_temps_si_jour_du_refus_premier_jour égal à
+    selon date_de_dénonciation_aux_requérants sous forme
+    -- Présent contenu date_de_la_dénonciation : Présent contenu ((date_du_refus <= date_de_la_dénonciation) et (date_de_la_dénonciation <= date_limite_si_jour_du_refus_premier_jour))
+    -- Absent : Absent
+
+  # CMF, article R518-33, alinéa 1 : même règle si le lendemain du refus est le premier jour.
+  définition dénonciation_à_temps_si_lendemain_du_refus_premier_jour égal à
+    selon date_de_dénonciation_aux_requérants sous forme
+    -- Présent contenu date_de_la_dénonciation : Présent contenu ((date_du_refus <= date_de_la_dénonciation) et (date_de_la_dénonciation <= date_limite_si_lendemain_du_refus_premier_jour))
+    -- Absent : Absent
+
+  # CMF, article R518-33, alinéa 1 : l'appréciation fournie tranche le décompte ; sans elle, les deux lectures doivent concorder.
+  définition dénonciation_à_temps égal à
+    si (appréciation_décompte_du_délai = Présent contenu JourDuRefusPremierJour) alors
+      dénonciation_à_temps_si_jour_du_refus_premier_jour
+    sinon si (appréciation_décompte_du_délai = Présent contenu LendemainDuRefusPremierJour) alors
+      dénonciation_à_temps_si_lendemain_du_refus_premier_jour
+    sinon si (dénonciation_à_temps_si_jour_du_refus_premier_jour = dénonciation_à_temps_si_lendemain_du_refus_premier_jour) alors
+      dénonciation_à_temps_si_jour_du_refus_premier_jour
+    sinon Absent
+
+  # CMF, article R518-33, alinéa 1 : le texte n'admet que la signification au domicile élu.
+  définition dénonciation_par_voie_conforme égal à
+    si (voie_de_dénonciation = Présent contenu SignificationAuDomicileÉlu) alors Présent contenu vrai
+    sinon si (voie_de_dénonciation = Présent contenu AutreVoie) alors Présent contenu faux
+    sinon Absent
+
+  # CMF, article R518-33, alinéa 1 : les préposés ne sont contraignables que dix jours après la signification, le jour de la signification n'étant pas compté.
+  définition préposés_contraignables égal à
+    selon date_de_signification_des_mainlevées_ou_du_rapport_des_pièces sous forme
+    -- Présent contenu date_de_la_signification : Présent contenu (date_d_observation >= (date_de_la_signification + 10 jour))
+    -- Absent : Absent
+
+#[test]
+déclaration champ d'application TestRefusRemise518_33CasDeBase:
+  cas champ d'application RefusRemise518_33
+
+champ d'application TestRefusRemise518_33CasDeBase:
+  # LEGIARTI000006685365, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : refus le 2024-01-01, dénonciation le 2024-01-05, signification le 2024-01-10 et observation le 2024-01-20, absents du texte.
+  définition cas.date_du_refus égal à |2024-01-01|
+  définition cas.appréciation_décompte_du_délai égal à Absent
+  définition cas.motifs_invoqués égal à [OppositionSurLaGénéralitéDeLaConsignation]
+  définition cas.date_de_dénonciation_aux_requérants égal à Présent contenu |2024-01-05|
+  définition cas.voie_de_dénonciation égal à Présent contenu SignificationAuDomicileÉlu
+  définition cas.date_de_signification_des_mainlevées_ou_du_rapport_des_pièces égal à Présent contenu |2024-01-10|
+  définition cas.date_d_observation égal à |2024-01-20|
+  # Cas d’essai synthétique : un motif recevable, dénonciation dans les deux lectures, voie conforme, observation dix jours après la signification.
+  assertion cas.refus_recevable = vrai
+  assertion cas.dénonciation_à_temps = Présent contenu vrai
+  assertion cas.dénonciation_par_voie_conforme = Présent contenu vrai
+  assertion cas.préposés_contraignables = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestRefusRemise518_33SansMotifEtTardive:
+  cas champ d'application RefusRemise518_33
+
+champ d'application TestRefusRemise518_33SansMotifEtTardive:
+  # LEGIARTI000006685365, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : refus le 2024-01-01, aucun motif, dénonciation le 2024-01-11, autre voie, signification le 2024-01-10 et observation le 2024-01-19.
+  définition cas.date_du_refus égal à |2024-01-01|
+  définition cas.appréciation_décompte_du_délai égal à Présent contenu JourDuRefusPremierJour
+  définition cas.motifs_invoqués égal à []
+  définition cas.date_de_dénonciation_aux_requérants égal à Présent contenu |2024-01-11|
+  définition cas.voie_de_dénonciation égal à Présent contenu AutreVoie
+  définition cas.date_de_signification_des_mainlevées_ou_du_rapport_des_pièces égal à Présent contenu |2024-01-10|
+  définition cas.date_d_observation égal à |2024-01-19|
+  # Cas d’essai synthétique : aucun motif, dénonciation après le dixième jour, voie non conforme et observation avant dix jours.
+  assertion cas.refus_recevable = faux
+  assertion cas.dénonciation_à_temps = Présent contenu faux
+  assertion cas.dénonciation_par_voie_conforme = Présent contenu faux
+  assertion cas.préposés_contraignables = Présent contenu faux
+
+#[test]
+déclaration champ d'application TestRefusRemise518_33DivergenceSansAppreciation:
+  cas champ d'application RefusRemise518_33
+
+champ d'application TestRefusRemise518_33DivergenceSansAppreciation:
+  # LEGIARTI000006685365, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : refus le 2024-01-01 et dénonciation le 2024-01-11 ; le jour du refus compté elle est tardive, le lendemain compté elle est à temps.
+  définition cas.date_du_refus égal à |2024-01-01|
+  définition cas.appréciation_décompte_du_délai égal à Absent
+  définition cas.motifs_invoqués égal à [DéfautDeRégularitéDesPièces]
+  définition cas.date_de_dénonciation_aux_requérants égal à Présent contenu |2024-01-11|
+  définition cas.voie_de_dénonciation égal à Absent
+  définition cas.date_de_signification_des_mainlevées_ou_du_rapport_des_pièces égal à Absent
+  définition cas.date_d_observation égal à |2024-01-20|
+  # Cas d’essai synthétique : les deux lectures divergent, la voie et la date de signification sont inconnues.
+  assertion cas.refus_recevable = vrai
+  assertion cas.dénonciation_à_temps = Absent
+  assertion cas.dénonciation_par_voie_conforme = Absent
+  assertion cas.préposés_contraignables = Absent
+
+#[test]
+déclaration champ d'application TestRefusRemise518_33AppreciationLendemain:
+  cas champ d'application RefusRemise518_33
+
+champ d'application TestRefusRemise518_33AppreciationLendemain:
+  # LEGIARTI000006685365, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : refus le 2024-01-01, dénonciation le 2024-01-11 et lecture du lendemain comme premier jour.
+  définition cas.date_du_refus égal à |2024-01-01|
+  définition cas.appréciation_décompte_du_délai égal à Présent contenu LendemainDuRefusPremierJour
+  définition cas.motifs_invoqués égal à [OppositionSurLaPortionRéclamée]
+  définition cas.date_de_dénonciation_aux_requérants égal à Présent contenu |2024-01-11|
+  définition cas.voie_de_dénonciation égal à Présent contenu SignificationAuDomicileÉlu
+  définition cas.date_de_signification_des_mainlevées_ou_du_rapport_des_pièces égal à Présent contenu |2024-01-10|
+  définition cas.date_d_observation égal à |2024-01-20|
+  # Cas d’essai synthétique : la dénonciation tombe le dixième jour de la lecture retenue, l'observation dix jours après la signification.
+  assertion cas.refus_recevable = vrai
+  assertion cas.dénonciation_à_temps = Présent contenu vrai
+  assertion cas.dénonciation_par_voie_conforme = Présent contenu vrai
+  assertion cas.préposés_contraignables = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestRefusRemise518_33OppositionSurLaPersonne:
+  cas champ d'application RefusRemise518_33
+
+champ d'application TestRefusRemise518_33OppositionSurLaPersonne:
+  # LEGIARTI000006685365, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : refus le 2024-02-01, dénonciation le 2024-02-10 et journée du refus comptée comme premier jour.
+  définition cas.date_du_refus égal à |2024-02-01|
+  définition cas.appréciation_décompte_du_délai égal à Présent contenu JourDuRefusPremierJour
+  définition cas.motifs_invoqués égal à [OppositionSurLaPersonneRequérante]
+  définition cas.date_de_dénonciation_aux_requérants égal à Présent contenu |2024-02-10|
+  définition cas.voie_de_dénonciation égal à Présent contenu SignificationAuDomicileÉlu
+  définition cas.date_de_signification_des_mainlevées_ou_du_rapport_des_pièces égal à Présent contenu |2024-02-01|
+  définition cas.date_d_observation égal à |2024-02-11|
+  # Cas d’essai synthétique : dénonciation le dixième jour, observation dix jours après la signification.
+  assertion cas.refus_recevable = vrai
+  assertion cas.dénonciation_à_temps = Présent contenu vrai
+  assertion cas.dénonciation_par_voie_conforme = Présent contenu vrai
+  assertion cas.préposés_contraignables = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestRefusRemise518_33DateDeDenonciationInconnue:
+  cas champ d'application RefusRemise518_33
+
+champ d'application TestRefusRemise518_33DateDeDenonciationInconnue:
+  # LEGIARTI000006685365, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : refus le 2024-03-01, dénonciation inconnue, signification le 2024-03-01 et observation le 2024-03-11.
+  définition cas.date_du_refus égal à |2024-03-01|
+  définition cas.appréciation_décompte_du_délai égal à Absent
+  définition cas.motifs_invoqués égal à []
+  définition cas.date_de_dénonciation_aux_requérants égal à Absent
+  définition cas.voie_de_dénonciation égal à Absent
+  définition cas.date_de_signification_des_mainlevées_ou_du_rapport_des_pièces égal à Présent contenu |2024-03-01|
+  définition cas.date_d_observation égal à |2024-03-11|
+  # Cas d’essai synthétique : sans date de dénonciation ni voie, ces sorties restent inconnues ; la contrainabilité est acquise.
+  assertion cas.refus_recevable = faux
+  assertion cas.dénonciation_à_temps = Absent
+  assertion cas.dénonciation_par_voie_conforme = Absent
+  assertion cas.préposés_contraignables = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestRefusRemise518_33DenonciationAnterieure:
+  cas champ d'application RefusRemise518_33
+
+champ d'application TestRefusRemise518_33DenonciationAnterieure:
+  # LEGIARTI000006685365, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d’essai synthétique : refus le 2024-04-10 et dénonciation le 2024-04-05, antérieure au refus.
+  définition cas.date_du_refus égal à |2024-04-10|
+  définition cas.appréciation_décompte_du_délai égal à Absent
+  définition cas.motifs_invoqués égal à [OppositionSurLaGénéralitéDeLaConsignation]
+  définition cas.date_de_dénonciation_aux_requérants égal à Présent contenu |2024-04-05|
+  définition cas.voie_de_dénonciation égal à Présent contenu SignificationAuDomicileÉlu
+  définition cas.date_de_signification_des_mainlevées_ou_du_rapport_des_pièces égal à Absent
+  définition cas.date_d_observation égal à |2024-04-20|
+  # Cas d’essai synthétique : une dénonciation antérieure au refus n'est pas intervenue à temps.
+  assertion cas.dénonciation_à_temps = Présent contenu faux
+```

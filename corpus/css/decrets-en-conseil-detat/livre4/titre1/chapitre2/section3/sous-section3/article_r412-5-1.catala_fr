@@ -1,0 +1,270 @@
+#### Article R412-5-1|LEGIARTI000006750505
+
+Pour les assurés bénéficiaires des allocations de conversion mentionnées à l'article L. 322-3 et au 4° du deuxième alinéa de l'article L. 322-4 du code du travail, les obligations de l'employeur autres que le paiement des cotisations incombent à la personne ou à l'organisme responsable de l'action de reclassement du fait ou à l'occasion de laquelle intervient l'accident. Le salaire servant de base au calcul de l'indemnité journalière est, sous réserve des dispositions des articles R. 433-4 à R. 433-7 du présent code, celui du mois précédant la date de suspension ou de rupture du contrat de travail. Le salaire servant de base au calcul des rentes est, sous réserve des dispositions de l'article R. 434-29 (1° à 4°) ci-dessous, la rémunération effective totale reçue chez un ou plusieurs employeurs pendant les 12 mois civils précédant la date de suspension ou de rupture du contrat de travail. Les dispositions des trois alinéas ci-dessus s'appliquent également aux bénéficiaires des allocations versées en cas d'absence complète d'activité par application d'accords professionnels ou interprofessionnels nationaux ou régionaux mentionnés au dernier alinéa de l'article L. 352-3 du code du travail.
+
+Interface `PériodesDeRéférenceAllocationsDeConversionR412_5_1@v1`. Version applicable à compter du 2006-02-05, sans date de fin connue.
+
+L'appelant fournit le statut de bénéficiaire, la date de suspension ou de rupture du contrat éventuelle, et ses appréciations sur la lecture du mois précédant et sur les deux réserves. La sortie donne, séparément pour l'indemnité journalière et pour les rentes, la période de référence ou bien `HorsChampR412_5_1`, `DateDeRéférenceInconnue` ou `PériodeÀQualifier`. Le douzième mois civil précédant celui de `D` est le même mois de l'année précédente ; pour la lecture se terminant la veille, le début est le même quantième un mois plus tôt, ramené au dernier jour du mois si ce quantième n'existe pas dans le mois précédent.
+
+```catala
+déclaration structure PériodeR412_5_1:
+  donnée premier_jour contenu date
+  donnée dernier_jour contenu date
+
+déclaration énumération LectureDuMoisPrécédantR412_5_1:
+  -- MoisCivilPrécédant
+  -- MoisSeTerminantLaVeille
+
+déclaration énumération PériodeDeRéférenceR412_5_1:
+  -- Période contenu PériodeR412_5_1
+  -- HorsChampR412_5_1
+  -- DateDeRéférenceInconnue
+  -- PériodeÀQualifier
+
+déclaration champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1:
+  entrée date_d_application contenu date
+  entrée bénéficiaire_d_une_allocation_visée_par_l_article contenu booléen
+  entrée date_de_suspension_ou_de_rupture_du_contrat contenu optionnel de date
+  entrée appréciation_lecture_du_mois_précédant contenu optionnel de LectureDuMoisPrécédantR412_5_1
+  entrée appréciation_réserve_des_articles_R433_4_à_R433_7 contenu optionnel de booléen
+  entrée appréciation_réserve_de_l_article_R434_29 contenu optionnel de booléen
+  résultat période_pour_l_indemnité_journalière contenu PériodeDeRéférenceR412_5_1
+  résultat période_pour_les_rentes contenu PériodeDeRéférenceR412_5_1
+  interne premier_jour_du_mois_contenant_d contenu date
+  interne dernier_jour_du_mois_précédant_d contenu date
+  interne premier_jour_du_mois_précédant_d contenu date
+  interne premier_jour_du_douzième_mois_précédant_d contenu date
+  interne début_mois_se_terminant_la_veille_de_d contenu date
+  interne veille_de_d contenu date
+  interne réserve_R433_4_à_R433_7_à_qualifier contenu booléen
+  interne réserve_R434_29_à_qualifier contenu booléen
+
+champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2006-02-05|
+  # LEGIARTI000006750505, alinéas 2 et 3 : mois contenant la date de suspension ou de rupture du contrat de travail.
+  définition premier_jour_du_mois_contenant_d égal à
+    selon date_de_suspension_ou_de_rupture_du_contrat sous forme
+    # LEGIARTI000006750505, alinéas 2 et 3 : premier jour du mois contenant D.
+    -- Présent contenu d : Date.depuis_année_mois_jour de (Date.accès_année de d), (Date.accès_mois de d), 1
+    # LEGIARTI000006750505, alinéas 2 et 3 : repli neutre si D est absent, non utilisé lorsque D est présent.
+    -- Absent : |1900-01-01|
+  # LEGIARTI000006750505, alinéas 2 et 3 : dernier jour du mois civil précédant celui de D.
+  définition dernier_jour_du_mois_précédant_d égal à premier_jour_du_mois_contenant_d - 1 jour
+  # LEGIARTI000006750505, alinéa 2 : premier jour du mois civil précédant celui de D.
+  définition premier_jour_du_mois_précédant_d égal à
+    selon date_de_suspension_ou_de_rupture_du_contrat sous forme
+    # LEGIARTI000006750505, alinéa 2 : premier jour du mois civil précédant celui de D.
+    -- Présent contenu d : si (Date.accès_mois de d) = 1 alors Date.depuis_année_mois_jour de ((Date.accès_année de d) - 1), 12, 1 sinon Date.depuis_année_mois_jour de (Date.accès_année de d), ((Date.accès_mois de d) - 1), 1
+    # LEGIARTI000006750505, alinéa 2 : repli neutre si D est absent, non utilisé lorsque D est présent.
+    -- Absent : |1900-01-01|
+  # LEGIARTI000006750505, alinéa 3 : premier jour du douzième mois civil précédant celui de D.
+  définition premier_jour_du_douzième_mois_précédant_d égal à
+    selon date_de_suspension_ou_de_rupture_du_contrat sous forme
+    # LEGIARTI000006750505, alinéa 3 : douzième mois civil précédant celui de D, soit le même mois un an plus tôt, au début des 12 mois civils précédant D.
+    -- Présent contenu d : Date.depuis_année_mois_jour de ((Date.accès_année de d) - 1), (Date.accès_mois de d), 1
+    # LEGIARTI000006750505, alinéa 3 : repli neutre si D est absent, non utilisé lorsque D est présent.
+    -- Absent : |1900-01-01|
+  # LEGIARTI000006750505, alinéa 2 : début au même quantième que D un mois plus tôt.
+  définition début_mois_se_terminant_la_veille_de_d égal à
+    selon date_de_suspension_ou_de_rupture_du_contrat sous forme
+    # LEGIARTI000006750505, alinéa 2 : même quantième que D un mois plus tôt, ramené au dernier jour du mois si ce quantième n’existe pas dans le mois précédent.
+    -- Présent contenu d : Date.ajout_arrondi_inférieur de d, (-1 mois)
+    # LEGIARTI000006750505, alinéa 2 : repli neutre si D est absent, non utilisé lorsque D est présent.
+    -- Absent : |1900-01-01|
+  # LEGIARTI000006750505, alinéa 2 : veille de D.
+  définition veille_de_d égal à
+    selon date_de_suspension_ou_de_rupture_du_contrat sous forme
+    # LEGIARTI000006750505, alinéa 2 : veille de D, un jour avant D.
+    -- Présent contenu d : d - 1 jour
+    # LEGIARTI000006750505, alinéa 2 : repli neutre si D est absent, non utilisé lorsque D est présent.
+    -- Absent : |1900-01-01|
+  # LEGIARTI000006750505, alinéa 2 : sous réserve des articles R. 433-4 à R. 433-7 ; une réserve présente vraie ou absente conduit à qualifier la période.
+  définition réserve_R433_4_à_R433_7_à_qualifier égal à
+    selon appréciation_réserve_des_articles_R433_4_à_R433_7 sous forme
+    -- Absent : vrai
+    -- Présent contenu r : r
+  # LEGIARTI000006750505, alinéa 3 : sous réserve de l’article R. 434-29 ; une réserve présente vraie ou absente conduit à qualifier la période.
+  définition réserve_R434_29_à_qualifier égal à
+    selon appréciation_réserve_de_l_article_R434_29 sous forme
+    -- Absent : vrai
+    -- Présent contenu r : r
+  # LEGIARTI000006750505, alinéas 1 et 2 : assurés bénéficiaires des allocations visées par l’article ; salaire de base de l’indemnité journalière selon le mois précédant D.
+  définition période_pour_l_indemnité_journalière égal à
+    si non bénéficiaire_d_une_allocation_visée_par_l_article alors HorsChampR412_5_1
+    sinon si date_de_suspension_ou_de_rupture_du_contrat = Absent alors DateDeRéférenceInconnue
+    sinon si réserve_R433_4_à_R433_7_à_qualifier alors PériodeÀQualifier
+    sinon selon appréciation_lecture_du_mois_précédant sous forme
+      -- Absent : PériodeÀQualifier
+      -- Présent contenu l : (selon l sous forme
+        -- MoisCivilPrécédant : Période contenu PériodeR412_5_1 { -- premier_jour: premier_jour_du_mois_précédant_d -- dernier_jour: dernier_jour_du_mois_précédant_d }
+        -- MoisSeTerminantLaVeille : Période contenu PériodeR412_5_1 { -- premier_jour: début_mois_se_terminant_la_veille_de_d -- dernier_jour: veille_de_d })
+  # LEGIARTI000006750505, alinéas 1 et 3 : assurés bénéficiaires des allocations visées par l’article ; rémunération totale des 12 mois civils précédant D comme base des rentes.
+  définition période_pour_les_rentes égal à
+    si non bénéficiaire_d_une_allocation_visée_par_l_article alors HorsChampR412_5_1
+    sinon si date_de_suspension_ou_de_rupture_du_contrat = Absent alors DateDeRéférenceInconnue
+    sinon si réserve_R434_29_à_qualifier alors PériodeÀQualifier
+    sinon Période contenu PériodeR412_5_1 { -- premier_jour: premier_jour_du_douzième_mois_précédant_d -- dernier_jour: dernier_jour_du_mois_précédant_d }
+
+#[test]
+déclaration champ d'application TestR412_5_1MoisCivil:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1MoisCivil:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; indemnité journalière en février 2020 et rentes de mars 2019 à février 2020.
+  # LEGIARTI000006750505, alinéas 2 et 3 : D retenue pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Présent contenu |2020-03-15|
+  définition cas.appréciation_lecture_du_mois_précédant égal à Présent contenu MoisCivilPrécédant
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Présent contenu faux
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Présent contenu faux
+  # LEGIARTI000006750505, alinéas 2 et 3 : résultats attendus du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = Période contenu PériodeR412_5_1 { -- premier_jour: |2020-02-01| -- dernier_jour: |2020-02-29| }
+  assertion cas.période_pour_les_rentes = Période contenu PériodeR412_5_1 { -- premier_jour: |2019-03-01| -- dernier_jour: |2020-02-29| }
+
+#[test]
+déclaration champ d'application TestR412_5_1MoisVeille:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1MoisVeille:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; indemnité journalière du 2019-12-10 au 2020-01-09 et rentes de janvier 2019 à décembre 2019.
+  # LEGIARTI000006750505, alinéas 2 et 3 : D retenue pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Présent contenu |2020-01-10|
+  définition cas.appréciation_lecture_du_mois_précédant égal à Présent contenu MoisSeTerminantLaVeille
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Présent contenu faux
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Présent contenu faux
+  # LEGIARTI000006750505, alinéas 2 et 3 : résultats attendus du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = Période contenu PériodeR412_5_1 { -- premier_jour: |2019-12-10| -- dernier_jour: |2020-01-09| }
+  assertion cas.période_pour_les_rentes = Période contenu PériodeR412_5_1 { -- premier_jour: |2019-01-01| -- dernier_jour: |2019-12-31| }
+
+#[test]
+déclaration champ d'application TestR412_5_1HorsChamp:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1HorsChamp:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à faux
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; bénéficiaire non visé malgré une date et des réserves écartées.
+  # LEGIARTI000006750505, alinéas 2 et 3 : D retenue pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Présent contenu |2020-03-15|
+  définition cas.appréciation_lecture_du_mois_précédant égal à Présent contenu MoisCivilPrécédant
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Présent contenu faux
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Présent contenu faux
+  # LEGIARTI000006750505, alinéa 1 : résultat attendu du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = HorsChampR412_5_1
+  assertion cas.période_pour_les_rentes = HorsChampR412_5_1
+
+#[test]
+déclaration champ d'application TestR412_5_1DateAbsente:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1DateAbsente:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; D absente avant l’examen des réserves.
+  # LEGIARTI000006750505, alinéas 2 et 3 : absence de la date de suspension ou de rupture pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Absent
+  définition cas.appréciation_lecture_du_mois_précédant égal à Présent contenu MoisCivilPrécédant
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Présent contenu vrai
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Présent contenu vrai
+  # LEGIARTI000006750505, alinéas 2 et 3 : résultats attendus du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = DateDeRéférenceInconnue
+  assertion cas.période_pour_les_rentes = DateDeRéférenceInconnue
+
+#[test]
+déclaration champ d'application TestR412_5_1Reserve433Vraie:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1Reserve433Vraie:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la réserve R. 433-4 à R. 433-7 seule bloque l’indemnité journalière, pas les rentes.
+  # LEGIARTI000006750505, alinéas 2 et 3 : D retenue pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Présent contenu |2020-03-15|
+  définition cas.appréciation_lecture_du_mois_précédant égal à Présent contenu MoisCivilPrécédant
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Présent contenu vrai
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Présent contenu faux
+  # LEGIARTI000006750505, alinéas 2 et 3 : résultats attendus du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = PériodeÀQualifier
+  assertion cas.période_pour_les_rentes = Période contenu PériodeR412_5_1 { -- premier_jour: |2019-03-01| -- dernier_jour: |2020-02-29| }
+
+#[test]
+déclaration champ d'application TestR412_5_1Reserve433Absente:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1Reserve433Absente:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la seule absence de la réserve R. 433-4 à R. 433-7 bloque l’indemnité journalière, pas les rentes.
+  # LEGIARTI000006750505, alinéas 2 et 3 : D retenue pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Présent contenu |2020-03-15|
+  définition cas.appréciation_lecture_du_mois_précédant égal à Présent contenu MoisCivilPrécédant
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Absent
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Présent contenu faux
+  # LEGIARTI000006750505, alinéas 2 et 3 : résultats attendus du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = PériodeÀQualifier
+  assertion cas.période_pour_les_rentes = Période contenu PériodeR412_5_1 { -- premier_jour: |2019-03-01| -- dernier_jour: |2020-02-29| }
+
+#[test]
+déclaration champ d'application TestR412_5_1LectureAbsente:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1LectureAbsente:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la seule absence de lecture bloque l’indemnité journalière, pas les rentes.
+  # LEGIARTI000006750505, alinéas 2 et 3 : D retenue pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Présent contenu |2020-03-15|
+  définition cas.appréciation_lecture_du_mois_précédant égal à Absent
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Présent contenu faux
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Présent contenu faux
+  # LEGIARTI000006750505, alinéas 2 et 3 : résultats attendus du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = PériodeÀQualifier
+  assertion cas.période_pour_les_rentes = Période contenu PériodeR412_5_1 { -- premier_jour: |2019-03-01| -- dernier_jour: |2020-02-29| }
+
+#[test]
+déclaration champ d'application TestR412_5_1Reserve434Vraie:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1Reserve434Vraie:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la réserve R. 434-29 seule bloque les rentes, pas l’indemnité journalière.
+  # LEGIARTI000006750505, alinéas 2 et 3 : D retenue pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Présent contenu |2020-03-15|
+  définition cas.appréciation_lecture_du_mois_précédant égal à Présent contenu MoisCivilPrécédant
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Présent contenu faux
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Présent contenu vrai
+  # LEGIARTI000006750505, alinéas 2 et 3 : résultats attendus du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = Période contenu PériodeR412_5_1 { -- premier_jour: |2020-02-01| -- dernier_jour: |2020-02-29| }
+  assertion cas.période_pour_les_rentes = PériodeÀQualifier
+
+#[test]
+déclaration champ d'application TestR412_5_1Reserve434Absente:
+  cas champ d'application PériodesDeRéférenceAllocationsDeConversionR412_5_1
+
+champ d'application TestR412_5_1Reserve434Absente:
+  # LEGIARTI000006750505, version applicable du 2006-02-05 : le cas s’applique dès le premier jour de la version.
+  définition cas.date_d_application égal à |2006-02-05|
+  définition cas.bénéficiaire_d_une_allocation_visée_par_l_article égal à vrai
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la seule absence de la réserve R. 434-29 bloque les rentes, pas l’indemnité journalière.
+  # LEGIARTI000006750505, alinéas 2 et 3 : D retenue pour ce cas d’essai.
+  définition cas.date_de_suspension_ou_de_rupture_du_contrat égal à Présent contenu |2020-03-15|
+  définition cas.appréciation_lecture_du_mois_précédant égal à Présent contenu MoisCivilPrécédant
+  définition cas.appréciation_réserve_des_articles_R433_4_à_R433_7 égal à Présent contenu faux
+  définition cas.appréciation_réserve_de_l_article_R434_29 égal à Absent
+  # LEGIARTI000006750505, alinéas 2 et 3 : résultats attendus du cas d’essai synthétique ci-dessus.
+  assertion cas.période_pour_l_indemnité_journalière = Période contenu PériodeR412_5_1 { -- premier_jour: |2020-02-01| -- dernier_jour: |2020-02-29| }
+  assertion cas.période_pour_les_rentes = PériodeÀQualifier
+```

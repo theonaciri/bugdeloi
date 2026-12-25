@@ -1,0 +1,132 @@
+#### Article L4741-3-1|LEGIARTI000032376310
+
+Le fait pour l'employeur de ne pas s'être conformé aux mesures prises par l'agent de contrôle en application des articles L. 4731-1 ou L. 4731-2 est puni d'un emprisonnement d'un an et d'une amende de 3 750 euros.
+
+Interface `TravL474131PeinesMéconnaissanceMesures@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'unité est un employeur soupçonné d'avoir méconnu les mesures que l'agent de contrôle a prises sur le fondement des articles L. 4731-1 ou L. 4731-2, à une date d'application donnée. L'appelant fournit la qualité d'employeur, l'existence de ces mesures et le fait de non-conformité (chacun pouvant être inconnu) ; la sortie distingue les peines fixées, l'absence de peine au titre de l'article, le hors-champ et la peine à qualifier. Une condition de champ établie comme fausse place l'unité hors champ ; une condition inconnue (`Absent`) laisse la peine à qualifier.
+
+```catala
+déclaration structure TravL474131Peines:
+  donnée emprisonnement contenu durée
+  donnée amende contenu argent
+
+déclaration énumération TravL474131Issue:
+  -- TravL474131PeinesPrévues contenu TravL474131Peines
+  -- TravL474131AucunePeineAuTitreDeCetArticle
+  -- TravL474131HorsChamp
+  -- TravL474131PeineÀQualifier
+
+déclaration champ d'application TravL474131PeinesMéconnaissanceMesures:
+  entrée date_d_application contenu date
+  entrée qualité_d_employeur contenu optionnel de booléen
+  entrée mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 contenu optionnel de booléen
+  entrée non_conformité_de_l_employeur_aux_mesures_prises contenu optionnel de booléen
+  résultat issue_de_la_peine contenu TravL474131Issue
+
+champ d'application TravL474131PeinesMéconnaissanceMesures:
+  # LEGIARTI000032376310, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4741-3-1 : la qualité d'employeur et l'existence de mesures prises par l'agent de contrôle sont des conditions de champ.
+  définition issue_de_la_peine égal à
+    si qualité_d_employeur = Présent contenu faux ou mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 = Présent contenu faux alors TravL474131HorsChamp
+    sinon si qualité_d_employeur = Absent ou mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 = Absent alors TravL474131PeineÀQualifier
+    # Article L4741-3-1, alinéa unique : un emprisonnement d'un an et une amende de 3 750 euros.
+    sinon si non_conformité_de_l_employeur_aux_mesures_prises = Présent contenu vrai alors TravL474131PeinesPrévues contenu (TravL474131Peines { -- emprisonnement: 1 an -- amende: 3 750 € })
+    sinon si non_conformité_de_l_employeur_aux_mesures_prises = Présent contenu faux alors TravL474131AucunePeineAuTitreDeCetArticle
+    # État inconnu de la non-conformité : la peine reste à qualifier.
+    sinon TravL474131PeineÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL474131PeinesMéconnaissanceMesuresPeinesPrévues:
+  unité champ d'application TravL474131PeinesMéconnaissanceMesures
+
+champ d'application TestTravL474131PeinesMéconnaissanceMesuresPeinesPrévues:
+  # LEGIARTI000032376310, date de début de la version : le cas s'applique dès le premier jour.
+  définition unité.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; conditions remplies et non-conformité établie, donc les peines de l'article.
+  définition unité.qualité_d_employeur égal à Présent contenu vrai
+  définition unité.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 égal à Présent contenu vrai
+  définition unité.non_conformité_de_l_employeur_aux_mesures_prises égal à Présent contenu vrai
+  # Article L4741-3-1, alinéa unique : un emprisonnement d'un an et une amende de 3 750 euros.
+  assertion unité.issue_de_la_peine = TravL474131PeinesPrévues contenu (TravL474131Peines { -- emprisonnement: 1 an -- amende: 3 750 € })
+
+#[test]
+déclaration champ d'application TestTravL474131PeinesMéconnaissanceMesuresHorsChampQualité:
+  unité champ d'application TravL474131PeinesMéconnaissanceMesures
+
+champ d'application TestTravL474131PeinesMéconnaissanceMesuresHorsChampQualité:
+  # LEGIARTI000032376310, date de début de la version : le cas s'applique dès le premier jour.
+  définition unité.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la qualité d'employeur est écartée, donc hors champ.
+  définition unité.qualité_d_employeur égal à Présent contenu faux
+  définition unité.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 égal à Présent contenu vrai
+  définition unité.non_conformité_de_l_employeur_aux_mesures_prises égal à Présent contenu vrai
+  assertion unité.issue_de_la_peine = TravL474131HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL474131PeinesMéconnaissanceMesuresHorsChampMesures:
+  unité champ d'application TravL474131PeinesMéconnaissanceMesures
+
+champ d'application TestTravL474131PeinesMéconnaissanceMesuresHorsChampMesures:
+  # LEGIARTI000032376310, date de début de la version : le cas s'applique dès le premier jour.
+  définition unité.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mesure de l'agent de contrôle, donc hors champ.
+  définition unité.qualité_d_employeur égal à Présent contenu vrai
+  définition unité.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 égal à Présent contenu faux
+  définition unité.non_conformité_de_l_employeur_aux_mesures_prises égal à Présent contenu vrai
+  assertion unité.issue_de_la_peine = TravL474131HorsChamp
+
+#[test]
+déclaration champ d'application TestTravL474131PeinesMéconnaissanceMesuresAucunePeine:
+  unité champ d'application TravL474131PeinesMéconnaissanceMesures
+
+champ d'application TestTravL474131PeinesMéconnaissanceMesuresAucunePeine:
+  # LEGIARTI000032376310, date de début de la version : le cas s'applique dès le premier jour.
+  définition unité.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'employeur s'est conformé, donc aucune peine au titre de l'article.
+  définition unité.qualité_d_employeur égal à Présent contenu vrai
+  définition unité.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 égal à Présent contenu vrai
+  définition unité.non_conformité_de_l_employeur_aux_mesures_prises égal à Présent contenu faux
+  assertion unité.issue_de_la_peine = TravL474131AucunePeineAuTitreDeCetArticle
+
+#[test]
+déclaration champ d'application TestTravL474131PeinesMéconnaissanceMesuresQualitéInconnue:
+  unité champ d'application TravL474131PeinesMéconnaissanceMesures
+
+champ d'application TestTravL474131PeinesMéconnaissanceMesuresQualitéInconnue:
+  # LEGIARTI000032376310, date de début de la version : le cas s'applique dès le premier jour.
+  définition unité.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la qualité d'employeur est inconnue, donc la peine reste à qualifier.
+  définition unité.qualité_d_employeur égal à Absent
+  définition unité.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 égal à Présent contenu vrai
+  définition unité.non_conformité_de_l_employeur_aux_mesures_prises égal à Présent contenu vrai
+  assertion unité.issue_de_la_peine = TravL474131PeineÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL474131PeinesMéconnaissanceMesuresMesuresInconnues:
+  unité champ d'application TravL474131PeinesMéconnaissanceMesures
+
+champ d'application TestTravL474131PeinesMéconnaissanceMesuresMesuresInconnues:
+  # LEGIARTI000032376310, date de début de la version : le cas s'applique dès le premier jour.
+  définition unité.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'existence des mesures est inconnue, donc la peine reste à qualifier.
+  définition unité.qualité_d_employeur égal à Présent contenu vrai
+  définition unité.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 égal à Absent
+  définition unité.non_conformité_de_l_employeur_aux_mesures_prises égal à Présent contenu vrai
+  assertion unité.issue_de_la_peine = TravL474131PeineÀQualifier
+
+#[test]
+déclaration champ d'application TestTravL474131PeinesMéconnaissanceMesuresNonConformitéInconnue:
+  unité champ d'application TravL474131PeinesMéconnaissanceMesures
+
+champ d'application TestTravL474131PeinesMéconnaissanceMesuresNonConformitéInconnue:
+  # LEGIARTI000032376310, date de début de la version : le cas s'applique dès le premier jour.
+  définition unité.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la non-conformité est inconnue, donc la peine reste à qualifier.
+  définition unité.qualité_d_employeur égal à Présent contenu vrai
+  définition unité.mesures_prises_par_l_agent_de_contrôle_en_application_de_l_article_L_4731_1_ou_de_l_article_L_4731_2 égal à Présent contenu vrai
+  définition unité.non_conformité_de_l_employeur_aux_mesures_prises égal à Absent
+  assertion unité.issue_de_la_peine = TravL474131PeineÀQualifier
+```

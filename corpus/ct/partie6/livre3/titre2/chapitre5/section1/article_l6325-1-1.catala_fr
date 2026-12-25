@@ -1,0 +1,185 @@
+#### Article L6325-1-1|LEGIARTI000031087275
+
+Les personnes mentionnées au 1° de l'article L. 6325-1 qui n'ont pas validé un second cycle de l'enseignement secondaire et qui ne sont pas titulaires d'un diplôme de l'enseignement technologique ou professionnel, les personnes mentionnées aux 1° et 2° du même article L. 6325-1 inscrites depuis plus d'un an sur la liste des demandeurs d'emploi définie à l'article L. 5411-1, ainsi que les personnes mentionnées au 3° de l'article L. 6325-1 bénéficient du contrat de professionnalisation selon les modalités prévues aux articles L. 6325-11, L. 6325-14, L. 6332-14 et L. 6332-15.
+
+Interface `BénéficiairesContratProL6325_1_1@v1`. Version applicable à compter du 2015-08-19, sans date de fin connue.
+
+```catala
+déclaration énumération InscriptionDemandeursEmploiL6325_1_1:
+  -- NonInscrit
+  -- InscritDepuisLe contenu date
+  -- DateDInscriptionInconnue
+
+déclaration énumération DuréeInscriptionL6325_1_1:
+  -- InscritDepuisPlusDUnAn
+  -- InscritDepuisUnAnOuMoinsOuNonInscrit
+  -- DuréeDInscriptionInconnue
+
+déclaration énumération ÉligibilitéL6325_1_1:
+  -- Éligible
+  -- NonÉligible
+  -- ÉligibilitéÀQualifier
+
+déclaration champ d'application BénéficiairesContratProL6325_1_1:
+  entrée date_d_application contenu date
+  entrée personne_mentionnée_au_1_de_l_article_L6325_1 contenu booléen
+  entrée personne_mentionnée_au_2_de_l_article_L6325_1 contenu booléen
+  entrée personne_mentionnée_au_3_de_l_article_L6325_1 contenu booléen
+  entrée second_cycle_de_l_enseignement_secondaire_validé contenu booléen
+  entrée titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel contenu booléen
+  entrée inscription_sur_la_liste_des_demandeurs_d_emploi contenu InscriptionDemandeursEmploiL6325_1_1
+  entrée date_d_évaluation contenu date
+  résultat durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi contenu DuréeInscriptionL6325_1_1
+  résultat bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation contenu ÉligibilitéL6325_1_1
+
+champ d'application BénéficiairesContratProL6325_1_1:
+  # LEGIARTI000031087275, version applicable du 2015-08-19 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-08-19|
+
+  # Article L6325-1-1, phrase unique : « inscrites depuis plus d'un an sur la liste des demandeurs d'emploi ».
+  définition durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi égal à
+    selon inscription_sur_la_liste_des_demandeurs_d_emploi sous forme
+    -- NonInscrit : InscritDepuisUnAnOuMoinsOuNonInscrit
+    -- InscritDepuisLe contenu date_inscription :
+      # Article L6325-1-1 : « depuis plus d'un an » exclut l'anniversaire exact.
+      si date_d_évaluation > (Date.ajout_arrondi_inférieur de date_inscription, 1 an) alors
+        InscritDepuisPlusDUnAn
+      sinon InscritDepuisUnAnOuMoinsOuNonInscrit
+    -- DateDInscriptionInconnue : DuréeDInscriptionInconnue
+
+  # Article L6325-1-1, phrase unique : le 3° est éligible sans condition d'inscription ;
+  # le 1° sans second cycle ni diplôme technologique ou professionnel l'est aussi ;
+  # les 1° et 2° inscrits depuis plus d'un an le sont enfin, l'inscription inconnue restant à qualifier.
+  définition bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation égal à
+    si personne_mentionnée_au_3_de_l_article_L6325_1 alors Éligible
+    sinon si personne_mentionnée_au_1_de_l_article_L6325_1 et (non second_cycle_de_l_enseignement_secondaire_validé) et (non titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel) alors Éligible
+    sinon si (personne_mentionnée_au_1_de_l_article_L6325_1 ou personne_mentionnée_au_2_de_l_article_L6325_1) et durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = InscritDepuisPlusDUnAn alors Éligible
+    sinon si (personne_mentionnée_au_1_de_l_article_L6325_1 ou personne_mentionnée_au_2_de_l_article_L6325_1) et durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = DuréeDInscriptionInconnue alors ÉligibilitéÀQualifier
+    sinon NonÉligible
+
+#[test]
+déclaration champ d'application TestBénéficiairesContratProL6325_1_1TroisiemeSansInscription:
+  cas champ d'application BénéficiairesContratProL6325_1_1
+
+champ d'application TestBénéficiairesContratProL6325_1_1TroisiemeSansInscription:
+  # LEGIARTI000031087275, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 3° est éligible même sans date d'inscription.
+  définition cas.personne_mentionnée_au_1_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_2_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_3_de_l_article_L6325_1 égal à vrai
+  définition cas.second_cycle_de_l_enseignement_secondaire_validé égal à faux
+  définition cas.titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel égal à faux
+  définition cas.inscription_sur_la_liste_des_demandeurs_d_emploi égal à DateDInscriptionInconnue
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  assertion cas.durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = DuréeDInscriptionInconnue
+  assertion cas.bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation = Éligible
+
+#[test]
+déclaration champ d'application TestBénéficiairesContratProL6325_1_1PremierSansSecondCycleNiDiplome:
+  cas champ d'application BénéficiairesContratProL6325_1_1
+
+champ d'application TestBénéficiairesContratProL6325_1_1PremierSansSecondCycleNiDiplome:
+  # LEGIARTI000031087275, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 1° sans second cycle ni diplôme est éligible même non inscrit.
+  définition cas.personne_mentionnée_au_1_de_l_article_L6325_1 égal à vrai
+  définition cas.personne_mentionnée_au_2_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_3_de_l_article_L6325_1 égal à faux
+  définition cas.second_cycle_de_l_enseignement_secondaire_validé égal à faux
+  définition cas.titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel égal à faux
+  définition cas.inscription_sur_la_liste_des_demandeurs_d_emploi égal à NonInscrit
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  assertion cas.durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = InscritDepuisUnAnOuMoinsOuNonInscrit
+  assertion cas.bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation = Éligible
+
+#[test]
+déclaration champ d'application TestBénéficiairesContratProL6325_1_1AnniversaireExact:
+  cas champ d'application BénéficiairesContratProL6325_1_1
+
+champ d'application TestBénéficiairesContratProL6325_1_1AnniversaireExact:
+  # LEGIARTI000031087275, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le jour du premier anniversaire ne compte pas comme « plus d'un an ».
+  définition cas.personne_mentionnée_au_1_de_l_article_L6325_1 égal à vrai
+  définition cas.personne_mentionnée_au_2_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_3_de_l_article_L6325_1 égal à faux
+  définition cas.second_cycle_de_l_enseignement_secondaire_validé égal à vrai
+  définition cas.titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel égal à vrai
+  définition cas.inscription_sur_la_liste_des_demandeurs_d_emploi égal à InscritDepuisLe contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2025-01-15|
+  assertion cas.durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = InscritDepuisUnAnOuMoinsOuNonInscrit
+  assertion cas.bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation = NonÉligible
+
+#[test]
+déclaration champ d'application TestBénéficiairesContratProL6325_1_1PremierPlusDUnAn:
+  cas champ d'application BénéficiairesContratProL6325_1_1
+
+champ d'application TestBénéficiairesContratProL6325_1_1PremierPlusDUnAn:
+  # LEGIARTI000031087275, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le lendemain du premier anniversaire vaut « plus d'un an ».
+  définition cas.personne_mentionnée_au_1_de_l_article_L6325_1 égal à vrai
+  définition cas.personne_mentionnée_au_2_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_3_de_l_article_L6325_1 égal à faux
+  définition cas.second_cycle_de_l_enseignement_secondaire_validé égal à vrai
+  définition cas.titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel égal à vrai
+  définition cas.inscription_sur_la_liste_des_demandeurs_d_emploi égal à InscritDepuisLe contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2025-01-16|
+  assertion cas.durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = InscritDepuisPlusDUnAn
+  assertion cas.bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation = Éligible
+
+#[test]
+déclaration champ d'application TestBénéficiairesContratProL6325_1_1DeuxiemePlusDUnAn:
+  cas champ d'application BénéficiairesContratProL6325_1_1
+
+champ d'application TestBénéficiairesContratProL6325_1_1DeuxiemePlusDUnAn:
+  # LEGIARTI000031087275, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 2° inscrit depuis plus d'un an est éligible.
+  définition cas.personne_mentionnée_au_1_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_2_de_l_article_L6325_1 égal à vrai
+  définition cas.personne_mentionnée_au_3_de_l_article_L6325_1 égal à faux
+  définition cas.second_cycle_de_l_enseignement_secondaire_validé égal à vrai
+  définition cas.titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel égal à vrai
+  définition cas.inscription_sur_la_liste_des_demandeurs_d_emploi égal à InscritDepuisLe contenu |2023-06-01|
+  définition cas.date_d_évaluation égal à |2024-06-02|
+  assertion cas.durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = InscritDepuisPlusDUnAn
+  assertion cas.bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation = Éligible
+
+#[test]
+déclaration champ d'application TestBénéficiairesContratProL6325_1_1PremierSecondCycleInscriptionInconnue:
+  cas champ d'application BénéficiairesContratProL6325_1_1
+
+champ d'application TestBénéficiairesContratProL6325_1_1PremierSecondCycleInscriptionInconnue:
+  # LEGIARTI000031087275, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le 1° titulaire d'un second cycle et sans date d'inscription reste à qualifier.
+  définition cas.personne_mentionnée_au_1_de_l_article_L6325_1 égal à vrai
+  définition cas.personne_mentionnée_au_2_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_3_de_l_article_L6325_1 égal à faux
+  définition cas.second_cycle_de_l_enseignement_secondaire_validé égal à vrai
+  définition cas.titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel égal à faux
+  définition cas.inscription_sur_la_liste_des_demandeurs_d_emploi égal à DateDInscriptionInconnue
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  assertion cas.durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = DuréeDInscriptionInconnue
+  assertion cas.bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation = ÉligibilitéÀQualifier
+
+#[test]
+déclaration champ d'application TestBénéficiairesContratProL6325_1_1AucuneMention:
+  cas champ d'application BénéficiairesContratProL6325_1_1
+
+champ d'application TestBénéficiairesContratProL6325_1_1AucuneMention:
+  # LEGIARTI000031087275, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-19|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune mention ne rend la personne éligible.
+  définition cas.personne_mentionnée_au_1_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_2_de_l_article_L6325_1 égal à faux
+  définition cas.personne_mentionnée_au_3_de_l_article_L6325_1 égal à faux
+  définition cas.second_cycle_de_l_enseignement_secondaire_validé égal à faux
+  définition cas.titulaire_d_un_diplôme_de_l_enseignement_technologique_ou_professionnel égal à faux
+  définition cas.inscription_sur_la_liste_des_demandeurs_d_emploi égal à NonInscrit
+  définition cas.date_d_évaluation égal à |2026-01-01|
+  assertion cas.durée_d_inscription_sur_la_liste_des_demandeurs_d_emploi = InscritDepuisUnAnOuMoinsOuNonInscrit
+  assertion cas.bénéficie_des_modalités_particulières_du_contrat_de_professionnalisation = NonÉligible
+```

@@ -1,0 +1,134 @@
+#### Article R1255-5|LEGIARTI000031814213
+
+Le fait de méconnaître les dispositions relatives à la possession, au contenu, à l'envoi et à la mise à disposition de l'attestation de garantie financière prévues par l'article R. 1251-14 est puni de l'amende prévue pour les contraventions de la deuxième classe.
+
+Interface `TravR1255_5@v1`. Version applicable à compter du 2016-01-01, sans date de fin connue.
+
+L’appelant fournit la date d’application, l’assujettissement de l’entreprise aux obligations relatives à l’attestation de garantie financière et l’état des quatre obligations ; la sortie indique l’issue de la contravention.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération TravR1255_5ÉtatObligation:
+  -- ObligationRespectéeR1255_5
+  -- ObligationMéconnueR1255_5
+  -- ObligationInconnueR1255_5
+
+déclaration énumération TravR1255_5IssueContravention:
+  -- R1255_5DeuxièmeClasse
+  -- R1255_5AucuneContravention
+  -- R1255_5ÀQualifier
+  -- R1255_5HorsChamp
+
+déclaration structure TravR1255_5ObligationsAttestation:
+  donnée possession_de_l_attestation contenu TravR1255_5ÉtatObligation
+  donnée contenu_de_l_attestation contenu TravR1255_5ÉtatObligation
+  donnée envoi_de_l_attestation contenu TravR1255_5ÉtatObligation
+  donnée mise_à_disposition_de_l_attestation contenu TravR1255_5ÉtatObligation
+
+déclaration champ d'application TravR1255_5:
+  entrée date_d_application contenu date
+  entrée entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière contenu booléen
+  entrée obligations_relatives_à_l_attestation contenu TravR1255_5ObligationsAttestation
+  résultat issue_contravention contenu TravR1255_5IssueContravention
+  interne une_obligation_est_méconnue contenu booléen
+  interne une_obligation_est_inconnue contenu booléen
+  interne toutes_les_obligations_sont_respectées contenu booléen
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application TravR1255_5:
+  # LEGIARTI000031814213, version applicable du 2016-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-01-01|
+
+  # Article R1255-5, alinéa unique : la méconnaissance vise la possession, le contenu, l’envoi et la mise à disposition.
+  définition une_obligation_est_méconnue égal à (obligations_relatives_à_l_attestation.possession_de_l_attestation = ObligationMéconnueR1255_5) ou (obligations_relatives_à_l_attestation.contenu_de_l_attestation = ObligationMéconnueR1255_5) ou (obligations_relatives_à_l_attestation.envoi_de_l_attestation = ObligationMéconnueR1255_5) ou (obligations_relatives_à_l_attestation.mise_à_disposition_de_l_attestation = ObligationMéconnueR1255_5)
+
+  # Article R1255-5, alinéa unique : une obligation inconnue ne vaut ni respect ni manquement.
+  définition une_obligation_est_inconnue égal à (obligations_relatives_à_l_attestation.possession_de_l_attestation = ObligationInconnueR1255_5) ou (obligations_relatives_à_l_attestation.contenu_de_l_attestation = ObligationInconnueR1255_5) ou (obligations_relatives_à_l_attestation.envoi_de_l_attestation = ObligationInconnueR1255_5) ou (obligations_relatives_à_l_attestation.mise_à_disposition_de_l_attestation = ObligationInconnueR1255_5)
+
+  # Article R1255-5, alinéa unique : les quatre obligations sont cumulatives.
+  définition toutes_les_obligations_sont_respectées égal à (obligations_relatives_à_l_attestation.possession_de_l_attestation = ObligationRespectéeR1255_5) et (obligations_relatives_à_l_attestation.contenu_de_l_attestation = ObligationRespectéeR1255_5) et (obligations_relatives_à_l_attestation.envoi_de_l_attestation = ObligationRespectéeR1255_5) et (obligations_relatives_à_l_attestation.mise_à_disposition_de_l_attestation = ObligationRespectéeR1255_5)
+
+  # Article R1255-5, alinéa unique : hors du champ des obligations d’attestation, aucune contravention de cet article.
+  définition issue_contravention sous condition non entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière conséquence égal à R1255_5HorsChamp
+
+  # Article R1255-5, alinéa unique : la méconnaissance d’une obligation est punie de la contravention de deuxième classe.
+  définition issue_contravention sous condition entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière et une_obligation_est_méconnue conséquence égal à R1255_5DeuxièmeClasse
+
+  # Article R1255-5, alinéa unique : sans méconnaissance, une obligation inconnue laisse l’issue à qualifier.
+  définition issue_contravention sous condition entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière et (non une_obligation_est_méconnue) et une_obligation_est_inconnue conséquence égal à R1255_5ÀQualifier
+
+  # Article R1255-5, alinéa unique : les quatre obligations respectées, aucune contravention.
+  définition issue_contravention sous condition entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière et toutes_les_obligations_sont_respectées conséquence égal à R1255_5AucuneContravention
+
+#[test]
+déclaration champ d'application TestTravR1255_5AucuneContravention:
+  cas champ d'application TravR1255_5
+
+champ d'application TestTravR1255_5AucuneContravention:
+  # LEGIARTI000031814213, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; les quatre obligations sont respectées.
+  définition cas.entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière égal à vrai
+  définition cas.obligations_relatives_à_l_attestation égal à TravR1255_5ObligationsAttestation { -- possession_de_l_attestation: ObligationRespectéeR1255_5 -- contenu_de_l_attestation: ObligationRespectéeR1255_5 -- envoi_de_l_attestation: ObligationRespectéeR1255_5 -- mise_à_disposition_de_l_attestation: ObligationRespectéeR1255_5 }
+  assertion cas.issue_contravention = R1255_5AucuneContravention
+
+#[test]
+déclaration champ d'application TestTravR1255_5PossessionMéconnue:
+  cas champ d'application TravR1255_5
+
+champ d'application TestTravR1255_5PossessionMéconnue:
+  # LEGIARTI000031814213, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la possession de l’attestation est méconnue.
+  définition cas.entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière égal à vrai
+  définition cas.obligations_relatives_à_l_attestation égal à TravR1255_5ObligationsAttestation { -- possession_de_l_attestation: ObligationMéconnueR1255_5 -- contenu_de_l_attestation: ObligationRespectéeR1255_5 -- envoi_de_l_attestation: ObligationRespectéeR1255_5 -- mise_à_disposition_de_l_attestation: ObligationRespectéeR1255_5 }
+  assertion cas.issue_contravention = R1255_5DeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_5ContenuInconnu:
+  cas champ d'application TravR1255_5
+
+champ d'application TestTravR1255_5ContenuInconnu:
+  # LEGIARTI000031814213, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; le contenu de l’attestation est inconnu.
+  définition cas.entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière égal à vrai
+  définition cas.obligations_relatives_à_l_attestation égal à TravR1255_5ObligationsAttestation { -- possession_de_l_attestation: ObligationRespectéeR1255_5 -- contenu_de_l_attestation: ObligationInconnueR1255_5 -- envoi_de_l_attestation: ObligationRespectéeR1255_5 -- mise_à_disposition_de_l_attestation: ObligationRespectéeR1255_5 }
+  assertion cas.issue_contravention = R1255_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_5EnvoiMéconnu:
+  cas champ d'application TravR1255_5
+
+champ d'application TestTravR1255_5EnvoiMéconnu:
+  # LEGIARTI000031814213, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’envoi de l’attestation est méconnu.
+  définition cas.entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière égal à vrai
+  définition cas.obligations_relatives_à_l_attestation égal à TravR1255_5ObligationsAttestation { -- possession_de_l_attestation: ObligationRespectéeR1255_5 -- contenu_de_l_attestation: ObligationRespectéeR1255_5 -- envoi_de_l_attestation: ObligationMéconnueR1255_5 -- mise_à_disposition_de_l_attestation: ObligationRespectéeR1255_5 }
+  assertion cas.issue_contravention = R1255_5DeuxièmeClasse
+
+#[test]
+déclaration champ d'application TestTravR1255_5MiseÀDispositionInconnue:
+  cas champ d'application TravR1255_5
+
+champ d'application TestTravR1255_5MiseÀDispositionInconnue:
+  # LEGIARTI000031814213, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la mise à disposition est inconnue.
+  définition cas.entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière égal à vrai
+  définition cas.obligations_relatives_à_l_attestation égal à TravR1255_5ObligationsAttestation { -- possession_de_l_attestation: ObligationRespectéeR1255_5 -- contenu_de_l_attestation: ObligationRespectéeR1255_5 -- envoi_de_l_attestation: ObligationRespectéeR1255_5 -- mise_à_disposition_de_l_attestation: ObligationInconnueR1255_5 }
+  assertion cas.issue_contravention = R1255_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1255_5HorsChamp:
+  cas champ d'application TravR1255_5
+
+champ d'application TestTravR1255_5HorsChamp:
+  # LEGIARTI000031814213, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; l’entreprise n’est pas soumise.
+  définition cas.entreprise_soumise_aux_obligations_relatives_à_l_attestation_de_garantie_financière égal à faux
+  définition cas.obligations_relatives_à_l_attestation égal à TravR1255_5ObligationsAttestation { -- possession_de_l_attestation: ObligationRespectéeR1255_5 -- contenu_de_l_attestation: ObligationRespectéeR1255_5 -- envoi_de_l_attestation: ObligationRespectéeR1255_5 -- mise_à_disposition_de_l_attestation: ObligationRespectéeR1255_5 }
+  assertion cas.issue_contravention = R1255_5HorsChamp
+```

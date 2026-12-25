@@ -1,0 +1,225 @@
+#### Article R200-5|LEGIARTI000031682344
+
+Les charges et frais déductibles des sommes versées, en remboursement de ses parts sociales, à l'associé démissionnaire ou exclu recouvrent : 1° Les charges et frais liés à l'établissement et à la notification des documents officialisant le retrait ou l'exclusion de l'associé ; 2° Les charges et frais liés à une procédure extrajudiciaire aux fins de recouvrement de sommes dues à la société par l'associé ; 3° Les charges et frais liés à la convocation et à la tenue sur cette question de l'assemblée générale des associés. La société justifie de l'ensemble de ces charges et frais. Ces charges et frais peuvent toutefois être évalués forfaitairement dans les statuts sans que le montant forfaitaire ne puisse excéder 2 % de la valeur des parts sociales de l'associé exclu ou démissionnaire pour les sociétés coopératives d'habitants ou de la valeur estimative des lots de l'associé exclu ou démissionnaire pour les sociétés d'attribution et d'autopromotion. Le remboursement des sommes dues par la société à l'associé démissionnaire ou exclu s'effectue dès que cet associé a été remplacé et que le nouvel associé a versé les sommes nécessaires à ce remboursement. Même si l'associé exclu ou démissionnaire n'est pas remplacé, le remboursement ne peut être reporté à plus de dix-huit mois après l'assemblée générale décidant l'exclusion ou acceptant le retrait.
+
+Interface `RemboursementDesPartsDeL_AssociéSortantR200_5@v1`. Version applicable à compter du 2015-12-24, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération R200_5FaitDaté:
+  -- R200_5FaitAccompliLe contenu date
+  -- R200_5FaitNonAccompli
+  -- R200_5DateDuFaitInconnue
+
+déclaration énumération R200_5Conformité:
+  -- R200_5Conforme
+  -- R200_5NonConforme
+  -- R200_5ConformitéÀQualifier
+
+déclaration énumération R200_5Montant:
+  -- R200_5MontantDéductible contenu argent
+  -- R200_5MontantÀQualifier
+
+déclaration énumération R200_5État:
+  -- R200_5DansLeDélai
+  -- R200_5HorsDélai
+  -- R200_5DélaiEnCours
+  -- R200_5ÉtatÀQualifier
+
+déclaration champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5:
+  entrée date_d_application contenu date
+  entrée valeur_des_parts_sociales_ou_estimative_des_lots contenu optionnel de argent
+  entrée montant_forfaitaire_prévu_aux_statuts contenu optionnel de argent
+  entrée charges_et_frais_justifiés contenu optionnel de argent
+  entrée date_de_l_assemblée_générale_d_exclusion_ou_de_retrait contenu optionnel de date
+  entrée remboursement contenu R200_5FaitDaté
+  résultat plafond_du_forfait contenu optionnel de argent
+  résultat conformité_du_forfait contenu R200_5Conformité
+  résultat montant_déductible contenu R200_5Montant
+  résultat date_limite_de_remboursement contenu optionnel de date
+  résultat état_du_remboursement contenu R200_5État
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5:
+  # LEGIARTI000031682344, version applicable du 2015-12-24 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-12-24|
+
+  # CCH, article R200-5 : le montant forfaitaire ne peut excéder 2 % de la valeur des parts sociales ou de la valeur estimative des lots.
+  définition plafond_du_forfait égal à
+    selon valeur_des_parts_sociales_ou_estimative_des_lots sous forme
+    -- Présent contenu valeur_des_parts : Présent contenu (valeur_des_parts * 2%)
+    -- Absent : Absent
+
+  # CCH, article R200-5 : le forfait est conforme au plafond ; à qualifier si l'une des deux valeurs manque.
+  définition conformité_du_forfait égal à
+    selon montant_forfaitaire_prévu_aux_statuts sous forme
+    -- Présent contenu forfait :
+      (selon plafond_du_forfait sous forme
+      -- Présent contenu plafond : si forfait <= plafond alors R200_5Conforme sinon R200_5NonConforme
+      -- Absent : R200_5ConformitéÀQualifier)
+    -- Absent : R200_5ConformitéÀQualifier
+
+  # CCH, article R200-5 : déduction du forfait conforme, ou des charges justifiées en l'absence de forfait ; à qualifier si la base manque ou si le forfait dépasse le plafond.
+  définition montant_déductible égal à
+    selon montant_forfaitaire_prévu_aux_statuts sous forme
+    -- Présent contenu forfait :
+      si conformité_du_forfait = R200_5Conforme alors R200_5MontantDéductible contenu forfait sinon R200_5MontantÀQualifier
+    -- Absent :
+      (selon charges_et_frais_justifiés sous forme
+      -- Présent contenu charges : R200_5MontantDéductible contenu charges
+      -- Absent : R200_5MontantÀQualifier)
+
+  # CCH, article R200-5, dernière phrase : le remboursement ne peut être reporté à plus de dix-huit mois après l'assemblée générale.
+  définition date_limite_de_remboursement égal à
+    selon date_de_l_assemblée_générale_d_exclusion_ou_de_retrait sous forme
+    -- Présent contenu date_ag : Présent contenu (Date.ajout_arrondi_inférieur de date_ag, 18 mois)
+    -- Absent : Absent
+
+  # CCH, article R200-5 : état du remboursement à la date d'observation.
+  définition état_du_remboursement égal à
+    selon remboursement sous forme
+    -- R200_5FaitAccompliLe contenu date_remboursement :
+      (selon date_limite_de_remboursement sous forme
+      -- Présent contenu date_limite : si date_remboursement <= date_limite alors R200_5DansLeDélai sinon R200_5HorsDélai
+      -- Absent : R200_5ÉtatÀQualifier)
+    -- R200_5FaitNonAccompli :
+      (selon date_limite_de_remboursement sous forme
+      -- Présent contenu date_limite : si date_d_application < date_limite alors R200_5DélaiEnCours sinon R200_5HorsDélai
+      -- Absent : R200_5ÉtatÀQualifier)
+    -- R200_5DateDuFaitInconnue : R200_5ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_Conforme:
+  cas champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5
+
+champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_Conforme:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 % de 100 000 € = 2 000 €.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.valeur_des_parts_sociales_ou_estimative_des_lots égal à Présent contenu 100 000 €
+  définition cas.montant_forfaitaire_prévu_aux_statuts égal à Présent contenu 1 500 €
+  définition cas.charges_et_frais_justifiés égal à Présent contenu 900 €
+  définition cas.date_de_l_assemblée_générale_d_exclusion_ou_de_retrait égal à Présent contenu |2016-01-01|
+  définition cas.remboursement égal à R200_5FaitAccompliLe contenu |2017-06-30|
+  assertion cas.plafond_du_forfait = Présent contenu 2 000 €
+  assertion cas.conformité_du_forfait = R200_5Conforme
+  assertion cas.montant_déductible = R200_5MontantDéductible contenu 1 500 €
+  assertion cas.date_limite_de_remboursement = Présent contenu |2017-07-01|
+  assertion cas.état_du_remboursement = R200_5DansLeDélai
+
+#[test]
+déclaration champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_NonConforme:
+  cas champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5
+
+champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_NonConforme:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 2 % de 50 000 € = 1 000 €, le forfait de 1 200 € dépasse le plafond.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.valeur_des_parts_sociales_ou_estimative_des_lots égal à Présent contenu 50 000 €
+  définition cas.montant_forfaitaire_prévu_aux_statuts égal à Présent contenu 1 200 €
+  définition cas.charges_et_frais_justifiés égal à Présent contenu 800 €
+  définition cas.date_de_l_assemblée_générale_d_exclusion_ou_de_retrait égal à Présent contenu |2016-01-01|
+  définition cas.remboursement égal à R200_5FaitNonAccompli
+  assertion cas.plafond_du_forfait = Présent contenu 1 000 €
+  assertion cas.conformité_du_forfait = R200_5NonConforme
+  assertion cas.montant_déductible = R200_5MontantÀQualifier
+  assertion cas.date_limite_de_remboursement = Présent contenu |2017-07-01|
+  assertion cas.état_du_remboursement = R200_5DélaiEnCours
+
+#[test]
+déclaration champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_DonnéeManquante:
+  cas champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5
+
+champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_DonnéeManquante:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la valeur des parts et la date du remboursement sont inconnues.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.valeur_des_parts_sociales_ou_estimative_des_lots égal à Absent
+  définition cas.montant_forfaitaire_prévu_aux_statuts égal à Présent contenu 1 000 €
+  définition cas.charges_et_frais_justifiés égal à Présent contenu 500 €
+  définition cas.date_de_l_assemblée_générale_d_exclusion_ou_de_retrait égal à Présent contenu |2016-01-01|
+  définition cas.remboursement égal à R200_5DateDuFaitInconnue
+  assertion cas.plafond_du_forfait = Absent
+  assertion cas.conformité_du_forfait = R200_5ConformitéÀQualifier
+  assertion cas.montant_déductible = R200_5MontantÀQualifier
+  assertion cas.date_limite_de_remboursement = Présent contenu |2017-07-01|
+  assertion cas.état_du_remboursement = R200_5ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_SansForfaitEtSansAssemblée:
+  cas champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5
+
+champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_SansForfaitEtSansAssemblée:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans forfait statutaire ni date d'assemblée, les charges justifiées servent de base.
+  définition cas.date_d_application égal à |2015-12-24|
+  définition cas.valeur_des_parts_sociales_ou_estimative_des_lots égal à Présent contenu 10 000 €
+  définition cas.montant_forfaitaire_prévu_aux_statuts égal à Absent
+  définition cas.charges_et_frais_justifiés égal à Présent contenu 150 €
+  définition cas.date_de_l_assemblée_générale_d_exclusion_ou_de_retrait égal à Absent
+  définition cas.remboursement égal à R200_5FaitNonAccompli
+  assertion cas.plafond_du_forfait = Présent contenu 200 €
+  assertion cas.conformité_du_forfait = R200_5ConformitéÀQualifier
+  assertion cas.montant_déductible = R200_5MontantDéductible contenu 150 €
+  assertion cas.date_limite_de_remboursement = Absent
+  assertion cas.état_du_remboursement = R200_5ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_RemboursementTardif:
+  cas champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5
+
+champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_RemboursementTardif:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement accompli après la limite.
+  définition cas.date_d_application égal à |2017-07-03|
+  définition cas.valeur_des_parts_sociales_ou_estimative_des_lots égal à Présent contenu 10 000 €
+  définition cas.montant_forfaitaire_prévu_aux_statuts égal à Présent contenu 100 €
+  définition cas.charges_et_frais_justifiés égal à Absent
+  définition cas.date_de_l_assemblée_générale_d_exclusion_ou_de_retrait égal à Présent contenu |2016-01-01|
+  définition cas.remboursement égal à R200_5FaitAccompliLe contenu |2017-07-02|
+  assertion cas.plafond_du_forfait = Présent contenu 200 €
+  assertion cas.conformité_du_forfait = R200_5Conforme
+  assertion cas.montant_déductible = R200_5MontantDéductible contenu 100 €
+  assertion cas.date_limite_de_remboursement = Présent contenu |2017-07-01|
+  assertion cas.état_du_remboursement = R200_5HorsDélai
+
+#[test]
+déclaration champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_DélaiExpiréSansRemboursement:
+  cas champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5
+
+champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_DélaiExpiréSansRemboursement:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; échéance dépassée sans remboursement.
+  définition cas.date_d_application égal à |2016-08-01|
+  définition cas.valeur_des_parts_sociales_ou_estimative_des_lots égal à Présent contenu 10 000 €
+  définition cas.montant_forfaitaire_prévu_aux_statuts égal à Présent contenu 100 €
+  définition cas.charges_et_frais_justifiés égal à Absent
+  définition cas.date_de_l_assemblée_générale_d_exclusion_ou_de_retrait égal à Présent contenu |2015-01-01|
+  définition cas.remboursement égal à R200_5FaitNonAccompli
+  assertion cas.date_limite_de_remboursement = Présent contenu |2016-07-01|
+  assertion cas.état_du_remboursement = R200_5HorsDélai
+
+#[test]
+déclaration champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_RemboursementÀLaLimite:
+  cas champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5
+
+champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_RemboursementÀLaLimite:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; remboursement le jour même de la limite.
+  définition cas.date_d_application égal à |2017-07-31|
+  définition cas.valeur_des_parts_sociales_ou_estimative_des_lots égal à Présent contenu 10 000 €
+  définition cas.montant_forfaitaire_prévu_aux_statuts égal à Présent contenu 100 €
+  définition cas.charges_et_frais_justifiés égal à Absent
+  définition cas.date_de_l_assemblée_générale_d_exclusion_ou_de_retrait égal à Présent contenu |2016-01-31|
+  définition cas.remboursement égal à R200_5FaitAccompliLe contenu |2017-07-31|
+  assertion cas.date_limite_de_remboursement = Présent contenu |2017-07-31|
+  assertion cas.état_du_remboursement = R200_5DansLeDélai
+
+#[test]
+déclaration champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_FinDeMois:
+  cas champ d'application RemboursementDesPartsDeL_AssociéSortantR200_5
+
+champ d'application TestRemboursementDesPartsDeL_AssociéSortantR200_5_FinDeMois:
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; assemblée le 31 août 2015, l'échéance est ramenée au 28 février 2017.
+  définition cas.date_d_application égal à |2017-02-28|
+  définition cas.valeur_des_parts_sociales_ou_estimative_des_lots égal à Présent contenu 10 000 €
+  définition cas.montant_forfaitaire_prévu_aux_statuts égal à Présent contenu 100 €
+  définition cas.charges_et_frais_justifiés égal à Absent
+  définition cas.date_de_l_assemblée_générale_d_exclusion_ou_de_retrait égal à Présent contenu |2015-08-31|
+  définition cas.remboursement égal à R200_5FaitAccompliLe contenu |2017-02-28|
+  assertion cas.date_limite_de_remboursement = Présent contenu |2017-02-28|
+  assertion cas.état_du_remboursement = R200_5DansLeDélai
+```

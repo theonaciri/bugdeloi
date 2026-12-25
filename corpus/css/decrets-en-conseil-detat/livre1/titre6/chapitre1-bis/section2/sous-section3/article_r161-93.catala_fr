@@ -1,0 +1,165 @@
+#### Article R161-93|LEGIARTI000006747477
+
+L'agent comptable procède aux poursuites. Celles-ci peuvent, à tout moment, être suspendues sur ordre écrit du président du collège si la créance est l'objet d'un litige. Le président du collège suspend également les poursuites si, en accord avec l'agent comptable, il estime que la créance est irrécouvrable ou que l'octroi d'un délai par l'agent comptable est conforme à l'intérêt de la Haute Autorité.
+
+Interface `SuspensionPoursuitesHAS@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+L’appelant fournit la date d’application et, pour chaque appréciation de l’interface, une valeur booléenne présente ou absente. Le résultat est `Suspendues` lorsqu’une branche est certainement établie, `NonSuspendues` lorsque les deux branches sont certainement écartées sous les deux lectures de « en accord avec l’agent comptable », et `ÀQualifier` sinon, notamment lorsque cette portée n’est pas tranchée ou qu’une appréciation nécessaire est absente.
+
+```catala
+déclaration énumération StatutSuspensionPoursuites:
+  -- Suspendues
+  -- NonSuspendues
+  -- ÀQualifier
+
+déclaration champ d'application SuspensionPoursuitesHAS:
+  entrée date_d_application contenu date
+  entrée appréciation_creance_objet_litige contenu optionnel de booléen
+  entrée appréciation_ordre_ecrit_du_president contenu optionnel de booléen
+  entrée appréciation_accord_agent_comptable contenu optionnel de booléen
+  entrée appréciation_creance_irrecouvrable contenu optionnel de booléen
+  entrée appréciation_octroi_delai_conforme_interet_HAS contenu optionnel de booléen
+  résultat statut_suspension_poursuites contenu StatutSuspensionPoursuites
+  interne suspension_litige_certaine contenu booléen
+  interne suspension_litige_ecartee contenu booléen
+  interne suspension_president_certaine contenu booléen
+  interne suspension_president_ecartee contenu booléen
+
+champ d'application SuspensionPoursuitesHAS:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2005-01-01|
+  # CSS, article R161-93, alinéa unique : suspension « sur ordre écrit du président du collège si la créance est l’objet d’un litige ».
+  définition suspension_litige_certaine égal à (appréciation_creance_objet_litige = Présent contenu vrai) et (appréciation_ordre_ecrit_du_president = Présent contenu vrai)
+  # CSS, article R161-93, alinéa unique : la branche fondée sur l’objet d’un litige est écartée si l’une de ses deux appréciations est présente et fausse.
+  définition suspension_litige_ecartee égal à (appréciation_creance_objet_litige = Présent contenu faux) ou (appréciation_ordre_ecrit_du_president = Présent contenu faux)
+  # TODO juridique : la portée de « en accord avec l’agent comptable » n’est pas tranchée ; la branche présidentielle n’est certaine ci-dessous que si l’accord est présent et vrai, cas où les deux lectures convergent.
+  # CSS, article R161-93, alinéa unique : le président « suspend également les poursuites si, en accord avec l’agent comptable, il estime que la créance est irrécouvrable ou que l’octroi d’un délai par l’agent comptable est conforme à l’intérêt de la Haute Autorité ».
+  définition suspension_president_certaine égal à (appréciation_accord_agent_comptable = Présent contenu vrai) et ((appréciation_creance_irrecouvrable = Présent contenu vrai) ou (appréciation_octroi_delai_conforme_interet_HAS = Présent contenu vrai))
+  # CSS, article R161-93, alinéa unique : les deux lectures écartent la branche présidentielle si la créance n’est pas irrécouvrable et si l’accord est faux ou si le délai n’est pas conforme.
+  définition suspension_president_ecartee égal à (appréciation_creance_irrecouvrable = Présent contenu faux) et ((appréciation_accord_agent_comptable = Présent contenu faux) ou (appréciation_octroi_delai_conforme_interet_HAS = Présent contenu faux))
+  # CSS, article R161-93, alinéa unique : « être suspendues » ou « suspend également les poursuites ».
+  définition statut_suspension_poursuites égal à
+    si suspension_litige_certaine ou suspension_president_certaine alors Suspendues
+    sinon si suspension_litige_ecartee et suspension_president_ecartee alors NonSuspendues
+    sinon ÀQualifier
+
+#[test]
+déclaration champ d'application TestSuspensionPoursuitesHASLitigeOrdre:
+  cas champ d'application SuspensionPoursuitesHAS
+
+champ d'application TestSuspensionPoursuitesHASLitigeOrdre:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.appréciation_creance_objet_litige égal à Présent contenu vrai
+  définition cas.appréciation_ordre_ecrit_du_president égal à Présent contenu vrai
+  définition cas.appréciation_accord_agent_comptable égal à Présent contenu faux
+  définition cas.appréciation_creance_irrecouvrable égal à Présent contenu faux
+  définition cas.appréciation_octroi_delai_conforme_interet_HAS égal à Présent contenu faux
+  assertion cas.statut_suspension_poursuites = Suspendues
+
+#[test]
+déclaration champ d'application TestSuspensionPoursuitesHASPresidentIrrecouvrable:
+  cas champ d'application SuspensionPoursuitesHAS
+
+champ d'application TestSuspensionPoursuitesHASPresidentIrrecouvrable:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.appréciation_creance_objet_litige égal à Présent contenu faux
+  définition cas.appréciation_ordre_ecrit_du_president égal à Présent contenu faux
+  définition cas.appréciation_accord_agent_comptable égal à Présent contenu vrai
+  définition cas.appréciation_creance_irrecouvrable égal à Présent contenu vrai
+  définition cas.appréciation_octroi_delai_conforme_interet_HAS égal à Présent contenu faux
+  assertion cas.statut_suspension_poursuites = Suspendues
+
+#[test]
+déclaration champ d'application TestSuspensionPoursuitesHASPresidentDelai:
+  cas champ d'application SuspensionPoursuitesHAS
+
+champ d'application TestSuspensionPoursuitesHASPresidentDelai:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.appréciation_creance_objet_litige égal à Présent contenu faux
+  définition cas.appréciation_ordre_ecrit_du_president égal à Présent contenu faux
+  définition cas.appréciation_accord_agent_comptable égal à Présent contenu vrai
+  définition cas.appréciation_creance_irrecouvrable égal à Présent contenu faux
+  définition cas.appréciation_octroi_delai_conforme_interet_HAS égal à Présent contenu vrai
+  assertion cas.statut_suspension_poursuites = Suspendues
+
+#[test]
+déclaration champ d'application TestSuspensionPoursuitesHASNonSuspendues:
+  cas champ d'application SuspensionPoursuitesHAS
+
+champ d'application TestSuspensionPoursuitesHASNonSuspendues:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.appréciation_creance_objet_litige égal à Présent contenu faux
+  définition cas.appréciation_ordre_ecrit_du_president égal à Présent contenu faux
+  définition cas.appréciation_accord_agent_comptable égal à Présent contenu faux
+  définition cas.appréciation_creance_irrecouvrable égal à Présent contenu faux
+  définition cas.appréciation_octroi_delai_conforme_interet_HAS égal à Présent contenu faux
+  assertion cas.statut_suspension_poursuites = NonSuspendues
+
+#[test]
+déclaration champ d'application TestSuspensionPoursuitesHASPresidentDelaiSansAccord:
+  cas champ d'application SuspensionPoursuitesHAS
+
+champ d'application TestSuspensionPoursuitesHASPresidentDelaiSansAccord:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.appréciation_creance_objet_litige égal à Présent contenu faux
+  définition cas.appréciation_ordre_ecrit_du_president égal à Présent contenu faux
+  définition cas.appréciation_accord_agent_comptable égal à Présent contenu faux
+  définition cas.appréciation_creance_irrecouvrable égal à Présent contenu faux
+  définition cas.appréciation_octroi_delai_conforme_interet_HAS égal à Présent contenu vrai
+  assertion cas.statut_suspension_poursuites = NonSuspendues
+
+#[test]
+déclaration champ d'application TestSuspensionPoursuitesHASAmbiguAccord:
+  cas champ d'application SuspensionPoursuitesHAS
+
+champ d'application TestSuspensionPoursuitesHASAmbiguAccord:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : valeurs booléennes du candidat ambigu de la fiche, absentes du texte comme appréciations.
+  définition cas.appréciation_creance_objet_litige égal à Présent contenu faux
+  définition cas.appréciation_ordre_ecrit_du_president égal à Présent contenu faux
+  définition cas.appréciation_accord_agent_comptable égal à Présent contenu faux
+  définition cas.appréciation_creance_irrecouvrable égal à Présent contenu vrai
+  définition cas.appréciation_octroi_delai_conforme_interet_HAS égal à Présent contenu faux
+  assertion cas.statut_suspension_poursuites = ÀQualifier
+
+#[test]
+déclaration champ d'application TestSuspensionPoursuitesHASOrdreAbsent:
+  cas champ d'application SuspensionPoursuitesHAS
+
+champ d'application TestSuspensionPoursuitesHASOrdreAbsent:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.appréciation_creance_objet_litige égal à Présent contenu vrai
+  définition cas.appréciation_ordre_ecrit_du_president égal à Absent
+  définition cas.appréciation_accord_agent_comptable égal à Présent contenu faux
+  définition cas.appréciation_creance_irrecouvrable égal à Présent contenu faux
+  définition cas.appréciation_octroi_delai_conforme_interet_HAS égal à Présent contenu faux
+  assertion cas.statut_suspension_poursuites = ÀQualifier
+
+#[test]
+déclaration champ d'application TestSuspensionPoursuitesHASAccordAbsent:
+  cas champ d'application SuspensionPoursuitesHAS
+
+champ d'application TestSuspensionPoursuitesHASAccordAbsent:
+  # LEGIARTI000006747477, version applicable du 2005-01-01 : la version ne vaut qu’à compter de cette date.
+  définition cas.date_d_application égal à |2005-01-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.appréciation_creance_objet_litige égal à Présent contenu faux
+  définition cas.appréciation_ordre_ecrit_du_president égal à Présent contenu faux
+  définition cas.appréciation_accord_agent_comptable égal à Absent
+  définition cas.appréciation_creance_irrecouvrable égal à Présent contenu faux
+  définition cas.appréciation_octroi_delai_conforme_interet_HAS égal à Présent contenu vrai
+  assertion cas.statut_suspension_poursuites = ÀQualifier
+```

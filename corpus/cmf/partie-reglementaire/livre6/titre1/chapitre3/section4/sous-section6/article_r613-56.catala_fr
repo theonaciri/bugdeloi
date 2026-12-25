@@ -1,0 +1,109 @@
+#### Article R613-56|LEGIARTI000031185868
+
+Pour l'application du II de l'article L. 613-52-6, les cotisations et avoirs de la personne soumise à une procédure de résolution non acquis au profit du fonds de garantie des dépôts et de résolution sont transférés à l'acquéreur à concurrence des activités concernées.
+
+Interface `TransfertAvoirsR613_56@v1`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+L’appelant fournit la version de l’article, les montants des cotisations et des avoirs de la personne en résolution non acquis au profit du fonds (chacun `MontantConnu` ou `MontantInconnu`) et la valeur monétaire des activités concernées. La sortie est le montant transféré à l’acquéreur : `MontantTransféréInconnu` dès qu’une seule de ces trois données manque, sinon `MontantTransféré` avec la somme des cotisations et avoirs non acquis, plafonnée à la valeur des activités concernées. « À concurrence de » s’entend comme un plafond ; le texte ne règle pas le sort d’un éventuel excédent, que l’interface ne calcule pas.
+
+```catala
+déclaration énumération TransfertAvoirsR613_56Montant:
+  -- MontantConnu contenu argent
+  -- MontantInconnu
+
+déclaration énumération TransfertAvoirsR613_56Résultat:
+  -- MontantTransféré contenu argent
+  -- MontantTransféréInconnu
+
+déclaration champ d'application TransfertAvoirsR613_56:
+  entrée date_d_application contenu date
+  entrée montant_des_cotisations_non_acquis_par_le_fonds contenu TransfertAvoirsR613_56Montant
+  entrée montant_des_avoirs_non_acquis_par_le_fonds contenu TransfertAvoirsR613_56Montant
+  entrée valeur_des_activités_concernées contenu TransfertAvoirsR613_56Montant
+  résultat montant_transféré_à_l_acquéreur contenu TransfertAvoirsR613_56Résultat
+
+champ d'application TransfertAvoirsR613_56:
+  # LEGIARTI000031185868, version applicable du 2015-09-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+
+  # LEGIARTI000031185868, alinéa unique, proposition 2 : les cotisations et avoirs non acquis au profit du fonds sont transférés à l'acquéreur.
+  # LEGIARTI000031185868, alinéa unique, proposition 3 : le transfert est plafonné à concurrence des activités concernées ; l'absence d'une seule donnée suffit à rendre le montant indéterminé.
+  définition montant_transféré_à_l_acquéreur égal à
+    selon montant_des_cotisations_non_acquis_par_le_fonds sous forme
+    -- MontantInconnu : MontantTransféréInconnu
+    -- MontantConnu contenu cotisations : (selon montant_des_avoirs_non_acquis_par_le_fonds sous forme
+      -- MontantInconnu : MontantTransféréInconnu
+      -- MontantConnu contenu avoirs : (selon valeur_des_activités_concernées sous forme
+        -- MontantInconnu : MontantTransféréInconnu
+        -- MontantConnu contenu valeur : MontantTransféré contenu (Argent.min de (cotisations + avoirs), valeur)))
+
+#[test]
+déclaration champ d'application TestTransfertPlafondNonAtteint:
+  cas champ d'application TransfertAvoirsR613_56
+
+champ d'application TestTransfertPlafondNonAtteint:
+  # LEGIARTI000031185868, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Article R613-56, cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200,00 € + 800,00 € = 2 000,00 €, inférieur au plafond de 5 000,00 €.
+  définition cas.montant_des_cotisations_non_acquis_par_le_fonds égal à MontantConnu contenu 1 200,00 €
+  définition cas.montant_des_avoirs_non_acquis_par_le_fonds égal à MontantConnu contenu 800,00 €
+  définition cas.valeur_des_activités_concernées égal à MontantConnu contenu 5 000,00 €
+  # Article R613-56, résultat attendu calculé à la main : la somme est transférée, le plafond ne la réduit pas.
+  assertion cas.montant_transféré_à_l_acquéreur = MontantTransféré contenu 2 000,00 €
+
+#[test]
+déclaration champ d'application TestTransfertPlafondAtteint:
+  cas champ d'application TransfertAvoirsR613_56
+
+champ d'application TestTransfertPlafondAtteint:
+  # LEGIARTI000031185868, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Article R613-56, cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 1 200,00 € + 800,00 € = 2 000,00 €, au-delà du plafond de 1 500,00 €.
+  définition cas.montant_des_cotisations_non_acquis_par_le_fonds égal à MontantConnu contenu 1 200,00 €
+  définition cas.montant_des_avoirs_non_acquis_par_le_fonds égal à MontantConnu contenu 800,00 €
+  définition cas.valeur_des_activités_concernées égal à MontantConnu contenu 1 500,00 €
+  # Article R613-56, résultat attendu calculé à la main : le transfert est limité au plafond ; le sort des 500,00 € d'excédent n'est pas réglé par le texte et aucune sortie ne lui est dédiée.
+  assertion cas.montant_transféré_à_l_acquéreur = MontantTransféré contenu 1 500,00 €
+
+#[test]
+déclaration champ d'application TestCotisationsInconnues:
+  cas champ d'application TransfertAvoirsR613_56
+
+champ d'application TestCotisationsInconnues:
+  # LEGIARTI000031185868, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Article R613-56, cas d’essai synthétique : seule la donnée des cotisations fait défaut, les deux autres sont connues.
+  définition cas.montant_des_cotisations_non_acquis_par_le_fonds égal à MontantInconnu
+  définition cas.montant_des_avoirs_non_acquis_par_le_fonds égal à MontantConnu contenu 800,00 €
+  définition cas.valeur_des_activités_concernées égal à MontantConnu contenu 5 000,00 €
+  # Article R613-56, résultat attendu : l'absence d'une seule donnée suffit, aucune inconnue ne l'emporte sur une autre.
+  assertion cas.montant_transféré_à_l_acquéreur = MontantTransféréInconnu
+
+#[test]
+déclaration champ d'application TestAvoirsInconnus:
+  cas champ d'application TransfertAvoirsR613_56
+
+champ d'application TestAvoirsInconnus:
+  # LEGIARTI000031185868, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Article R613-56, cas d’essai synthétique : seule la donnée des avoirs fait défaut, les deux autres sont connues.
+  définition cas.montant_des_cotisations_non_acquis_par_le_fonds égal à MontantConnu contenu 1 200,00 €
+  définition cas.montant_des_avoirs_non_acquis_par_le_fonds égal à MontantInconnu
+  définition cas.valeur_des_activités_concernées égal à MontantConnu contenu 5 000,00 €
+  # Article R613-56, résultat attendu : l'absence d'une seule donnée suffit, aucune inconnue ne l'emporte sur une autre.
+  assertion cas.montant_transféré_à_l_acquéreur = MontantTransféréInconnu
+
+#[test]
+déclaration champ d'application TestActivitesInconnues:
+  cas champ d'application TransfertAvoirsR613_56
+
+champ d'application TestActivitesInconnues:
+  # LEGIARTI000031185868, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Article R613-56, cas d’essai synthétique : seule la valeur des activités concernées fait défaut, les deux montants sont connus.
+  définition cas.montant_des_cotisations_non_acquis_par_le_fonds égal à MontantConnu contenu 1 200,00 €
+  définition cas.montant_des_avoirs_non_acquis_par_le_fonds égal à MontantConnu contenu 800,00 €
+  définition cas.valeur_des_activités_concernées égal à MontantInconnu
+  # Article R613-56, résultat attendu : l'absence d'une seule donnée suffit, aucune inconnue ne l'emporte sur une autre.
+  assertion cas.montant_transféré_à_l_acquéreur = MontantTransféréInconnu
+```

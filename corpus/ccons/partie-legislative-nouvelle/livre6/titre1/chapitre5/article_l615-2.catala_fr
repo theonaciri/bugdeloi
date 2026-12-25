@@ -1,0 +1,270 @@
+#### Article L615-2|LEGIARTI000032224770
+
+Si un médiateur ne satisfait pas aux conditions exigées au présent titre, la commission d'évaluation et de contrôle de la médiation de la consommation refuse son inscription sur la liste prévue par l'article L. 615-1. S'il est déjà inscrit et qu'il ne répond plus à ces conditions ou ne respecte pas les obligations lui incombant, la commission peut décider du retrait de l'intéressé de cette liste. La décision prononçant le refus d'inscription ou le retrait de la liste est prise dans des conditions et suivant la procédure fixées par décret en Conseil d'Etat. Elle est motivée et notifiée à l'intéressé.
+
+Interface `ConsommationL615_2InscriptionListe@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L'appelant indique si le médiateur est déjà inscrit sur la liste, s'il satisfait aux conditions exigées et s'il respecte les obligations qui lui incombent (ces deux informations pouvant être inconnues), ainsi que l'état de la décision prise à son égard. La sortie donne l'issue pour l'inscription ou le maintien sur la liste et la conformité de la forme de la décision.
+
+```catala
+déclaration énumération ConsommationL615_2Issue:
+  -- L615_2RefusInscriptionObligatoire
+  -- L615_2RetraitOuvertÀLaCommission
+  -- L615_2AucunMotifDeRefusOuDeRetrait
+  -- L615_2IssueÀQualifier
+
+déclaration énumération ConsommationL615_2FormeDécision:
+  -- L615_2AucuneDécision
+  -- L615_2DécisionMotivéeEtNotifiée
+  -- L615_2DécisionNonMotivéeOuNonNotifiée
+  -- L615_2FormeDécisionInconnue
+
+déclaration énumération ConsommationL615_2ConformitéForme:
+  -- L615_2FormeRespectée
+  -- L615_2FormeNonRespectée
+  -- L615_2FormeSansObjet
+  -- L615_2FormeÀQualifier
+
+déclaration champ d'application ConsommationL615_2InscriptionListe:
+  entrée date_d_application contenu date
+  entrée médiateur_satisfait_aux_conditions_exigées_au_présent_titre contenu optionnel de booléen
+  entrée médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 contenu booléen
+  entrée médiateur_respecte_les_obligations_lui_incombant contenu optionnel de booléen
+  entrée état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait contenu ConsommationL615_2FormeDécision
+  interne conditions_connues_comme_satisfaites contenu booléen
+  interne conditions_connues_comme_non_satisfaites contenu booléen
+  interne obligations_connues_comme_respectees contenu booléen
+  interne obligations_connues_comme_non_respectees contenu booléen
+  interne information_sur_les_conditions_manquante contenu booléen
+  interne information_sur_les_obligations_manquante contenu booléen
+  résultat issue_de_l_inscription_ou_du_maintien_sur_la_liste contenu ConsommationL615_2Issue
+  résultat conformité_de_la_forme_de_la_décision contenu ConsommationL615_2ConformitéForme
+
+champ d'application ConsommationL615_2InscriptionListe:
+  # LEGIARTI000032224770, version applicable du 2016-07-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L615-2, première phrase : les conditions sont satisfaites ou non seulement si l'information est connue.
+  définition conditions_connues_comme_satisfaites égal à
+    médiateur_satisfait_aux_conditions_exigées_au_présent_titre = Présent contenu vrai
+  définition conditions_connues_comme_non_satisfaites égal à
+    médiateur_satisfait_aux_conditions_exigées_au_présent_titre = Présent contenu faux
+  # Article L615-2, deuxième phrase : le respect des obligations n'est utile que pour un médiateur déjà inscrit.
+  définition obligations_connues_comme_respectees égal à
+    médiateur_respecte_les_obligations_lui_incombant = Présent contenu vrai
+  définition obligations_connues_comme_non_respectees égal à
+    médiateur_respecte_les_obligations_lui_incombant = Présent contenu faux
+  # Article L615-2, première et deuxième phrases : une information absente laisse l'issue à qualifier, sauf défaut connu.
+  définition information_sur_les_conditions_manquante égal à
+    médiateur_satisfait_aux_conditions_exigées_au_présent_titre = Absent
+  définition information_sur_les_obligations_manquante égal à
+    médiateur_respecte_les_obligations_lui_incombant = Absent
+
+  # Article L615-2, première phrase : la commission refuse l'inscription si les conditions ne sont pas satisfaites.
+  définition issue_de_l_inscription_ou_du_maintien_sur_la_liste sous condition non médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 et conditions_connues_comme_non_satisfaites conséquence égal à L615_2RefusInscriptionObligatoire
+  # Article L615-2, première phrase : l'énoncé ne crée pas de droit à l'inscription quand les conditions sont satisfaites.
+  définition issue_de_l_inscription_ou_du_maintien_sur_la_liste sous condition non médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 et conditions_connues_comme_satisfaites conséquence égal à L615_2AucunMotifDeRefusOuDeRetrait
+  # Article L615-2, première phrase : satisfaction des conditions inconnue, l'issue reste à qualifier.
+  définition issue_de_l_inscription_ou_du_maintien_sur_la_liste sous condition non médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 et information_sur_les_conditions_manquante conséquence égal à L615_2IssueÀQualifier
+
+  # Article L615-2, deuxième phrase : ne plus répondre aux conditions ou ne pas respecter les obligations ouvre le retrait ; un défaut connu l'emporte sur une information inconnue.
+  définition issue_de_l_inscription_ou_du_maintien_sur_la_liste sous condition médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 et (conditions_connues_comme_non_satisfaites ou obligations_connues_comme_non_respectees) conséquence égal à L615_2RetraitOuvertÀLaCommission
+  # Article L615-2, deuxième phrase : aucune défaillance connue et les deux conditions établies.
+  définition issue_de_l_inscription_ou_du_maintien_sur_la_liste sous condition médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 et conditions_connues_comme_satisfaites et obligations_connues_comme_respectees conséquence égal à L615_2AucunMotifDeRefusOuDeRetrait
+  # Article L615-2, deuxième phrase : aucune défaillance connue, mais une information manque.
+  définition issue_de_l_inscription_ou_du_maintien_sur_la_liste sous condition médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 et non (conditions_connues_comme_non_satisfaites ou obligations_connues_comme_non_respectees) et (information_sur_les_conditions_manquante ou information_sur_les_obligations_manquante) conséquence égal à L615_2IssueÀQualifier
+
+  # Article L615-2, dernière phrase : la décision est motivée et notifiée à l'intéressé.
+  définition conformité_de_la_forme_de_la_décision égal à
+    selon état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait sous forme
+    # Article L615-2, dernière phrase : aucune décision, la forme est sans objet.
+    -- L615_2AucuneDécision : L615_2FormeSansObjet
+    # Article L615-2, dernière phrase : décision motivée et notifiée.
+    -- L615_2DécisionMotivéeEtNotifiée : L615_2FormeRespectée
+    # Article L615-2, dernière phrase : décision non motivée ou non notifiée.
+    -- L615_2DécisionNonMotivéeOuNonNotifiée : L615_2FormeNonRespectée
+    # Article L615-2, dernière phrase : état de la décision inconnu.
+    -- L615_2FormeDécisionInconnue : L615_2FormeÀQualifier
+
+#[test]
+déclaration champ d'application TestL615_2RefusInscription:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2RefusInscription:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : médiateur non inscrit, conditions connues comme non satisfaites ; le refus est obligatoire.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu faux
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à faux
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Absent
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2RefusInscriptionObligatoire
+
+#[test]
+déclaration champ d'application TestL615_2AucunMotifNonInscrit:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2AucunMotifNonInscrit:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : médiateur non inscrit, conditions satisfaites ; les obligations, non pertinentes ici, sont déclarées non respectées pour montrer qu'elles ne changent rien.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu vrai
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à faux
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Présent contenu faux
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2AucunMotifDeRefusOuDeRetrait
+
+#[test]
+déclaration champ d'application TestL615_2IssueÀQualifierNonInscrit:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2IssueÀQualifierNonInscrit:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : médiateur non inscrit dont la satisfaction des conditions est inconnue.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Absent
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à faux
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Absent
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestL615_2RetraitConditions:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2RetraitConditions:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : médiateur déjà inscrit qui ne répond plus aux conditions, obligations respectées.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu faux
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à vrai
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Présent contenu vrai
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2RetraitOuvertÀLaCommission
+
+#[test]
+déclaration champ d'application TestL615_2RetraitObligations:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2RetraitObligations:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : médiateur déjà inscrit, conditions toujours satisfaites mais obligations non respectées.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu vrai
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à vrai
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Présent contenu faux
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2RetraitOuvertÀLaCommission
+
+#[test]
+déclaration champ d'application TestL615_2DéfautConnuLEmporte:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2DéfautConnuLEmporte:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : conditions inconnues mais obligations connues comme non respectées ; le défaut connu l'emporte.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Absent
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à vrai
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Présent contenu faux
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2RetraitOuvertÀLaCommission
+
+#[test]
+déclaration champ d'application TestL615_2AucunMotifInscrit:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2AucunMotifInscrit:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : médiateur déjà inscrit, conditions satisfaites et obligations respectées.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu vrai
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à vrai
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Présent contenu vrai
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2AucunMotifDeRefusOuDeRetrait
+
+#[test]
+déclaration champ d'application TestL615_2IssueÀQualifierInscritConditions:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2IssueÀQualifierInscritConditions:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : médiateur déjà inscrit, obligations respectées mais satisfaction des conditions inconnue.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Absent
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à vrai
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Présent contenu vrai
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestL615_2IssueÀQualifierInscritObligations:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2IssueÀQualifierInscritObligations:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : médiateur déjà inscrit, conditions satisfaites mais respect des obligations inconnu.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu vrai
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à vrai
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Absent
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.issue_de_l_inscription_ou_du_maintien_sur_la_liste = L615_2IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestL615_2FormeSansObjet:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2FormeSansObjet:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : aucune décision n'a été prise.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu vrai
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à faux
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Absent
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2AucuneDécision
+  assertion cas.conformité_de_la_forme_de_la_décision = L615_2FormeSansObjet
+
+#[test]
+déclaration champ d'application TestL615_2FormeRespectée:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2FormeRespectée:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : décision motivée et notifiée.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu vrai
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à faux
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Absent
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2DécisionMotivéeEtNotifiée
+  assertion cas.conformité_de_la_forme_de_la_décision = L615_2FormeRespectée
+
+#[test]
+déclaration champ d'application TestL615_2FormeNonRespectée:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2FormeNonRespectée:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : décision intervenue mais non motivée ou non notifiée.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu vrai
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à faux
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Absent
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2DécisionNonMotivéeOuNonNotifiée
+  assertion cas.conformité_de_la_forme_de_la_décision = L615_2FormeNonRespectée
+
+#[test]
+déclaration champ d'application TestL615_2FormeÀQualifier:
+  cas champ d'application ConsommationL615_2InscriptionListe
+
+champ d'application TestL615_2FormeÀQualifier:
+  # LEGIARTI000032224770, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : état de la décision inconnu.
+  définition cas.médiateur_satisfait_aux_conditions_exigées_au_présent_titre égal à Présent contenu vrai
+  définition cas.médiateur_déjà_inscrit_sur_la_liste_prévue_par_l_article_L615_1 égal à faux
+  définition cas.médiateur_respecte_les_obligations_lui_incombant égal à Absent
+  définition cas.état_de_la_décision_prononçant_le_refus_d_inscription_ou_le_retrait égal à L615_2FormeDécisionInconnue
+  assertion cas.conformité_de_la_forme_de_la_décision = L615_2FormeÀQualifier
+```

@@ -1,0 +1,192 @@
+# Faire travailler des agents sur BugDeLoi
+
+Le guichet est un serveur MCP. Un agent y prend une tâche, la dépose et reçoit la suivante. Il n'a besoin ni de
+clone, ni de Git, ni de commande : un seul message suffit pour en lancer un ou plusieurs centaines.
+
+Adresse : `https://bugdeloi.theonaciri.fr/api/travail`
+
+## Brancher le guichet (une fois)
+
+| Client      | Réglage                                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| T3 Code     | Demander à l'agent : « ajoute le serveur MCP bugdeloi-travail, https://bugdeloi.theonaciri.fr/api/travail »                   |
+| Claude Code | `claude mcp add --transport http bugdeloi-travail https://bugdeloi.theonaciri.fr/api/travail`                                 |
+| Codex       | `codex mcp add bugdeloi-travail --url https://bugdeloi.theonaciri.fr/api/travail`                                             |
+| OpenCode    | dans `opencode.json` : `"mcp": {"bugdeloi-travail": {"type": "remote", "url": "https://bugdeloi.theonaciri.fr/api/travail"}}` |
+
+## Participer avec n’importe quel modèle
+
+L'adresse MCP est ouverte aux clients qui savent appeler des outils HTTP, sans compte GitHub. Par exemple, demander
+à Muse, Claude Duet ou un modèle local de connecter le guichet MCP et d'appeler `prendre_travail` avec son nom déclaré
+et le rôle choisi. Un client sans support MCP peut envoyer les requêtes JSON-RPC HTTP à la même adresse ; une
+traduction préparée hors du guichet peut aussi être déposée via `/api/traductions/<LEGIARTI>` (voir plus bas).
+Un modèle n'obtient jamais un marqueur de preuve à cause de son nom.
+
+Exemple HTTP (JSON-RPC sans session HTTP, en-tête `Content-Type: application/json`) :
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": { "name": "prendre_travail", "arguments": { "modele": "Muse", "role": "traduire" } }
+}
+```
+
+Envoyer ce corps par POST à `/api/travail`. La réponse contient le bail et les consignes ; le dépôt appelle
+`tools/call` avec `name: "deposer_travail"` et les arguments `{ "bail": "…", "formulaire": {…} }`.
+Un humain peut déclarer `modele: "humain", famille: "humain"` ; cela ne change aucun contrôle.
+
+## Lancer une flotte
+
+Message à donner à l'orchestrateur, en adaptant le nombre et le modèle :
+
+> Fais travailler 20 sous-agents en parallèle sur BugDeLoi, avec le modèle SubQ Savant 1.4 Free, par ta fonction
+> native de sous-agents. Donne à chacun exactement la consigne ci-dessous. Dès qu'un sous-agent se termine, relances-en
+> un neuf avec la même consigne, jusqu'à ce que je te dise d'arrêter. Si un modèle atteint son quota, passe au suivant
+> de ma liste ou attends. Ne fais pas le travail toi-même et ne résume que les anomalies.
+
+Consigne de chaque sous-agent :
+
+> Travaille pour BugDeLoi avec les outils MCP du serveur « bugdeloi-travail ». Appelle prendre_travail avec
+> modele = "NOM DU MODÈLE", puis fais ce que dit chaque réponse, sans t'arrêter, jusqu'à lire « SESSION TERMINÉE ».
+> N'écris aucun fichier, ne lance aucune commande et ne cherche rien sur le web. À la fin, dis en trois lignes combien
+> de dépôts ont été acceptés et ce qui t'a paru confus.
+
+Une session s'arrête après 12 dépôts : un contexte long rend un petit modèle moins fiable et plus lent. Une consigne
+nouvelle arrive avec la tâche suivante, sans relancer l'agent.
+
+Le nombre d'agents dépend de la machine qui les héberge et du quota du fournisseur, pas du guichet. Augmenter par
+paliers et s'arrêter quand les erreurs 429 apparaissent.
+
+## Ce que fait le serveur
+
+1. Il découpe le texte officiel en segments et relève chaque montant, taux, délai, date et seuil.
+2. Il refuse un formulaire où un segment ou une mesure manque, où une condition est écartée sans raison, où une entrée
+   ne sert à rien ou où un seuil n'a pas d'exemple à la borne. Chaque refus dit quoi corriger.
+3. Il écrit la fiche. Toute donnée peut être inconnue, et chaque résultat distingue la valeur, le hors champ, la donnée
+   manquante et, si le texte admet deux lectures, le cas à qualifier.
+4. Tous les modèles peuvent écrire des fiches, traduire, corriger et proposer. L'agent peut demander
+   `role="classer"` pour produire un classement seul ; `analyser` et `traduire` sélectionnent le travail souhaité,
+   sans liste de fournisseurs autorisés. Le guichet choisit sinon. Le travail par fiche intégrée et ses limites sont
+   sur [`/modeles`](https://bugdeloi.theonaciri.fr/modeles).
+5. Toute fiche passe devant un critique d’une autre famille déclarée que l'auteur. Il cherche des contre-exemples ;
+   après une modification, un autre critique réexamine la nouvelle version. Les codes de lecture de chaque partie
+   sont exigés lorsqu'il ne trouve aucun défaut. La famille et le modèle sont déclaratifs : ces tests et avis
+   ne constituent jamais une preuve juridique.
+6. Aucun délai ne dispense de la critique. Après six désaccords successifs, la fiche attend une résolution ;
+   elle ne disparaît pas du corpus et n'est pas admissible. Les traductions passent les tests aveugles d’une autre
+   session et famille déclarée, avant mise en train.
+7. Il consigne chaque erreur sous un code stable (`work_error`). Une consigne (`directive`) vise un code. À l'essai,
+   elle va à une tâche sur deux. Chaque tâche compte une fois, par son premier texte jugé. Après 100 tâches de chaque
+   côté, le guichet la garde ou la retire seul, une fois pour toutes, et écrit les chiffres dans sa raison.
+8. Il juge les critiques sur leurs validations. Après 20 validations jugées, un modèle conserve sa fréquence
+   normale si la relecture finale en confirme au moins un quart. Tout modèle inconnu peut commencer ; un modèle
+   en difficulté garde une session sur cinq, indépendamment de son nom.
+
+## Articles qui ne calculent rien
+
+« Hors périmètre » fait sortir un article du corpus : une erreur y passe inaperçue, car personne ne traduit ensuite l'article.
+Le guichet distingue donc quatre états, visibles sur [`/travail`](https://bugdeloi.theonaciri.fr/travail?niveau=analyses) :
+
+| État                 | Sens                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| Calculable ou mixte  | La fiche déclare une interface, une traduction s'ouvre                                             |
+| Règle non chiffrée   | L'article oblige, assimile, affecte, sanctionne ou étend d'autres dispositions, sans rien calculer |
+| Hors périmètre, relu | Un agent d'une autre famille y a cherché une règle, sans en trouver                                |
+| Exclusion à relire   | Une seule lecture l'a classé hors périmètre                                                        |
+
+Une règle non chiffrée garde les personnes visées, la condition, l'effet et les dispositions nommées, recopiées du texte.
+Quand LEGI relie sans doute possible une disposition citée à un article en vigueur, la fiche écrit son identifiant et sa date de version.
+Au moindre doute (deux codes possibles, version passée), elle écrit « renvoi non résolu ».
+
+Si des critiques se contredisent six fois de suite sur une telle fiche, elle est mise en pause (`priority` -4) : ni publiée, ni
+exclue. L'orchestrateur tranche en relisant les critiques, gardées dans `work_error`.
+
+**Anciennes exclusions.** Le guichet en remet huit à la fois en lecture, d'abord celles que citent les articles du code
+général des impôts, puis les plus citées. Tout modèle peut commencer, un critique d’une autre famille termine. L'ancienne fiche reste en
+ligne et n'est jamais effacée : la nouvelle porte `.v2.md`.
+
+## Traductions
+
+Une session sur deux reçoit des traductions ; `role = "traduire"` ou `role = "analyser"` impose le choix. Le guichet distribue
+les articles dont la fiche déclare une interface. L'agent écrit les
+règles et les tests ; le serveur recopie le texte et l'interface, cite l'article au-dessus de chaque constante, compile
+avec Catala 1.3.2 et rend les erreurs. Un second agent écrit des tests sans voir le code. Un désaccord part en arbitrage.
+Ces tests d'agents ne valent pas un oracle N3.
+
+Si la fiche contredit la loi, ou ne permet pas de séparer deux cas que la loi sépare, le traducteur ou l'agent des tests
+dépose seulement `{"alerte_fiche": "…"}`. La traduction attend, et la fiche est réécrite avec ce constat, puis critiquée et
+relue. Une alerte ne peut pas ouvrir plus de quatre versions d'une fiche.
+
+Une remarque de relecture qui commence par « Fiche : » vise l'analyse. L'intégrateur ouvre alors la réécriture de la fiche
+(`.v2.md`), et la traduction attend sa fusion. Les fiches qui ne déclarent pas d'interface, ou dont un nom existe déjà
+dans le corpus, sont réécrites de la même façon.
+
+**Reprendre une traduction déjà publiée.** Rien ne la rouvre tout seul : une remarque arrive avant la fusion. Si un défaut
+est trouvé après, l'orchestrateur rouvre la tâche `translate-…` (`completed_at` vide, `priority` 30) et y écrit
+`payload.retraduction = {"motif": "…", "depuis": "<date ISO de la réouverture>"}` : les refus antérieurs à cette date sont clos. Si le défaut vient de la fiche, il met `priority` à -2 et ouvre la révision
+`analyst-…-vN` : la traduction repart quand la nouvelle fiche est en ligne. L'intégrateur ne remplace un fichier de main que
+pour ces tâches. La reprise part de la version intégrée et de ce motif, et garde tous ses tests. Si l'article a été
+traduit hors du guichet, l'agent reçoit les tests du fichier publié et doit les rendre sous les mêmes noms. Le guichet note l'empreinte du fichier dont la
+reprise est partie. Si celui de main en diffère, ou si un test en ligne manque, l'intégrateur écarte le dépôt et la reprise
+recommence, dès que le site sert la version de main.
+
+## Intégration
+
+La minuterie `bugdeloi-integrateur` lance `scripts/integrateur.ts` chaque minute sur le serveur. Règles de fusion :
+[AGENTS.md §10](../AGENTS.md).
+
+**Portée de la CI.** Une PR qui n'ajoute que des fiches reçoit `ACCEPTED (N1 Analysé)` : texte LEGI, intégrité et interface
+typée par Catala. Elle ne rejoue ni les traductions ni les oracles, qu'elle ne modifie pas ; `main` les rejoue à chaque
+fusion. Les types, les tests et le rendu des pages tournent toujours. Toute autre PR reçoit le contrôle complet
+(`scripts/check-only-sheets.sh`).
+
+```bash
+install -D -m 0644 infra/systemd/bugdeloi-integrateur.{service,timer} -t ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now bugdeloi-integrateur.timer
+journalctl --user -u bugdeloi-integrateur -n 30
+```
+
+**Sans intervention.** Un contrôle en échec sans fiche en cause est relancé une fois. Un train sans relecture après vingt
+minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichiers repartent dans une nouvelle PR.
+
+Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
+`systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.
+
+## Déposer une traduction sans compte GitHub
+
+`GET https://bugdeloi.theonaciri.fr/api/traductions/<LEGIARTI>` rend le texte, l’interface figée et les consignes.
+`POST` à la même adresse, en JSON, dépose la traduction :
+
+```json
+{
+  "auteur": "mon-pseudo",
+  "version": { "fiche": "…", "texte": "…" },
+  "traduction": { "internes": [], "regles": [], "tests": [] }
+}
+```
+
+`version` est recopiée du `GET` : si la fiche ou le texte a changé, le dépôt est refusé. L’auteur n’est pas attesté :
+aucune famille ni aucun modèle n’est retenu. Le serveur assemble le fichier, le compile et lance les tests. Un refus
+(422) liste les points à corriger. Un dépôt accepté (202) suit le circuit des traductions : tests d’un second agent, PR
+ouverte par l’intégrateur sous le compte du mainteneur, relecture. La PR, titrée « [Auteur externe] », dit en tête que
+le titulaire du compte n’est pas l’auteur ; le commit est signé du pseudo, déclaré et non vérifié. Si le guichet arbitre ou corrige avant la publication, le déposant reste
+co-auteur sans signer le commit. Un dépôt externe ne
+fait qu’ajouter un fichier : il n’en remplace aucun, et un article déjà commencé est refusé (409). Aucune limite de
+débit (décision du mainteneur du 25/12/2026) ; la limite de corps du serveur s’applique.
+Un seul dépôt externe compile à la fois, pour laisser une place au guichet ; les autres reçoivent 503
+(`Retry-After`), sans limite par adresse. Un dépôt compilé qui attend encore ses tests aveugles peut apparaître
+rapidement dans une PR brouillon `reception/<id>` : cette branche ne peut jamais être fusionnée, même marquée prête.
+Le passage suivant de l'intégrateur ouvre au plus quatre aperçus et en garde huit ouverts ; ils ne comptent pas
+dans le plafond des trains. Lorsque la proposition est remplacée, l'aperçu est clos. Si les tests indépendants
+et le contrôle du guichet réussissent, la traduction suit le train normal et la relecture finale, sur un autre SHA.
+L'aperçu est une proposition publique, pas une traduction admise ; le code n'est pas remis au testeur aveugle.
+
+## Proposer une correspondance au noyau
+
+Avec `role = "proposer"`, tout modèle reçoit un article presque reconnu et le motif d’abstention.
+Il cite la grandeur, la mesure et les conditions pour `valeur_fixée` ou `limite` (maximum ou minimum), ou choisit `aucune` avec une raison.
+Deux familles au plus interviennent par article, empreinte et motif d’abstention. Toute correspondance reste une hypothèse, hors fiches, trains et niveaux.
+`bun scripts/classement-propositions.ts` classe les constructions signalées par nombre d’articles distincts encore en vigueur et presque reconnus, à empreinte et motif inchangés.

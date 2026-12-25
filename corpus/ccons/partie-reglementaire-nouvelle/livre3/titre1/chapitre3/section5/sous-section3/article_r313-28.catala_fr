@@ -1,0 +1,107 @@
+#### Article R313-28|LEGIARTI000032807580
+
+L'indemnité prévue en cas de résolution du contrat de crédit ne peut dépasser 7 % des sommes dues au titre du capital restant dû ainsi que des intérêts échus et non versés.
+
+Interface `ConsoR313_28@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application ConsoR313_28:
+  entrée date_d_application contenu date
+  entrée résolution_du_contrat_de_crédit contenu booléen
+  entrée capital_restant_dû contenu argent
+  entrée intérêts_échus_et_non_versés contenu argent
+  entrée indemnité_de_résolution_envisagée contenu optionnel de argent
+  résultat plafond_de_l_indemnité_de_résolution contenu optionnel de argent
+  résultat indemnité_de_résolution_respecte_le_plafond contenu optionnel de booléen
+  interne plafond_calculé contenu argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoR313_28:
+  # LEGIARTI000032807580, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # TODO juridique : le texte ne fixe pas d’arrondi ; Catala arrondit au centime.
+  # Article R313-28 : l’indemnité ne peut dépasser 7 % des sommes dues au titre du
+  # capital restant dû et des intérêts échus et non versés.
+  définition plafond_calculé égal à
+    (capital_restant_dû + intérêts_échus_et_non_versés) * 7%
+
+  # Article R313-28 : en cas de résolution, le plafond est cette somme.
+  définition plafond_de_l_indemnité_de_résolution sous condition résolution_du_contrat_de_crédit conséquence égal à
+    Présent contenu plafond_calculé
+
+  # Article R313-28 : sans résolution du contrat, aucune indemnité n’est due.
+  définition plafond_de_l_indemnité_de_résolution sous condition non résolution_du_contrat_de_crédit conséquence égal à
+    Absent
+
+  # Article R313-28 : l’indemnité envisagée ne peut dépasser le plafond ; l’égalité est admise.
+  définition indemnité_de_résolution_respecte_le_plafond sous condition résolution_du_contrat_de_crédit conséquence égal à
+    selon indemnité_de_résolution_envisagée sous forme
+    -- Présent contenu indemnité : Présent contenu (indemnité <= plafond_calculé)
+    -- Absent : Absent
+
+  # Article R313-28 : sans résolution, la comparaison n’a pas d’objet.
+  définition indemnité_de_résolution_respecte_le_plafond sous condition non résolution_du_contrat_de_crédit conséquence égal à
+    Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_28Applicable:
+  cas champ d'application ConsoR313_28
+
+champ d'application TestConsoR313_28Applicable:
+  # LEGIARTI000032807580, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ;
+  # 10 000 € + 500 € = 10 500 €, 7 % = 735 €, indemnité égale au plafond.
+  définition cas.résolution_du_contrat_de_crédit égal à vrai
+  définition cas.capital_restant_dû égal à 10 000 €
+  définition cas.intérêts_échus_et_non_versés égal à 500 €
+  définition cas.indemnité_de_résolution_envisagée égal à Présent contenu 735 €
+  assertion cas.plafond_de_l_indemnité_de_résolution = Présent contenu 735 €
+  assertion cas.indemnité_de_résolution_respecte_le_plafond = Présent contenu vrai
+
+#[test]
+déclaration champ d'application TestConsoR313_28SansResolution:
+  cas champ d'application ConsoR313_28
+
+champ d'application TestConsoR313_28SansResolution:
+  # LEGIARTI000032807580, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : contrat non résolu ; le plafond et la comparaison restent Absents.
+  définition cas.résolution_du_contrat_de_crédit égal à faux
+  définition cas.capital_restant_dû égal à 10 000 €
+  définition cas.intérêts_échus_et_non_versés égal à 500 €
+  définition cas.indemnité_de_résolution_envisagée égal à Présent contenu 700 €
+  assertion cas.plafond_de_l_indemnité_de_résolution = Absent
+  assertion cas.indemnité_de_résolution_respecte_le_plafond = Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_28IndemniteAbsente:
+  cas champ d'application ConsoR313_28
+
+champ d'application TestConsoR313_28IndemniteAbsente:
+  # LEGIARTI000032807580, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : indemnité non fournie ; le plafond est calculé, la comparaison reste Absente.
+  définition cas.résolution_du_contrat_de_crédit égal à vrai
+  définition cas.capital_restant_dû égal à 10 000 €
+  définition cas.intérêts_échus_et_non_versés égal à 500 €
+  définition cas.indemnité_de_résolution_envisagée égal à Absent
+  assertion cas.plafond_de_l_indemnité_de_résolution = Présent contenu 735 €
+  assertion cas.indemnité_de_résolution_respecte_le_plafond = Absent
+
+#[test]
+déclaration champ d'application TestConsoR313_28Depassement:
+  cas champ d'application ConsoR313_28
+
+champ d'application TestConsoR313_28Depassement:
+  # LEGIARTI000032807580, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : indemnité supérieure au plafond ; la comparaison vaut faux.
+  définition cas.résolution_du_contrat_de_crédit égal à vrai
+  définition cas.capital_restant_dû égal à 10 000 €
+  définition cas.intérêts_échus_et_non_versés égal à 500 €
+  définition cas.indemnité_de_résolution_envisagée égal à Présent contenu 736 €
+  assertion cas.indemnité_de_résolution_respecte_le_plafond = Présent contenu faux
+```

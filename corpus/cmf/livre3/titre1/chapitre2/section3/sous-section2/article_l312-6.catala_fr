@@ -1,0 +1,93 @@
+#### Article L312-6|LEGIARTI000031094655
+
+Le fonds de garantie des dépôts et de résolution est subrogé dans les droits des bénéficiaires de son intervention à concurrence des sommes qu'il a versées. Le fonds de garantie des dépôts et de résolution peut engager toute action en responsabilité à l'encontre des dirigeants de droit ou de fait des établissements pour lesquels il intervient aux fins d'obtenir le remboursement de tout ou partie des sommes versées par lui. Il peut engager toute action en responsabilité à l'encontre des actionnaires ou détenteurs de titres représentatifs d'une fraction de capital social des établissements pour lesquels il intervient aux fins d'obtenir le remboursement de tout ou partie des sommes versées par lui. Il en informe l'Autorité de contrôle prudentiel et de résolution.
+
+Interface `SubrogationFondsGarantieL312_6@v1`. Version applicable à compter du 2015-08-22, sans date de fin connue.
+
+L’appelant fournit les sommes versées par le fonds aux bénéficiaires, les sommes déjà récupérées et le fait qu’une action en responsabilité est engagée. Les sorties donnent la créance subrogée, la récupération imputable à cette subrogation, le reste à récupérer et la nécessité d’informer l’ACPR.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application SubrogationFondsGarantieL312_6:
+  entrée date_d_application contenu date
+  entrée sommes_versées_par_le_fonds contenu argent
+  entrée sommes_récupérées_à_la_date contenu argent
+  entrée une_action_en_responsabilité_est_engagée contenu booléen
+  résultat créance_subrogée contenu argent
+  résultat récupération_imputable_à_la_subrogation contenu argent
+  résultat reste_à_récupérer contenu argent
+  résultat information_de_l_ACPR_requise contenu booléen
+
+# Corps : l'assertion de date va ici, en premier, puis les règles.
+champ d'application SubrogationFondsGarantieL312_6:
+  # LEGIARTI000031094655, version applicable du 2015-08-22 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-08-22|
+
+  # LEGIARTI000031094655, première phrase : le fonds est subrogé dans les droits des bénéficiaires à concurrence des sommes qu'il a versées.
+  définition créance_subrogée égal à sommes_versées_par_le_fonds
+
+  # LEGIARTI000031094655, première phrase : la subrogation est limitée aux sommes versées, la récupération imputable ne peut donc pas excéder ce montant.
+  définition récupération_imputable_à_la_subrogation égal à
+    si sommes_récupérées_à_la_date <= sommes_versées_par_le_fonds alors
+      sommes_récupérées_à_la_date
+    sinon
+      sommes_versées_par_le_fonds
+
+  # LEGIARTI000031094655, première à troisième phrases : le remboursement recherché porte sur tout ou partie des sommes versées, le reste à récupérer est la créance subrogée diminuée de la récupération imputable.
+  définition reste_à_récupérer égal à
+    sommes_versées_par_le_fonds - récupération_imputable_à_la_subrogation
+
+  # LEGIARTI000031094655, quatrième phrase : le fonds informe l'Autorité de contrôle prudentiel et de résolution lorsqu'il engage une action en responsabilité.
+  définition information_de_l_ACPR_requise égal à
+    une_action_en_responsabilité_est_engagée
+
+#[test]
+déclaration champ d'application TestSubrogationFondsGarantieL312_6_ActionEngageeRecuperationPartielle:
+  cas champ d'application SubrogationFondsGarantieL312_6
+
+champ d'application TestSubrogationFondsGarantieL312_6_ActionEngageeRecuperationPartielle:
+  # LEGIARTI000031094655, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # LEGIARTI000031094655, première phrase : montant versé aux bénéficiaires servant d'assiette à la subrogation.
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.sommes_versées_par_le_fonds égal à 10 000 €
+  # LEGIARTI000031094655, deuxième et troisième phrases : montant déjà récupéré par les actions en responsabilité.
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; récupération partielle.
+  définition cas.sommes_récupérées_à_la_date égal à 4 000 €
+  # LEGIARTI000031094655, quatrième phrase : une action en responsabilité est engagée.
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.une_action_en_responsabilité_est_engagée égal à vrai
+  # LEGIARTI000031094655, première phrase : la créance subrogée est égale aux sommes versées.
+  assertion cas.créance_subrogée = 10 000 €
+  # LEGIARTI000031094655, première phrase : la récupération imputable est limitée aux sommes récupérées quand elles restent inférieures aux sommes versées.
+  assertion cas.récupération_imputable_à_la_subrogation = 4 000 €
+  # LEGIARTI000031094655, première à troisième phrases : le reste à récupérer est de 10 000 € − 4 000 € = 6 000 €.
+  assertion cas.reste_à_récupérer = 6 000 €
+  # LEGIARTI000031094655, quatrième phrase : l'information de l'ACPR est requise quand une action est engagée.
+  assertion cas.information_de_l_ACPR_requise = vrai
+
+#[test]
+déclaration champ d'application TestSubrogationFondsGarantieL312_6_SansActionRecuperationSuperieure:
+  cas champ d'application SubrogationFondsGarantieL312_6
+
+champ d'application TestSubrogationFondsGarantieL312_6_SansActionRecuperationSuperieure:
+  # LEGIARTI000031094655, version applicable du 2015-08-22 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-08-22|
+  # LEGIARTI000031094655, première phrase : montant versé aux bénéficiaires servant d'assiette à la subrogation.
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.sommes_versées_par_le_fonds égal à 10 000 €
+  # LEGIARTI000031094655, deuxième et troisième phrases : montant déjà récupéré, supérieur aux sommes versées.
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte ; récupération excédentaire.
+  définition cas.sommes_récupérées_à_la_date égal à 12 000 €
+  # LEGIARTI000031094655, quatrième phrase : aucune action en responsabilité n'est engagée.
+  # Cas d’essai synthétique : valeur choisie pour le test, absente du texte.
+  définition cas.une_action_en_responsabilité_est_engagée égal à faux
+  # LEGIARTI000031094655, première phrase : la créance subrogée reste égale aux sommes versées.
+  assertion cas.créance_subrogée = 10 000 €
+  # LEGIARTI000031094655, première phrase : la récupération imputable à la subrogation est plafonnée aux sommes versées.
+  assertion cas.récupération_imputable_à_la_subrogation = 10 000 €
+  # LEGIARTI000031094655, première à troisième phrases : le reste à récupérer est de 10 000 € − 10 000 € = 0 €.
+  assertion cas.reste_à_récupérer = 0 €
+  # LEGIARTI000031094655, quatrième phrase : sans action engagée, l'information de l'ACPR n'est pas requise.
+  assertion cas.information_de_l_ACPR_requise = faux
+```

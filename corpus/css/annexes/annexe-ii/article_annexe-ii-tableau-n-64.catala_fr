@@ -1,0 +1,270 @@
+#### Article Annexe II : Tableau n° 64|LEGIARTI000006746376
+
+INTOXICATION PROFESSIONNELLE PAR L'OXYDE DE CARBONE. Date de création : 3 mai 1974. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE INDICATIVE DES PRINCIPAUX TRAVAUX susceptibles de provoquer ces maladies Syndrome associant céphalées, asthénie, vertiges, nausées, confirmé par la présence dans le sang d'un taux d'oxyde de carbone supérieur à 1,5 millilitre pour 100 millilitres de sang. 30 jours Travaux exposant aux émanations d'oxyde de carbone provenant d'origines diverses, notamment de foyers industriels, de gazogènes, d'appareils de chauffage ou de moteurs à allumage commandé. Sont exclus les travaux effectués dans des locaux comportant des installations de ventilation telles que la teneur en oxyde de carbone vérifiée à hauteur des voies respiratoires est, de façon habituelle, inférieure à 50 cm3 par mètre cube, lorsque ces installations sont maintenues en état de bon fonctionnement et contrôlées au moins une fois par an par un organisme agréé dans les conditions prévues par l'article D. 241-21-2° du code du travail.
+
+Interface `PriseEnChargeTableau64OxydeDeCarbone@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+L'appelant fournit les appréciations médicales et d'exposition ainsi que les dates optionnelles ; les sorties qualifient le taux, l'exclusion de ventilation, l'exposition et le statut. Pour le délai, les deux décomptes du jour d'origine inclus ou exclu sont distingués : ils ne divergent que le trentième jour.
+
+```catala
+déclaration énumération PriseEnChargeTableau64Statut:
+  -- MaladieNonDésignée
+  -- ExpositionNonÉtablie
+  -- TeneurInconnue
+  -- DélaiExpiré
+  -- DélaiÀQualifier
+  -- DateInconnue
+  -- ConditionsDuTableauRéunies
+
+déclaration champ d'application PriseEnChargeTableau64OxydeDeCarbone:
+  entrée date_d_application contenu date
+  entrée appréciation_syndrome_céphalées_asthénie_vertiges_nausées contenu booléen
+  entrée taux_oxyde_de_carbone_sang_ml_pour_100_ml contenu décimal
+  entrée appréciation_exposition_aux_émanations_d_oxyde_de_carbone contenu booléen
+  entrée appréciation_installation_de_ventilation_présente contenu booléen
+  entrée teneur_oxyde_de_carbone_air_cm3_par_m3 contenu optionnel de décimal
+  entrée appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé contenu booléen
+  entrée origine_du_délai contenu optionnel de date
+  entrée date_de_première_constatation_médicale contenu optionnel de date
+  résultat condition_taux_sanguin_remplie contenu booléen
+  résultat exclusion_de_ventilation_applicable contenu optionnel de booléen
+  résultat exposition_établie contenu optionnel de booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat statut contenu PriseEnChargeTableau64Statut
+  interne maladie_désignée contenu booléen
+  interne ventilation_présente_et_maintenue_conforme contenu booléen
+  interne délai_dépassé_compte_inclusif contenu booléen
+  interne délai_dépassé_compte_exclusif contenu booléen
+
+champ d'application PriseEnChargeTableau64OxydeDeCarbone:
+  # LEGIARTI000006746376, version applicable du 1985-12-21 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |1985-12-21|
+
+  # LEGIARTI000006746376, désignation des maladies : taux supérieur à 1,5 millilitre pour 100 millilitres de sang.
+  définition condition_taux_sanguin_remplie égal à taux_oxyde_de_carbone_sang_ml_pour_100_ml > 1,5
+
+  # LEGIARTI000006746376, désignation des maladies : syndrome associant céphalées, asthénie, vertiges, nausées et taux visé ci-dessus.
+  définition maladie_désignée égal à appréciation_syndrome_céphalées_asthénie_vertiges_nausées et condition_taux_sanguin_remplie
+
+  # LEGIARTI000006746376, travaux exclus : locaux comportant des installations de ventilation maintenues en bon état et contrôlées au moins une fois par an par un organisme agréé.
+  définition ventilation_présente_et_maintenue_conforme égal à appréciation_installation_de_ventilation_présente et appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé
+
+  # LEGIARTI000006746376, travaux exclus : l’exclusion suppose la ventilation ci-dessus et la teneur ci-dessous.
+  définition exclusion_de_ventilation_applicable égal à
+    selon teneur_oxyde_de_carbone_air_cm3_par_m3 sous forme
+    # LEGIARTI000006746376, travaux exclus : teneur habituelle inférieure à 50 cm3 par mètre cube.
+    -- Présent contenu teneur: Présent contenu (ventilation_présente_et_maintenue_conforme et (teneur < 50,0))
+    -- Absent: si ventilation_présente_et_maintenue_conforme alors Absent sinon Présent contenu faux
+
+  définition exposition_établie égal à
+    selon exclusion_de_ventilation_applicable sous forme
+    -- Présent contenu exclusion: Présent contenu (appréciation_exposition_aux_émanations_d_oxyde_de_carbone et non exclusion)
+    -- Absent: si appréciation_exposition_aux_émanations_d_oxyde_de_carbone alors Absent sinon Présent contenu faux
+
+  # LEGIARTI000006746376, délai de prise en charge : 30 jours.
+  définition délai_de_prise_en_charge égal à 30 jour
+
+  # LEGIARTI000006746376, délai de prise en charge : premier décompte ; les dates manquantes relèvent de DateInconnue dans le statut.
+  définition délai_dépassé_compte_inclusif égal à
+    selon origine_du_délai sous forme
+    -- Présent contenu origine:
+      (selon date_de_première_constatation_médicale sous forme
+        # LEGIARTI000006746376, délai de 30 jours : compte incluant le jour d’origine, terme déplacé de 29 jours.
+        -- Présent contenu constatation: constatation > Date.ajout_arrondi_inférieur de origine, 29 jour
+        -- Absent: faux)
+    -- Absent: faux
+
+  # LEGIARTI000006746376, délai de prise en charge : second décompte ; les dates manquantes relèvent de DateInconnue dans le statut.
+  définition délai_dépassé_compte_exclusif égal à
+    selon origine_du_délai sous forme
+    -- Présent contenu origine:
+      (selon date_de_première_constatation_médicale sous forme
+        # LEGIARTI000006746376, délai de 30 jours : compte excluant le jour d’origine, terme déplacé de 30 jours.
+        -- Présent contenu constatation: constatation > Date.ajout_arrondi_inférieur de origine, 30 jour
+        -- Absent: faux)
+    -- Absent: faux
+
+  # LEGIARTI000006746376, ordre du tableau : désignation, travaux, puis délai.
+  définition statut égal à
+    si non maladie_désignée alors MaladieNonDésignée
+    sinon si exposition_établie = Présent contenu faux alors ExpositionNonÉtablie
+    sinon si exposition_établie = Absent alors TeneurInconnue
+    sinon si origine_du_délai = Absent ou date_de_première_constatation_médicale = Absent alors DateInconnue
+    sinon si délai_dépassé_compte_inclusif et délai_dépassé_compte_exclusif alors DélaiExpiré
+    sinon si délai_dépassé_compte_inclusif ou délai_dépassé_compte_exclusif alors DélaiÀQualifier
+    sinon ConditionsDuTableauRéunies
+
+#[test]
+déclaration champ d'application TestTableau64ConditionsReunies:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64ConditionsReunies:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; teneur non inférieure au seuil, exclusion non applicable.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à vrai
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 2,0
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à vrai
+  définition cas.appréciation_installation_de_ventilation_présente égal à vrai
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Présent contenu 60,0
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2024-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-01-15|
+  assertion cas.condition_taux_sanguin_remplie = vrai
+  assertion cas.exclusion_de_ventilation_applicable = Présent contenu faux
+  assertion cas.exposition_établie = Présent contenu vrai
+  # LEGIARTI000006746376, délai de prise en charge : 30 jours.
+  assertion cas.délai_de_prise_en_charge = 30 jour
+  assertion cas.statut = ConditionsDuTableauRéunies
+
+#[test]
+déclaration champ d'application TestTableau64MaladieNonDesigneeTaux:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64MaladieNonDesigneeTaux:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; taux égal au seuil, donc non supérieur.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à vrai
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 1,5
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à vrai
+  définition cas.appréciation_installation_de_ventilation_présente égal à vrai
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Présent contenu 60,0
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2024-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-01-15|
+  assertion cas.condition_taux_sanguin_remplie = faux
+  assertion cas.statut = MaladieNonDésignée
+
+#[test]
+déclaration champ d'application TestTableau64MaladieNonDesigneeSyndrome:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64MaladieNonDesigneeSyndrome:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; syndrome seul écarté, taux pourtant supérieur.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à faux
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 2,0
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à vrai
+  définition cas.appréciation_installation_de_ventilation_présente égal à vrai
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Présent contenu 60,0
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2024-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-01-15|
+  assertion cas.condition_taux_sanguin_remplie = vrai
+  assertion cas.statut = MaladieNonDésignée
+
+#[test]
+déclaration champ d'application TestTableau64ExpositionNonEtablieExclusion:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64ExpositionNonEtablieExclusion:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ventilation conforme et teneur sous le seuil, exclusion applicable.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à vrai
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 2,0
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à vrai
+  définition cas.appréciation_installation_de_ventilation_présente égal à vrai
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Présent contenu 40,0
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2024-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-01-15|
+  assertion cas.exclusion_de_ventilation_applicable = Présent contenu vrai
+  assertion cas.exposition_établie = Présent contenu faux
+  assertion cas.statut = ExpositionNonÉtablie
+
+#[test]
+déclaration champ d'application TestTableau64ExpositionNonEtablieTravaux:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64ExpositionNonEtablieTravaux:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; travaux exposants seuls écartés.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à vrai
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 2,0
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à faux
+  définition cas.appréciation_installation_de_ventilation_présente égal à faux
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Présent contenu 60,0
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2024-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-01-15|
+  assertion cas.exposition_établie = Présent contenu faux
+  assertion cas.statut = ExpositionNonÉtablie
+
+#[test]
+déclaration champ d'application TestTableau64TeneurInconnue:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64TeneurInconnue:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; ventilation conforme mais teneur non reçue.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à vrai
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 2,0
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à vrai
+  définition cas.appréciation_installation_de_ventilation_présente égal à vrai
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Absent
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2024-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-01-15|
+  assertion cas.exclusion_de_ventilation_applicable = Absent
+  assertion cas.exposition_établie = Absent
+  assertion cas.statut = TeneurInconnue
+
+#[test]
+déclaration champ d'application TestTableau64DelaiExpire:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64DelaiExpire:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation bien après les deux termes.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à vrai
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 2,0
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à vrai
+  définition cas.appréciation_installation_de_ventilation_présente égal à vrai
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Présent contenu 60,0
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2024-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-02-15|
+  assertion cas.statut = DélaiExpiré
+
+#[test]
+déclaration champ d'application TestTableau64DelaiAQualifier:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64DelaiAQualifier:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; constatation au jour où les deux décomptes divergent.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à vrai
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 2,0
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à vrai
+  définition cas.appréciation_installation_de_ventilation_présente égal à vrai
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Présent contenu 60,0
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2024-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-01-31|
+  assertion cas.statut = DélaiÀQualifier
+
+#[test]
+déclaration champ d'application TestTableau64DateInconnue:
+  cas champ d'application PriseEnChargeTableau64OxydeDeCarbone
+
+champ d'application TestTableau64DateInconnue:
+  # LEGIARTI000006746376, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; origine du délai non reçue.
+  définition cas.appréciation_syndrome_céphalées_asthénie_vertiges_nausées égal à vrai
+  définition cas.taux_oxyde_de_carbone_sang_ml_pour_100_ml égal à 2,0
+  définition cas.appréciation_exposition_aux_émanations_d_oxyde_de_carbone égal à vrai
+  définition cas.appréciation_installation_de_ventilation_présente égal à vrai
+  définition cas.teneur_oxyde_de_carbone_air_cm3_par_m3 égal à Présent contenu 60,0
+  définition cas.appréciation_ventilation_maintenue_en_bon_état_et_contrôlée_au_moins_une_fois_par_an_par_organisme_agréé égal à vrai
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2024-01-15|
+  assertion cas.statut = DateInconnue
+```

@@ -1,0 +1,269 @@
+#### Article R312-13|LEGIARTI000032807434
+
+Le tableau mentionné au e du 6° de l'article R. 312-10 indique les montants, périodes et conditions des échéances ainsi que la ventilation de chaque échéance entre l'amortissement du capital, les intérêts calculés sur la base du taux débiteur et, le cas échéant, les coûts additionnels. Si le taux d'intérêt n'est pas fixe ou si les coûts additionnels peuvent être modifiés en vertu du contrat de crédit, le tableau indique de manière claire et précise que les données mentionnées dans le tableau ne seront valables que jusqu'à la modification suivante du taux débiteur ou des coûts additionnels.
+
+Interface `ConsoR312_13@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération ConsoR312_13MentionDeValidité:
+  -- ConsoR312_13MentionNonRequise
+  -- ConsoR312_13MentionPrésente
+  -- ConsoR312_13MentionAbsente
+
+déclaration champ d'application ConsoR312_13:
+  entrée date_d_application contenu date
+  entrée tableau_indique_les_montants_des_échéances contenu booléen
+  entrée tableau_indique_les_périodes_des_échéances contenu booléen
+  entrée tableau_indique_les_conditions_des_échéances contenu booléen
+  entrée tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur contenu booléen
+  entrée des_coûts_additionnels_existent contenu booléen
+  entrée tableau_ventile_les_coûts_additionnels_dans_chaque_échéance contenu booléen
+  entrée taux_d_intérêt_est_fixe contenu booléen
+  entrée coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit contenu booléen
+  entrée tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels contenu booléen
+  résultat tableau_conforme_aux_mentions_du_premier_alinéa contenu booléen
+  résultat mention_de_validité_du_second_alinéa contenu ConsoR312_13MentionDeValidité
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application ConsoR312_13:
+  # LEGIARTI000032807434, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article R312-13, premier alinéa : le tableau indique les montants, périodes et conditions des échéances, ventile chaque échéance entre amortissement et intérêts, et ventile les coûts additionnels lorsqu’ils existent.
+  définition tableau_conforme_aux_mentions_du_premier_alinéa égal à
+    tableau_indique_les_montants_des_échéances
+    et tableau_indique_les_périodes_des_échéances
+    et tableau_indique_les_conditions_des_échéances
+    et tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur
+    et ((non des_coûts_additionnels_existent) ou tableau_ventile_les_coûts_additionnels_dans_chaque_échéance)
+
+  # Article R312-13, second alinéa : la mention de validité est requise si le taux n’est pas fixe ou si les coûts additionnels peuvent être modifiés ; elle n’est présente que si le tableau l’indique clairement et précisément.
+  définition mention_de_validité_du_second_alinéa égal à
+    si taux_d_intérêt_est_fixe et (non coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit) alors
+      ConsoR312_13MentionNonRequise
+    sinon si tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels alors
+      ConsoR312_13MentionPrésente
+    sinon
+      ConsoR312_13MentionAbsente
+
+#[test]
+déclaration champ d'application TestMentionsPremierAlinéaComplètes:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestMentionsPremierAlinéaComplètes:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : toutes les mentions sont présentes, aucun coût additionnel n’existe, le taux est fixe et non modifiable ; la mention de validité n’est pas requise même si le tableau ne la précise pas.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à faux
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = vrai
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionNonRequise
+
+#[test]
+déclaration champ d'application TestMontantsManquants:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestMontantsManquants:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seul le montant des échéances manque ; le tableau n’est pas conforme.
+  définition cas.tableau_indique_les_montants_des_échéances égal à faux
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à vrai
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = faux
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionNonRequise
+
+#[test]
+déclaration champ d'application TestPériodesManquantes:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestPériodesManquantes:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seule la période des échéances manque ; le tableau n’est pas conforme.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à faux
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à vrai
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = faux
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionNonRequise
+
+#[test]
+déclaration champ d'application TestConditionsManquantes:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestConditionsManquantes:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : seules les conditions des échéances manquent ; le tableau n’est pas conforme.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à faux
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à vrai
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = faux
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionNonRequise
+
+#[test]
+déclaration champ d'application TestVentilationÉchéanceManquante:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestVentilationÉchéanceManquante:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : la ventilation de chaque échéance entre amortissement et intérêts manque ; le tableau n’est pas conforme.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à faux
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à vrai
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = faux
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionNonRequise
+
+#[test]
+déclaration champ d'application TestCoûtsAdditionnelsNonVentilés:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestCoûtsAdditionnelsNonVentilés:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : des coûts additionnels existent mais ne sont pas ventilés dans chaque échéance ; le tableau n’est pas conforme.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à vrai
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à vrai
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = faux
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionNonRequise
+
+#[test]
+déclaration champ d'application TestCoûtsAdditionnelsVentilés:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestCoûtsAdditionnelsVentilés:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : des coûts additionnels existent et sont ventilés dans chaque échéance ; le tableau est conforme.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à vrai
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à vrai
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à vrai
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = vrai
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionNonRequise
+
+#[test]
+déclaration champ d'application TestMentionRequiseTauxNonFixePrésente:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestMentionRequiseTauxNonFixePrésente:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le taux n’est pas fixe et le tableau indique clairement la limite de validité ; la mention est présente.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à faux
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à vrai
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = vrai
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionPrésente
+
+#[test]
+déclaration champ d'application TestMentionRequiseTauxNonFixeAbsente:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestMentionRequiseTauxNonFixeAbsente:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le taux n’est pas fixe et le tableau n’indique pas clairement la limite de validité ; la mention est absente.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à faux
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à faux
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à faux
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = vrai
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionAbsente
+
+#[test]
+déclaration champ d'application TestMentionRequiseCoûtsModifiablesPrésente:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestMentionRequiseCoûtsModifiablesPrésente:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le taux est fixe mais les coûts additionnels peuvent être modifiés, et le tableau indique clairement la limite de validité ; la mention est présente.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à vrai
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à vrai
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = vrai
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionPrésente
+
+#[test]
+déclaration champ d'application TestMentionRequiseCoûtsModifiablesAbsente:
+  cas champ d'application ConsoR312_13
+
+champ d'application TestMentionRequiseCoûtsModifiablesAbsente:
+  # LEGIARTI000032807434, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-07-01|
+  # Cas d’essai synthétique : le taux est fixe mais les coûts additionnels peuvent être modifiés, et le tableau n’indique pas clairement la limite de validité ; la mention est absente.
+  définition cas.tableau_indique_les_montants_des_échéances égal à vrai
+  définition cas.tableau_indique_les_périodes_des_échéances égal à vrai
+  définition cas.tableau_indique_les_conditions_des_échéances égal à vrai
+  définition cas.tableau_ventile_chaque_échéance_entre_l_amortissement_du_capital_et_les_intérêts_calculés_sur_la_base_du_taux_débiteur égal à vrai
+  définition cas.des_coûts_additionnels_existent égal à faux
+  définition cas.tableau_ventile_les_coûts_additionnels_dans_chaque_échéance égal à faux
+  définition cas.taux_d_intérêt_est_fixe égal à vrai
+  définition cas.coûts_additionnels_peuvent_être_modifiés_en_vertu_du_contrat_de_crédit égal à vrai
+  définition cas.tableau_indique_de_manière_claire_et_précise_que_les_données_ne_seront_valables_que_jusqu_à_la_modification_suivante_du_taux_débiteur_ou_des_coûts_additionnels égal à faux
+  assertion cas.tableau_conforme_aux_mentions_du_premier_alinéa = vrai
+  assertion cas.mention_de_validité_du_second_alinéa = ConsoR312_13MentionAbsente
+```

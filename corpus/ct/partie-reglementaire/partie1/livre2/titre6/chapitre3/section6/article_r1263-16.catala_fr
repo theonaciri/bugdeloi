@@ -1,0 +1,191 @@
+#### Article R1263-16|LEGIARTI000031875309
+
+A compter du jour de la réception de l'injonction mentionnée à l'article L. 1262-4-3, l'employeur détachant des salariés et, le cas échéant, le donneur d'ordre cocontractant de ce dernier informent dans un délai de sept jours le maître d'ouvrage ou le donneur d'ordre des mesures prises pour faire cesser la situation. Le maître d'ouvrage ou le donneur d'ordre transmet aussitôt cette information à l'agent de contrôle auteur du signalement ou informe celui-ci, dès l'expiration du délai imparti, de l'absence de réponse.
+
+Interface `TravR1263_16@v1`. Version applicable à compter du 2016-01-21, sans date de fin connue.
+
+L’appelant fournit la date de réception de l’injonction et l’état daté de l’information de l’employeur ; la sortie qualifie le respect du délai de sept jours et expose les deux échéances, selon que le jour de réception est compté ou non.
+
+```catala
+déclaration énumération TravR1263_16InformationEmployeur:
+  -- InformationEmployeurLe contenu date
+  -- InformationEmployeurNonFaite
+  -- DateInformationEmployeurInconnue
+
+déclaration énumération TravR1263_16IssueDélai:
+  -- IssueDélaiEmployeurRespecté
+  -- IssueDélaiEmployeurDépassé
+  -- IssueDélaiEmployeurInformationNonFaite
+  -- IssueDélaiEmployeurDateInconnue
+  -- IssueDélaiEmployeurÀQualifier
+
+déclaration champ d'application TravR1263_16:
+  entrée date_d_application contenu date
+  entrée date_de_réception_de_l_injonction contenu date
+  entrée information_de_l_employeur contenu TravR1263_16InformationEmployeur
+  entrée appréciation_jour_de_réception_compté_dans_le_délai contenu optionnel de booléen
+  résultat issue_du_délai_de_sept_jours_de_l_employeur contenu TravR1263_16IssueDélai
+  résultat échéance_si_jour_de_réception_inclus contenu date
+  résultat échéance_si_jour_de_réception_exclu contenu date
+
+champ d'application TravR1263_16:
+  # LEGIARTI000031875309, version applicable du 2016-01-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-01-21|
+
+  # Article R1263-16, premier alinéa : « à compter du jour de la réception », échéance si ce jour est compté dans le délai (réception + 6 jours).
+  définition échéance_si_jour_de_réception_inclus égal à
+    Date.ajout_arrondi_inférieur de date_de_réception_de_l_injonction, 6 jour
+
+  # Article R1263-16, premier alinéa : même point de départ, jour de réception exclu (réception + 7 jours).
+  définition échéance_si_jour_de_réception_exclu égal à
+    Date.ajout_arrondi_inférieur de date_de_réception_de_l_injonction, 7 jour
+
+  # Article R1263-16, premier alinéa : une information non faite ou de date inconnue garde son état propre ; pour une information datée, un fait postérieur à la date d'application ou une information antérieure à la réception est à qualifier.
+  définition issue_du_délai_de_sept_jours_de_l_employeur égal à
+    selon information_de_l_employeur sous forme
+    -- InformationEmployeurNonFaite : IssueDélaiEmployeurInformationNonFaite
+    -- DateInformationEmployeurInconnue : IssueDélaiEmployeurDateInconnue
+    -- InformationEmployeurLe contenu date_information :
+      si date_de_réception_de_l_injonction > date_d_application ou date_information > date_d_application ou date_information < date_de_réception_de_l_injonction alors IssueDélaiEmployeurÀQualifier
+      sinon si date_information <= échéance_si_jour_de_réception_inclus alors IssueDélaiEmployeurRespecté
+      sinon si date_information > échéance_si_jour_de_réception_exclu alors IssueDélaiEmployeurDépassé
+      sinon si appréciation_jour_de_réception_compté_dans_le_délai = Présent contenu vrai alors IssueDélaiEmployeurDépassé
+      sinon si appréciation_jour_de_réception_compté_dans_le_délai = Présent contenu faux alors IssueDélaiEmployeurRespecté
+      sinon IssueDélaiEmployeurÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1263_16DansLeDélai:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16DansLeDélai:
+  # Cas d'essai synthétique : réception le 2016-01-10, information le 2016-01-16 (échéance la plus précoce) ; 2016-01-10 + 6 jours = 2016-01-16, + 7 jours = 2016-01-17.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-16|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Absent
+  assertion cas.échéance_si_jour_de_réception_inclus = |2016-01-16|
+  assertion cas.échéance_si_jour_de_réception_exclu = |2016-01-17|
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurRespecté
+
+#[test]
+déclaration champ d'application TestTravR1263_16JourAmbiguJourCompté:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16JourAmbiguJourCompté:
+  # Cas d'essai synthétique : information le 2016-01-17, jour où les échéances divergent ; le jour de réception est compté, l'échéance est donc le 2016-01-16 et l'information est tardive.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-17|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Présent contenu vrai
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurDépassé
+
+#[test]
+déclaration champ d'application TestTravR1263_16JourAmbiguJourExclu:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16JourAmbiguJourExclu:
+  # Cas d'essai synthétique : information le 2016-01-17 ; le jour de réception est exclu, l'échéance est donc le 2016-01-17 et l'information est dans le délai.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-17|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Présent contenu faux
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurRespecté
+
+#[test]
+déclaration champ d'application TestTravR1263_16JourAmbiguSansAppréciation:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16JourAmbiguSansAppréciation:
+  # Cas d'essai synthétique : information le 2016-01-17 ; sans choix sur le jour de réception, l'issue reste à qualifier.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-17|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Absent
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1263_16AprèsÉchéanceLaPlusTardive:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16AprèsÉchéanceLaPlusTardive:
+  # Cas d'essai synthétique : information le 2016-01-18, postérieure à l'échéance la plus tardive (2016-01-17) ; le délai est dépassé quel que soit le décompte.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-18|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Absent
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurDépassé
+
+#[test]
+déclaration champ d'application TestTravR1263_16InformationNonFaite:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16InformationNonFaite:
+  # Cas d'essai synthétique : l'employeur n'a pas informé ; cet état est conservé.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à InformationEmployeurNonFaite
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Absent
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurInformationNonFaite
+
+#[test]
+déclaration champ d'application TestTravR1263_16DateInformationInconnue:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16DateInformationInconnue:
+  # Cas d'essai synthétique : la date de l'information est inconnue ; cet état est conservé.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à DateInformationEmployeurInconnue
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Absent
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurDateInconnue
+
+#[test]
+déclaration champ d'application TestTravR1263_16RéceptionPostérieureÀLaVersion:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16RéceptionPostérieureÀLaVersion:
+  # Cas d'essai synthétique : réception le 2016-01-22, postérieure à la date d'application (2016-01-21) ; fait futur, à qualifier.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-22|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-22|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Absent
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1263_16InformationPostérieureÀLaVersion:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16InformationPostérieureÀLaVersion:
+  # Cas d'essai synthétique : information le 2016-01-22, postérieure à la date d'application (2016-01-21) ; fait futur, à qualifier, même si l'échéance la plus tardive est dépassée.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-22|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Présent contenu faux
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1263_16InformationAvantRéception:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16InformationAvantRéception:
+  # Cas d'essai synthétique : information le 2016-01-09, antérieure à la réception (2016-01-10) ; chronologie incohérente, à qualifier.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-10|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-09|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Absent
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurÀQualifier
+
+#[test]
+déclaration champ d'application TestTravR1263_16JourDeRéceptionÉgalÀLaDateDApplication:
+  cas champ d'application TravR1263_16
+
+champ d'application TestTravR1263_16JourDeRéceptionÉgalÀLaDateDApplication:
+  # Cas d'essai synthétique : réception et information le 2016-01-21, égales à la date d'application ; seule une date postérieure écarte la règle. 2016-01-21 + 6 jours = 2016-01-27, + 7 jours = 2016-01-28.
+  définition cas.date_d_application égal à |2016-01-21|
+  définition cas.date_de_réception_de_l_injonction égal à |2016-01-21|
+  définition cas.information_de_l_employeur égal à InformationEmployeurLe contenu |2016-01-21|
+  définition cas.appréciation_jour_de_réception_compté_dans_le_délai égal à Absent
+  assertion cas.échéance_si_jour_de_réception_inclus = |2016-01-27|
+  assertion cas.échéance_si_jour_de_réception_exclu = |2016-01-28|
+  assertion cas.issue_du_délai_de_sept_jours_de_l_employeur = IssueDélaiEmployeurRespecté
+```

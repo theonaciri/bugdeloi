@@ -1,0 +1,122 @@
+#### Article D712-23-1|LEGIARTI000031422421
+
+Par dérogation aux articles D. 712-19 et D. 712-22, lorsque le fonctionnaire est décédé à la suite d'un accident de service ou d'une maladie professionnelle, le capital décès, augmenté le cas échéant de la majoration pour enfant, est égal à douze fois le montant du dernier traitement indiciaire brut mensuel perçu par le fonctionnaire décédé.
+
+Interface `CapitalDécèsFonctionnaireD712_23_1@v1`. Version applicable à compter du 2015-11-06, sans date de fin connue.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration énumération RégimeCapitalDécèsD712_23_1:
+  -- RégimeDérogatoire
+  -- RégimeDeDroitCommun
+  -- RégimeÀQualifier
+
+déclaration champ d'application CapitalDécèsFonctionnaireD712_23_1:
+  entrée date_d_application contenu date
+  entrée décès_imputable_à_un_accident_de_service_ou_maladie_professionnelle contenu booléen
+  entrée dernier_traitement_indiciaire_brut_mensuel contenu argent
+  entrée majoration_pour_enfant_applicable contenu booléen
+  entrée montant_de_la_majoration_pour_enfant contenu optionnel de argent
+  résultat régime_appliqué contenu RégimeCapitalDécèsD712_23_1
+  résultat capital_décès contenu optionnel de argent
+  interne majoration contenu optionnel de argent
+  interne capital_de_base contenu argent
+  interne capital_décès_dérogatoire contenu optionnel de argent
+
+# Corps : l'assertion de date va ICI, en premier, puis les règles.
+champ d'application CapitalDécèsFonctionnaireD712_23_1:
+  # LEGIARTI000031422421, version applicable du 2015-11-06 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2015-11-06|
+
+  # Article D712-23-1 : la dérogation joue lorsque le décès est imputable à un accident de service ou à une maladie professionnelle.
+  # L’imputabilité est un booléen non optionnel : le cas « Absent » de la fiche, qui donnerait RégimeÀQualifier, est inatteignable.
+  définition régime_appliqué égal à
+    si décès_imputable_à_un_accident_de_service_ou_maladie_professionnelle alors
+      RégimeDérogatoire
+    sinon
+      RégimeDeDroitCommun
+
+  # Article D712-23-1 : « augmenté le cas échéant de la majoration pour enfant ».
+  définition majoration égal à
+    si majoration_pour_enfant_applicable alors
+      montant_de_la_majoration_pour_enfant
+    sinon
+      # Article D712-23-1 : « le cas échéant » : sans majoration applicable, elle est nulle.
+      Présent contenu 0 €
+
+  # Article D712-23-1 : « douze fois le montant du dernier traitement indiciaire brut mensuel ».
+  définition capital_de_base égal à 12,0 * dernier_traitement_indiciaire_brut_mensuel
+
+  # Article D712-23-1 : le capital dérogatoire n’est calculé que si la majoration applicable est connue.
+  définition capital_décès_dérogatoire égal à
+    selon majoration sous forme
+    -- Présent contenu montant : Présent contenu (capital_de_base + montant)
+    -- Absent : Absent
+
+  # Article D712-23-1 : le capital majoré n’est calculé que dans le régime dérogatoire ; le droit commun relève de D. 712-19 et D. 712-22.
+  définition capital_décès égal à
+    selon régime_appliqué sous forme
+    -- RégimeDérogatoire : capital_décès_dérogatoire
+    -- RégimeDeDroitCommun : Absent
+    -- RégimeÀQualifier : Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsDérogatoireAvecMajoration:
+  cas champ d'application CapitalDécèsFonctionnaireD712_23_1
+
+champ d'application TestCapitalDécèsDérogatoireAvecMajoration:
+  # LEGIARTI000031422421, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 12 × 3 000 € + 200 € = 36 200 €.
+  définition cas.décès_imputable_à_un_accident_de_service_ou_maladie_professionnelle égal à vrai
+  définition cas.dernier_traitement_indiciaire_brut_mensuel égal à 3 000 €
+  définition cas.majoration_pour_enfant_applicable égal à vrai
+  définition cas.montant_de_la_majoration_pour_enfant égal à Présent contenu 200 €
+  assertion cas.régime_appliqué = RégimeDérogatoire
+  assertion cas.capital_décès = Présent contenu 36 200 €
+
+#[test]
+déclaration champ d'application TestCapitalDécèsDérogatoireSansMajoration:
+  cas champ d'application CapitalDécèsFonctionnaireD712_23_1
+
+champ d'application TestCapitalDécèsDérogatoireSansMajoration:
+  # LEGIARTI000031422421, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 12 × 2 500 € = 30 000 €. La majoration inconnue est ignorée car non applicable.
+  définition cas.décès_imputable_à_un_accident_de_service_ou_maladie_professionnelle égal à vrai
+  définition cas.dernier_traitement_indiciaire_brut_mensuel égal à 2 500 €
+  définition cas.majoration_pour_enfant_applicable égal à faux
+  définition cas.montant_de_la_majoration_pour_enfant égal à Absent
+  assertion cas.régime_appliqué = RégimeDérogatoire
+  assertion cas.capital_décès = Présent contenu 30 000 €
+
+#[test]
+déclaration champ d'application TestCapitalDécèsMajorationInconnue:
+  cas champ d'application CapitalDécèsFonctionnaireD712_23_1
+
+champ d'application TestCapitalDécèsMajorationInconnue:
+  # LEGIARTI000031422421, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la majoration applicable est inconnue, donc le capital l’est aussi.
+  définition cas.décès_imputable_à_un_accident_de_service_ou_maladie_professionnelle égal à vrai
+  définition cas.dernier_traitement_indiciaire_brut_mensuel égal à 1 000 €
+  définition cas.majoration_pour_enfant_applicable égal à vrai
+  définition cas.montant_de_la_majoration_pour_enfant égal à Absent
+  assertion cas.régime_appliqué = RégimeDérogatoire
+  assertion cas.capital_décès = Absent
+
+#[test]
+déclaration champ d'application TestCapitalDécèsDroitCommun:
+  cas champ d'application CapitalDécèsFonctionnaireD712_23_1
+
+champ d'application TestCapitalDécèsDroitCommun:
+  # LEGIARTI000031422421, date de début de la version : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-11-06|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; hors dérogation, le capital de droit commun n’est pas calculé ici.
+  définition cas.décès_imputable_à_un_accident_de_service_ou_maladie_professionnelle égal à faux
+  définition cas.dernier_traitement_indiciaire_brut_mensuel égal à 4 000 €
+  définition cas.majoration_pour_enfant_applicable égal à vrai
+  définition cas.montant_de_la_majoration_pour_enfant égal à Présent contenu 500 €
+  assertion cas.régime_appliqué = RégimeDeDroitCommun
+  assertion cas.capital_décès = Absent
+```

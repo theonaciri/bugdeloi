@@ -1,0 +1,67 @@
+#### Article L4752-1|LEGIARTI000032376341
+
+Le fait pour l'employeur de ne pas se conformer aux décisions prises par l'agent de contrôle de l'inspection du travail mentionné à l'article L. 8112-1 en application des articles L. 4731-1 ou L. 4731-2 est passible d'une amende au plus égale à 10 000 euros par travailleur concerné par l'infraction.
+
+Interface `TravL47521AmendeMaximale@v1`. Version applicable à compter du 2016-07-01, sans date de fin connue.
+
+L’appelant indique la qualité d’employeur, la non-conformité aux décisions de l’agent de contrôle et le nombre de travailleurs concernés. `amende_maximale` vaut le plafond de 10 000 € par travailleur concerné, ou `Absent` hors champ ; le montant effectivement prononcé reste hors périmètre.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application TravL47521AmendeMaximale:
+  entrée date_d_application contenu date
+  entrée qualite_d_employeur contenu booléen
+  entrée non_conformite_aux_decisions_de_l_agent_de_controle contenu booléen
+  entrée nombre_de_travailleurs_concernes contenu entier
+  résultat amende_maximale contenu optionnel de argent
+
+champ d'application TravL47521AmendeMaximale:
+  # LEGIARTI000032376341, version applicable du 2016-07-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-07-01|
+
+  # Article L4752-1, alinéa unique : le fait de ne pas se conformer aux décisions de l'agent de contrôle est passible d'une amende au plus égale à 10 000 euros par travailleur concerné.
+  définition amende_maximale sous condition qualite_d_employeur et non_conformite_aux_decisions_de_l_agent_de_controle conséquence égal à
+    Présent contenu (10 000 € * décimal de nombre_de_travailleurs_concernes)
+
+  # Article L4752-1, alinéa unique : hors champ lorsque l'intéressé n'est pas employeur ou s'est conformé aux décisions.
+  définition amende_maximale sous condition non (qualite_d_employeur et non_conformite_aux_decisions_de_l_agent_de_controle) conséquence égal à Absent
+
+#[test]
+déclaration champ d'application TestTravL47521AmendeMaximaleApplicable:
+  essai champ d'application TravL47521AmendeMaximale
+
+champ d'application TestTravL47521AmendeMaximaleApplicable:
+  # LEGIARTI000032376341, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; 3 × 10 000 € = 30 000 €.
+  définition essai.qualite_d_employeur égal à vrai
+  définition essai.non_conformite_aux_decisions_de_l_agent_de_controle égal à vrai
+  définition essai.nombre_de_travailleurs_concernes égal à 3
+  assertion essai.amende_maximale = Présent contenu 30 000 €
+
+#[test]
+déclaration champ d'application TestTravL47521AmendeMaximaleSansQualiteDEmployeur:
+  essai champ d'application TravL47521AmendeMaximale
+
+champ d'application TestTravL47521AmendeMaximaleSansQualiteDEmployeur:
+  # LEGIARTI000032376341, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; hors champ, la sortie est Absent.
+  définition essai.qualite_d_employeur égal à faux
+  définition essai.non_conformite_aux_decisions_de_l_agent_de_controle égal à vrai
+  définition essai.nombre_de_travailleurs_concernes égal à 2
+  assertion essai.amende_maximale = Absent
+
+#[test]
+déclaration champ d'application TestTravL47521AmendeMaximaleDecisionRespectee:
+  essai champ d'application TravL47521AmendeMaximale
+
+champ d'application TestTravL47521AmendeMaximaleDecisionRespectee:
+  # LEGIARTI000032376341, date de début de la version : le cas s'applique dès le premier jour.
+  définition essai.date_d_application égal à |2016-07-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; décision respectée, la sortie est Absent.
+  définition essai.qualite_d_employeur égal à vrai
+  définition essai.non_conformite_aux_decisions_de_l_agent_de_controle égal à faux
+  définition essai.nombre_de_travailleurs_concernes égal à 2
+  assertion essai.amende_maximale = Absent
+```

@@ -1,0 +1,221 @@
+#### Article R613-47|LEGIARTI000031185800
+
+Pour l'application de l'article L. 613-46-1, la notification des décisions mentionnées au V de cet article, prises sur les demandes d'autorisation de conclusion ou de modification d'accords de soutien financier de groupe, intervient dans le délai de quatre mois à compter de la réception de la demande. Le silence gardé par le collège de supervision à l'issue de ce délai vaut autorisation.
+
+Interface `AutorisationAccordDeSoutienFinancierR613_47@v1`. Version applicable à compter du 2015-09-21, sans date de fin connue.
+
+```catala
+déclaration énumération R613_47Notification:
+  -- NotificationAucune
+  -- NotificationInconnue
+  -- NotificationFaiteLe contenu date
+
+déclaration énumération R613_47PointDeDépart:
+  -- DépartJourDeRéceptionInclus
+  -- DépartLendemainDeLaRéception
+
+déclaration énumération R613_47DateLimite:
+  -- DateLimiteCalculée contenu date
+  -- DateLimiteÀQualifier
+
+déclaration énumération R613_47État:
+  -- DélaiEnCours
+  -- DécisionNotifiéeDansLeDélai
+  -- AutorisationTacite
+  -- AutorisationTacitePuisDécisionTardive
+  -- ÉtatÀQualifier
+
+déclaration champ d'application AutorisationAccordDeSoutienFinancierR613_47:
+  entrée date_d_application contenu date
+  entrée date_de_réception_de_la_demande contenu date
+  entrée notification_de_la_décision contenu R613_47Notification
+  entrée date_d_observation contenu date
+  entrée appréciation_du_point_de_départ_du_délai contenu optionnel de R613_47PointDeDépart
+  interne quatre_mois_apres_réception contenu date
+  interne date_limite_lendemain_de_la_réception contenu date
+  interne date_limite_jour_de_réception_inclus contenu date
+  interne issue_si_départ_lendemain contenu R613_47État
+  interne issue_si_départ_jour_inclus contenu R613_47État
+  résultat date_limite_de_notification contenu R613_47DateLimite
+  résultat état_du_délai contenu R613_47État
+
+champ d'application AutorisationAccordDeSoutienFinancierR613_47:
+  # LEGIARTI000031185800, version applicable du 2015-09-21 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2015-09-21|
+
+  # Article R613-47, alinéa 1 : « dans le délai de quatre mois à compter de la réception de la demande ».
+  # TODO juridique : quatre mois calendaires ; un quantième inexistant est ramené au dernier jour du mois.
+  définition quatre_mois_apres_réception égal à
+    Date.ajout_arrondi_inférieur de date_de_réception_de_la_demande, 4 mois
+
+  # Article R613-47, alinéa 1 : lecture où le jour de réception ne compte pas (dies a quo non computatur).
+  définition date_limite_lendemain_de_la_réception égal à quatre_mois_apres_réception
+
+  # Article R613-47, alinéa 1 : lecture où le jour de réception est le premier jour du délai.
+  # TODO juridique : le texte ne tranche pas le point de départ ; les deux lectures sont exposées (AMBIGUITE n° 1).
+  définition date_limite_jour_de_réception_inclus égal à quatre_mois_apres_réception - 1 jour
+
+  # TODO juridique : conventions retenues quand le texte est silencieux : une notification datée de L est dans le délai ; l'autorisation tacite est acquise à partir du lendemain de L ; le décompte est en mois calendaires.
+  # Article R613-47, alinéa 1 : état du délai pour la lecture « lendemain de la réception ».
+  définition issue_si_départ_lendemain égal à
+    selon notification_de_la_décision sous forme
+    -- NotificationInconnue : ÉtatÀQualifier
+    -- NotificationAucune :
+      si date_d_observation > date_limite_lendemain_de_la_réception alors AutorisationTacite sinon DélaiEnCours
+    -- NotificationFaiteLe contenu date_de_notification :
+      si date_de_notification <= date_limite_lendemain_de_la_réception alors DécisionNotifiéeDansLeDélai
+      sinon si date_d_observation <= date_limite_lendemain_de_la_réception alors DélaiEnCours
+      sinon si date_d_observation < date_de_notification alors AutorisationTacite
+      sinon AutorisationTacitePuisDécisionTardive
+
+  # Article R613-47, alinéa 1 : état du délai pour la lecture « jour de réception inclus ».
+  définition issue_si_départ_jour_inclus égal à
+    selon notification_de_la_décision sous forme
+    -- NotificationInconnue : ÉtatÀQualifier
+    -- NotificationAucune :
+      si date_d_observation > date_limite_jour_de_réception_inclus alors AutorisationTacite sinon DélaiEnCours
+    -- NotificationFaiteLe contenu date_de_notification :
+      si date_de_notification <= date_limite_jour_de_réception_inclus alors DécisionNotifiéeDansLeDélai
+      sinon si date_d_observation <= date_limite_jour_de_réception_inclus alors DélaiEnCours
+      sinon si date_d_observation < date_de_notification alors AutorisationTacite
+      sinon AutorisationTacitePuisDécisionTardive
+
+  # Article R613-47, alinéa 1 : deux lectures du point de départ donnent deux dates limites d'un jour.
+  définition date_limite_de_notification égal à
+    selon appréciation_du_point_de_départ_du_délai sous forme
+    -- Présent contenu point_de_départ :
+      (selon point_de_départ sous forme
+      -- DépartLendemainDeLaRéception : DateLimiteCalculée contenu date_limite_lendemain_de_la_réception
+      -- DépartJourDeRéceptionInclus : DateLimiteCalculée contenu date_limite_jour_de_réception_inclus)
+    -- Absent : DateLimiteÀQualifier
+
+  # Article R613-47, alinéa 1 : si les lectures divergent, l'état du délai n'est pas qualifiable.
+  définition état_du_délai égal à
+    selon appréciation_du_point_de_départ_du_délai sous forme
+    -- Présent contenu point_de_départ :
+      (selon point_de_départ sous forme
+      -- DépartLendemainDeLaRéception : issue_si_départ_lendemain
+      -- DépartJourDeRéceptionInclus : issue_si_départ_jour_inclus)
+    -- Absent :
+      si issue_si_départ_lendemain = issue_si_départ_jour_inclus alors issue_si_départ_lendemain sinon ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestR613_47NotificationDansLeDélai:
+  cas champ d'application AutorisationAccordDeSoutienFinancierR613_47
+
+champ d'application TestR613_47NotificationDansLeDélai:
+  # LEGIARTI000031185800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; D = 2015-09-21, M(D) = 2016-01-21, n = L.
+  définition cas.date_de_réception_de_la_demande égal à |2015-09-21|
+  définition cas.notification_de_la_décision égal à NotificationFaiteLe contenu |2016-01-21|
+  définition cas.date_d_observation égal à |2017-01-01|
+  définition cas.appréciation_du_point_de_départ_du_délai égal à Présent contenu DépartLendemainDeLaRéception
+  assertion cas.date_limite_de_notification = DateLimiteCalculée contenu |2016-01-21|
+  assertion cas.état_du_délai = DécisionNotifiéeDansLeDélai
+
+#[test]
+déclaration champ d'application TestR613_47DélaiEnCours:
+  cas champ d'application AutorisationAccordDeSoutienFinancierR613_47
+
+champ d'application TestR613_47DélaiEnCours:
+  # LEGIARTI000031185800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; jour de réception inclus, L = 2016-01-20, O = L.
+  définition cas.date_de_réception_de_la_demande égal à |2015-09-21|
+  définition cas.notification_de_la_décision égal à NotificationFaiteLe contenu |2016-01-21|
+  définition cas.date_d_observation égal à |2016-01-20|
+  définition cas.appréciation_du_point_de_départ_du_délai égal à Présent contenu DépartJourDeRéceptionInclus
+  assertion cas.date_limite_de_notification = DateLimiteCalculée contenu |2016-01-20|
+  assertion cas.état_du_délai = DélaiEnCours
+
+#[test]
+déclaration champ d'application TestR613_47LecturesDivergentes:
+  cas champ d'application AutorisationAccordDeSoutienFinancierR613_47
+
+champ d'application TestR613_47LecturesDivergentes:
+  # LEGIARTI000031185800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; O = 2016-01-21 donne DélaiEnCours pour L1 et AutorisationTacite pour L2.
+  définition cas.date_de_réception_de_la_demande égal à |2015-09-21|
+  définition cas.notification_de_la_décision égal à NotificationAucune
+  définition cas.date_d_observation égal à |2016-01-21|
+  définition cas.appréciation_du_point_de_départ_du_délai égal à Absent
+  assertion cas.date_limite_de_notification = DateLimiteÀQualifier
+  assertion cas.état_du_délai = ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestR613_47AutorisationTaciteSansNotification:
+  cas champ d'application AutorisationAccordDeSoutienFinancierR613_47
+
+champ d'application TestR613_47AutorisationTaciteSansNotification:
+  # LEGIARTI000031185800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; O = 2016-01-22 dépasse les deux lectures.
+  définition cas.date_de_réception_de_la_demande égal à |2015-09-21|
+  définition cas.notification_de_la_décision égal à NotificationAucune
+  définition cas.date_d_observation égal à |2016-01-22|
+  définition cas.appréciation_du_point_de_départ_du_délai égal à Absent
+  assertion cas.date_limite_de_notification = DateLimiteÀQualifier
+  assertion cas.état_du_délai = AutorisationTacite
+
+#[test]
+déclaration champ d'application TestR613_47NotificationInconnue:
+  cas champ d'application AutorisationAccordDeSoutienFinancierR613_47
+
+champ d'application TestR613_47NotificationInconnue:
+  # LEGIARTI000031185800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune date de notification connue.
+  définition cas.date_de_réception_de_la_demande égal à |2015-09-21|
+  définition cas.notification_de_la_décision égal à NotificationInconnue
+  définition cas.date_d_observation égal à |2016-01-21|
+  définition cas.appréciation_du_point_de_départ_du_délai égal à Absent
+  assertion cas.date_limite_de_notification = DateLimiteÀQualifier
+  assertion cas.état_du_délai = ÉtatÀQualifier
+
+#[test]
+déclaration champ d'application TestR613_47FinDeMoisEtAutorisationTacite:
+  cas champ d'application AutorisationAccordDeSoutienFinancierR613_47
+
+champ d'application TestR613_47FinDeMoisEtAutorisationTacite:
+  # LEGIARTI000031185800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; D = 2016-05-31, M(D) = 2016-09-30, L < O < n.
+  définition cas.date_de_réception_de_la_demande égal à |2016-05-31|
+  définition cas.notification_de_la_décision égal à NotificationFaiteLe contenu |2016-10-10|
+  définition cas.date_d_observation égal à |2016-10-01|
+  définition cas.appréciation_du_point_de_départ_du_délai égal à Présent contenu DépartLendemainDeLaRéception
+  assertion cas.date_limite_de_notification = DateLimiteCalculée contenu |2016-09-30|
+  assertion cas.état_du_délai = AutorisationTacite
+
+#[test]
+déclaration champ d'application TestR613_47DécisionTardive:
+  cas champ d'application AutorisationAccordDeSoutienFinancierR613_47
+
+champ d'application TestR613_47DécisionTardive:
+  # LEGIARTI000031185800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; L = 2016-01-21, n = O = 2016-02-01.
+  définition cas.date_de_réception_de_la_demande égal à |2015-09-21|
+  définition cas.notification_de_la_décision égal à NotificationFaiteLe contenu |2016-02-01|
+  définition cas.date_d_observation égal à |2016-02-01|
+  définition cas.appréciation_du_point_de_départ_du_délai égal à Présent contenu DépartLendemainDeLaRéception
+  assertion cas.date_limite_de_notification = DateLimiteCalculée contenu |2016-01-21|
+  assertion cas.état_du_délai = AutorisationTacitePuisDécisionTardive
+
+#[test]
+déclaration champ d'application TestR613_47DélaiEnCoursSansNotification:
+  cas champ d'application AutorisationAccordDeSoutienFinancierR613_47
+
+champ d'application TestR613_47DélaiEnCoursSansNotification:
+  # LEGIARTI000031185800, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2015-09-21|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; O = L = 2016-01-21, le délai expire à la fin du jour L.
+  définition cas.date_de_réception_de_la_demande égal à |2015-09-21|
+  définition cas.notification_de_la_décision égal à NotificationAucune
+  définition cas.date_d_observation égal à |2016-01-21|
+  définition cas.appréciation_du_point_de_départ_du_délai égal à Présent contenu DépartLendemainDeLaRéception
+  assertion cas.date_limite_de_notification = DateLimiteCalculée contenu |2016-01-21|
+  assertion cas.état_du_délai = DélaiEnCours
+```
