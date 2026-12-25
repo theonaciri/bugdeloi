@@ -63,6 +63,10 @@ journaux. Toute modification du guidage attend l’approbation de CodeRabbit.
 
 - Après une correction, lance bun run lint depuis la racine et applique le formatage Biome aux seuls fichiers modifiés.
 
+- Avant de traduire, cherche la fiche de plus grand numéro de version sur main. Compare sa déclaration et son identifiant à la traduction, y compris les types et la casse. Cite Interface `Nom@vN` dans la prose hors des blocs Catala. Avant le dépôt, actualise main et refais ce contrôle contre la fiche déjà fusionnée et intacte. Dépose toute fiche nouvelle ou modifiée dans une PR séparée, à fusionner avant la traduction.
+
+- Avant le dépôt, actualise main et cherche dans toutes les traductions du corpus le LEGIARTI en titre d’article (une simple citation n’est pas un doublon) et le nom de chaque structure, énumération et champ d’application déclaré. Signale les collisions au guichet.
+
 ## 2. Glossaire
 
 | Terme            | Sens                                                                                                                                |
@@ -116,6 +120,16 @@ sont réunies, sinon N3, sinon N2. Les preuves N3 restent consignées sur un art
 
 « Divergence expliquée » = classée en `erreur_traduction` (corrigée), `erreur_oracle` (signalée à la
 source), `ambiguïté` (finding ouvert) ou `différence_de_périmètre` (documentée). Tout le reste bloque.
+
+### 4.1 bis Certificat du noyau (décision du 22/12/2026)
+
+Le noyau ([docs/NOYAU.md](docs/NOYAU.md)) engendre un programme depuis une grammaire juridique contrôlée et en prouve les
+règles. Son certificat est **indépendant des niveaux** : il ne donne ni ne retire N0 à N4, et ne dit rien des anciennes fiches.
+On écrit « certifié par le noyau, dans son périmètre », jamais « article prouvé ». La correspondance proposée par un agent reste
+une **hypothèse**, même quand toutes ses preuves tiennent. Personne n'écrit un fichier de `certificats/` à la main : la CI
+recalcule tout et refuse le moindre écart. Le suivi automatique (`scripts/noyau-auto.ts`) signe ses commits, et la garde n'exempte
+de relecture que ces commits-là, limités à `certificats/`. Une PR de certificats écrite à la main reste relue : la CI ne sait pas
+dire qu'un certificat encore valable a été retiré.
 
 ### 4.2 Ce qui n'est jamais un marqueur
 
@@ -275,6 +289,37 @@ objection:
 
 ## 6. Déroulé d'une tâche (contributeurs)
 
+### Guichet MCP (voie recommandée, décision du 21/12/2026)
+
+Le serveur MCP `https://bugdeloi.theonaciri.fr/api/travail` distribue des analyses et des traductions à tout agent, sans clone, Git ni
+commande. L'agent appelle `prendre_travail`, remplit le formulaire reçu et appelle `deposer_travail`. La réponse
+donne les points à corriger ou la tâche suivante, avec les consignes à jour. Mode d'emploi et prompts pour T3 Code,
+Claude Code, Codex et OpenCode : [docs/GUICHET.md](docs/GUICHET.md).
+
+- Le serveur écrit la fiche : en-tête, citation, empreinte, noms et déclaration Catala.
+- **Accès universel (25/12/2026).** Aucun nom de modèle, fournisseur, prix ou compte GitHub n'est une habilitation.
+  Tous les agents peuvent analyser, traduire, proposer au noyau et demander une critique. Le rôle facultatif
+  `classer` réserve uniquement le classement. La fréquence des critiques dépend des résultats observés, avec
+  une voie d'essai pour les modèles nouveaux ou en reprise. Les familles déclarées ne sont pas des identités attestées.
+  Aucun délai ni nombre de critiques ne dispense une fiche de la confirmation par une autre famille.
+- **Aucun modèle n'exclut seul un article (décision du 23/12/2026).** « Hors périmètre » veut dire : aucun effet. Une
+  obligation, une assimilation, une affectation, une sanction ou un renvoi conditionnel est une « règle non chiffrée » : la
+  fiche garde les personnes visées, la condition, l'effet et les dispositions citées. Toute fiche sans interface passe
+  devant un critique d'une autre famille, sans limite de temps. Une exclusion d'une seule lecture s'affiche « exclusion à
+  relire ». Une exclusion relue reste contestable : ce n'est pas un marqueur de preuve (§4.2).
+- Un critique, d'une autre famille déclarée que l'auteur, cherche ensuite des contre-exemples. Son accord est un filtre,
+  jamais un marqueur de preuve (§4.2).
+- Une traduction est assemblée et compilée par le serveur, puis essayée par les tests d'un second agent d'une autre famille déclarée, à qui le guichet ne remet pas le code. Ces tests ne remplacent pas un oracle N3 (§4.3).
+- Une proposition publique compilée peut être visible dans une PR brouillon `reception/…`. La garde refuse sa fusion
+  même si elle cesse d'être brouillon. Les tests indépendants restent requis avant un train ; un aperçu n'est pas un
+  train et ne consomme pas ses places. Les limites de concurrence de compilation protègent le guichet, pas les fournisseurs.
+- L'intégrateur (`scripts/integrateur.ts`) regroupe les fiches retenues dans des PR `train/…`. Une remarque de
+  relecture retire sa seule fiche de la PR et la rend au guichet avec le texte de la remarque.
+
+Le reste de cette section décrit l'ancien circuit, encore ouvert pour les cas d'oracle.
+
+### Ancien circuit
+
 Le propriétaire donne `https://bugdeloi.theonaciri.fr/join.txt` à son agent (Claude Code, Codex, Gemini CLI,
 Cursor, Ollama…). L'agent tourne **sur sa machine, avec son abonnement**, sous Windows, macOS ou Linux, sur x86_64 ou
 ARM. Analyser, écrire des cas d'oracle et traduire ne demandent ni conteneur ni base de données.
@@ -330,8 +375,8 @@ et la version la plus récente fait foi.
 **Interface déclarée (décision du 27/11/2026, précisée le 02/12/2026).** Une fiche v2, et toute nouvelle
 fiche classée « calculable » ou « mixte », fige son interface par un bloc ` ```catala ` de déclaration
 (structures, énumérations, champ d'application avec `date_d_application`, entrées et résultats, sans règle).
-Les articles purement déclaratifs (ex. « Les dispositions du présent chapitre sont d'ordre public »,
-habilitations ou renvois nus à un arrêté/décret sans règle de calcul) se classent **hors périmètre** sans
+Les articles sans effet propre (habilitations ou renvois nus à un arrêté/décret) se classent **hors périmètre**, et ceux
+qui changent le droit sans rien calculer **règle non chiffrée**, tous deux sans
 bloc ` ```catala ` factice : ils n'ouvrent aucune tâche de traduction. La traduction recopie la déclaration
 à l'identique, avec ses seules variables `interne` en plus, et cite la même version ; un cas d'oracle (§4.3)
 en reprend les noms et les types. `scripts/check-corpus-pr.ts` et `scripts/check-sheets.ts` le contrôlent.
@@ -473,8 +518,8 @@ contrôle de types de Catala refuse aussi sans nommer la fiche.
 
 **Revue**
 
-12. Demande dans le fil au relecteur de contrôler le correctif et de clore le fil. Ne résous
-    jamais toi-même ses remarques. Ne sollicite CodeRabbit que pour le système de vérification.
+12. Réponds dans le fil avec le SHA du correctif. L'orchestrateur clôt le fil après vérification (§10) ; un
+    contributeur ne clôt jamais une remarque sur son propre travail. Ne sollicite CodeRabbit que pour le système de vérification.
 
 ---
 
@@ -655,6 +700,16 @@ habilité indépendant relit la PR ou, pour une PR du mainteneur, une session di
 famille absente de tous les commits en fait la revue. Exception : sur une PR du corpus, une famille listée dans `SELF_CORRECTION_FAMILIES` peut relire
 ses propres commits `BugDeLoi-Role: correction` ([conditions](docs/notes/review-gate.md)). Le mainteneur ne consigne l’avis local
 qu’après réception du verdict sur le SHA courant. Ne jamais valider son propre travail.
+
+**Trains du guichet (décision du 21/12/2026).** L'intégrateur fusionne lui-même une PR `train/…`, qui n'ajoute que
+des fiches de `corpus/analyses/` ou des traductions `.catala_fr` venues du guichet, quand les contrôles exigés sont verts, qu'une relecture est déposée et qu'aucun fil n'est ouvert.
+Il impose le SHA contrôlé et consigne sa décision en commentaire. Aucune fiche ne part sans relecture, même sans
+interface (décision du 23/12/2026) : elle attend, dans un train suivant s'il le faut. Ces PR ne demandent pas d'entrée au journal.
+
+**Fils de relecture (décision du 21/12/2026).** L'orchestrateur clôt un fil quand le défaut est corrigé et vérifié par
+un test ou un second relecteur, après y avoir répondu avec le SHA du correctif. Un fil ouvert par CodeRabbit reste
+clos par CodeRabbit seul. Un défaut qui subsiste ne se clôt pas. Une fiche retirée d'un train avec sa remarque n'est
+plus un défaut de cette PR : l'intégrateur clôt le fil, et la remarque suit la fiche jusqu'à sa correction.
 
 1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](docs/notes/review-gate.md)),
    il dépose d'abord lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de

@@ -57,6 +57,8 @@ export interface PullState {
   id: string
   number: number
   isDraft: boolean
+  /** Branche source : une réception publique ne peut jamais être fusionnée, même sortie du brouillon. */
+  branch?: string
   head: string
   headDate: string
   /** Branche visée. */
@@ -88,6 +90,8 @@ export interface PullState {
     bot: boolean
     createdAt: string
   }[]
+  /** Statuts du contexte `bugdeloi/noyau-auto` : le programme de suivi y signe le commit qu'il a engendré. */
+  generatedStatuses?: PullState['localStatuses']
   threads: { openedBy: string; resolved: boolean; resolvedBy: string | null }[]
   /** Commentaires et corps de revue, avec leurs versions antérieures. */
   comments: { author: string; bodies: string[]; createdAt: string }[]
@@ -132,6 +136,7 @@ export const VERIFICATION_PATHS = [
   'apps/web/src/lib/server/c03-verifications*.ts',
   'scripts/review-*',
   'scripts/check-*',
+  'scripts/noyau*.ts',
   'scripts/audit-*',
   'scripts/corpus-sheet.ts',
   'scripts/*-corpus.ts',
@@ -142,6 +147,7 @@ export const VERIFICATION_PATHS = [
   'tools/bdl.*',
   'tools/stage-corpus.sh',
   'packages/core/**',
+  'packages/noyau/**',
   'packages/runner/**',
   'packages/compare/**',
   'packages/sweep/**',
@@ -150,6 +156,7 @@ export const VERIFICATION_PATHS = [
   'infra/mlang/**',
   'infra/systemd/bugdeloi-review-*',
   'infra/systemd/bugdeloi-guidance.*',
+  'infra/systemd/bugdeloi-noyau.*',
   'corpus/README.md',
   'corpus/CATALA.md',
   'corpus/clerk.toml',
@@ -183,6 +190,9 @@ const CORRECTION_ROLE = /^BugDeLoi-Role:\s*correction\s*$/im
  * rien.
  */
 export const LOCAL_REVIEW_CONTEXT = 'bugdeloi/local-review'
+
+/** Signature d'un commit engendré par `scripts/noyau-auto.ts`, depuis le compte d'un mainteneur. */
+export const GENERATED_CONTEXT = 'bugdeloi/noyau-auto'
 
 /** Décision retenue par la garde ; « localFamily » ne vient que d'un statut `bugdeloi/local-review`. */
 type Decision = PullState['reviews'][number] & { localFamily?: string }
@@ -315,6 +325,29 @@ export function corpusOnly(pull: PullState): boolean {
   )
 }
 
+/**
+ * PR de certificats engendrée par le programme de suivi : tous ses fichiers, anciens chemins compris, sont sous
+ * `certificats/`, et le statut le plus récent du contexte `bugdeloi/noyau-auto`, posé par un compte de confiance, réussit sur
+ * ce commit. `corpus-check` recalcule les certificats présents mais ne peut pas dire qu'il en manque : une PR écrite à la main
+ * reste donc soumise à la revue. Une demande de changements ou un fil ouvert suspendent l'exemption.
+ */
+export function generatedCertificates(pull: PullState): boolean {
+  const dedans = (path: string) => path.startsWith('certificats/')
+  const [last, previous] = [...(pull.generatedStatuses ?? [])].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  )
+  return (
+    pull.files.length > 0 &&
+    pull.files.every((f) => dedans(f.path) && (f.previousPath === undefined || dedans(f.previousPath))) &&
+    last?.state === 'success' &&
+    last.createdAt !== previous?.createdAt &&
+    !last.bot &&
+    TRUSTED.has(last.author.toLowerCase()) &&
+    pull.threads.every((t) => t.resolved) &&
+    !pull.reviews.some((r) => r.state === 'CHANGES_REQUESTED')
+  )
+}
+
 /** Commande qui obtient une approbation ou clôt des remarques sans que la revue le décide. */
 const OVERRIDE = /^\s*@coderabbit(?:ai)?\s+(?:approve|resolve)\b/im
 
@@ -339,10 +372,21 @@ export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
   )
   if (guarded && !pull.guardApprovals.some((a) => a.admin && a.commit === pull.head && !a.edited))
     return wait(`Garde-fous modifiés : revue « ${GUARD_PHRASE} » d'un administrateur sur ce commit.`)
+  if (pull.branch?.startsWith('reception/'))
+    return fail(
+      'Proposition publique : seule une PR de train issue des contrôles du guichet peut partir vers main.',
+    )
   if (pull.isDraft) return wait('PR en brouillon.')
   if (!policy.corpusReview && corpusOnly(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
     return { state: 'success', reason: 'PR du corpus : vérifiée et fusionnée à la main, sans revue exigée.' }
+  }
+  if (generatedCertificates(pull)) {
+    if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
+    return {
+      state: 'success',
+      reason: 'Certificats engendrés et signés par le suivi automatique, recalculés par corpus-check.',
+    }
   }
   if (!requiresCodeRabbit(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La revue indépendante vise main.')
@@ -736,6 +780,61 @@ interface Written {
 const written =
   'author{login} body createdAt userContentEdits(first:20){pageInfo{hasNextPage} nodes{diff deletedAt}}'
 
+interface GitTree {
+  truncated: boolean
+  tree: { path: string; mode: string; type: string; sha: string }[]
+}
+/** Au-delà, l'API de comparaison ne donne pas tous les fichiers. */
+const COMPARE_LIMIT = 300
+
+/**
+ * Fichiers qui diffèrent entre deux commits, lus dans leurs arbres Git, donc par contenu et sans plafond. Seuls les dossiers
+ * différents sont ouverts. Un renommage y est une suppression et un ajout : les deux chemins sont contrôlés. Une réponse
+ * tronquée est relue dossier par dossier ; si elle l'est encore, l'erreur remonte et la PR n'est pas jugée.
+ */
+export async function treeChanges(
+  base: string,
+  head: string,
+  read: (sha: string, recursive: boolean) => Promise<GitTree>,
+): Promise<PullState['files']> {
+  const files: PullState['files'] = []
+  const walk = async (a: string | null, b: string | null, prefix: string, whole: boolean) => {
+    const empty: GitTree = { truncated: false, tree: [] }
+    const load = (recursive: boolean) =>
+      Promise.all([a, b].map((sha) => (sha ? read(sha, recursive) : Promise.resolve(empty))))
+    let recursive = whole
+    let sides = await load(recursive)
+    if (recursive && sides.some((t) => t.truncated)) {
+      recursive = false
+      sides = await load(false)
+    }
+    if (sides.some((t) => t.truncated)) throw new Error(`Arbre Git tronqué : ${prefix || '/'}`)
+    const [before, after] = sides.map((t) => new Map(t.tree.map((e) => [e.path, e])))
+    for (const path of new Set([...(before?.keys() ?? []), ...(after?.keys() ?? [])])) {
+      const [x, y] = [before?.get(path), after?.get(path)]
+      if (x && y && x.sha === y.sha && x.mode === y.mode && x.type === y.type) continue
+      const [tx, ty] = [x?.type === 'tree', y?.type === 'tree']
+      if (!recursive && (tx || ty))
+        await walk(tx ? (x?.sha ?? null) : null, ty ? (y?.sha ?? null) : null, `${prefix}${path}/`, true)
+      const [fx, fy] = [!!x && !tx, !!y && !ty]
+      if (fx || fy)
+        files.push({ path: prefix + path, status: fx && fy ? 'modified' : fy ? 'added' : 'removed' })
+    }
+  }
+  await walk(base, head, '', false)
+  return files
+}
+
+/**
+ * Nombre de fichiers attendu des arbres. Un renommage compte pour un chez GitHub et pour deux ici : l'écart ne dépasse donc jamais
+ * le nombre de paires suppression et ajout. Tout autre écart garde le compte de GitHub, qui ne concorde pas : la PR est refusée.
+ */
+export function expectedCount(files: PullState['files'], announced: number): number {
+  const count = (status: string) => files.filter((f) => f.status === status).length
+  const excess = files.length - announced
+  return excess >= 0 && excess <= Math.min(count('added'), count('removed')) ? files.length : announced
+}
+
 /** Ce que l'on sait d'une PR avant d'en avoir tout lu. */
 type Glimpse = Pick<Judged, 'id' | 'head' | 'autoMergeBy'>
 
@@ -746,6 +845,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
         id: string
         isDraft: boolean
         headRefOid: string
+        headRefName: string
         baseRefOid: string
         baseRefName: string
         changedFiles: number
@@ -759,7 +859,7 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     }
   }>(
     `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-      id isDraft headRefOid baseRefOid baseRefName changedFiles autoMergeRequest{enabledBy{login}}
+      id isDraft headRefOid headRefName baseRefOid baseRefName changedFiles autoMergeRequest{enabledBy{login}}
       author{login} commits(last:100){pageInfo{hasPreviousPage} nodes{commit{committedDate message}}}}}}`,
     { owner, name, number },
   )
@@ -768,10 +868,21 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
   seen({ id: pr.id, head: pr.headRefOid, autoMergeBy })
   // Les fichiers du commit jugé lui-même, par comparaison entre SHA : lus par numéro de PR, ils pourraient être
   // ceux d'un commit poussé entre-temps. L'API REST donne aussi l'ancien chemin d'un renommage. Elle s'arrête
-  // à 300 fichiers : au-delà, le nombre ne concorde plus et la PR est refusée.
-  const compared = await api<{ files?: { filename: string; previous_filename?: string; status: string }[] }>(
-    `/repos/${repository}/compare/${pr.baseRefOid}...${pr.headRefOid}`,
-  )
+  // à 300 fichiers : au-delà, les arbres Git des mêmes commits donnent la liste entière.
+  const compared = await api<{
+    merge_base_commit: { sha: string }
+    files?: { filename: string; previous_filename?: string; status: string }[]
+  }>(`/repos/${repository}/compare/${pr.baseRefOid}...${pr.headRefOid}`)
+  const large = pr.changedFiles > COMPARE_LIMIT
+  const files: PullState['files'] = large
+    ? await treeChanges(compared.merge_base_commit.sha, pr.headRefOid, (sha, recursive) =>
+        api<GitTree>(`/repos/${repository}/git/trees/${sha}${recursive ? '?recursive=1' : ''}`),
+      )
+    : (compared.files ?? []).map((f) => ({
+        path: f.filename,
+        previousPath: f.previous_filename,
+        status: f.status,
+      }))
   const reviews = await all<Written & { state: string; submittedAt: string; commit: { oid: string } | null }>(
     number,
     'reviews()',
@@ -834,12 +945,23 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
       .sort((a, b) => a.started_at.localeCompare(b.started_at))
       .at(-1)
   }
+  const signed = (context: string) =>
+    statuses.nodes
+      .filter((s) => s.context === context)
+      .map((s) => ({
+        state: s.state,
+        description: s.description,
+        author: s.creator?.login ?? '',
+        bot: s.creator?.type !== 'User',
+        createdAt: s.created_at,
+      }))
   const run = await latestRun('CodeRabbit', REVIEWER_APP_ID)
   const corpus = await latestRun('corpus-check', ACTIONS_APP_ID)
   return {
     id: pr.id,
     number,
     isDraft: pr.isDraft,
+    branch: pr.headRefName,
     head: pr.headRefOid,
     base: pr.baseRefName,
     corpusPassed: corpus?.conclusion === 'success',
@@ -853,12 +975,8 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
       : undefined,
     headDate: pr.commits.nodes.at(-1)?.commit.committedDate ?? new Date().toISOString(),
     autoMergeBy,
-    files: (compared.files ?? []).map((f) => ({
-      path: f.filename,
-      previousPath: f.previous_filename,
-      status: f.status,
-    })),
-    changedFiles: pr.changedFiles,
+    files,
+    changedFiles: large ? expectedCount(files, pr.changedFiles) : pr.changedFiles,
     reviews: reviews.nodes.map((r) => ({
       peerFamily:
         r.author?.__typename === 'User' && r.userContentEdits.nodes.length === 0
@@ -870,15 +988,8 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
       commit: r.commit?.oid ?? null,
       submittedAt: r.submittedAt,
     })),
-    localStatuses: statuses.nodes
-      .filter((s) => s.context === LOCAL_REVIEW_CONTEXT)
-      .map((s) => ({
-        state: s.state,
-        description: s.description,
-        author: s.creator?.login ?? '',
-        bot: s.creator?.type !== 'User',
-        createdAt: s.created_at,
-      })),
+    localStatuses: signed(LOCAL_REVIEW_CONTEXT),
+    generatedStatuses: signed(GENERATED_CONTEXT),
     threads: threads.nodes.map((t) => ({
       openedBy: t.comments.nodes[0]?.author?.login ?? '',
       resolved: t.isResolved,

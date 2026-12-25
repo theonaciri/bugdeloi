@@ -1,0 +1,219 @@
+#### Article 1961|LEGIARTI000032042913
+
+Les droits d'enregistrement ou la taxe de publicité foncière lorsqu'elle tient lieu de ces droits et la contribution prévue à l'article 879, ne sont pas sujets à restitution dès l'instant qu'ils ont été régulièrement perçus sur les actes ou contrats ultérieurement révoqués ou résolus par application des articles 954 à 958, 1224 à 1230, 1304 et 1304-7, 1654 et 1659 du code civil. En cas de rescision d'un contrat pour cause de lésion, ou d'annulation d'une vente pour cause de vices cachés et, au surplus, dans tous les cas où il y a lieu à annulation, les impositions visées au premier alinéa perçues sur l'acte annulé, résolu ou rescindé ne sont restituables que si l'annulation, la résolution ou la rescision a été prononcée par un jugement ou un arrêt passé en force de chose jugée. L'annulation, la révocation, la résolution ou la rescision prononcée, pour quelque cause que ce soit, par jugement ou arrêt, ne donne pas lieu à la perception du droit proportionnel d'enregistrement et de la contribution prévue à l'article 879.
+
+Interface `Cgi1961Restitution@v1`. Version applicable à compter du 2016-10-01, sans date de fin connue.
+
+L'appelant fournit la date d'application, la régularité de la perception, le motif d'enregistrement de l'acte et, le cas échéant, la décision rendue. La sortie `issue` qualifie le droit à restitution des impositions visées à l'article 1961 ; l'absence d'une donnée nécessaire donne `DonnéeManquanteRestitution`, et l'absence de choix de lecture pour la résolution donne `ÀQualifierRestitution`.
+
+```catala
+déclaration énumération MotifDeRestitution:
+  -- RésolutionOuRévocation
+  -- RescisionPourLésion
+  -- AnnulationVicesCachés
+  -- AnnulationAutre
+
+déclaration énumération IssueRestitution:
+  -- Restituable
+  -- NonRestituable
+  -- ÀQualifierRestitution
+  -- DonnéeManquanteRestitution
+  -- HorsChampRestitution
+
+déclaration champ d'application Cgi1961Restitution:
+  entrée date_d_application contenu date
+  entrée perçu_régulièrement contenu optionnel de booléen
+  entrée motif contenu optionnel de MotifDeRestitution
+  entrée jugement_passé_en_force contenu optionnel de booléen
+  entrée appréciation_lecture_résolution_judiciaire contenu optionnel de booléen
+  résultat issue contenu IssueRestitution
+  interne issue_selon_jugement contenu IssueRestitution
+
+champ d'application Cgi1961Restitution:
+  # LEGIARTI000032042913, version applicable du 2016-10-01 : l'article ne vaut qu'à compter de cette date, sans date de fin connue.
+  assertion date_d_application >= |2016-10-01|
+
+  # LEGIARTI000032042913, article 1961, deuxième alinéa : règle commune aux cas où la force de chose jugée est exigée.
+  définition issue_selon_jugement égal à
+    selon jugement_passé_en_force sous forme
+    # LEGIARTI000032042913, article 1961, deuxième alinéa : donnée de jugement absente, la sortie ne peut être calculée.
+    -- Absent : DonnéeManquanteRestitution
+    # LEGIARTI000032042913, article 1961, deuxième alinéa : restituable si la décision est passée en force de chose jugée.
+    -- Présent contenu jugement :
+      (si jugement alors Restituable
+      # LEGIARTI000032042913, article 1961, deuxième alinéa : non restituable sans jugement passé en force.
+      sinon NonRestituable)
+
+  définition issue égal à
+    selon perçu_régulièrement sous forme
+    # LEGIARTI000032042913, article 1961, premier alinéa : la régularité de la perception conditionne l'application ; donnée absente, la sortie ne peut être calculée.
+    -- Absent : DonnéeManquanteRestitution
+    # LEGIARTI000032042913, article 1961 : le motif est nécessaire ; donné absent, la sortie ne peut être calculée.
+    -- Présent contenu perçu_régulier :
+      (selon motif sous forme
+      # LEGIARTI000032042913, article 1961 : motif absent, la sortie ne peut être calculée.
+      -- Absent : DonnéeManquanteRestitution
+      -- Présent contenu motif_constat :
+        (si non perçu_régulier alors HorsChampRestitution
+        # LEGIARTI000032042913, article 1961, premier alinéa : l'article ne s'applique pas si les droits n'ont pas été régulièrement perçus.
+        sinon
+          (selon motif_constat sous forme
+          # LEGIARTI000032042913, article 1961, candidat AMBIGUITE : lecture non choisie pour la résolution.
+          -- RésolutionOuRévocation :
+            (selon appréciation_lecture_résolution_judiciaire sous forme
+            # LEGIARTI000032042913, article 1961, candidat AMBIGUITE : lecture non choisie, la sortie reste à qualifier.
+            -- Absent : ÀQualifierRestitution
+            -- Présent contenu lecture_judiciaire :
+              (si lecture_judiciaire alors issue_selon_jugement
+              # LEGIARTI000032042913, article 1961, premier alinéa : lecture 1, le premier alinéa prime pour la résolution régulièrement perçue.
+              sinon NonRestituable))
+          # LEGIARTI000032042913, article 1961, deuxième alinéa : rescision pour lésion, sortie selon le jugement.
+          -- RescisionPourLésion : issue_selon_jugement
+          # LEGIARTI000032042913, article 1961, deuxième alinéa : annulation pour vices cachés, sortie selon le jugement.
+          -- AnnulationVicesCachés : issue_selon_jugement
+          # LEGIARTI000032042913, article 1961, deuxième alinéa : tous les cas d'annulation, sortie selon le jugement.
+          -- AnnulationAutre : issue_selon_jugement))
+      )
+```
+
+```catala
+#[test]
+déclaration champ d'application TestResolutionLecture1:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestResolutionLecture1:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; lecture 1, le premier alinéa prime pour la résolution.
+  définition cas.perçu_régulièrement égal à Présent contenu vrai
+  définition cas.motif égal à Présent contenu RésolutionOuRévocation
+  définition cas.jugement_passé_en_force égal à Absent
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Présent contenu faux
+  assertion cas.issue = NonRestituable
+
+#[test]
+déclaration champ d'application TestPerceptionIrrégulière:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestPerceptionIrrégulière:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : perception non régulière, l'article ne s'applique pas.
+  définition cas.perçu_régulièrement égal à Présent contenu faux
+  définition cas.motif égal à Présent contenu RésolutionOuRévocation
+  définition cas.jugement_passé_en_force égal à Présent contenu vrai
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Présent contenu faux
+  assertion cas.issue = HorsChampRestitution
+
+#[test]
+déclaration champ d'application TestRescisionLecture2Restituable:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestRescisionLecture2Restituable:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : lecture 2, la résolution suit le second alinéa avec jugement passé en force.
+  définition cas.perçu_régulièrement égal à Présent contenu vrai
+  définition cas.motif égal à Présent contenu RésolutionOuRévocation
+  définition cas.jugement_passé_en_force égal à Présent contenu vrai
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Présent contenu vrai
+  assertion cas.issue = Restituable
+
+#[test]
+déclaration champ d'application TestRescisionLecture2NonRestituable:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestRescisionLecture2NonRestituable:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : lecture 2, résolution sans jugement passé en force.
+  définition cas.perçu_régulièrement égal à Présent contenu vrai
+  définition cas.motif égal à Présent contenu RésolutionOuRévocation
+  définition cas.jugement_passé_en_force égal à Présent contenu faux
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Présent contenu vrai
+  assertion cas.issue = NonRestituable
+
+#[test]
+déclaration champ d'application TestResolutionLectureNonChoisie:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestResolutionLectureNonChoisie:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : lecture non choisie pour la résolution.
+  définition cas.perçu_régulièrement égal à Présent contenu vrai
+  définition cas.motif égal à Présent contenu RésolutionOuRévocation
+  définition cas.jugement_passé_en_force égal à Présent contenu vrai
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Absent
+  assertion cas.issue = ÀQualifierRestitution
+
+#[test]
+déclaration champ d'application TestRescisionPourLésion:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestRescisionPourLésion:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : rescision pour lésion avec jugement passé en force.
+  définition cas.perçu_régulièrement égal à Présent contenu vrai
+  définition cas.motif égal à Présent contenu RescisionPourLésion
+  définition cas.jugement_passé_en_force égal à Présent contenu vrai
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Absent
+  assertion cas.issue = Restituable
+
+#[test]
+déclaration champ d'application TestVicesCachésSansJugement:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestVicesCachésSansJugement:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : annulation pour vices cachés sans jugement passé en force.
+  définition cas.perçu_régulièrement égal à Présent contenu vrai
+  définition cas.motif égal à Présent contenu AnnulationVicesCachés
+  définition cas.jugement_passé_en_force égal à Présent contenu faux
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Absent
+  assertion cas.issue = NonRestituable
+
+#[test]
+déclaration champ d'application TestAnnulationAutreDonnéeManquante:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestAnnulationAutreDonnéeManquante:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : annulation autre, donnée de jugement non reçue.
+  définition cas.perçu_régulièrement égal à Présent contenu vrai
+  définition cas.motif égal à Présent contenu AnnulationAutre
+  définition cas.jugement_passé_en_force égal à Absent
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Absent
+  assertion cas.issue = DonnéeManquanteRestitution
+
+#[test]
+déclaration champ d'application TestPerceptionAbsente:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestPerceptionAbsente:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : régularité de la perception non reçue.
+  définition cas.perçu_régulièrement égal à Absent
+  définition cas.motif égal à Présent contenu AnnulationAutre
+  définition cas.jugement_passé_en_force égal à Présent contenu vrai
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Absent
+  assertion cas.issue = DonnéeManquanteRestitution
+
+#[test]
+déclaration champ d'application TestMotifAbsent:
+  cas champ d'application Cgi1961Restitution
+
+champ d'application TestMotifAbsent:
+  # LEGIARTI000032042913, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : motif non reçu.
+  définition cas.perçu_régulièrement égal à Présent contenu vrai
+  définition cas.motif égal à Absent
+  définition cas.jugement_passé_en_force égal à Présent contenu vrai
+  définition cas.appréciation_lecture_résolution_judiciaire égal à Absent
+  assertion cas.issue = DonnéeManquanteRestitution
+```

@@ -78,7 +78,8 @@ commentaires d'un compte sans droit sur le dépôt ne comptent pas et ne remplac
 
 `independent-review-gate` réussit seulement si toutes ces conditions tiennent pour le commit de tête :
 
-- PR lisible en entier (300 fichiers, 100 commits, 100 revues au plus), hors brouillon ;
+- PR lisible en entier (100 commits, 100 revues au plus), hors brouillon. Au-delà de 300 fichiers, la liste est lue
+  dans les arbres Git et le diff doit être entier : mêmes chemins, blocs complets, mêmes comptes de lignes ;
 - les contrôles exigés `verify` (workflow « Vérification ») et `corpus-check` (workflow « Vérification du
   corpus Catala ») sont présents sur ce commit, produits par GitHub Actions, et au moins une exécution de chacun
   se conclut par `SUCCESS`. Un statut ou un contrôle homonyme venu d'un autre workflow ou d'une autre application

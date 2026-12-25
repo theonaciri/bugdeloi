@@ -47,3 +47,17 @@ test('isole la plateforme et ignore les pannes sans diagnostic reconnu', () => {
   expect(citation.changed.get('tools/bdl.guide-pr.md')).toContain('l’alinéa qui fixe la valeur')
   expect(results('REJECTED (N3 · oracles, code 1)').changed.size).toBe(0)
 })
+
+test('les conseils d’interface et de doublon couvrent la fiche actualisée et chaque déclaration contrôlée', () => {
+  const guide = (log: string) =>
+    propose(
+      files,
+      [1, 2].map((pr) => ({ pr, run: pr, log })),
+    ).changed.get('tools/bdl.guide-pr.md')
+  const contract = guide('[N2 ECHEC] a.catala_fr : interface figée différente')
+  expect(contract).toContain('refais ce contrôle contre la fiche déjà fusionnée')
+  expect(contract).toContain('PR séparée')
+  expect(guide('[N1 DOUBLON] "champ d\'application A" est déjà défini')).toContain(
+    'structure, énumération et champ d’application',
+  )
+})

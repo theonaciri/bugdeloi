@@ -19,6 +19,7 @@ import { newDeskTaskFilter, notaText, sectionPathField } from './desk-catalog.ts
 import { createDeskRateLimiter, DEFAULT_MAX_REQUESTS } from './desk-http.ts'
 import { deskInput, parseBeatBatch, parseDeskInput, parseDeskNextInput } from './desk-input.ts'
 import { frozenInterfaces } from './interfaces.ts'
+import { taskJourney } from './work.ts'
 
 const leaseId = '78dd2fef-c09b-4fd6-9d8c-ad2b495347fb'
 
@@ -323,6 +324,37 @@ test.skipIf(!reachable)(
         })
         expect(claim?.task.id ?? null).toBe(open ? taskId : null)
         if (claim) await updateLease(database, claim.lease, 'other')
+        const detail = await taskJourney(taskId, database)
+        expect(detail?.column).toBe(open || level === 'REF' ? 'todo' : 'done')
+        if (open) expect(detail?.position).toBe(1)
+        else expect(detail?.position).toBeNull()
+        if (level === 'REF') expect(detail?.blockedReason).toContain('référence externe')
+        else expect(detail?.blockedReason).toBeNull()
+      }
+      // Une révision demandée reste distribuable même après N1 ; une reprise suspendue n'a pas de rang.
+      await setLevel('N1')
+      const [initial] = await database.select().from(deskTask).where(eq(deskTask.id, taskId))
+      if (!initial) throw new Error('Tâche initiale manquante')
+      const revisionId = taskId + '-v2'
+      await database.insert(deskTask).values({
+        id: revisionId,
+        role: 'analyst',
+        payload: { ...initial.payload, revision: { version: 2, motif: 'Contre-exemple' } },
+      })
+      try {
+        expect(await taskJourney(revisionId, database)).toMatchObject({
+          column: 'todo',
+          position: 1,
+          blockedReason: null,
+        })
+        await database.update(deskTask).set({ priority: -4 }).where(eq(deskTask.id, revisionId))
+        expect(await taskJourney(revisionId, database)).toMatchObject({
+          column: 'todo',
+          position: null,
+          blockedReason: 'La tâche est suspendue : le guichet ne la distribue pas pour l’instant.',
+        })
+      } finally {
+        await database.delete(deskTask).where(eq(deskTask.id, revisionId))
       }
     } finally {
       try {
@@ -401,6 +433,22 @@ test.skipIf(!reachable)('une traduction déjà intégrée n’est plus distribu�
       expect(claim?.task.id ?? null).toBe(open ? taskId : null)
       if (claim) await updateLease(database, claim.lease, 'other')
     }
+    await setStatus('N1', {})
+    await database.update(deskTask).set({ priority: 5 }).where(eq(deskTask.id, taskId))
+    const prise = (session: string) =>
+      claimTask(database, {
+        handle: 'flotte',
+        role: 'translate',
+        family: 'openai',
+        context: { session, model: 'x', directives: [], refusals: 0 },
+      })
+    const premiere = await prise('s1')
+    expect(premiere?.task.id).toBe(taskId)
+    if (!premiere) throw new Error('Bail absent')
+    await updateLease(database, premiere.lease, 'other')
+    expect(await prise('s2')).toBeNull()
+    const lot = await claimTasks(database, { handle: 'autre', role: 'translate', family: 'openai', limit: 1 })
+    expect(lot.map((t) => t.task.id)).toEqual([taskId])
   } finally {
     try {
       await database.delete(event).where(eq(event.subject, taskId))
@@ -577,6 +625,31 @@ test.skipIf(!reachable)('réservation par tranches, sans plafond de baux actifs 
     expect(await claimTasks(database, input, { chunk: 2 })).toHaveLength(5)
     expect(await claimTasks(database, input, { chunk: 2 })).toHaveLength(0)
     expect(await claimTasks(database, { ...input, handle: `${handle}-b` }, { chunk: 2 })).toHaveLength(0)
+
+    // Tâches rendues par le seul pseudo de la flotte : en pause, puis redonnées, la plus ancienne d'abord.
+    const releasedAgo = (id: string, minutes: number) =>
+      database.transaction(
+        (tx) =>
+          tx
+            .update(deskTask)
+            .set({
+              leaseDigest: null,
+              leaseExpiresAt: null,
+              releaseReason: 'other',
+              touchedAt: sql`statement_timestamp() - make_interval(mins => ${minutes})`,
+            })
+            .where(eq(deskTask.id, id)),
+        { accessMode: 'read write' },
+      )
+    await releasedAgo(ids[0] as string, 1)
+    await releasedAgo(ids[1] as string, 30)
+    await releasedAgo(ids[2] as string, 60)
+    expect((await claimTasks(database, input)).map(({ task }) => task.id)).toEqual([
+      ids[2] as string,
+      ids[1] as string,
+    ])
+    const other = await claimTasks(database, { ...input, handle: `${handle}-b` })
+    expect(other.map(({ task }) => task.id)).toEqual([ids[0] as string])
   } finally {
     try {
       await database.transaction(

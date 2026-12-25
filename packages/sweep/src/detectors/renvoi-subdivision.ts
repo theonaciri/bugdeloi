@@ -196,7 +196,7 @@ type Reference = {
   implicitRelative?: string
 }
 
-function referencesIn(
+export function explicitReferencesIn(
   ctx: SweepContext,
   source: Version,
   paragraph: string,
@@ -204,7 +204,7 @@ function referencesIn(
   projectionDate: string,
   dates: ReadonlyMap<string, string>,
   incomplete: Set<string>,
-): Reference[] {
+) {
   const references: Reference[] = []
   const citations = extractCitations(paragraph).filter((citation) => !isQuoted(citation.matchStart))
   for (const [index, citation] of citations.entries()) {
@@ -256,6 +256,27 @@ function referencesIn(
     }
     references.push({ path: pathOf(path), start: prefix.index, end: citation.end, target })
   }
+  return { references, citations }
+}
+
+function referencesIn(
+  ctx: SweepContext,
+  source: Version,
+  paragraph: string,
+  isQuoted: (position: number) => boolean,
+  projectionDate: string,
+  dates: ReadonlyMap<string, string>,
+  incomplete: Set<string>,
+): Reference[] {
+  const { references, citations } = explicitReferencesIn(
+    ctx,
+    source,
+    paragraph,
+    isQuoted,
+    projectionDate,
+    dates,
+    incomplete,
+  )
   for (const rel of extractRelativeArticleRefs(paragraph)) {
     if (isQuoted(rel.matchStart) || rel.count !== 1) continue
     const prefix = matchExplicitPrefix(paragraph.slice(0, rel.matchStart))

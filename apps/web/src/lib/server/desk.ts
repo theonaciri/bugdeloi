@@ -1,14 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import { legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
-import { type Db, deskTask, event, legalArticle, legalText } from '@bugdeloi/db'
-import { and, asc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import {
+  type Db,
+  type DeskLeaseContext,
+  deskTask,
+  event,
+  legalArticle,
+  legalText,
+  workError,
+  workSubmission,
+} from '@bugdeloi/db'
+import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, not, or, sql } from 'drizzle-orm'
+import {
+  alreadyTranslatedTask,
   currentDeskTask,
   neededDeskTask,
   newDeskTask,
   newDeskTaskFilter,
   notaText,
   oracleObjective,
+  returnedTaskOrder,
   sectionPathField,
   taskArticle,
   taskLabel,
@@ -17,9 +28,15 @@ import { catalaPath, compiledCorpusArticles, frozenInterfaces, sectionTitles } f
 
 type TaskRow = typeof deskTask.$inferSelect
 type Assignment = {
+  /** Article demandé nommément : aucune autre tâche n'est réservée. */
+  node?: string
   handle: string
   role: TaskRow['role']
   family: NonNullable<TaskRow['leaseFamily']>
+  /** Guichet MCP : bail plus long sans battement, et accès aux suites d'un travail commencé. */
+  context?: DeskLeaseContext
+  /** Droit de tenter une critique selon les validations observées, jamais selon le nom du modèle. */
+  critique?: boolean
 }
 type BatchAssignment = {
   handle: string
@@ -36,16 +53,20 @@ export type ClaimedTask = {
 
 const readWrite = { accessMode: 'read write' } as const
 const time = sql`statement_timestamp()`
+const RETRY_PAUSE = sql`interval '15 minutes'`
 const heartbeatExpiry = sql`${time} + interval '20 minutes'`
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+/** Bail du guichet MCP : un agent sans tâche de fond ne peut pas envoyer de battement. */
+const mcpExpiry = sql`${time} + interval '45 minutes'`
+
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /**
  * Journal public (append-only) : chaque réservation et chaque libération devient un événement.
  * C'est la seule mémoire du parcours d'une tâche : la ligne `desk_task` ne garde que le dernier bail.
  * Le battement (`/desk/beat`) n'est pas journalisé.
  */
-async function logDeskEvent(
+export async function logDeskEvent(
   tx: Tx,
   type: 'desk.claimed' | 'desk.released',
   taskId: string,
@@ -55,7 +76,7 @@ async function logDeskEvent(
   await tx.insert(event).values({ type, actor: `github:${handle}`, subject: taskId, payload })
 }
 
-async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<ClaimedTask | null> {
+export async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<ClaimedTask | null> {
   const claimed = await reserveInTx(tx, assignment)
   if (claimed) {
     const unit = claimed.task.legal_units[0]
@@ -69,36 +90,151 @@ async function claimOneInTx(tx: Tx, assignment: Assignment): Promise<ClaimedTask
   return claimed
 }
 
-async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promise<ClaimedTask | null> {
-  const [available] = await tx
+/** Une session qui a renoncé à une tâche ne la reçoit plus, à aucune étape. */
+const pasRenoncee = (session: string) => sql`not exists (select 1 from ${workError}
+  where ${workError.taskId} = ${deskTask.id} and ${workError.session} = ${session} and ${workError.code} = 'ABANDON')`
+
+/** Priorité d'une fiche rédigée qui attend son critique. */
+export const PRIORITE_CRITIQUE = 25
+/** Une première traduction reste accessible par lots et respecte la pause du pseudo. */
+export const FICHE_RELUE = 5
+/** Baux antérieurs au 25/12 : conserver le formulaire déjà remis, pas une habilitation par modèle. */
+const ANCIEN_MODE_REDACTION = /opus|sonnet|fable|gpt-6|gemini-(?:4(?!-hydrogen)|pro|helium)/i
+export const classementDuBail = (context: DeskLeaseContext) =>
+  context.tri ?? (!ANCIEN_MODE_REDACTION.test(context.model) && context.role !== 'translate')
+
+/**
+ * Dépôt fait depuis la réouverture d'une traduction publiée. Une lecture ou un refus plus ancien porte sur un programme
+ * que la publication a remplacé : le reprendre effacerait ce qui est en ligne.
+ */
+export const depotDuCycle = sql`${workSubmission.createdAt} > coalesce((
+  select (t.payload->'retraduction'->>'depuis')::timestamptz from desk_task t where t.id = ${workSubmission.taskId}
+), '-infinity')`
+
+/** Suite d'un travail commencé, à servir avant tout autre, jamais à une session qui a déjà travaillé sur l'article. */
+async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, critique: boolean, family: string) {
+  const [row] = await tx
     .select({ id: deskTask.id })
     .from(deskTask)
     .where(
       and(
         eq(deskTask.role, role),
-        currentDeskTask,
-        neededDeskTask,
+        gt(deskTask.priority, role === 'translate' ? FICHE_RELUE : 0),
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
-        // Une tâche rendue avec un motif revient en tête pour les autres, pas pour la personne qui vient de
-        // la rendre : sans cela elle la reprend sans fin. Un bail expiré (sans motif) reste repris.
-        or(
-          isNull(deskTask.releaseReason),
-          isNull(deskTask.leaseHandle),
-          ne(deskTask.leaseHandle, handle.toLowerCase()),
-        ),
+        currentDeskTask,
+        not(alreadyTranslatedTask),
+        // Le critique d'une fiche vient d'une autre famille que son auteur.
+        sql`not (${deskTask.priority} = ${PRIORITE_CRITIQUE} and exists (select 1 from ${workSubmission}
+          where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.status} = 'a_critiquer'
+            and ${workSubmission.family} = ${family}))`,
+        // Les tests aveugles viennent d'une autre famille déclarée et d'une autre session.
+        sql`not (${deskTask.role} = 'translate' and ${deskTask.priority} = 10 and exists (select 1 from ${workSubmission}
+          where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.status} = 'lecture'
+            and ${depotDuCycle} and ${workSubmission.family} = ${family}))`,
+        critique ? undefined : ne(deskTask.priority, PRIORITE_CRITIQUE),
+        sql`not exists (select 1 from ${workSubmission}
+          where ${workSubmission.taskId} = ${deskTask.id} and ${workSubmission.session} = ${session})`,
+        pasRenoncee(session),
       ),
     )
-    .orderBy(deskTask.id)
+    // Une fiche écrite passe devant une fiche à reprendre : finir avant de commencer.
+    .orderBy(
+      desc(sql`${deskTask.priority} = ${PRIORITE_CRITIQUE}`),
+      desc(deskTask.priority),
+      asc(deskTask.touchedAt),
+      asc(deskTask.id),
+    )
     .limit(1)
     .for('update', { skipLocked: true })
+  return row
+}
+
+/** Une fiche v1 peut être intégrée avant que sa première traduction existe dans desk_task. */
+export async function nouvelleTraductionRelue(tx: Tx) {
+  const fiches = await tx
+    .select({ node: workSubmission.node, path: workSubmission.path, hash: workSubmission.textSha256 })
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.role, 'analyst'),
+        eq(workSubmission.status, 'integree'),
+        sql`not exists (select 1 from ${deskTask} where ${deskTask.role} = 'translate' and ${deskTask.payload}->>'node' = ${workSubmission.node})`,
+      ),
+    )
+  const specs = frozenInterfaces()
+  const ids = fiches.flatMap((f) => {
+    const spec = specs.get(f.node)
+    return spec?.analysisFile && spec.analysisFile === f.path && spec.hash === f.hash ? [f.node] : []
+  })
+  if (!ids.length) return undefined
+  const [article] = await tx
+    .select(taskArticle)
+    .from(legalArticle)
+    .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
+    .where(and(inArray(legalArticle.id, ids), newDeskTaskFilter('translate')))
+    .orderBy(legalArticle.id)
+    .limit(1)
+    .for('update', { of: legalArticle, skipLocked: true })
+  return article
+}
+
+async function reserveInTx(
+  tx: Tx,
+  { handle, role, family, context, critique, node }: Assignment,
+): Promise<ClaimedTask | null> {
+  // Le classement est une tâche explicite et facultative, accessible à tous les modèles.
+  const tri = context?.tri === true
+  const urgent =
+    context && !tri && !node
+      ? await urgentTask(tx, role, context.session, critique ?? true, family)
+      : undefined
+  let relue =
+    !urgent && !node && context && role === 'translate' ? await nouvelleTraductionRelue(tx) : undefined
+  const [available] =
+    urgent || relue
+      ? [urgent]
+      : await tx
+          .select({ id: deskTask.id })
+          .from(deskTask)
+          .where(
+            and(
+              eq(deskTask.role, role),
+              node ? sql`${deskTask.payload}->>'node' = ${node}` : undefined,
+              role === 'translate' ? inArray(deskTask.priority, [0, FICHE_RELUE]) : eq(deskTask.priority, 0),
+              currentDeskTask,
+              neededDeskTask,
+              context ? pasRenoncee(context.session) : undefined,
+              tri
+                ? sql`(not (${deskTask.payload} ? 'revision') or ${deskTask.payload}->'revision'->>'exclusion' = 'true') and not exists (select 1 from ${workSubmission}
+                    where ${workSubmission.taskId} = ${deskTask.id}
+                      and ${workSubmission.textSha256} = ${deskTask.payload}->'legal_units'->0->>'text_sha256')`
+                : undefined,
+              isNull(deskTask.completedAt),
+              or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
+              // Une même flotte partage souvent un seul pseudo : la pause évite de reprendre aussitôt la tâche rendue,
+              // sans la cacher pour toujours. Les autres pseudos la reçoivent sans attendre.
+              or(
+                isNull(deskTask.releaseReason),
+                isNull(deskTask.touchedAt),
+                isNull(deskTask.leaseHandle),
+                ne(deskTask.leaseHandle, handle.toLowerCase()),
+                lte(deskTask.touchedAt, sql`${time} - ${RETRY_PAUSE}`),
+              ),
+            ),
+          )
+          .orderBy(desc(deskTask.priority), ...returnedTaskOrder)
+          .limit(1)
+          .for('update', { skipLocked: true })
   const lease = randomUUID()
   const reservation = {
     leaseDigest: sha256Hex(lease),
     leaseHandle: handle.toLowerCase(),
     leaseFamily: family,
     leaseStartedAt: time,
-    leaseExpiresAt: heartbeatExpiry,
+    leaseExpiresAt: context ? mcpExpiry : heartbeatExpiry,
+    leaseContext: context ?? null,
+    touchedAt: time,
     releaseReason: null,
   }
   const returned = { id: deskTask.id, payload: deskTask.payload, expires_at: deskTask.leaseExpiresAt }
@@ -145,14 +281,17 @@ async function reserveInTx(tx: Tx, { handle, role, family }: Assignment): Promis
   if (role !== 'analyst' && role !== 'translate' && role !== 'oracle') return null
 
   for (;;) {
-    const [article] = await tx
-      .select(taskArticle)
-      .from(legalArticle)
-      .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
-      .where(newDeskTaskFilter(role))
-      .orderBy(legalArticle.id)
-      .limit(1)
-      .for('update', { of: legalArticle, skipLocked: true })
+    const [article] = relue
+      ? [relue]
+      : await tx
+          .select(taskArticle)
+          .from(legalArticle)
+          .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
+          .where(and(newDeskTaskFilter(role), node ? eq(legalArticle.id, node) : undefined))
+          .orderBy(legalArticle.id)
+          .limit(1)
+          .for('update', { of: legalArticle, skipLocked: true })
+    relue = undefined
     if (!article) return null
 
     const spec = role === 'translate' ? frozenInterfaces().get(article.id) : undefined
@@ -320,6 +459,7 @@ export async function updateLease(db: Db, lease: string, reason?: ReleaseReason)
               leaseDigest: null,
               leaseExpiresAt: null,
               releaseReason: reason,
+              touchedAt: time,
               completedAt: reason === 'submitted' ? time : null,
               submittedLeaseDigest: reason === 'submitted' ? sha256Hex(lease) : null,
             }

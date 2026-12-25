@@ -14,6 +14,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  serial,
   text,
   timestamp,
   uniqueIndex,
@@ -351,6 +352,35 @@ export const DESK_RELEASE_REASONS = [
   'other',
 ] as const
 
+/** Article en vigueur dont dépend une analyse, en extrait. */
+export interface ArticleLie {
+  legiarti: string
+  num: string
+  code: string
+  dateDebut: string | null
+  sha256: string
+  texte: string
+  /** `cite` : l'article y renvoie. `voisin` : un article de la même section renvoie à lui. */
+  lien: 'cite' | 'voisin'
+  /** Version que vise le lien LEGI, quand ce n'est pas celle en vigueur. */
+  vise?: string
+}
+
+export type DeskLeaseContext = {
+  session: string
+  model: string
+  directives: number[]
+  refusals: number
+  /** Empreinte de l'interface remise pour une traduction : une fiche v2 arrivée entre-temps annule le dépôt. */
+  contrat?: string
+  /** Travail demandé par l'agent. */
+  role?: 'analyst' | 'translate'
+  /** Classement seul demandé explicitement ; false pour les nouveaux baux de rédaction. */
+  tri?: boolean
+  /** Pseudo déclaré d'un dépôt reçu par /api/traductions, sans compte. */
+  origine?: string
+}
+
 export type DeskTaskPayload = {
   node: string
   legal_units: {
@@ -382,6 +412,18 @@ export type DeskTaskPayload = {
   }
   blind_to: string[]
   allowed_paths: string[]
+  /** Tâche `analyst` qui remplace une fiche fusionnée : version à écrire et défaut à corriger. */
+  /** Extraits joints au premier agent, gardés pour toutes les étapes d'une même fiche. */
+  lies?: ArticleLie[]
+  /** `publie` : motif écrit dans la fiche quand `motif` est un signalement non vérifié, réservé au rédacteur. */
+  /** `exclusion` : relecture d'un ancien classement hors périmètre. Un petit modèle peut la commencer. */
+  revision?: { version: number; motif: string; publie?: string; exclusion?: boolean }
+  /**
+   * Tâche `translate` dont l'article est déjà publié : la nouvelle traduction remplace l'ancienne. `depuis` : date de la
+   * réouverture ; les dépôts antérieurs sont clos. `base` : empreinte du fichier publié dont la reprise est partie, écrite
+   * par le guichet ; l'intégrateur ne remplace que ce fichier-là.
+   */
+  retraduction?: { motif?: string; depuis?: string; base?: string }
 }
 
 /** Une ligne par tâche et au plus un bail actif. Le client seul reçoit l'identifiant brut du bail. */
@@ -399,10 +441,25 @@ export const deskTask = pgTable(
     releaseReason: text('release_reason', { enum: DESK_RELEASE_REASONS }),
     /** Empreinte du dernier bail rendu « submitted » : un dépôt rejoué sous ce jeton est confirmé, pas refusé. */
     submittedLeaseDigest: text('submitted_lease_digest'),
+    /** Dernière prise ou libération : une tâche rendue ou abandonnée repasse après les autres, sans quitter le stock. */
+    touchedAt: timestamp('touched_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** Au-dessus de 0 : suite d'un travail commencé (rédaction, critique, correction), servie par le guichet MCP seul. */
+    priority: integer('priority').notNull().default(0),
+    /** Session, modèle et consignes du bail en cours (guichet MCP). */
+    leaseContext: jsonb('lease_context').$type<DeskLeaseContext>(),
   },
   (t) => [
-    index('desk_task_open_idx').on(t.role, t.id).where(sql`${t.completedAt} is null`),
+    index('desk_task_session_idx')
+      .on(sql`(${t.leaseContext}->>'session')`)
+      .where(sql`${t.leaseDigest} is not null`),
+    index('desk_task_priority_idx')
+      .on(t.role, t.priority.desc(), t.touchedAt, t.id)
+      .where(sql`${t.completedAt} is null and ${t.priority} > 0`),
+    // Ordre de distribution : jamais prises d'abord, puis la prise ou libération la plus ancienne.
+    index('desk_task_open_idx')
+      .on(t.role, t.touchedAt.asc().nullsFirst(), t.id)
+      .where(sql`${t.completedAt} is null`),
     // Filtre anti-doublon par article dans `newDeskTaskFilter` (sans cet index, l'anti-join sur
     // `payload->>'node'` dégénère en Nested Loop + Seq Scan sur `desk_task` et dépasse le timeout).
     index('desk_task_role_node_idx').on(t.role, sql`(${t.payload}->>'node')`),
@@ -411,4 +468,133 @@ export const deskTask = pgTable(
       .on(t.submittedLeaseDigest)
       .where(sql`${t.submittedLeaseDigest} is not null`),
   ],
+)
+
+/** Suite d'un dépôt : lecture en attente d'une seconde, fiche en attente d'un critique, texte retenu, texte écarté, puis parcours dans une PR. */
+export const SUBMISSION_STATUSES = [
+  'lecture',
+  'a_critiquer',
+  'retenue',
+  'ecartee',
+  'en_pr',
+  'integree',
+  'refusee',
+] as const
+
+/**
+ * Étape faite par un dépôt. `approbation` est la copie d'un texte qu'un relecteur a validé sans rien changer : son
+ * auteur garde `model`, et le relecteur est dans `reviewerModel`.
+ */
+export const WORK_STEPS = [
+  'tri',
+  'lecture',
+  'seconde_lecture',
+  'arbitrage',
+  'critique',
+  'correction',
+  'revision',
+  'traduction',
+  'tests',
+  'approbation',
+] as const
+
+/** Dépôts du guichet MCP. Le serveur écrit le fichier ; l'intégrateur le porte dans une PR. */
+export const workSubmission = pgTable(
+  'work_submission',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    taskId: text('task_id').notNull(),
+    role: text('role', { enum: DESK_ROLES }).notNull(),
+    node: text('node').notNull(),
+    textSha256: text('text_sha256').notNull(),
+    session: text('session').notNull(),
+    handle: text('handle').notNull(),
+    family: text('family', { enum: DESK_FAMILIES }).notNull(),
+    model: text('model').notNull(),
+    /** `null` : dépôt antérieur au relevé des étapes, que la reprise n'a pas pu classer. */
+    step: text('step', { enum: WORK_STEPS }),
+    reviewerFamily: text('reviewer_family', { enum: DESK_FAMILIES }),
+    reviewerModel: text('reviewer_model'),
+    status: text('status', { enum: SUBMISSION_STATUSES }).notNull(),
+    form: jsonb('form').notNull(),
+    path: text('path').notNull(),
+    content: text('content').notNull(),
+    /** Écarts entre les lectures, tranchés par l'arbitre. */
+    divergences: jsonb('divergences').$type<string[]>().notNull().default([]),
+    directives: jsonb('directives').$type<number[]>().notNull().default([]),
+    refusals: integer('refusals').notNull().default(0),
+    /** Passages de critique déjà faits sur cette version. */
+    reviewRound: integer('review_round').notNull().default(0),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    prNumber: integer('pr_number'),
+    /** Fusion constatée par l'intégrateur. `null` : pas encore fusionné, ou fusionné avant ce relevé. */
+    integratedAt: timestamp('integrated_at', { withTimezone: true }),
+    /** Branche du train, écrite avant tout envoi à GitHub : elle permet de reprendre un passage interrompu. */
+    train: text('train'),
+    /** Empreinte du bail : un dépôt rejoué après une réponse perdue est reconnu. */
+    leaseDigest: text('lease_digest'),
+    note: text('note'),
+  },
+  (t) => [
+    index('work_submission_task_idx').on(t.taskId),
+    index('work_submission_session_idx').on(t.session),
+    index('work_submission_status_idx').on(t.status, t.id),
+    index('work_submission_lease_idx').on(t.leaseDigest),
+    index('work_submission_train_idx').on(t.train),
+  ],
+)
+
+/** Registre des erreurs : un refus du guichet ou une remarque de relecture, sous un code stable. Append-only. */
+export const workError = pgTable(
+  'work_error',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    ts: timestamp('ts', { withTimezone: true }).notNull().defaultNow(),
+    source: text('source', { enum: ['guichet', 'relecture', 'ci'] }).notNull(),
+    taskId: text('task_id').notNull(),
+    role: text('role', { enum: DESK_ROLES }).notNull(),
+    session: text('session'),
+    model: text('model'),
+    code: text('code').notNull(),
+    message: text('message').notNull(),
+    directives: jsonb('directives').$type<number[]>().notNull().default([]),
+  },
+  (t) => [index('work_error_code_idx').on(t.code, t.ts), index('work_error_task_idx').on(t.taskId)],
+)
+
+/** Consignes courtes jointes aux tâches concernées. « essai » : donnée à la moitié des tâches, pour la mesurer. */
+export const directive = pgTable('directive', {
+  id: serial('id').primaryKey(),
+  /** Code d'erreur que la consigne doit faire baisser. */
+  code: text('code').notNull(),
+  body: text('body').notNull(),
+  role: text('role', { enum: DESK_ROLES }).notNull(),
+  /** Expression régulière sur le texte de l'article ; nulle : toutes les tâches du rôle. */
+  pattern: text('pattern'),
+  status: text('status', { enum: ['essai', 'active', 'retiree'] }).notNull(),
+  reason: text('reason').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** Piste du noyau, isolée des fiches et des trains. Une ligne par bail, y compris les abandons. */
+export const kernelProposal = pgTable(
+  'kernel_proposal',
+  {
+    digest: text('digest').primaryKey(),
+    article: text('article').notNull(),
+    hash: text('hash').notNull(),
+    abstention: text('abstention').notNull(),
+    family: text('family').notNull(),
+    model: text('model').notNull(),
+    session: text('session').notNull(),
+    author: text('author').notNull(),
+    expires: timestamp('expires', { withTimezone: true }).notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    form: jsonb('form'),
+    outcome: text('outcome'),
+    reason: text('reason'),
+  },
+  (t) => [index('kernel_proposal_article').on(t.article), index('kernel_proposal_session').on(t.session)],
 )

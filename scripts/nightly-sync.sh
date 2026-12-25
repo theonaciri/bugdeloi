@@ -78,6 +78,8 @@ log "début (révision $(cat REVISION 2>/dev/null || echo inconnue), base $(safe
 
 log "étape 1/2 : ingestion LEGI incrémentale + reprojection"
 "${INGEST[@]}"
+# LEGI a pu changer un texte sans que le corpus bouge : le prochain passage du déploiement recontrôle les niveaux.
+mkdir -p "$HOME/.cache/bugdeloi" && touch "$HOME/.cache/bugdeloi/legi-updated" || log "signal de recontrôle non écrit"
 # Seule l'ingestion doit exclure une promotion du corpus : libérer le verrou de déploiement
 # avant le balayage pour qu'une reprise manuelle n'attende pas sa fin.
 exec 8<&-

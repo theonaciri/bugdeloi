@@ -41,6 +41,7 @@ import {
   currentDeskTask,
   neededDeskTask,
   newDeskTaskFilter,
+  returnedTaskOrder,
   taskLabel,
   translatedReference,
 } from './desk-catalog.ts'
@@ -137,7 +138,7 @@ export async function availableCount(filter: AvailableFilter): Promise<{ returne
 const excerpt = sql<string>`left(regexp_replace(${legalArticle.contentText}, '\\s+', ' ', 'g'), 240)`
 
 /**
- * Tâches à prendre, dans l'ordre exact du guichet : d'abord les tâches rendues (par identifiant),
+ * Tâches à prendre, dans l'ordre exact du guichet : d'abord les tâches rendues (la plus anciennement prise ou rendue en tête),
  * puis les tâches jamais distribuées (par LEGIARTI).
  */
 export async function availableTasks(
@@ -165,7 +166,7 @@ export async function availableTasks(
       .from(deskTask)
       .innerJoin(legalArticle, eq(legalArticle.id, taskNode))
       .where(and(inscribedOpen(filter.role), ...filters))
-      .orderBy(asc(deskTask.id))
+      .orderBy(...returnedTaskOrder)
       .limit(size)
       .offset(offset)
     for (const r of a) {
@@ -244,7 +245,7 @@ function str(v: unknown): string | null {
 
 const fmtDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' })
 
-export async function taskJourney(id: string): Promise<TaskJourney | null> {
+export async function taskJourney(id: string, database = db()): Promise<TaskJourney | null> {
   const parsed = parseTaskId(id)
   if (!parsed) return null
   const { role, legiarti } = parsed
@@ -253,7 +254,7 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
   const target = ROLE_TARGET[role]
 
   const [[art], [row], history] = await Promise.all([
-    db()
+    database
       .select({
         id: legalArticle.id,
         num: legalArticle.num,
@@ -272,7 +273,7 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
       .leftJoin(articleStatus, eq(articleStatus.articleId, legalArticle.id))
       .where(eq(legalArticle.id, legiarti))
       .limit(1),
-    db()
+    database
       .select({
         payload: deskTask.payload,
         handle: deskTask.leaseHandle,
@@ -283,11 +284,13 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
         completedAt: deskTask.completedAt,
         active: sql<boolean>`${leaseActive}`,
         current: sql<boolean>`${currentDeskTask}`,
+        needed: sql<boolean>`${neededDeskTask}`,
+        priority: deskTask.priority,
       })
       .from(deskTask)
       .where(eq(deskTask.id, id))
       .limit(1),
-    db()
+    database
       .select({ id: event.id, ts: event.ts, type: event.type, actor: event.actor, payload: event.payload })
       .from(event)
       .where(and(eq(event.subject, id), inArray(event.type, ['desk.claimed', 'desk.released'])))
@@ -313,7 +316,7 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
   let blockedReason: string | null = null
   const [eligible] = row
     ? [undefined]
-    : await db()
+    : await database
         .select({ n: count() })
         .from(legalArticle)
         .where(and(eq(legalArticle.id, legiarti), newDeskTaskFilter(role)))
@@ -321,12 +324,20 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
   let column: Column
   if (row?.completedAt) column = reached ? 'done' : 'review'
   else if (row?.active) column = 'doing'
-  else if (row && role === 'translate' && reached) column = 'done'
+  else if (row && !row.needed && reached && !row.payload.revision && !row.payload.retraduction)
+    column = 'done'
   else if (row) {
     column = 'todo'
     if (!row.current)
       blockedReason =
         'Le texte officiel a changé depuis l’inscription de la tâche : le guichet ne la redonnera pas sous cette forme.'
+    else if (!row.needed)
+      blockedReason =
+        row.priority < 0
+          ? 'La tâche est suspendue : le guichet ne la distribue pas pour l’instant.'
+          : role === 'analyst' && level === 'REF'
+            ? 'L’article est une référence externe (★) ; le guichet ne propose pas une analyse initiale.'
+            : 'Cette tâche n’est plus distribuable par le guichet.'
   } else {
     column = reached ? 'done' : 'todo'
     if (!reached && !eligible?.n) {
@@ -335,21 +346,31 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
           ? 'Pas de tâche d’oracle disponible : l’article doit être au niveau N2 Compilé dans le corpus et ne pas encore avoir atteint le niveau N3.'
           : role === 'translate'
             ? 'Pas de traduction possible pour l’instant : il faut une fiche d’analyse fusionnée, classée « calculable » ou « mixte », sur le texte en vigueur (empreinte identique), et l’article ne doit pas déjà être au niveau N2.'
-            : LEVEL_RANK[level] >= 1
-              ? 'L’article est déjà analysé.'
-              : 'Le guichet ne propose pas cet article : il n’est plus en vigueur, il est vide ou il n’est pas un article autonome.'
+            : level === 'REF'
+              ? 'L’article est une référence externe (★) ; le guichet ne propose pas une analyse initiale.'
+              : LEVEL_RANK[level] >= 1
+                ? 'L’article est déjà analysé.'
+                : 'Le guichet ne propose pas cet article : il n’est plus en vigueur, il est vide ou il n’est pas un article autonome.'
     }
   }
 
   if (column === 'todo' && !blockedReason) {
     const [[before], [beforeFresh]] = await Promise.all([
-      db()
+      database
         .select({ n: count() })
         .from(deskTask)
-        .where(and(inscribedOpen(role), row ? lt(deskTask.id, id) : sql`true`)),
+        .where(
+          and(
+            inscribedOpen(role),
+            // Même ordre que `returnedTaskOrder` : jamais prises, puis la plus ancienne, puis l'identifiant.
+            row
+              ? sql`(coalesce(${deskTask.touchedAt}, '-infinity'), ${deskTask.id}) < (select coalesce(t.touched_at, '-infinity'), t.id from ${deskTask} t where t.id = ${id})`
+              : sql`true`,
+          ),
+        ),
       row
         ? Promise.resolve([{ n: 0 }])
-        : db()
+        : database
             .select({ n: count() })
             .from(legalArticle)
             .where(and(newDeskTaskFilter(role), lt(legalArticle.id, legiarti))),
@@ -464,7 +485,7 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
   const evidence = (art.evidence ?? {}) as Record<string, unknown>
   const analysis = evidence.analysis as Record<string, unknown> | undefined
   const corpusFile = str(analysis?.file) ?? null
-  if (reached && art.levelAt) {
+  if (column === 'done' && reached && art.levelAt) {
     steps.push({
       ts: art.levelAt.toISOString(),
       kind: 'integrated',
@@ -482,7 +503,7 @@ export async function taskJourney(id: string): Promise<TaskJourney | null> {
   const spec = role === 'translate' ? frozenInterfaces().get(legiarti) : undefined
   const plannedPath =
     role === 'translate' && spec && !payload
-      ? (spec.path ?? catalaPath(art.textId, await sectionTitles(db(), art.sectionId), art.num, legiarti))
+      ? (spec.path ?? catalaPath(art.textId, await sectionTitles(database, art.sectionId), art.num, legiarti))
       : null
   return {
     taskId: id,

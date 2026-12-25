@@ -1,0 +1,96 @@
+#### Article R571-2|LEGIARTI000006687099
+
+Le fait, pour les administrateurs d'une société de caution mutuelle, de ne pas procéder aux déclarations et au dépôt de documents prescrits par les articles L. 515-8 et L. 515-10 ou d'effectuer une fausse déclaration est puni d'une amende de 3 750 euros.
+
+Interface `AmendeAdministrateurSociétéCautionMutuelle@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+
+L'appelant fournit les faits reprochés à un administrateur de société de caution mutuelle ; `amende_encourue` vaut 3 750,00 € si l'un des manquements prévus à l'article R. 571-2 est établi, 0,00 € sinon.
+
+```catala
+# Déclaration : seulement les types, aucune règle.
+déclaration champ d'application AmendeAdministrateurSociétéCautionMutuelle:
+  entrée date_d_application contenu date
+  entrée auteur_est_administrateur_d_une_société_de_caution_mutuelle contenu booléen
+  entrée déclarations_non_effectuées contenu booléen
+  entrée dépôt_de_documents_non_effectué contenu booléen
+  entrée fausse_déclaration contenu booléen
+  résultat amende_encourue contenu argent
+
+# Corps : l'assertion de date va en premier, puis les règles.
+champ d'application AmendeAdministrateurSociétéCautionMutuelle:
+  # LEGIARTI000006687099, version applicable du 2005-08-25 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2005-08-25|
+
+  # TODO juridique : « déclarations et dépôt » est ambigu (les deux omissions ou l'une ou l'autre) ; l'interface N1 retient que chaque obligation manquée suffit.
+  # Article R571-2 du code monétaire et financier : l'administrateur d'une société de caution mutuelle qui omet les déclarations ou le dépôt prescrits, ou fait une fausse déclaration, encourt une amende de 3 750 euros.
+  définition amende_encourue sous condition auteur_est_administrateur_d_une_société_de_caution_mutuelle et (déclarations_non_effectuées ou dépôt_de_documents_non_effectué ou fausse_déclaration) conséquence égal à 3 750,00 €
+
+  # Article R571-2 du code monétaire et financier : hors de ces conditions, aucun fait punissable n'est établi et aucune amende n'est encourue.
+  définition amende_encourue sous condition non (auteur_est_administrateur_d_une_société_de_caution_mutuelle et (déclarations_non_effectuées ou dépôt_de_documents_non_effectué ou fausse_déclaration)) conséquence égal à 0,00 €
+
+#[test]
+déclaration champ d'application TestAmendeAdministrateurCautionMutuelle:
+  cas champ d'application AmendeAdministrateurSociétéCautionMutuelle
+
+champ d'application TestAmendeAdministrateurCautionMutuelle:
+  # LEGIARTI000006687099, date de début de la version : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; administrateur ayant omis les déclarations, 3 750 €.
+  définition cas.auteur_est_administrateur_d_une_société_de_caution_mutuelle égal à vrai
+  définition cas.déclarations_non_effectuées égal à vrai
+  définition cas.dépôt_de_documents_non_effectué égal à faux
+  définition cas.fausse_déclaration égal à faux
+  assertion cas.amende_encourue = 3 750,00 €
+
+#[test]
+déclaration champ d'application TestAmendeAuteurNonAdministrateur:
+  cas champ d'application AmendeAdministrateurSociétéCautionMutuelle
+
+champ d'application TestAmendeAuteurNonAdministrateur:
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; auteur non administrateur malgré un manquement, aucune amende.
+  définition cas.auteur_est_administrateur_d_une_société_de_caution_mutuelle égal à faux
+  définition cas.déclarations_non_effectuées égal à vrai
+  définition cas.dépôt_de_documents_non_effectué égal à faux
+  définition cas.fausse_déclaration égal à faux
+  assertion cas.amende_encourue = 0,00 €
+
+#[test]
+déclaration champ d'application TestAmendeAucunManquement:
+  cas champ d'application AmendeAdministrateurSociétéCautionMutuelle
+
+champ d'application TestAmendeAucunManquement:
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; administrateur sans manquement établi, aucune amende.
+  définition cas.auteur_est_administrateur_d_une_société_de_caution_mutuelle égal à vrai
+  définition cas.déclarations_non_effectuées égal à faux
+  définition cas.dépôt_de_documents_non_effectué égal à faux
+  définition cas.fausse_déclaration égal à faux
+  assertion cas.amende_encourue = 0,00 €
+
+#[test]
+déclaration champ d'application TestAmendeDépôtNonEffectué:
+  cas champ d'application AmendeAdministrateurSociétéCautionMutuelle
+
+champ d'application TestAmendeDépôtNonEffectué:
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; déclarations faites mais dépôt omis, 3 750 € (lecture retenue de l'ambiguïté).
+  définition cas.auteur_est_administrateur_d_une_société_de_caution_mutuelle égal à vrai
+  définition cas.déclarations_non_effectuées égal à faux
+  définition cas.dépôt_de_documents_non_effectué égal à vrai
+  définition cas.fausse_déclaration égal à faux
+  assertion cas.amende_encourue = 3 750,00 €
+
+#[test]
+déclaration champ d'application TestAmendeFausseDéclaration:
+  cas champ d'application AmendeAdministrateurSociétéCautionMutuelle
+
+champ d'application TestAmendeFausseDéclaration:
+  définition cas.date_d_application égal à |2005-08-25|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; seule la fausse déclaration est établie, 3 750 €.
+  définition cas.auteur_est_administrateur_d_une_société_de_caution_mutuelle égal à vrai
+  définition cas.déclarations_non_effectuées égal à faux
+  définition cas.dépôt_de_documents_non_effectué égal à faux
+  définition cas.fausse_déclaration égal à vrai
+  assertion cas.amende_encourue = 3 750,00 €
+```

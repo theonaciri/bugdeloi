@@ -1,0 +1,325 @@
+#### Article 864|LEGIARTI000032042921
+
+Le notaire qui reçoit un traité de cession d'un office ministériel ou un acte de vente, d'échange ou de partage ou un acte de cession de droit à un bail ou du bénéfice d'une promesse de bail portant sur tout ou partie d'un immeuble est tenu d'informer les parties de l'existence des sanctions édictées au 5 du V de l'article 1754, aux articles 1729 et 1840 B du présent code et à l'article 1202 du code civil, de faire mention de cette information dans l'acte et d'y affirmer qu'à sa connaissance cet acte n'est modifié ou contredit par aucune contre-lettre contenant une augmentation du prix ou de la soulte. Cette disposition ne s'applique pas aux adjudications publiques.
+
+Interface `Cgi864ObligationNotaire@v1`. Version applicable à compter du 2016-10-01, sans date de fin connue.
+
+L’appelant fournit le type d’acte reçu par le notaire, si cet acte porte sur tout ou partie d’un immeuble, l’appréciation éventuelle de la lecture de cette portée, ainsi que l’état des trois mentions exigées par l’article. La sortie `applicabilité` indique si l’obligation s’applique, et la sortie `issue` indique si les trois mentions sont faites, non faites ou indéterminées lorsque l’obligation s’applique.
+
+```catala
+déclaration énumération TypeActeNotarié:
+  -- TraitéCessionOffice
+  -- ActeVenteEchangePartage
+  -- CessionDroitBailOuPromesse
+  -- AutreActeNotarié
+  -- AdjudicationPublique
+
+déclaration énumération LectureImmeuble:
+  -- LectureTousTypesImmeuble
+  -- LectureDernierTypeImmeuble
+
+déclaration énumération EtatMention:
+  -- MentionFaite
+  -- MentionNonFaite
+  -- EtatMentionInconnu
+
+déclaration énumération ApplicabilitéNotaire:
+  -- ApplicabilitéApplicable
+  -- ApplicabilitéNonApplicable
+  -- ApplicabilitéÀQualifier
+  -- ApplicabilitéDonnéeInconnue
+  -- ApplicabilitéVersionNonCouverte
+
+déclaration énumération IssueMention:
+  -- IssueRespectée
+  -- IssueNonRespectée
+  -- IssueDonnéeInconnue
+  -- IssueÀQualifier
+  -- IssueHorsChamp
+
+déclaration champ d'application Cgi864ObligationNotaire:
+  entrée date_d_application contenu date
+  entrée type_d_acte contenu TypeActeNotarié
+  entrée portant_sur_immeuble contenu optionnel de booléen
+  entrée appreciation_lecture_immeuble contenu optionnel de LectureImmeuble
+  entrée information_des_parties contenu EtatMention
+  entrée mention_dans_l_acte contenu EtatMention
+  entrée affirmation_de_sincerite contenu EtatMention
+  résultat applicabilité contenu ApplicabilitéNotaire
+  résultat issue contenu IssueMention
+  interne immeuble_vrai contenu booléen
+  interne immeuble_faux contenu booléen
+  interne lecture_tous_types contenu booléen
+  interne lecture_dernier_type contenu booléen
+  interne mention_non_faite contenu booléen
+  interne mention_inconnue contenu booléen
+  interne applicabilite_cession_bail contenu ApplicabilitéNotaire
+  interne applicabilite_traite_vente contenu ApplicabilitéNotaire
+
+champ d'application Cgi864ObligationNotaire:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-10-01|
+  # Article 864, alinéa unique : « portant sur tout ou partie d’un immeuble ».
+  définition immeuble_vrai égal à portant_sur_immeuble = Présent contenu vrai
+  # Article 864, alinéa unique : « portant sur tout ou partie d’un immeuble ».
+  définition immeuble_faux égal à portant_sur_immeuble = Présent contenu faux
+  # Article 864, alinéa unique : lecture de « portant sur tout ou partie d’un immeuble » pour tous les types d’actes énumérés.
+  définition lecture_tous_types égal à appreciation_lecture_immeuble = Présent contenu LectureTousTypesImmeuble
+  # Article 864, alinéa unique : lecture de « portant sur tout ou partie d’un immeuble » pour le dernier type d’acte seulement.
+  définition lecture_dernier_type égal à appreciation_lecture_immeuble = Présent contenu LectureDernierTypeImmeuble
+  # Article 864, alinéa unique : informer les parties, faire mention de cette information dans l’acte et affirmer l’absence de contre-lettre.
+  définition mention_non_faite égal à (information_des_parties = MentionNonFaite) ou (mention_dans_l_acte = MentionNonFaite) ou (affirmation_de_sincerite = MentionNonFaite)
+  # Article 864, alinéa unique : informer les parties, faire mention de cette information dans l’acte et affirmer l’absence de contre-lettre.
+  définition mention_inconnue égal à (information_des_parties = EtatMentionInconnu) ou (mention_dans_l_acte = EtatMentionInconnu) ou (affirmation_de_sincerite = EtatMentionInconnu)
+  # Article 864, alinéa unique : « un acte de cession de droit à un bail ou du bénéfice d’une promesse de bail portant sur tout ou partie d’un immeuble ».
+  définition applicabilite_cession_bail égal à si immeuble_vrai alors ApplicabilitéApplicable sinon si immeuble_faux alors ApplicabilitéNonApplicable sinon ApplicabilitéDonnéeInconnue
+  # Article 864, alinéa unique : « un traité de cession d’un office ministériel ou un acte de vente, d’échange ou de partage ».
+  définition applicabilite_traite_vente égal à si lecture_dernier_type alors ApplicabilitéApplicable sinon si lecture_tous_types alors (si immeuble_vrai alors ApplicabilitéApplicable sinon si immeuble_faux alors ApplicabilitéNonApplicable sinon ApplicabilitéDonnéeInconnue) sinon si immeuble_vrai alors ApplicabilitéApplicable sinon ApplicabilitéÀQualifier
+  # Article 864, alinéa unique : actes pour lesquels le notaire est tenu de l’information, de la mention et de l’affirmation.
+  définition applicabilité égal à
+    selon type_d_acte sous forme
+    # Article 864, alinéa unique : « un traité de cession d’un office ministériel ».
+    -- TraitéCessionOffice : applicabilite_traite_vente
+    # Article 864, alinéa unique : « un acte de vente, d’échange ou de partage ».
+    -- ActeVenteEchangePartage : applicabilite_traite_vente
+    # Article 864, alinéa unique : « un acte de cession de droit à un bail ou du bénéfice d’une promesse de bail ».
+    -- CessionDroitBailOuPromesse : applicabilite_cession_bail
+    # Article 864, alinéa unique : seuls les actes énumérés sont visés.
+    -- AutreActeNotarié : ApplicabilitéNonApplicable
+    # Article 864, alinéa unique, dernière phrase : « Cette disposition ne s’applique pas aux adjudications publiques. »
+    -- AdjudicationPublique : ApplicabilitéNonApplicable
+  # Article 864, alinéa unique : l’information, la mention et l’affirmation sont requises lorsque l’obligation s’applique.
+  définition issue égal à
+    selon applicabilité sous forme
+    # Article 864, alinéa unique : les trois mentions requises conditionnent le respect de l’obligation.
+    -- ApplicabilitéApplicable : (si mention_non_faite alors IssueNonRespectée sinon si mention_inconnue alors IssueDonnéeInconnue sinon IssueRespectée)
+    # Article 864, alinéa unique : la portée de « portant sur tout ou partie d’un immeuble » reste à qualifier sans lecture fournie.
+    -- ApplicabilitéÀQualifier : IssueÀQualifier
+    # Article 864, alinéa unique : la portée sur immeuble est inconnue alors qu’elle conditionne l’application.
+    -- ApplicabilitéDonnéeInconnue : IssueDonnéeInconnue
+    # Article 864, alinéa unique : hors des actes visés, l’obligation ne s’applique pas.
+    -- ApplicabilitéNonApplicable : IssueHorsChamp
+    # LEGIARTI000032042921, version applicable du 2016-10-01 : hors de cette version, l’obligation n’est pas couverte.
+    -- ApplicabilitéVersionNonCouverte : IssueHorsChamp
+
+#[test]
+déclaration champ d'application TestCgi864CessionBailRespectee:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864CessionBailRespectee:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à CessionDroitBailOuPromesse
+  définition cas.portant_sur_immeuble égal à Présent contenu vrai
+  définition cas.appreciation_lecture_immeuble égal à Absent
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéApplicable
+  assertion cas.issue = IssueRespectée
+
+#[test]
+déclaration champ d'application TestCgi864CessionBailNonApplicable:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864CessionBailNonApplicable:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à CessionDroitBailOuPromesse
+  définition cas.portant_sur_immeuble égal à Présent contenu faux
+  définition cas.appreciation_lecture_immeuble égal à Présent contenu LectureTousTypesImmeuble
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéNonApplicable
+  assertion cas.issue = IssueHorsChamp
+
+#[test]
+déclaration champ d'application TestCgi864CessionBailImmeubleInconnu:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864CessionBailImmeubleInconnu:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à CessionDroitBailOuPromesse
+  définition cas.portant_sur_immeuble égal à Absent
+  définition cas.appreciation_lecture_immeuble égal à Absent
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéDonnéeInconnue
+  assertion cas.issue = IssueDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCgi864TraiteDernierTypeMentionInconnue:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864TraiteDernierTypeMentionInconnue:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à TraitéCessionOffice
+  définition cas.portant_sur_immeuble égal à Absent
+  définition cas.appreciation_lecture_immeuble égal à Présent contenu LectureDernierTypeImmeuble
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à EtatMentionInconnu
+  assertion cas.applicabilité = ApplicabilitéApplicable
+  assertion cas.issue = IssueDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCgi864TraiteDernierTypeNonRespectee:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864TraiteDernierTypeNonRespectee:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à TraitéCessionOffice
+  définition cas.portant_sur_immeuble égal à Présent contenu faux
+  définition cas.appreciation_lecture_immeuble égal à Présent contenu LectureDernierTypeImmeuble
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionNonFaite
+  assertion cas.applicabilité = ApplicabilitéApplicable
+  assertion cas.issue = IssueNonRespectée
+
+#[test]
+déclaration champ d'application TestCgi864VenteTousTypesNonRespectee:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864VenteTousTypesNonRespectee:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à ActeVenteEchangePartage
+  définition cas.portant_sur_immeuble égal à Présent contenu vrai
+  définition cas.appreciation_lecture_immeuble égal à Présent contenu LectureTousTypesImmeuble
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionNonFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéApplicable
+  assertion cas.issue = IssueNonRespectée
+
+#[test]
+déclaration champ d'application TestCgi864VenteTousTypesNonApplicable:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864VenteTousTypesNonApplicable:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à ActeVenteEchangePartage
+  définition cas.portant_sur_immeuble égal à Présent contenu faux
+  définition cas.appreciation_lecture_immeuble égal à Présent contenu LectureTousTypesImmeuble
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéNonApplicable
+  assertion cas.issue = IssueHorsChamp
+
+#[test]
+déclaration champ d'application TestCgi864VenteTousTypesImmeubleInconnu:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864VenteTousTypesImmeubleInconnu:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à ActeVenteEchangePartage
+  définition cas.portant_sur_immeuble égal à Absent
+  définition cas.appreciation_lecture_immeuble égal à Présent contenu LectureTousTypesImmeuble
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéDonnéeInconnue
+  assertion cas.issue = IssueDonnéeInconnue
+
+#[test]
+déclaration champ d'application TestCgi864TraiteLectureAbsenteApplicable:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864TraiteLectureAbsenteApplicable:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à TraitéCessionOffice
+  définition cas.portant_sur_immeuble égal à Présent contenu vrai
+  définition cas.appreciation_lecture_immeuble égal à Absent
+  définition cas.information_des_parties égal à MentionNonFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéApplicable
+  assertion cas.issue = IssueNonRespectée
+
+#[test]
+déclaration champ d'application TestCgi864TraiteLectureAbsenteAQualifier:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864TraiteLectureAbsenteAQualifier:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à TraitéCessionOffice
+  définition cas.portant_sur_immeuble égal à Présent contenu faux
+  définition cas.appreciation_lecture_immeuble égal à Absent
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéÀQualifier
+  assertion cas.issue = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestCgi864VenteLectureAbsenteAQualifier:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864VenteLectureAbsenteAQualifier:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à ActeVenteEchangePartage
+  définition cas.portant_sur_immeuble égal à Absent
+  définition cas.appreciation_lecture_immeuble égal à Absent
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionFaite
+  assertion cas.applicabilité = ApplicabilitéÀQualifier
+  assertion cas.issue = IssueÀQualifier
+
+#[test]
+déclaration champ d'application TestCgi864AutreActeHorsChamp:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864AutreActeHorsChamp:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à AutreActeNotarié
+  définition cas.portant_sur_immeuble égal à Présent contenu vrai
+  définition cas.appreciation_lecture_immeuble égal à Présent contenu LectureDernierTypeImmeuble
+  définition cas.information_des_parties égal à MentionFaite
+  définition cas.mention_dans_l_acte égal à MentionFaite
+  définition cas.affirmation_de_sincerite égal à MentionNonFaite
+  assertion cas.applicabilité = ApplicabilitéNonApplicable
+  assertion cas.issue = IssueHorsChamp
+
+#[test]
+déclaration champ d'application TestCgi864AdjudicationPubliqueHorsChamp:
+  cas champ d'application Cgi864ObligationNotaire
+
+champ d'application TestCgi864AdjudicationPubliqueHorsChamp:
+  # LEGIARTI000032042921, version applicable du 2016-10-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte.
+  définition cas.type_d_acte égal à AdjudicationPublique
+  définition cas.portant_sur_immeuble égal à Absent
+  définition cas.appreciation_lecture_immeuble égal à Absent
+  définition cas.information_des_parties égal à EtatMentionInconnu
+  définition cas.mention_dans_l_acte égal à EtatMentionInconnu
+  définition cas.affirmation_de_sincerite égal à EtatMentionInconnu
+  assertion cas.applicabilité = ApplicabilitéNonApplicable
+  assertion cas.issue = IssueHorsChamp
+```

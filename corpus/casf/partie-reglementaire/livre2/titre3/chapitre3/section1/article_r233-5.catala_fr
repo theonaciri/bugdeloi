@@ -1,0 +1,261 @@
+#### Article R233-5|LEGIARTI000032140527
+
+Le programme en cours peut être révisé sans que toutefois cette révision puisse avoir pour effet d'augmenter de plus d'un an la durée initiale du programme. Le programme révisé est établi dans les conditions prévues aux articles R. 233-2 et R. 233-3.
+
+Interface `CasfR233_5RévisionProgramme@v1`. Version applicable à compter du 2016-03-01, sans date de fin connue.
+
+L’appelant fournit les durées en mois entiers et, lorsqu’elle est tranchée, la lecture retenue de la limite d’un an. La sortie indique si l’augmentation dépasse 12 mois, si le résultat est indéterminé faute de donnée ou de lecture tranchée, ou si le cas est hors champ faute de révision proposée ; la procédure des articles R. 233-2 et R. 233-3 n’est pas modélisée.
+
+```catala
+déclaration énumération CasfR233_5Révision:
+  -- CasfR233_5RévisionProposée contenu entier
+  -- CasfR233_5PasDeRévision
+  -- CasfR233_5DuréeRévisionInconnue
+
+déclaration énumération CasfR233_5Contrôle:
+  -- CasfR233_5Conforme
+  -- CasfR233_5NonConforme
+  -- CasfR233_5ÀQualifier
+  -- CasfR233_5HorsChamp
+  -- CasfR233_5Inconnu
+
+déclaration champ d'application CasfR233_5RévisionProgramme:
+  entrée date_d_application contenu date
+  entrée durée_initiale_mois contenu optionnel de entier
+  entrée durée_avant_révision_mois contenu optionnel de entier
+  entrée révision contenu CasfR233_5Révision
+  entrée appréciation_lecture_cumulée contenu optionnel de booléen
+  résultat contrôle_durée contenu CasfR233_5Contrôle
+  interne limite_augmentation_mois contenu entier
+  interne contrôle_cumulé contenu CasfR233_5Contrôle
+  interne contrôle_par_étape contenu CasfR233_5Contrôle
+
+champ d'application CasfR233_5RévisionProgramme:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2016-03-01|
+
+  # LEGIARTI000032140527, alinéa 1 : « augmenter de plus d’un an » ; un an vaut 12 mois.
+  définition limite_augmentation_mois égal à 12
+
+  # LEGIARTI000032140527, alinéa 1 : dans la lecture cumulée, la révision ne doit pas augmenter la durée initiale de plus d’un an ; une réduction n’est pas limitée par cette phrase.
+  définition contrôle_cumulé égal à
+    selon révision sous forme
+    -- CasfR233_5PasDeRévision : CasfR233_5HorsChamp
+    -- CasfR233_5DuréeRévisionInconnue : CasfR233_5Inconnu
+    -- CasfR233_5RévisionProposée contenu durée_proposée :
+      (selon durée_initiale_mois sous forme
+       -- Présent contenu base_initiale : si durée_proposée - base_initiale <= limite_augmentation_mois alors CasfR233_5Conforme sinon CasfR233_5NonConforme
+       -- Absent : CasfR233_5Inconnu)
+
+  # LEGIARTI000032140527, alinéa 1 : dans la lecture par étape, la même limite d’un an se compare à la durée juste avant la révision.
+  définition contrôle_par_étape égal à
+    selon révision sous forme
+    -- CasfR233_5PasDeRévision : CasfR233_5HorsChamp
+    -- CasfR233_5DuréeRévisionInconnue : CasfR233_5Inconnu
+    -- CasfR233_5RévisionProposée contenu durée_proposée :
+      (selon durée_avant_révision_mois sous forme
+       -- Présent contenu base_avant : si durée_proposée - base_avant <= limite_augmentation_mois alors CasfR233_5Conforme sinon CasfR233_5NonConforme
+       -- Absent : CasfR233_5Inconnu)
+
+  # LEGIARTI000032140527, alinéa 1 : sans lecture tranchée, des lectures divergentes valent à qualifier et des lectures concordantes donnent leur résultat commun ; une référence absente vaut inconnu.
+  définition contrôle_durée égal à
+    selon appréciation_lecture_cumulée sous forme
+    -- Présent contenu lecture_cumulée : si lecture_cumulée alors contrôle_cumulé sinon contrôle_par_étape
+    -- Absent :
+      (selon contrôle_cumulé sous forme
+       -- CasfR233_5Conforme :
+         (selon contrôle_par_étape sous forme
+          -- CasfR233_5Conforme : CasfR233_5Conforme
+          -- CasfR233_5NonConforme : CasfR233_5ÀQualifier
+          -- CasfR233_5ÀQualifier : CasfR233_5ÀQualifier
+          -- CasfR233_5HorsChamp : CasfR233_5Inconnu
+          -- CasfR233_5Inconnu : CasfR233_5Inconnu)
+       -- CasfR233_5NonConforme :
+         (selon contrôle_par_étape sous forme
+          -- CasfR233_5Conforme : CasfR233_5ÀQualifier
+          -- CasfR233_5NonConforme : CasfR233_5NonConforme
+          -- CasfR233_5ÀQualifier : CasfR233_5ÀQualifier
+          -- CasfR233_5HorsChamp : CasfR233_5Inconnu
+          -- CasfR233_5Inconnu : CasfR233_5Inconnu)
+       -- CasfR233_5ÀQualifier : CasfR233_5ÀQualifier
+       -- CasfR233_5HorsChamp : CasfR233_5HorsChamp
+       -- CasfR233_5Inconnu : CasfR233_5Inconnu)
+
+#[test]
+déclaration champ d'application TestCasfR233_5ConformeBorne12:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5ConformeBorne12:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 48 - 36 = 12 mois, borne incluse.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 42
+  définition cas.appréciation_lecture_cumulée égal à Présent contenu vrai
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 48
+  assertion cas.contrôle_durée = CasfR233_5Conforme
+
+#[test]
+déclaration champ d'application TestCasfR233_5NonConformeCumulee:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5NonConformeCumulee:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 - 36 = 14 mois.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 42
+  définition cas.appréciation_lecture_cumulée égal à Présent contenu vrai
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 50
+  assertion cas.contrôle_durée = CasfR233_5NonConforme
+
+#[test]
+déclaration champ d'application TestCasfR233_5ConformeParEtape:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5ConformeParEtape:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 - 42 = 8 mois.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 42
+  définition cas.appréciation_lecture_cumulée égal à Présent contenu faux
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 50
+  assertion cas.contrôle_durée = CasfR233_5Conforme
+
+#[test]
+déclaration champ d'application TestCasfR233_5AQualifierSansChoix:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5AQualifierSansChoix:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 50 - 36 = 14 mois et 50 - 42 = 8 mois.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 42
+  définition cas.appréciation_lecture_cumulée égal à Absent
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 50
+  assertion cas.contrôle_durée = CasfR233_5ÀQualifier
+
+#[test]
+déclaration champ d'application TestCasfR233_5ConformeSansChoix:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5ConformeSansChoix:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 44 - 36 = 8 mois et 44 - 40 = 4 mois.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 40
+  définition cas.appréciation_lecture_cumulée égal à Absent
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 44
+  assertion cas.contrôle_durée = CasfR233_5Conforme
+
+#[test]
+déclaration champ d'application TestCasfR233_5NonConformeSansChoix:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5NonConformeSansChoix:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 60 - 36 = 24 mois et 60 - 42 = 18 mois.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 42
+  définition cas.appréciation_lecture_cumulée égal à Absent
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 60
+  assertion cas.contrôle_durée = CasfR233_5NonConforme
+
+#[test]
+déclaration champ d'application TestCasfR233_5HorsChampPasDeRevision:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5HorsChampPasDeRevision:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; aucune révision proposée.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 36
+  définition cas.appréciation_lecture_cumulée égal à Absent
+  définition cas.révision égal à CasfR233_5PasDeRévision
+  assertion cas.contrôle_durée = CasfR233_5HorsChamp
+
+#[test]
+déclaration champ d'application TestCasfR233_5InconnuDureeRevision:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5InconnuDureeRevision:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; durée après révision inconnue.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 42
+  définition cas.appréciation_lecture_cumulée égal à Présent contenu vrai
+  définition cas.révision égal à CasfR233_5DuréeRévisionInconnue
+  assertion cas.contrôle_durée = CasfR233_5Inconnu
+
+#[test]
+déclaration champ d'application TestCasfR233_5InconnuReferenceCumulee:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5InconnuReferenceCumulee:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la référence cumulée est absente.
+  définition cas.durée_initiale_mois égal à Absent
+  définition cas.durée_avant_révision_mois égal à Présent contenu 42
+  définition cas.appréciation_lecture_cumulée égal à Présent contenu vrai
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 50
+  assertion cas.contrôle_durée = CasfR233_5Inconnu
+
+#[test]
+déclaration champ d'application TestCasfR233_5InconnuReferenceParEtape:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5InconnuReferenceParEtape:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la référence par étape est absente.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Absent
+  définition cas.appréciation_lecture_cumulée égal à Présent contenu faux
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 50
+  assertion cas.contrôle_durée = CasfR233_5Inconnu
+
+#[test]
+déclaration champ d'application TestCasfR233_5InconnuSansChoixPartiel:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5InconnuSansChoixPartiel:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; la référence par étape est absente et la lecture n’est pas tranchée.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Absent
+  définition cas.appréciation_lecture_cumulée égal à Absent
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 40
+  assertion cas.contrôle_durée = CasfR233_5Inconnu
+
+#[test]
+déclaration champ d'application TestCasfR233_5ConformeReduction:
+  cas champ d'application CasfR233_5RévisionProgramme
+
+champ d'application TestCasfR233_5ConformeReduction:
+  # LEGIARTI000032140527, version applicable du 2016-03-01 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-03-01|
+  # Cas d’essai synthétique : valeurs choisies pour le test, absentes du texte ; 24 - 36 = -12 mois.
+  définition cas.durée_initiale_mois égal à Présent contenu 36
+  définition cas.durée_avant_révision_mois égal à Présent contenu 42
+  définition cas.appréciation_lecture_cumulée égal à Présent contenu vrai
+  # Cas d’essai synthétique : durée proposée choisie pour le test, absente du texte.
+  définition cas.révision égal à CasfR233_5RévisionProposée contenu 24
+  assertion cas.contrôle_durée = CasfR233_5Conforme
+```

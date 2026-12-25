@@ -1,0 +1,282 @@
+#### Article A931-3-33|LEGIARTI000006734993
+
+Les commissaires aux comptes doivent établir et déposer au siège social le rapport spécial prévu au troisième alinéa de l'article R. 931-3-27 un mois au moins avant la réunion de la commission paritaire ou de l'assemblée générale ordinaires.
+
+Interface `RapportSpécialA931_3_33@v1`. Version applicable à compter du 2000-05-04, sans date de fin connue.
+
+L’appelant fournit la date de la réunion, la situation du dépôt et, en appréciation, la lecture choisie de « un mois » ; la sortie donne la date limite de dépôt et la conformité du dépôt au siège social. L’établissement du rapport spécial visé à l’article R. 931-3-27 n’est pas calculé : un dépôt valable suppose le rapport établi.
+
+```catala
+déclaration énumération A931_3_33LectureDuMois:
+  -- MoisCalendaire
+  -- TrenteJours
+
+déclaration énumération A931_3_33SituationDuDépôt:
+  -- AucunDépôt
+  -- DépôtAuSiègeSocialLe contenu date
+  -- DépôtAilleursLe contenu date
+  -- DépôtInconnu
+
+déclaration énumération A931_3_33DateLimiteDeDépôt:
+  -- DateLimiteDéterminée contenu date
+  -- DateLimiteÀQualifier
+
+déclaration énumération A931_3_33ConformitéDuDépôt:
+  -- DépôtConforme
+  -- DépôtHorsDélai
+  -- DépôtAilleursQuAuSiègeSocial
+  -- DépôtAbsent
+  -- DépôtNonVérifiable
+  -- DépôtÀQualifier
+
+déclaration champ d'application RapportSpécialA931_3_33:
+  entrée date_d_application contenu date
+  entrée date_de_la_réunion contenu date
+  entrée situation_du_dépôt contenu A931_3_33SituationDuDépôt
+  # TODO juridique : « un mois au moins avant » peut s'entendre d'un mois calendaire ou de trente jours.
+  entrée appréciation_lecture_du_mois contenu optionnel de A931_3_33LectureDuMois
+  résultat date_limite_de_dépôt contenu A931_3_33DateLimiteDeDépôt
+  résultat conformité_du_dépôt contenu A931_3_33ConformitéDuDépôt
+  interne année_réunion contenu entier
+  interne mois_réunion contenu entier
+  interne année_précédente contenu entier
+  interne mois_précédent contenu entier
+  interne premier_jour_du_mois_de_la_réunion contenu date
+  interne premier_jour_du_mois_précédent contenu date
+  interne date_candidate_mois_calendaire contenu date
+  interne dernier_jour_du_mois_précédent contenu date
+  interne date_limite_mois_calendaire contenu date
+  interne date_limite_trente_jours contenu date
+  interne date_limite_la_plus_précoce contenu date
+  interne date_limite_la_plus_tardive contenu date
+
+champ d'application RapportSpécialA931_3_33:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : la version ne vaut qu’à compter de cette date.
+  assertion date_d_application >= |2000-05-04|
+
+  # CSS, article A931-3-33 : « un mois au moins avant » la réunion ; année de la réunion, point de départ du mois calendaire précédent.
+  définition année_réunion égal à Date.accès_année de date_de_la_réunion
+
+  # CSS, article A931-3-33 : « un mois au moins avant » la réunion ; mois de la réunion, point de départ du mois calendaire précédent.
+  définition mois_réunion égal à Date.accès_mois de date_de_la_réunion
+
+  # CSS, article A931-3-33 : recul d’un mois calendaire ; en janvier, le mois précédent est décembre de l’année précédente.
+  définition année_précédente égal à si mois_réunion = 1 alors année_réunion - 1 sinon année_réunion
+
+  # CSS, article A931-3-33 : recul d’un mois calendaire ; en janvier, le mois précédent est décembre.
+  définition mois_précédent égal à si mois_réunion = 1 alors 12 sinon mois_réunion - 1
+
+  # CSS, article A931-3-33 : premier jour du mois de la réunion, origine du décalage d’un mois calendaire.
+  définition premier_jour_du_mois_de_la_réunion égal à Date.depuis_année_mois_jour de année_réunion, mois_réunion, 1
+
+  # CSS, article A931-3-33 : premier jour du mois précédent celui de la réunion, origine du recul d’un mois calendaire.
+  définition premier_jour_du_mois_précédent égal à Date.depuis_année_mois_jour de année_précédente, mois_précédent, 1
+
+  # CSS, article A931-3-33 : même quantième un mois avant la réunion, obtenu en reportant le décalage depuis le premier jour du mois au premier jour du mois précédent.
+  définition date_candidate_mois_calendaire égal à
+    premier_jour_du_mois_précédent + (date_de_la_réunion - premier_jour_du_mois_de_la_réunion)
+
+  # CSS, article A931-3-33 : dernier jour du mois précédent, borne du recul d’un mois calendaire quand le quantième n’existe pas dans ce mois.
+  définition dernier_jour_du_mois_précédent égal à Date.dernier_jour_du_mois de premier_jour_du_mois_précédent
+
+  # CSS, article A931-3-33 : un mois calendaire avant la réunion, ramené au dernier jour du mois précédent quand le quantième n’existe pas dans ce mois.
+  définition date_limite_mois_calendaire égal à
+    si (Date.accès_mois de date_candidate_mois_calendaire) = mois_précédent
+    alors date_candidate_mois_calendaire
+    sinon dernier_jour_du_mois_précédent
+
+  # CSS, article A931-3-33 : lecture « trente jours » retenue en appréciation pour « un mois au moins avant » la réunion.
+  définition date_limite_trente_jours égal à date_de_la_réunion - 30 jour
+
+  # CSS, article A931-3-33 : plus précoce des dates limites selon les deux lectures de « un mois au moins avant ».
+  définition date_limite_la_plus_précoce égal à
+    si date_limite_mois_calendaire <= date_limite_trente_jours
+    alors date_limite_mois_calendaire
+    sinon date_limite_trente_jours
+
+  # CSS, article A931-3-33 : plus tardive des dates limites selon les deux lectures de « un mois au moins avant ».
+  définition date_limite_la_plus_tardive égal à
+    si date_limite_mois_calendaire <= date_limite_trente_jours
+    alors date_limite_trente_jours
+    sinon date_limite_mois_calendaire
+
+  # CSS, article A931-3-33 : « un mois au moins avant » la réunion ; la lecture choisie en appréciation fixe la date limite, sinon elle n’est déterminée que si les deux lectures concordent.
+  définition date_limite_de_dépôt égal à
+    selon appréciation_lecture_du_mois sous forme
+    -- Présent contenu lecture_du_mois : (
+      selon lecture_du_mois sous forme
+      -- MoisCalendaire : DateLimiteDéterminée contenu date_limite_mois_calendaire
+      -- TrenteJours : DateLimiteDéterminée contenu date_limite_trente_jours
+      )
+    -- Absent : si date_limite_mois_calendaire = date_limite_trente_jours
+        alors DateLimiteDéterminée contenu date_limite_mois_calendaire
+        sinon DateLimiteÀQualifier
+
+  # CSS, article A931-3-33 : « déposer au siège social » le rapport spécial « un mois au moins avant » la réunion ; la situation du dépôt prime sur l’ambiguïté de la lecture du mois.
+  définition conformité_du_dépôt égal à
+    selon situation_du_dépôt sous forme
+    -- AucunDépôt : DépôtAbsent
+    -- DépôtAilleursLe contenu date_dépôt_ailleurs : DépôtAilleursQuAuSiègeSocial
+    -- DépôtInconnu : DépôtNonVérifiable
+    -- DépôtAuSiègeSocialLe contenu date_dépôt : (
+      selon date_limite_de_dépôt sous forme
+      -- DateLimiteDéterminée contenu borne_limite : si date_dépôt <= borne_limite alors DépôtConforme sinon DépôtHorsDélai
+      -- DateLimiteÀQualifier : si date_dépôt <= date_limite_la_plus_précoce alors DépôtConforme
+        sinon si date_dépôt <= date_limite_la_plus_tardive alors DépôtÀQualifier
+        sinon DépôtHorsDélai
+      )
+
+#[test]
+déclaration champ d'application TestMoisCalendaireConforme:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestMoisCalendaireConforme:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-03-31, lecture MoisCalendaire ; le mois précédent n’a pas de quantième 31, la limite est ramenée au 2024-02-29 et le dépôt au siège ce jour-là est conforme, borne incluse.
+  définition cas.date_de_la_réunion égal à |2024-03-31|
+  définition cas.situation_du_dépôt égal à DépôtAuSiègeSocialLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_du_mois égal à Présent contenu MoisCalendaire
+  assertion cas.date_limite_de_dépôt = DateLimiteDéterminée contenu |2024-02-29|
+  assertion cas.conformité_du_dépôt = DépôtConforme
+
+#[test]
+déclaration champ d'application TestMoisCalendaireHorsDelai:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestMoisCalendaireHorsDelai:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture MoisCalendaire, limite le 2024-05-15 ; dépôt au siège le 2024-05-16, donc hors délai.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à DépôtAuSiègeSocialLe contenu |2024-05-16|
+  définition cas.appréciation_lecture_du_mois égal à Présent contenu MoisCalendaire
+  assertion cas.date_limite_de_dépôt = DateLimiteDéterminée contenu |2024-05-15|
+  assertion cas.conformité_du_dépôt = DépôtHorsDélai
+
+#[test]
+déclaration champ d'application TestTrenteJoursConforme:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestTrenteJoursConforme:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture TrenteJours, limite le 2024-05-16 ; dépôt au siège le 2024-05-16, donc conforme, borne incluse.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à DépôtAuSiègeSocialLe contenu |2024-05-16|
+  définition cas.appréciation_lecture_du_mois égal à Présent contenu TrenteJours
+  assertion cas.date_limite_de_dépôt = DateLimiteDéterminée contenu |2024-05-16|
+  assertion cas.conformité_du_dépôt = DépôtConforme
+
+#[test]
+déclaration champ d'application TestTrenteJoursHorsDelai:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestTrenteJoursHorsDelai:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture TrenteJours, limite le 2024-05-16 ; dépôt au siège le 2024-05-17, donc hors délai.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à DépôtAuSiègeSocialLe contenu |2024-05-17|
+  définition cas.appréciation_lecture_du_mois égal à Présent contenu TrenteJours
+  assertion cas.date_limite_de_dépôt = DateLimiteDéterminée contenu |2024-05-16|
+  assertion cas.conformité_du_dépôt = DépôtHorsDélai
+
+#[test]
+déclaration champ d'application TestAbsentDatesEgalesConforme:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestAbsentDatesEgalesConforme:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-07-15, lecture non choisie ; les deux lectures donnent le 2024-06-15, dépôt au siège ce jour-là donc conforme.
+  définition cas.date_de_la_réunion égal à |2024-07-15|
+  définition cas.situation_du_dépôt égal à DépôtAuSiègeSocialLe contenu |2024-06-15|
+  définition cas.appréciation_lecture_du_mois égal à Absent
+  assertion cas.date_limite_de_dépôt = DateLimiteDéterminée contenu |2024-06-15|
+  assertion cas.conformité_du_dépôt = DépôtConforme
+
+#[test]
+déclaration champ d'application TestAbsentDivergentDepotAQualifier:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestAbsentDivergentDepotAQualifier:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture non choisie ; limites divergentes le 2024-05-15 et le 2024-05-16, dépôt au siège le 2024-05-16, donc à qualifier, borne tardive incluse.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à DépôtAuSiègeSocialLe contenu |2024-05-16|
+  définition cas.appréciation_lecture_du_mois égal à Absent
+  assertion cas.date_limite_de_dépôt = DateLimiteÀQualifier
+  assertion cas.conformité_du_dépôt = DépôtÀQualifier
+
+#[test]
+déclaration champ d'application TestAbsentDivergentDepotConforme:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestAbsentDivergentDepotConforme:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture non choisie ; limites divergentes le 2024-05-15 et le 2024-05-16, dépôt au siège le 2024-05-15, au plus tard à la plus précoce donc conforme.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à DépôtAuSiègeSocialLe contenu |2024-05-15|
+  définition cas.appréciation_lecture_du_mois égal à Absent
+  assertion cas.date_limite_de_dépôt = DateLimiteÀQualifier
+  assertion cas.conformité_du_dépôt = DépôtConforme
+
+#[test]
+déclaration champ d'application TestAbsentDivergentDepotHorsDelai:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestAbsentDivergentDepotHorsDelai:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture non choisie ; limites divergentes le 2024-05-15 et le 2024-05-16, dépôt au siège le 2024-05-17, postérieur à la plus tardive donc hors délai.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à DépôtAuSiègeSocialLe contenu |2024-05-17|
+  définition cas.appréciation_lecture_du_mois égal à Absent
+  assertion cas.date_limite_de_dépôt = DateLimiteÀQualifier
+  assertion cas.conformité_du_dépôt = DépôtHorsDélai
+
+#[test]
+déclaration champ d'application TestAucunDepot:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestAucunDepot:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture non choisie avec limites divergentes, aucun dépôt donc dépôt absent.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à AucunDépôt
+  définition cas.appréciation_lecture_du_mois égal à Absent
+  assertion cas.date_limite_de_dépôt = DateLimiteÀQualifier
+  assertion cas.conformité_du_dépôt = DépôtAbsent
+
+#[test]
+déclaration champ d'application TestDepotAilleurs:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestDepotAilleurs:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture MoisCalendaire, limite le 2024-05-15 ; dépôt ailleurs le 2024-05-01, donc dépôt ailleurs qu’au siège social quelle que soit sa date.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à DépôtAilleursLe contenu |2024-05-01|
+  définition cas.appréciation_lecture_du_mois égal à Présent contenu MoisCalendaire
+  assertion cas.date_limite_de_dépôt = DateLimiteDéterminée contenu |2024-05-15|
+  assertion cas.conformité_du_dépôt = DépôtAilleursQuAuSiègeSocial
+
+#[test]
+déclaration champ d'application TestDepotInconnu:
+  cas champ d'application RapportSpécialA931_3_33
+
+champ d'application TestDepotInconnu:
+  # LEGIARTI000006734993, version applicable du 2000-05-04 : le cas s’applique dès le premier jour.
+  définition cas.date_d_application égal à |2000-05-04|
+  # Cas d’essai synthétique : réunion le 2024-06-15, lecture TrenteJours, limite le 2024-05-16 ; situation du dépôt inconnue donc dépôt non vérifiable.
+  définition cas.date_de_la_réunion égal à |2024-06-15|
+  définition cas.situation_du_dépôt égal à DépôtInconnu
+  définition cas.appréciation_lecture_du_mois égal à Présent contenu TrenteJours
+  assertion cas.date_limite_de_dépôt = DateLimiteDéterminée contenu |2024-05-16|
+  assertion cas.conformité_du_dépôt = DépôtNonVérifiable
+```

@@ -1,578 +1,407 @@
 <script lang="ts">
-import {
-  AGENT_ROLES,
-  type AgentMetric,
-  type AgentModelStat,
-  formatDuration,
-  formatMetric,
-  isSmallSample,
-  METRICS,
-  MIN_SAMPLE,
-  metricValue,
-  modelStats,
-  RECOMMENDED_ROLES,
-  ROLE_LABELS,
-  type RoleFilter,
-  rankModels,
-  type SubscriptionTier,
-  TIER_LABELS,
-  TIER_WEIGHTS,
-} from '#lib/agent-stats.ts'
+import { formatDuration } from '#lib/agent-stats.ts'
 import { familyMeta } from '#lib/authors.ts'
-import { formatDateTime, formatInt, plural } from '#lib/format.ts'
+import { formatDateTime, formatInt, formatShare, plural, relativeTime } from '#lib/format.ts'
+import {
+  CRITIQUE_MIN,
+  type DirectiveRow,
+  ESSAI_TACHES,
+  errorLabel,
+  MIN_JUDGED,
+  type ModelSummary,
+  STEP_GROUP_IDS,
+  STEP_GROUPS,
+  type StepGroup,
+  summarize,
+} from '#lib/model-stats.ts'
 import type { PageProps } from './$types'
 
 let { data }: PageProps = $props()
 
 const REPOSITORY_URL = 'https://github.com/theonaciri/bugdeloi/blob/main'
+const stats = $derived(data.stats)
 
-const TIERS: { id: SubscriptionTier | 'all'; label: string }[] = [
-  { id: 'all', label: 'Tous' },
-  { id: 'gratuit', label: TIER_LABELS.gratuit },
-  { id: 'leger', label: TIER_LABELS.leger },
-  { id: 'standard', label: TIER_LABELS.standard },
+let group = $state<StepGroup | 'all'>('all')
+const GROUPES: { id: StepGroup | 'all'; label: string }[] = [
+  { id: 'all', label: 'Écrire, en tout' },
+  ...STEP_GROUP_IDS.map((id) => ({ id, label: STEP_GROUPS[id].label })),
 ]
-const ROLES: { id: RoleFilter; label: string }[] = [
-  { id: 'all', label: 'Tous' },
-  ...AGENT_ROLES.map((r) => ({ id: r as RoleFilter, label: ROLE_LABELS[r] })),
-]
-
-let tier = $state<SubscriptionTier | 'all'>('all')
-let role = $state<RoleFilter>('all')
-let family = $state('all')
-let metric = $state<AgentMetric>('articles')
-let selected = $state<string | null>(null)
-let sortKey = $state('articles')
-let ascending = $state(false)
+const EXPLICATIONS: Record<StepGroup | 'all', string> = {
+  all: 'Tous les textes écrits par une IA : premières versions, corrections et traductions.',
+  redaction: 'Lire l’article et écrire la première version de sa fiche.',
+  correction: 'Reprendre une fiche après une remarque, ou parce qu’une relecture y a trouvé un défaut.',
+  traduction:
+    'Écrire le programme Catala d’un article. Les tests écrits par une seconde IA comptent comme textes rendus, sans être jugés.',
+  validation:
+    'Relire une fiche et la déclarer sans défaut. Un texte est compté comme bon si la relecture finale l’a accepté ensuite.',
+}
 
 // « local-autre » veut dire « tout autre modèle » : « Local » serait faux pour un service distant.
 const familyName = (id: string) => (id === 'local-autre' ? 'Autre' : (familyMeta(id)?.short ?? id))
-const keyOf = (s: AgentModelStat) => `${s.family}/${s.model}`
+const lignes = $derived(stats ? summarize(stats.rows, group) : [])
+const verbe = $derived(group === 'validation' ? 'validations' : 'textes')
+const part = (s: ModelSummary) => (s.judged ? (100 * s.kept) / s.judged : 0)
+const duree = (s: ModelSummary) => (s.medianSeconds === null ? 'non mesuré' : formatDuration(s.medianSeconds))
 
-const families = $derived([...new Set(data.dataset.models.map((m) => m.family))].sort())
-const filtered = $derived(
-  modelStats(data.dataset, role).filter(
-    (s) => (tier === 'all' || s.tier === tier) && (family === 'all' || s.family === family),
-  ),
-)
-const metricInfo = $derived(METRICS.find((m) => m.id === metric) ?? METRICS[0])
-const ranked = $derived(rankModels(filtered, metric))
-const range = $derived.by(() => {
-  const values = filtered.map((s) => metricValue(s, metric)).filter((v): v is number => v !== null)
-  return values.length ? { min: Math.min(...values), max: Math.max(...values) } : { min: 0, max: 0 }
-})
-const measured = $derived(filtered.some((s) => metricValue(s, metric) !== null))
-const detail = $derived(ranked.find((s) => keyOf(s) === selected) ?? ranked[0] ?? null)
-const localPulls = $derived(modelStats(data.dataset).reduce((sum, s) => sum + s.localPulls, 0))
-
-// La barre montre la position dans l'échelle de la métrique, dans le sens du meilleur : pour une durée,
-// la valeur la plus basse remplit la barre. Toutes les valeurs égales remplissent également.
-const barWidth = (s: AgentModelStat) => {
-  const value = metricValue(s, metric)
-  if (value === null) return 0
-  if (metric === 'first_pass') return Math.max(0, Math.min(1, value)) * 100
-  const { min, max } = range
-  if (max === min) return 100
-  const good = metricInfo?.higherIsBetter ? (value - min) / (max - min) : (max - value) / (max - min)
-  return Math.max(0, Math.min(1, good)) * 100
-}
+const agents = $derived(stats ? stats.active.reduce((n, a) => n + a.agents, 0) : 0)
+const meilleur = $derived(stats ? summarize(stats.rows, 'all').find((s) => !s.small) : undefined)
 const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
-
-interface Column {
-  key: string
-  label: string
-  sort: (s: AgentModelStat) => string | number | null
-  text: (s: AgentModelStat) => string
-}
-const COLUMNS: Column[] = [
-  { key: 'family', label: 'Famille', sort: (s) => familyName(s.family), text: (s) => familyName(s.family) },
-  { key: 'tier', label: 'Abonnement', sort: (s) => TIER_WEIGHTS[s.tier], text: (s) => TIER_LABELS[s.tier] },
-  { key: 'pulls', label: 'PR', sort: (s) => s.pulls, text: (s) => formatInt(s.pulls) },
-  { key: 'articles', label: 'Tâches', sort: (s) => s.articles, text: (s) => formatInt(s.articles) },
-  {
-    key: 'batch',
-    label: 'Tâches par PR',
-    sort: (s) => s.tasksPerPull,
-    text: (s) => formatMetric(s, 'batch'),
-  },
-  {
-    key: 'fixes_per_100',
-    label: 'Corrections pour 100 tâches',
-    sort: (s) => s.fixCommitsPer100Tasks,
-    text: (s) => formatMetric(s, 'fixes_per_100'),
-  },
-  {
-    key: 'first_pass',
-    label: '1er coup',
-    sort: (s) => s.firstPassRate,
-    text: (s) => `${formatMetric(s, 'first_pass')} (${formatInt(s.firstPassPulls)})`,
-  },
-  {
-    key: 'fixes',
-    label: 'Corrections par PR',
-    sort: (s) => s.fixCommitsPerPull,
-    text: (s) => decimal.format(s.fixCommitsPerPull),
-  },
-  {
-    key: 'local',
-    label: 'Temps local',
-    sort: (s) => s.avgLocalSeconds,
-    text: (s) => formatMetric(s, 'local'),
-  },
-  {
-    key: 'github',
-    label: 'Temps GitHub',
-    sort: (s) => s.avgGithubSeconds,
-    text: (s) => formatDuration(s.avgGithubSeconds),
-  },
-  {
-    key: 'coderabbit',
-    label: 'Échanges CodeRabbit',
-    sort: (s) => s.avgCoderabbitExchanges,
-    text: (s) =>
-      s.coderabbitReviewedPulls
-        ? `${formatMetric(s, 'coderabbit')} (${plural(s.coderabbitReviewedPulls, 'PR', 'PR')})`
-        : 'non relu',
-  },
-  {
-    key: 'value',
-    label: 'Rendement estimé',
-    sort: (s) => s.valueScore,
-    text: (s) => formatMetric(s, 'value'),
-  },
-  {
-    key: 'period',
-    label: 'PR n°',
-    sort: (s) => s.lastPull,
-    text: (s) => `${s.firstPull} à ${s.lastPull}`,
-  },
-]
-
-const sorted = $derived.by(() => {
-  const column = COLUMNS.find((c) => c.key === sortKey)
-  const value = column?.sort ?? ((s: AgentModelStat) => s.model)
-  const direction = ascending ? 1 : -1
-  return [...filtered].sort((a, b) => {
-    const x = value(a)
-    const y = value(b)
-    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1
-    if (typeof x === 'string' || typeof y === 'string') return direction * String(x).localeCompare(String(y))
-    return direction * (x - y)
-  })
-})
-
-function sortBy(key: string) {
-  ascending = sortKey === key ? !ascending : key === 'model' || key === 'family'
-  sortKey = key
-}
-const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 'descending') : undefined)
+const parFiche = (n: number, fiches: number) => (fiches ? decimal.format(n / fiches) : 'aucune intégrée')
+const rang = (n: number) => (n === 1 ? '1er passage' : n >= 4 ? '4e passage et suivants' : `${n}e passage`)
+const taux = (kept: number, count: number) =>
+  count ? `${formatInt(kept)} sur ${formatInt(count)} (${formatShare(kept, count)})` : 'aucun texte jugé'
+const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' : 'À l’essai')
 </script>
 
 <svelte:head>
-  <title>Modèles d’IA des contributeurs · BugDeLoi</title>
+  <title>Quelles IA travaillent, et avec quel résultat · BugDeLoi</title>
   <meta
     name="description"
-    content="Quels modèles d’IA contribuent à BugDeLoi : PR fusionnées, articles livrés, corrections demandées et délais, relevés sur le dépôt public."
+    content="Quels modèles d’IA travaillent sur les articles de loi, combien de leurs textes restent sans reprise et combien de temps ils y passent. Relevé en direct."
   />
 </svelte:head>
 
 <section class="border-b border-line bg-bg py-12 sm:py-16" aria-labelledby="modeles-title">
   <div class="container-wide space-y-5">
     <h1 id="modeles-title" class="text-display text-ink max-w-[24ch]">
-      Les modèles d’IA qui travaillent sur la loi
+      Les IA au travail, et ce qui reste de leurs textes
     </h1>
-    <p class="text-body text-muted">
-      Ce relevé du {formatDateTime(data.dataset.collected_at)} compte
-      <strong class="text-ink tabular">{formatInt(data.dataset.task_pulls)} PR de contribution fusionnées</strong>
-      et {formatInt(data.dataset.models.length)} modèles. Il dit ce que chacun a livré et combien de corrections il
-      a fallu. <a href="#methode">Lire la méthode et ses limites</a>.
-    </p>
-  </div>
-</section>
-
-<section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="choix-title">
-  <div class="container-wide space-y-6">
-    <div class="space-y-3">
-      <h2 id="choix-title" class="text-title text-ink">Quel sous-agent choisir selon votre abonnement ?</h2>
-      <p class="text-small text-muted">
-        Pour chaque rôle, le meilleur rendement estimé parmi les modèles qui ont au moins {MIN_SAMPLE} PR.
-      </p>
-    </div>
-    <ul class="picks">
-      {#each data.recommendations as r (r.subscription)}
-        <li>
-          <h3 class="font-display text-title text-ink">{r.label}</h3>
-          <dl class="space-y-3">
-            {#each RECOMMENDED_ROLES as pickRole (pickRole)}
-              {@const s = r.picks[pickRole]}
-              <div>
-                <dt class="text-small text-muted">{ROLE_LABELS[pickRole]}</dt>
-                <dd>
-                  {#if s}
-                    <span class="mono text-small font-semibold text-ink break-all">{s.model}</span>
-                    <span class="block text-small text-muted tabular">
-                      {formatInt(s.firstPassPulls)} PR sur {formatInt(s.pulls)} sans correction
-                    </span>
-                  {:else}
-                    <span class="text-small text-muted">Pas encore assez de PR.</span>
-                  {/if}
-                </dd>
-              </div>
-            {/each}
-          </dl>
-        </li>
-      {/each}
-    </ul>
-  </div>
-</section>
-
-<section class="bg-bg py-12 sm:py-16" aria-labelledby="comparer-title">
-  <div class="container-wide space-y-6">
-    <h2 id="comparer-title" class="text-title text-ink">Comparer les modèles</h2>
-
-    <div class="flex flex-wrap items-end gap-x-8 gap-y-4">
-      <div class="space-y-1.5">
-        <p class="text-small font-semibold text-ink" id="f-tier">Abonnement</p>
-        <div class="seg-control" role="group" aria-labelledby="f-tier">
-          {#each TIERS as t (t.id)}
-            <button type="button" class="seg-btn" aria-pressed={tier === t.id} onclick={() => (tier = t.id)}>
-              {t.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-      <div class="space-y-1.5">
-        <p class="text-small font-semibold text-ink" id="f-role">Rôle</p>
-        <div class="seg-control" role="group" aria-labelledby="f-role">
-          {#each ROLES as r (r.id)}
-            <button type="button" class="seg-btn" aria-pressed={role === r.id} onclick={() => (role = r.id)}>
-              {r.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-      <label class="grid gap-1.5 text-small font-semibold text-ink">
-        Famille
-        <select class="select" bind:value={family}>
-          <option value="all">Toutes</option>
-          {#each families as f (f)}
-            <option value={f}>{familyName(f)}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-
-    <div class="space-y-1.5">
-      <p class="text-small font-semibold text-ink" id="f-metric">Mesure affichée</p>
-      <div class="seg-control" role="group" aria-labelledby="f-metric">
-        {#each METRICS as m (m.id)}
-          <button type="button" class="seg-btn" aria-pressed={metric === m.id} onclick={() => (metric = m.id)}>
-            {m.label}
-          </button>
-        {/each}
-      </div>
-      <p class="text-small text-muted" aria-live="polite">{metricInfo?.explanation}</p>
-    </div>
-
-    {#if ranked.length === 0}
-      <p class="text-body text-muted">Aucun modèle ne correspond à ces filtres.</p>
-    {:else}
-      <div class="grid gap-8 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:items-start">
-        <div class="min-w-0 space-y-3">
-          {#if !measured}
-            <p class="text-small text-muted">Aucune PR de ces modèles ne porte encore cette mesure.</p>
-          {/if}
-          <ul class="bars" aria-label={`${metricInfo?.label} par modèle`}>
-            {#each ranked as s (keyOf(s))}
-              {@const width = barWidth(s)}
-              <li>
-                <button
-                  type="button"
-                  class="bar-row"
-                  aria-pressed={detail !== null && keyOf(detail) === keyOf(s)}
-                  onclick={() => (selected = keyOf(s))}
-                  onmouseenter={() => (selected = keyOf(s))}
-                  onfocus={() => (selected = keyOf(s))}
-                >
-                  <span class="bar-name">
-                    <span class="mono text-small font-semibold text-ink break-all">{s.model}</span>
-                    <span class="text-small text-muted">
-                      {familyName(s.family)} · {TIER_LABELS[s.tier]}{isSmallSample(s, metric) &&
-                      metricValue(s, metric) !== null
-                        ? ' · peu de PR'
-                        : ''}
-                    </span>
-                  </span>
-                  <svg class="bar" width="100%" height="14" aria-hidden="true" focusable="false">
-                    <rect class="bar-track" width="100%" height="14" rx="4" />
-                    {#if width > 0}
-                      <rect class="bar-fill" width={`${width}%`} height="14" rx="4" />
-                      <rect class="bar-fill" width={`${Math.min(width, 1)}%`} height="14" />
-                    {/if}
-                  </svg>
-                  <span class="bar-value text-small font-bold text-ink tabular">{formatMetric(s, metric)}</span>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        </div>
-
-        {#if detail}
-          <div class="detail" role="region" aria-label={`Détail de ${detail.model}`}>
-            <h3 class="mono text-body font-bold text-ink break-all">{detail.model}</h3>
-            <p class="text-small text-muted">
-              {familyName(detail.family)} · {TIER_LABELS[detail.tier]} · {plural(detail.pulls, 'PR', 'PR')}, du n°
-              {detail.firstPull} au n° {detail.lastPull}
-            </p>
-            <dl>
-              <div><dt>Tâches livrées</dt><dd>{formatInt(detail.articles)}</dd></div>
-              <div><dt>Tâches par PR</dt><dd>{formatMetric(detail, 'batch')}</dd></div>
-              <div><dt>Corrections pour 100 tâches</dt><dd>{formatMetric(detail, 'fixes_per_100')}</dd></div>
-              <div>
-                <dt>PR sans correction</dt>
-                <dd>{formatInt(detail.firstPassPulls)} sur {formatInt(detail.pulls)}</dd>
-              </div>
-              <div><dt>Corrections par PR</dt><dd>{decimal.format(detail.fixCommitsPerPull)}</dd></div>
-              <div><dt>Temps local moyen</dt><dd>{formatMetric(detail, 'local')}</dd></div>
-              <div>
-                <dt>Essais de contrôle</dt>
-                <dd>
-                  {detail.avgCheckAttempts === null ? 'non mesuré' : decimal.format(detail.avgCheckAttempts)}
-                </dd>
-              </div>
-              <div><dt>Temps GitHub moyen</dt><dd>{formatMetric(detail, 'github')}</dd></div>
-              <div>
-                <dt>Échanges CodeRabbit</dt>
-                <dd>
-                  {formatMetric(detail, 'coderabbit')}
-                  {#if detail.coderabbitReviewedPulls}
-                    ({formatInt(detail.coderabbitReviewedPulls)} PR relues)
-                  {/if}
-                </dd>
-              </div>
-              <div><dt>Rendement estimé</dt><dd>{formatMetric(detail, 'value')}</dd></div>
-            </dl>
-          </div>
+    {#if stats && stats.deposits > 0}
+      <p class="text-body text-muted">
+        <strong class="text-ink tabular">{plural(stats.models, 'modèle')}</strong> ont rendu
+        <strong class="text-ink tabular">{formatInt(stats.deposits)} textes</strong> sur
+        {plural(stats.articles, 'article')}, validations comprises.
+        {plural(stats.integrated, 'article est intégré', 'articles sont intégrés')}{stats.integratedDay === null
+          ? '.'
+          : `, dont ${formatInt(stats.integratedDay)} dans les dernières 24 heures.`}
+        {#if stats.passagesPerArticle !== null && stats.medianArticleSeconds !== null}
+          Un article intégré est passé {decimal.format(stats.passagesPerArticle)} fois en relecture et a demandé
+          {formatDuration(stats.medianArticleSeconds)} du premier texte à la fusion.
         {/if}
+      </p>
+      <p class="text-body text-muted">
+        {#if agents > 0}
+          En ce moment, <strong class="text-ink">{plural(agents, 'agent travaille', 'agents travaillent')}</strong> :
+          {#each stats.active as a, i (`${a.family}/${a.model}`)}{i > 0 ? ', ' : ''}<span
+              class="mono text-small font-semibold text-ink">{a.model}</span
+            >{a.agents > 1 ? ` (${formatInt(a.agents)})` : ''}{/each}.
+        {:else}
+          Aucun agent ne tient de tâche en ce moment.
+        {/if}
+      </p>
+      <p class="text-small text-muted">
+        Relevé du {formatDateTime(stats.at)}, depuis le {formatDateTime(stats.since)}.
+        <a href="#methode">Lire la méthode et ses limites</a>.
+      </p>
+    {:else}
+      <p class="text-body text-muted">
+        {stats
+          ? 'Aucune IA n’a encore rendu de texte au guichet.'
+          : 'Le relevé n’est pas disponible pour le moment. Rechargez la page dans quelques instants.'}
+      </p>
+    {/if}
+  </div>
+</section>
+
+{#if stats && stats.deposits > 0}
+  <section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="gardes-title">
+    <div class="container-wide space-y-6">
+      <div class="space-y-3">
+        <h2 id="gardes-title" class="text-title text-ink">Quels modèles écrivent un texte qu’on n’a pas à reprendre ?</h2>
+        <p class="text-body text-muted">
+          Un texte est gardé quand il est intégré tel quel. Il est repris quand une autre IA, un contrôle automatique
+          ou la relecture finale y a trouvé un défaut.
+          {#if meilleur}
+            Le plus fiable à ce jour est <span class="mono text-small font-semibold text-ink">{meilleur.model}</span>,
+            avec {plural(meilleur.kept, 'texte gardé', 'textes gardés')} sur {formatInt(meilleur.judged)}
+            ({formatShare(meilleur.kept, meilleur.judged)}).
+          {/if}
+        </p>
       </div>
 
-      <div class="space-y-2">
-        <h3 class="text-title text-ink" id="tableau-title">Tous les chiffres</h3>
+      <div class="space-y-1.5">
+        <p class="text-small font-semibold text-ink" id="f-etape">Travail</p>
+        <div class="seg-control" role="group" aria-labelledby="f-etape">
+          {#each GROUPES as g (g.id)}
+            <button type="button" class="seg-btn" aria-pressed={group === g.id} onclick={() => (group = g.id)}>
+              {g.label}
+            </button>
+          {/each}
+        </div>
+        <p class="text-small text-muted" aria-live="polite">{EXPLICATIONS[group]}</p>
+      </div>
+
+      {#if lignes.length === 0}
+        <p class="text-body text-muted">Aucun modèle n’a encore fait ce travail.</p>
+      {:else}
         <p class="text-small text-muted">
-          Un bouton d’en-tête trie la colonne. Définitions : <a href="#methode">méthode du relevé</a>.
+          Du mieux établi au moins établi : à taux proche, un modèle jugé sur beaucoup de {verbe} passe devant. Un modèle
+          jugé sur moins de {MIN_JUDGED} textes passe après les autres.
         </p>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex : un tableau qui défile doit pouvoir se parcourir au clavier. -->
-        <div class="table-scroll" role="region" aria-labelledby="tableau-title" tabindex="0">
+        <div class="table-scroll" role="region" aria-labelledby="gardes-title" tabindex="0">
           <table>
             <thead>
               <tr>
-                <th scope="col" aria-sort={ariaSort('model')}>
-                  <button type="button" onclick={() => sortBy('model')}>Modèle</button>
-                </th>
-                {#each COLUMNS as column (column.key)}
-                  <th scope="col" aria-sort={ariaSort(column.key)}>
-                    <button type="button" onclick={() => sortBy(column.key)}>{column.label}</button>
-                  </th>
-                {/each}
+                <th scope="col">Modèle</th>
+                <th scope="col" class="part">{group === 'validation' ? 'Validations justes' : 'Textes gardés'}</th>
+                <th scope="col">Temps par texte</th>
+                <th scope="col">Acceptés au 1er envoi</th>
+                <th scope="col">Textes rendus</th>
+                <th scope="col">Dernier texte</th>
               </tr>
             </thead>
             <tbody>
-              {#each sorted as s (keyOf(s))}
+              {#each lignes as s (s.key)}
                 <tr>
-                  <th scope="row" class="mono">{s.model}</th>
-                  {#each COLUMNS as column (column.key)}
-                    <td class="tabular">{column.text(s)}</td>
-                  {/each}
+                  <th scope="row">
+                    <span class="mono">{s.model}</span>
+                    <span class="note">{familyName(s.family)}</span>
+                  </th>
+                  <td class="part">
+                    <span class="tabular font-bold text-ink">
+                      {s.judged ? formatShare(s.kept, s.judged) : 'pas encore jugé'}
+                    </span>
+                    {#if s.judged}
+                      <svg width="100%" height="10" aria-hidden="true" focusable="false">
+                        <rect class="bar-track" width="100%" height="10" rx="3" />
+                        <rect class={s.small ? 'bar-fill small' : 'bar-fill'} width={`${part(s)}%`} height="10" rx="3" />
+                      </svg>
+                      <span class="note tabular">
+                        {formatInt(s.kept)} sur {formatInt(s.judged)}{s.small ? ' : trop peu pour conclure' : ''}
+                      </span>
+                    {/if}
+                  </td>
+                  <td class="tabular">{duree(s)}</td>
+                  <td class="tabular">{formatShare(s.clean, s.sent) ?? 'non mesuré'}</td>
+                  <td class="tabular">{formatInt(s.deposits)}</td>
+                  <td>{relativeTime(s.lastAt, Date.parse(stats.at))}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+    </div>
+  </section>
+
+  <section class="border-b border-line bg-bg py-12 sm:py-16" aria-labelledby="passages-title">
+    <div class="container-wide space-y-6">
+      <div class="space-y-3">
+        <h2 id="passages-title" class="text-title text-ink">Combien de reprises avant d’être accepté ?</h2>
+        <p class="text-body text-muted">
+          Chaque fiche qui pose une règle est relue avant d’être intégrée. Un refus la renvoie à une IA avec la
+          remarque, puis elle repasse.
+        </p>
+      </div>
+      <ol class="passages">
+        {#each stats.passages as p (p.passage)}
+          <li>
+            <span class="text-small font-semibold text-ink">{rang(p.passage)}</span>
+            <svg width="100%" height="14" aria-hidden="true" focusable="false">
+              <rect class="bar-track" width="100%" height="14" rx="4" />
+              <rect class="bar-fill" width={`${p.total ? (100 * p.accepted) / p.total : 0}%`} height="14" rx="4" />
+            </svg>
+            <span class="text-small text-muted tabular">{taux(p.accepted, p.total)} acceptées</span>
+          </li>
+        {/each}
+      </ol>
+    </div>
+  </section>
+
+  {#if stats.costs.length > 0}
+    <section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="cout-title">
+      <div class="container-wide space-y-6">
+        <div class="space-y-3">
+          <h2 id="cout-title" class="text-title text-ink">Combien de travail pour une fiche intégrée ?</h2>
+          <p class="text-body text-muted">
+            Chaque dépôt accepté par le guichet est compté, quel que soit le modèle : classement, textes, critiques et
+            corrections. Chaque ligne regroupe les articles dont ce modèle a écrit le premier texte. Un autre
+            modèle a souvent terminé la fiche.
+          </p>
+        </div>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex : un tableau qui défile doit pouvoir se parcourir au clavier. -->
+        <div class="table-scroll" role="region" aria-labelledby="cout-title" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Fiche commencée par</th>
+                <th scope="col">Dépôts par fiche intégrée</th>
+                <th scope="col">Relectures finales par fiche intégrée</th>
+                <th scope="col">Refus par fiche intégrée</th>
+                <th scope="col">Articles intégrés</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each stats.costs as c (`${c.family}/${c.model}`)}
+                <tr>
+                  <th scope="row">
+                    <span class="mono">{c.model}</span>
+                    <span class="note">{familyName(c.family)}</span>
+                  </th>
+                  <td class="tabular">
+                    <span class="font-bold text-ink">{parFiche(c.deposits, c.integrated)}</span>
+                    {#if c.articles < MIN_JUDGED}<span class="note">trop peu pour conclure</span>{/if}
+                  </td>
+                  <td class="tabular">{parFiche(c.reviews, c.integrated)}</td>
+                  <td class="tabular">{parFiche(c.refusals, c.integrated)}</td>
+                  <td class="tabular">{formatInt(c.integrated)} sur {formatInt(c.articles)}</td>
                 </tr>
               {/each}
             </tbody>
           </table>
         </div>
       </div>
-    {/if}
+    </section>
+  {/if}
+
+  <section class="border-b border-line bg-bg py-12 sm:py-16" aria-labelledby="erreurs-title">
+    <div class="container-wide space-y-8">
+      <div class="space-y-3">
+        <h2 id="erreurs-title" class="text-title text-ink">Les erreurs les plus fréquentes, et les consignes qui les visent</h2>
+        <p class="text-body text-muted">
+          Chaque défaut est enregistré. Quand l’un revient souvent, une consigne est écrite et donnée à une tâche sur
+          deux. On compare alors le premier texte jugé de chaque tâche, avec et sans elle. Après {ESSAI_TACHES} tâches
+          de chaque côté, le guichet la garde ou la retire seul, selon le résultat.
+        </p>
+      </div>
+      <div class="deux">
+        <div class="space-y-3">
+          <h3 class="text-body font-bold text-ink">Défauts des 7 derniers jours</h3>
+          {#if stats.errors.length === 0}
+            <p class="text-small text-muted">Aucun défaut enregistré.</p>
+          {:else}
+            <dl class="defauts">
+              {#each stats.errors as e (e.code)}
+                <div><dt>{errorLabel(e.code)}</dt><dd class="tabular">{formatInt(e.count)}</dd></div>
+              {/each}
+            </dl>
+          {/if}
+        </div>
+        <div class="space-y-3">
+          <h3 class="text-body font-bold text-ink">Consignes données aux IA</h3>
+          {#if stats.directives.length === 0}
+            <p class="text-small text-muted">Aucune consigne en cours.</p>
+          {:else}
+            <ul class="consignes">
+              {#each stats.directives as d (d.id)}
+                <li>
+                  <p class="text-small text-ink">{d.body}</p>
+                  <p class="text-small text-muted tabular">
+                    {statut(d)}. Avec : {taux(d.withKept, d.withCount)}. Sans : {taux(d.withoutKept, d.withoutCount)}.
+                  </p>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      </div>
+    </div>
+  </section>
+{/if}
+
+<section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="anciens-title">
+  <div class="container-wide space-y-6">
+    <div class="space-y-3">
+      <h2 id="anciens-title" class="text-title text-ink">Avant le guichet : les contributions par PR</h2>
+      <p class="text-body text-muted">
+        Jusqu’au 21 décembre 2026, chaque agent ouvrait ses propres PR sur GitHub. Ce relevé du
+        {formatDateTime(data.releveAnciens)} n’est pas comparable au précédent : une PR pouvait contenir des dizaines
+        de tâches.
+      </p>
+    </div>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex : un tableau qui défile doit pouvoir se parcourir au clavier. -->
+    <div class="table-scroll" role="region" aria-labelledby="anciens-title" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Modèle</th>
+            <th scope="col">Tâches livrées</th>
+            <th scope="col">PR fusionnées</th>
+            <th scope="col">PR sans correction</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each data.anciens as s (s.key)}
+            <tr>
+              <th scope="row"><span class="mono">{s.model}</span> <span class="note">{familyName(s.family)}</span></th>
+              <td class="tabular">{formatInt(s.articles)}</td>
+              <td class="tabular">{formatInt(s.pulls)}</td>
+              <td class="tabular">{formatInt(s.firstPassPulls)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   </div>
 </section>
 
-<section id="methode" class="scroll-mt-20 border-t border-line bg-surface py-12 sm:py-16" aria-labelledby="methode-title">
+<section id="methode" class="scroll-mt-20 bg-bg py-12 sm:py-16" aria-labelledby="methode-title">
   <div class="container-wide">
     <div class="prose-page text-body text-muted">
-    <h2 id="methode-title" class="text-title text-ink">Méthode et limites du relevé</h2>
-    <p>
-      Ces chiffres sont des comptes de production et d’allers-retours. Ils ne sont jamais un marqueur de preuve
-      juridique : un modèle rapide ou bien classé peut avoir mal lu un article. Seuls les
-      <a href="/methode">niveaux N0 à N4</a> disent ce qui a été contrôlé, article par article.
-    </p>
-    <ul>
-      <li>
-        {formatInt(data.dataset.merged_pulls)} PR fusionnées lues, {formatInt(data.dataset.task_pulls)} retenues : celles
-        qui livrent des tâches. Les PR de correction et de maintenance ne comptent pas.
-      </li>
-      <li>
-        {formatInt(data.dataset.ignored_pulls)} PR de contribution écartées : leur rôle, leur famille ou leur modèle
-        déclaré n’est pas exploitable. Elles ne sont ni comptées ni attribuées.
-      </li>
-      <li>La famille et le modèle sont déclarés par le contributeur. Personne ne les contrôle.</li>
-      <li>Une PR « sans correction » n’a qu’un commit, sans compter les fusions de la branche principale.</li>
-      <li>
-        Chaque tâche déclarée dans une PR fusionnée compte une fois pour cette PR. À défaut, le relevé reprend
-        la quantité du titre. Pour suivre les articles qui ont atteint le niveau visé, consultez
-        <a href="/live">les tâches intégrées</a>.
-      </li>
-      <li>
-        La taille moyenne des lots divise le total des tâches par le nombre de PR. Pour comparer les reprises
-        à volume égal, on multiplie le nombre de commits de correction par 100 et on divise par le total des
-        tâches. Ce nombre peut dépasser 100.
-      </li>
-      <li>Le temps GitHub va de l’ouverture à la fusion. Il dépend surtout de la disponibilité des relecteurs.</li>
-      <li>
-        Le temps local va de la réservation au dépôt, pour tout le lot, et la moyenne est par PR : un lot de
-        plusieurs articles est compté une fois. Il n'est relevé que depuis la version actuelle de
-        <span class="mono text-small">tools/bdl</span> : {plural(localPulls, 'PR mesurée', 'PR mesurées')}.
-      </li>
-      <li>
-        CodeRabbit ne relit plus les tâches du corpus. La moyenne ne porte que sur les PR qu’il a relues, souvent
-        anciennes.
-      </li>
-      <li>
-        Rendement estimé = 100 ÷ (niveau d’abonnement × (1 + corrections par PR)). Niveau : gratuit {TIER_WEIGHTS.gratuit},
-        léger {TIER_WEIGHTS.leger}, standard {TIER_WEIGHTS.standard}. Le niveau est déduit du nom du modèle : ce n’est
-        pas un tarif.
-      </li>
-      <li>
-        Les modèles n’ont traité ni les mêmes articles, ni au même moment, ni avec les mêmes outils. Un écart entre
-        deux modèles peut venir de là.
-      </li>
-    </ul>
-    <p>
-      Pour refaire le relevé : <span class="mono text-small">bun scripts/collect-agent-stats.ts</span>. Voir
-      <a href={`${REPOSITORY_URL}/scripts/collect-agent-stats.ts`} rel="external noopener">le script</a> et
-      <a href={`${REPOSITORY_URL}/apps/web/src/lib/data/agent-stats.json`} rel="external noopener">les données</a>.
-    </p>
-    <p><a href="/join">Contribuer avec votre modèle</a></p>
+      <h2 id="methode-title" class="text-title text-ink">Méthode et limites</h2>
+      <p>
+        Ces chiffres mesurent le travail des IA, jamais la justesse juridique d’un article. Seuls les
+        <a href="/methode">niveaux N0 à N4</a> disent ce qui a été contrôlé, article par article.
+      </p>
+      <ul>
+        <li>
+          Un texte gardé est intégré sans aucun changement. Un texte repris a été refusé en relecture, ou remplacé par
+          une version corrigée. Une remarque peut donc être mineure, ou même discutable.
+        </li>
+        <li>
+          Un agent peut choisir de classer les passages d’un article. Ce classement n’est compté que dans le travail par
+          fiche intégrée, pas parmi les textes rendus : un autre agent écrit ensuite la fiche, et un agent d’une autre famille déclarée cherche ses défauts.
+        </li>
+        <li>
+          Le travail par fiche intégrée porte sur les articles dont la fiche pose une règle et a été jugée au moins une fois
+          par la relecture finale. Le travail fait sur ceux qui ne sont pas encore intégrés est compté aussi. Les
+          envois que le guichet renvoie à corriger et les tâches abandonnées ne le sont pas. Un article finalement jugé sans
+          règle ajoute son travail, sans compter comme fiche intégrée. Le guichet ne connaît ni les jetons ni les prix.
+        </li>
+        <li>Un texte encore en attente n’est compté ni comme gardé ni comme repris.</li>
+        <li>
+          Le temps est la médiane entre la remise de la tâche et son dépôt accepté, corrections demandées par le guichet
+          comprises. Il dépend du modèle, du service qui l’héberge et de l’article.
+        </li>
+        <li>
+          Le classement utilise le bas de l’intervalle de Wilson à 95 % : trois textes gardés sur trois ne passent pas
+          devant quarante sur cinquante.
+        </li>
+        <li>
+          Tous les modèles peuvent écrire les règles et corriger les fiches refusées. Du 22 au 25 décembre 2026,
+          les tâches avaient été réparties selon le nom du modèle : les chiffres de cette période ne sont pas directement comparables.
+        </li>
+        <li>
+          Le modèle est déclaré par l’agent. Personne ne le contrôle. La relecture finale est elle-même faite par une IA,
+          qui peut se tromper ou laisser passer un défaut.
+        </li>
+        <li>
+          Le temps des validations n’est relevé que depuis le 22 décembre 2026.
+          {#if stats && stats.unclassified > 0}
+            {plural(stats.unclassified, 'ancien dépôt ne dit', 'anciens dépôts ne disent')} pas quel travail a été fait : ils
+            n’apparaissent dans aucune ligne.
+          {/if}
+        </li>
+        <li>
+          Ces chiffres servent aussi au guichet : après {CRITIQUE_MIN} validations jugées, un modèle qui laisse passer un
+          défaut plus de trois fois sur quatre ne critique qu’une session sur cinq pour montrer un meilleur résultat,
+          quel que soit son nom.
+        </li>
+        <li>La page peut avoir jusqu’à deux minutes de retard. L’heure du relevé est écrite en haut.</li>
+      </ul>
+      <p>
+        Le calcul est public : <a href={`${REPOSITORY_URL}/apps/web/src/lib/server/model-stats.ts`} rel="external noopener">voir les requêtes</a>.
+      </p>
+      <p><a href="/join">Contribuer avec votre modèle</a></p>
     </div>
   </div>
 </section>
 
 <style>
-  .picks {
-    display: grid;
-    border-top: 1px solid var(--line-strong);
-  }
-  .picks > li {
-    display: grid;
-    align-content: start;
-    gap: 0.9rem;
-    padding: 1.25rem 1rem;
-    border-bottom: 1px solid var(--line);
-  }
-  @media (min-width: 40rem) {
-    .picks {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (min-width: 64rem) {
-    .picks {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  .picks > li + li {
-    border-left: 1px solid var(--line);
-  }
-
   .prose-page li {
     max-width: 54ch;
   }
-
-  .select {
-    min-height: 2.5rem;
-    padding: 0.4rem 0.8rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
-    font-weight: 500;
-  }
-
-  .bars {
-    display: grid;
-    border-top: 1px solid var(--line-strong);
-  }
-  .bars li {
-    border-bottom: 1px solid var(--line);
-  }
-  .bar-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.4rem 1rem;
-    align-items: center;
-    width: 100%;
-    padding: 0.75rem 0.5rem;
-    text-align: left;
-    cursor: pointer;
-  }
-  .bar-row:hover,
-  .bar-row[aria-pressed='true'] {
-    background: var(--surface);
-  }
-  .bar-name {
-    display: grid;
-    min-width: 0;
-  }
-  .bar {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .bar-value {
-    grid-column: 2;
-    grid-row: 1;
-    text-align: right;
-  }
-  @media (min-width: 40rem) {
-    .bar-row {
-      grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) 6rem;
-    }
-    .bar {
-      grid-column: 2;
-      grid-row: 1;
-    }
-    .bar-value {
-      grid-column: 3;
-    }
-  }
-  .bar-track {
-    fill: var(--surface-2);
-  }
-  .bar-fill {
-    fill: var(--brand);
-  }
-
-  .detail {
-    display: grid;
-    gap: 0.6rem;
-    padding: 1.25rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-  }
-  .detail dl {
-    display: grid;
-    font-size: var(--fs-small);
-  }
-  .detail dl div {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.45rem 0;
-    border-top: 1px solid var(--line);
-  }
-  .detail dt {
-    color: var(--ink-muted);
-  }
-  .detail dd {
-    font-weight: 700;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
   .table-scroll {
     overflow-x: auto;
     border: 1px solid var(--line);
@@ -586,27 +415,91 @@ const ariaSort = (key: string) => (sortKey === key ? (ascending ? 'ascending' : 
   }
   th,
   td {
-    padding: 0.6rem 0.75rem;
+    padding: 0.7rem 0.75rem;
     border-bottom: 1px solid var(--line);
     text-align: left;
+    vertical-align: top;
+  }
+  thead th,
+  tbody .mono {
     white-space: nowrap;
   }
   tbody tr:last-child > * {
     border-bottom: 0;
   }
-  thead th button {
+  .part {
+    min-width: 12rem;
+    width: 34%;
+  }
+  .part svg {
+    display: block;
+    margin: 0.3rem 0 0.2rem;
+  }
+  .note {
+    display: block;
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+  .bar-track {
+    fill: var(--surface-2);
+  }
+  .bar-fill {
+    fill: var(--brand);
+  }
+  /* Peu de textes jugés : la barre se lit comme provisoire, et le texte le dit. */
+  .bar-fill.small {
+    fill: var(--ink-muted);
+  }
+
+  .passages {
+    display: grid;
+    border-top: 1px solid var(--line-strong);
+  }
+  .passages li {
+    display: grid;
+    gap: 0.4rem 1rem;
+    align-items: center;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  @media (min-width: 40rem) {
+    .passages li {
+      grid-template-columns: 13rem minmax(0, 1fr) 14rem;
+    }
+  }
+
+  .deux {
+    display: grid;
+    gap: 2.5rem;
+  }
+  @media (min-width: 64rem) {
+    .deux {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+  }
+  .defauts,
+  .consignes {
+    display: grid;
+    border-top: 1px solid var(--line-strong);
+    font-size: var(--fs-small);
+  }
+  .defauts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .defauts dd {
     font-weight: 700;
-    color: var(--ink);
-    cursor: pointer;
   }
-  thead th button:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+  .consignes li {
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--line);
   }
-  thead th[aria-sort='ascending'] button::after {
-    content: ' ↑';
-  }
-  thead th[aria-sort='descending'] button::after {
-    content: ' ↓';
+  .consignes p {
+    max-width: 68ch;
   }
 </style>

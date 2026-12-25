@@ -528,3 +528,15 @@ moyen, CGI 1657, 1 bis, `LEGIARTI000051219510@2025-02-16`). Mlang donne aussi 0 
 recouvrés pour les deux trajectoires de bascule. OpenFisca donne 62 € sur chacune et un net qui
 augmente de 0,79 €. Le constat reste candidat. Ce balayage couvre un seul profil.
 Implémentation de la famille OpenAI, modèle déclaré `gpt-6.2-sol`.
+
+## Subdivisions abrogées (`subdivision-abrogee`)
+
+Le balayage par défaut cherche les renvois à un article dont une seule version porte le numéro cité
+à la date du balayage. Les deux articles doivent être en vigueur. Le noyau lit le chemin entier,
+par exemple « au 2° du I ». Le passage doit tenir sur une ligne portant le titre et la mention
+« (Abrogé) ». Le détecteur écarte les chemins incertains, les citations entre guillemets et les
+sources où il repère une rédaction antérieure ou une transition. Cette précaution peut écarter
+un renvoi sans rapport avec la période mentionnée ailleurs dans le même article.
+
+Un seul candidat `REF_MORTE` de sous-type `subdivision_abrogee` est retenu par couple de versions.
+Le certificat conserve le premier renvoi retenu, le passage, les dates et les empreintes des deux textes.

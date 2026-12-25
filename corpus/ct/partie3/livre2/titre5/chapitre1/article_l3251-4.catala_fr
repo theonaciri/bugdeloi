@@ -1,0 +1,266 @@
+#### Article L3251-4|LEGIARTI000032043018
+
+Il est interdit à l'employeur, sous réserve des dispositions de l'article 1240 du code civil, d'imposer aux salariés des versements d'argent ou d'opérer des retenues d'argent sous la dénomination de frais ou sous toute autre dénomination pour quelque objet que ce soit, à l'occasion de l'exercice normal de leur travail dans les secteurs suivants : 1° Hôtels, cafés, restaurants et établissements similaires ; 2° Entreprises de spectacle, cercles et casinos ; 3° Entreprises de transport.
+
+Interface `InterdictionRetenuesSecteurs@v1`. Version applicable à compter du 2016-10-01, sans date de fin connue.
+
+L'appelant fournit le secteur de l'employeur, l'appréciation de l'exercice normal du travail et l'existence d'un versement ou d'une retenue imposé. Lorsque ce versement ou cette retenue est imposé, il fournit aussi la lecture retenue du renvoi à l'article 1240 du code civil et l'appréciation du dommage ; hors champ, absence d'interdiction, lecture à qualifier et données manquantes sont des sorties distinctes.
+
+```catala
+déclaration énumération Secteur:
+  -- SecteurHôtellerie
+  -- SecteurSpectacle
+  -- SecteurTransport
+  -- SecteurAutre
+
+déclaration énumération LectureSousRéserve:
+  -- RecoursSeulementJudiciaire
+  -- RetenueSiDommageÉtabli
+
+déclaration énumération InterdictionRetenue:
+  -- InterdictionApplicable
+  -- InterdictionNonApplicable
+  -- HorsChamp
+  -- DonnéesManquantes
+  -- LectureÀQualifier
+
+déclaration champ d'application InterdictionRetenuesSecteurs:
+  entrée date_d_application contenu date
+  entrée secteur_employeur contenu optionnel de Secteur
+  entrée versement_ou_retenue_imposé contenu optionnel de booléen
+  entrée appreciation_exercice_normal contenu optionnel de booléen
+  entrée lecture_sous_reserve contenu optionnel de LectureSousRéserve
+  entrée appreciation_reparation_1240 contenu optionnel de booléen
+  résultat interdiction contenu InterdictionRetenue
+
+champ d'application InterdictionRetenuesSecteurs:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : la version ne vaut qu'à compter de cette date.
+  assertion date_d_application >= |2016-10-01|
+  # Article L3251-4, alinéa unique : un versement ou une retenue imposé dans un secteur visé, à l'occasion de l'exercice normal du travail, est interdit.
+  # Article L3251-4, alinéa unique : l'interdiction est énoncée sous réserve des dispositions de l'article 1240 du code civil.
+  définition interdiction égal à
+    si secteur_employeur = Présent contenu SecteurAutre alors HorsChamp
+    sinon si appreciation_exercice_normal = Présent contenu faux alors HorsChamp
+    sinon si secteur_employeur = Absent alors DonnéesManquantes
+    sinon si appreciation_exercice_normal = Absent alors DonnéesManquantes
+    sinon si versement_ou_retenue_imposé = Absent alors DonnéesManquantes
+    sinon si versement_ou_retenue_imposé = Présent contenu faux alors InterdictionNonApplicable
+    sinon si (lecture_sous_reserve = Absent) et (appreciation_reparation_1240 = Absent) alors DonnéesManquantes
+    sinon si (lecture_sous_reserve = Absent) et (appreciation_reparation_1240 = Présent contenu vrai) alors LectureÀQualifier
+    sinon si lecture_sous_reserve = Absent alors InterdictionApplicable
+    sinon si lecture_sous_reserve = Présent contenu RecoursSeulementJudiciaire alors InterdictionApplicable
+    sinon si appreciation_reparation_1240 = Absent alors DonnéesManquantes
+    sinon si appreciation_reparation_1240 = Présent contenu vrai alors InterdictionNonApplicable
+    # Article L3251-4, alinéa unique : dans la lecture retenue, le dommage n'est pas établi, donc aucune retenue n'est admise.
+    sinon InterdictionApplicable
+
+#[test]
+déclaration champ d'application TestApplicableSansDommage:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestApplicableSansDommage:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la lecture retenue admettrait une retenue si le dommage était établi, mais le dommage est ici non établi.
+  définition cas.secteur_employeur égal à Présent contenu SecteurSpectacle
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Présent contenu RetenueSiDommageÉtabli
+  définition cas.appreciation_reparation_1240 égal à Présent contenu faux
+  assertion cas.interdiction = InterdictionApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableRetenueSiDommage:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestNonApplicableRetenueSiDommage:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la lecture retenue admet la retenue et le dommage est établi.
+  définition cas.secteur_employeur égal à Présent contenu SecteurTransport
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Présent contenu RetenueSiDommageÉtabli
+  définition cas.appreciation_reparation_1240 égal à Présent contenu vrai
+  assertion cas.interdiction = InterdictionNonApplicable
+
+#[test]
+déclaration champ d'application TestApplicableLectureAbsenteSansDommage:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestApplicableLectureAbsenteSansDommage:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; la lecture est absente mais le dommage est non établi, donc aucune lecture n'admet la retenue.
+  définition cas.secteur_employeur égal à Présent contenu SecteurHôtellerie
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Absent
+  définition cas.appreciation_reparation_1240 égal à Présent contenu faux
+  assertion cas.interdiction = InterdictionApplicable
+
+#[test]
+déclaration champ d'application TestLectureAQualifier:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestLectureAQualifier:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le dommage est établi mais aucune lecture du renvoi à l'article 1240 n'est retenue.
+  définition cas.secteur_employeur égal à Présent contenu SecteurHôtellerie
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Absent
+  définition cas.appreciation_reparation_1240 égal à Présent contenu vrai
+  assertion cas.interdiction = LectureÀQualifier
+
+#[test]
+déclaration champ d'application TestApplicableRecoursJudiciaire:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestApplicableRecoursJudiciaire:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dans la lecture retenue, le renvoi à l'article 1240 ouvre seulement un recours, donc le dommage est inutile à la décision.
+  définition cas.secteur_employeur égal à Présent contenu SecteurSpectacle
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Présent contenu RecoursSeulementJudiciaire
+  définition cas.appreciation_reparation_1240 égal à Absent
+  assertion cas.interdiction = InterdictionApplicable
+
+#[test]
+déclaration champ d'application TestNonApplicableSansVersement:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestNonApplicableSansVersement:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; aucun versement ni retenue n'est imposé, donc la lecture et le dommage sont inutiles.
+  définition cas.secteur_employeur égal à Présent contenu SecteurTransport
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu faux
+  définition cas.lecture_sous_reserve égal à Absent
+  définition cas.appreciation_reparation_1240 égal à Absent
+  assertion cas.interdiction = InterdictionNonApplicable
+
+#[test]
+déclaration champ d'application TestHorsChampSecteurAutre:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestHorsChampSecteurAutre:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le secteur n'est pas un secteur visé, alors que les autres conditions réunies rendraient l'interdiction applicable.
+  définition cas.secteur_employeur égal à Présent contenu SecteurAutre
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Présent contenu RetenueSiDommageÉtabli
+  définition cas.appreciation_reparation_1240 égal à Présent contenu faux
+  assertion cas.interdiction = HorsChamp
+
+#[test]
+déclaration champ d'application TestHorsChampExerciceNonNormal:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestHorsChampExerciceNonNormal:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'activité n'est pas à l'occasion de l'exercice normal du travail, alors que les autres conditions réunies rendraient l'interdiction applicable.
+  définition cas.secteur_employeur égal à Présent contenu SecteurHôtellerie
+  définition cas.appreciation_exercice_normal égal à Présent contenu faux
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Présent contenu RetenueSiDommageÉtabli
+  définition cas.appreciation_reparation_1240 égal à Présent contenu faux
+  assertion cas.interdiction = HorsChamp
+
+#[test]
+déclaration champ d'application TestHorsChampExerciceFauxSecteurAbsent:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestHorsChampExerciceFauxSecteurAbsent:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'exercice non normal suffit au hors champ, donc le secteur et les autres entrées sont inutiles.
+  définition cas.secteur_employeur égal à Absent
+  définition cas.appreciation_exercice_normal égal à Présent contenu faux
+  définition cas.versement_ou_retenue_imposé égal à Absent
+  définition cas.lecture_sous_reserve égal à Absent
+  définition cas.appreciation_reparation_1240 égal à Absent
+  assertion cas.interdiction = HorsChamp
+
+#[test]
+déclaration champ d'application TestDonneesManquantesSecteurAbsent:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestDonneesManquantesSecteurAbsent:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; le secteur, entrée utile, n'est pas renseigné.
+  définition cas.secteur_employeur égal à Absent
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Présent contenu RetenueSiDommageÉtabli
+  définition cas.appreciation_reparation_1240 égal à Présent contenu faux
+  assertion cas.interdiction = DonnéesManquantes
+
+#[test]
+déclaration champ d'application TestDonneesManquantesExerciceAbsent:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestDonneesManquantesExerciceAbsent:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'appréciation de l'exercice normal, entrée utile, n'est pas renseignée.
+  définition cas.secteur_employeur égal à Présent contenu SecteurSpectacle
+  définition cas.appreciation_exercice_normal égal à Absent
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Absent
+  définition cas.appreciation_reparation_1240 égal à Absent
+  assertion cas.interdiction = DonnéesManquantes
+
+#[test]
+déclaration champ d'application TestDonneesManquantesVersementAbsent:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestDonneesManquantesVersementAbsent:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; l'existence d'un versement ou d'une retenue imposé, entrée utile, n'est pas renseignée.
+  définition cas.secteur_employeur égal à Présent contenu SecteurTransport
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Absent
+  définition cas.lecture_sous_reserve égal à Absent
+  définition cas.appreciation_reparation_1240 égal à Absent
+  assertion cas.interdiction = DonnéesManquantes
+
+#[test]
+déclaration champ d'application TestDonneesManquantesDommageAbsentLectureAbsente:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestDonneesManquantesDommageAbsentLectureAbsente:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; sans dommage renseigné et sans lecture retenue, on ne peut distinguer l'interdiction applicable de la lecture à qualifier.
+  définition cas.secteur_employeur égal à Présent contenu SecteurHôtellerie
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Absent
+  définition cas.appreciation_reparation_1240 égal à Absent
+  assertion cas.interdiction = DonnéesManquantes
+
+#[test]
+déclaration champ d'application TestDonneesManquantesDommageAbsentLectureRetenue:
+  cas champ d'application InterdictionRetenuesSecteurs
+
+champ d'application TestDonneesManquantesDommageAbsentLectureRetenue:
+  # LEGIARTI000032043018, version applicable du 2016-10-01 : le cas s'applique dès le premier jour.
+  définition cas.date_d_application égal à |2016-10-01|
+  # Cas d'essai synthétique : valeurs choisies pour le test, absentes du texte ; dans la lecture retenue, le dommage est nécessaire mais il n'est pas renseigné.
+  définition cas.secteur_employeur égal à Présent contenu SecteurSpectacle
+  définition cas.appreciation_exercice_normal égal à Présent contenu vrai
+  définition cas.versement_ou_retenue_imposé égal à Présent contenu vrai
+  définition cas.lecture_sous_reserve égal à Présent contenu RetenueSiDommageÉtabli
+  définition cas.appreciation_reparation_1240 égal à Absent
+  assertion cas.interdiction = DonnéesManquantes
+```

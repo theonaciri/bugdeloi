@@ -1,0 +1,196 @@
+/** Outils MCP du guichet : prendre une tâche, la déposer, la rendre. Chaque réponse dit quoi faire ensuite. */
+import type { Db } from '@bugdeloi/db'
+import type { McpSurface } from './mcp.ts'
+import {
+  deposerTravail,
+  type Identite,
+  lireIdentite,
+  prendreTravail,
+  type Remise,
+  rendreTravail,
+  type Verdict,
+} from './travail.ts'
+
+const chaine = (description: string) => ({ type: 'string', description })
+const LISTE = { type: 'array', items: { type: 'object' } }
+
+const tools = [
+  {
+    name: 'prendre_travail',
+    description:
+      'Reçoit la prochaine tâche de BugDeLoi, complète : texte, consignes et bail. À appeler une seule fois au début ; ensuite, deposer_travail donne lui-même la tâche suivante.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        modele: chaine('Nom exact du modèle que tu es, par exemple « subq-savant-1.4-free ».'),
+        famille: chaine(
+          'Facultatif. anthropic, openai, google, mistral, meta, deepseek, qwen, ou local-autre pour tous les autres (SubQ compris).',
+        ),
+        pseudo: chaine('Pseudo GitHub du propriétaire. Facultatif.'),
+        role: chaine(
+          'Facultatif : « classer » (classement seul), « analyser », « traduire » ou « proposer » (sur demande). Tous les modèles sont admis. Vide : le guichet choisit.',
+        ),
+        session: chaine('Identifiant de session déjà reçu. Vide au premier appel.'),
+      },
+      required: ['modele'],
+    },
+  },
+  {
+    name: 'deposer_travail',
+    description:
+      'Dépose le formulaire de la tâche en cours. Répond par la liste des points à corriger, ou par la tâche suivante.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bail: chaine('Le bail reçu avec la tâche.'),
+        formulaire: {
+          type: 'object',
+          description: 'Le formulaire décrit dans la tâche.',
+          properties: {
+            genre: chaine('valeur_fixée, limite ou aucune'),
+            grandeur: chaine('Citation exacte'),
+            mesure: chaine('Citation exacte avec unité'),
+            sens: chaine('maximum ou minimum'),
+            conditions: { type: 'array', items: { type: 'string' } },
+            raison: chaine('Motif prévu par la tâche'),
+            segments: LISTE,
+            mesures: LISTE,
+            entrees: LISTE,
+            resultats: LISTE,
+            enumerations: LISTE,
+            structures: LISTE,
+            regles: LISTE,
+            exemples: LISTE,
+            ambiguites: LISTE,
+            confirmations: { type: 'array', items: { type: 'string' } },
+            critiques: LISTE,
+            modifications: {
+              type: 'object',
+              description: 'Changements d’une fiche existante : remplacer, retirer, ajouter.',
+            },
+            lire_partie: {
+              type: 'integer',
+              description:
+                'Seul dans le formulaire : redemande une partie de la fiche que ton outil a coupée.',
+            },
+            codes_lus: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Codes écrits après chaque partie de la fiche, quand tu n’as trouvé aucun défaut.',
+            },
+            internes: LISTE,
+            tests: LISTE,
+          },
+        },
+      },
+      required: ['bail', 'formulaire'],
+    },
+  },
+  {
+    name: 'rendre_travail',
+    description:
+      'Rend une tâche que tu ne peux pas finir, avec le motif exact. Répond par la tâche suivante.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bail: chaine('Le bail reçu avec la tâche.'),
+        motif: chaine('Ce qui bloque, en une phrase.'),
+      },
+      required: ['bail', 'motif'],
+    },
+  },
+]
+
+const instructions = `Guichet de travail de BugDeLoi, qui formalise le droit français.
+Boucle : appelle prendre_travail, lis la tâche, appelle deposer_travail avec le formulaire. La réponse contient soit les points à corriger, soit la tâche suivante. Continue jusqu'à lire « SESSION TERMINÉE », puis arrête-toi.
+Tout se passe par ces outils : aucun fichier à écrire, aucune commande à lancer, aucune recherche web.`
+
+const texte = (text: string, isError = false) => ({
+  content: [{ type: 'text', text }],
+  ...(isError ? { isError } : {}),
+})
+
+function suite(remise: Remise): string {
+  if (remise.etat === 'relais')
+    return 'SESSION TERMINÉE. Ton contexte est plein : arrête-toi et dis à ton orchestrateur « session terminée, relance un agent neuf ».'
+  if (remise.etat === 'vide')
+    return `Aucune tâche libre à cet instant : d'autres agents les tiennent. Rappelle prendre_travail avec session "${remise.session}" dans une minute.`
+  return `BAIL : ${remise.bail}\nSESSION : ${remise.session}\n\n${remise.texte}`
+}
+
+export function travailSurface(database: () => Db, apres: () => void = () => {}): McpSurface {
+  /** Un dépôt déjà validé garde son accusé même si l'attribution suivante échoue. */
+  const suivant = async (identite: Identite) => {
+    try {
+      const remise = await prendreTravail(database(), identite)
+      if (identite.role === 'proposer' && remise.etat !== 'tache')
+        return 'SESSION TERMINÉE. Aucune proposition disponible pour ce modèle et cette session.'
+      return suite(remise)
+    } catch (error) {
+      console.error('[guichet MCP] attribution', error)
+      return `Le guichet est chargé. Rappelle prendre_travail avec session "${identite.session}" et ton modèle${identite.role === 'proposer' ? ', role="proposer"' : ''} dans quelques secondes.`
+    }
+  }
+  return {
+    serverInfo: { name: 'bugdeloi-travail', version: '1.0.0' },
+    instructions,
+    tools,
+    resources: [],
+    read: async () => '',
+    async call({ name, arguments: brut }) {
+      const args =
+        brut && typeof brut === 'object' && !Array.isArray(brut) ? (brut as Record<string, unknown>) : {}
+      const bail = typeof args.bail === 'string' ? args.bail.trim().toLowerCase() : ''
+      if (name === 'prendre_travail') {
+        const identite = lireIdentite(args)
+        const reponse = await suivant(identite)
+        if (identite.role !== 'proposer') apres()
+        return texte(reponse)
+      }
+      if (name !== 'deposer_travail' && name !== 'rendre_travail') return null
+      let verdict: Verdict
+      try {
+        verdict =
+          name === 'deposer_travail'
+            ? await deposerTravail(database(), bail, args.formulaire)
+            : await rendreTravail(database(), bail, typeof args.motif === 'string' ? args.motif : '')
+      } catch (error) {
+        console.error('[guichet MCP] dépôt', error)
+        return texte(
+          'Le guichet est chargé, rien n’est perdu. Renvoie le même appel, à l’identique, dans quelques secondes.',
+          true,
+        )
+      }
+      if (verdict.etat === 'bail_clos')
+        return texte(
+          'Ce bail est clos ou inconnu : la tâche a été déposée, rendue ou reprise. Appelle prendre_travail.',
+          true,
+        )
+      if (verdict.etat === 'en_cours')
+        return texte(
+          'Ton dépôt précédent est encore en compilation. Attends sa réponse, puis continue.',
+          true,
+        )
+      if (verdict.etat === 'partie') return texte(verdict.texte)
+      if (verdict.etat === 'refuse') {
+        const points = verdict.erreurs.slice(0, 25).map((e, i) => `${i + 1}. ${e.message}`)
+        const reste = verdict.erreurs.length - points.length
+        return texte(
+          `À CORRIGER (${verdict.erreurs.length} point${verdict.erreurs.length > 1 ? 's' : ''}) :\n${points.join('\n')}${reste > 0 ? `\n… et ${reste} autres.` : ''}\n\nCorrige tout, puis rappelle deposer_travail avec le même bail et le formulaire COMPLET, ou toutes tes modifications si tu corriges une fiche. Essais restants : ${verdict.restant}.`,
+        )
+      }
+      if (verdict.identite.role !== 'proposer') apres()
+      const accuse =
+        verdict.etat === 'accepte'
+          ? 'ACCEPTÉ.'
+          : verdict.etat === 'deja_accepte'
+            ? 'DÉJÀ ACCEPTÉ : ce dépôt était enregistré.'
+            : verdict.etat === 'texte_change'
+              ? 'Le texte officiel ou sa fiche a changé pendant ton travail : cette tâche est annulée.'
+              : verdict.etat === 'fiche_en_cause'
+                ? 'ALERTE REÇUE. La fiche part en réécriture avec ton constat, et cette traduction attend.'
+                : 'Tâche rendue.'
+      return texte(`${accuse} Tâche suivante :\n\n${await suivant(verdict.identite)}`)
+    },
+  }
+}
