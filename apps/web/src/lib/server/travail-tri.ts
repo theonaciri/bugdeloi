@@ -40,7 +40,7 @@ export function texteTri(source: ArticleSource): string {
       ? `- mesures : [{id, usage, explication}], une par mesure : ${mesures.map((m) => `${m.id} = « ${m.texte} » (${m.segment})`).join(' ; ')}. usage : ${USAGES.join(' | ')}.`
       : '- mesures : [], le texte n’en contient aucune.',
     ...CLASSES_SANS_CALCUL,
-    '- confirmations : laisse [], avec une exception dès le premier envoi : une habilitation nue classée hors_perimetre qui contient des mots de condition ou d’obligation (« Sauf disposition contraire, … sont fixées par décret »). Explique-le dans sa raison et mets son identifiant. Sinon, n’ajoute un identifiant que si le serveur le demande.',
+    '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, même une habilitation nue, c’est une seconde lecture voulue : relis-le, puis ajoute son identifiant.',
     '',
     'Appuie-toi sur ce texte seul, jamais sur ta mémoire.',
   ].join('\n')
