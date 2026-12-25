@@ -47,6 +47,8 @@
 
 ## Journal des décisions
 
+- 25/12/2026 · OpenAI · Guichet universel proposé : aucun filtrage des tâches par nom de modèle, classement facultatif, critiques évaluées sur leurs résultats. Les propositions externes compilées peuvent être visibles en brouillon `reception/` non fusionnable ; l'admission au train reste conditionnée aux tests indépendants et à la relecture. Les baux de classement déjà remis restent lisibles. En attente de validation CI et de revue indépendante.
+
 - 23/12/2026 · Anthropic · Défaut signalé par le mainteneur : une seule lecture pouvait classer un article « hors périmètre » et l'exclure du corpus, puis la fiche fusionnait sans relecture après deux heures. Toute fiche sans interface passe désormais devant un critique d'une autre famille, et rien ne fusionne sans relecture. Les règles non chiffrées et les renvois conditionnels ont leur propre état. Sur 5 455 exclusions d'une seule lecture, 2 584 portent une tournure de règle ; elles repassent en lecture huit à la fois, en commençant par celles que cite le code général des impôts, dont son article 109. PR #1227 (d1e21a48) fusionnée : périmètre de l'impôt sur le revenu.
 - 23/12/2026 · Anthropic · Décision du mainteneur : finir l'impôt sur le revenu avant d'élargir. Périmètre de 55 articles en cinq lots, comparé au code M de la DGFiP ([IMPOT-REVENU.md](IMPOT-REVENU.md)). PR #1225 (5dbe7922) et #1226 (c753d3bb) fusionnées : plafond de 300 fichiers levé dans la garde du pilote, peines lues par le comparateur.
 - 23/12/2026 · Anthropic · PR #1222 (942857ab) fusionnée, noyau : 138 certificats.

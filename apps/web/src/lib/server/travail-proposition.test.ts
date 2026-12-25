@@ -84,25 +84,24 @@ test.skipIf(!(await testDatabaseReachable()))(
         contentHtml: texte,
         textSha256: article.text_sha256,
       })
-      expect((await prendre('petit')).etat).toBe('relais')
-      const i = lireIdentite({ modele: 'gpt-6', role: 'proposer' })
+      const i = lireIdentite({ modele: 'muse', role: 'proposer' })
       const initial = await prendreTravail(db, i)
       const reprise = await prendreTravail(db, i)
       if (initial.etat !== 'tache' || reprise.etat !== 'tache') throw new Error('Bail absent')
       expect((await deposerTravail(db, initial.bail, form)).etat).toBe('bail_clos')
       expect((await rendreTravail(db, reprise.bail, 'test')).etat).toBe('abandonne')
-      const change = await prendre('gpt-6')
+      const change = await prendre('muse')
       if (change.etat !== 'tache') throw new Error('Pas de reprise')
       await fixtures.update(legalArticle).set({ contentText: 'autre' }).where(eq(legalArticle.id, id))
       expect((await deposerTravail(db, change.bail, form)).etat).toBe('texte_change')
       await fixtures.update(legalArticle).set({ contentText: texte }).where(eq(legalArticle.id, id))
-      const [x, y] = await Promise.all([prendre('gpt-6'), prendre('gpt-6')])
+      const [x, y] = await Promise.all([prendre('muse'), prendre('muse')])
       const t = x.etat === 'tache' ? x : y
       if (t.etat !== 'tache') throw new Error('Bail absent')
       expect([x.etat, y.etat].sort()).toEqual(['tache', 'vide'])
       expect((await deposerTravail(db, t.bail, form)).etat).toBe('accepte')
       expect((await deposerTravail(db, t.bail, form)).etat).toBe('deja_accepte')
-      const autre = await prendre('claude-opus')
+      const autre = await prendre('claude-duet')
       if (autre.etat !== 'tache') throw new Error('Deuxième famille absente')
       expect((await deposerTravail(db, autre.bail, { genre: 'aucune', raison: 'ambiguïté' })).etat).toBe(
         'accepte',
@@ -120,7 +119,7 @@ test.skipIf(!(await testDatabaseReachable()))(
       const suivant = await prendreTravail(db, i)
       if (suivant.etat !== 'tache') throw new Error('Une nouvelle empreinte doit rouvrir les places')
       expect((await deposerTravail(db, suivant.bail, { ...form, mesure: '125 euros' })).etat).toBe('accepte')
-      expect((await prendre('claude-opus')).etat).toBe('tache')
+      expect((await prendre('claude-duet')).etat).toBe('tache')
       expect((await prendre('gemini-pro')).etat).toBe('vide')
       const lignes = await fixtures.select().from(kernelProposal).where(eq(kernelProposal.article, id))
       expect(lignes.filter((r) => r.form && r.hash === article.text_sha256)).toHaveLength(2)

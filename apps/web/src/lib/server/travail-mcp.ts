@@ -28,7 +28,7 @@ const tools = [
         ),
         pseudo: chaine('Pseudo GitHub du propriétaire. Facultatif.'),
         role: chaine(
-          'Facultatif : « analyser », « traduire » ou « proposer » (modèles forts, sur demande uniquement). Vide : le guichet choisit.',
+          'Facultatif : « classer » (classement seul), « analyser », « traduire » ou « proposer » (sur demande). Tous les modèles sont admis. Vide : le guichet choisit.',
         ),
         session: chaine('Identifiant de session déjà reçu. Vide au premier appel.'),
       },

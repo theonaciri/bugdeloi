@@ -18,7 +18,17 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
-import { and, asc, eq, inArray, isNotNull, isNull, like, sql } from '../packages/db/node_modules/drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  or,
+  sql,
+} from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
@@ -279,7 +289,7 @@ function lirePr(branche: string): NoeudPr | undefined {
   return data.repository.pullRequests.nodes.find((pr) => !pr.isCrossRepository && pr.headRefName === branche)
 }
 
-function branchesOuvertes(): string[] {
+function branchesOuvertes(prefixe = BRANCHE): string[] {
   const { sortie } = commande(
     [
       'gh',
@@ -297,7 +307,7 @@ function branchesOuvertes(): string[] {
     RACINE,
   )
   return (JSON.parse(sortie) as { headRefName: string; isCrossRepository: boolean }[])
-    .filter((pr) => !pr.isCrossRepository && pr.headRefName.startsWith(BRANCHE))
+    .filter((pr) => !pr.isCrossRepository && pr.headRefName.startsWith(prefixe))
     .map((pr) => pr.headRefName)
 }
 
@@ -1300,10 +1310,10 @@ async function detacher(branche: string, paths: string[]) {
 }
 
 /**
- * Une fiche sans interface que personne n'a critiquée retourne au guichet, même retenue ou partie dans un train avant cette
- * règle (23/12/2026). Sa PR la perd au passage : la base ne l'attend plus.
+ * Une fiche que personne n'a approuvée par critique retourne au guichet, même déjà retenue ou partie dans un train.
+ * Sa PR la perd au passage : la base ne l'attend plus. La règle vaut pour tous les modèles.
  */
-export async function rappelerExclusions(base: Pick<typeof db, 'transaction'> = db): Promise<number> {
+export async function rappelerSansCritique(base: Pick<typeof db, 'transaction'> = db): Promise<number> {
   return base.transaction(
     async (tx) => {
       const rappelees = await tx
@@ -1314,8 +1324,10 @@ export async function rappelerExclusions(base: Pick<typeof db, 'transaction'> = 
           and(
             eq(workSubmission.role, 'analyst'),
             inArray(workSubmission.status, ['retenue', 'en_pr']),
-            isNull(workSubmission.reviewerFamily),
-            sql`${workSubmission.content} !~ '\`\`\`catala'`,
+            or(
+              isNull(workSubmission.reviewerFamily),
+              eq(workSubmission.reviewerFamily, workSubmission.family),
+            ),
           ),
         )
         .returning({ taskId: workSubmission.taskId })
@@ -1334,13 +1346,174 @@ export async function rappelerExclusions(base: Pick<typeof db, 'transaction'> = 
     { accessMode: 'read write' },
   )
 }
+/** Reprend les éventuels dépôts externes directs déjà retenus sans tests indépendants. */
+export async function rappelerTraductionsExternes(
+  base: Pick<typeof db, 'transaction'> = db,
+): Promise<number> {
+  return base.transaction(
+    async (tx) => {
+      const rappelees = await tx
+        .update(workSubmission)
+        .set({ status: 'lecture', step: 'traduction', prNumber: null })
+        .where(
+          and(
+            eq(workSubmission.role, 'translate'),
+            like(workSubmission.handle, 'api:%'),
+            inArray(workSubmission.status, ['retenue', 'en_pr']),
+            eq(workSubmission.step, 'lecture'),
+            isNull(workSubmission.reviewerFamily),
+          ),
+        )
+        .returning({ taskId: workSubmission.taskId })
+      if (rappelees.length)
+        await tx
+          .update(deskTask)
+          .set({ completedAt: null, releaseReason: null, priority: 10 })
+          .where(
+            inArray(
+              deskTask.id,
+              rappelees.map((d) => d.taskId),
+            ),
+          )
+      return rappelees.length
+    },
+    { accessMode: 'read write' },
+  )
+}
+
 /** Même valeur que `PRIORITE_CRITIQUE` du guichet (apps/web/src/lib/server/desk.ts). */
 const PRIORITE_CRITIQUE = 25
 
+const RECEPTION = 'reception/'
+const RECEPTIONS_OUVERTES = 8
+const RECEPTIONS_PAR_PASSAGE = 4
+
+/** Un aperçu ne constitue jamais un dépôt prêt à intégrer. La branche a sa propre garde, même hors brouillon. */
+export const brancheReception = (id: number) => `${RECEPTION}${id}`
+
+export function receptionEnAttente(d: Pick<Depot, 'role' | 'step' | 'status' | 'handle'>): boolean {
+  return (
+    d.role === 'translate' && d.step === 'traduction' && d.status === 'lecture' && d.handle.startsWith('api:')
+  )
+}
+
+/** Les propositions externes compilées sont visibles sans attendre la relecture ; elles restent dans la file
+ * de tests aveugles. Un aperçu n’est jamais un train et n’utilise pas les places de départ des trains. */
+async function receptions() {
+  const branches = branchesOuvertes(RECEPTION)
+  let ouvertes = branches.length
+  for (const branche of branches) {
+    const id = Number(branche.slice(RECEPTION.length))
+    if (!Number.isSafeInteger(id) || id <= 0 || brancheReception(id) !== branche) continue
+    const [d] = await db.select().from(workSubmission).where(eq(workSubmission.id, id)).limit(1)
+    if (d && receptionEnAttente(d)) continue
+    const pr = lirePr(branche)
+    if (pr?.state !== 'OPEN') continue
+    commande(
+      [
+        'gh',
+        'pr',
+        'close',
+        String(pr.number),
+        '--repo',
+        REPO,
+        '--comment',
+        'Fin de l’aperçu : la proposition a poursuivi son circuit au guichet ou a été écartée. Seule la PR de train validée pourra être intégrée.',
+      ],
+      RACINE,
+    )
+    ouvertes--
+  }
+  if (ouvertes >= RECEPTIONS_OUVERTES) return
+  // Les branches sont déterministes : une interruption entre push et création de PR se reprend au même endroit.
+  const candidats = await db
+    .select()
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.role, 'translate'),
+        eq(workSubmission.step, 'traduction'),
+        eq(workSubmission.status, 'lecture'),
+        like(workSubmission.handle, 'api:%'),
+        isNull(workSubmission.train),
+      ),
+    )
+    .orderBy(asc(workSubmission.id))
+    .limit(RECEPTIONS_PAR_PASSAGE * 8)
+  let creees = 0
+  for (const d of candidats) {
+    if (ouvertes >= RECEPTIONS_OUVERTES || creees >= RECEPTIONS_PAR_PASSAGE) break
+    if (!receptionEnAttente(d) || !FICHE.test(d.path)) continue
+    const branche = brancheReception(d.id)
+    // Le marqueur de réception reste sur le dépôt initial. Ne pas écrire prNumber : les statistiques de relecture
+    // comptent seulement les PR de train. Une fermeture manuelle est respectée.
+    const deja = lirePr(branche)
+    if (deja) {
+      await db.update(workSubmission).set({ train: branche }).where(eq(workSubmission.id, d.id))
+      continue
+    }
+    const auteur = d.handle.slice(4)
+    const chemin = join(DEPOT, d.path)
+    const distante = `origin/${branche}`
+    if (commande(['git', 'rev-parse', '--verify', distante], DEPOT, true).ok) {
+      // Crash après push, avant la création de PR : réutiliser uniquement l'arbre attendu.
+      placer(branche, distante)
+      const depart = pointDeDepart(distante)
+      if (
+        git('diff', '--name-only', depart, 'HEAD') !== d.path ||
+        !existsSync(chemin) ||
+        readFileSync(chemin, 'utf8') !== d.content
+      )
+        continue
+    } else {
+      placer(branche, 'origin/main')
+      if (existsSync(chemin)) continue
+      mkdirSync(dirname(chemin), { recursive: true })
+      writeFileSync(chemin, d.content)
+      git('add', '--', d.path)
+      git(
+        'commit',
+        '--quiet',
+        `--author=${signature(auteur)}`,
+        '-m',
+        `Aperçu de proposition externe ${d.node} (non admise)\n\nBugDeLoi-Family: local-autre\nBugDeLoi-Origine: dépôt externe non vérifié « ${auteur} »`,
+      )
+      git('push', '--quiet', 'origin', `HEAD:refs/heads/${branche}`)
+    }
+    const url = commande(
+      [
+        'gh',
+        'pr',
+        'create',
+        '--repo',
+        REPO,
+        '--base',
+        'main',
+        '--head',
+        branche,
+        '--draft',
+        '--title',
+        `[Proposition externe] ${d.node}`,
+        '--body',
+        `Proposition de « ${auteur} » (pseudo déclaré non vérifié). Le serveur a compilé la traduction et passé les tests de l’auteur. Les tests aveugles et la relecture restent à faire. **Cette PR ne sera jamais fusionnée :** une traduction admise partira dans un train distinct.\n\nTâche : \`${d.taskId}\`.`,
+      ],
+      RACINE,
+    ).sortie
+    const numero = Number(/\/pull\/(\d+)/.exec(url)?.[1])
+    if (!Number.isSafeInteger(numero) || numero <= 0) throw Error('Numéro de réception invalide')
+    await db.update(workSubmission).set({ train: branche }).where(eq(workSubmission.id, d.id))
+    log(`réception ouverte : ${url}`)
+    creees++
+    ouvertes++
+  }
+}
+
 async function passage() {
   preparerDepot()
-  const rappelees = dryRun ? 0 : await rappelerExclusions()
-  if (rappelees > 0) log(`${rappelees} fiche(s) sans interface rappelée(s) pour critique`)
+  const externes = dryRun ? 0 : await rappelerTraductionsExternes()
+  if (externes) log(`${externes} dépôt(s) externe(s) rappelé(s) pour tests aveugles`)
+  const rappelees = dryRun ? 0 : await rappelerSansCritique()
+  if (rappelees > 0) log(`${rappelees} fiche(s) rappelée(s) pour critique`)
   const branches = await db
     .selectDistinct({ train: workSubmission.train })
     .from(workSubmission)
@@ -1408,10 +1581,12 @@ async function passage() {
     process.exitCode = 1
   }
   git('fetch', '--quiet', 'origin')
+  // Les trains gardent leur capacité ; les aperçus sont servis ensuite, avec leur propre budget.
   for (const role of ['analyst', 'translate', 'analyst', 'translate'] as const) {
     if (ouverts >= REGLAGES.trainsOuverts || bloques >= REGLAGES.trainsBloques) break
     if (await ouvrir(role)) ouverts++
   }
+  if (!dryRun) await receptions()
 }
 
 if (import.meta.main) {

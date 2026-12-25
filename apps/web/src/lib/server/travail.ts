@@ -2,11 +2,11 @@
  * Guichet MCP : une tâche complète à la fois, un formulaire à rendre, un verdict immédiat et la tâche suivante.
  *
  * Parcours d'une analyse :
- * 1. un petit modèle classe les passages et relève les règles non chiffrées. S'il ne voit rien à calculer, sa fiche passe
+ * 1. un agent qui le souhaite classe les passages et relève les règles non chiffrées. S'il ne voit rien à calculer, sa fiche passe
  *    devant le critique du point 3 : aucun modèle n'exclut seul un article du corpus ;
- * 2. sinon un modèle fort écrit la fiche, avec ce classement à vérifier. Il peut aussi prendre un article non classé ;
- * 3. un critique fort d'une autre famille cherche des contre-exemples et corrige ; un second critique passe après lui ;
- * 4. si la relecture met la fiche en cause, l'intégrateur la rend et un modèle fort la corrige avec la remarque, puis elle
+ * 2. sinon un autre agent écrit la fiche, avec ce classement à vérifier. Il peut aussi prendre un article non classé ;
+ * 3. un critique d'une autre famille cherche des contre-exemples et corrige ; un second critique passe après lui ;
+ * 4. si la relecture met la fiche en cause, l'intégrateur la rend et un autre agent la corrige avec la remarque, puis elle
  *    repasse devant un critique.
  * Un avis d'agent est un filtre, jamais un marqueur de preuve (AGENTS.md §4.2).
  *
@@ -91,9 +91,9 @@ import { exclusionsNonRelues } from './analyses.ts'
 import { articlesLies, ciblesDe, texteLies } from './articles-lies.ts'
 import {
   claimOneInTx,
+  classementDuBail,
   depotDuCycle,
   FICHE_RELUE,
-  fortParDefaut,
   logDeskEvent,
   PRIORITE_CRITIQUE,
   type Tx,
@@ -131,13 +131,11 @@ const now = sql`statement_timestamp()`
 export const DEPOTS_PAR_SESSION = 12
 /** Refus successifs avant de confier la tâche à un autre agent. */
 export const REFUS_MAX = 6
-/** `redaction` : article trié par un petit modèle, à écrire par un modèle fort. `seconde` et `arbitrage` : traductions. */
+/** `redaction` : article trié, à rédiger. `seconde` et `arbitrage` : traductions. */
 const PRIORITE = { redaction: 5, seconde: 10, arbitrage: 20, critique: PRIORITE_CRITIQUE } as const
 /** Préfixe du pseudo d'un dépôt reçu sans compte GitHub. */
 export const ORIGINE_API = 'api:'
-/** Passages de critique avant la PR, si chacun trouve encore un défaut. */
-export const TOURS_DE_CRITIQUE = 3
-/** Passages au-delà desquels des critiques qui se contredisent sur une fiche sans interface la mettent en pause. */
+/** Passages au-delà desquels des critiques qui se contredisent sur une fiche la mettent en pause. */
 export const TOURS_DE_DESACCORD = 6
 
 type Famille = (typeof DESK_FAMILIES)[number]
@@ -149,6 +147,8 @@ export interface Identite {
   session: string
   /** Travail demandé par l'agent. Vide : le guichet choisit et passe à l'autre s'il n'y a plus rien. */
   role?: Role | 'proposer'
+  /** L’agent choisit explicitement le classement seul. */
+  tri?: boolean
 }
 
 const PSEUDO = /^(?=.{1,39}$)[a-z0-9]+(?:-[a-z0-9]+)*$/i
@@ -184,7 +184,11 @@ export function lireIdentite(args: Record<string, unknown>): Identite {
     famille: connue === 'local-autre' ? (DESK_FAMILIES.find((f) => f === declaree) ?? 'local-autre') : connue,
     modele: modele || 'inconnu',
     session: SESSION.test(session) ? session : randomUUID(),
-    ...(ROLES[texte(args.role).toLowerCase()] ? { role: ROLES[texte(args.role).toLowerCase()] } : {}),
+    ...(['classer', 'tri'].includes(texte(args.role).toLowerCase())
+      ? { role: 'analyst' as const, tri: true }
+      : ROLES[texte(args.role).toLowerCase()]
+        ? { role: ROLES[texte(args.role).toLowerCase()] }
+        : {}),
   }
 }
 
@@ -199,9 +203,8 @@ const ROLES: Record<string, Role | 'proposer'> = {
 }
 
 /** Une session garde le même travail : son contexte lui sert. Sans demande, une sur deux traduit, l'autre analyse. */
-/** Un petit modèle ne fait que du classement. */
-export function ordreDesRoles(identite: Pick<Identite, 'role' | 'session' | 'modele'>): Role[] {
-  if (!fortParDefaut(identite.modele)) return ['analyst']
+export function ordreDesRoles(identite: Pick<Identite, 'role' | 'session' | 'tri'>): Role[] {
+  if (identite.tri) return ['analyst']
   const traduit = Number.parseInt(sha256Hex(identite.session).slice(0, 2), 16) % 2 === 0
   const premier = identite.role ?? (traduit ? 'translate' : 'analyst')
   return premier === 'translate' ? ['translate', 'analyst'] : ['analyst', 'translate']
@@ -681,7 +684,7 @@ export async function signalerFiche(tx: Tx, payload: Ligne['payload'], constat: 
         ...deja.payload,
         revision: {
           ...revision,
-          // Un défaut signalé demande un modèle fort dès le départ.
+          // Un défaut signalé demande une rédaction, pas un classement seul.
           exclusion: undefined,
           motif: `${revision.motif}\n${constat}`,
           publie: revision.publie ?? revision.motif,
@@ -863,84 +866,6 @@ export async function evaluerConsignes(database: Db): Promise<void> {
   }
 }
 
-/** Attente d'un critique au-delà de laquelle une fiche part à la relecture sans lui. */
-export const ATTENTE_CRITIQUE_MS = 2 * 60 * 60_000
-
-/**
- * Les modèles forts ont des quotas : sans eux, les fiches s'accumuleraient. Une fiche qui attend depuis deux heures et
- * passe tous les contrôles part donc à la relecture, qui reste obligatoire. La PR dit qu'aucun critique ne l'a vue.
- */
-export async function libererCritiques(database: Db): Promise<number> {
-  const avant = new Date(Date.now() - ATTENTE_CRITIQUE_MS)
-  let parties = 0
-  // Une fiche ancienne ou fautive reste en attente : on la dépasse, sinon elle cacherait les suivantes.
-  for (let apres = 0; parties < LOT_CRITIQUES; ) {
-    const page = await enAttente(database, avant, apres)
-    for (const ligne of page) {
-      apres = ligne.depot.id
-      if (parties < LOT_CRITIQUES && (await liberer(database, ligne))) parties++
-    }
-    if (page.length < LOT_CRITIQUES) break
-  }
-  if (parties > 0) console.log(`[guichet MCP] ${parties} fiche(s) parties sans critique après deux heures`)
-  return parties
-}
-
-const LOT_CRITIQUES = 40
-const enAttente = (database: Db, avant: Date, apres: number) =>
-  database
-    .select({ depot: workSubmission, texte: legalArticle.contentHtml, sha256: legalArticle.textSha256 })
-    .from(workSubmission)
-    .innerJoin(legalArticle, eq(legalArticle.id, workSubmission.node))
-    .where(
-      and(
-        eq(workSubmission.status, 'a_critiquer'),
-        lte(workSubmission.createdAt, avant),
-        gt(workSubmission.id, apres),
-      ),
-    )
-    .orderBy(asc(workSubmission.id))
-    .limit(LOT_CRITIQUES)
-
-type EnAttente = Awaited<ReturnType<typeof enAttente>>[number]
-
-/** Envoie une fiche à la relecture sans critique. `false` : fiche à reprendre, ou tenue par un agent. */
-async function liberer(database: Db, { depot, texte, sha256 }: EnAttente): Promise<boolean> {
-  const form = depot.form as FicheForm
-  const segments = decouper(texte)
-  if (sha256 !== depot.textSha256 || (form.lecture ?? 1) < LECTURE) return false
-  // Une fiche qui n'a pas d'interface retire l'article de la file de traduction : elle attend toujours un critique.
-  if (sansInterface(form)) return false
-  // La relecture finale est faite par ChatGPT : une interface d'un petit modèle, ou de la même famille, attend un critique.
-  if (!fortParDefaut(depot.model) || depot.family === 'openai') return false
-  if (controler(form, segments, relever(segments)).length > 0) return false
-  return database.transaction(async (tx) => {
-    // La tâche doit être libre, et toujours en attente de critique : sinon un agent s'en occupe.
-    const [tache] = await tx
-      .update(deskTask)
-      .set({ ...libre, priority: 0, releaseReason: 'submitted', completedAt: now })
-      .where(
-        and(
-          eq(deskTask.id, depot.taskId),
-          eq(deskTask.priority, PRIORITE.critique),
-          isNull(deskTask.completedAt),
-          or(isNull(deskTask.leaseDigest), lte(deskTask.leaseExpiresAt, now)),
-          // Même garde qu'à la prise : l'article est toujours en vigueur, dans la version lue.
-          currentDeskTask,
-        ),
-      )
-      .returning({ id: deskTask.id })
-    if (!tache) return false
-    const retenus = await tx
-      .update(workSubmission)
-      .set({ status: 'retenue' })
-      .where(and(eq(workSubmission.id, depot.id), eq(workSubmission.status, 'a_critiquer')))
-      .returning({ id: workSubmission.id })
-    if (retenus.length === 0) throw new Error(`Dépôt ${depot.id} changé pendant sa libération`)
-    return true
-  }, readWrite)
-}
-
 /** Reprises ouvertes à la fois : le reste du corpus et les quotas passent avant ces 5 400 fiches. */
 const REPRISES_OUVERTES = 8
 const MOTIF_EXCLUSION =
@@ -1073,7 +998,6 @@ async function examinerAuBesoin(database: Db): Promise<void> {
   examen ??= toutFinir({
     traductions: () => examinerTraductions(database),
     consignes: () => evaluerConsignes(database),
-    critiques: () => libererCritiques(database),
     exclusions: () => reprendreExclusions(database),
   })
     .then((reussi) => {
@@ -1094,13 +1018,11 @@ function obstacle(legiarti: string): string | null {
   return pris ? `Le nom « ${pris} » existe déjà dans le corpus : l'interface change de noms` : null
 }
 
-/**
- * Un modèle fort écarté pour ses validations garde une session sur cinq : sans nouvelle validation, son résultat ne
- * pourrait plus jamais changer.
- */
-export function accesCritique(mesure: boolean | null, { modele, session }: Identite): boolean {
-  if (mesure !== false) return mesure ?? fortParDefaut(modele)
-  return fortParDefaut(modele) && Number.parseInt(sha256Hex(`critique:${session}`).slice(0, 8), 16) % 5 === 0
+/** Les performances observées règlent la fréquence des critiques. Les modèles inconnus peuvent commencer ; un
+ * modèle écarté garde une session sur cinq pour s'améliorer. Ce n'est pas une attestation d'identité. */
+export function accesCritique(mesure: boolean | null, { session }: Identite): boolean {
+  if (mesure !== false) return true
+  return Number.parseInt(sha256Hex(`critique:${session}`).slice(0, 8), 16) % 5 === 0
 }
 
 export async function prendreTravail(database: Db, identite: Identite): Promise<Remise> {
@@ -1108,7 +1030,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
   await examinerAuBesoin(database)
   // Ses validations passées décident s'il critique ; un relevé indisponible laisse la règle par défaut.
   const releve = await workStats(database).catch(() => null)
-  const fort = accesCritique(peutCritiquer(releve?.rows ?? [], identite.modele), identite)
+  const critique = accesCritique(peutCritiquer(releve?.rows ?? [], identite.modele), identite)
   const { session, pseudo, famille, modele, role } = identite
   // Premier appel du processus : lecture de tout le corpus, à faire avant d'ouvrir la transaction.
   nomPris('')
@@ -1130,6 +1052,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
       model: modele,
       directives: [],
       refusals: 0,
+      tri: identite.tri === true,
       ...(role ? { role } : {}),
     }
     // Réponse perdue : la session tient déjà un bail. Elle retrouve sa tâche sous un nouveau jeton.
@@ -1177,7 +1100,7 @@ export async function prendreTravail(database: Db, identite: Identite): Promise<
           role: travail,
           family: famille,
           context,
-          fort,
+          critique,
         })
         if (!claim) break
         const { id, node } = claim.task
@@ -1278,7 +1201,7 @@ async function remettre(
     )
     return { etat: 'tache', bail, session, id, texte }
   }
-  if (!fortParDefaut(context.model)) return { etat: 'tache', bail, session, id, texte: texteTri(source) }
+  if (classementDuBail(context)) return { etat: 'tache', bail, session, id, texte: texteTri(source) }
   const candidate = await aCritiquer(tx, id, source.sha256)
   // Le critique reçoit les mêmes extraits que l'auteur, même si LEGI a changé entre-temps.
   let extraits = candidate ? tache?.payload.lies : undefined
@@ -1434,6 +1357,9 @@ function identiteDuBail(row: Ligne): Identite {
     modele: row.leaseContext?.model ?? 'inconnu',
     session: row.leaseContext?.session ?? randomUUID(),
     ...(row.leaseContext?.role ? { role: row.leaseContext.role } : {}),
+    ...(row.role === 'analyst' && row.leaseContext && classementDuBail(row.leaseContext)
+      ? { tri: true }
+      : {}),
   }
 }
 const journal = (tx: Tx, row: Ligne, reason: 'submitted' | 'other' | 'text_mismatch') =>
@@ -1446,8 +1372,8 @@ const journal = (tx: Tx, row: Ligne, reason: 'submitted' | 'other' | 'text_misma
   })
 
 /**
- * Bail pris avant un changement de règle : un petit modèle qui tient autre chose qu'un classement, ou un critique de la même
- * famille que l'auteur. La tâche repart au lieu d'accepter ce dépôt.
+ * Un bail de classement ne peut pas se transformer en bail de rédaction, ni un critique se relire lui-même.
+ * La famille est déclarative, le rôle du bail et les étapes sont imposés par le serveur.
  */
 async function horsRole(tx: Tx, row: Ligne, identite: Identite): Promise<boolean> {
   const sha256 = row.payload.legal_units[0]?.text_sha256 ?? ''
@@ -1455,8 +1381,18 @@ async function horsRole(tx: Tx, row: Ligne, identite: Identite): Promise<boolean
     const candidate = await aCritiquer(tx, row.id, sha256)
     if (candidate?.depot.family === identite.famille) return true
   }
-  // Dépôt de /api/traductions : admis sans habilitation, à cause de son origine et non d'une famille déclarée.
-  if (fortParDefaut(identite.modele) || row.leaseContext?.origine) return false
+  if (row.role === 'translate') {
+    const deja = await lectures(tx, row.id, sha256)
+    const [code, tests] = deja
+    if (
+      code &&
+      !tests &&
+      !(await aCorriger(tx, row.id, sha256)) &&
+      (code.family === identite.famille || code.session === identite.session)
+    )
+      return true
+  }
+  if (!identite.tri) return false
   if (row.role === 'translate' || (row.payload.revision && !row.payload.revision.exclusion)) return true
   const [depot] = await tx
     .select({ id: workSubmission.id })
@@ -1629,7 +1565,7 @@ export async function deposerTravail(database: Db, bail: string, formulaire: unk
     : deposerAnalyse(database, bail, formulaire)
 }
 
-/** Classement d'un petit modèle. Sans rien à calculer, un critique le contrôle ; sinon un modèle fort écrit la fiche. */
+/** Classement demandé explicitement. Sans rien à calculer, un critique le contrôle ; sinon un autre agent rédige. */
 async function deposerTri(
   tx: Tx,
   row: Ligne,
@@ -1649,7 +1585,7 @@ async function deposerTri(
       { code: 'ELEMENT_DOUBLE', message: `Garde une seule ligne pour ${[...new Set(doubles)].join(', ')}.` },
     ])
   const seul = sansInterface(form)
-  // Quand un modèle fort écrit ensuite la fiche, les effets relevés ici ne sont qu'une aide.
+  // Quand un autre agent écrit ensuite la fiche, les effets relevés ici ne sont qu'une aide.
   const erreurs = (seul ? controler : controlerClassement)(form, parts, relever(parts)).map((e) =>
     e.code === 'REGLE_ECARTEE'
       ? {
@@ -1775,7 +1711,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
       return refuser(tx, row, identite, [
         { code: 'FICHE_ANCIENNE', message: candidate ? FICHE_ANCIENNE : FICHE_ANCIENNE_A_CORRIGER },
       ])
-    if (!fortParDefaut(identite.modele) && !base && (!row.payload.revision || row.payload.revision.exclusion))
+    if (identite.tri && !base && (!row.payload.revision || row.payload.revision.exclusion))
       return deposerTri(tx, row, identite, source, bail, formulaire)
     // Un formulaire complet reste accepté : c'est le seul choix quand il n'y a pas encore de fiche.
     const change = base && demande !== undefined ? modifier(base, demande) : null
@@ -1833,7 +1769,7 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         ...candidate.depot.divergences,
         ...critiques,
       ])
-      if (tour >= TOURS_DE_DESACCORD && sansInterface(form)) {
+      if (tour >= TOURS_DE_DESACCORD) {
         // Ni publiée ni exclue : l'article garde son état, et le dossier attend l'orchestrateur avec toutes les critiques.
         const verdict = await soumettreAuCritique(tx, row, identite, suivant, tour)
         await tx.update(deskTask).set({ priority: PAUSE.desaccord }).where(eq(deskTask.id, row.id))
@@ -1842,11 +1778,8 @@ async function deposerAnalyse(database: Db, bail: string, formulaire: unknown): 
         )
         return verdict
       }
-      // Une fiche sans interface ne part jamais sur la parole du dernier critique : un autre doit encore l'approuver.
-      return tour >= TOURS_DE_CRITIQUE && !sansInterface(form)
-        ? // Dernier passage : la fiche part quand même, signalée dans la PR comme non confirmée.
-          retenir(tx, row, identite, { ...suivant, reviewRound: tour })
-        : soumettreAuCritique(tx, row, identite, suivant, tour)
+      // Toute modification réclame une nouvelle lecture, quelle que soit la famille du correcteur.
+      return soumettreAuCritique(tx, row, identite, suivant, tour)
     }
     if (refusee)
       return soumettreAuCritique(
