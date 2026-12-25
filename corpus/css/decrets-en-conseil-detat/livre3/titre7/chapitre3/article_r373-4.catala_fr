@@ -1,0 +1,180 @@
+#### Article R373-4|LEGIARTI000006749501
+
+Les prestations de sécurité sociale dues, en application des dispositions de l'article L. 962-5 du code du travail et du décret n° 75-454 du 2 juin 1975, aux stagiaires bénéficiaires d'un congé de formation sont exclusives des indemnités prévues par le présent chapitre.
+
+Interface `CssR373_4@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération CssR373_4DroitPrestationsVisees:
+  -- PrestationsDues
+  -- PrestationsNonDues
+  -- RattachementNonTranche
+
+déclaration énumération CssR373_4IssueIndemnitesChapitreExclues:
+  -- IndemnitesChapitreExcluesDéterminé contenu booléen
+  -- IndemnitesChapitreExcluesHorsChamp
+  -- IndemnitesChapitreExcluesDonnéeManquante
+  -- IndemnitesChapitreExcluesÀQualifier
+
+déclaration champ d'application CssR373_4:
+  entrée date_d_application contenu date
+  entrée stagiaire_conge_formation contenu optionnel de booléen
+  entrée droit_prestations_visees contenu optionnel de CssR373_4DroitPrestationsVisees
+  résultat indemnites_chapitre_exclues contenu CssR373_4IssueIndemnitesChapitreExclues
+
+champ d'application CssR373_4:
+  # Article R373-4, LEGIARTI000006749501 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article R373-4, A1 : Seules les prestations dues au stagiaire en congé de formation excluent les indemnités.
+  définition indemnites_chapitre_exclues égal à
+   selon stagiaire_conge_formation sous forme
+   -- Absent : IndemnitesChapitreExcluesDonnéeManquante
+   -- Présent contenu stage : (si non stage alors IndemnitesChapitreExcluesHorsChamp sinon
+   (selon droit_prestations_visees sous forme
+   -- Absent : IndemnitesChapitreExcluesDonnéeManquante
+   -- Présent contenu droit : (selon droit sous forme
+   -- PrestationsDues : IndemnitesChapitreExcluesDéterminé contenu vrai
+   -- PrestationsNonDues : IndemnitesChapitreExcluesDéterminé contenu faux
+   -- RattachementNonTranche : IndemnitesChapitreExcluesÀQualifier)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR373_4DroitAcquis:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4DroitAcquis:
+  # Cas d'essai synthétique (Article R373-4) : Droit acquis selon A1
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu vrai
+  définition cas.droit_prestations_visees égal à Présent contenu PrestationsDues
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR373_4AucunDroit:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4AucunDroit:
+  # Cas d'essai synthétique (Article R373-4) : Aucun droit selon A1
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu vrai
+  définition cas.droit_prestations_visees égal à Présent contenu PrestationsNonDues
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR373_4RenvoiIncertain:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4RenvoiIncertain:
+  # Cas d'essai synthétique (Article R373-4) : Renvoi incertain selon A1
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu vrai
+  définition cas.droit_prestations_visees égal à Présent contenu RattachementNonTranche
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR373_4DroitInconnu:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4DroitInconnu:
+  # Cas d'essai synthétique (Article R373-4) : Droit inconnu selon A1
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu vrai
+  définition cas.droit_prestations_visees égal à Absent
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR373_4SansCongé:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4SansCongé:
+  # Cas d'essai synthétique (Article R373-4) : Sans congé selon A1
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu faux
+  définition cas.droit_prestations_visees égal à Absent
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR373_4CongéInconnu:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4CongéInconnu:
+  # Cas d'essai synthétique (Article R373-4) : Congé inconnu selon A1
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Absent
+  définition cas.droit_prestations_visees égal à Présent contenu PrestationsDues
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR373_4AveugleDues:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4AveugleDues:
+  # Cas d'essai synthétique (Article R373-4) : Le droit suffit même avant versement.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu vrai
+  définition cas.droit_prestations_visees égal à Présent contenu PrestationsDues
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR373_4AveugleNonDues:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4AveugleNonDues:
+  # Cas d'essai synthétique (Article R373-4) : Sans droit l’exclusion ne joue pas.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu vrai
+  définition cas.droit_prestations_visees égal à Présent contenu PrestationsNonDues
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR373_4AveugleHorsCongé:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4AveugleHorsCongé:
+  # Cas d'essai synthétique (Article R373-4) : Le congé fait défaut quel que soit le droit.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu faux
+  définition cas.droit_prestations_visees égal à Absent
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR373_4AveugleStatutInconnu:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4AveugleStatutInconnu:
+  # Cas d'essai synthétique (Article R373-4) : Le droit seul ne situe pas le stagiaire dans le champ.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Absent
+  définition cas.droit_prestations_visees égal à Présent contenu PrestationsDues
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR373_4AveugleDroitInconnu:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4AveugleDroitInconnu:
+  # Cas d'essai synthétique (Article R373-4) : Le congé seul ne suffit pas.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu vrai
+  définition cas.droit_prestations_visees égal à Absent
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR373_4AveugleRattachement:
+  cas champ d'application CssR373_4
+
+champ d'application TestCssR373_4AveugleRattachement:
+  # Cas d'essai synthétique (Article R373-4) : Le rattachement juridique reste à trancher.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.stagiaire_conge_formation égal à Présent contenu vrai
+  définition cas.droit_prestations_visees égal à Présent contenu RattachementNonTranche
+  assertion (cas.indemnites_chapitre_exclues = (IndemnitesChapitreExcluesÀQualifier))
+
+```
