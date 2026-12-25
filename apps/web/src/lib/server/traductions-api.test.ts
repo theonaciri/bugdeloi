@@ -24,12 +24,14 @@ const poster = async (corps: unknown, type = 'application/json', article = legia
 }
 
 test('un dépôt mal formé est refusé avant toute réservation', async () => {
-  const bon = { auteur: 'marie', famille: 'humain', traduction: {} }
+  const bon = { auteur: 'marie', version: { fiche: 'f', texte: 't' }, traduction: {} }
   expect(await poster(bon, 'application/json', 'x')).toEqual([404, 'article_inconnu'])
   expect(await poster(bon, 'text/plain')).toEqual([415, 'json_attendu'])
   expect(await poster('{')).toEqual([400, 'json_invalide'])
   expect(await poster({ ...bon, auteur: 'Marie Dupont' })).toEqual([400, 'auteur_invalide'])
-  expect(await poster({ ...bon, traduction: [] })).toEqual([400, 'traduction_absente'])
+  expect(await poster({ ...bon, version: undefined })).toEqual([400, 'version_absente'])
+  for (const traduction of [[], null, { alerte_fiche: 'x'.repeat(60) }, { lire_partie: 2 }, { regles: 'x' }])
+    expect(await poster({ ...bon, traduction })).toEqual([400, 'traduction_invalide'])
   // Aucune interface figée pour cet identifiant : rien n'est réservé.
   expect(await poster(bon)).toEqual([409, 'traduction_indisponible'])
 })

@@ -10,14 +10,21 @@ const headers = { 'cache-control': CACHE.none }
 const LEGIARTI = /^LEGIARTI\d{12}$/
 const PSEUDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i
 
+const CHAMPS = ['internes', 'regles', 'tests']
+const formulaire = (v: unknown): v is Record<string, unknown[]> =>
+  !!v &&
+  typeof v === 'object' &&
+  !Array.isArray(v) &&
+  Object.entries(v).every(([champ, liste]) => CHAMPS.includes(champ) && Array.isArray(liste))
+
 const refus = (status: number, error: string) => deskError(status, error, headers)
 
 export const GET: RequestHandler = async ({ params }) => {
   const garde = guardDesk()
   if (garde) return garde
   if (!LEGIARTI.test(params.legiarti)) return refus(404, 'article_inconnu')
-  const consignes = await consignesExternes(travailDb(), params.legiarti)
-  if (consignes === null) return refus(404, 'sans_interface')
+  const remise = await consignesExternes(travailDb(), params.legiarti)
+  if (remise === null) return refus(404, 'sans_interface')
   return json(
     {
       legiarti: params.legiarti,
@@ -25,12 +32,11 @@ export const GET: RequestHandler = async ({ params }) => {
         methode: 'POST',
         corps: {
           auteur: 'pseudo (lettres, chiffres, tirets)',
-          famille: 'humain, ou la famille du modèle',
-          modele: 'obligatoire sauf pour famille « humain »',
-          traduction: '{ internes, regles, tests }, comme décrit dans les consignes',
+          version: 'recopier « version » ci-dessous',
+          traduction: '{ internes, regles, tests }, comme décrit dans les consignes, et rien d’autre',
         },
       },
-      consignes,
+      ...remise,
     },
     { headers },
   )
@@ -47,23 +53,23 @@ export const POST: RequestHandler = async ({ params, request }) => {
   } catch {
     return refus(400, 'json_invalide')
   }
-  const texte = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-  const auteur = texte(corps.auteur)
-  const famille = texte(corps.famille).toLowerCase()
+  const auteur = typeof corps.auteur === 'string' ? corps.auteur.trim() : ''
   if (auteur.length > 35 || !PSEUDO.test(auteur)) return refus(400, 'auteur_invalide')
-  const { traduction } = corps
-  if (!traduction || typeof traduction !== 'object' || Array.isArray(traduction))
-    return refus(400, 'traduction_absente')
+  const version = Object(corps.version) as { fiche?: unknown; texte?: unknown }
+  if (typeof version.fiche !== 'string' || typeof version.texte !== 'string')
+    return refus(400, 'version_absente')
+  // Formulaire strict : les autres champs du guichet (alerte sur la fiche…) ne sont pas ouverts sans compte.
+  const traduction = corps.traduction
+  if (!formulaire(traduction)) return refus(400, 'traduction_invalide')
 
   const depot = await deposerExterne(travailDb(), {
     legiarti: params.legiarti,
     auteur: auteur.toLowerCase(),
-    famille,
-    modele: texte(corps.modele) || famille,
+    version: { fiche: version.fiche, texte: version.texte },
     traduction,
   })
   if (depot.etat === 'indisponible') return refus(409, 'traduction_indisponible')
-  if (depot.etat === 'modele_refuse') return refus(403, 'modele_non_habilite')
+  if (depot.etat === 'contrat_change') return refus(409, 'version_changee')
   if (depot.etat === 'refuse')
     return json(
       { error: 'a_corriger', points: depot.erreurs.map((e) => e.message) },

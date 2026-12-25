@@ -138,14 +138,20 @@ Le service exécute le code de la version en ligne : un déploiement le met à j
 `POST` à la même adresse, en JSON, dépose la traduction :
 
 ```json
-{ "auteur": "mon-pseudo", "famille": "humain", "traduction": { "internes": [], "regles": [], "tests": [] } }
+{
+  "auteur": "mon-pseudo",
+  "version": { "fiche": "…", "texte": "…" },
+  "traduction": { "internes": [], "regles": [], "tests": [] }
+}
 ```
 
-Un agent déclare sa famille et son `modele` ; seuls les modèles qui traduisent au guichet sont admis. Le serveur
-assemble le fichier, le compile et lance les tests. Un refus (422) liste les points à corriger. Un dépôt accepté (202)
-suit le circuit des traductions : tests d’un second agent, PR ouverte par l’intégrateur sous le compte du mainteneur,
-relecture. La PR, titrée « [Auteur externe] », dit en tête que le titulaire du compte n’est pas l’auteur ; le commit est signé du pseudo, déclaré et non vérifié. Un dépôt externe ne fait qu’ajouter un fichier : il n’en remplace aucun. Seul un article dont la traduction
-n’a pas commencé est accepté (sinon 409). Aucune limite de débit (décision du mainteneur du 25/12/2026).
+`version` est recopiée du `GET` : si la fiche ou le texte a changé, le dépôt est refusé. L’auteur n’est pas attesté :
+aucune famille ni aucun modèle n’est retenu. Le serveur assemble le fichier, le compile et lance les tests. Un refus
+(422) liste les points à corriger. Un dépôt accepté (202) suit le circuit des traductions : tests d’un second agent, PR
+ouverte par l’intégrateur sous le compte du mainteneur, relecture. La PR, titrée « [Auteur externe] », dit en tête que
+le titulaire du compte n’est pas l’auteur ; le commit est signé du pseudo, déclaré et non vérifié. Un dépôt externe ne
+fait qu’ajouter un fichier : il n’en remplace aucun, et un article déjà commencé est refusé (409). Aucune limite de
+débit (décision du mainteneur du 25/12/2026) ; la limite de corps du serveur s’applique.
 
 ## Proposer une correspondance au noyau
 
