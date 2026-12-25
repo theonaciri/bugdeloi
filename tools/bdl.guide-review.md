@@ -88,3 +88,9 @@ Relis toute la PR au premier passage : une remarque de fond découverte au secon
 Au second passage, contrôle le diff depuis le commit déjà relu, rejoue les cas qui bloquaient et, quand
 le correctif te convient, clôt chacun de tes fils corrigés : la garde exige tous les fils résolus avant
 la fusion.
+
+### Cas d'audit, seulement si pertinent
+
+Pour un article déjà audité : `python3 replications/audit-corpus/bench.py find --legi LEGIARTI…`.
+Ne charge ni le CSV ni le catalogue entier. Voir le [banc et son protocole](../replications/audit-corpus/README.md) ;
+pour évaluer un modèle, ne lui donner que la sortie de `packet`, jamais le corrigé.
