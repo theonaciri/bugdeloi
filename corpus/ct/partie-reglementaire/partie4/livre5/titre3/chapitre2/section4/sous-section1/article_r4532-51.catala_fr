@@ -1,0 +1,274 @@
+#### Article R4532-51|LEGIARTI000018529476
+
+Le plan général de coordination tenu sur le chantier est conservé par le maître d'ouvrage pendant une durée de cinq années à compter de la date de réception de l'ouvrage.
+
+Interface `TravR4532_51@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravR4532_51FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération TravR4532_51IssueDateFinConservationPlan:
+  -- DateFinConservationPlanDéterminé contenu date
+  -- DateFinConservationPlanHorsChamp
+  -- DateFinConservationPlanDonnéeManquante
+  -- DateFinConservationPlanÀQualifier
+
+déclaration énumération TravR4532_51Lecture1:
+  -- Lecture1Choix1
+  -- Lecture1Choix2
+
+déclaration champ d'application TravR4532_51:
+  entrée date_d_application contenu date
+  entrée operation_premiere_ou_deuxieme_categorie_avec_pgc contenu optionnel de booléen
+  entrée reception_ouvrage contenu TravR4532_51FaitDaté
+  entrée appréciation_lecture_1 contenu optionnel de TravR4532_51Lecture1
+  résultat date_fin_conservation_plan contenu TravR4532_51IssueDateFinConservationPlan
+
+champ d'application TravR4532_51:
+  # Article R4532-51, LEGIARTI000018529476 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R4532-51, A1 : Le maître d'ouvrage conserve le plan cinq années depuis la réception. Les deux lectures peuvent diverger pour le 29 février.
+  définition date_fin_conservation_plan égal à
+  si (selon operation_premiere_ou_deuxieme_categorie_avec_pgc sous forme -- Présent contenu actif : non actif -- Absent : faux) alors DateFinConservationPlanHorsChamp
+  sinon (selon reception_ouvrage sous forme
+  -- FaitNonAccompli : DateFinConservationPlanHorsChamp
+  -- FaitLe contenu debut :
+  (si (selon operation_premiere_ou_deuxieme_categorie_avec_pgc sous forme -- Présent contenu actif : actif -- Absent : faux) alors
+  # Article R4532-51, A1 : Le maître d'ouvrage conserve le plan cinq années depuis la réception. Les deux lectures peuvent diverger pour le 29 février.
+  (si (Date.ajout_arrondi_inférieur de debut, 5 an) = (Date.ajout_arrondi_supérieur de debut, 5 an) alors DateFinConservationPlanDéterminé contenu (Date.ajout_arrondi_inférieur de debut, 5 an)
+  sinon (selon appréciation_lecture_1 sous forme
+  -- Absent : DateFinConservationPlanÀQualifier
+  # Article R4532-51, A1 : Le maître d'ouvrage conserve le plan cinq années depuis la réception. Les deux lectures peuvent diverger pour le 29 février.
+  -- Présent contenu choix : (si choix = Lecture1Choix1 alors DateFinConservationPlanDéterminé contenu (Date.ajout_arrondi_inférieur de debut, 5 an) sinon DateFinConservationPlanDéterminé contenu (Date.ajout_arrondi_supérieur de debut, 5 an))))
+  sinon DateFinConservationPlanDonnéeManquante)
+  -- n'importe quel : DateFinConservationPlanDonnéeManquante)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravR4532_51Veille:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51Veille:
+  # Cas d'essai synthétique (Article R4532-51) : Même jour en février
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2024-02-28|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDéterminé contenu |2029-02-28|))
+
+#[test]
+déclaration champ d'application TestTravR4532_51JourIntercalaire:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51JourIntercalaire:
+  # Cas d'essai synthétique (Article R4532-51) : Deux échéances possibles
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_51Lendemain:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51Lendemain:
+  # Cas d'essai synthétique (Article R4532-51) : Même jour en mars
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2024-03-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDéterminé contenu |2029-03-01|))
+
+#[test]
+déclaration champ d'application TestTravR4532_51FinFévrier:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51FinFévrier:
+  # Cas d'essai synthétique (Article R4532-51) : Lecture basse
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix1
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDéterminé contenu |2029-02-28|))
+
+#[test]
+déclaration champ d'application TestTravR4532_51DébutMars:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51DébutMars:
+  # Cas d'essai synthétique (Article R4532-51) : Lecture haute
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix2
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDéterminé contenu |2029-03-01|))
+
+#[test]
+déclaration champ d'application TestTravR4532_51DateInconnue:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51DateInconnue:
+  # Cas d'essai synthétique (Article R4532-51) : Date nécessaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravR4532_51SansRéception:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51SansRéception:
+  # Cas d'essai synthétique (Article R4532-51) : Aucun départ
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Absent
+  définition cas.reception_ouvrage égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravR4532_51OpérationExclue:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51OpérationExclue:
+  # Cas d'essai synthétique (Article R4532-51) : Catégorie exclue
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu faux
+  définition cas.reception_ouvrage égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravR4532_51ChampInconnu:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51ChampInconnu:
+  # Cas d'essai synthétique (Article R4532-51) : Catégorie nécessaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Absent
+  définition cas.reception_ouvrage égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleVeille:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleVeille:
+  # Cas d'essai synthétique (Article R4532-51) : veille pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2012-02-28|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDéterminé contenu |2017-02-28|))
+
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleJourIntercalaire:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleJourIntercalaire:
+  # Cas d'essai synthétique (Article R4532-51) : jour intercalaire pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2012-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleLectureFévrier:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleLectureFévrier:
+  # Cas d'essai synthétique (Article R4532-51) : lecture février pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2012-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix1
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDéterminé contenu |2017-02-28|))
+
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleLectureMars:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleLectureMars:
+  # Cas d'essai synthétique (Article R4532-51) : lecture mars pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2012-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix2
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDéterminé contenu |2017-03-01|))
+
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleLendemain:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleLendemain:
+  # Cas d'essai synthétique (Article R4532-51) : lendemain pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitLe contenu |2012-03-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDéterminé contenu |2017-03-01|))
+
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleDateInconnue:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleDateInconnue:
+  # Cas d'essai synthétique (Article R4532-51) : date inconnue pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu vrai
+  définition cas.reception_ouvrage égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleHorsCatégorie:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleHorsCatégorie:
+  # Cas d'essai synthétique (Article R4532-51) : hors catégorie pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Présent contenu faux
+  définition cas.reception_ouvrage égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleSansRéception:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleSansRéception:
+  # Cas d'essai synthétique (Article R4532-51) : sans réception pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Absent
+  définition cas.reception_ouvrage égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravR4532_51AveugleCatégorieInconnue:
+  cas champ d'application TravR4532_51
+
+champ d'application TestTravR4532_51AveugleCatégorieInconnue:
+  # Cas d'essai synthétique (Article R4532-51) : catégorie inconnue pour le calcul des cinq années calendaires
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.operation_premiere_ou_deuxieme_categorie_avec_pgc égal à Absent
+  définition cas.reception_ouvrage égal à FaitLe contenu |2012-02-28|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_fin_conservation_plan = (DateFinConservationPlanDonnéeManquante))
+
+```
