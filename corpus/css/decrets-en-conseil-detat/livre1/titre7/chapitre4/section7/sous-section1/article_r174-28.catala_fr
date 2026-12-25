@@ -1,0 +1,642 @@
+#### Article R174-28|LEGIARTI000006747984
+
+Dans le cas où le montant de la dotation annuelle de financement et les tarifs des prestations n'ont pas été arrêtés avant le 1er janvier de l'exercice en cause, et jusqu'à leur fixation : 1° La caisse chargée du versement de la dotation annuelle de financement règle des acomptes mensuels égaux aux douzièmes de la dotation de l'exercice antérieur ; 2° Les recettes relatives à la facturation des tarifs des prestations sont liquidées et perçues dans les conditions en vigueur au cours de l'exercice précédent.
+
+Interface `CssR174_28@v1`. Version applicable à compter du 2007-01-12, sans date de fin connue.
+
+```catala
+déclaration énumération CssR174_28FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CssR174_28IssueAcompteMensuelDu:
+  -- AcompteMensuelDuDéterminé contenu booléen
+  -- AcompteMensuelDuHorsChamp
+  -- AcompteMensuelDuDonnéeManquante
+  -- AcompteMensuelDuÀQualifier
+
+déclaration énumération CssR174_28IssueMontantAcompteMensuel:
+  -- MontantAcompteMensuelDéterminé contenu décimal
+  -- MontantAcompteMensuelHorsChamp
+  -- MontantAcompteMensuelDonnéeManquante
+  -- MontantAcompteMensuelÀQualifier
+
+déclaration énumération CssR174_28IssueConditionsPrecedentesApplicables:
+  -- ConditionsPrecedentesApplicablesDéterminé contenu booléen
+  -- ConditionsPrecedentesApplicablesHorsChamp
+  -- ConditionsPrecedentesApplicablesDonnéeManquante
+  -- ConditionsPrecedentesApplicablesÀQualifier
+
+déclaration énumération CssR174_28Lecture1:
+  -- Lecture1Choix1
+  -- Lecture1Choix2
+
+déclaration énumération CssR174_28Lecture2:
+  -- Lecture2Choix1
+  -- Lecture2Choix2
+
+déclaration énumération CssR174_28Lecture3:
+  -- Lecture3Choix1
+  -- Lecture3Choix2
+
+déclaration champ d'application CssR174_28:
+  entrée date_d_application contenu date
+  entrée prestations_ini contenu optionnel de booléen
+  entrée date_debut_exercice contenu optionnel de date
+  entrée date_observation contenu optionnel de date
+  entrée fixation_dotation contenu CssR174_28FaitDaté
+  entrée fixation_tarifs contenu CssR174_28FaitDaté
+  entrée dotation_exercice_precedent contenu optionnel de argent
+  entrée appréciation_lecture_1 contenu optionnel de CssR174_28Lecture1
+  entrée appréciation_lecture_2 contenu optionnel de CssR174_28Lecture2
+  entrée appréciation_lecture_3 contenu optionnel de CssR174_28Lecture3
+  résultat acompte_mensuel_du contenu CssR174_28IssueAcompteMensuelDu
+  résultat montant_acompte_mensuel contenu CssR174_28IssueMontantAcompteMensuel
+  résultat conditions_precedentes_applicables contenu CssR174_28IssueConditionsPrecedentesApplicables
+  interne début contenu date
+  interne observation contenu date
+  interne exclusion contenu booléen
+  interne incomplet contenu booléen
+  interne dotation_état contenu entier
+  interne tarifs_état contenu entier
+  interne choix_1_1 contenu booléen
+  interne choix_1_2 contenu booléen
+  interne choix_2_1 contenu booléen
+  interne choix_2_2 contenu booléen
+  interne choix_3_1 contenu booléen
+  interne choix_3_2 contenu booléen
+  interne dotation_possible contenu booléen
+  interne dotation_certain contenu booléen
+  interne tarifs_possible contenu booléen
+  interne tarifs_certain contenu booléen
+
+champ d'application CssR174_28:
+  # Article R174-28, LEGIARTI000006747984 : début de validité de la version.
+  assertion date_d_application >= |2007-01-12|
+
+  # Article R174-28, A1 : Date utilisée uniquement si elle est renseignée.
+  définition début égal à
+    selon date_debut_exercice sous forme -- Présent contenu j : j -- Absent : date_d_application
+
+  # Article R174-28, A1 : Date utilisée uniquement si elle est renseignée.
+  définition observation égal à
+    selon date_observation sous forme -- Présent contenu j : j -- Absent : date_d_application
+
+  # Article R174-28, A1 : Limiter le régime à l’Institution, à la version applicable et à l’exercice.
+  définition exclusion égal à
+    (selon prestations_ini sous forme -- Présent contenu p : non p -- Absent : faux) ou ((selon date_observation sous forme -- Présent contenu v : vrai -- Absent : faux) et observation < |2007-01-12|) ou ((selon date_debut_exercice sous forme -- Présent contenu v : vrai -- Absent : faux) et ((Date.ajout_arrondi_inférieur de début, 1 an) <= |2007-01-12| ou ((selon date_observation sous forme -- Présent contenu v : vrai -- Absent : faux) et (observation < début ou observation >= (Date.ajout_arrondi_inférieur de début, 1 an)))))
+
+  # Article R174-28, A1 : Les éléments du champ doivent être connus.
+  définition incomplet égal à
+    non ((selon prestations_ini sous forme -- Présent contenu v : vrai -- Absent : faux) et (selon date_observation sous forme -- Présent contenu v : vrai -- Absent : faux) et (selon date_debut_exercice sous forme -- Présent contenu v : vrai -- Absent : faux))
+
+  # Article R174-28, A1 : Distinguer fixation antérieure à l’exercice, passée, du jour, future ou absente, et fait incertain.
+  définition dotation_état égal à
+    selon fixation_dotation sous forme -- FaitLe contenu j : (si j < début alors 0 sinon si j < observation alors 1 sinon si j = observation alors 2 sinon 3) -- FaitNonAccompli : 3 -- n'importe quel : 4
+
+  # Article R174-28, A1 : Distinguer fixation antérieure à l’exercice, passée, du jour, future ou absente, et fait incertain.
+  définition tarifs_état égal à
+    selon fixation_tarifs sous forme -- FaitLe contenu j : (si j < début alors 0 sinon si j < observation alors 1 sinon si j = observation alors 2 sinon 3) -- FaitNonAccompli : 3 -- n'importe quel : 4
+
+  # Article R174-28, A1 : Conserver cette interprétation si elle est retenue ou si le choix reste ouvert.
+  définition choix_1_1 égal à
+    selon appréciation_lecture_1 sous forme -- Présent contenu v : v = Lecture1Choix1 -- Absent : vrai
+
+  # Article R174-28, A1 : Conserver cette interprétation si elle est retenue ou si le choix reste ouvert.
+  définition choix_1_2 égal à
+    selon appréciation_lecture_1 sous forme -- Présent contenu v : v = Lecture1Choix2 -- Absent : vrai
+
+  # Article R174-28, A1 : Conserver cette interprétation si elle est retenue ou si le choix reste ouvert.
+  définition choix_2_1 égal à
+    selon appréciation_lecture_2 sous forme -- Présent contenu v : v = Lecture2Choix1 -- Absent : vrai
+
+  # Article R174-28, A1 : Conserver cette interprétation si elle est retenue ou si le choix reste ouvert.
+  définition choix_2_2 égal à
+    selon appréciation_lecture_2 sous forme -- Présent contenu v : v = Lecture2Choix2 -- Absent : vrai
+
+  # Article R174-28, A1 : Conserver cette interprétation si elle est retenue ou si le choix reste ouvert.
+  définition choix_3_1 égal à
+    selon appréciation_lecture_3 sous forme -- Présent contenu v : v = Lecture3Choix1 -- Absent : vrai
+
+  # Article R174-28, A1 : Conserver cette interprétation si elle est retenue ou si le choix reste ouvert.
+  définition choix_3_2 égal à
+    selon appréciation_lecture_3 sous forme -- Présent contenu v : v = Lecture3Choix2 -- Absent : vrai
+
+  # Article R174-28, A1 : La modalité exige une ouverture et une fixation encore attendue selon les lectures les plus larges.
+  définition dotation_possible égal à
+    dotation_état > 0 et (si tarifs_état = 0 alors (choix_3_2 et (dotation_état = 3 ou (dotation_état = 2 et choix_2_1) ou dotation_état = 4)) sinon ((dotation_état = 3 ou (dotation_état = 2 et choix_2_1) ou dotation_état = 4) ou (choix_1_1 et (tarifs_état = 3 ou (tarifs_état = 2 et choix_2_1) ou tarifs_état = 4))))
+
+  # Article R174-28, A1 : La modalité exige une ouverture et une fixation encore attendue selon les lectures les plus restrictives.
+  définition dotation_certain égal à
+    dotation_état > 0 et dotation_état < 4 et (si tarifs_état = 0 ou tarifs_état = 4 alors ((non choix_3_1) et (dotation_état = 3 ou (dotation_état = 2 et (non choix_2_2)))) sinon ((dotation_état = 3 ou (dotation_état = 2 et (non choix_2_2))) ou ((non choix_1_2) et (tarifs_état = 3 ou (tarifs_état = 2 et (non choix_2_2))))))
+
+  # Article R174-28, A1, A2 : Une réponse commune prime sur les incertitudes de fait puis de lecture.
+  définition acompte_mensuel_du égal à
+    si exclusion alors AcompteMensuelDuHorsChamp sinon si incomplet alors AcompteMensuelDuDonnéeManquante sinon si dotation_certain alors AcompteMensuelDuDéterminé contenu vrai sinon si non dotation_possible alors AcompteMensuelDuDéterminé contenu faux sinon si dotation_état = 4 ou tarifs_état = 4 alors AcompteMensuelDuDonnéeManquante sinon AcompteMensuelDuÀQualifier
+
+  # Article R174-28, A1 : La modalité exige une ouverture et une fixation encore attendue selon les lectures les plus larges.
+  définition tarifs_possible égal à
+    tarifs_état > 0 et (si dotation_état = 0 alors (choix_3_2 et (tarifs_état = 3 ou (tarifs_état = 2 et choix_2_1) ou tarifs_état = 4)) sinon ((tarifs_état = 3 ou (tarifs_état = 2 et choix_2_1) ou tarifs_état = 4) ou (choix_1_1 et (dotation_état = 3 ou (dotation_état = 2 et choix_2_1) ou dotation_état = 4))))
+
+  # Article R174-28, A1 : La modalité exige une ouverture et une fixation encore attendue selon les lectures les plus restrictives.
+  définition tarifs_certain égal à
+    tarifs_état > 0 et tarifs_état < 4 et (si dotation_état = 0 ou dotation_état = 4 alors ((non choix_3_1) et (tarifs_état = 3 ou (tarifs_état = 2 et (non choix_2_2)))) sinon ((tarifs_état = 3 ou (tarifs_état = 2 et (non choix_2_2))) ou ((non choix_1_2) et (dotation_état = 3 ou (dotation_état = 2 et (non choix_2_2))))))
+
+  # Article R174-28, A1, A3 : Une réponse commune prime sur les incertitudes de fait puis de lecture.
+  définition conditions_precedentes_applicables égal à
+    si exclusion alors ConditionsPrecedentesApplicablesHorsChamp sinon si incomplet alors ConditionsPrecedentesApplicablesDonnéeManquante sinon si tarifs_certain alors ConditionsPrecedentesApplicablesDéterminé contenu vrai sinon si non tarifs_possible alors ConditionsPrecedentesApplicablesDéterminé contenu faux sinon si dotation_état = 4 ou tarifs_état = 4 alors ConditionsPrecedentesApplicablesDonnéeManquante sinon ConditionsPrecedentesApplicablesÀQualifier
+
+  # Article R174-28, A1, A2 : Le douzième est calculé sans arrondi et reste nul si la dotation est nulle.
+  définition montant_acompte_mensuel égal à
+    si exclusion alors MontantAcompteMensuelHorsChamp sinon si incomplet alors MontantAcompteMensuelDonnéeManquante sinon si non dotation_possible alors MontantAcompteMensuelDéterminé contenu 0,0 sinon (selon dotation_exercice_precedent sous forme -- Absent : MontantAcompteMensuelDonnéeManquante -- Présent contenu m : (si m = 0 € alors MontantAcompteMensuelDéterminé contenu 0,0 sinon si dotation_certain alors MontantAcompteMensuelDéterminé contenu ((décimal de m) / 12,0) sinon si dotation_état = 4 ou tarifs_état = 4 alors MontantAcompteMensuelDonnéeManquante sinon MontantAcompteMensuelÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_28DeuxFixationsEnAttente:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28DeuxFixationsEnAttente:
+  # Cas d'essai synthétique (Article R174-28) : Deux fixations en attente. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitNonAccompli
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu vrai))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 100,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28VeilleDeLExercice:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28VeilleDeLExercice:
+  # Cas d'essai synthétique (Article R174-28) : Veille de l’exercice. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2007-12-31|
+  définition cas.fixation_dotation égal à FaitNonAccompli
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuHorsChamp))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelHorsChamp))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_28OuvertureLePremierJanvier:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28OuvertureLePremierJanvier:
+  # Cas d'essai synthétique (Article R174-28) : Ouverture le premier janvier. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-01|
+  définition cas.fixation_dotation égal à FaitNonAccompli
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu vrai))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 100,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28DotationDéjàFixéeAvantOuverture:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28DotationDéjàFixéeAvantOuverture:
+  # Cas d'essai synthétique (Article R174-28) : Dotation déjà fixée avant ouverture. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitLe contenu |2007-12-31|
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu faux))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR174_28FixationAuPremierJanvierEtFinIncertaine:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28FixationAuPremierJanvierEtFinIncertaine:
+  # Cas d'essai synthétique (Article R174-28) : Fixation au premier janvier et fin incertaine. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitLe contenu |2008-01-01|
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuÀQualifier))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelÀQualifier))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28JourDeFixationSansLecture:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28JourDeFixationSansLecture:
+  # Cas d'essai synthétique (Article R174-28) : Jour de fixation sans lecture. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitLe contenu |2008-01-02|
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuÀQualifier))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelÀQualifier))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28FixationFuture:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28FixationFuture:
+  # Cas d'essai synthétique (Article R174-28) : Fixation future. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitLe contenu |2008-01-03|
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu vrai))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 100,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28FinCommuneAvecTarifsEnAttente:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28FinCommuneAvecTarifsEnAttente:
+  # Cas d'essai synthétique (Article R174-28) : Fin commune avec tarifs en attente. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitLe contenu |2008-01-01|
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix1
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu vrai))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 100,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28OuvertureSéparéePourLesTarifs:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28OuvertureSéparéePourLesTarifs:
+  # Cas d'essai synthétique (Article R174-28) : Ouverture séparée pour les tarifs. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitLe contenu |2007-12-31|
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu Lecture3Choix2
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu faux))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28FinSéparéeJourExclu:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28FinSéparéeJourExclu:
+  # Cas d'essai synthétique (Article R174-28) : Fin séparée jour exclu. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitLe contenu |2008-01-02|
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix2
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix2
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu faux))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28FixationsPassées:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28FixationsPassées:
+  # Cas d'essai synthétique (Article R174-28) : Fixations passées. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitLe contenu |2008-01-01|
+  définition cas.fixation_tarifs égal à FaitLe contenu |2008-01-01|
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu faux))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_28ExclusionDeLÉtablissement:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28ExclusionDeLÉtablissement:
+  # Cas d'essai synthétique (Article R174-28) : Exclusion de l’établissement. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu faux
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Absent
+  définition cas.fixation_dotation égal à FaitNonRenseigné
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuHorsChamp))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelHorsChamp))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_28ÉtablissementInconnu:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28ÉtablissementInconnu:
+  # Cas d'essai synthétique (Article R174-28) : Établissement inconnu. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Absent
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitNonAccompli
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDonnéeManquante))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDonnéeManquante))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_28DateInconnueEtMontantNul:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28DateInconnueEtMontantNul:
+  # Cas d'essai synthétique (Article R174-28) : Date inconnue et montant nul. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitÀDateInconnue
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDonnéeManquante))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_28DotationAntérieureInconnue:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28DotationAntérieureInconnue:
+  # Cas d'essai synthétique (Article R174-28) : Dotation antérieure inconnue. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitNonAccompli
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu vrai))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDonnéeManquante))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28OuvertureSéparéeCertainePourLaDotation:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28OuvertureSéparéeCertainePourLaDotation:
+  # Cas d'essai synthétique (Article R174-28) : Ouverture séparée certaine pour la dotation. La situation est appréciée à la date indiquée.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2008-01-01|
+  définition cas.date_observation égal à Présent contenu |2008-01-02|
+  définition cas.fixation_dotation égal à FaitNonAccompli
+  définition cas.fixation_tarifs égal à FaitNonRenseigné
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Présent contenu Lecture3Choix2
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu vrai))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 100,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_28AveugleAvant:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28AveugleAvant:
+  # Cas d'essai synthétique (Article R174-28) : Les deux fixations précèdent janvier.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2026-01-01|
+  définition cas.date_observation égal à Présent contenu |2026-01-10|
+  définition cas.fixation_dotation égal à FaitLe contenu |2025-12-31|
+  définition cas.fixation_tarifs égal à FaitLe contenu |2025-12-31|
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu faux))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_28AveugleAuPremier:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28AveugleAuPremier:
+  # Cas d'essai synthétique (Article R174-28) : Les deux fixations ont déjà eu lieu à l’observation.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2026-01-01|
+  définition cas.date_observation égal à Présent contenu |2026-01-10|
+  définition cas.fixation_dotation égal à FaitLe contenu |2026-01-01|
+  définition cas.fixation_tarifs égal à FaitLe contenu |2026-01-01|
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu faux))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_28AveugleLendemain:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28AveugleLendemain:
+  # Cas d'essai synthétique (Article R174-28) : Les deux fixations sont achevées le 10.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2026-01-01|
+  définition cas.date_observation égal à Présent contenu |2026-01-10|
+  définition cas.fixation_dotation égal à FaitLe contenu |2026-01-02|
+  définition cas.fixation_tarifs égal à FaitLe contenu |2026-01-02|
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu faux))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR174_28AveugleAttente:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28AveugleAttente:
+  # Cas d'essai synthétique (Article R174-28) : Aucune fixation, le douzième de 1200 vaut 100.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2026-01-01|
+  définition cas.date_observation égal à Présent contenu |2026-01-10|
+  définition cas.fixation_dotation égal à FaitNonAccompli
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu vrai))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 100,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR174_28AveugleOuverture:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28AveugleOuverture:
+  # Cas d'essai synthétique (Article R174-28) : Les tarifs seuls manquent et les lectures divergent.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2026-01-01|
+  définition cas.date_observation égal à Présent contenu |2026-01-10|
+  définition cas.fixation_dotation égal à FaitLe contenu |2025-12-31|
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDéterminé contenu faux))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDéterminé contenu 0,0))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR174_28AveugleInconnus:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28AveugleInconnus:
+  # Cas d'essai synthétique (Article R174-28) : Les fixations peuvent précéder janvier ou manquer.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu vrai
+  définition cas.date_debut_exercice égal à Présent contenu |2026-01-01|
+  définition cas.date_observation égal à Présent contenu |2026-01-10|
+  définition cas.fixation_dotation égal à FaitNonRenseigné
+  définition cas.fixation_tarifs égal à FaitNonRenseigné
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDonnéeManquante))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDonnéeManquante))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_28AveugleExclusion:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28AveugleExclusion:
+  # Cas d'essai synthétique (Article R174-28) : Les prestations ne concernent pas l’institution.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Présent contenu faux
+  définition cas.date_debut_exercice égal à Présent contenu |2026-01-01|
+  définition cas.date_observation égal à Présent contenu |2026-01-10|
+  définition cas.fixation_dotation égal à FaitNonRenseigné
+  définition cas.fixation_tarifs égal à FaitNonRenseigné
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuHorsChamp))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelHorsChamp))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_28AveugleChampIncertain:
+  cas champ d'application CssR174_28
+
+champ d'application TestCssR174_28AveugleChampIncertain:
+  # Cas d'essai synthétique (Article R174-28) : La prestation pourrait être exclue.
+  définition cas.date_d_application égal à |2007-01-12|
+  définition cas.prestations_ini égal à Absent
+  définition cas.date_debut_exercice égal à Présent contenu |2026-01-01|
+  définition cas.date_observation égal à Présent contenu |2026-01-10|
+  définition cas.fixation_dotation égal à FaitNonAccompli
+  définition cas.fixation_tarifs égal à FaitNonAccompli
+  définition cas.dotation_exercice_precedent égal à Présent contenu 1200 €
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  définition cas.appréciation_lecture_3 égal à Absent
+  assertion (cas.acompte_mensuel_du = (AcompteMensuelDuDonnéeManquante))
+  assertion (cas.montant_acompte_mensuel = (MontantAcompteMensuelDonnéeManquante))
+  assertion (cas.conditions_precedentes_applicables = (ConditionsPrecedentesApplicablesDonnéeManquante))
+
+```
