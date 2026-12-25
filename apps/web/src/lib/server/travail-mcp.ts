@@ -149,7 +149,7 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
       }
       if (name !== 'deposer_travail' && name !== 'rendre_travail') return null
       // Sans ce contrôle, une réponse rangée sous un autre nom serait jugée comme un formulaire vide.
-      if (name === 'deposer_travail' && (!args.formulaire || typeof args.formulaire !== 'object'))
+      if (name === 'deposer_travail' && (!args.formulaire || typeof args.formulaire !== 'object' || Array.isArray(args.formulaire)))
         return texte(
           'Il manque le paramètre "formulaire" : mets-y ta réponse, en objet JSON, à côté de "bail". Aucun essai n’est décompté.',
           true,
