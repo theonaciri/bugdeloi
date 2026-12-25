@@ -131,5 +131,8 @@ Elles ne découlent pas explicitement des seuls passages retenus et ne changent
 aucune valeur de la référence. Une différence de présentation peut laisser le
 revenu imposable intact, comme au nº 9 où il vaut zéro des deux côtés.
 
-Le relevé historique ne couvre pas le témoin supplémentaire, les nouveaux états ou le module corrigé. Il doit être rejoué avec le nouvel artefact ; aucun nouveau nombre de concordances ni résultat de mutation n'est annoncé ici. Les tests Catala du module couvrent séparément les centimes près des seuils 157 bis, non représentables par ce mapping M en euros entiers.
+Le relevé historique ne couvre pas le témoin supplémentaire, les nouveaux états ou le module corrigé. Il doit être rejoué avec le nouvel artefact ; aucun nouveau résultat de comparaison à M ni de mutation n'est annoncé ici. Les tests Catala du module couvrent séparément les centimes près des seuils 157 bis, non représentables par ce mapping M en euros entiers.
 
+### Contrôles locaux du 25 décembre 2026
+
+Le compilateur Catala 1.3.2 et son runtime Python proviennent du blob OCI AMD64 vérifié par SHA-256. La cible Python générée a exécuté 46 tests de l'assiette, 23 du noyau IR et 32 du CGI 83. Le harnais a rendu les six montants et états attendus par le contrat corrigé sur 10 241 foyers (0 divergence). Ce contrôle d'intégration ne constitue ni une comparaison indépendante de la loi ni un rejeu M : le binaire Mlang verrouillé n'était pas disponible localement.
