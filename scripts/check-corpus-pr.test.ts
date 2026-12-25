@@ -251,7 +251,7 @@ test('les blocs catala-metadata portent l’interface d’un module et n’écha
       )
     ecrire(declaration)
     git(dir, 'init', '-q')
-    const base = commit(dir)
+    let base = commit(dir)
     const controler = () =>
       Bun.spawnSync([process.execPath, join(import.meta.dir, 'check-corpus-pr.ts'), '--base', base], {
         cwd: dir,
@@ -259,14 +259,53 @@ test('les blocs catala-metadata portent l’interface d’un module et n’écha
     const bon = controler()
     expect([bon.exitCode, bon.stderr.toString()]).toEqual([0, ''])
     // Un type de même nom : permis entre deux modules, refusé avec un fichier ordinaire.
-    const voisin = (tete: string) =>
+    const autreId = 'LEGIARTI000000000002'
+    writeFileSync(
+      join(corpus, 'analyses', `${autreId}.md`),
+      [
+        `SHA-256 \`${sha256Hex('Exemple')}\``,
+        '> Exemple',
+        '## Interface proposée',
+        '`Exemple@v1`',
+        '```catala',
+        declaration,
+        '```',
+      ].join('\n'),
+    )
+    base = commit(dir)
+    const voisin = (tete: string, publicBloc: boolean) =>
       writeFileSync(
         join(corpus, 'voisin.catala_fr'),
-        `${tete}#### Article voisin|LEGIARTI000000000002\n\`\`\`catala\n${declaration}\n\`\`\`\n`,
+        [
+          tete,
+          'Interface `Exemple@v1`.',
+          publicBloc ? '```catala-metadata' : '```catala',
+          declaration,
+          '```',
+          `#### Article voisin|${autreId}`,
+          'Exemple',
+          '```catala',
+          "champ d'application Exemple:",
+          '  assertion x >= x',
+          '#[test]',
+          "déclaration champ d'application TestExemple:",
+          "  cas champ d'application Exemple",
+          "champ d'application TestExemple:",
+          '  définition cas.x égal à 1',
+          '  assertion cas.x = 1',
+          '```',
+        ].join('\n'),
       )
-    voisin('> Module Voisin\n')
-    expect(controler().stderr.toString()).not.toContain('DOUBLON')
-    voisin('')
+    voisin('> Module Voisin', true)
+    const deuxModules = controler()
+    expect([deuxModules.exitCode, deuxModules.stderr.toString()]).toEqual([0, ''])
+    voisin('> Module Module', true)
+    expect(controler().stderr.toString()).toContain('Module "Module" déjà défini')
+    voisin('> Module Voisin', false)
+    expect(controler().stderr.toString()).toContain('interface figée publique')
+    voisin('```text\n> Module Voisin\n```', false)
+    expect(controler().stderr.toString()).toContain('DOUBLON')
+    voisin('', false)
     expect(controler().stderr.toString()).toContain('DOUBLON')
     rmSync(join(corpus, 'voisin.catala_fr'))
     ecrire(declaration.replace('entier', 'argent'))
