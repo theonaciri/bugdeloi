@@ -1,0 +1,707 @@
+#### Article D3341-3|LEGIARTI000018533036
+
+Bénéficient d'une formation à l'exercice de leurs fonctions dans les six mois suivant la prise de poste : 1° Les administrateurs désignés en application de l'article L. 225-23 du code de commerce ; 2° Les membres des conseils de surveillance désignés en application de l'article L. 225-71 du même code ; 3° Les membres des conseils de surveillance des fonds communs de placement d'entreprise.
+
+Interface `TravD3341_3@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravD3341_3FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération TravD3341_3QualitéDuBénéficiaire:
+  -- AdministrateurL22523
+  -- MembreConseilSurveillanceL22571
+  -- MembreConseilSurveillanceFcpe
+  -- AutreQualité
+
+déclaration énumération TravD3341_3LectureDuQuantièmeAbsent:
+  -- DernierJourDuMoisCible
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération TravD3341_3IssueDuDélaiDeFormation:
+  -- FormationDansLeDélai
+  -- FormationHorsDélai
+  -- FormationNonSuivieDelaiExpire
+  -- FormationEnCours
+  -- DélaiNonOuvert
+
+déclaration énumération TravD3341_3IssueDroitAFormationDansLesSixMois:
+  -- DroitAFormationDansLesSixMoisDéterminé contenu booléen
+  -- DroitAFormationDansLesSixMoisHorsChamp
+  -- DroitAFormationDansLesSixMoisDonnéeManquante
+  -- DroitAFormationDansLesSixMoisÀQualifier
+
+déclaration énumération TravD3341_3IssueDateLimiteDeFormation:
+  -- DateLimiteDeFormationDéterminé contenu date
+  -- DateLimiteDeFormationHorsChamp
+  -- DateLimiteDeFormationDonnéeManquante
+  -- DateLimiteDeFormationÀQualifier
+
+déclaration énumération TravD3341_3IssueIssueDélaiFormation:
+  -- IssueDélaiFormationDéterminé contenu TravD3341_3IssueDuDélaiDeFormation
+  -- IssueDélaiFormationHorsChamp
+  -- IssueDélaiFormationDonnéeManquante
+  -- IssueDélaiFormationÀQualifier
+
+déclaration champ d'application TravD3341_3:
+  entrée date_d_application contenu date
+  entrée qualité_du_bénéficiaire contenu optionnel de TravD3341_3QualitéDuBénéficiaire
+  entrée prise_de_poste contenu TravD3341_3FaitDaté
+  entrée formation_suivie contenu TravD3341_3FaitDaté
+  entrée appréciation_lecture_1 contenu optionnel de TravD3341_3LectureDuQuantièmeAbsent
+  résultat droit_a_formation_dans_les_six_mois contenu TravD3341_3IssueDroitAFormationDansLesSixMois
+  résultat date_limite_de_formation contenu TravD3341_3IssueDateLimiteDeFormation
+  résultat issue_délai_formation contenu TravD3341_3IssueIssueDélaiFormation
+  interne exclusion_version contenu booléen
+  interne qualité_visée contenu booléen
+  interne qualité_autre contenu booléen
+  interne qualité_inconnue contenu booléen
+  interne prise_état contenu entier
+  interne prise_date contenu date
+  interne limite_dernier contenu date
+  interne limite_premier contenu date
+  interne quantième_absent contenu booléen
+  interne lecture_premier_choisie contenu booléen
+  interne lecture_absente contenu booléen
+  interne formation_état contenu entier
+  interne formation_date contenu date
+  interne limite_min contenu date
+  interne limite_max contenu date
+
+champ d'application TravD3341_3:
+  # Article D3341-3, LEGIARTI000018533036 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D3341-3, A1 : Cette version s’applique à partir du 1er mai 2008.
+  définition exclusion_version égal à
+    date_d_application < |2008-05-01|
+
+  # Article D3341-3, A2, A3, A4 : Les trois catégories visées sont les administrateurs et membres de conseils de surveillance désignés par les alinéas 1° à 3°.
+  définition qualité_visée égal à
+    selon qualité_du_bénéficiaire sous forme -- Présent contenu q : (selon q sous forme -- AutreQualité : faux -- n'importe quel : vrai) -- Absent : faux
+
+  # Article D3341-3, A2, A3, A4 : Une autre qualité n’est visée par aucun alinéa.
+  définition qualité_autre égal à
+    selon qualité_du_bénéficiaire sous forme -- Présent contenu q : (selon q sous forme -- AutreQualité : vrai -- n'importe quel : faux) -- Absent : faux
+
+  # Article D3341-3, A2, A3, A4 : La qualité peut être inconnue.
+  définition qualité_inconnue égal à
+    selon qualité_du_bénéficiaire sous forme -- Présent contenu q : faux -- Absent : vrai
+
+  # Article D3341-3, A1 : 0 non accomplie, 1 accomplie à date connue au plus tard à l’application, 2 future, 3 inconnue.
+  définition prise_état égal à
+    selon prise_de_poste sous forme -- FaitLe contenu j : (si j > date_d_application alors 2 sinon 1) -- FaitNonAccompli : 0 -- n'importe quel : 3
+
+  # Article D3341-3, A1 : Date de prise de poste si elle est connue.
+  définition prise_date égal à
+    selon prise_de_poste sous forme -- FaitLe contenu j : j -- n'importe quel : date_d_application
+
+  # Article D3341-3, A1 : Six mois après la prise de poste, arrondi au dernier jour du mois cible si le quantième n’existe pas.
+  définition limite_dernier égal à
+    Date.ajout_arrondi_inférieur de prise_date, 6 mois
+
+  # Article D3341-3, A1 : Le quantième de la prise de poste n’existe pas six mois plus tard si le jour limite calculé est inférieur.
+  définition quantième_absent égal à
+    Date.accès_jour de limite_dernier < Date.accès_jour de prise_date
+
+  # Article D3341-3, A1 : Si le quantième n’existe pas, l’autre lecture retient le premier jour du mois suivant, soit le lendemain du dernier jour du mois cible.
+  définition limite_premier égal à
+    si quantième_absent alors Date.ajout_arrondi_inférieur de limite_dernier, 1 jour sinon limite_dernier
+
+  # Article D3341-3, A1 : La lecture du premier jour du mois suivant est choisie.
+  définition lecture_premier_choisie égal à
+    selon appréciation_lecture_1 sous forme -- Présent contenu v : (selon v sous forme -- PremierJourDuMoisSuivant : vrai -- n'importe quel : faux) -- Absent : faux
+
+  # Article D3341-3, A1 : Aucune lecture du quantième absent n’est choisie.
+  définition lecture_absente égal à
+    selon appréciation_lecture_1 sous forme -- Présent contenu v : faux -- Absent : vrai
+
+  # Article D3341-3, A1 : 0 avant la prise de poste, 1 accomplie entre prise de poste et application, 2 non accomplie, 3 future, 4 inconnue.
+  définition formation_état égal à
+    selon formation_suivie sous forme -- FaitLe contenu j : (si j < prise_date alors 0 sinon si j > date_d_application alors 3 sinon 1) -- FaitNonAccompli : 2 -- n'importe quel : 4
+
+  # Article D3341-3, A1 : Date de formation si elle est connue.
+  définition formation_date égal à
+    selon formation_suivie sous forme -- FaitLe contenu j : j -- n'importe quel : date_d_application
+
+  # Article D3341-3, A1 : Borne basse de l’échéance selon la lecture choisie.
+  définition limite_min égal à
+    si lecture_premier_choisie alors limite_premier sinon limite_dernier
+
+  # Article D3341-3, A1 : Borne haute de l’échéance, différente seulement si aucune lecture n’est choisie et le quantième est absent.
+  définition limite_max égal à
+    si lecture_absente alors limite_premier sinon limite_min
+
+  # Article D3341-3, A1, A2, A3, A4 : Le droit existe pour les catégories visées pendant l’application de cette version.
+  définition droit_a_formation_dans_les_six_mois égal à
+    si exclusion_version ou qualité_autre alors DroitAFormationDansLesSixMoisHorsChamp sinon si qualité_inconnue alors DroitAFormationDansLesSixMoisDonnéeManquante sinon DroitAFormationDansLesSixMoisDéterminé contenu vrai
+
+  # Article D3341-3, A1 : Échéance de six mois, hors champ sans prise de poste effective, donnée manquante si un fait utile manque, à qualifier si le quantième absent n’est pas tranché.
+  définition date_limite_de_formation égal à
+    si exclusion_version ou qualité_autre ou prise_état = 0 ou prise_état = 2 alors DateLimiteDeFormationHorsChamp sinon si qualité_inconnue ou prise_état = 3 alors DateLimiteDeFormationDonnéeManquante sinon si quantième_absent et lecture_absente alors DateLimiteDeFormationÀQualifier sinon DateLimiteDeFormationDéterminé contenu (si lecture_premier_choisie alors limite_premier sinon limite_dernier)
+
+  # Article D3341-3, A1 : Issue selon la formation et les deux dates limites possibles, avec réponse commune quand les lectures convergent.
+  définition issue_délai_formation égal à
+    si exclusion_version ou qualité_autre alors IssueDélaiFormationHorsChamp sinon si qualité_inconnue ou prise_état = 3 alors IssueDélaiFormationDonnéeManquante sinon si prise_état = 0 ou prise_état = 2 alors IssueDélaiFormationDéterminé contenu DélaiNonOuvert sinon si formation_état = 0 alors IssueDélaiFormationÀQualifier sinon si formation_état = 4 alors IssueDélaiFormationDonnéeManquante sinon si formation_état = 1 alors (si formation_date <= limite_min alors IssueDélaiFormationDéterminé contenu FormationDansLeDélai sinon si formation_date > limite_max alors IssueDélaiFormationDéterminé contenu FormationHorsDélai sinon IssueDélaiFormationÀQualifier) sinon (si date_d_application <= limite_min alors IssueDélaiFormationDéterminé contenu FormationEnCours sinon si date_d_application > limite_max alors IssueDélaiFormationDéterminé contenu FormationNonSuivieDelaiExpire sinon IssueDélaiFormationÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravD3341_3FormationDansLeDélai:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationDansLeDélai:
+  # Cas d'essai synthétique (Article D3341-3) : Prise le 15 janvier 2025, formation le 10 mars, avant le 15 juillet.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2025-03-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationLeJourLimite:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationLeJourLimite:
+  # Cas d'essai synthétique (Article D3341-3) : Le 15 juillet est le jour limite compris.
+  définition cas.date_d_application égal à |2025-08-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2025-07-15|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationLeLendemain:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationLeLendemain:
+  # Cas d'essai synthétique (Article D3341-3) : Le 16 juillet est après la limite.
+  définition cas.date_d_application égal à |2025-08-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu MembreConseilSurveillanceL22571
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2025-07-16|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationHorsDélai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3NonSuivieDélaiExpiré:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3NonSuivieDélaiExpiré:
+  # Cas d'essai synthétique (Article D3341-3) : Au 1er août, délai du 15 juillet dépassé sans formation.
+  définition cas.date_d_application égal à |2025-08-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu MembreConseilSurveillanceFcpe
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationNonSuivieDelaiExpire))
+
+#[test]
+déclaration champ d'application TestTravD3341_3DélaiEnCours:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3DélaiEnCours:
+  # Cas d'essai synthétique (Article D3341-3) : Au 1er juin, formation future et échéance non dépassée.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2025-08-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationEnCours))
+
+#[test]
+déclaration champ d'application TestTravD3341_3QuantièmeAbsentSansLecture:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3QuantièmeAbsentSansLecture:
+  # Cas d'essai synthétique (Article D3341-3) : 31 août puis formation le 1er mars : limite 28 février ou 1er mars.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu MembreConseilSurveillanceFcpe
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-08-31|
+  définition cas.formation_suivie égal à FaitLe contenu |2026-03-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationÀQualifier))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravD3341_3QuantièmeAbsentDernierJour:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3QuantièmeAbsentDernierJour:
+  # Cas d'essai synthétique (Article D3341-3) : Lecture dernier jour : limite 28 février, formation ce jour-là.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-08-31|
+  définition cas.formation_suivie égal à FaitLe contenu |2026-02-28|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DernierJourDuMoisCible
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2026-02-28|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3QuantièmeAbsentPremierJour:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3QuantièmeAbsentPremierJour:
+  # Cas d'essai synthétique (Article D3341-3) : Lecture premier jour suivant : limite 1er mars, formation ce jour-là.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-08-31|
+  définition cas.formation_suivie égal à FaitLe contenu |2026-03-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PremierJourDuMoisSuivant
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2026-03-01|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3QuantièmeAbsentIssueCommune:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3QuantièmeAbsentIssueCommune:
+  # Cas d'essai synthétique (Article D3341-3) : Formation le 15 février, avant les deux limites possibles.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-08-31|
+  définition cas.formation_suivie égal à FaitLe contenu |2026-02-15|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationÀQualifier))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3QuantièmeAbsentNonSuivieAu1erMars:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3QuantièmeAbsentNonSuivieAu1erMars:
+  # Cas d'essai synthétique (Article D3341-3) : Non suivie au 1er mars : expirée sous une lecture, en cours sous l’autre.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-08-31|
+  définition cas.formation_suivie égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationÀQualifier))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravD3341_3QualitéInconnue:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3QualitéInconnue:
+  # Cas d'essai synthétique (Article D3341-3) : On ne sait pas si la personne est visée.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Absent
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2025-03-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDonnéeManquante))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDonnéeManquante))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravD3341_3AutreQualité:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3AutreQualité:
+  # Cas d'essai synthétique (Article D3341-3) : Exclusion établie même si la formation est inconnue.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AutreQualité
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisHorsChamp))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationHorsChamp))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD3341_3PriseNonAccomplie:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3PriseNonAccomplie:
+  # Cas d'essai synthétique (Article D3341-3) : Droit vrai, délai non ouvert, pas d’échéance effective.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitNonAccompli
+  définition cas.formation_suivie égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationHorsChamp))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu DélaiNonOuvert))
+
+#[test]
+déclaration champ d'application TestTravD3341_3PriseFuture:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3PriseFuture:
+  # Cas d'essai synthétique (Article D3341-3) : Prise prévue après l’application : délai non ouvert.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2026-06-01|
+  définition cas.formation_suivie égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationHorsChamp))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu DélaiNonOuvert))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationDateInconnue:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationDateInconnue:
+  # Cas d'essai synthétique (Article D3341-3) : Limite connue, issue inconnue.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravD3341_3PriseDateInconnue:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3PriseDateInconnue:
+  # Cas d'essai synthétique (Article D3341-3) : Limite et issue inconnues.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitÀDateInconnue
+  définition cas.formation_suivie égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDonnéeManquante))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationAvantPrise:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationAvantPrise:
+  # Cas d'essai synthétique (Article D3341-3) : Le texte ne tranche pas si elle compte.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2024-12-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravD3341_3AvantVersionApplicable:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3AvantVersionApplicable:
+  # Cas d'essai synthétique (Article D3341-3) : Le serveur refuse une date d’application avant le 1er mai 2008 ; au premier jour applicable, la formation du 1er mars 2008 est dans le délai de six mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2008-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2008-03-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2008-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3Veille:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3Veille:
+  # Cas d'essai synthétique (Article D3341-3) : veille selon la fenêtre de six mois et la qualité du bénéficiaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2007-10-01|
+  définition cas.formation_suivie égal à FaitLe contenu |2008-03-31|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2008-04-01|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3JourInclus:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3JourInclus:
+  # Cas d'essai synthétique (Article D3341-3) : jour inclus selon la fenêtre de six mois et la qualité du bénéficiaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu MembreConseilSurveillanceFcpe
+  définition cas.prise_de_poste égal à FaitLe contenu |2007-10-01|
+  définition cas.formation_suivie égal à FaitLe contenu |2008-04-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2008-04-01|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3Lendemain:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3Lendemain:
+  # Cas d'essai synthétique (Article D3341-3) : lendemain selon la fenêtre de six mois et la qualité du bénéficiaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu MembreConseilSurveillanceL22571
+  définition cas.prise_de_poste égal à FaitLe contenu |2007-10-01|
+  définition cas.formation_suivie égal à FaitLe contenu |2008-04-02|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationHorsDélai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2008-04-01|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3Exclusion:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3Exclusion:
+  # Cas d'essai synthétique (Article D3341-3) : exclusion selon la fenêtre de six mois et la qualité du bénéficiaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AutreQualité
+  définition cas.prise_de_poste égal à FaitNonRenseigné
+  définition cas.formation_suivie égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationHorsChamp))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationHorsChamp))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD3341_3LecturesDifférentes:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3LecturesDifférentes:
+  # Cas d'essai synthétique (Article D3341-3) : lectures différentes selon la fenêtre de six mois et la qualité du bénéficiaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2007-08-31|
+  définition cas.formation_suivie égal à FaitLe contenu |2008-03-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationÀQualifier))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationÀQualifier))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3RetardCertain:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3RetardCertain:
+  # Cas d'essai synthétique (Article D3341-3) : retard certain selon la fenêtre de six mois et la qualité du bénéficiaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2007-08-31|
+  définition cas.formation_suivie égal à FaitLe contenu |2008-03-02|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationHorsDélai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationÀQualifier))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3AvantLePoste:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3AvantLePoste:
+  # Cas d'essai synthétique (Article D3341-3) : avant le poste selon la fenêtre de six mois et la qualité du bénéficiaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2007-10-01|
+  définition cas.formation_suivie égal à FaitLe contenu |2007-09-30|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationÀQualifier))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2008-04-01|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationInconnue:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationInconnue:
+  # Cas d'essai synthétique (Article D3341-3) : formation inconnue selon la fenêtre de six mois et la qualité du bénéficiaire
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2007-10-01|
+  définition cas.formation_suivie égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDonnéeManquante))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2008-04-01|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationLeLendemainDeLaLimite:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article D3341-3) : Le 16 juillet 2025 est après l’échéance du 15 juillet 2025.
+  définition cas.date_d_application égal à |2025-08-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu MembreConseilSurveillanceL22571
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2025-07-16|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationHorsDélai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationNonSuivieDélaiExpiré:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationNonSuivieDélaiExpiré:
+  # Cas d'essai synthétique (Article D3341-3) : Au 1er août 2025, aucune formation n’a eu lieu alors que l’échéance du 15 juillet 2025 est dépassée.
+  définition cas.date_d_application égal à |2025-08-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu MembreConseilSurveillanceFcpe
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationNonSuivieDelaiExpire))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3QuantièmeAbsentDernierJourDuMois:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3QuantièmeAbsentDernierJourDuMois:
+  # Cas d'essai synthétique (Article D3341-3) : Avec la lecture du dernier jour du mois cible, la limite après le 31 août 2025 est le 28 février 2026 et la formation ce jour-là est dans le délai.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-08-31|
+  définition cas.formation_suivie égal à FaitLe contenu |2026-02-28|
+  définition cas.appréciation_lecture_1 égal à Présent contenu DernierJourDuMoisCible
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2026-02-28|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3QuantièmeAbsentPremierJourSuivant:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3QuantièmeAbsentPremierJourSuivant:
+  # Cas d'essai synthétique (Article D3341-3) : Avec la lecture du premier jour du mois suivant, la limite après le 31 août 2025 est le 1er mars 2026 et la formation ce jour-là est dans le délai.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-08-31|
+  définition cas.formation_suivie égal à FaitLe contenu |2026-03-01|
+  définition cas.appréciation_lecture_1 égal à Présent contenu PremierJourDuMoisSuivant
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2026-03-01|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3AveugleQualitéInconnue:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3AveugleQualitéInconnue:
+  # Cas d'essai synthétique (Article D3341-3) : Sans la qualité du bénéficiaire, on ne sait pas si l’article vise la personne, donc les trois résultats sont des données manquantes.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Absent
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2025-03-10|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDonnéeManquante))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDonnéeManquante))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravD3341_3AutreQualitéHorsChamp:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3AutreQualitéHorsChamp:
+  # Cas d'essai synthétique (Article D3341-3) : Une autre qualité n’est visée par aucun des trois alinéas, même si la formation est inconnue.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AutreQualité
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationHorsChamp))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationHorsChamp))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD3341_3PriseDePosteNonAccomplie:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3PriseDePosteNonAccomplie:
+  # Cas d'essai synthétique (Article D3341-3) : Le droit existe pour la catégorie visée, mais sans prise de poste le délai n’est pas ouvert et aucune échéance effective n’existe.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitNonAccompli
+  définition cas.formation_suivie égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu DélaiNonOuvert))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationHorsChamp))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3PriseDePosteFuture:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3PriseDePosteFuture:
+  # Cas d'essai synthétique (Article D3341-3) : Au 1er février 2026, une prise de poste prévue le 1er juin 2026 n’a pas encore ouvert le délai.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2026-06-01|
+  définition cas.formation_suivie égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu DélaiNonOuvert))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationHorsChamp))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationÀDateInconnue:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationÀDateInconnue:
+  # Cas d'essai synthétique (Article D3341-3) : La limite du 15 juillet 2025 est connue, mais sans la date de formation on ne sait pas si elle respecte le délai.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDonnéeManquante))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3FormationAvantLaPriseDePoste:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3FormationAvantLaPriseDePoste:
+  # Cas d'essai synthétique (Article D3341-3) : Une formation du 1er décembre 2024, avant la prise de poste du 15 janvier 2025, pose une question que le texte ne tranche pas.
+  définition cas.date_d_application égal à |2025-06-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2025-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2024-12-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationÀQualifier))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2025-07-15|))
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD3341_3AvantLaVersionApplicable:
+  cas champ d'application TravD3341_3
+
+champ d'application TestTravD3341_3AvantLaVersionApplicable:
+  # Cas d'essai synthétique (Article D3341-3) : Le serveur refuse une date d’application avant le 1er mai 2008 ; au premier jour applicable, la formation du 1er mars 2008 est dans le délai de six mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_bénéficiaire égal à Présent contenu AdministrateurL22523
+  définition cas.prise_de_poste égal à FaitLe contenu |2008-01-15|
+  définition cas.formation_suivie égal à FaitLe contenu |2008-03-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.droit_a_formation_dans_les_six_mois = (DroitAFormationDansLesSixMoisDéterminé contenu vrai))
+  assertion (cas.date_limite_de_formation = (DateLimiteDeFormationDéterminé contenu |2008-07-15|))
+  assertion (cas.issue_délai_formation = (IssueDélaiFormationDéterminé contenu FormationDansLeDélai))
+
+```
