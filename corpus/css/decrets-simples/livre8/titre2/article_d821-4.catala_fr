@@ -1,0 +1,251 @@
+#### Article D821-4|LEGIARTI000006739703
+
+Pour l'application de l'article L. 821-1-1, le pourcentage mentionné au troisième alinéa de cet article est égal à 5 % et la durée mentionnée au quatrième alinéa du même article est égale à un an à la date du dépôt de la demande.
+
+Interface `ParametresL82111@v1`. Version applicable à compter du 2005-07-01, sans date de fin connue.
+
+```catala
+déclaration énumération LectureDeLaDuree:
+  -- DureeDepuisLeDepot
+  -- DureeAcquiseAuDepot
+
+déclaration énumération FinDeLaDuree:
+  -- FinFixée contenu date
+  -- SansDateDeFin
+  -- FinÀQualifier
+  -- DateDeDépôtInconnue
+
+déclaration champ d'application ParametresL82111:
+  entrée date_d_application contenu date
+  entrée date_de_depot_de_la_demande contenu optionnel de date
+  entrée appréciation_lecture_de_la_duree contenu optionnel de LectureDeLaDuree
+  résultat pourcentage contenu décimal
+  résultat duree_retenue contenu durée
+  résultat fin_de_la_duree contenu FinDeLaDuree
+
+champ d'application ParametresL82111:
+  # Article D821-4, LEGIARTI000006739703 : début de validité de la version.
+  assertion date_d_application >= |2005-07-01|
+
+  # Article D821-4, A1 : Le pourcentage est égal à 5 %.
+  définition pourcentage égal à 5%
+
+  # Article D821-4, A1 : La durée est égale à un an.
+  définition duree_retenue égal à 1 an
+
+  # Article D821-4, A1 : La fin de la durée dépend de la lecture de « à la date du dépôt de la demande ».
+  définition fin_de_la_duree égal à
+    selon appréciation_lecture_de_la_duree sous forme
+    -- Absent : FinÀQualifier
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- DureeAcquiseAuDepot : SansDateDeFin
+       -- DureeDepuisLeDepot :
+         (selon date_de_depot_de_la_demande sous forme
+          -- Absent : DateDeDépôtInconnue
+          # Article D821-4, A1 : La fin de la durée dépend de la lecture de « à la date du dépôt de la demande ».
+          -- Présent contenu jour_du_depot : FinFixée contenu (Date.ajout_arrondi_inférieur de jour_du_depot, 1 an)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestParametresL82111DepuisLeDépôt:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111DepuisLeDépôt:
+  # Cas d'essai synthétique (Article D821-4) : La durée court à partir du dépôt : un an après le 15 mars 2026.
+  définition cas.date_d_application égal à |2005-07-01|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2026-03-15|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (5%))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinFixée contenu |2027-03-15|))
+
+#[test]
+déclaration champ d'application TestParametresL82111AcquiseAuDépôt:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AcquiseAuDépôt:
+  # Cas d'essai synthétique (Article D821-4) : La durée porte sur le passé : aucune fin ne découle du dépôt.
+  définition cas.date_d_application égal à |2005-07-01|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2026-03-15|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeAcquiseAuDepot
+  assertion (cas.pourcentage = (5%))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (SansDateDeFin))
+
+#[test]
+déclaration champ d'application TestParametresL82111LectureNonChoisie:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111LectureNonChoisie:
+  # Cas d'essai synthétique (Article D821-4) : Le texte ne tranche pas.
+  définition cas.date_d_application égal à |2005-07-01|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2026-03-15|
+  définition cas.appréciation_lecture_de_la_duree égal à Absent
+  assertion (cas.pourcentage = (5%))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestParametresL82111DépôtInconnu:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111DépôtInconnu:
+  # Cas d'essai synthétique (Article D821-4) : Sans date de dépôt, la fin ne peut pas être datée.
+  définition cas.date_d_application égal à |2005-07-01|
+  définition cas.date_de_depot_de_la_demande égal à Absent
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (5%))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (DateDeDépôtInconnue))
+
+#[test]
+déclaration champ d'application TestParametresL82111VeilleDeLaFinAnnuelle:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111VeilleDeLaFinAnnuelle:
+  # Cas d'essai synthétique (Article D821-4) : Dépôt le 14 mars 2026 : la fin tombe un jour avant celle d'un dépôt le 15.
+  définition cas.date_d_application égal à |2005-07-01|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2026-03-14|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (5%))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinFixée contenu |2027-03-14|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDuréeDepuisLeDépôt:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDuréeDepuisLeDépôt:
+  # Cas d'essai synthétique (Article D821-4) : Dépôt le 15 mars 2026, un an court depuis le dépôt jusqu'au 15 mars 2027, pourcentage 5 %.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2026-03-15|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinFixée contenu |2027-03-15|))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDuréeAcquiseAuDépôt:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDuréeAcquiseAuDépôt:
+  # Cas d'essai synthétique (Article D821-4) : Lecture acquise au dépôt : aucune date de fin ne découle du dépôt.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2026-03-15|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeAcquiseAuDepot
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (SansDateDeFin))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleLectureNonChoisie:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleLectureNonChoisie:
+  # Cas d'essai synthétique (Article D821-4) : Lecture absente : fin à qualifier, constantes inchangées.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2026-03-15|
+  définition cas.appréciation_lecture_de_la_duree égal à Absent
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDépôtInconnuLectureDepuis:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDépôtInconnuLectureDepuis:
+  # Cas d'essai synthétique (Article D821-4) : Sans date de dépôt, la fin depuis le dépôt est inconnue.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Absent
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (DateDeDépôtInconnue))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDépôtInconnuLectureAcquise:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDépôtInconnuLectureAcquise:
+  # Cas d'essai synthétique (Article D821-4) : Lecture acquise : sans date de fin même sans date de dépôt.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Absent
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeAcquiseAuDepot
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (SansDateDeFin))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDépôtInconnuLectureAbsente:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDépôtInconnuLectureAbsente:
+  # Cas d'essai synthétique (Article D821-4) : Lecture absente : fin à qualifier.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Absent
+  définition cas.appréciation_lecture_de_la_duree égal à Absent
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDépôtFinJanvier:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDépôtFinJanvier:
+  # Cas d'essai synthétique (Article D821-4) : 31 janvier 2026 plus un an : 31 janvier 2027.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2026-01-31|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinFixée contenu |2027-01-31|))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDépôt29Février:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDépôt29Février:
+  # Cas d'essai synthétique (Article D821-4) : 29 février 2024 plus un an, arrondi inférieur au 28 février 2025.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinFixée contenu |2025-02-28|))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDépôt28FévrierBissextile:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDépôt28FévrierBissextile:
+  # Cas d'essai synthétique (Article D821-4) : 28 février 2024 plus un an : 28 février 2025.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2024-02-28|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinFixée contenu |2025-02-28|))
+
+#[test]
+déclaration champ d'application TestParametresL82111AveugleDépôt1erMarsBissextile:
+  cas champ d'application ParametresL82111
+
+champ d'application TestParametresL82111AveugleDépôt1erMarsBissextile:
+  # Cas d'essai synthétique (Article D821-4) : 1er mars 2024 plus un an : 1er mars 2025.
+  définition cas.date_d_application égal à |2026-03-15|
+  définition cas.date_de_depot_de_la_demande égal à Présent contenu |2024-03-01|
+  définition cas.appréciation_lecture_de_la_duree égal à Présent contenu DureeDepuisLeDepot
+  assertion (cas.pourcentage = (0,05))
+  assertion (cas.duree_retenue = (1 an))
+  assertion (cas.fin_de_la_duree = (FinFixée contenu |2025-03-01|))
+
+```
