@@ -1,0 +1,1080 @@
+> Module Assiette_ir
+
+> Usage de Noyau_ir
+
+# Assiette de l'impôt sur le revenu : des salaires nets et pensions au revenu net imposable (revenus 2025)
+
+Formalisation originale écrite à partir des textes issus de la base publique LEGI (DILA), sous licence Apache-2.0.
+
+Interface `RevenuNetImposableFoyer@v1`.
+
+`RevenuNetImposableFoyer@v1`, commune aux fiches des articles 158, 196 B et 157 bis, pour les revenus 2025 imposés en 2026. La date d'application sélectionne les versions citées (à partir du 1er juillet 2026, sans fin connue) ; l'année des revenus doit être 2025. Les montants sont en euros et centimes.
+
+- `salaire_net_83` est le revenu catégoriel signé **après** cotisations et frais : résultat du champ d'application existant `RevenuNetTraitementsSalaires83@v1` (LEGIARTI000054373766). L'appelant transmet `Absent` si le résultat est absent ou si sa qualification vaut `ÀQualifier` ou `Inconnue`. Pas de second calcul du 3° de l'article 83.
+- `pensions` est le montant brut imposable relevant du 5 a, positif ou nul. L'appelant qualifie la catégorie en amont.
+- `personnes` recense tous les membres distincts du foyer, avec leur identifiant local unique, y compris les membres sans revenu et ceux dont le rattachement est accepté. Au moins un contribuable (deux en imposition commune) ; les rattachements ne peuvent excéder le nombre de membres autres que les contribuables. Les conditions du foyer (article 6), du rattachement et de l'article 195 sont vérifiées en amont. Le décompte des éligibles est un entier entre zéro et le nombre de contribuables, sans compter deux fois un même contribuable.
+- `autres_composantes_globales` est le solde signé **déjà qualifié** des autres revenus nets, des charges admissibles et des déficits effectivement imputables (dont CGI 156). `Présent 0 €` n'est permis que si toutes ces composantes sont établies nulles, ou leur somme est établie nulle ; `Absent` si inconnues. Ni l'éligibilité des charges ni l'imputation des déficits n'est calculée ici.
+- Le solde avant abattements peut être négatif. Le déficit résiduel reste une sortie à qualifier au regard de l'article 156 I (imputation et report, au plus six ans en principe, exceptions non modélisées) ; il ne disparaît pas. Les abattements personnels ne créent pas de déficit reportable. Le revenu global net pour la base courante est le solde positif ou zéro.
+- Une donnée amont manquante ou un conflit plancher/plafond des pensions rend les sorties dépendantes `Absent`. Pour le seuil 157 bis, le module compare la lecture sur le revenu global exact et celle sur le revenu global arrondi à l'euro (article 193, LEGIARTI000054373592). Si elles changent l'abattement, le module s'abstient et le signale. Deux montants nominaux du rattachement sont exposés : montant exact de l'article 196 B et projection arrondie par personne (article 193, lecture administrative BOI-IR-BASE-40 §240). Le résultat courant, arrondi à l'euro, ne peut être consommé que s'il est `Présent` ; il n'est pas un calcul complet du foyer sans le contrat amont. L'arrondi intermédiaire complet des autres catégories reste du ressort de l'appelant.
+
+
+```catala-metadata
+déclaration énumération RattachementFoyer196B:
+  -- SansAbattement
+  -- AbattementEntier
+  -- DemiAbattement
+
+déclaration structure RevenusPersonne:
+  donnée identifiant contenu entier
+  donnée salaire_net_83 contenu optionnel de argent
+  donnée pensions contenu argent
+  donnée rattachement contenu RattachementFoyer196B
+
+déclaration champ d'application RevenuNetImposableFoyer:
+  entrée date_d_application contenu date
+  entrée année_des_revenus contenu entier
+  entrée personnes contenu liste de RevenusPersonne
+  entrée imposition_commune contenu booléen
+  entrée contribuables_âgés_ou_invalides contenu entier
+  entrée autres_composantes_globales contenu optionnel de argent
+  interne somme_abattements_pensionnés contenu argent
+  interne abattement_pensions contenu argent
+  interne abattement_entier contenu argent
+  interne nombre_entiers contenu entier
+  interne nombre_moitiés contenu entier
+  interne déduction_exacte contenu optionnel de argent
+  interne déduction_arrondie contenu optionnel de argent
+  résultat salaires_nets contenu optionnel de argent
+  résultat pensions_nettes contenu optionnel de argent
+  résultat solde_avant_abattements contenu optionnel de argent
+  résultat revenu_global_net contenu optionnel de argent
+  résultat déficit_restant_à_qualifier contenu optionnel de argent
+  résultat abattement_rattachement_exact contenu argent
+  résultat abattement_rattachement contenu argent
+  résultat abattement_157_bis contenu optionnel de argent
+  résultat revenu_net_imposable contenu optionnel de argent
+  résultat salaires_à_qualifier contenu booléen
+  résultat plancher_pensions_dépasse_plafond contenu booléen
+  résultat borne_157_bis_à_qualifier contenu booléen
+
+déclaration champ d'application AbattementPensionné158:
+  entrée pensions contenu argent
+  résultat abattement contenu argent
+
+déclaration champ d'application AbattementSelonRevenu157Bis:
+  entrée revenu contenu argent
+  entrée éligibles contenu entier
+  résultat abattement contenu argent
+```
+
+## Article 83, 3° : règle déjà traduite
+
+Le salaire net est reçu en entrée, depuis le champ d'application existant `RevenuNetTraitementsSalaires83@v1`
+(LEGIARTI000054373766, version du 2026-07-01, `section2/sous-section1/v/2/article_83.catala_fr`).
+Cette composition ne duplique aucun taux ni plafond du 3°. Pour une sortie de qualification `ÀQualifier` ou `Inconnue`,
+le résultat numérique intermédiaire n'est pas admissible comme salaire net : transmettre `Absent`.
+
+#### Article 158|LEGIARTI000054373673
+
+1. Les revenus nets des diverses catégories entrant dans la composition du revenu net global sont évalués d'après les règles fixées aux articles 12 et 13 et dans les conditions prévues aux 2 à 6 ter ci-après, sans qu'il y ait lieu de distinguer suivant que ces revenus ont leur source en France ou hors de France. Toutefois, en ce qui concerne les entreprises et exploitations situées hors de France, les règles fixées par le présent code pour la détermination forfaitaire des bénéfices imposables ne sont pas applicables. 2. Le revenu net foncier est déterminé conformément aux dispositions des articles 14 à 33 quinquies. 3.1° Les revenus de capitaux mobiliers pris en compte dans l'assiette du revenu net global comprennent les produits des bons ou contrats de capitalisation ou placements de même nature mentionnés au 6° de l'article 120 et au 1° du I de l'article 125-0 A, attachés à des primes versées jusqu'au 26 septembre 2017 et n'ayant pas supporté le prélèvement prévu au 1 du II du même article 125-0 A, ainsi que tous les autres revenus mentionnés au premier alinéa du 1° du A du 1 de l'article 200 A pour lesquels l'option globale prévue au 2 du même article 200 A est exercée. Lorsqu'ils sont payables en espèces les revenus visés au premier alinéa sont soumis à l'impôt sur le revenu au titre de l'année soit de leur paiement en espèces ou par chèques, soit de leur inscription au crédit d'un compte. 2° Les revenus mentionnés au 1° distribués par les sociétés passibles de l'impôt sur les sociétés ou d'un impôt équivalent ou soumises sur option à cet impôt, ayant leur siège dans un Etat de l'Union européenne ou dans un Etat ou territoire ayant conclu avec la France une convention fiscale en vue d'éviter les doubles impositions en matière d'impôt sur les revenus qui contient une clause d'assistance administrative en vue de lutter contre la fraude et l'évasion fiscales et résultant d'une décision régulière des organes compétents, sont réduits, pour le calcul de l'impôt sur le revenu, d'un abattement égal à 40 % de leur montant brut perçu ; 3° Les dispositions du 2° ne s'appliquent pas : a. Aux produits des actions des sociétés de capital-risque mentionnées au 3° septies du même article prélevés sur des bénéfices exonérés d'impôt sur les sociétés ; b. Aux produits des actions des sociétés mentionnées au 1° bis A de l'article 208 et des sociétés d'investissement de même nature établies hors de France et soumises à un régime fiscal équivalent ; b bis) Aux bénéfices exonérés distribués par les sociétés d'investissements immobiliers cotées mentionnées à l'article 208 C ou par les sociétés de placement à prépondérance immobilière à capital variable mentionnées au 3° nonies de l'article 208 ; c. Aux revenus distribués qui ne constituent pas la rémunération du bénéficiaire en sa qualité d'associé ou d'actionnaire. Pour l'application de cette disposition, est considéré comme actionnaire ou associé le preneur bénéficiaire de revenus mentionnés au 2° distribués par la société dont il loue les actions ou parts sociales en application des articles L. 239-1 à L. 239-5 du code de commerce. De même, en cas d'acquisition d'actions sur un marché d'instruments financiers, dont le fonctionnement est assuré par une entreprise de marché ou un prestataire de services d'investissement ou tout autre organisme similaire, est considéré comme actionnaire ou associé, dès le jour de l'exécution de l'ordre, l'acheteur bénéficiaire de revenus mentionnés au 2° ; d. Aux revenus distribués mentionnés au a de l'article 111 ; e. Aux bénéfices ou revenus mentionnés à l'article 123 bis ; f. Abrogé ; 4° Les dispositions du 2° sont également applicables pour la part des revenus de la nature et de l'origine de ceux mentionnés au 2°, sous réserve du 3°, prélevés sur des bénéfices n'ayant pas supporté l'impôt sur les sociétés ou un impôt équivalent, distribués ou répartis par : a) Les organismes de placement collectif de droit français relevant de la section 1, des paragraphes 1, 2 et 6 de la sous-section 2, du paragraphe 2 ou du sous-paragraphe 1 du paragraphe 1 de la sous-section 3, ou de la sous-section 4 de la section 2 du chapitre IV du titre Ier du livre II du code monétaire et financier ; b) Les organismes comparables à ceux mentionnés au a, constitués sur le fondement d'un droit étranger et établis dans un autre Etat membre de l'Union européenne ou dans un autre Etat partie à l'accord sur l'Espace économique européen ayant conclu avec la France une convention d'assistance administrative en vue de lutter contre la fraude et l'évasion fiscales ; c) Les sociétés mentionnées au 3° septies de l'article 208 ainsi que les sociétés comparables, constituées sur le fondement d'un droit étranger et établies dans un autre Etat membre de l'Union européenne ou dans un autre Etat partie à l'accord sur l'Espace économique européen ayant conclu avec la France une convention d'assistance administrative en vue de lutter contre la fraude et l'évasion fiscales ; d) Les fonds de placement immobilier mentionnés à l'article 239 nonies ainsi que les organismes comparables, constitués sur le fondement d'un droit étranger et établis dans un autre Etat membre de l'Union européenne ou dans un autre Etat partie à l'accord sur l'Espace économique européen ayant conclu avec la France une convention d'assistance administrative en vue de lutter contre la fraude et l'évasion fiscales. Pour la détermination de cette part, il est également tenu compte des revenus mentionnés au premier alinéa distribués ou répartis au profit de l'organisme ou de la société concerné par l'intermédiaire d'autres organismes ou sociétés mentionnés aux a à d. L'application de ces dispositions est conditionnée à la ventilation par les organismes ou sociétés en cause de leurs distributions ou répartitions en fonction de leur nature et origine ; 5° (Abrogé.) 4. Les bénéfices des professions industrielles, commerciales, artisanales et ceux de l'exploitation minière sont déterminés conformément aux dispositions des articles 34 à 61 A, 237 ter A, et 302 septies A bis ; les rémunérations mentionnées à l'article 62 sont déterminées conformément aux dispositions de cet article ; les bénéfices de l'exploitation agricole sont déterminées conformément aux dispositions des articles 63 à 78 ; les bénéfices tirés de l'exercice d'une profession non commerciale sont déterminés conformément aux dispositions des articles 92 à 103. Les gains ou pertes relevant du régime des plus ou moins-values à long terme sont extournés des résultats en vue d'être soumis à une imposition séparée dans les conditions prévues à l'article 39 quindecies. Les résultats nets bénéficiaires issus de la cession, de la concession ou de la sous-concession d'actifs incorporels, pour leur fraction résultant de l'application de l'article 238, sont soustraits des résultats en vue d'être soumis à une imposition séparée dans les conditions prévues au même article 238. Toutefois, ces résultats nets ne sont pas imposables lorsqu'ils sont utilisés pour compenser le déficit d'exploitation de l'exercice. Le déficit ainsi imputé ne peut plus être reporté sur les bénéfices des exercices ultérieurs. Dans le cas des entreprises industrielles, commerciales, artisanales ou agricoles qui sont soumises à l'impôt d'après leur bénéfice réel et dont les résultats d'ensemble comprennent des revenus relevant de plusieurs catégories ou provenant d'exploitations situées hors de France, il est fait état de ces résultats d'ensemble sans qu'il y ait lieu de les décomposer entre leurs divers éléments dans la déclaration prévue à l'article 170. 4 bis. (Abrogé) 4 ter. (disposition devenue sans objet). 5. a. Les revenus provenant de traitements publics et privés, indemnités, émoluments, salaires et pensions ainsi que de rentes viagères autres que celles mentionnées au 6 sont déterminés conformément aux dispositions des articles 79 à 90. Les pensions et retraites font l'objet d'un abattement de 10 % qui ne peut excéder 4 439 €. Ce plafond s'applique au montant total des pensions et retraites perçues par l'ensemble des membres du foyer fiscal. Chaque année, il est révisé selon les mêmes modalités que la limite supérieure de la première tranche du barème de l'impôt sur le revenu. L'abattement indiqué au deuxième alinéa ne peut être inférieur à 454 €, sans pouvoir excéder le montant brut des pensions et retraites. Cette disposition s'applique au montant des pensions ou retraites perçu par chaque retraité ou pensionné membre du foyer fiscal.
+
+```catala
+champ d'application AbattementPensionné158:
+  # CGI, article 158, 5 a : taux de 10 %, plancher individuel de 454 € limité à la pension.
+  définition abattement égal à
+    Argent.min de pensions, (Argent.max de 454 €, (pensions * 10%))
+
+champ d'application RevenuNetImposableFoyer:
+  # Millésime 2025, CGI 158 et 157 bis : version du 1er juillet 2026,
+  # CGI 196 B : version du 21 février 2026.
+  # CGI, article 196 B : version source du 21 février 2026.
+  assertion date_d_application >= |2026-02-21|
+  # CGI, articles 158 et 157 bis : la composition entière n'est valide qu'à partir du 1er juillet 2026.
+  assertion date_d_application >= |2026-07-01|
+  assertion année_des_revenus = 2025
+  assertion (nombre de personnes) >= (si imposition_commune alors 2 sinon 1)
+  # CGI, article 158, 5 a : pension brute reçue, domaine non négatif.
+  assertion non (existe p parmi personnes tel que p.pensions < 0 €)
+  # CGI, article 6, 1 et 3 : chaque membre du foyer fiscal est recensé une seule fois (contrat de composition).
+  assertion non (existe p parmi personnes tel que
+    (nombre de (liste de autre parmi personnes tel que autre.identifiant = p.identifiant)) != 1)
+
+  # Le calcul du 3° de l'article 83 appartient exclusivement à RevenuNetTraitementsSalaires83@v1.
+  # Absent en amont (y compris une qualification ambiguë) interdit tout RNI ferme.
+  définition salaires_à_qualifier égal à
+    existe p parmi personnes tel que
+      (selon p.salaire_net_83 sous forme
+       -- Présent contenu montant : faux
+       -- Absent : vrai)
+
+  définition salaires_nets égal à
+    si salaires_à_qualifier alors Absent sinon Présent contenu (
+      Argent.somme de (transforme chaque p parmi personnes en
+        (selon p.salaire_net_83 sous forme
+         -- Présent contenu montant : montant
+         # CGI, article 83, 3° : une absence ne vaut pas zéro ; branche inaccessible si tous les nets sont qualifiés.
+         -- Absent : 0 €)))
+
+  définition somme_abattements_pensionnés égal à
+    Argent.somme de (
+      transforme chaque p parmi personnes en
+        (résultat de AbattementPensionné158 avec { -- pensions: p.pensions }).abattement)
+
+  # CGI, article 158, 5 a : plafond de 4 439 € sur l'ensemble du foyer.
+  définition abattement_pensions égal à Argent.min de 4 439 €, somme_abattements_pensionnés
+
+  # CGI, article 158, 5 a : un conflit entre minima individuels et plafond collectif
+  # rend la composition indéterminée. L'entrée synthétique ne prouve pas un foyer réalisable.
+  définition plancher_pensions_dépasse_plafond égal à
+    Argent.somme de (
+      transforme chaque p parmi personnes en
+        # CGI, article 158, 5 a : plancher de 454 € limité à la pension.
+        Argent.min de 454 €, p.pensions)
+    # CGI, article 158, 5 a : plafond collectif de 4 439 €.
+    > 4 439 €
+
+  définition pensions_nettes égal à
+    si plancher_pensions_dépasse_plafond alors Absent sinon Présent contenu
+      (Argent.somme de (transforme chaque p parmi personnes en p.pensions) - abattement_pensions)
+
+  # CGI 158, 1 ; 156 I : le solde comprend d'autres catégories et les imputations/charges
+  # qualifiées en amont. Ne jamais supposer ces composantes nulles.
+  définition solde_avant_abattements égal à
+    selon autres_composantes_globales sous forme
+    -- Absent : Absent
+    -- Présent contenu autres :
+      (selon salaires_nets sous forme
+       -- Absent : Absent
+       -- Présent contenu salaires :
+         (selon pensions_nettes sous forme
+          -- Absent : Absent
+          -- Présent contenu retraites : Présent contenu (salaires + retraites + autres)))
+
+  # CGI 156 I : distinguer le reliquat négatif à qualifier du revenu courant.
+  # Ne pas certifier ici un droit au report, dont l'éligibilité est hors périmètre.
+  définition déficit_restant_à_qualifier égal à
+    selon solde_avant_abattements sous forme
+    -- Absent : Absent
+    # CGI, article 156, I : le déficit éventuel est la partie négative du solde avant abattements.
+    -- Présent contenu solde : Présent contenu (Argent.max de 0 €, (0 € - solde))
+
+  définition revenu_global_net égal à
+    selon solde_avant_abattements sous forme
+    -- Absent : Absent
+    # CGI, article 156, I : distinction entre base courante non négative et déficit à qualifier.
+    -- Présent contenu solde : Présent contenu (Argent.max de 0 €, solde)
+```
+
+La somme de 454 € est révisée chaque année dans la même proportion que la limite supérieure de la première tranche du barème de l'impôt sur le revenu. b. Les dispositions du a sont applicables aux allocations et indemnités mentionnées aux articles L. 3232-6, L. 5122-1, L. 5122-2, L. 5123-2, L. 5422-1 et L. 5423-1 du code du travail, aux participations en espèces et, à compter du 1er janvier 1991, aux dividendes des actions de travail, alloués aux travailleurs mentionnés au 18° bis de l'article 81, lorsque ces sommes sont imposables. Sous réserve de l'exonération prévue à l'article 163 bis AA, les dispositions du a sont également applicables aux sommes revenant aux salariés au titre de la participation aux résultats de l'entreprise en application du titre II du livre III de la troisième partie du code du travail. b bis) Les dispositions du a sont applicables aux prestations servies sous forme de rentes ou pour perte d'emploi subie, au titre des contrats d'assurance groupe ou des régimes et plans mentionnés aux deuxième et troisième alinéas du I de l'article 154 bis et aux premier et deuxième alinéas du I de l'article 154 bis-0 A, lorsque l'option prévue au deuxième alinéa de l'article L. 224-20 du code monétaire et financier n'a pas été exercée ; b ter. (abrogé à compter de la date d'entrée en vigueur de la loi n° 2002-73 du 17 janvier 2002) ; b quater. (Abrogé) ; b quinquies) Par exception au a et sous réserve de l'application du 6° bis de l'article 120 ou du II de l'article 163 bis, les prestations de retraite versées sous forme de capital, autres que celles qui sont exonérées en application du 4° bis de l'article 81 : 1° Sont imposées sans application de l'abattement prévu au deuxième alinéa du a du présent 5 pour la part correspondant au montant des versements mentionnés au 1° de l'article L. 224-2 du code monétaire et financier ou, en cas d'application de l'article L. 160-5 du code des assurances, au 3° de l'article L. 224-2 précité ; 2° Sont imposées selon les modalités prévues aux 1 ou 2 de l'article 200 A pour la part des produits afférents aux versements mentionnés au 1° de l'article L. 224-2 du code monétaire et financier, au 2° de cet article lorsqu'ils ne sont pas exonérés ou, en cas d'application de l'article L. 160-5 du code des assurances, au 3° de l'article L. 224-2 précité. Le prélèvement prévu aux I et III de l'article 125 A s'applique aux produits mentionnés au 2°. c. Lorsque, étant en instance de séparation de corps ou de divorce, les époux font l'objet d'impositions distinctes par application des dispositions du b du 4 de l'article 6, la provision alimentaire qui est allouée à l'un d'eux pour son entretien et celui des enfants dont il a la charge est comptée dans les revenus imposables de l'intéressé ; d. (Abrogé à compter du 30 juin 2000) ; e. Pour l'établissement de l'impôt des redevables pensionnés au 31 décembre 1986 dont la pension a fait l'objet d'un premier versement mensuel en 1987, la déclaration porte chaque année sur les arrérages correspondant à la période de douze mois qui suit la période à laquelle se rapportent les arrérages imposables au titre de l'année précédente. Pour l'application de cette règle, les arrérages échus en 1987 sont répartis également sur le nombre de mois auxquels ils correspondent, arrondi au nombre entier le plus proche. Les dispositions des deux alinéas précédents sont également applicables pour l'établissement de l'impôt des redevables pensionnés au 31 décembre 2003 dont la pension a fait l'objet d'un premier versement mensuel en 2004, les arrérages mentionnés au deuxième alinéa s'entendant des arrérages échus en 2004, ainsi qu'aux pensionnés qui ont perçu en 2016 des caisses d'assurance retraite et de la santé au travail mentionnées à l'article L. 215-1 du code de la sécurité sociale des pensions dues au titre de l'année 2015, les arrérages mentionnés au deuxième alinéa s'entendant de ceux échus en 2016. 6. Les rentes viagères constituées à titre onéreux ne sont considérées comme un revenu, pour l'application de l'impôt sur le revenu dû par le crédirentier, que pour une fraction de leur montant. Cette fraction, déterminée d'après l'âge du crédirentier lors de l'entrée en jouissance de la rente, est fixée à : - 70 % si l'intéressé est âgé de moins de 50 ans ; - 50 % s'il est âgé de 50 à 59 ans inclus ; - 40 % s'il est âgé de 60 à 69 ans inclus ; - 30 % s'il est âgé de plus de 69 ans. Ces dispositions ne sont pas applicables aux rentes correspondant aux cotisations n'ayant pas fait l'objet de l'option prévue au deuxième alinéa de l'article L. 224-20 du code monétaire et financier. Elles sont applicables aux rentes correspondant aux versements mentionnés au 1° de l'article L. 224-2 du code monétaire et financier qui n'ont pas fait l'objet d'une déduction du revenu imposable en application de l'option prévue au deuxième alinéa de l'article L. 224-20 du même code, à ceux mentionnés au 2° de l'article L. 224-2 précité ou à ceux mentionnés au dernier alinéa de l'article 163 quinvicies du présent code. 6 bis. Lorsqu'ils sont pris en compte dans l'assiette du revenu net global dans les conditions prévues au 2 de l'article 200 A : 1° Les gains nets mentionnés à l'article 150-0 A ainsi que les distributions mentionnées aux 7, 7 bis, 8 et 9 du II du même article 150-0 A sont déterminés conformément aux articles 150-0 A à 150-0 E ; 2° Les profits réalisés sur les marchés d'instruments financiers et assimilés sont déterminés conformément à l'article 150 ter ; 3° Les distributions mentionnées à l'article 150-0 F et au 1 du II de l'article 163 quinquies C sont déterminées conformément auxdits articles ; 4° (Abrogé) ; 5° Les plus-values latentes sur droits sociaux, valeurs, titres ou droits, les créances trouvant leur origine dans une clause de complément de prix et certaines plus-values en report d'imposition imposables lors du transfert du domicile fiscal hors de France sont déterminées conformément à l'article 167 bis ; 6° Les gains nets mentionnés à l'article 150 duodecies sont déterminés conformément au même article 150 duodecies. 6 ter. - Lorsqu'elles sont prises en compte dans l'assiette du revenu net global dans les conditions prévues au second alinéa de l'article 200 C, les plus-values mentionnées à l'article 150 VH bis sont déterminées conformément au même article 150 VH bis. 7. Le montant des revenus et charges énumérés ci-après, retenu pour le calcul de l'impôt selon les modalités prévues à l'article 197, est multiplié par un coefficient de 1,25. Ces dispositions s'appliquent : 1° ( Abrogé) 2° Aux revenus distribués mentionnés aux c à e de l'article 111, aux bénéfices ou revenus mentionnés à l'article 123 bis et aux revenus distribués mentionnés à l'article 109 résultant d'une rectification des résultats de la société distributrice ; 3° Aux sommes mentionnées au 2° du II de l'article 156 versées en vertu d'une décision de justice devenue définitive avant le 1er janvier 2006 ; 4° (Abrogé).
+
+Hors périmètre de l'article 158 : les 1 à 4 ter (autres catégories de revenus, sous réserve du solde qualifié reçu en entrée), le renvoi aux articles 79 à 90, les
+révisions annuelles, les 5 b à 5 e (allocations assimilées, prestations en capital, pensions alimentaires,
+mensualisation) et les 6 à 7 (rentes à titre onéreux, coefficient sur d'autres revenus).
+
+#### Article 196 B|LEGIARTI000053542632
+
+Le contribuable qui accepte le rattachement des personnes désignées au 3 de l'article 6 bénéficie d'une demi-part supplémentaire de quotient familial par personne ainsi rattachée.
+
+Si la personne rattachée est mariée ou a des enfants à charge, l'avantage fiscal accordé au contribuable prend la forme d'un abattement de 6 855 € sur son revenu global net par personne ainsi prise en charge.
+
+```catala
+champ d'application RevenuNetImposableFoyer:
+  # CGI, article 196 B, deuxième phrase : montant de 6 855 € par personne.
+  définition abattement_entier égal à 6 855 €
+  définition nombre_entiers égal à
+    nombre de (liste de p parmi personnes tel que p.rattachement = AbattementEntier)
+  définition nombre_moitiés égal à
+    nombre de (liste de p parmi personnes tel que p.rattachement = DemiAbattement)
+  # Il ne peut y avoir plus de personnes prises en charge que de membres autres que les contribuables.
+  assertion nombre_entiers + nombre_moitiés <=
+    # CGI, article 6 : contribuable seul ou couple ; les prises en charge sont les autres membres.
+    (nombre de personnes) - (si imposition_commune alors 2 sinon 1)
+```
+
+Lorsque les enfants de la personne rattachée sont réputés être à la charge égale de l'un et l'autre de leurs parents, l'abattement auquel ils ouvrent droit pour le contribuable, est égal à la moitié de cette somme.
+
+```catala
+champ d'application RevenuNetImposableFoyer:
+  # CGI, article 196 B, troisième phrase : la moitié de la somme par enfant à charge égale.
+  définition abattement_rattachement_exact égal à
+    abattement_entier * (décimal de nombre_entiers)
+    + (abattement_entier * 50%) * (décimal de nombre_moitiés)
+
+  # CGI 193 (LEGIARTI000054373592), dernière phrase, et lecture administrative
+  # BOI-IR-BASE-40 du 07/04/2026 §240 : arrondi de chaque demi-abattement à l'euro.
+  # Ce résultat fiscal est distinct du montant exact de l'article 196 B.
+  définition abattement_rattachement égal à
+    abattement_entier * (décimal de nombre_entiers)
+    + (arrondi de (abattement_entier * 50%)) * (décimal de nombre_moitiés)
+```
+
+Hors périmètre de l'article 196 B : la première phrase (demi-part de quotient familial).
+
+#### Article 157 bis|LEGIARTI000054373677
+
+Le contribuable âgé de plus de soixante-cinq ans au 31 décembre de l'année d'imposition, ou remplissant l'une des conditions d'invalidité mentionnées à l'article 195, peut déduire de son revenu global net une somme de : - 2 822 € si ce revenu n'excède pas 17 670 € ; - 1 411 € si ce revenu est compris entre 17 670 € et 28 430 €. Dans le cas de personnes mariées soumises à une imposition commune, la déduction prévue aux deuxième et troisième alinéas est doublée si les deux époux remplissent les conditions d'âge ou d'invalidité. Les abattements et plafonds de revenus mentionnés aux deuxième et troisième alinéas sont relevés chaque année dans la même proportion que la limite supérieure de la première tranche du barème de l'impôt sur le revenu. Les montants obtenus sont arrondis, s'il y a lieu, à l'euro supérieur en ce qui concerne les abattements et à la dizaine d'euros supérieure en ce qui concerne les plafonds de revenus.
+
+```catala
+champ d'application AbattementSelonRevenu157Bis:
+  # CGI, article 157 bis : seuil inclus de 17 670 €.
+  définition abattement
+    sous condition revenu <= 17 670 €
+    conséquence égal à 2 822 € * (décimal de éligibles)
+
+  # CGI, article 157 bis : 1 411 € dans la seconde tranche.
+  # BOI-IR-BASE-40 §60 (07/04/2026) confirme la borne supérieure incluse de 28 430 €.
+  définition abattement
+    sous condition revenu > 17 670 € et revenu <= 28 430 €
+    # CGI, article 157 bis, troisième alinéa : montant de 1 411 €.
+    conséquence égal à 1 411 € * (décimal de éligibles)
+
+  # CGI, article 157 bis : au-delà du plafond, aucun abattement.
+  définition abattement sous condition revenu > 28 430 € conséquence égal à 0 €
+
+champ d'application RevenuNetImposableFoyer:
+  # CGI 157 bis : au plus un abattement par contribuable éligible.
+  assertion contribuables_âgés_ou_invalides >= 0
+  assertion contribuables_âgés_ou_invalides <= (si imposition_commune alors 2 sinon 1)
+
+  définition déduction_exacte égal à
+    selon revenu_global_net sous forme
+    -- Absent : Absent
+    -- Présent contenu net : Présent contenu
+      ((résultat de AbattementSelonRevenu157Bis avec {
+         -- revenu: net
+         -- éligibles: contribuables_âgés_ou_invalides }).abattement)
+
+  # CGI 193 (LEGIARTI000054373592) : tester l'effet de l'arrondi à l'euro
+  # sur le seuil 157 bis sans choisir entre les deux lectures si elles divergent.
+  définition déduction_arrondie égal à
+    selon revenu_global_net sous forme
+    -- Absent : Absent
+    -- Présent contenu net : Présent contenu
+      ((résultat de AbattementSelonRevenu157Bis avec {
+         -- revenu: arrondi de net
+         -- éligibles: contribuables_âgés_ou_invalides }).abattement)
+
+  définition borne_157_bis_à_qualifier égal à déduction_exacte != déduction_arrondie
+
+  définition abattement_157_bis égal à
+    si borne_157_bis_à_qualifier alors Absent sinon déduction_exacte
+
+  # CGI 157 bis et 196 B : les deux abattements nominaux s'imputent sur le revenu
+  # global net. Pour la base courante, il n'y a pas d'impôt négatif ; le déficit 156
+  # garde sa sortie distincte. L'arrondi du revenu courant vient de l'article 193.
+  définition revenu_net_imposable égal à
+    selon revenu_global_net sous forme
+    -- Absent : Absent
+    -- Présent contenu net :
+      (selon abattement_157_bis sous forme
+       -- Absent : Absent
+       -- Présent contenu âge : Présent contenu
+         # CGI, article 193, dernière phrase : base courante arrondie ; déficit déjà séparé selon 156 I.
+         (arrondi de (Argent.max de 0 €, (net - âge - abattement_rattachement))))
+```
+
+##### Tests aux bornes
+
+```catala
+# Cas synthétique : un contribuable sans revenu.
+#[test]
+déclaration champ d'application TestAssiette1:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette1:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.salaires_nets = Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (0 €)
+  assertion cas.revenu_net_imposable = Présent contenu (0 €)
+  assertion cas.déficit_restant_à_qualifier = Présent contenu (0 €)
+  assertion cas.salaires_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : salaire net non qualifié par l'article 83.
+#[test]
+déclaration champ d'application TestAssiette2:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette2:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Absent -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.salaires_à_qualifier = vrai
+  assertion cas.salaires_nets = Absent
+  assertion cas.revenu_net_imposable = Absent
+```
+
+```catala
+# Cas synthétique : charges et autres revenus inconnus.
+#[test]
+déclaration champ d'application TestAssiette3:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette3:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (20 000 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Absent
+  assertion cas.salaires_nets = Présent contenu (20 000 €)
+  assertion cas.solde_avant_abattements = Absent
+  assertion cas.revenu_net_imposable = Absent
+```
+
+```catala
+# Cas synthétique : déficit salarial résiduel après frais réels qualifiés.
+#[test]
+déclaration champ d'application TestAssiette4:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette4:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (- 600 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.salaires_nets = Présent contenu (- 600 €)
+  assertion cas.solde_avant_abattements = Présent contenu (- 600 €)
+  assertion cas.déficit_restant_à_qualifier = Présent contenu (600 €)
+  assertion cas.revenu_net_imposable = Présent contenu (0 €)
+```
+
+```catala
+# Cas synthétique : déficit salarial imputé sur un autre revenu qualifié.
+#[test]
+déclaration champ d'application TestAssiette5:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette5:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (- 600 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (1 000 €)
+  assertion cas.solde_avant_abattements = Présent contenu (400 €)
+  assertion cas.déficit_restant_à_qualifier = Présent contenu (0 €)
+  assertion cas.revenu_net_imposable = Présent contenu (400 €)
+```
+
+```catala
+# Cas synthétique : pension de 453 €.
+#[test]
+déclaration champ d'application TestAssiette6:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette6:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 453 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (0 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : pension de 454 €.
+#[test]
+déclaration champ d'application TestAssiette7:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette7:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (0 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : pension de 455 €.
+#[test]
+déclaration champ d'application TestAssiette8:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette8:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 455 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (1 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : pension de 4539 €.
+#[test]
+déclaration champ d'application TestAssiette9:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette9:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 4 539 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (4 085 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : pension de 4540 €.
+#[test]
+déclaration champ d'application TestAssiette10:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette10:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 4 540 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (4 086 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : pension de 4541 €.
+#[test]
+déclaration champ d'application TestAssiette11:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette11:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 4 541 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (4 086,90 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : pension de 44389 €.
+#[test]
+déclaration champ d'application TestAssiette12:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette12:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 44 389 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (39 950,10 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : pension de 44390 €.
+#[test]
+déclaration champ d'application TestAssiette13:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette13:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 44 390 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (39 951 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : pension de 44391 €.
+#[test]
+déclaration champ d'application TestAssiette14:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette14:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 44 391 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (39 952 €)
+  assertion cas.plancher_pensions_dépasse_plafond = faux
+```
+
+```catala
+# Cas synthétique : plafond commun à deux pensionnés.
+#[test]
+déclaration champ d'application TestAssiette15:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette15:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 30 000 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 30 000 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (55 561 €)
+```
+
+```catala
+# Cas synthétique : minimum individuel de deux pensionnés.
+#[test]
+déclaration champ d'application TestAssiette16:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette16:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 1 000 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 1 000 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.pensions_nettes = Présent contenu (1 092 €)
+```
+
+```catala
+# Cas synthétique : dix minima synthétiques dépassent le plafond collectif.
+#[test]
+déclaration champ d'application TestAssiette17:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette17:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 3 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 4 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 5 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 6 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 7 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 8 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 9 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 10 -- salaire_net_83: Présent contenu (0 €) -- pensions: 454 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.plancher_pensions_dépasse_plafond = vrai
+  assertion cas.pensions_nettes = Absent
+  assertion cas.revenu_net_imposable = Absent
+```
+
+```catala
+# Cas synthétique : 157 bis avec revenu net de 0 €.
+#[test]
+déclaration champ d'application TestAssiette18:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette18:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (2 822 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : 157 bis avec revenu net de 17669 €.
+#[test]
+déclaration champ d'application TestAssiette19:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette19:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (17 669 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (2 822 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : 157 bis avec revenu net de 17670 €.
+#[test]
+déclaration champ d'application TestAssiette20:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette20:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (17 670 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (2 822 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : 157 bis avec revenu net de 17671 €.
+#[test]
+déclaration champ d'application TestAssiette21:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette21:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (17 671 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (1 411 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : 157 bis avec revenu net de 28429 €.
+#[test]
+déclaration champ d'application TestAssiette22:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette22:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (28 429 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (1 411 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : 157 bis avec revenu net de 28430 €.
+#[test]
+déclaration champ d'application TestAssiette23:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette23:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (28 430 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (1 411 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : 157 bis avec revenu net de 28431 €.
+#[test]
+déclaration champ d'application TestAssiette24:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette24:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (28 431 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (0 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : deux époux éligibles, revenu net de 17670 €.
+#[test]
+déclaration champ d'application TestAssiette25:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette25:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (17 670 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 2
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (5 644 €)
+```
+
+```catala
+# Cas synthétique : deux époux éligibles, revenu net de 17671 €.
+#[test]
+déclaration champ d'application TestAssiette26:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette26:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (17 671 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 2
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (2 822 €)
+```
+
+```catala
+# Cas synthétique : deux époux éligibles, revenu net de 28430 €.
+#[test]
+déclaration champ d'application TestAssiette27:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette27:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (28 430 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 2
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (2 822 €)
+```
+
+```catala
+# Cas synthétique : deux époux éligibles, revenu net de 28431 €.
+#[test]
+déclaration champ d'application TestAssiette28:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette28:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (28 431 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 2
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (0 €)
+```
+
+```catala
+# Cas synthétique : un seul époux éligible.
+#[test]
+déclaration champ d'application TestAssiette29:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette29:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (20 000 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (1 411 €)
+```
+
+```catala
+# Cas synthétique : aucun contribuable éligible.
+#[test]
+déclaration champ d'application TestAssiette30:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette30:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (10 000 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (0 €)
+  assertion cas.revenu_net_imposable = Présent contenu (10 000 €)
+```
+
+```catala
+# Cas synthétique : 157 bis, centimes à la borne 17670.01 €.
+#[test]
+déclaration champ d'application TestAssiette31:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette31:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (17 670,01 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Absent
+  assertion cas.borne_157_bis_à_qualifier = vrai
+  assertion cas.revenu_net_imposable = Absent
+```
+
+```catala
+# Cas synthétique : 157 bis, centimes à la borne 17670.49 €.
+#[test]
+déclaration champ d'application TestAssiette32:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette32:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (17 670,49 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Absent
+  assertion cas.borne_157_bis_à_qualifier = vrai
+  assertion cas.revenu_net_imposable = Absent
+```
+
+```catala
+# Cas synthétique : 157 bis, centimes à la borne 17670.5 €.
+#[test]
+déclaration champ d'application TestAssiette33:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette33:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (17 670,50 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (1 411 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : 157 bis, centimes à la borne 28430.01 €.
+#[test]
+déclaration champ d'application TestAssiette34:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette34:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (28 430,01 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Absent
+  assertion cas.borne_157_bis_à_qualifier = vrai
+  assertion cas.revenu_net_imposable = Absent
+```
+
+```catala
+# Cas synthétique : 157 bis, centimes à la borne 28430.49 €.
+#[test]
+déclaration champ d'application TestAssiette35:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette35:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (28 430,49 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Absent
+  assertion cas.borne_157_bis_à_qualifier = vrai
+  assertion cas.revenu_net_imposable = Absent
+```
+
+```catala
+# Cas synthétique : 157 bis, centimes à la borne 28430.5 €.
+#[test]
+déclaration champ d'application TestAssiette36:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette36:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (28 430,50 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (0 €)
+  assertion cas.borne_157_bis_à_qualifier = faux
+```
+
+```catala
+# Cas synthétique : 20 000 € nets moins 3 000 € de charges admissibles.
+#[test]
+déclaration champ d'application TestAssiette37:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette37:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (20 000 €) -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (- 3 000 €)
+  assertion cas.revenu_global_net = Présent contenu (17 000 €)
+  assertion cas.abattement_157_bis = Présent contenu (2 822 €)
+  assertion cas.revenu_net_imposable = Présent contenu (14 178 €)
+```
+
+```catala
+# Cas synthétique : une personne rattachée.
+#[test]
+déclaration champ d'application TestAssiette38:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette38:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (20 000 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: AbattementEntier } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_rattachement_exact = 6 855 €
+  assertion cas.abattement_rattachement = 6 855 €
+  assertion cas.revenu_net_imposable = Présent contenu (13 145 €)
+```
+
+```catala
+# Cas synthétique : une personne rattachée et un enfant en charge égale.
+#[test]
+déclaration champ d'application TestAssiette39:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette39:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (20 000 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: AbattementEntier } ; RevenusPersonne { -- identifiant: 3 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: DemiAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_rattachement_exact = 10 282,50 €
+  assertion cas.abattement_rattachement = 10 283 €
+  assertion cas.revenu_net_imposable = Présent contenu (9 717 €)
+```
+
+```catala
+# Cas synthétique : une personne rattachée et deux enfants en charge égale.
+#[test]
+déclaration champ d'application TestAssiette40:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette40:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (30 000 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: AbattementEntier } ; RevenusPersonne { -- identifiant: 3 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: DemiAbattement } ; RevenusPersonne { -- identifiant: 4 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: DemiAbattement } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_rattachement_exact = 13 710 €
+  assertion cas.abattement_rattachement = 13 711 €
+  assertion cas.revenu_net_imposable = Présent contenu (16 289 €)
+```
+
+```catala
+# Cas synthétique : seuil d'imputation de rattachement 6854 €.
+#[test]
+déclaration champ d'application TestAssiette41:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette41:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (6 854 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: AbattementEntier } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.revenu_net_imposable = Présent contenu (0 €)
+  assertion cas.déficit_restant_à_qualifier = Présent contenu (0 €)
+```
+
+```catala
+# Cas synthétique : seuil d'imputation de rattachement 6855 €.
+#[test]
+déclaration champ d'application TestAssiette42:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette42:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (6 855 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: AbattementEntier } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.revenu_net_imposable = Présent contenu (0 €)
+  assertion cas.déficit_restant_à_qualifier = Présent contenu (0 €)
+```
+
+```catala
+# Cas synthétique : seuil d'imputation de rattachement 6856 €.
+#[test]
+déclaration champ d'application TestAssiette43:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette43:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (6 856 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: AbattementEntier } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.revenu_net_imposable = Présent contenu (1 €)
+  assertion cas.déficit_restant_à_qualifier = Présent contenu (0 €)
+```
+
+```catala
+# Cas synthétique : la tranche 157 bis s'apprécie avant le rattachement.
+#[test]
+déclaration champ d'application TestAssiette44:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette44:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (20 000 €) -- pensions: 0 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 0 € -- rattachement: AbattementEntier } ]
+  définition cas.imposition_commune égal à faux
+  définition cas.contribuables_âgés_ou_invalides égal à 1
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.abattement_157_bis = Présent contenu (1 411 €)
+  assertion cas.revenu_net_imposable = Présent contenu (11 734 €)
+```
+
+```catala
+# Cas synthétique : salaires et pensions d'un foyer.
+#[test]
+déclaration champ d'application TestAssiette45:
+  cas champ d'application RevenuNetImposableFoyer
+
+champ d'application TestAssiette45:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [ RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu (36 000 €) -- pensions: 10 000 € -- rattachement: SansAbattement } ; RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu (0 €) -- pensions: 20 000 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu (0 €)
+  assertion cas.salaires_nets = Présent contenu (36 000 €)
+  assertion cas.pensions_nettes = Présent contenu (27 000 €)
+  assertion cas.revenu_global_net = Présent contenu (63 000 €)
+```
+```catala
+# Assemblage uniquement d'un résultat présent avec le noyau de liquidation.
+#[test]
+déclaration champ d'application TestAssietteAssemblage:
+  cas champ d'application RevenuNetImposableFoyer
+  impôt champ d'application Noyau_ir.CalculImpôtRevenu
+
+champ d'application TestAssietteAssemblage:
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.année_des_revenus égal à 2025
+  définition cas.personnes égal à [
+    RevenusPersonne { -- identifiant: 1 -- salaire_net_83: Présent contenu 36 000 € -- pensions: 0 € -- rattachement: SansAbattement } ;
+    RevenusPersonne { -- identifiant: 2 -- salaire_net_83: Présent contenu 27 000 € -- pensions: 0 € -- rattachement: SansAbattement } ]
+  définition cas.imposition_commune égal à vrai
+  définition cas.contribuables_âgés_ou_invalides égal à 0
+  définition cas.autres_composantes_globales égal à Présent contenu 0 €
+  # La présence est testée séparément ; le repli ne concerne que ce champ de test.
+  assertion cas.revenu_net_imposable = Présent contenu 63 000 €
+  définition impôt.revenu_net_imposable égal à
+    selon cas.revenu_net_imposable sous forme
+    -- Présent contenu montant : montant
+    -- Absent : 0 €
+  définition impôt.situation_familiale égal à ImpositionCommune
+  définition impôt.enfants_à_charge_exclusive_ou_principale égal à 0
+  définition impôt.appréciation_vit_seul égal à faux
+  définition impôt.domicile_fiscal égal à Métropole
+  assertion impôt.impôt_arrondi_euro = 5 108 €
+```
