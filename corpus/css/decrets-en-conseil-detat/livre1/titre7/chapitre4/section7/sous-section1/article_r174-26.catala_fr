@@ -1,0 +1,339 @@
+#### Article R174-26|LEGIARTI000006747978
+
+Le règlement du solde de la dotation annuelle de financement de l'exercice précédent vient en déduction des versements mensuels prévus à l'article R. 174-25.
+
+Interface `CssR174_26@v1`. Version applicable à compter du 2005-01-16, sans date de fin connue.
+
+```catala
+déclaration énumération CssR174_26EtablissementConcerne:
+  -- InstitutionNationaleDesInvalides
+  -- Autre
+
+déclaration énumération CssR174_26IssueVersementsMensuelsNets:
+  -- VersementsMensuelsNetsDéterminé contenu argent
+  -- VersementsMensuelsNetsHorsChamp
+  -- VersementsMensuelsNetsDonnéeManquante
+  -- VersementsMensuelsNetsÀQualifier
+
+déclaration champ d'application CssR174_26:
+  entrée date_d_application contenu date
+  entrée etablissement contenu optionnel de CssR174_26EtablissementConcerne
+  entrée versements_mensuels_prévus_r174_25 contenu optionnel de argent
+  entrée solde_dotation contenu optionnel de argent
+  entrée solde_de_l_exercice_précédent contenu optionnel de booléen
+  résultat versements_mensuels_nets contenu CssR174_26IssueVersementsMensuelsNets
+
+champ d'application CssR174_26:
+  # Article R174-26, LEGIARTI000006747978 : début de validité de la version.
+  assertion date_d_application >= |2005-01-16|
+
+  # Article R174-26, A1 : Déduire une fois le solde de l’exercice précédent du total prévu pour l’Institution.
+  définition versements_mensuels_nets égal à
+   si (selon etablissement sous forme -- Présent contenu e : e = Autre -- Absent : faux)
+   ou (selon solde_de_l_exercice_précédent sous forme -- Présent contenu b : non b -- Absent : faux)
+   alors VersementsMensuelsNetsHorsChamp
+   sinon (selon etablissement sous forme
+   -- Absent : VersementsMensuelsNetsDonnéeManquante
+   -- Présent contenu établissement : (selon solde_de_l_exercice_précédent sous forme
+   -- Absent : VersementsMensuelsNetsDonnéeManquante
+   # Article R174-26, A1 : Déduire une fois le solde de l’exercice précédent du total prévu pour l’Institution.
+   -- Présent contenu précédent : (selon versements_mensuels_prévus_r174_25 sous forme
+   -- Absent : VersementsMensuelsNetsDonnéeManquante
+   -- Présent contenu total : (selon solde_dotation sous forme
+   -- Absent : VersementsMensuelsNetsDonnéeManquante
+   -- Présent contenu solde : VersementsMensuelsNetsDéterminé contenu (total - solde)))))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_26DéductionUnique:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26DéductionUnique:
+  # Cas d'essai synthétique (Article R174-26) : Le total de 100 € diminué du solde signé de 20 € donne 80 €.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (20 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu (80 €)))
+
+#[test]
+déclaration champ d'application TestCssR174_26Complément:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26Complément:
+  # Cas d'essai synthétique (Article R174-26) : Le total de 100 € diminué du solde signé de -20 € donne 120 €.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (-20 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu (120 €)))
+
+#[test]
+déclaration champ d'application TestCssR174_26SoldeNul:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26SoldeNul:
+  # Cas d'essai synthétique (Article R174-26) : Le total de 100 € diminué du solde signé de 0 € donne 100 €.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (0 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu (100 €)))
+
+#[test]
+déclaration champ d'application TestCssR174_26ResteUnEuro:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26ResteUnEuro:
+  # Cas d'essai synthétique (Article R174-26) : Le total de 100 € diminué du solde signé de 99 € donne 1 €.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (99 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu (1 €)))
+
+#[test]
+déclaration champ d'application TestCssR174_26Absorption:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26Absorption:
+  # Cas d'essai synthétique (Article R174-26) : Le total de 100 € diminué du solde signé de 100 € donne 0 €.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (100 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu (0 €)))
+
+#[test]
+déclaration champ d'application TestCssR174_26SansPlancher:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26SansPlancher:
+  # Cas d'essai synthétique (Article R174-26) : Le total de 100 € diminué du solde signé de 101 € donne -1 €.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (101 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu (-1 €)))
+
+#[test]
+déclaration champ d'application TestCssR174_26AutreÉtablissement:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AutreÉtablissement:
+  # Cas d'essai synthétique (Article R174-26) : Une exclusion certaine suffit.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu Autre
+  définition cas.versements_mensuels_prévus_r174_25 égal à Absent
+  définition cas.solde_dotation égal à Absent
+  définition cas.solde_de_l_exercice_précédent égal à Absent
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_26AutreExercice:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AutreExercice:
+  # Cas d'essai synthétique (Article R174-26) : Une exclusion certaine suffit.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Absent
+  définition cas.versements_mensuels_prévus_r174_25 égal à Absent
+  définition cas.solde_dotation égal à Absent
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu faux
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_26ExerciceInconnu:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26ExerciceInconnu:
+  # Cas d'essai synthétique (Article R174-26) : Un fait manquant peut changer le résultat.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (20 €)
+  définition cas.solde_de_l_exercice_précédent égal à Absent
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_26ÉtablissementInconnu:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26ÉtablissementInconnu:
+  # Cas d'essai synthétique (Article R174-26) : Un fait manquant peut changer le résultat.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Absent
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (20 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_26SoldeInconnu:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26SoldeInconnu:
+  # Cas d'essai synthétique (Article R174-26) : Un fait manquant peut changer le résultat.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Absent
+  définition cas.solde_dotation égal à Absent
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_26TotalInconnu:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26TotalInconnu:
+  # Cas d'essai synthétique (Article R174-26) : Un fait manquant peut changer le résultat.
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Absent
+  définition cas.solde_dotation égal à Présent contenu (20 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR174_26AveugleSolde20:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleSolde20:
+  # Cas d'essai synthétique (Article R174-26) : 100 € moins (20 €) en une fois
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu 20 €
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu 80 €))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleSolde99:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleSolde99:
+  # Cas d'essai synthétique (Article R174-26) : 100 € moins (99 €) en une fois
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu 99 €
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu 1 €))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleSolde100:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleSolde100:
+  # Cas d'essai synthétique (Article R174-26) : 100 € moins (100 €) en une fois
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu 100 €
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleSolde101:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleSolde101:
+  # Cas d'essai synthétique (Article R174-26) : 100 € moins (101 €) en une fois
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu 101 €
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu (0 € - 1 €)))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleSolde0:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleSolde0:
+  # Cas d'essai synthétique (Article R174-26) : 100 € moins (0 €) en une fois
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu 0 €
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu 100 €))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleComplément:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleComplément:
+  # Cas d'essai synthétique (Article R174-26) : 100 € moins (-1 €) en une fois
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu (0 € - 1 €)
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu 101 €))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleSolde1:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleSolde1:
+  # Cas d'essai synthétique (Article R174-26) : 100 € moins (1 €) en une fois
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Présent contenu 1 €
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDéterminé contenu 99 €))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleSoldeAbsent:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleSoldeAbsent:
+  # Cas d'essai synthétique (Article R174-26) : Le montant manque
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu InstitutionNationaleDesInvalides
+  définition cas.versements_mensuels_prévus_r174_25 égal à Présent contenu 100 €
+  définition cas.solde_dotation égal à Absent
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu vrai
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleAutre:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleAutre:
+  # Cas d'essai synthétique (Article R174-26) : Établissement exclu malgré les inconnues
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Présent contenu Autre
+  définition cas.versements_mensuels_prévus_r174_25 égal à Absent
+  définition cas.solde_dotation égal à Absent
+  définition cas.solde_de_l_exercice_précédent égal à Absent
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR174_26AveugleExerciceDifférent:
+  cas champ d'application CssR174_26
+
+champ d'application TestCssR174_26AveugleExerciceDifférent:
+  # Cas d'essai synthétique (Article R174-26) : Le solde ne concerne pas l’exercice précédent
+  définition cas.date_d_application égal à |2005-01-16|
+  définition cas.etablissement égal à Absent
+  définition cas.versements_mensuels_prévus_r174_25 égal à Absent
+  définition cas.solde_dotation égal à Absent
+  définition cas.solde_de_l_exercice_précédent égal à Présent contenu faux
+  assertion (cas.versements_mensuels_nets = (VersementsMensuelsNetsHorsChamp))
+
+```
