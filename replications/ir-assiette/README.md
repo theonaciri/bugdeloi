@@ -19,8 +19,8 @@ Les situations de paie réelle et les autres charges et catégories de revenus n
 Le nouveau lot reprend les 10 240 foyers historiques et ajoute un témoin pour deux demi-abattements.
 Il compare les six montants, le solde avant abattements, le déficit, le montant exact du rattachement
 et les états de qualification. L'attendu du contrat est calculé séparément de l'ancienne référence
-exacte. Le mode `--strict` échoue si un écart M n'est pas classé, une valeur Catala diverge du
-contrat ou une abstention prévue n'est pas respectée. Il ne représente pas un niveau de preuve
+exacte. Le mode `--strict` échoue si un écart M n'est pas classé, une grandeur M requise vaut zéro (présence indéterminée), une valeur Catala diverge du
+contrat ou une abstention prévue n'est pas respectée. Le lot contient notamment un foyer sans revenu : avec le pont M actuel, sa présence indéterminée empêche une réussite stricte. Il ne représente pas un niveau de preuve
 ni une équivalence globale à M. Les comparaisons à M et à l'attendu du contrat restent distinctes.
 
 La commande écrit un artefact JSON : identifiants des cas, déclarations M, résultats bruts,
@@ -77,7 +77,7 @@ Dans l’ordre des sorties de l’interface et des tableaux du rapport :
 | abattement_157_bis      | ABVIE              |
 | revenu_net_imposable    | RNI                |
 
-Le pont C de C0.10 refuse un nom de variable inconnu mais lit une variable indéfinie comme zéro. Les contrôles synthétiques positifs, exécutés avant le lot, doivent retrouver chaque sortie non nulle sur une déclaration appropriée. Un champ absent ou non numérique est refusé. Les zéros sont énumérés dans l'artefact et leur état défini/indéfini n'est pas attestable avec ce binaire verrouillé ; aucun zéro n'est utilisé comme preuve de présence. Faire évoluer le pont et reconstruire les verrous M sur les deux architectures est nécessaire pour lever cette limite. Les cas ciblés
+Le pont C de C0.10 refuse un nom de variable inconnu mais lit une variable indéfinie comme zéro. Les contrôles synthétiques positifs, exécutés avant le lot, doivent retrouver chaque sortie non nulle sur une déclaration appropriée. Un champ absent ou non numérique est refusé. Les zéros sont énumérés dans l'artefact et leur état défini/indéfini n'est pas attestable avec ce binaire verrouillé ; aucun zéro requis n'est utilisé comme preuve de présence. Les sorties de catégories/personnes non déclarées sont hors du domaine de contrôle pour la présence, mais un revenu net global et imposable sont toujours requis ; les abattements ou revenus de catégories déclarés sont également requis. Tout zéro requis donne la classe « indéterminé » ; la classe numérique ne figure plus que parmi les diagnostics. Les écarts Catala/M sur ces foyers ne sont pas comptés comme déterminés. Faire évoluer le pont et reconstruire les verrous M sur les deux architectures est nécessaire pour lever cette limite. Les cas ciblés
 précèdent le tirage (graine 20251223), sauf le témoin supplémentaire ajouté à la fin, pour conserver les indices historiques. Les seuils de revenu net sont construits
 en ajoutant puis retranchant 5 000 € de frais. Les entrées synthétiques ne
 modélisent ni les justificatifs ni la plausibilité de chaque combinaison de revenus.

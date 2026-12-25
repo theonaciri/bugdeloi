@@ -52,7 +52,7 @@ export const outputs = [
   'ABVIE',
   'RNI',
 ] as const
-export const mappingVersion = 'assiette-ir-2025-v2'
+export const mappingVersion = 'assiette-ir-2025-v3'
 
 // Contrôles positifs du mapping : chaque variable doit répondre à un cas non nul.
 // Cas synthétiques délibérément simples, pas des exemples officiels ni des oracles N3.
@@ -103,6 +103,24 @@ export function checkMapping(rows: Record<string, number>[]) {
   }
 }
 
+// Une grandeur non requise par les cases déclarées peut être indéfinie sans changer
+// la composition (par exemple salaire du conjoint absent). Pour toute grandeur
+// requise, zéro ne distingue pas une valeur calculée et une variable indéfinie.
+function requiredMOutputs(x: Foyer) {
+  type Output = (typeof outputs)[number]
+  const names: Output[] = ['RNG', 'RNI']
+  const add = (a: Foyer['adultes'][number], salary: Output, pension: Output) => {
+    if (a.s !== 0 || a.f !== undefined) names.push(salary)
+    if (a.p !== 0) names.push(pension)
+  }
+  if (x.adultes[0]) add(x.adultes[0], 'TSNV', 'PRNV')
+  if (x.adultes[1]) add(x.adultes[1], 'TSNC', 'PRNC')
+  if (x.enfant) add(x.enfant, 'TSN1', 'PRN1')
+  if (x.entier + x.moitie > 0) names.push('ABMAR')
+  if (x.ages > 0) names.push('ABVIE')
+  return names
+}
+
 const sameVector = (a: (number | null)[], b: (number | null)[]) =>
   a.length === b.length && a.every((v, i) => v === b[i])
 
@@ -121,6 +139,7 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
   if (rows.length !== ms.length || (compiled && rows.length !== compiled.length))
     throw new Error('Nombre de sorties incohérent')
   const stats: Record<string, number> = {}
+  const diagnosticStats: Record<string, number> = {}
   const cat = { ecartsM: 0, ecartsContrat: 0, abstentions: 0, abstentionsImprevues: 0 }
   const raw = [0, 0, 0, 0, 0, 0]
   const records = []
@@ -129,6 +148,7 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
     // Le pont C historique rend 0 pour une variable M indéfinie. Les contrôles
     // positifs ci-dessus détectent un mauvais nom de variable ; ils ne changent
     // pas cette convention de sortie pour un cas particulier.
+    const requiredZeros = requiredMOutputs(x).filter((name) => m[name] === 0)
     const actual = [m.TSNV + m.TSNC + m.TSN1, m.PRNV + m.PRNC + m.PRN1, m.RNG, m.ABMAR, m.ABVIE, m.RNI]
     const same = (v: number[]) => sameVector(v, actual)
     const exact = reference(x)
@@ -142,7 +162,7 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
       const abstains = c.values.some((v) => v === null)
       if (abstains) cat.abstentions++
       if (c.values.some((v, j) => v === null && expected.values[j] !== null)) cat.abstentionsImprevues++
-      if (!abstains && !sameVector(c.values, actual)) cat.ecartsM++
+      if (!abstains && !requiredZeros.length && !sameVector(c.values, actual)) cat.ecartsM++
       if (!sameCatala(c, expected)) cat.ecartsContrat++
     }
     const key = same(exact)
@@ -158,7 +178,9 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
               : same(calcul(x, { arrondi: true, favorable: true, impute: true }))
                 ? 'cumul'
                 : 'résidu'
-    stats[key] = (stats[key] ?? 0) + 1
+    diagnosticStats[key] = (diagnosticStats[key] ?? 0) + 1
+    const classeM = requiredZeros.length ? 'indéterminé' : key
+    stats[classeM] = (stats[classeM] ?? 0) + 1
     records.push({
       id: `foyer-${i}`,
       input: x,
@@ -167,18 +189,29 @@ export function report(rows: Foyer[], ms: Record<string, number>[], compiled?: C
       rawM: m,
       zerosMNonDistinguables: outputs.filter((name) => m[name] === 0),
       actualM: actual,
-      classeM: key,
+      zerosMRequisIndéterminés: requiredZeros,
+      classeM,
+      diagnosticM: key,
       catala: c,
       attenduContrat: expected,
     })
   }
-  return { foyers: rows.length, stats, ecartsParSortie: raw, catala: compiled ? cat : undefined, records }
+  return {
+    foyers: rows.length,
+    stats,
+    diagnosticStats,
+    ecartsParSortie: raw,
+    catala: compiled ? cat : undefined,
+    records,
+  }
 }
 
 export function ensureChecks(result: ReturnType<typeof report>, strict: boolean) {
-  if (result.stats.résidu) throw new Error('Écart M non classé')
+  if (result.diagnosticStats.résidu) throw new Error('Écart M non classé')
   if (strict && (!result.catala || result.catala.ecartsContrat || result.catala.abstentionsImprevues))
     throw new Error('Échec strict : résultats Catala divergents ou abstentions imprévues')
+  if (strict && result.stats.indéterminé)
+    throw new Error('Échec strict : présence des sorties M à zéro non attestable')
 }
 
 if (import.meta.main) {

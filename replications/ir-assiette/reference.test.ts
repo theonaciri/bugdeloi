@@ -101,3 +101,14 @@ test('contrôles positifs du mapping : sorties manquantes ou nulles refusées', 
     ),
   ).toThrow('Résultat M absent')
 })
+
+test('zéro M requis : diagnostiqué mais jamais concordance définitive', () => {
+  const x = foyer(personne())
+  const m = Object.fromEntries(outputs.map((v) => [v, 0]))
+  const result = report([x], [m], [expectedCatala(x)])
+  expect(result.stats).toEqual({ indéterminé: 1 })
+  expect(result.diagnosticStats).toEqual({ identique: 1 })
+  expect(result.records[0]?.zerosMRequisIndéterminés).toEqual(['RNG', 'RNI'])
+  expect(() => ensureChecks(result, false)).not.toThrow()
+  expect(() => ensureChecks(result, true)).toThrow('présence des sorties M à zéro non attestable')
+})
