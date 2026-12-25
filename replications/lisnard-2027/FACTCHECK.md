@@ -51,3 +51,17 @@ Le SHA du corpus de référence est `1129ae302132cce4c7f27722a9de821086c939b3` ;
 - Les seuils de surface de deux règles d’urbanisme peuvent être comparés, mais ne remplacent pas une étude de dimensionnement.
 - SRU et ZAN : quota et trajectoire d’un côté, objectifs et planification de l’autre ; ne pas fusionner l’inventaire SRU avec l’artificialisation de chaque parcelle. DDT et ABF : ne pas confondre compétence et avis réellement rendu.
 - Les preuves sont en lecture statique des sources et cas limites. Le fichier de données structure la possibilité de les contredire ou d’ajouter une pièce publique.
+
+## Relecture du 25 décembre 2026
+
+Les 27 témoignages recensés ont été confrontés au PDF de 24 pages dont l’empreinte
+SHA-256 correspond à celle du dossier. Chaque fiche indique la portée de la
+relecture. Les extraits officiels indexés établissent les clauses citées, sans
+attester la réalité des situations rapportées ni une certification juridique.
+Les liens directs Légifrance ont parfois été inaccessibles depuis l’environnement
+de vérification ; aucune disponibilité permanente des URL n’est garantie.
+Trois fiches (facteur solaire, ventilation SPANC, aide à la pompe à chaleur)
+restent à compléter : leurs conclusions de travail sont conservées dans les
+données mais ne sont pas publiées comme verdicts de l’étude.
+Le compte rendu de Lyon publié le 18 décembre annonce 6,2 % de CSG ; l’expérience
+à 6,6 % reste attachée à l’annonce du 2 décembre, hors de cette variante.

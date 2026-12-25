@@ -22,6 +22,7 @@ type Fact = {
   reasoning: string[]
   missing: string[]
   origin?: string
+  relecture?: { statut: string; note: string }
   coverage?: string
   scenario?: { label: string; inputs: Record<string, unknown>; reading: string }
   sources: Source[]
@@ -67,6 +68,7 @@ const labels: Record<string, string> = {
   indetermine: 'Éléments manquants',
   tension: 'Tension, pas incompatibilité',
   confirme: 'Constat étayé',
+  a_completer: 'Relecture à compléter',
 }
 const themeLabels = new Intl.Collator('fr')
 let facts = $derived(data.facts.items as Fact[])
@@ -141,7 +143,7 @@ const snapshotDate = (value: string) =>
     <p class="mb-3 mt-7 text-xs font-semibold uppercase tracking-widest text-brand-strong">Dossier civique indépendant · Présidentielle 2027</p>
     <h1 class="max-w-4xl text-4xl tracking-tight text-ink sm:text-6xl">Les propositions de David Lisnard à l’épreuve des textes</h1>
     <p class="mt-5 max-w-[48ch] text-lg leading-relaxed text-muted">Deux questions différentes : les règles se contredisent-elles vraiment ? Et que changerait une mesure, si elle était appliquée comme annoncé ? Voici les textes, les cas et les calculs que chacun peut reprendre.</p>
-    <p class="mt-4 text-sm text-muted">Sources arrêtées au {snapshotDate(data.programme.snapshot)} · Ni conseil juridique ni prévision de programme</p>
+    <p class="mt-4 text-sm text-muted">Inventaire du {snapshotDate(data.programme.snapshot)} · Relecture des cas du {snapshotDate(data.facts.relecture.date)} · Ni conseil juridique ni prévision de programme</p>
     <nav aria-label="Sommaire du dossier" class="mt-7 flex flex-wrap gap-3">
       <a class="btn btn-primary" href="#enquetes">Lire les enquêtes</a>
       <a class="btn btn-secondary" href="#simuler">Comparer les ménages</a>
@@ -152,7 +154,7 @@ const snapshotDate = (value: string) =>
 
 <div class="container-wide pb-16">
   <section class="grid gap-3 border-b border-line py-7 sm:grid-cols-3" aria-label="Périmètre du dossier">
-    <div class="rounded-xl border border-line p-4"><strong class="block text-3xl text-ink">{facts.filter((fact) => fact.origin !== 'bugdeloi').length}</strong><span class="text-sm text-muted">cas du Livre noir examinés</span></div>
+    <div class="rounded-xl border border-line p-4"><strong class="block text-3xl text-ink">{facts.filter((fact) => fact.origin !== 'bugdeloi').length}</strong><span class="text-sm text-muted">cas du Livre noir recensés</span></div>
     <div class="rounded-xl border border-line p-4"><strong class="block text-3xl text-ink">{data.results.scenarios.length}</strong><span class="text-sm text-muted">scénarios Catala distincts</span></div>
     <div class="rounded-xl border border-line p-4"><strong class="block text-3xl text-ink">{measures.length}</strong><span class="text-sm text-muted">propositions, objectifs ou arguments recensés</span></div>
   </section>
@@ -160,6 +162,7 @@ const snapshotDate = (value: string) =>
   <section id="enquetes" class="scroll-mt-6 border-b border-line py-10 sm:py-14">
     <h2 class="mt-2 text-3xl text-ink sm:text-4xl">Les contradictions alléguées</h2>
     <p class="mt-3 max-w-[48ch] text-muted">Deux prescriptions ne se contredisent que si elles s’appliquent au même objet, au même endroit et à la même date, et qu’aucune solution ne respecte les deux. Un conflit local peut exister même si les textes nationaux sont compatibles.</p>
+    <p class="mt-3 max-w-[48ch] text-sm text-muted">{facts.filter((fact) => fact.verdict !== 'a_completer').length}/{facts.length} cas : lecture limitée aux textes cités. Les autres conclusions restent en attente. Les sources ne prouvent pas les témoignages locaux.</p>
     <Rejeu />
     <label class="mt-5 flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm font-semibold text-ink">
       Filtrer par conclusion
@@ -176,8 +179,9 @@ const snapshotDate = (value: string) =>
           {#if fact.origin === 'bugdeloi'}<p class="mt-2 text-xs font-semibold uppercase tracking-wide text-muted">Cas BugDeLoi · hors Livre noir</p>{/if}
           <p class="mt-3 text-sm text-muted">{fact.claim}</p>
           <p class="mt-3 font-medium text-ink">{fact.summary}</p>
+          {#if fact.relecture}<p class="mt-2 text-xs text-muted">{fact.relecture.note}</p>{/if}
           <details class="mt-4 border-t border-line pt-3">
-            <summary class="cursor-pointer font-semibold text-brand-strong">Ouvrir les pièces et le raisonnement</summary>
+            <summary class="cursor-pointer font-semibold text-brand-strong">{fact.verdict === 'a_completer' ? 'Ouvrir la source du témoignage' : 'Ouvrir les pièces et le raisonnement'}</summary>
             <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted">
               {#each fact.reasoning as point, i (i)}<li>{point}</li>{/each}
             </ul>
@@ -230,6 +234,13 @@ const snapshotDate = (value: string) =>
         <div class="min-w-0 rounded-xl border border-line p-4 sm:p-5">
           <h3 class="text-xl text-ink">{selected.title}</h3>
           <p class="mb-5 mt-2 text-sm text-muted">{selected.description}</p>
+          {#if selected.id === 'csg-salaires'}
+            <p class="mb-4 rounded-lg border border-line p-3 text-sm text-muted">
+              Ce scénario isole le taux de 6,6 % annoncé le 2 décembre 2026. Le compte rendu de Lyon
+              <a class="underline text-brand-strong" href="https://www.unenouvelleenergie.fr/a-lyon-le-souffle-de-lespoir-15-000-francais-reunis-autour-de-david-lisnard/" rel="external">publié le 18 décembre</a>
+              évoque une variante à 6,2 %, non simulée ici. Il ne s’agit pas d’un chiffrage actualisé du programme.
+            </p>
+          {/if}
           {#key selected.id}
             <ScenarioChart cases={selected.cases} unitLabel={'Montants ' + (selected.period === 'event' ? 'par transmission' : 'annuels') + ' · référence ' + data.results.referenceYear} referenceLabel={selected.series.find((s) => s.id === 'reference')?.label ?? 'Référence'} proposalLabel={selected.series.find((s) => s.id === 'proposal')?.label ?? 'Scénario'} />
           {/key}
@@ -257,7 +268,7 @@ const snapshotDate = (value: string) =>
 
   <section id="propositions" class="scroll-mt-6 border-b border-line py-10 sm:py-14">
     <h2 class="mt-2 text-3xl text-ink sm:text-4xl">Propositions et arguments</h2>
-    <p class="mt-3 max-w-[48ch] text-muted">{data.programme.perimeter.summary}</p>
+    <p class="mt-3 max-w-[48ch] text-muted">{data.programme.perimeter.summary} Inventaire de travail : ses 175 attributions n’ont pas fait l’objet d’une nouvelle relecture exhaustive.</p>
     <details class="mt-3 text-sm">
       <summary class="cursor-pointer font-semibold text-brand-strong">Périmètre et sources de l’inventaire</summary>
       <ul class="mt-2 list-disc space-y-1 pl-5 text-muted">{#each data.programme.perimeter.notes as note, i (i)}<li>{note}</li>{/each}</ul>

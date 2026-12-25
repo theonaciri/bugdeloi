@@ -45,6 +45,7 @@ export const frontendInputs = [
   'replications/lisnard-2027/programme.json',
   'replications/lisnard-2027/contexte.json',
   'replications/lisnard-2027/rejeu.ts',
+  'replications/lisnard-2027/publication.ts',
   'replications/lisnard-2027/scenarios/results.json',
   'replications/lisnard-2027/scenarios/quotient.json',
   'scripts/impeccable-fixtures.ts',

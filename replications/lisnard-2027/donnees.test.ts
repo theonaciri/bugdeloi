@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import contexte from './contexte.json'
 import facts from './fact-check.json'
 import programme from './programme.json'
+import { publierFiche } from './publication.ts'
 import fixtures from './scenarios/fixtures.json'
 import quotient from './scenarios/quotient.json'
 import results from './scenarios/results.json'
@@ -74,4 +75,28 @@ test('les résultats affichés correspondent aux modèles et profils épinglés'
   expect(createHash('sha256').update(canonique(fixtures)).digest('hex')).toBe(
     results.provenance.fixturesSha256,
   )
+})
+
+test('une conclusion non relue ne sort pas du dossier de travail', () => {
+  expect(facts.relecture.sourcePdfSha256).toBe(facts.sourcePdf.sha256)
+  for (const item of facts.items) {
+    expect(['lecture_limitee', 'a_completer']).toContain(item.relecture.statut)
+    expect(item.relecture.note.length).toBeGreaterThan(10)
+    const publique = publierFiche(item)
+    if (item.relecture.statut === 'a_completer') {
+      expect(publique.verdict).toBe('a_completer')
+      expect(publique.reasoning).toEqual([])
+      expect(publique.sources.every((source) => source.kind === 'claim')).toBe(true)
+    } else {
+      expect(publique.verdict).toBe(item.verdict)
+    }
+  }
+})
+
+test('les références identifiées pointent vers la même unité LEGI que leur lien', () => {
+  for (const item of facts.items) {
+    for (const source of item.sources) {
+      if ('articleId' in source) expect(source.url).toContain(source.articleId as string)
+    }
+  }
 })
