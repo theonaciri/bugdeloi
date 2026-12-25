@@ -1,0 +1,410 @@
+#### Article R4532-41|LEGIARTI000018529500
+
+Le registre-journal est conservé par le coordonnateur pendant une durée de cinq ans à compter de la date de réception de l'ouvrage.
+
+Interface `TravR4532_41@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravR4532_41FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération TravR4532_41IssueDateDeFinDeConservation:
+  -- DateDeFinDeConservationDéterminé contenu date
+  -- DateDeFinDeConservationHorsChamp
+  -- DateDeFinDeConservationDonnéeManquante
+  -- DateDeFinDeConservationÀQualifier
+
+déclaration énumération TravR4532_41IssueRegistreAConserver:
+  -- RegistreAConserverDéterminé contenu booléen
+  -- RegistreAConserverHorsChamp
+  -- RegistreAConserverDonnéeManquante
+  -- RegistreAConserverÀQualifier
+
+déclaration énumération TravR4532_41Lecture1:
+  -- Lecture1Choix1
+  -- Lecture1Choix2
+
+déclaration énumération TravR4532_41Lecture2:
+  -- Lecture2Choix1
+  -- Lecture2Choix2
+
+déclaration champ d'application TravR4532_41:
+  entrée date_d_application contenu date
+  entrée réception_de_l_ouvrage contenu TravR4532_41FaitDaté
+  entrée appréciation_lecture_1 contenu optionnel de TravR4532_41Lecture1
+  entrée appréciation_lecture_2 contenu optionnel de TravR4532_41Lecture2
+  résultat date_de_fin_de_conservation contenu TravR4532_41IssueDateDeFinDeConservation
+  résultat registre_a_conserver contenu TravR4532_41IssueRegistreAConserver
+  interne borne_basse contenu TravR4532_41IssueDateDeFinDeConservation
+  interne borne_haute contenu TravR4532_41IssueDateDeFinDeConservation
+
+champ d'application TravR4532_41:
+  # Article R4532-41, LEGIARTI000018529500 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R4532-41, A1 : Anniversaire à cinq ans selon le sens de résolution du quantième absent.
+  définition borne_basse égal à
+    selon réception_de_l_ouvrage sous forme
+    -- FaitLe contenu d : DateDeFinDeConservationDéterminé contenu (Date.ajout_arrondi_inférieur de d, 5 an)
+    -- FaitNonAccompli : DateDeFinDeConservationHorsChamp
+    -- n'importe quel : DateDeFinDeConservationDonnéeManquante
+
+  # Article R4532-41, A1 : Anniversaire à cinq ans selon le sens de résolution du quantième absent.
+  définition borne_haute égal à
+    selon réception_de_l_ouvrage sous forme
+    -- FaitLe contenu d : DateDeFinDeConservationDéterminé contenu (Date.ajout_arrondi_supérieur de d, 5 an)
+    -- FaitNonAccompli : DateDeFinDeConservationHorsChamp
+    -- n'importe quel : DateDeFinDeConservationDonnéeManquante
+
+  # Article R4532-41, A1 : Le choix du quantième ne sert que si les anniversaires divergent.
+  définition date_de_fin_de_conservation égal à
+    si borne_basse = borne_haute alors borne_basse sinon
+    (selon appréciation_lecture_1 sous forme
+    -- Absent : DateDeFinDeConservationÀQualifier
+    # Article R4532-41, A1 : Le choix du quantième ne sert que si les anniversaires divergent.
+    -- Présent contenu choix : si choix = Lecture1Choix1 alors borne_basse sinon borne_haute)
+
+  # Article R4532-41, A1 : Conserver dès réception et jusqu’à la borne selon son inclusion. En cas de dates concurrentes, retenir les réponses communes.
+  définition registre_a_conserver égal à
+    selon réception_de_l_ouvrage sous forme
+    -- FaitNonAccompli : RegistreAConserverHorsChamp
+    -- FaitLe contenu d : (si date_d_application < d alors RegistreAConserverHorsChamp sinon
+      (selon date_de_fin_de_conservation sous forme
+      -- DateDeFinDeConservationDéterminé contenu fin : (si date_d_application < fin alors RegistreAConserverDéterminé contenu vrai sinon si date_d_application > fin alors RegistreAConserverDéterminé contenu faux sinon
+        # Article R4532-41, A1 : Conserver dès réception et jusqu’à la borne selon son inclusion. En cas de dates concurrentes, retenir les réponses communes.
+        (selon appréciation_lecture_2 sous forme
+        -- Absent : RegistreAConserverÀQualifier
+        -- Présent contenu choix : RegistreAConserverDéterminé contenu (choix = Lecture2Choix1)))
+      -- n'importe quel :
+        # Article R4532-41, A1 : Conserver dès réception et jusqu’à la borne selon son inclusion. En cas de dates concurrentes, retenir les réponses communes.
+        (si date_d_application < (Date.ajout_arrondi_inférieur de d, 5 an) alors RegistreAConserverDéterminé contenu vrai
+        sinon si date_d_application > (Date.ajout_arrondi_supérieur de d, 5 an) alors RegistreAConserverDéterminé contenu faux
+        sinon si date_d_application = (Date.ajout_arrondi_inférieur de d, 5 an) alors
+          # Article R4532-41, A1 : Conserver dès réception et jusqu’à la borne selon son inclusion. En cas de dates concurrentes, retenir les réponses communes.
+          (si appréciation_lecture_2 = (Présent contenu Lecture2Choix1) alors RegistreAConserverDéterminé contenu vrai sinon RegistreAConserverÀQualifier)
+        sinon (si appréciation_lecture_2 = (Présent contenu Lecture2Choix2) alors RegistreAConserverDéterminé contenu faux sinon RegistreAConserverÀQualifier))))
+    -- n'importe quel : RegistreAConserverDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravR4532_41Jour0227Choix00:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41Jour0227Choix00:
+  # Cas d'essai synthétique (Article R4532-41) : Réception bissextile, conservation au 02-27 selon les lectures disponibles.
+  définition cas.date_d_application égal à |2025-02-27|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu vrai))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_41Jour0228Choix00:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41Jour0228Choix00:
+  # Cas d'essai synthétique (Article R4532-41) : Réception bissextile, conservation au 02-28 selon les lectures disponibles.
+  définition cas.date_d_application égal à |2025-02-28|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.registre_a_conserver = (RegistreAConserverÀQualifier))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_41Jour0228Choix10:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41Jour0228Choix10:
+  # Cas d'essai synthétique (Article R4532-41) : Réception bissextile, conservation au 02-28 selon les lectures disponibles.
+  définition cas.date_d_application égal à |2025-02-28|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix1
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu vrai))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_41Jour0301Choix20:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41Jour0301Choix20:
+  # Cas d'essai synthétique (Article R4532-41) : Réception bissextile, conservation au 03-01 selon les lectures disponibles.
+  définition cas.date_d_application égal à |2025-03-01|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix2
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu faux))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_41Jour0302Choix00:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41Jour0302Choix00:
+  # Cas d'essai synthétique (Article R4532-41) : Réception bissextile, conservation au 03-02 selon les lectures disponibles.
+  définition cas.date_d_application égal à |2025-03-02|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu faux))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_41Jour0228Choix21:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41Jour0228Choix21:
+  # Cas d'essai synthétique (Article R4532-41) : Réception bissextile, conservation au 02-28 selon les lectures disponibles.
+  définition cas.date_d_application égal à |2025-02-28|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix1
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix2
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu faux))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2025-02-28|))
+
+#[test]
+déclaration champ d'application TestTravR4532_41Jour0301Choix12:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41Jour0301Choix12:
+  # Cas d'essai synthétique (Article R4532-41) : Réception bissextile, conservation au 03-01 selon les lectures disponibles.
+  définition cas.date_d_application égal à |2025-03-01|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix2
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix1
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu vrai))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2025-03-01|))
+
+#[test]
+déclaration champ d'application TestTravR4532_41Jour0301Choix00:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41Jour0301Choix00:
+  # Cas d'essai synthétique (Article R4532-41) : Réception bissextile, conservation au 03-01 selon les lectures disponibles.
+  définition cas.date_d_application égal à |2025-03-01|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2020-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.registre_a_conserver = (RegistreAConserverÀQualifier))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_41SansRéception:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41SansRéception:
+  # Cas d'essai synthétique (Article R4532-41) : sans réception au premier mai 2021
+  définition cas.date_d_application égal à |2021-05-01|
+  définition cas.réception_de_l_ouvrage égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.registre_a_conserver = (RegistreAConserverHorsChamp))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravR4532_41DateInconnue:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41DateInconnue:
+  # Cas d'essai synthétique (Article R4532-41) : date inconnue au premier mai 2021
+  définition cas.date_d_application égal à |2021-05-01|
+  définition cas.réception_de_l_ouvrage égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.registre_a_conserver = (RegistreAConserverDonnéeManquante))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AvantRéception:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AvantRéception:
+  # Cas d'essai synthétique (Article R4532-41) : avant réception au premier mai 2021
+  définition cas.date_d_application égal à |2021-05-01|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2021-05-02|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.registre_a_conserver = (RegistreAConserverHorsChamp))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2026-05-02|))
+
+#[test]
+déclaration champ d'application TestTravR4532_41JourDeRéception:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41JourDeRéception:
+  # Cas d'essai synthétique (Article R4532-41) : jour de réception au premier mai 2021
+  définition cas.date_d_application égal à |2021-05-01|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2021-05-01|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu vrai))
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2026-05-01|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleVeilleDesCinqAns:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleVeilleDesCinqAns:
+  # Cas d'essai synthétique (Article R4532-41) : Veille des cinq ans
+  définition cas.date_d_application égal à |2029-01-14|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-01-15|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2029-01-15|))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleTermeSansLecture:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleTermeSansLecture:
+  # Cas d'essai synthétique (Article R4532-41) : Terme sans lecture
+  définition cas.date_d_application égal à |2029-01-15|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-01-15|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2029-01-15|))
+  assertion (cas.registre_a_conserver = (RegistreAConserverÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleTermeInclus:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleTermeInclus:
+  # Cas d'essai synthétique (Article R4532-41) : Terme inclus
+  définition cas.date_d_application égal à |2029-01-15|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-01-15|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix1
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2029-01-15|))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleTermeExclu:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleTermeExclu:
+  # Cas d'essai synthétique (Article R4532-41) : Terme exclu
+  définition cas.date_d_application égal à |2029-01-15|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-01-15|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix2
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2029-01-15|))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleLendemainDuTerme:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleLendemainDuTerme:
+  # Cas d'essai synthétique (Article R4532-41) : Lendemain du terme
+  définition cas.date_d_application égal à |2029-01-16|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-01-15|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2029-01-15|))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleAnniversaireIncertain:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleAnniversaireIncertain:
+  # Cas d'essai synthétique (Article R4532-41) : Anniversaire incertain
+  définition cas.date_d_application égal à |2029-02-28|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationÀQualifier))
+  assertion (cas.registre_a_conserver = (RegistreAConserverÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleDeuxÉchéancesDépassées:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleDeuxÉchéancesDépassées:
+  # Cas d'essai synthétique (Article R4532-41) : Deux échéances dépassées
+  définition cas.date_d_application égal à |2029-03-02|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationÀQualifier))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleFinFévrierExclue:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleFinFévrierExclue:
+  # Cas d'essai synthétique (Article R4532-41) : Fin février exclue
+  définition cas.date_d_application égal à |2029-02-28|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix1
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix2
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2029-02-28|))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleMarsEncoreÀVenir:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleMarsEncoreÀVenir:
+  # Cas d'essai synthétique (Article R4532-41) : Mars encore à venir
+  définition cas.date_d_application égal à |2029-02-28|
+  définition cas.réception_de_l_ouvrage égal à FaitLe contenu |2024-02-29|
+  définition cas.appréciation_lecture_1 égal à Présent contenu Lecture1Choix2
+  définition cas.appréciation_lecture_2 égal à Présent contenu Lecture2Choix2
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDéterminé contenu |2029-03-01|))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveuglePasDeRéception:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveuglePasDeRéception:
+  # Cas d'essai synthétique (Article R4532-41) : Pas de réception
+  définition cas.date_d_application égal à |2029-01-01|
+  définition cas.réception_de_l_ouvrage égal à FaitNonAccompli
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationHorsChamp))
+  assertion (cas.registre_a_conserver = (RegistreAConserverHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleDateInconnue:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleDateInconnue:
+  # Cas d'essai synthétique (Article R4532-41) : Date inconnue
+  définition cas.date_d_application égal à |2029-01-01|
+  définition cas.réception_de_l_ouvrage égal à FaitÀDateInconnue
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDonnéeManquante))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravR4532_41AveugleRéceptionIncertaine:
+  cas champ d'application TravR4532_41
+
+champ d'application TestTravR4532_41AveugleRéceptionIncertaine:
+  # Cas d'essai synthétique (Article R4532-41) : Réception incertaine
+  définition cas.date_d_application égal à |2029-01-01|
+  définition cas.réception_de_l_ouvrage égal à FaitNonRenseigné
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.date_de_fin_de_conservation = (DateDeFinDeConservationDonnéeManquante))
+  assertion (cas.registre_a_conserver = (RegistreAConserverDonnéeManquante))
+
+```
