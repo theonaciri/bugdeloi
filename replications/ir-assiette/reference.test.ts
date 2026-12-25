@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { catala } from './catala.ts'
-import { cases } from './compare.ts'
-import { calcul, foyer, generate, personne, reference } from './reference.ts'
+import { cases, checkMapping, controls, ensureChecks, outputs, report } from './compare.ts'
+import { calcul, expectedCatala, foyer, generate, personne, reference } from './reference.ts'
 
 test('tirage stable et bornes du 157 bis avant rattachement', () => {
   const rows = generate()
@@ -47,4 +47,57 @@ test('les conventions M ne modifient pas la référence exacte', () => {
   const y = { ...foyer(personne(50005)), entier: 1, moitie: 1 }
   expect(reference(y)).toEqual([45004.5, 0, 45004.5, 10282.5, 0, 34722])
   expect(calcul(y, { arrondi: true })).toEqual([45004, 0, 45004, 10283, 0, 34721])
+})
+
+test('deux demi-abattements et témoin de composition', () => {
+  const x = { ...foyer(personne(60000)), entier: 1, moitie: 2 }
+  expect(generate()).toContainEqual(x)
+  expect(reference(x)[3]).toBe(13710)
+  expect(calcul(x, { arrondi: true, arrondiParPersonne: true })[3]).toBe(13711)
+  expect(expectedCatala(x).values[3]).toBe(13711)
+  expect(expectedCatala(x).exactAttachment).toBe(13710)
+})
+test('abstention au centime si le seuil change avec son arrondi', () => {
+  // salaire de 19 633 € → salaire net 17 669,70 € ; aucune ambiguïté de tranche.
+  expect(expectedCatala({ ...foyer(personne(19633)), ages: 1 }).ageBoundaryUnqualified).toBe(false)
+  // salaire de 19 634 € → 17 670,60 € ; la tranche supérieure est acquise.
+  expect(expectedCatala({ ...foyer(personne(19634)), ages: 1 }).values[4]).toBe(1411)
+  // seuil 28 430 € : 31 589 € × 90 % = 28 430,10 € ; l'arrondi changerait la tranche.
+  const x = expectedCatala({ ...foyer(personne(31589)), ages: 1 })
+  expect(x.ageBoundaryUnqualified).toBe(true)
+  expect(x.values[4]).toBeNull()
+  expect(x.values[5]).toBeNull()
+})
+test('le mode strict ne peut pas réussir sur une matrice fausse ou un état faux', () => {
+  const x = foyer(personne(10000))
+  const m = Object.fromEntries(outputs.map((v) => [v, v === 'TSNV' || v === 'RNG' || v === 'RNI' ? 9000 : 0]))
+  const expected = expectedCatala(x)
+  expect(() => ensureChecks(report([x], [m], [expected]), true)).not.toThrow()
+  const zeros = { ...expected, values: [0, 0, 0, 0, 0, 0] }
+  expect(() => ensureChecks(report([x], [m], [zeros]), true)).toThrow('Échec strict')
+  expect(() => ensureChecks(report([x], [m], [{ ...expected, salaryUnqualified: true }]), true)).toThrow(
+    'Échec strict',
+  )
+  expect(() =>
+    ensureChecks(report([x], [m], [{ ...expected, values: [null, 0, 0, 0, 0, 0] }]), true),
+  ).toThrow('Échec strict')
+  expect(() => ensureChecks(report([x], [m]), true)).toThrow('Échec strict')
+  expect(() => report([x], [{ ...m, TSNV: Number.NaN }])).toThrow('Résultat M absent')
+})
+test('contrôles positifs du mapping : sorties manquantes ou nulles refusées', () => {
+  const rows = controls.map(({ expected }) => ({
+    ...Object.fromEntries(outputs.map((v) => [v, 0])),
+    ...expected,
+  }))
+  expect(() => checkMapping(rows)).not.toThrow()
+  expect(() => checkMapping(rows.map((r, i) => (i === 0 ? { ...r, TSN1: 0 } : r)))).toThrow('TSN1')
+  expect(() =>
+    checkMapping(
+      rows.map((row, i) => {
+        if (i !== 1) return row
+        const { ABMAR: _unused, ...missing } = row
+        return missing
+      }),
+    ),
+  ).toThrow('Résultat M absent')
 })

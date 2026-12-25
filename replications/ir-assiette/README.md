@@ -6,14 +6,27 @@ Depuis la racine, avec le binaire verrouillé de C0.10 dans `.compare/mlang/dgfi
 ```sh
 bun test replications/ir-assiette
 nice bun replications/ir-assiette/compare.ts
-nice bun replications/ir-assiette/compare.ts --catala /chemin/Assiette_ir.catala_fr
+nice bun replications/ir-assiette/compare.ts --catala --strict --out .compare/ir-assiette-replay.json
 ```
 
-Le dernier appel attend un module autonome. Il compile avec Clerk dans le bac à sable,
-compare ses six sorties à M et à la référence exacte et compte séparément les foyers
-en écart. Sans chemin, il cherche Assiette_ir.catala_fr dans le répertoire courant.
-La maquette à six sorties nulles a servi à tester le pont. Aucun résultat du futur
-module, aucun niveau N3 ou N4, aucune mesure de mutation à ce stade.
+Le pont compile les trois sources de **la même copie de travail** : `Assiette_ir`,
+`Noyau_ir` et la traduction existante du CGI 83 (module temporaire `Article_83`, texte/règles inchangés).
+Les sources copiées et leurs empreintes sont relevées. Le pont exécute réellement le CGI 83
+pour les rémunérations synthétiques ; toutes les cotisations supplémentaires sont supposées nulles.
+Il transmet son net en entrée au nouveau contrat, mais jamais un montant dont le statut est non qualifié.
+Les situations de paie réelle et les autres charges et catégories de revenus ne sont pas couvertes.
+
+Le nouveau lot reprend les 10 240 foyers historiques et ajoute un témoin pour deux demi-abattements.
+Il compare les six montants, le solde avant abattements, le déficit, le montant exact du rattachement
+et les états de qualification. L'attendu du contrat est calculé séparément de l'ancienne référence
+exacte. Le mode `--strict` échoue si un écart M n'est pas classé, une valeur Catala diverge du
+contrat ou une abstention prévue n'est pas respectée. Il ne représente pas un niveau de preuve
+ni une équivalence globale à M. Les comparaisons à M et à l'attendu du contrat restent distinctes.
+
+La commande écrit un artefact JSON : identifiants des cas, déclarations M, résultats bruts,
+catégories, valeurs Catala, qualifications, version du mapping, verrou M et empreintes des sources.
+Conserver cet artefact avec le SHA du commit pour pouvoir rejouer. Si l'exécution échoue avant
+de disposer des résultats, aucune réussite n'est revendiquée.
 
 ## Référence indépendante
 
@@ -51,8 +64,8 @@ propres revenus. Les rattachés sans revenus sont distincts du mineur.
 | Frais f, omis si absents | 1AK       | 1BK      | 1CK    |
 | Pension p                | 1AS       | 1BS      | 1CS    |
 
-0DN compte les abattements entiers, 0DP les moitiés. Couples de compteurs
-(0,0), (2,0), (1,1). Les montants nuls hors frais sont omis.
+0DN compte les abattements entiers, 0DP les moitiés. Couples historiques de compteurs
+(0,0), (2,0), (1,1) ; le lot corrigé ajoute (1,2). Les montants nuls hors frais sont omis.
 Dans l’ordre des sorties de l’interface et des tableaux du rapport :
 
 | Sortie                  | M                  |
@@ -64,14 +77,14 @@ Dans l’ordre des sorties de l’interface et des tableaux du rapport :
 | abattement_157_bis      | ABVIE              |
 | revenu_net_imposable    | RNI                |
 
-Le pont C de C0.10 lit les variables indéfinies comme zéro. Les cas ciblés
-précèdent le tirage (graine 20251223). Les seuils de revenu net sont construits
+Le pont C de C0.10 refuse un nom de variable inconnu mais lit une variable indéfinie comme zéro. Les contrôles synthétiques positifs, exécutés avant le lot, doivent retrouver chaque sortie non nulle sur une déclaration appropriée. Un champ absent ou non numérique est refusé. Les zéros sont énumérés dans l'artefact et leur état défini/indéfini n'est pas attestable avec ce binaire verrouillé ; aucun zéro n'est utilisé comme preuve de présence. Faire évoluer le pont et reconstruire les verrous M sur les deux architectures est nécessaire pour lever cette limite. Les cas ciblés
+précèdent le tirage (graine 20251223), sauf le témoin supplémentaire ajouté à la fin, pour conserver les indices historiques. Les seuils de revenu net sont construits
 en ajoutant puis retranchant 5 000 € de frais. Les entrées synthétiques ne
 modélisent ni les justificatifs ni la plausibilité de chaque combinaison de revenus.
 
-## Mutations à essayer sur le futur module
+## Mutations à essayer sur les deux modules
 
-Changer une règle à la fois, compiler et comparer les six sorties au module intact.
+Changer une règle à la fois (les quatre premières relèvent de CGI 83 et non d'Assiette_ir), compiler et comparer les sorties, y compris les états, au module intact.
 Un échec de compilation ne compte pas comme détection. Témoins en euros.
 
 | Mutation                                           | Témoin                                          |
@@ -89,7 +102,7 @@ Un échec de compilation ne compte pas comme détection. Témoins en euros.
 | Soustraire 196 B avant le test de tranche          | net 28 431, deux rattachés                      |
 | Compter une moitié comme un entier                 | 0DN et 0DP à 1                                  |
 
-## Rejeu M du 23 décembre 2026
+## Rejeu historique M du 23 décembre 2026 (avant correction)
 
 10 240 déclarations distinctes, un compte, pas une probabilité. Temps M sur arm64
 environ 107 s. Sur les six sorties dans l’ordre du tableau, respectivement
@@ -117,3 +130,6 @@ en imputant 157 bis avant 196 B. Ces hypothèses reproduisent les observations.
 Elles ne découlent pas explicitement des seuls passages retenus et ne changent
 aucune valeur de la référence. Une différence de présentation peut laisser le
 revenu imposable intact, comme au nº 9 où il vaut zéro des deux côtés.
+
+Le relevé historique ne couvre pas le témoin supplémentaire, les nouveaux états ou le module corrigé. Il doit être rejoué avec le nouvel artefact ; aucun nouveau nombre de concordances ni résultat de mutation n'est annoncé ici. Les tests Catala du module couvrent séparément les centimes près des seuils 157 bis, non représentables par ce mapping M en euros entiers.
+

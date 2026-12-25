@@ -13,10 +13,12 @@ export function calcul(
     arrondi,
     favorable,
     impute,
+    arrondiParPersonne,
   }: {
     arrondi?: boolean
     favorable?: boolean
     impute?: boolean
+    arrondiParPersonne?: boolean
   },
 ) {
   const euro = (d: number) => (arrondi ? 10 * Math.round(d / 10) : d)
@@ -36,7 +38,10 @@ export function calcul(
   // CGI 157 bis, al. 1 à 4
   const age = Math.min(impute ? net : Infinity, x.ages * (net <= 176700 ? 28220 : net <= 284300 ? 14110 : 0))
   // CGI 196 B, phrases 2 et 3
-  const ratt = Math.min(impute ? net - age : Infinity, euro(68550 * x.entier + 34275 * x.moitie))
+  const administratif = arrondiParPersonne
+    ? 68550 * x.entier + euro(34275) * x.moitie
+    : euro(68550 * x.entier + 34275 * x.moitie)
+  const ratt = Math.min(impute ? net - age : Infinity, administratif)
   return [sal, pen, net, ratt, age, Math.max(0, net - age - ratt)].map((v) => v / 10)
 }
 export const personne = (s = 0, p = 0, f?: number) => ({ s, p, f })
@@ -93,5 +98,53 @@ export function generate() {
     seen.add(key)
     rows.push(x)
   }
+  // Conserver les 10 240 entrées historiques ; ajouter le témoin à deux demi-abattements.
+  rows.push({ ...foyer(personne(60000)), entier: 1, moitie: 2 })
   return rows
+}
+
+/** Observations de la composition, y compris les abstentions et le déficit à qualifier. */
+export type CatalaObservation = {
+  values: (number | null)[]
+  salaryUnqualified: boolean
+  pensionConflict: boolean
+  ageBoundaryUnqualified: boolean
+  balance: number | null
+  deficit: number | null
+  exactAttachment: number
+}
+
+// Attendus du contrat modifié de #1229, pour le seul cohort synthétique (cotisations,
+// autres revenus, charges et déficits antérieurs nuls, dates/qualifications renseignées).
+// Ce sont des tests d'intégration du contrat, PAS une seconde référence juridique indépendante.
+export function expectedCatala(x: Foyer): CatalaObservation {
+  const [salary, pension, balance, exactAttachment] = reference(x) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ]
+  const net = Math.max(0, balance)
+  const amount = (n: number) => x.ages * (n <= 17670 ? 2822 : n <= 28430 ? 1411 : 0)
+  const age = amount(net)
+  const ageBoundaryUnqualified = age !== amount(Math.round(net))
+  const attachment = 6855 * x.entier + 3428 * x.moitie
+  return {
+    values: [
+      salary,
+      pension,
+      net,
+      attachment,
+      ageBoundaryUnqualified ? null : age,
+      ageBoundaryUnqualified ? null : Math.round(Math.max(0, net - age - attachment)),
+    ],
+    salaryUnqualified: false,
+    pensionConflict: false,
+    ageBoundaryUnqualified,
+    balance,
+    deficit: Math.max(0, -balance),
+    exactAttachment,
+  }
 }
