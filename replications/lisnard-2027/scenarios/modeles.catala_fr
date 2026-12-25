@@ -1,0 +1,112 @@
+# Modèles contrefactuels lisibles : aucune disposition du scénario n'est du droit.
+
+Dénomination des sorties : les trois montants sont transmis en centimes entiers
+pour éviter une perte de précision dans le rejeu et la sérialisation.
+
+```catala
+déclaration champ d'application CsgSalaire:
+  entrée brut_centimes contenu entier
+  résultat assiette_centimes_exacte contenu décimal
+  résultat reference contenu entier
+  résultat proposition contenu entier
+  résultat ecart contenu entier
+
+champ d'application CsgSalaire:
+  assertion brut_centimes >= 0
+
+  # CSS L.136-2 I 1° ; le salaire ne contient que des composantes ordinaires
+  # éligibles. Arrêté du 22 décembre 2025 : 4 × 12 × 4 005 € à temps plein.
+  définition assiette_centimes_exacte égal à
+    soit tranche_avec_abattement égal à
+      si brut_centimes <= 19224000 alors brut_centimes sinon 19224000
+    dans
+    (décimal de brut_centimes) - (décimal de tranche_avec_abattement) * 1,75%
+
+  # CSS L.136-8 I 1°. Arrondi d'affichage au centime, en fin de calcul annuel.
+  définition reference égal à entier de (arrondi de (assiette_centimes_exacte * 9,2%))
+
+  # Scénario politique, article simplifié CSG-1 : 6,6 % sur la même assiette.
+  définition proposition égal à entier de (arrondi de (assiette_centimes_exacte * 6,6%))
+  définition ecart égal à reference - proposition
+
+déclaration champ d'application CsgFoyer:
+  entrée salaire_1_centimes contenu entier
+  entrée salaire_2_centimes contenu entier
+  résultat reference contenu entier
+  résultat proposition contenu entier
+  résultat ecart contenu entier
+  premier champ d'application CsgSalaire
+  second champ d'application CsgSalaire
+
+champ d'application CsgFoyer:
+  définition premier.brut_centimes égal à salaire_1_centimes
+  définition second.brut_centimes égal à salaire_2_centimes
+  définition reference égal à premier.reference + second.reference
+  définition proposition égal à premier.proposition + second.proposition
+  définition ecart égal à reference - proposition
+
+déclaration champ d'application IfiSuppression:
+  entrée patrimoine_net_euros contenu entier
+  résultat reference contenu entier
+  résultat proposition contenu entier
+  résultat ecart contenu entier
+  interne patrimoine contenu décimal
+  interne bareme contenu décimal
+  interne decote contenu décimal
+
+champ d'application IfiSuppression:
+  assertion patrimoine_net_euros >= 0
+
+  définition patrimoine égal à décimal de patrimoine_net_euros
+
+  # CGI art. 964 : le seuil d'assujettissement est strictement supérieur
+  # à 1,3 M€. Article 977 : le barème des redevables démarre à 800 k€.
+  définition bareme égal à
+    si patrimoine <= 1300000,0 alors 0,0 sinon
+    si patrimoine <= 2570000,0 alors 2500,0 + (patrimoine - 1300000,0) * 0,70% sinon
+    si patrimoine <= 5000000,0 alors 11390,0 + (patrimoine - 2570000,0) * 1% sinon
+    si patrimoine <= 10000000,0 alors 35690,0 + (patrimoine - 5000000,0) * 1,25% sinon
+    98190,0 + (patrimoine - 10000000,0) * 1,50%
+
+  # CGI art. 977 2. ; art. 1724 pour l'arrondi de liquidation.
+  définition decote égal à
+    si patrimoine > 1300000,0 et patrimoine < 1400000,0
+    alors 17500,0 - patrimoine * 1,25% sinon 0,0
+  définition reference égal à 100 * (entier de (arrondi de (bareme - decote)))
+
+  # Scénario politique, article IFI-1. Cette sortie représente seulement
+  # l'IFI ; le nouvel impôt foncier n'est pas paramétré ni simulé.
+  définition proposition égal à 0
+  définition ecart égal à reference - proposition
+
+déclaration champ d'application SuccessionEnfant:
+  entrée part_avant_abattement_euros contenu entier
+  résultat reference contenu entier
+  résultat proposition contenu entier
+  résultat ecart contenu entier
+  interne assiette contenu décimal
+  interne bareme contenu décimal
+
+champ d'application SuccessionEnfant:
+  assertion part_avant_abattement_euros >= 0
+
+  # CGI art. 779 I : un enfant, une succession ordinaire, abattement intact.
+  définition assiette égal à
+    si part_avant_abattement_euros < 100000 alors 0,0
+    sinon décimal de (part_avant_abattement_euros - 100000)
+
+  # CGI art. 777 tableau I : tarif marginal (pas de taux unique sur la part).
+  définition bareme égal à
+    si assiette <= 8072,0 alors assiette * 5% sinon
+    si assiette <= 12109,0 alors 403,60 + (assiette - 8072,0) * 10% sinon
+    si assiette <= 15932,0 alors 807,30 + (assiette - 12109,0) * 15% sinon
+    si assiette <= 552324,0 alors 1380,75 + (assiette - 15932,0) * 20% sinon
+    si assiette <= 902838,0 alors 108659,15 + (assiette - 552324,0) * 30% sinon
+    si assiette <= 1805677,0 alors 213813,35 + (assiette - 902838,0) * 40% sinon
+    574948,95 + (assiette - 1805677,0) * 45%
+  définition reference égal à 100 * (entier de (arrondi de bareme))
+
+  # Scénario politique, article SUC-1 : seule la part de l'enfant est visée.
+  définition proposition égal à 0
+  définition ecart égal à reference - proposition
+```

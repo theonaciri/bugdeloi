@@ -1,0 +1,129 @@
+# ERP : extraits ciblés de deux règlements en vigueur
+
+[Droit positif : arrêté du 20 avril 2017, art. 11 II 2° a)](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000034485964).
+La clause de hauteur d’un équipement fixe destiné au public, choisi pour être
+utilisable en position assise, vise la commande manuelle et l’appareil dont
+l’utilisation requiert de voir, lire, entendre ou parler. Les bornes sont
+90 et 130 cm. L’écart à un obstacle, l’espace d’usage et l’adaptation par groupe ne
+sont pas évalués : l’appelant qualifie l’équipement et son rôle dans le groupe.
+Une branche hors champ ne vaut pas conformité à l’article entier.
+
+[Droit positif : règlement de sécurité, EL 11 § 4 et § 7](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000021838295).
+Le § 4 vise la manœuvre de certains dispositifs placés sous 2,50 m dans les pièces
+ou circulations accessibles au public ; il prévoit une clé ou un outil, avec une
+exception pour les appareils devant être commandés par le public.
+Pour une prise, le § 7 traite en particulier du passage du câble et de sa longueur,
+sans seuil général à 140 cm. La longueur et l’obstacle éventuel sont appréciés par
+l’appelant. Le modèle ne contrôle aucun autre paragraphe ni prescription locale.
+
+```catala
+déclaration énumération EtatClauseERP:
+  -- HorsChamp
+  -- Satisfaite
+  -- NonSatisfaite
+
+déclaration champ d'application ClausesERP:
+  entrée lieu_accessible_au_public contenu booléen
+  entrée erp_neuf contenu booléen
+  entrée equipement_fixe_destine_au_public contenu booléen
+  entrée retenu_usage_assis contenu booléen
+  entrée commande_manuelle contenu booléen
+  entrée usage_avec_perception_ou_parole contenu booléen
+  entrée dispositif_commande_ou_protection contenu booléen
+  entrée a_commander_par_public contenu booléen
+  entrée outil_ou_cle_requis contenu booléen
+  entrée prise_de_courant contenu booléen
+  entrée cable_aussi_court_que_possible contenu booléen
+  entrée cable_sans_obstacle contenu booléen
+  entrée hauteur_mm contenu entier
+  résultat accessibilite_hauteur contenu EtatClauseERP
+  résultat incendie_manoeuvre contenu EtatClauseERP
+  résultat incendie_canalisation contenu EtatClauseERP
+
+champ d'application ClausesERP:
+  assertion hauteur_mm >= 0
+
+  # Arrêté du 20 avril 2017, art. 11 II 2° a) : seul le contrôle de hauteur est calculé.
+  définition accessibilite_hauteur égal à
+    si non (erp_neuf et equipement_fixe_destine_au_public et retenu_usage_assis
+      et (commande_manuelle ou usage_avec_perception_ou_parole)) alors HorsChamp
+    sinon si hauteur_mm >= 900 et hauteur_mm <= 1300 alors Satisfaite
+    sinon NonSatisfaite
+
+  # EL 11 § 4 : les appareils prévus pour être manœuvrés par le public sont exceptés.
+  définition incendie_manoeuvre égal à
+    si non (lieu_accessible_au_public et dispositif_commande_ou_protection
+      et hauteur_mm < 2500 et non a_commander_par_public) alors HorsChamp
+    sinon si outil_ou_cle_requis alors Satisfaite sinon NonSatisfaite
+
+  # EL 11 § 7 : seule la clause relative à la disposition du câble est calculée.
+  définition incendie_canalisation égal à
+    si non prise_de_courant alors HorsChamp
+    sinon si cable_aussi_court_que_possible et cable_sans_obstacle alors Satisfaite
+    sinon NonSatisfaite
+
+#[test]
+déclaration champ d'application PriseSimpleSousCentQuarante:
+  cas champ d'application ClausesERP
+
+champ d'application PriseSimpleSousCentQuarante:
+  définition cas.lieu_accessible_au_public égal à vrai
+  définition cas.erp_neuf égal à vrai
+  définition cas.equipement_fixe_destine_au_public égal à vrai
+  définition cas.retenu_usage_assis égal à vrai
+  définition cas.commande_manuelle égal à faux
+  définition cas.usage_avec_perception_ou_parole égal à faux
+  définition cas.dispositif_commande_ou_protection égal à faux
+  définition cas.a_commander_par_public égal à faux
+  définition cas.outil_ou_cle_requis égal à faux
+  définition cas.prise_de_courant égal à vrai
+  définition cas.cable_aussi_court_que_possible égal à vrai
+  définition cas.cable_sans_obstacle égal à vrai
+  définition cas.hauteur_mm égal à 1000
+  assertion cas.accessibilite_hauteur = HorsChamp
+  assertion cas.incendie_manoeuvre = HorsChamp
+  assertion cas.incendie_canalisation = Satisfaite
+
+#[test]
+déclaration champ d'application CommandePubliqueALaBorne:
+  cas champ d'application ClausesERP
+
+champ d'application CommandePubliqueALaBorne:
+  définition cas.lieu_accessible_au_public égal à vrai
+  définition cas.erp_neuf égal à vrai
+  définition cas.equipement_fixe_destine_au_public égal à vrai
+  définition cas.retenu_usage_assis égal à vrai
+  définition cas.commande_manuelle égal à vrai
+  définition cas.usage_avec_perception_ou_parole égal à faux
+  définition cas.dispositif_commande_ou_protection égal à vrai
+  définition cas.a_commander_par_public égal à vrai
+  définition cas.outil_ou_cle_requis égal à faux
+  définition cas.prise_de_courant égal à faux
+  définition cas.cable_aussi_court_que_possible égal à faux
+  définition cas.cable_sans_obstacle égal à faux
+  définition cas.hauteur_mm égal à 1300
+  assertion cas.accessibilite_hauteur = Satisfaite
+  assertion cas.incendie_manoeuvre = HorsChamp
+  assertion cas.incendie_canalisation = HorsChamp
+
+#[test]
+déclaration champ d'application DispositifTechniqueSansOutil:
+  cas champ d'application ClausesERP
+
+champ d'application DispositifTechniqueSansOutil:
+  définition cas.lieu_accessible_au_public égal à vrai
+  définition cas.erp_neuf égal à vrai
+  définition cas.equipement_fixe_destine_au_public égal à faux
+  définition cas.retenu_usage_assis égal à faux
+  définition cas.commande_manuelle égal à vrai
+  définition cas.usage_avec_perception_ou_parole égal à faux
+  définition cas.dispositif_commande_ou_protection égal à vrai
+  définition cas.a_commander_par_public égal à faux
+  définition cas.outil_ou_cle_requis égal à faux
+  définition cas.prise_de_courant égal à faux
+  définition cas.cable_aussi_court_que_possible égal à faux
+  définition cas.cable_sans_obstacle égal à faux
+  définition cas.hauteur_mm égal à 2499
+  assertion cas.accessibilite_hauteur = HorsChamp
+  assertion cas.incendie_manoeuvre = NonSatisfaite
+```
