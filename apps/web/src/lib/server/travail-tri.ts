@@ -31,7 +31,7 @@ export function texteTri(source: ArticleSource): string {
     ...segments.map((s) => `[${s.id}] ${s.texte}`),
     source.nota ? `NOTE LEGI : ${source.nota}` : '',
     '',
-    'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON qui contient seulement :',
+    'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire" (un objet JSON). "formulaire" contient seulement :',
     `- segments : [{id, classe, raison}], un par segment. classe : ${CLASSES.join(' | ')}.`,
     '  calculable = fixe une condition, un délai, un montant, un droit, une interdiction ou une sanction.',
     '  appreciation = dépend d’une notion que le texte ne définit pas (« motif légitime »). Cite cette notion dans la raison.',

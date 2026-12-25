@@ -323,7 +323,7 @@ export function texteTache(
       ? `MESURES à expliquer toutes : ${mesures.map((m) => `${m.id} = « ${m.texte} » (${m.segment}${m.borne ? ', borne à essayer' : ''})`).join(' ; ')}`
       : 'MESURES : aucune.',
     '',
-    'RÉPONDS en appelant deposer_travail avec ce bail et un formulaire JSON :',
+    'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire" (un objet JSON). "formulaire" contient :',
     `- segments : chaque segment, avec sa classe (${CLASSES.join(' | ')}) et une raison.`,
     '  calculable = fixe une condition, un délai, un montant, un droit, une interdiction ou une sanction.',
     '  appreciation = dépend d’une notion non définie (« motif légitime ») : reçois-la dans une entrée dont le nom commence par « appréciation_ », et écris une règle qui cite ce segment. ',
