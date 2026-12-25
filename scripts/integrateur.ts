@@ -1161,7 +1161,15 @@ async function originesExternes(taches: string[]): Promise<Map<string, { auteur:
   const lignes = await db
     .select({ taskId: workSubmission.taskId, handle: workSubmission.handle })
     .from(workSubmission)
-    .where(and(inArray(workSubmission.taskId, taches), like(workSubmission.handle, 'api:%')))
+    .where(
+      and(
+        inArray(workSubmission.taskId, taches),
+        like(workSubmission.handle, 'api:%'),
+        // Une traduction rouverte est corrigée par le guichet : elle remplace le fichier et ne garde pas cette origine.
+        sql`not exists (select 1 from ${deskTask}
+          where ${deskTask.id} = ${workSubmission.taskId} and ${deskTask.payload} ? 'retraduction')`,
+      ),
+    )
   return new Map(lignes.map((l) => [l.taskId, { auteur: l.handle.slice(4) }]))
 }
 

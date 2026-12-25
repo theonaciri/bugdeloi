@@ -68,6 +68,8 @@ export const POST: RequestHandler = async ({ params, request }) => {
     version: { fiche: version.fiche, texte: version.texte },
     traduction,
   })
+  if (depot.etat === 'occupe')
+    return deskError(503, 'compilateur_occupe', { ...headers, 'retry-after': '15' })
   if (depot.etat === 'indisponible') return refus(409, 'traduction_indisponible')
   if (depot.etat === 'contrat_change') return refus(409, 'version_changee')
   if (depot.etat === 'refuse')
