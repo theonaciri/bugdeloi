@@ -1,0 +1,311 @@
+#### Article D121-31|LEGIARTI000006904949
+
+La structure agréée désigne un tuteur du jeune effectuant un service civil volontaire. Le tuteur assure un suivi individualisé et régulier du jeune dans l'accomplissement de son service civil volontaire. Ce tutorat a également pour objectif d'aider et d'accompagner le jeune à accéder à un emploi ou à une formation qualifiante à l'issue du service civil volontaire. Si, à l'issue du service civil volontaire, le jeune n'a pu accéder à un emploi ou à une formation qualifiante, le tutorat se poursuit pendant les deux mois suivants afin notamment d'assurer une prise en charge du jeune par le service public de l'emploi. La charte du service civil volontaire fixe le nombre maximal de jeunes placés sous la responsabilité d'un tuteur.
+
+Interface `TutoratServiceCivilVolontaireD121_31@v1`. Version applicable à compter du 2006-07-13, sans date de fin connue.
+
+```catala
+déclaration énumération RègleAjoutDeMoisD121_31:
+  -- DernierJourDuMoisPoursuiteTutorat
+  -- DébordementAuMoisSuivantPoursuiteTutorat
+
+déclaration énumération FinDuServiceCivilVolontaireD121_31:
+  -- ServiceCivilVolontaireNonTerminé
+  -- ServiceCivilVolontaireTerminéLe contenu date
+  -- FinDuServiceCivilVolontaireInconnue
+
+déclaration énumération AccèsÀLIssueDuServiceD121_31:
+  -- EmploiOuFormationQualifianteAccédéÀLIssue
+  -- AucunAccèsÀLIssue
+  -- AccèsÀLIssueInconnu
+
+déclaration structure IntervalleDeDatesD121_31:
+  donnée borne_basse contenu date
+  donnée borne_haute contenu date
+
+déclaration énumération ÉtatPoursuiteTutoratD121_31:
+  -- HorsChampServiceNonTerminé
+  -- NonProlongéAccèsÀLIssue
+  -- ProlongéJusquÀLéchéance contenu date
+  -- ProlongéÀQualifier contenu IntervalleDeDatesD121_31
+  -- PoursuiteInconnueFinDuServiceInconnue
+  -- PoursuiteInconnueAccèsÀLIssueInconnu
+
+déclaration champ d'application TutoratServiceCivilVolontaireD121_31:
+  entrée date_d_application contenu date
+  entrée fin_du_service_civil_volontaire contenu FinDuServiceCivilVolontaireD121_31
+  entrée acces_a_l_issue_du_service contenu AccèsÀLIssueDuServiceD121_31
+  entrée appréciation_ajout_de_mois_en_fin_de_mois contenu optionnel de RègleAjoutDeMoisD121_31
+  résultat etat_de_la_poursuite_du_tutorat contenu ÉtatPoursuiteTutoratD121_31
+  interne date_fin contenu date
+  interne echeance_dernier_jour contenu date
+  interne echeance_debordement contenu date
+
+champ d'application TutoratServiceCivilVolontaireD121_31:
+  # Article D121-31, LEGIARTI000006904949 : début de validité de la version.
+  assertion date_d_application >= |2006-07-13|
+
+  # Article D121-31, A2.3 : Date d'issue du service, défaut de calcul si non terminée ou inconnue.
+  définition date_fin égal à
+    (selon fin_du_service_civil_volontaire sous forme -- ServiceCivilVolontaireTerminéLe contenu d : d -- n'importe quel : |2000-01-01|)
+
+  # Article D121-31, A2.3 : Échéance deux mois après l'issue, repli au dernier jour du mois d'arrivée si le quantième n'existe pas.
+  définition echeance_dernier_jour égal à
+    Date.ajout_arrondi_inférieur de date_fin, 2 mois
+
+  # Article D121-31, A2.3 : Échéance deux mois après l'issue, surplus de jours reporté au mois suivant si le quantième n'existe pas.
+  définition echeance_debordement égal à
+    (si Date.accès_jour de date_fin - Date.accès_jour de echeance_dernier_jour = 3 alors Date.ajout_arrondi_inférieur de echeance_dernier_jour, 3 jour sinon si Date.accès_jour de date_fin - Date.accès_jour de echeance_dernier_jour = 2 alors Date.ajout_arrondi_inférieur de echeance_dernier_jour, 2 jour sinon si Date.accès_jour de date_fin - Date.accès_jour de echeance_dernier_jour = 1 alors Date.ajout_arrondi_inférieur de echeance_dernier_jour, 1 jour sinon echeance_dernier_jour)
+
+  # Article D121-31, A2.3 : Service non terminé hors champ, fin inconnue inconnue quelle que soit l'accès, accès à l'issue non prolongé, accès inconnu inconnu, aucun accès prolongé deux mois selon la lecture d'ajout de mois, à qualifier avec intervalle si les lectures divergent sans …
+  définition etat_de_la_poursuite_du_tutorat égal à
+    (selon fin_du_service_civil_volontaire sous forme -- ServiceCivilVolontaireNonTerminé : ÉtatPoursuiteTutoratD121_31.HorsChampServiceNonTerminé -- FinDuServiceCivilVolontaireInconnue : ÉtatPoursuiteTutoratD121_31.PoursuiteInconnueFinDuServiceInconnue -- ServiceCivilVolontaireTerminéLe contenu d : (selon acces_a_l_issue_du_service sous forme -- EmploiOuFormationQualifianteAccédéÀLIssue : ÉtatPoursuiteTutoratD121_31.NonProlongéAccèsÀLIssue -- AccèsÀLIssueInconnu : ÉtatPoursuiteTutoratD121_31.PoursuiteInconnueAccèsÀLIssueInconnu -- AucunAccèsÀLIssue : (selon appréciation_ajout_de_mois_en_fin_de_mois sous forme -- Présent contenu r : (si r = RègleAjoutDeMoisD121_31.DernierJourDuMoisPoursuiteTutorat alors ÉtatPoursuiteTutoratD121_31.ProlongéJusquÀLéchéance contenu echeance_dernier_jour sinon ÉtatPoursuiteTutoratD121_31.ProlongéJusquÀLéchéance contenu echeance_debordement) -- Absent : (si echeance_dernier_jour = echeance_debordement alors ÉtatPoursuiteTutoratD121_31.ProlongéJusquÀLéchéance contenu echeance_dernier_jour sinon ÉtatPoursuiteTutoratD121_31.ProlongéÀQualifier contenu IntervalleDeDatesD121_31 { -- borne_basse: echeance_dernier_jour -- borne_haute: echeance_debordement }))))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31ServiceNonTerminé:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31ServiceNonTerminé:
+  # Cas d'essai synthétique (Article D121-31) : Service non terminé : hors champ quel que soit l'accès.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireNonTerminé
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.HorsChampServiceNonTerminé))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31FinInconnue:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31FinInconnue:
+  # Cas d'essai synthétique (Article D121-31) : Fin inconnue prime même accès inconnu.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.FinDuServiceCivilVolontaireInconnue
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AccèsÀLIssueInconnu
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.PoursuiteInconnueFinDuServiceInconnue))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AccèsÀLIssue:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AccèsÀLIssue:
+  # Cas d'essai synthétique (Article D121-31) : Emploi ou formation accédé : non prolongé.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2026-01-15|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.EmploiOuFormationQualifianteAccédéÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.NonProlongéAccèsÀLIssue))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AccèsInconnu:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AccèsInconnu:
+  # Cas d'essai synthétique (Article D121-31) : Accès inconnu : poursuite inconnue.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2026-01-15|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AccèsÀLIssueInconnu
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.PoursuiteInconnueAccèsÀLIssueInconnu))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31ProlongéQuantièmeExistant:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31ProlongéQuantièmeExistant:
+  # Cas d'essai synthétique (Article D121-31) : Fin 15 janvier, aucun accès : échéance 15 mars, ferme sans lecture.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2026-01-15|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.ProlongéJusquÀLéchéance contenu |2026-03-15|))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31FinDeMoisSansLecture:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31FinDeMoisSansLecture:
+  # Cas d'essai synthétique (Article D121-31) : Fin 31 décembre : 28 février en dernier jour, 3 mars en débordement, intervalle à qualifier.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2026-12-31|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.ProlongéÀQualifier contenu IntervalleDeDatesD121_31 { -- borne_basse: |2027-02-28| -- borne_haute: |2027-03-03| }))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31FinDeMoisDernierJour:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31FinDeMoisDernierJour:
+  # Cas d'essai synthétique (Article D121-31) : Lecture dernier jour : 28 février.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2026-12-31|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Présent contenu RègleAjoutDeMoisD121_31.DernierJourDuMoisPoursuiteTutorat
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.ProlongéJusquÀLéchéance contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31FinDeMoisDébordement:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31FinDeMoisDébordement:
+  # Cas d'essai synthétique (Article D121-31) : Lecture débordement : 3 mars.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2026-12-31|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Présent contenu RègleAjoutDeMoisD121_31.DébordementAuMoisSuivantPoursuiteTutorat
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.ProlongéJusquÀLéchéance contenu |2027-03-03|))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31N31AoûtVers31Octobre:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31N31AoûtVers31Octobre:
+  # Cas d'essai synthétique (Article D121-31) : Quantième existant deux mois plus tard : 31 octobre ferme.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2026-08-31|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.ProlongéJusquÀLéchéance contenu |2026-10-31|))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31N30DécembreIntervalle:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31N30DécembreIntervalle:
+  # Cas d'essai synthétique (Article D121-31) : Fin 30 décembre : 28 février ou 2 mars selon la lecture.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2026-12-30|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.ProlongéÀQualifier contenu IntervalleDeDatesD121_31 { -- borne_basse: |2027-02-28| -- borne_haute: |2027-03-02| }))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AnnéeBissextile:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AnnéeBissextile:
+  # Cas d'essai synthétique (Article D121-31) : Fin 31 décembre 2027, février 2028 bissextile : 29 février ou 2 mars.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireD121_31.ServiceCivilVolontaireTerminéLe contenu |2027-12-31|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueDuServiceD121_31.AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ÉtatPoursuiteTutoratD121_31.ProlongéÀQualifier contenu IntervalleDeDatesD121_31 { -- borne_basse: |2028-02-29| -- borne_haute: |2028-03-02| }))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleServiceNonTermine:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleServiceNonTermine:
+  # Cas d'essai synthétique (Article D121-31) : Service non terminé : la phrase sur la poursuite ne s'applique pas encore, hors champ quel que soit l'accès.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à ServiceCivilVolontaireNonTerminé
+  définition cas.acces_a_l_issue_du_service égal à AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (HorsChampServiceNonTerminé))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleFinDuServiceInconnue:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleFinDuServiceInconnue:
+  # Cas d'essai synthétique (Article D121-31) : Fin du service non connue : la poursuite est inconnue quelle que soit l'entrée d'accès.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à FinDuServiceCivilVolontaireInconnue
+  définition cas.acces_a_l_issue_du_service égal à AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (PoursuiteInconnueFinDuServiceInconnue))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAccesAEmploiNonProlonge:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAccesAEmploiNonProlonge:
+  # Cas d'essai synthétique (Article D121-31) : Le jeune a accédé à un emploi à l'issue : pas de poursuite de deux mois.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à ServiceCivilVolontaireTerminéLe contenu |2026-03-10|
+  définition cas.acces_a_l_issue_du_service égal à EmploiOuFormationQualifianteAccédéÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (NonProlongéAccèsÀLIssue))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAccesInconnu:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAccesInconnu:
+  # Cas d'essai synthétique (Article D121-31) : Accès à l'issue non connu : la poursuite est inconnue, sans conclure.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à ServiceCivilVolontaireTerminéLe contenu |2026-03-10|
+  définition cas.acces_a_l_issue_du_service égal à AccèsÀLIssueInconnu
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (PoursuiteInconnueAccèsÀLIssueInconnu))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesEcheanceQuantiemeExistant:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesEcheanceQuantiemeExistant:
+  # Cas d'essai synthétique (Article D121-31) : Aucun accès, fin le 15 janvier 2026 : le quantième 15 existe en mars, l'échéance est le 15 mars 2026 quelle que soit l'appréciation.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à ServiceCivilVolontaireTerminéLe contenu |2026-01-15|
+  définition cas.acces_a_l_issue_du_service égal à AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ProlongéJusquÀLéchéance contenu |2026-03-15|))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesFinDeMoisDernierJour:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesFinDeMoisDernierJour:
+  # Cas d'essai synthétique (Article D121-31) : Fin le 31 décembre 2026 : le 31 février n'existe pas ; lecture « dernier jour du mois », échéance le 28 février 2027.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à ServiceCivilVolontaireTerminéLe contenu |2026-12-31|
+  définition cas.acces_a_l_issue_du_service égal à AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Présent contenu DernierJourDuMoisPoursuiteTutorat
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ProlongéJusquÀLéchéance contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesFinDeMoisDebordement:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesFinDeMoisDebordement:
+  # Cas d'essai synthétique (Article D121-31) : Même date, lecture « débordement » : le surplus de 3 jours est reporté en mars, échéance le 3 mars 2027.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à ServiceCivilVolontaireTerminéLe contenu |2026-12-31|
+  définition cas.acces_a_l_issue_du_service égal à AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Présent contenu DébordementAuMoisSuivantPoursuiteTutorat
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ProlongéJusquÀLéchéance contenu |2027-03-03|))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesFinDeMoisLectureAbsente:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesFinDeMoisLectureAbsente:
+  # Cas d'essai synthétique (Article D121-31) : Même date, lecture non choisie : les deux dates divergent, l'échéance est à qualifier entre le 28 février et le 3 mars 2027.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à ServiceCivilVolontaireTerminéLe contenu |2026-12-31|
+  définition cas.acces_a_l_issue_du_service égal à AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ProlongéÀQualifier contenu IntervalleDeDatesD121_31 { -- borne_basse: |2027-02-28| -- borne_haute: |2027-03-03| }))
+
+#[test]
+déclaration champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesFinFevrier:
+  cas champ d'application TutoratServiceCivilVolontaireD121_31
+
+champ d'application TestTutoratServiceCivilVolontaireD121_31AveugleAucunAccesFinFevrier:
+  # Cas d'essai synthétique (Article D121-31) : Fin le 28 février 2026 : le quantième 28 existe en avril, l'échéance est le 28 avril 2026, sans lecture nécessaire.
+  définition cas.date_d_application égal à |2006-07-13|
+  définition cas.fin_du_service_civil_volontaire égal à ServiceCivilVolontaireTerminéLe contenu |2026-02-28|
+  définition cas.acces_a_l_issue_du_service égal à AucunAccèsÀLIssue
+  définition cas.appréciation_ajout_de_mois_en_fin_de_mois égal à Absent
+  assertion (cas.etat_de_la_poursuite_du_tutorat = (ProlongéJusquÀLéchéance contenu |2026-04-28|))
+
+```
