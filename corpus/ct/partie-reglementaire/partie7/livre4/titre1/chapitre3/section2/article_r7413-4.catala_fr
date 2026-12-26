@@ -1,0 +1,644 @@
+#### Article R7413-4|LEGIARTI000018521017
+
+Pour l'application aux travailleurs à domicile liés par un contrat de travail à durée indéterminée des dispositions des articles L. 1234-1 à L. 1234-8 et L. 1237-1, relatives au préavis, l'indemnité due, sauf rupture pour faute grave, en cas d'inobservation du préavis, est calculée sur la moyenne des salaires des six mois précédant la rupture du contrat.
+
+Interface `IndemnitePreavisDomicileR7413_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IndemnitePreavisDomicileR7413_4Fait:
+  -- Oui
+  -- Non
+  -- Inconnu
+
+déclaration énumération IndemnitePreavisDomicileR7413_4LectureMoyenne:
+  -- MoyenneDiviseeParSixMois
+  -- MoyenneDiviseeParNombreDeMoisRetenus
+
+déclaration énumération IndemnitePreavisDomicileR7413_4Statut:
+  -- IndemnitePreavisHorsChamp
+  -- IndemnitePreavisDue
+  -- IndemnitePreavisNonDue
+  -- IndemnitePreavisAQualifier
+  -- IndemnitePreavisDonneeInconnue
+
+déclaration énumération IndemnitePreavisDomicileR7413_4Moyenne:
+  -- MoyennePreavisHorsChamp
+  -- MoyennePreavisNonDue
+  -- MoyennePreavisEtablie contenu argent
+  -- MoyennePreavisAQualifier
+  -- MoyennePreavisDonneeInconnue
+
+déclaration champ d'application IndemnitePreavisDomicileR7413_4:
+  entrée date_d_application contenu date
+  entrée travailleur_a_domicile contenu IndemnitePreavisDomicileR7413_4Fait
+  entrée contrat_a_duree_indeterminee contenu IndemnitePreavisDomicileR7413_4Fait
+  entrée rupture_du_contrat_survenue contenu IndemnitePreavisDomicileR7413_4Fait
+  entrée inobservation_du_preavis contenu IndemnitePreavisDomicileR7413_4Fait
+  # TODO juridique : la faute grave n'est pas définie par l'article ; Absent = qualification non fournie.
+  entrée appréciation_rupture_pour_faute_grave contenu optionnel de booléen
+  entrée salaires_mensuels_des_six_mois_precedant_la_rupture contenu liste de optionnel de argent
+  # TODO juridique : le diviseur n'est pas fixé quand moins de six mois sont retenus ; Absent = lecture non choisie.
+  entrée appréciation_lecture_du_diviseur_de_la_moyenne contenu optionnel de IndemnitePreavisDomicileR7413_4LectureMoyenne
+  résultat indemnite_due contenu IndemnitePreavisDomicileR7413_4Statut
+  résultat moyenne_mensuelle_de_reference contenu IndemnitePreavisDomicileR7413_4Moyenne
+  interne hors_champ contenu booléen
+  interne non_due_etablie contenu booléen
+  interne fait_inconnu_statut contenu booléen
+  interne fait_inconnu_moyenne contenu booléen
+  interne nombre_de_mois_retenus contenu entier
+  interne somme_des_salaires contenu argent
+  interne salaire_inconnu contenu booléen
+
+champ d'application IndemnitePreavisDomicileR7413_4:
+  # Article R7413-4, LEGIARTI000018521017 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7413-4, A1 : Le champ vise les travailleurs à domicile liés par un contrat à durée indéterminée dont le contrat est rompu : une de ces conditions connue fausse met la situation hors champ, avant toute autre réponse.
+  définition hors_champ égal à
+    travailleur_a_domicile = Non ou contrat_a_duree_indeterminee = Non ou rupture_du_contrat_survenue = Non
+
+  # Article R7413-4, A1 : L'indemnité n'est pas due, de façon établie, en cas de rupture pour faute grave ou si l'inobservation du préavis est écartée.
+  définition non_due_etablie égal à
+    appréciation_rupture_pour_faute_grave = Présent contenu vrai ou inobservation_du_preavis = Non
+
+  # Article R7413-4, A1 : Un fait nécessaire au droit inconnu (qualité, durée indéterminée, rupture, inobservation) bloque le statut, sans valoir réponse négative.
+  définition fait_inconnu_statut égal à
+    travailleur_a_domicile = Inconnu ou contrat_a_duree_indeterminee = Inconnu ou rupture_du_contrat_survenue = Inconnu ou inobservation_du_preavis = Inconnu
+
+  # Article R7413-4, A1 : Pour la moyenne, seuls les faits de champ et de rupture inconnus bloquent ; l'inobservation inconnue et la faute grave non qualifiée ne bloquent que le statut.
+  définition fait_inconnu_moyenne égal à
+    travailleur_a_domicile = Inconnu ou contrat_a_duree_indeterminee = Inconnu ou rupture_du_contrat_survenue = Inconnu
+
+  # Article R7413-4, A1 : Le nombre de mois retenus est la longueur de la liste des salaires des six mois précédant la rupture, au plus six par construction.
+  définition nombre_de_mois_retenus égal à nombre de salaires_mensuels_des_six_mois_precedant_la_rupture
+
+  # Article R7413-4, A1 : La somme additionne les salaires mensuels connus ; un salaire inconnu n'y vaut pas zéro, il est signalé séparément et bloque la moyenne.
+  définition somme_des_salaires égal à
+    Argent.somme de (transforme chaque x parmi salaires_mensuels_des_six_mois_precedant_la_rupture en (selon x sous forme
+      -- Présent contenu m : m
+      # Article R7413-4, A1 : La somme additionne les salaires mensuels connus ; un salaire inconnu n'y vaut pas zéro, il est signalé séparément et bloque la moyenne.
+      -- Absent : 0 €))
+
+  # Article R7413-4, A1 : Un mois retenu au salaire inconnu rend la moyenne inconnue, jamais nulle par supposition.
+  définition salaire_inconnu égal à
+    existe x parmi salaires_mensuels_des_six_mois_precedant_la_rupture tel que x = Absent
+
+  # Article R7413-4, A1 : Statut : hors champ connu d'abord, puis non-dû établi (faute grave ou préavis observé), puis fait inconnu, puis faute grave non qualifiée à qualifier, sinon indemnité due en cas d'inobservation du préavis.
+  définition indemnite_due égal à
+    si hors_champ alors IndemnitePreavisHorsChamp
+    sinon si non_due_etablie alors IndemnitePreavisNonDue
+    sinon si fait_inconnu_statut alors IndemnitePreavisDonneeInconnue
+    sinon si appréciation_rupture_pour_faute_grave = Absent alors IndemnitePreavisAQualifier
+    sinon IndemnitePreavisDue
+
+  # Article R7413-4, A1 : Moyenne des salaires des six mois précédant la rupture : hors champ et non-dû établis d'abord, puis donnée inconnue (fait de champ, liste vide ou salaire absent), puis division selon la lecture choisie ; sans lecture, valeur commune si six mois retenus ou …
+  définition moyenne_mensuelle_de_reference égal à
+    si hors_champ alors MoyennePreavisHorsChamp
+    sinon si non_due_etablie alors MoyennePreavisNonDue
+    # Article R7413-4, A1 : Moyenne des salaires des six mois précédant la rupture : hors champ et non-dû établis d'abord, puis donnée inconnue (fait de champ, liste vide ou salaire absent), puis division selon la lecture choisie ; sans lecture, valeur commune si six mois retenus ou …
+    sinon si fait_inconnu_moyenne ou nombre_de_mois_retenus = 0 ou salaire_inconnu alors MoyennePreavisDonneeInconnue
+    sinon selon appréciation_lecture_du_diviseur_de_la_moyenne sous forme
+    -- Présent contenu lecture : (si lecture = MoyenneDiviseeParSixMois
+        # Article R7413-4, A1 : Moyenne des salaires des six mois précédant la rupture : hors champ et non-dû établis d'abord, puis donnée inconnue (fait de champ, liste vide ou salaire absent), puis division selon la lecture choisie ; sans lecture, valeur commune si six mois retenus ou …
+        alors MoyennePreavisEtablie contenu (somme_des_salaires / 6)
+        sinon MoyennePreavisEtablie contenu (somme_des_salaires / nombre_de_mois_retenus))
+    -- Absent : (si nombre_de_mois_retenus = 6 ou somme_des_salaires = 0 €
+        # Article R7413-4, A1 : Moyenne des salaires des six mois précédant la rupture : hors champ et non-dû établis d'abord, puis donnée inconnue (fait de champ, liste vide ou salaire absent), puis division selon la lecture choisie ; sans lecture, valeur commune si six mois retenus ou …
+        alors MoyennePreavisEtablie contenu (somme_des_salaires / 6)
+        sinon MoyennePreavisAQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4SixMoisLectureAbsente:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4SixMoisLectureAbsente:
+  # Cas d'essai synthétique (Article R7413-4) : Somme 12 000 sur six mois : les deux diviseurs coïncident, moyenne 2 000, indemnité due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4TroisMoisDiviséParSix:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4TroisMoisDiviséParSix:
+  # Cas d'essai synthétique (Article R7413-4) : Somme 6 000 sur trois mois, lecture six mois : 1 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParSixMois
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4TroisMoisDiviséParMoisRetenus:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4TroisMoisDiviséParMoisRetenus:
+  # Cas d'essai synthétique (Article R7413-4) : Somme 6 000 sur trois mois, lecture mois retenus : 2 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParNombreDeMoisRetenus
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4TroisMoisLectureAbsente:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4TroisMoisLectureAbsente:
+  # Cas d'essai synthétique (Article R7413-4) : 1 000 contre 2 000 sans lecture : moyenne à qualifier, statut dû ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisAQualifier))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4SommeNulleLectureAbsente:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4SommeNulleLectureAbsente:
+  # Cas d'essai synthétique (Article R7413-4) : Trois mois à 0 connu : les deux lectures donnent 0, moyenne établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 0 €; Présent contenu 0 €; Présent contenu 0 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 0 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4FauteGraveÉtablie:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4FauteGraveÉtablie:
+  # Cas d'essai synthétique (Article R7413-4) : Rupture pour faute grave : indemnité non due, pas de moyenne de référence.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu vrai
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisNonDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisNonDue))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4PréavisObservé:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4PréavisObservé:
+  # Cas d'essai synthétique (Article R7413-4) : Inobservation écartée : indemnité non due malgré des salaires connus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Non
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisNonDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisNonDue))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4HorsChampPrioritaireSurFauteGrave:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4HorsChampPrioritaireSurFauteGrave:
+  # Cas d'essai synthétique (Article R7413-4) : Pas travailleur à domicile et faute grave : hors champ, pas non-dû.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Non
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu vrai
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisHorsChamp))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisHorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4ContratNonIndéterminéResteInconnu:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4ContratNonIndéterminéResteInconnu:
+  # Cas d'essai synthétique (Article R7413-4) : CDI écarté, autres faits inconnus : l'exclusion de champ décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Inconnu
+  définition cas.contrat_a_duree_indeterminee égal à Non
+  définition cas.rupture_du_contrat_survenue égal à Inconnu
+  définition cas.inobservation_du_preavis égal à Inconnu
+  définition cas.appréciation_rupture_pour_faute_grave égal à Absent
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisHorsChamp))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisHorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4PasDeRupture:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4PasDeRupture:
+  # Cas d'essai synthétique (Article R7413-4) : Aucune rupture survenue : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Non
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisHorsChamp))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisHorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4FauteGraveQualitéInconnue:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4FauteGraveQualitéInconnue:
+  # Cas d'essai synthétique (Article R7413-4) : Faute grave établie, qualité inconnue : non-dû établi l'emporte sur l'inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Inconnu
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu vrai
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisNonDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisNonDue))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4InobservationInconnue:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4InobservationInconnue:
+  # Cas d'essai synthétique (Article R7413-4) : Inobservation inconnue : statut inconnu, mais moyenne établie à 2 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Inconnu
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDonneeInconnue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4FauteGraveNonQualifiée:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4FauteGraveNonQualifiée:
+  # Cas d'essai synthétique (Article R7413-4) : Tous faits dans le sens du droit, faute grave non qualifiée : statut à qualifier, moyenne établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Absent
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisAQualifier))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4InconnuAvantÀQualifier:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4InconnuAvantÀQualifier:
+  # Cas d'essai synthétique (Article R7413-4) : Inobservation inconnue et faute grave non qualifiée : donnée inconnue, pas à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Inconnu
+  définition cas.appréciation_rupture_pour_faute_grave égal à Absent
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDonneeInconnue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4SalaireMensuelAbsent:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4SalaireMensuelAbsent:
+  # Cas d'essai synthétique (Article R7413-4) : Un mois retenu au salaire inconnu : moyenne inconnue, statut dû inchangé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Absent; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisDonneeInconnue))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4ListeVide:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4ListeVide:
+  # Cas d'essai synthétique (Article R7413-4) : Aucun mois retenu : moyenne inconnue, jamais zéro supposé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à []
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisDonneeInconnue))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4QualitéInconnue:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4QualitéInconnue:
+  # Cas d'essai synthétique (Article R7413-4) : Qualité de travailleur à domicile inconnue : statut et moyenne inconnus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Inconnu
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €; Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDonneeInconnue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisDonneeInconnue))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4UnSeulMoisDiviséParSix:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4UnSeulMoisDiviséParSix:
+  # Cas d'essai synthétique (Article R7413-4) : Un mois à 600, lecture six mois : moyenne 100.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 600 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParSixMois
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 100 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4CinqMoisDiviséParCinq:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4CinqMoisDiviséParCinq:
+  # Cas d'essai synthétique (Article R7413-4) : Cinq mois à 2 000, lecture mois retenus : 2 000 et non 1 666,67.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 2 000 €; Présent contenu 2 000 €; Présent contenu 2 000 €; Présent contenu 2 000 €; Présent contenu 2 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParNombreDeMoisRetenus
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4CentimesExacts:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4CentimesExacts:
+  # Cas d'essai synthétique (Article R7413-4) : Six salaires de 100,01 : somme 600,06, moyenne 100,01.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 100,01 €; Présent contenu 100,01 €; Présent contenu 100,01 €; Présent contenu 100,01 €; Présent contenu 100,01 €; Présent contenu 100,01 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 100,01 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleSixMoisConnusDueMoyenneEtablie:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleSixMoisConnusDueMoyenneEtablie:
+  # Cas d'essai synthétique (Article R7413-4) : Travailleur à domicile en CDI, rupture survenue, préavis non observé, faute grave écartée, six salaires de 1 000 é : indemnité due, moyenne 6 000 / 6 = 1 000 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParSixMois
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleTroisMoisLectureSixMois:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleTroisMoisLectureSixMois:
+  # Cas d'essai synthétique (Article R7413-4) : Trois mois retenus (1 800 + 2 000 + 2 200 = 6 000 €), lecture sur six mois : 6 000 / 6 = 1 000 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParSixMois
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleTroisMoisLectureNombreDeMois:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleTroisMoisLectureNombreDeMois:
+  # Cas d'essai synthétique (Article R7413-4) : Même liste, lecture sur les mois retenus : 6 000 / 3 = 2 000 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParNombreDeMoisRetenus
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleTroisMoisLectureAbsenteAQualifier:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleTroisMoisLectureAbsenteAQualifier:
+  # Cas d'essai synthétique (Article R7413-4) : Trois mois retenus sans choix de lecture : les deux lectures divergent (1 000 € et 2 000 €), la moyenne reste à qualifier ; l'indemnité reste ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 800 €; Présent contenu 2 000 €; Présent contenu 2 200 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisAQualifier))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleSixMoisLectureAbsenteCoincident:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleSixMoisLectureAbsenteCoincident:
+  # Cas d'essai synthétique (Article R7413-4) : Six mois retenus : les deux diviseurs coïncident, la moyenne est établie sans lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleFauteGraveEtablieNonDue:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleFauteGraveEtablieNonDue:
+  # Cas d'essai synthétique (Article R7413-4) : Rupture pour faute grave établie : l'indemnité n'est pas due et il n'y a pas de base de calcul selon cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu vrai
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisNonDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisNonDue))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveuglePreavisObserveNonDuFauteAbsente:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveuglePreavisObserveNonDuFauteAbsente:
+  # Cas d'essai synthétique (Article R7413-4) : Préavis observé : inobservation écartée donne non due, même sans qualification de faute grave.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Non
+  définition cas.appréciation_rupture_pour_faute_grave égal à Absent
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisNonDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisNonDue))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleNonSalarieHorsChamp:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleNonSalarieHorsChamp:
+  # Cas d'essai synthétique (Article R7413-4) : Personne qui n'est pas travailleur à domicile : hors champ, ni due ni non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Non
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Absent
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisHorsChamp))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisHorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleFauteGraveNonQualifiee:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleFauteGraveNonQualifiee:
+  # Cas d'essai synthétique (Article R7413-4) : Tous les faits connus, faute grave non qualifiée : le statut reste à qualifier, la moyenne est établie (deux diviseurs coïncident).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Absent
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Absent
+  assertion (cas.indemnite_due = (IndemnitePreavisAQualifier))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleInobservationInconnueDonneeInconnue:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleInobservationInconnueDonneeInconnue:
+  # Cas d'essai synthétique (Article R7413-4) : Inobservation non reçue : le statut est donnée inconnue, la moyenne ne dépend pas de ce fait.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Inconnu
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParSixMois
+  assertion (cas.indemnite_due = (IndemnitePreavisDonneeInconnue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisEtablie contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitePreavisDomicileR7413_4AveugleSalaireInconnuBloqueMoyenne:
+  cas champ d'application IndemnitePreavisDomicileR7413_4
+
+champ d'application TestIndemnitePreavisDomicileR7413_4AveugleSalaireInconnuBloqueMoyenne:
+  # Cas d'essai synthétique (Article R7413-4) : Un salaire mensuel retenu non connu (Absent) : la moyenne est donnée inconnue, jamais une moyenne supposée ; le statut reste dû.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.travailleur_a_domicile égal à Oui
+  définition cas.contrat_a_duree_indeterminee égal à Oui
+  définition cas.rupture_du_contrat_survenue égal à Oui
+  définition cas.inobservation_du_preavis égal à Oui
+  définition cas.appréciation_rupture_pour_faute_grave égal à Présent contenu faux
+  définition cas.salaires_mensuels_des_six_mois_precedant_la_rupture égal à [Présent contenu 1 000 €; Absent; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €; Présent contenu 1 000 €]
+  définition cas.appréciation_lecture_du_diviseur_de_la_moyenne égal à Présent contenu MoyenneDiviseeParSixMois
+  assertion (cas.indemnite_due = (IndemnitePreavisDue))
+  assertion (cas.moyenne_mensuelle_de_reference = (MoyennePreavisDonneeInconnue))
+
+```
