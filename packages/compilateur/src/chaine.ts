@@ -6,6 +6,7 @@ import { runInSandbox } from '@bugdeloi/runner'
 import { type Appeler, extraire, Indisponible, type Profil } from './agents.ts'
 import { programme } from './catala.ts'
 import {
+  type AEprouver,
   EPROUVER,
   PROPOSER,
   questionArticle,
@@ -14,7 +15,6 @@ import {
   REPRENDRE,
 } from './consignes.ts'
 import {
-  type Citation,
   type Diagnostic,
   faitsDe,
   lireProposition,
@@ -30,6 +30,8 @@ import { canonique, empreinte, type Magasin, type Travail } from './magasin.ts'
 import { constantesDuTexte, ouvertures, type Segment, type Source, segmenter } from './source.ts'
 
 export const REPRISES = 2
+/** Passages supplémentaires de l'essayeur sur les règles sans verdict. */
+export const COMPLEMENTS = 2
 
 /** Catégorie mécanique d'un article : elle sert à comparer les modèles à travail égal, jamais à juger le droit. */
 export function categoriser(s: Source): string {
@@ -207,9 +209,9 @@ interface Entree extends Record<string, unknown> {
   essais?: string
   reveles?: number[]
   defauts?: Diagnostic[]
-  /** Complément d'essais : effets que le premier cahier n'a pas confirmés, désignés par les mots de la loi. */
-  effets?: Citation[]
-  complete?: boolean
+  /** Complément d'essais : effets et mots de la loi à renseigner, pour les règles que rien n'a encore confirmées. */
+  effets?: AEprouver[]
+  complements?: number
 }
 interface Depot {
   proposition: Proposition | null
@@ -247,7 +249,7 @@ async function reunir(m: Magasin, t: Travail, e: Entree, proposition: string | n
     essais: cahier.sortie,
     tour: d.tour ?? 0,
     reveles: d.reveles ?? [],
-    complete: d.complete ?? false,
+    complements: d.complements ?? 0,
     version: VERSION,
   })
 }
@@ -315,7 +317,7 @@ async function eprouver(m: Magasin, q: Equipe, t: Travail) {
     essais: sha,
     tour: e.tour,
     reveles: e.reveles,
-    complete: true,
+    complements: (e.complements ?? 0) + 1,
     version: VERSION,
   })
 }
@@ -386,22 +388,29 @@ async function controlerDepot(m: Magasin, t: Travail) {
       tour: e.tour + 1,
       defauts,
       reveles: [...new Set([...e.reveles, ...contraires.map((r) => r.essai)])],
-      complete: e.complete ?? false,
+      complements: e.complements ?? 0,
       version: VERSION,
     })
     return
   }
-  // La proposition ne bougera plus : les effets sans verdict reçoivent un seul complément d'essais.
+  // La proposition ne bougera plus : les règles sans verdict reçoivent d'autres essais, deux fois au plus.
   const effets = v.jugements
     .filter((j) => j.etat === 'a_eprouver')
-    .map((j) => p.regles.find((r) => r.cle === j.cle)?.effet as Citation)
-  if (effets.length && !e.complete)
+    .flatMap((j): AEprouver[] => {
+      const r = p.regles.find((x) => x.cle === j.cle)
+      if (!r) return []
+      return [
+        { effet: r.effet, mots: faitsDe(r).flatMap((id) => p.faits.find((f) => f.id === id)?.cite ?? []) },
+      ]
+    })
+  if (effets.length && (e.complements ?? 0) < COMPLEMENTS)
     await m.demander('eprouver', t.article, t.categorie, {
       source: e.source,
       proposition: e.proposition,
       essais: e.essais,
       tour: e.tour,
       reveles: e.reveles,
+      complements: e.complements ?? 0,
       effets,
       version: VERSION,
     })

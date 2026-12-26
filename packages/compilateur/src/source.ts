@@ -152,7 +152,7 @@ export function lireConstante(texte: string): Constante | null {
 const DATE = String.raw`((?:1er|\d{1,2}) \p{L}+ \d{4})`
 /** La note entière, et rien d'autre : un texte qui fixe la date d'effet de tout l'article, sans personne ni situation à part. */
 const ENTREE_EN_VIGUEUR = new RegExp(
-  String.raw`^Conformément (?:à|au|aux) [^,;:.]{3,160}?, (?:ces|les présentes) dispositions(?:, dans leur rédaction (?:résultant|issue) d[^,]{3,80},)? (?:entrent en vigueur (?:le|au|à compter du)|entrent en vigueur immédiatement, soit le|sont applicables à compter du) ${DATE}\.?$`,
+  String.raw`^Conformément (?:à|au|aux) [^,;:.]{3,160}?, (?:ces|les présentes) dispositions(?:, dans leur rédaction (?:résultant|issue) d[^,;:.]{3,80},)? (?:entrent en vigueur (?:le|au|à compter du)|entrent en vigueur immédiatement, soit le|sont applicables à compter du) ${DATE}\.?$`,
   'u',
 )
 /**
@@ -162,7 +162,8 @@ const ENTREE_EN_VIGUEUR = new RegExp(
 export function noteALire(html: string | null | undefined, date_debut: string): boolean {
   const t = normalizeLegalText(html ?? '')
   if (!t) return false
-  if (/(?<![\p{L}])(?:sauf|réserves?|dérogation|exception|toutefois|hormis)(?![\p{L}])/iu.test(t)) return true
+  if (/(?<![\p{L}])(?:sauf|réserves?|dérogation|préjudice|exception|toutefois|hormis)(?![\p{L}])/iu.test(t))
+    return true
   const d = lireConstante(ENTREE_EN_VIGUEUR.exec(t)?.[1] ?? '')
   const debut = jourDe(date_debut)
   return !(d?.unite === 'date' && debut !== null && d.n <= BigInt(debut))

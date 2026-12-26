@@ -103,7 +103,7 @@ export interface Resultat {
   detail: string
   donnees: Donnees
   /** Ce que cet accord établit en plus de la réponse. */
-  confirme: ('valeur' | 'genre' | 'personne')[]
+  confirme: ('valeur' | 'genre' | 'personne' | 'borne')[]
 }
 
 /**
@@ -122,14 +122,16 @@ const CORRELATIFS: Genre[] = ['droit', 'obligation']
 const ARTICLES = new Set(
   'le la les l un une tout toute tous toutes chaque au aux ce cet cette ces son sa ses leur leurs'.split(' '),
 )
+const DE = new Set(['de', 'du', 'des', 'd'])
 const restreint = (t: string) => {
   const mots = t
     .toLowerCase()
     .split(/[^\p{L}-]+/u)
-    .filter(Boolean)
-  // Un complément de nom (« d'entreprise », « de la caisse ») nomme la personne, il ne la restreint pas.
-  const i = mots.findIndex((m, j) => j > 0 && ['de', 'du', 'des', 'd'].includes(m))
-  return (i < 0 ? mots : mots.slice(0, i)).filter((m) => !ARTICLES.has(m)).length > 1
+    .filter((m) => m && !ARTICLES.has(m))
+  const i = mots.findIndex((m, j) => j > 0 && DE.has(m))
+  const plein = (l: string[]) => l.filter((m) => !DE.has(m)).length
+  // Un complément d'un seul mot (« d'entreprise ») nomme la personne ; plus long (« de nationalité française »), il la restreint.
+  return plein(i < 0 ? mots : mots.slice(0, i)) > 1 || (i >= 0 && plein(mots.slice(i)) > 1)
 }
 
 const NEGATION = /(?<![\p{L}])(?:ne|n'|non|pas|sans|aucune?|ni|absence|défaut)(?![\p{L}])/iu
@@ -200,6 +202,10 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       const ailleurs = vises.find((c) => c.s === personne.s && place(c) && score(c, personne) === 0)
       if (ailleurs)
         return rendre('contraire', cles, `personne lue : « ${personne.t} », décrite : « ${ailleurs.t} »`)
+      const muette = regles.find(
+        (r) => !r.destinataire && ['obligation', 'interdiction', 'faculte', 'droit'].includes(r.genre),
+      )
+      if (muette) return rendre('contraire', cles, `personne lue : « ${personne.t} », aucune décrite`)
       if (vises.length === regles.length && vises.every((c) => score(c, personne) > 0))
         confirme.push('personne')
     }
@@ -211,6 +217,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
           cles,
           `limite lue comme « ${e.borne} », décrite comme « ${autre.borne ?? 'exacte'} »`,
         )
+      if (regles.some((r) => r.calcul)) confirme.push('borne')
     }
     const utiles = p.faits.filter((f) => regles.some((r) => faitsDe(r).includes(f.id)))
     const donnees: Donnees = {}
@@ -274,11 +281,14 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       ])
       // Un fait que porte aussi, avec la même valeur, un essai où l'effet s'applique n'est pas ce qui l'écarte.
       const freres = essais.filter((x) => x.attendu === 'applicable' && score(x.effet, e.effet) >= 0.5)
-      const banal = (o: (typeof orphelins)[number]) =>
-        freres.some((x) => x.situation.some((d) => d.valeur === o.valeur && score(d.cite, o.cite) >= 0.8))
-      const vus = orphelins.filter((o) => !banal(o) && !portes.some((c) => score(c, o.cite) >= 0.5))
-      if (!vus.length)
+      const porte = (x: Essai, o: (typeof orphelins)[number]) =>
+        x.situation.some((d) => d.valeur === o.valeur && score(d.cite, o.cite) >= 0.8)
+      const candidats = orphelins.filter((o) => !portes.some((c) => score(c, o.cite) >= 0.5))
+      // Tous ensemble, pas un par un : « ni âgé ni invalide » écarte l'effet même si chacun des deux, seul, ne l'écarte pas.
+      if (!candidats.length || freres.some((x) => candidats.every((o) => porte(x, o))))
         return rendre('non_concluant', cles, 'l’essai ne change que la personne visée ou l’effet', donnees)
+      const seuls = candidats.filter((o) => !freres.some((x) => porte(x, o)))
+      const vus = seuls.length ? seuls : candidats
       return rendre('condition_absente', cles, vus.map((o) => o.cite.t).join(' ; '), donnees)
     }
     return rendre('contraire', cles, `attendu ${e.attendu}, obtenu ${issue}`, donnees)

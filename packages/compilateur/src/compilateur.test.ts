@@ -58,6 +58,7 @@ const essai = (
   attendu,
   resultat,
   genre: 'valeur',
+  borne: 'exacte',
   pourquoi: '',
 })
 const src = source(TEXTE)
@@ -509,6 +510,7 @@ describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
     })
     const e = (resultat: string | null): Partial<Essai> => ({
       genre: 'valeur',
+      borne: 'exacte',
       situation: [{ cite: c('salaire'), valeur: '100' }],
       resultat,
     })
@@ -571,6 +573,79 @@ describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
       ).etat,
     ).toBe('admise')
   })
+  test('« ou » : aucun des deux ensemble écarte l’effet', async () => {
+    const t = 'La carte est délivrée à la personne âgée ou invalide.'
+    const f = [fait('age', 'âgée', 'oui_non'), fait('invalide', 'invalide', 'oui_non')]
+    const r: Partial<Regle> = {
+      genre: 'statut',
+      effet: c('La carte est délivrée'),
+      si: { ou: [{ vrai: 'age' }, { vrai: 'invalide' }] },
+    }
+    const e = (a: boolean, i: boolean): Partial<Essai> => ({
+      genre: 'statut',
+      attendu: a || i ? 'applicable' : 'non_applicable',
+      situation: [
+        { cite: c('âgée'), valeur: a },
+        { cite: c('invalide'), valeur: i },
+      ],
+    })
+    expect((await juger1(t, r, f, [e(true, false), e(false, true), e(false, false)])).etat).toBe('admise')
+    expect(
+      (
+        await juger1(t, { ...r, si: { et: [{ vrai: 'age' }, { vrai: 'invalide' }] } }, f, [
+          e(true, false),
+          e(false, true),
+          e(false, false),
+        ])
+      ).etat,
+    ).toBe('contestee')
+  })
+  test('« de nationalité française » restreint la personne, « d’entreprise » la nomme', async () => {
+    const essais = (d: string, nie: string): Partial<Essai>[] => [
+      { genre: 'droit', personne: c(d) },
+      { genre: 'droit', attendu: 'non_applicable', situation: [{ cite: c(nie), valeur: false }] },
+    ]
+    const r = (d: string): Partial<Regle> => ({
+      genre: 'droit',
+      effet: c('Une aide est versée'),
+      destinataire: c(d),
+    })
+    const a = 'salariés de nationalité française'
+    for (const nie of [a, 'nationalité française'])
+      expect((await juger1(`Une aide est versée aux ${a}.`, r(a), [], essais(a, nie))).etat).toBe('contestee')
+    const b = "comité d'entreprise"
+    expect((await juger1(`Une aide est versée au ${b}.`, r(b), [], essais(b, b))).etat).toBe('admise')
+  })
+  test('une limite, une personne ou un facteur que rien ne confirme', async () => {
+    const t = 'La prime est de 20 % du salaire.'
+    const f = [fait('salaire', 'salaire', 'montant')]
+    const r: Partial<Regle> = {
+      genre: 'valeur',
+      effet: c('La prime'),
+      calcul: { fois: [{ mesure: c('20 %') }, { fait: 'salaire' }] },
+    }
+    const e = (salaire: string, resultat: string, borne?: Essai['borne']): Partial<Essai> => ({
+      genre: 'valeur',
+      borne,
+      situation: [{ cite: c('salaire'), valeur: salaire }],
+      resultat,
+    })
+    expect((await juger1(t, r, f, [e('1000', '200', 'exacte')])).etat).toBe('admise')
+    expect((await juger1(t, r, f, [e('1000', '200')])).etat).toBe('a_eprouver')
+    // Zéro ne distingue pas « 20 % du salaire » du salaire entier.
+    expect((await juger1(t, r, f, [e('0', '0', 'exacte')])).etat).toBe('a_eprouver')
+    const u = "L'employeur tient un registre."
+    expect(
+      (
+        await juger1(
+          u,
+          { genre: 'obligation', effet: c('tient un registre') },
+          [],
+          [{ genre: 'obligation', personne: c("L'employeur") }],
+        )
+      ).etat,
+    ).toBe('contestee')
+  })
   test('un mot répété sans rang ne crée pas de faux désaccord', () => {
     const t = 'Le dossier est instruit si la demande est complète, sauf si la demande est tardive.'
     const s = source(t)
@@ -598,6 +673,12 @@ describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
       "Conformément à l'article 1er du décret n° 2021-1. Par dérogation, ces dispositions entrent en vigueur le 1er janvier 2023.",
     ])
       expect(noteALire(x, '2023-01-01')).toBe(true)
+    expect(
+      noteALire(
+        "Conformément à l'article 1er du décret n° 2021-1, ces dispositions, dans leur rédaction résultant du décret ; sans préjudice du II, entrent en vigueur le 1er janvier 2023.",
+        '2023-01-01',
+      ),
+    ).toBe(true)
     for (const x of [
       "l'article L. 1 du code du travail, l'article 2 du Code civil et l'article L. 3 du même code",
       "l'article L. 1 du code du travail, l'article 2 du code forestier et l'article L. 3 du même code",

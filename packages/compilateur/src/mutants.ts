@@ -3,6 +3,7 @@
  * indépendants ne rejettent pas chacune, ils n'établissent pas que l'élément retiré est bien dans la loi.
  */
 import type { Fait, Formule, Regle, Terme } from './contrat.ts'
+import { Incompatible, typer } from './logique.ts'
 
 const dire = (f: Formule, faits: Fait[]): string => {
   const ids = [...JSON.stringify(f).matchAll(/"(?:vrai|fait)":"([a-z0-9_]+)"/g)].map((m) => m[1])
@@ -46,20 +47,33 @@ function calculs(t: Terme): Terme[] {
   const autre = { plus: 'moins', moins: 'plus', min: 'max', max: 'min' }[op]
   return [
     ...(autre ? [refaire(autre, a, b)] : []),
-    // Retirer un facteur change l'unité : seules les opérations entre termes de même nature perdent un terme.
-    ...(op === 'fois' ? [] : [a, b]),
+    // Un terme ou un facteur perdu. Celui qui change l'unité est écarté par `typer` avant d'être essayé.
+    a,
+    b,
     ...calculs(a).map((x) => refaire(op, x, b)),
     ...calculs(b).map((x) => refaire(op, a, x)),
   ]
 }
 
+function memeUnite(a: Terme, b: Terme, faits: Fait[]): boolean {
+  const l = new Map(faits.map((f) => [f.id, f]))
+  try {
+    return typer(a, l) === typer(b, l)
+  } catch (e) {
+    if (e instanceof Incompatible) return false
+    throw e
+  }
+}
+
 export function mutants(r: Regle, faits: Fait[]): { quoi: string; regle: Regle }[] {
   return [
     ...(r.calcul
-      ? calculs(r.calcul).map((calcul) => ({
-          quoi: 'chaque opération de son calcul',
-          regle: { ...r, calcul },
-        }))
+      ? calculs(r.calcul)
+          .filter((t) => memeUnite(t, r.calcul as Terme, faits))
+          .map((calcul) => ({
+            quoi: 'chaque opération de son calcul',
+            regle: { ...r, calcul },
+          }))
       : []),
     ...(r.si ? [{ quoi: dire(r.si, faits), regle: { ...r, si: null } }] : []),
     ...(r.si ? voisines(r.si, faits).map((v) => ({ quoi: v.quoi, regle: { ...r, si: v.formule } })) : []),

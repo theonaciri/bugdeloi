@@ -10,8 +10,11 @@ export const ETATS = [
   'refusee',
   /** Le texte admet deux lectures qui changent la réponse. */
   'ambigue',
-  /** Un renvoi ne mène à aucune version lue de LEGI. */
-  'dependance',
+  /**
+   * Tous les critères sont réunis, sauf qu'une note ou un article visé n'a pas été lu. La règle dit ce que dit le passage ; ce
+   * qui n'est pas lu peut encore en changer le champ ou la date. Jamais comptée comme admise.
+   */
+  'reservee',
   /** Un essai indépendant la contredit. */
   'contestee',
   /** Rien ne la contredit, mais aucun essai ne la confirme dans les deux sens. */
@@ -74,8 +77,6 @@ export function juger(r: Regle, x: Pieces): Jugement {
       'contestee',
       contre.map((e) => `essai ${e.essai} : ${e.verdict}, ${e.detail}`),
     )
-  const renvois = lire(['RENVOI'], true)
-  if (renvois.length) return rendre('dependance', renvois)
   if (!x.catala) return rendre('a_eprouver', ['Catala non exécuté'])
   const accords = essais.filter((e) => e.verdict === 'accord' && !x.reveles?.includes(e.essai))
   const sens = new Set(accords.map((e) => e.sens))
@@ -86,6 +87,9 @@ export function juger(r: Regle, x: Pieces): Jugement {
       ? ['aucun essai indépendant ne la voit écartée']
       : []),
     ...(r.calcul && !confirme.has('valeur') ? ['aucun essai indépendant ne donne sa valeur'] : []),
+    ...(r.calcul && !confirme.has('borne')
+      ? ['aucun essai indépendant ne dit si sa valeur est une limite']
+      : []),
     ...(confirme.has('genre') ? [] : ['aucun essai indépendant ne confirme le genre de l’effet']),
     ...(r.destinataire && !confirme.has('personne')
       ? ['aucun essai indépendant ne confirme la personne visée']
@@ -94,8 +98,10 @@ export function juger(r: Regle, x: Pieces): Jugement {
   if (!manque.length)
     for (const v of mutants(r, x.proposition.faits))
       if (!x.rejete(v.regle)) manque.push(`aucun essai indépendant ne met en jeu ${v.quoi}`)
-  return manque.length
-    ? rendre('a_eprouver', manque)
+  if (manque.length) return rendre('a_eprouver', manque)
+  const nonLus = lire(['RENVOI'], true)
+  return nonLus.length
+    ? rendre('reservee', nonLus)
     : rendre(
         'admise',
         oublis.map((e) => `à relire : ${e.detail}`),

@@ -34,15 +34,15 @@ posent souvent une), le texte est **ambigu** (deux lectures écrites, règle jam
 
 ## États d'une règle
 
-| État         | Sens                                                                                       | Sortie                                 |
-| ------------ | ------------------------------------------------------------------------------------------ | -------------------------------------- |
-| `refusee`    | Un contrôle sans modèle échoue                                                             | reprise, deux fois au plus             |
-| `ambigue`    | Deux lectures du texte changent la réponse                                                 | décision d'interprétation, hors chaîne |
-| `contestee`  | Un essai indépendant, ou une autre règle, la contredit                                     | reprise, puis arbitrage                |
-| `dependance` | Un renvoi ne mène à aucune version lue de LEGI, ou une note de LEGI n'est pas lue          | source ajoutée                         |
-| `a_eprouver` | Rien ne la contredit, mais un de ses éléments n'est mis en jeu par aucun essai indépendant | complément d'essais, une fois          |
-| `admise`     | Tous les critères ci-dessous                                                               | lot publié                             |
-| `perimee`    | Sa source, un renvoi ou un contrôle a changé                                               | nouvelle proposition                   |
+| État         | Sens                                                                                                                | Sortie                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `refusee`    | Un contrôle sans modèle échoue                                                                                      | reprise, deux fois au plus             |
+| `ambigue`    | Deux lectures du texte changent la réponse                                                                          | décision d'interprétation, hors chaîne |
+| `contestee`  | Un essai indépendant, ou une autre règle, la contredit                                                              | reprise, puis arbitrage                |
+| `reservee`   | Tous les critères sont réunis, mais une note de LEGI ou un article visé n'a pas été lu. Jamais comptée comme admise | source lue                             |
+| `a_eprouver` | Rien ne la contredit, mais un de ses éléments n'est mis en jeu par aucun essai indépendant                          | complément d'essais, deux fois au plus |
+| `admise`     | Tous les critères ci-dessous                                                                                        | lot publié                             |
+| `perimee`    | Sa source, un renvoi ou un contrôle a changé                                                                        | nouvelle proposition                   |
 
 Le travail passe par une seule file persistante (`proposer`, `eprouver`, `verifier`, `reparer`). La clé d'un travail est l'empreinte
 de son entrée : le demander deux fois ne le crée qu'une fois. Trop de vérifications en attente ferment les nouvelles propositions.
@@ -60,7 +60,7 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
    et le sens de la limite.
 6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
    échangée ou une date comptée dans l'autre sens doit être rejetée.
-7. Tous les renvois de ses segments sont résolus et aucune incertitude n'est déclarée.
+7. Aucune incertitude n'est déclarée. Si un renvoi n'est pas résolu ou si une note n'est pas lue, la règle reste **sous réserve**.
 
 Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne compte plus comme accord.
 
@@ -82,7 +82,8 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
 
 - Le découpage reconstruit tout le texte, sinon l'article est refusé. Un segment sans lecture est un défaut visible.
 - Artefacts immuables, adressés par leur contenu ; journal en ajout seul, imposé par la base.
-- L'auteur et l'essayeur ne sont jamais de la même famille. L'essayeur ne voit que le texte ou, pour un complément, les mots d'un effet.
+- L'auteur et l'essayeur ne sont jamais de la même famille. L'essayeur ne voit que le texte ou, pour un complément, des mots de la loi :
+  ceux de l'effet et ceux à renseigner, sans leur rôle.
 - Un changement d'état et sa trace sont une seule transaction.
 - Un lot se rejoue à l'identique, octet pour octet. Une règle non admise n'y figure que par les mots de la loi et son motif.
 - Changer le sens d'un contrôle ou du Catala engendré change `VERSION` : tout est alors recalculé.

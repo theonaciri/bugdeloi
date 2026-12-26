@@ -53,9 +53,17 @@ Réponds par un seul objet JSON, sans autre mot :
 - "borne" : pour une valeur, "exacte", "minimum" (« au moins ») ou "maximum" (« ne peut excéder », « au plus ») ; sinon null.
 - N'essaie pas un cas que le texte laisse incertain.`
 
-/** Complément : seuls des mots de la loi désignent les effets à essayer. Ni condition, ni réponse, ni proposition. */
-export const questionComplement = (num: string, l: Segment[], effets: Citation[]) =>
-  `${questionArticle(num, l)}\nN'écris cette fois que les essais des effets suivants, avec exactement ces citations comme "effet" : deux où l'effet s'applique, et, si le texte pose des conditions ou des exceptions, un cas écarté par chacune, seule changée. Pour un seuil ou un délai, la valeur exacte et ses voisines.\n${JSON.stringify(effets)}`
+export interface AEprouver {
+  effet: Citation
+  /** Mots de la loi que la règle demande de renseigner. Ni leur rôle, ni la condition, ni la réponse. */
+  mots: Citation[]
+}
+/** Complément : seuls des mots de la loi désignent ce qu'il faut essayer. */
+export const questionComplement = (num: string, l: Segment[], effets: AEprouver[]) =>
+  `${questionArticle(num, l)}
+N'écris cette fois que les essais des effets suivants, avec exactement ces citations comme "effet" : deux où l'effet s'applique, et, si le texte pose des conditions ou des exceptions, un cas écarté par chacune, seule changée. Pour un seuil ou un délai, la valeur exacte et ses voisines. Donne toujours "genre", "personne" si le texte en nomme une, et "resultat" si l'effet fixe une valeur : choisis alors des nombres qui la rendent calculable.
+"mots" : passages à renseigner dans "situation" de chaque essai de cet effet, avec exactement ces citations. Leur présence ne dit pas qu'ils comptent : à toi de lire ce que le texte en fait. Ajoute tout autre passage dont l'effet dépend.
+${JSON.stringify(effets)}`
 
 const texte = (l: Segment[]) => l.map((s) => `[${s.id}] ${s.texte}`).join('\n')
 export const questionArticle = (num: string, l: Segment[]) => `Article ${num}\n<texte>\n${texte(l)}\n</texte>`
