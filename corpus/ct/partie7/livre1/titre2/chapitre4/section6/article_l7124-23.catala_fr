@@ -1,0 +1,551 @@
+#### Article L7124-23|LEGIARTI000006904658
+
+Le fait d'employer un mineur de plus de treize ans, en vue d'exercer les activités définies à l'article L. 7124-1, sans avoir préalablement recueilli son avis favorable écrit, en méconnaissance des dispositions de l'article L. 7124-2, est puni d'un emprisonnement de cinq ans et d'une amende de 75 000 euros.
+
+Interface `EmploiDeMineurSansAvisL7124_23@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÂgeL7124_23:
+  -- PlusDeTreizeAns
+  -- TreizeAnsOuMoins
+  -- ÂgeÀQualifier
+  -- ÂgeNonReçu
+
+déclaration énumération ÉtatDeLInfractionL7124_23:
+  -- InfractionConstituée
+  -- InfractionNonConstituée
+  -- InfractionÀQualifier
+  -- DateDeNaissanceManquante
+  -- AvisInconnu
+
+déclaration énumération AvisFavorableÉcritL7124_23:
+  -- AvisRecueilliPréalablement
+  -- AvisNonRecueilli
+  -- AvisIndéterminé
+
+déclaration champ d'application EmploiDeMineurSansAvisL7124_23:
+  entrée date_d_application contenu date
+  entrée date_de_l_emploi contenu date
+  entrée mineur_employé contenu booléen
+  entrée date_de_naissance_du_mineur contenu optionnel de date
+  entrée appréciation_le_treizième_anniversaire_suffit contenu optionnel de booléen
+  entrée emploi_en_vue_des_activités_définies_à_l_article_l7124_1 contenu booléen
+  entrée avis_favorable_écrit_du_mineur contenu AvisFavorableÉcritL7124_23
+  résultat âge_au_regard_du_seuil contenu ÂgeL7124_23
+  résultat infraction_constituée contenu ÉtatDeLInfractionL7124_23
+  résultat emprisonnement_encouru contenu optionnel de durée
+  résultat amende_encourue contenu optionnel de argent
+  interne naissance_reçue contenu booléen
+  interne avant_treize_ans contenu booléen
+  interne après_treize_ans contenu booléen
+  interne lecture_suffit_vraie contenu booléen
+  interne lecture_suffit_fausse contenu booléen
+  interne âge_exclut contenu booléen
+  interne âge_à_qualifier contenu booléen
+  interne avis_recueilli contenu booléen
+  interne avis_indéterminé contenu booléen
+
+champ d'application EmploiDeMineurSansAvisL7124_23:
+  # Article L7124-23, LEGIARTI000006904658 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7124-23, A1 : La date de naissance est reçue ou non ; Absent ne signifie pas qu'il n'y a pas eu naissance.
+  définition naissance_reçue égal à
+    selon date_de_naissance_du_mineur sous forme
+    -- Présent contenu naissance : vrai
+    -- Absent : faux
+
+  # Article L7124-23, A1 : Avant le treizième anniversaire, le mineur n'a pas plus de treize ans.
+  définition avant_treize_ans égal à
+    selon date_de_naissance_du_mineur sous forme
+    -- Présent contenu naissance : date_de_l_emploi < (Date.ajout_arrondi_inférieur de naissance, 13 an)
+    -- Absent : faux
+
+  # Article L7124-23, A1 : Après le treizième anniversaire, le mineur a plus de treize ans dans les deux lectures.
+  définition après_treize_ans égal à
+    selon date_de_naissance_du_mineur sous forme
+    -- Présent contenu naissance : date_de_l_emploi > (Date.ajout_arrondi_inférieur de naissance, 13 an)
+    -- Absent : faux
+
+  # Article L7124-23, A1 : Lecture reçue : treize ans révolus suffisent.
+  définition lecture_suffit_vraie égal à
+    selon appréciation_le_treizième_anniversaire_suffit sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article L7124-23, A1 : Lecture reçue stricte : le jour du treizième anniversaire ne suffit pas.
+  définition lecture_suffit_fausse égal à
+    selon appréciation_le_treizième_anniversaire_suffit sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux
+
+  # Article L7124-23, A1 : Âge au regard du seuil de treize ans ; le jour même sans lecture reçue reste à qualifier, naissance non reçue donne ÂgeNonReçu.
+  définition âge_au_regard_du_seuil égal à
+    si non naissance_reçue alors ÂgeNonReçu
+    sinon si après_treize_ans alors PlusDeTreizeAns
+    sinon si avant_treize_ans alors TreizeAnsOuMoins
+    sinon si lecture_suffit_vraie alors PlusDeTreizeAns
+    sinon si lecture_suffit_fausse alors TreizeAnsOuMoins
+    sinon ÂgeÀQualifier
+
+  # Article L7124-23, A1 : Un âge de treize ans ou moins exclut l'infraction.
+  définition âge_exclut égal à
+    selon âge_au_regard_du_seuil sous forme
+    -- TreizeAnsOuMoins : vrai
+    -- n'importe quel : faux
+
+  # Article L7124-23, A1 : L'âge le jour du treizième anniversaire sans lecture reçue est à qualifier.
+  définition âge_à_qualifier égal à
+    selon âge_au_regard_du_seuil sous forme
+    -- ÂgeÀQualifier : vrai
+    -- n'importe quel : faux
+
+  # Article L7124-23, A1 : L'avis favorable écrit recueilli préalablement exclut l'infraction.
+  définition avis_recueilli égal à
+    selon avis_favorable_écrit_du_mineur sous forme
+    -- AvisRecueilliPréalablement : vrai
+    -- n'importe quel : faux
+
+  # Article L7124-23, A1 : Un avis indéterminé est une donnée manquante, jamais une absence d'avis.
+  définition avis_indéterminé égal à
+    selon avis_favorable_écrit_du_mineur sous forme
+    -- AvisIndéterminé : vrai
+    -- n'importe quel : faux
+
+  # Article L7124-23, A1 : Exclusion établie d'abord (pas de mineur, activités hors L. 7124-1, âge insuffisant, avis recueilli), puis naissance manquante, puis avis inconnu, puis âge à qualifier, sinon infraction constituée.
+  définition infraction_constituée égal à
+    si non mineur_employé ou non emploi_en_vue_des_activités_définies_à_l_article_l7124_1 ou âge_exclut ou avis_recueilli alors InfractionNonConstituée
+    sinon si non naissance_reçue alors DateDeNaissanceManquante
+    sinon si avis_indéterminé alors AvisInconnu
+    sinon si âge_à_qualifier alors InfractionÀQualifier
+    sinon InfractionConstituée
+
+  # Article L7124-23, A1 : Cinq ans d'emprisonnement seulement si l'infraction est constituée, sinon aucune peine fixée par l'article.
+  définition emprisonnement_encouru égal à
+    selon infraction_constituée sous forme
+    -- InfractionConstituée : Présent contenu 5 an
+    -- n'importe quel : Absent
+
+  # Article L7124-23, A1 : 75 000 euros d'amende seulement si l'infraction est constituée.
+  définition amende_encourue égal à
+    selon infraction_constituée sous forme
+    -- InfractionConstituée : Présent contenu 75 000 €
+    -- n'importe quel : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23N14AnsSansAvis:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23N14AnsSansAvis:
+  # Cas d'essai synthétique (Article L7124-23) : Né le 2012-06-01, employé le 2026-06-01 : plus de treize ans, pas d'avis, infraction constituée, cinq ans et 75 000 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2012-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Présent contenu 75 000 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 5 an))
+  assertion (cas.infraction_constituée = (InfractionConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (PlusDeTreizeAns))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23VeilleDuTreizièmeAnniversaire:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23VeilleDuTreizièmeAnniversaire:
+  # Cas d'essai synthétique (Article L7124-23) : Né le 2013-06-02 : la veille des treize ans, le seuil n'est pas franchi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-02|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (TreizeAnsOuMoins))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23LendemainDuTreizièmeAnniversaire:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23LendemainDuTreizièmeAnniversaire:
+  # Cas d'essai synthétique (Article L7124-23) : Né le 2013-05-31 : au lendemain des treize ans, les deux lectures donnent plus de treize ans.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-05-31|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Présent contenu 75 000 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 5 an))
+  assertion (cas.infraction_constituée = (InfractionConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (PlusDeTreizeAns))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23JourMêmeSansLecture:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23JourMêmeSansLecture:
+  # Cas d'essai synthétique (Article L7124-23) : Né le 2013-06-01, employé le jour de ses treize ans, lecture non choisie : à qualifier, aucune peine certaine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionÀQualifier))
+  assertion (cas.âge_au_regard_du_seuil = (ÂgeÀQualifier))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23JourMêmeLectureRévolue:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23JourMêmeLectureRévolue:
+  # Cas d'essai synthétique (Article L7124-23) : Même jour, lecture treize ans révolus reçue : infraction constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Présent contenu vrai
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Présent contenu 75 000 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 5 an))
+  assertion (cas.infraction_constituée = (InfractionConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (PlusDeTreizeAns))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23JourMêmeLectureStricte:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23JourMêmeLectureStricte:
+  # Cas d'essai synthétique (Article L7124-23) : Même jour, lecture stricte reçue : pas plus de treize ans, infraction écartée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Présent contenu faux
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (TreizeAnsOuMoins))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23NaissanceNonReçue:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23NaissanceNonReçue:
+  # Cas d'essai synthétique (Article L7124-23) : Sans date de naissance, l'âge est non reçu et l'infraction ne peut pas être retenue comme constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Absent
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (DateDeNaissanceManquante))
+  assertion (cas.âge_au_regard_du_seuil = (ÂgeNonReçu))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AvisIndéterminéÀ14Ans:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AvisIndéterminéÀ14Ans:
+  # Cas d'essai synthétique (Article L7124-23) : Avis inconnu : donnée manquante, jamais absence d'avis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2012-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisIndéterminé
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (AvisInconnu))
+  assertion (cas.âge_au_regard_du_seuil = (PlusDeTreizeAns))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23N12AnsAvisIndéterminé:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23N12AnsAvisIndéterminé:
+  # Cas d'essai synthétique (Article L7124-23) : Exclusion par l'âge établie : elle décide même si l'avis est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2014-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisIndéterminé
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (TreizeAnsOuMoins))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23PasUnMineurEmployé:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23PasUnMineurEmployé:
+  # Cas d'essai synthétique (Article L7124-23) : Hors champ : la personne employée n'est pas un mineur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à faux
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2012-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (PlusDeTreizeAns))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23ActivitésHorsL71241:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23ActivitésHorsL71241:
+  # Cas d'essai synthétique (Article L7124-23) : Emploi étranger aux activités de L. 7124-1 : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2012-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à faux
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (PlusDeTreizeAns))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AvisRecueilli:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AvisRecueilli:
+  # Cas d'essai synthétique (Article L7124-23) : Avis favorable écrit recueilli préalablement : pas d'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2012-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisRecueilliPréalablement
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (PlusDeTreizeAns))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AvisRecueilliNaissanceInconnue:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AvisRecueilliNaissanceInconnue:
+  # Cas d'essai synthétique (Article L7124-23) : L'avis recueilli exclut l'infraction même sans date de naissance.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Absent
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisRecueilliPréalablement
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.âge_au_regard_du_seuil = (ÂgeNonReçu))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23JourMêmeAvisIndéterminé:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23JourMêmeAvisIndéterminé:
+  # Cas d'essai synthétique (Article L7124-23) : Âge à qualifier et avis inconnu : l'avis manquant est signalé, aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisIndéterminé
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.infraction_constituée = (AvisInconnu))
+  assertion (cas.âge_au_regard_du_seuil = (ÂgeÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleTreiziemeAnniversaireLectureVraie:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleTreiziemeAnniversaireLectureVraie:
+  # Cas d'essai synthétique (Article L7124-23) : Mineur qui atteint treize ans le jour de l'emploi, lecture 'treize ans révolus suffisent' : infraction constituée, peines du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Présent contenu vrai
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.infraction_constituée = (InfractionConstituée))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 5 an))
+  assertion (cas.amende_encourue = (Présent contenu 75000 €))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleTreiziemeAnniversaireLectureStricte:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleTreiziemeAnniversaireLectureStricte:
+  # Cas d'essai synthétique (Article L7124-23) : Même jour, lecture stricte de 'plus de treize ans' : le mineur n'a pas plus de treize ans, pas d'infraction, aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Présent contenu faux
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleTreiziemeAnniversaireSansLecture:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleTreiziemeAnniversaireSansLecture:
+  # Cas d'essai synthétique (Article L7124-23) : Le jour du treizième anniversaire sans lecture choisie : l'âge est à qualifier, l'infraction reste à qualifier, aucune peine n'est rendue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-01|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.âge_au_regard_du_seuil = (ÂgeÀQualifier))
+  assertion (cas.infraction_constituée = (InfractionÀQualifier))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleVeilleDuTreiziemeAnniversaire:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleVeilleDuTreiziemeAnniversaire:
+  # Cas d'essai synthétique (Article L7124-23) : Le treizième anniversaire est le lendemain de l'emploi : le mineur a moins de treize ans, hors champ, aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-06-02|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.âge_au_regard_du_seuil = (TreizeAnsOuMoins))
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleLendemainDuTreiziemeAnniversaire:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleLendemainDuTreiziemeAnniversaire:
+  # Cas d'essai synthétique (Article L7124-23) : Le mineur a eu treize ans la veille de l'emploi : plus de treize ans, avis non recueilli, infraction constituée sans lecture particulière.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-05-31|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.âge_au_regard_du_seuil = (PlusDeTreizeAns))
+  assertion (cas.infraction_constituée = (InfractionConstituée))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 5 an))
+  assertion (cas.amende_encourue = (Présent contenu 75000 €))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleAvisRecueilliPrealablement:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleAvisRecueilliPrealablement:
+  # Cas d'essai synthétique (Article L7124-23) : Mineur de plus de treize ans avec avis favorable écrit recueilli : pas d'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-05-31|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisRecueilliPréalablement
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleAvisIndetermine:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleAvisIndetermine:
+  # Cas d'essai synthétique (Article L7124-23) : Mineur de plus de treize ans, avis inconnu : donnée manquante, aucune peine rendue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-05-31|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisIndéterminé
+  assertion (cas.infraction_constituée = (AvisInconnu))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleDateDeNaissanceNonRecue:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleDateDeNaissanceNonRecue:
+  # Cas d'essai synthétique (Article L7124-23) : Date de naissance non reçue : l'âge ne peut pas être apprécié, donnée manquante, aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Absent
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à vrai
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.âge_au_regard_du_seuil = (ÂgeNonReçu))
+  assertion (cas.infraction_constituée = (DateDeNaissanceManquante))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+#[test]
+déclaration champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleActiviteHorsArticleL71241:
+  cas champ d'application EmploiDeMineurSansAvisL7124_23
+
+champ d'application TestEmploiDeMineurSansAvisL7124_23AveugleActiviteHorsArticleL71241:
+  # Cas d'essai synthétique (Article L7124-23) : Emploi qui ne vise pas les activités de L. 7124-1 : hors champ, pas d'infraction, aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_l_emploi égal à |2026-06-01|
+  définition cas.mineur_employé égal à vrai
+  définition cas.date_de_naissance_du_mineur égal à Présent contenu |2013-05-31|
+  définition cas.appréciation_le_treizième_anniversaire_suffit égal à Absent
+  définition cas.emploi_en_vue_des_activités_définies_à_l_article_l7124_1 égal à faux
+  définition cas.avis_favorable_écrit_du_mineur égal à AvisNonRecueilli
+  assertion (cas.infraction_constituée = (InfractionNonConstituée))
+  assertion (cas.emprisonnement_encouru = (Absent))
+  assertion (cas.amende_encourue = (Absent))
+
+```

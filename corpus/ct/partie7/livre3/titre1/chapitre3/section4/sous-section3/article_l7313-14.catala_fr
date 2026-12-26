@@ -1,0 +1,458 @@
+#### Article L7313-14|LEGIARTI000006904736
+
+L'indemnité de clientèle est due en cas de rupture du contrat de travail à durée déterminée par l'employeur avant l'échéance du terme ou lorsque le contrat venu à échéance n'est pas renouvelé, et en l'absence de faute grave.
+
+Interface `IndemniteClienteleCDDL7313_14@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération SituationDuContratIndemniteClienteleL7313_14:
+  -- RuptureEmployeurAvantEcheance
+  -- EcheanceNonRenouveleeParEmployeur
+  -- EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  -- EcheanceRenouvelee
+  -- AutreRuptureAvantEcheance
+  -- ContratEnCoursAvantEcheance
+  -- ContratDureeIndeterminee
+
+déclaration énumération LectureNonRenouvellementL7313_14:
+  -- DecisionEmployeurExigee
+  -- ToutNonRenouvellementSuffit
+
+déclaration énumération EtatIndemniteClienteleL7313_14:
+  -- Due
+  -- NonDue
+  -- NonDueFauteGraveEtablie
+  -- HorsChamp
+  -- SituationInconnue
+  -- FauteGraveNonQualifiee
+  -- LectureAQualifier
+
+déclaration champ d'application IndemniteClienteleCDDL7313_14:
+  entrée date_d_application contenu date
+  entrée situation_du_contrat_de_travail contenu optionnel de SituationDuContratIndemniteClienteleL7313_14
+  entrée appréciation_faute_grave contenu optionnel de booléen
+  entrée appréciation_lecture_du_non_renouvellement contenu optionnel de LectureNonRenouvellementL7313_14
+  résultat indemnité_de_clientèle contenu EtatIndemniteClienteleL7313_14
+  interne situation_absente contenu booléen
+  interne cas_rupture_employeur contenu booléen
+  interne cas_non_renouvelé_employeur contenu booléen
+  interne cas_non_renouvelé_sans_décision contenu booléen
+  interne hors_champ_situation contenu booléen
+  interne faute_grave_établie contenu booléen
+  interne faute_grave_écartée contenu booléen
+  interne lecture_décision_exigée contenu booléen
+  interne lecture_tout_non_renouvellement contenu booléen
+
+champ d'application IndemniteClienteleCDDL7313_14:
+  # Article L7313-14, LEGIARTI000006904736 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7313-14, A1 : Situation non reçue.
+  définition situation_absente égal à
+    selon situation_du_contrat_de_travail sous forme
+    -- Présent contenu s : faux
+    -- Absent : vrai
+
+  # Article L7313-14, A1 : Situation reçue classée selon les mots du texte.
+  définition cas_rupture_employeur égal à
+    selon situation_du_contrat_de_travail sous forme
+    -- Présent contenu s : s = RuptureEmployeurAvantEcheance
+    -- Absent : faux
+
+  # Article L7313-14, A1 : Situation reçue classée selon les mots du texte.
+  définition cas_non_renouvelé_employeur égal à
+    selon situation_du_contrat_de_travail sous forme
+    -- Présent contenu s : s = EcheanceNonRenouveleeParEmployeur
+    -- Absent : faux
+
+  # Article L7313-14, A1 : Situation reçue classée selon les mots du texte.
+  définition cas_non_renouvelé_sans_décision égal à
+    selon situation_du_contrat_de_travail sous forme
+    -- Présent contenu s : s = EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+    -- Absent : faux
+
+  # Article L7313-14, A1 : Situations hors des deux cas du texte.
+  définition hors_champ_situation égal à
+    selon situation_du_contrat_de_travail sous forme
+    -- Présent contenu s : s = ContratDureeIndeterminee ou s = ContratEnCoursAvantEcheance ou s = EcheanceRenouvelee ou s = AutreRuptureAvantEcheance
+    -- Absent : faux
+
+  # Article L7313-14, A1 : Faute grave établie.
+  définition faute_grave_établie égal à
+    selon appréciation_faute_grave sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article L7313-14, A1 : Absence de faute grave établie.
+  définition faute_grave_écartée égal à
+    selon appréciation_faute_grave sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux
+
+  # Article L7313-14, A1 : Lecture décision employeur exigée.
+  définition lecture_décision_exigée égal à
+    selon appréciation_lecture_du_non_renouvellement sous forme
+    -- Présent contenu l : l = DecisionEmployeurExigee
+    -- Absent : faux
+
+  # Article L7313-14, A1 : Lecture tout non-renouvellement suffit.
+  définition lecture_tout_non_renouvellement égal à
+    selon appréciation_lecture_du_non_renouvellement sous forme
+    -- Présent contenu l : l = ToutNonRenouvellementSuffit
+    -- Absent : faux
+
+  # Article L7313-14, A1 : Indemnité due si rupture CDD par employeur avant terme ou échéance non renouvelée, en l'absence de faute grave ; auteur du non-renouvellement selon lecture, à qualifier si divergente, inconnus distingués.
+  définition indemnité_de_clientèle égal à
+    si situation_absente alors SituationInconnue
+    sinon si hors_champ_situation alors HorsChamp
+    sinon si cas_non_renouvelé_sans_décision et lecture_décision_exigée alors HorsChamp
+    sinon si cas_non_renouvelé_sans_décision et non lecture_tout_non_renouvellement et faute_grave_établie alors NonDue
+    sinon si cas_non_renouvelé_sans_décision et non lecture_tout_non_renouvellement alors LectureAQualifier
+    sinon si faute_grave_établie alors NonDueFauteGraveEtablie
+    sinon si faute_grave_écartée alors Due
+    sinon FauteGraveNonQualifiee
+```
+
+```catala
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14RuptureEmployeurSansFaute:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14RuptureEmployeurSansFaute:
+  # Cas d'essai synthétique (Article L7313-14) : Premier cas, absence faute grave : due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu RuptureEmployeurAvantEcheance
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (Due))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14RuptureEmployeurFauteGrave:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14RuptureEmployeurFauteGrave:
+  # Cas d'essai synthétique (Article L7313-14) : Faute grave établie : non due à ce titre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu RuptureEmployeurAvantEcheance
+  définition cas.appréciation_faute_grave égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (NonDueFauteGraveEtablie))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14RuptureEmployeurFauteInconnue:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14RuptureEmployeurFauteInconnue:
+  # Cas d'essai synthétique (Article L7313-14) : Faute non qualifiée : jamais due par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu RuptureEmployeurAvantEcheance
+  définition cas.appréciation_faute_grave égal à Absent
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (FauteGraveNonQualifiee))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14NonRenouveleEmployeurSansFaute:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14NonRenouveleEmployeurSansFaute:
+  # Cas d'essai synthétique (Article L7313-14) : Second cas dans les deux lectures : due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeParEmployeur
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (Due))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14NonRenouveleEmployeurFauteGrave:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14NonRenouveleEmployeurFauteGrave:
+  # Cas d'essai synthétique (Article L7313-14) : Non due faute grave.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeParEmployeur
+  définition cas.appréciation_faute_grave égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Présent contenu DecisionEmployeurExigee
+  assertion (cas.indemnité_de_clientèle = (NonDueFauteGraveEtablie))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionLectureExige:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionLectureExige:
+  # Cas d'essai synthétique (Article L7313-14) : Hors champ sous lecture décision exigée, même sans faute.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Présent contenu DecisionEmployeurExigee
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionLectureToutSuffit:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionLectureToutSuffit:
+  # Cas d'essai synthétique (Article L7313-14) : Due sous lecture tout non-renouvellement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Présent contenu ToutNonRenouvellementSuffit
+  assertion (cas.indemnité_de_clientèle = (Due))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionSansLectureSansFaute:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionSansLectureSansFaute:
+  # Cas d'essai synthétique (Article L7313-14) : Lectures divergentes : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (LectureAQualifier))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionSansLectureFauteInconnue:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionSansLectureFauteInconnue:
+  # Cas d'essai synthétique (Article L7313-14) : Lecture l'emporte : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Absent
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (LectureAQualifier))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionSansLectureFauteGrave:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionSansLectureFauteGrave:
+  # Cas d'essai synthétique (Article L7313-14) : Non due dans les deux lectures, motif non choisi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (NonDue))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionLectureToutFauteInconnue:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14SansDecisionLectureToutFauteInconnue:
+  # Cas d'essai synthétique (Article L7313-14) : Faute non qualifiée sous lecture applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Absent
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Présent contenu ToutNonRenouvellementSuffit
+  assertion (cas.indemnité_de_clientèle = (FauteGraveNonQualifiee))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14CdiHorsChamp:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14CdiHorsChamp:
+  # Cas d'essai synthétique (Article L7313-14) : Article vise CDD : hors champ même sans faute.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu ContratDureeIndeterminee
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14ContratEnCours:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14ContratEnCours:
+  # Cas d'essai synthétique (Article L7313-14) : Ni rupture ni échéance : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu ContratEnCoursAvantEcheance
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14EcheanceRenouvelee:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14EcheanceRenouvelee:
+  # Cas d'essai synthétique (Article L7313-14) : Renouvelé : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceRenouvelee
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AutreRuptureAvantEcheance:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AutreRuptureAvantEcheance:
+  # Cas d'essai synthétique (Article L7313-14) : Rupture non employeur : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu AutreRuptureAvantEcheance
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14SituationInconnueFauteGrave:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14SituationInconnueFauteGrave:
+  # Cas d'essai synthétique (Article L7313-14) : Situation inconnue l'emporte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Absent
+  définition cas.appréciation_faute_grave égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (SituationInconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleRuptureEmployeurSansFaute:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleRuptureEmployeurSansFaute:
+  # Cas d'essai synthétique (Article L7313-14) : CDD rompu par l'employeur avant le terme, faute grave écartée : l'indemnité est due (premier cas, sans lecture requise).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu RuptureEmployeurAvantEcheance
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (Due))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleRuptureEmployeurFauteEtablie:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleRuptureEmployeurFauteEtablie:
+  # Cas d'essai synthétique (Article L7313-14) : Même rupture par l'employeur, faute grave établie : la condition d'absence de faute grave n'est pas remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu RuptureEmployeurAvantEcheance
+  définition cas.appréciation_faute_grave égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (NonDueFauteGraveEtablie))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleRuptureEmployeurFauteNonQualifiee:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleRuptureEmployeurFauteNonQualifiee:
+  # Cas d'essai synthétique (Article L7313-14) : Rupture par l'employeur, faute grave non qualifiée : le résultat dépend de cette qualification, il n'est pas tranché.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu RuptureEmployeurAvantEcheance
+  définition cas.appréciation_faute_grave égal à Absent
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (FauteGraveNonQualifiee))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleEcheanceNonRenouveleeParEmployeurSansFaute:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleEcheanceNonRenouveleeParEmployeurSansFaute:
+  # Cas d'essai synthétique (Article L7313-14) : CDD venu à échéance non renouvelé par l'employeur, faute grave écartée : indemnité due (second cas).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeParEmployeur
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (Due))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleAutreRuptureAvantEcheance:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleAutreRuptureAvantEcheance:
+  # Cas d'essai synthétique (Article L7313-14) : Fin du CDD avant le terme à l'initiative du salarié : hors des deux cas visés, l'article ne prévoit pas l'indemnité (résultat hors champ).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu AutreRuptureAvantEcheance
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleContratRenouvele:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleContratRenouvele:
+  # Cas d'essai synthétique (Article L7313-14) : CDD renouvelé à l'échéance : aucun des deux cas n'est réuni, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceRenouvelee
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleContratEnCours:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleContratEnCours:
+  # Cas d'essai synthétique (Article L7313-14) : CDD ni rompu ni arrivé à terme : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu ContratEnCoursAvantEcheance
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleContratDureeIndeterminee:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleContratDureeIndeterminee:
+  # Cas d'essai synthétique (Article L7313-14) : CDI : l'article vise le CDD, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu ContratDureeIndeterminee
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleSituationNonRecue:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleSituationNonRecue:
+  # Cas d'essai synthétique (Article L7313-14) : Situation du contrat non reçue : le résultat est inconnu, quelle que soit la faute grave.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Absent
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (SituationInconnue))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleNonRenouvellementLectureDecisionExigee:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleNonRenouvellementLectureDecisionExigee:
+  # Cas d'essai synthétique (Article L7313-14) : Non-renouvellement sans décision de l'employeur établie, lecture exigeant la décision de l'employeur : le second cas n'est pas réuni, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Présent contenu DecisionEmployeurExigee
+  assertion (cas.indemnité_de_clientèle = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleNonRenouvellementLectureSuffit:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleNonRenouvellementLectureSuffit:
+  # Cas d'essai synthétique (Article L7313-14) : Même cas, lecture selon laquelle tout non-renouvellement suffit : le second cas est réuni et la faute grave écartée, l'indemnité est due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Présent contenu ToutNonRenouvellementSuffit
+  assertion (cas.indemnité_de_clientèle = (Due))
+
+#[test]
+déclaration champ d'application TestIndemniteClienteleCDDL7313_14AveugleNonRenouvellementLectureAbsente:
+  cas champ d'application IndemniteClienteleCDDL7313_14
+
+champ d'application TestIndemniteClienteleCDDL7313_14AveugleNonRenouvellementLectureAbsente:
+  # Cas d'essai synthétique (Article L7313-14) : Même cas, lecture non choisie et faute grave écartée : les deux lectures divergent, le résultat reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.situation_du_contrat_de_travail égal à Présent contenu EcheanceNonRenouveleeSansDecisionEmployeurEtablie
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_non_renouvellement égal à Absent
+  assertion (cas.indemnité_de_clientèle = (LectureAQualifier))
+
+```

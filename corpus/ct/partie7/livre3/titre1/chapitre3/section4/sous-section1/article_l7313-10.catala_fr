@@ -1,0 +1,249 @@
+#### Article L7313-10|LEGIARTI000006904730
+
+La durée du préavis du voyageur, représentant ou placier employé hors de France est augmentée de la durée normale du voyage de retour lorsque la rupture du contrat entraîne son retour en France.
+
+Interface `PréavisVoyageurHorsFranceL7313_10@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssuePréavisL7313_10:
+  -- PréavisAugmenté contenu durée
+  -- PréavisNonAugmenté contenu durée
+  -- AugmentationÀQualifier
+  -- DuréeDuVoyageDeRetourInconnue
+  -- EmploiHorsDeFranceInconnu
+  -- ArticleNonApplicable
+
+déclaration champ d'application PréavisVoyageurHorsFranceL7313_10:
+  entrée date_d_application contenu date
+  entrée durée_du_préavis_de_base contenu durée
+  entrée employé_hors_de_france contenu optionnel de booléen
+  entrée durée_normale_du_voyage_de_retour contenu optionnel de durée
+  entrée appréciation_rupture_entraîne_retour_en_france contenu optionnel de booléen
+  résultat issue_du_préavis contenu IssuePréavisL7313_10
+  interne hors_france_établi contenu booléen
+  interne en_france_établi contenu booléen
+  interne retour_établi contenu booléen
+  interne retour_écarté contenu booléen
+  interne retour_non_qualifié contenu booléen
+
+champ d'application PréavisVoyageurHorsFranceL7313_10:
+  # Article L7313-10, LEGIARTI000006904730 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7313-10, A1 : Emploi hors de France établi.
+  définition hors_france_établi égal à
+    selon employé_hors_de_france sous forme
+    -- Présent contenu hors_france : hors_france
+    -- Absent : faux
+
+  # Article L7313-10, A1 : Emploi en France établi : l'article, qui ne vise que l'employé hors de France, ne s'applique pas.
+  définition en_france_établi égal à
+    selon employé_hors_de_france sous forme
+    -- Présent contenu hors_france : non hors_france
+    -- Absent : faux
+
+  # Article L7313-10, A1 : Rupture entraînant le retour en France, qualification établie.
+  définition retour_établi égal à
+    selon appréciation_rupture_entraîne_retour_en_france sous forme
+    -- Présent contenu entraîne : entraîne
+    -- Absent : faux
+
+  # Article L7313-10, A1 : Rupture n'entraînant pas le retour, qualification établie : la condition « lorsque » fait défaut.
+  définition retour_écarté égal à
+    selon appréciation_rupture_entraîne_retour_en_france sous forme
+    -- Présent contenu entraîne : non entraîne
+    -- Absent : faux
+
+  # Article L7313-10, A1 : Qualification du lien entre rupture et retour non fournie.
+  définition retour_non_qualifié égal à
+    selon appréciation_rupture_entraîne_retour_en_france sous forme
+    -- Absent : vrai
+    -- n'importe quel : faux
+
+  # Article L7313-10, A1 : Augmentation seulement si emploi hors de France établi, retour entraîné établi et durée normale du voyage reçue ; lieu inconnu, retour non qualifié et durée absente ont chacun leur variante, jamais assimilés à un fait contraire.
+  définition issue_du_préavis égal à
+    si en_france_établi alors ArticleNonApplicable
+    sinon si non hors_france_établi alors EmploiHorsDeFranceInconnu
+    sinon si retour_écarté alors PréavisNonAugmenté contenu durée_du_préavis_de_base
+    sinon si retour_non_qualifié alors AugmentationÀQualifier
+    sinon selon durée_normale_du_voyage_de_retour sous forme
+    -- Présent contenu durée_voyage : PréavisAugmenté contenu (durée_du_préavis_de_base + durée_voyage)
+    -- Absent : DuréeDuVoyageDeRetourInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10AugmentéVoyageUnMois:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10AugmentéVoyageUnMois:
+  # Cas d'essai synthétique (Article L7313-10) : Hors de France, retour entraîné, base 2 mois + voyage 1 mois = 3 mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (PréavisAugmenté contenu 3 mois))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10EmployéEnFranceNonApplicable:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10EmployéEnFranceNonApplicable:
+  # Cas d'essai synthétique (Article L7313-10) : Emploi en France établi : article non applicable même retour et voyage fournis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu faux
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (ArticleNonApplicable))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10LieuEmploiInconnu:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10LieuEmploiInconnu:
+  # Cas d'essai synthétique (Article L7313-10) : Lieu non reçu : variante inconnue, pas non applicable par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Absent
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (EmploiHorsDeFranceInconnu))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10RuptureSansRetourNonAugmenté:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10RuptureSansRetourNonAugmenté:
+  # Cas d'essai synthétique (Article L7313-10) : Hors de France mais rupture n'entraîne pas le retour : base inchangée malgré voyage fourni.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu faux
+  assertion (cas.issue_du_préavis = (PréavisNonAugmenté contenu 2 mois))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10RetourNonQualifié:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10RetourNonQualifié:
+  # Cas d'essai synthétique (Article L7313-10) : Qualification du lien rupture-retour absente : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Absent
+  assertion (cas.issue_du_préavis = (AugmentationÀQualifier))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10DuréeVoyageInconnue:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10DuréeVoyageInconnue:
+  # Cas d'essai synthétique (Article L7313-10) : Retour établi, durée normale du voyage absente : inconnue, jamais zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Absent
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (DuréeDuVoyageDeRetourInconnue))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10VoyageDuréeZéro:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10VoyageDuréeZéro:
+  # Cas d'essai synthétique (Article L7313-10) : Durée de voyage établie à zéro : augmenté de zéro, base portée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 0 jour
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (PréavisAugmenté contenu 2 mois))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleHorsFranceRetourEtabli:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleHorsFranceRetourEtabli:
+  # Cas d'essai synthétique (Article L7313-10) : Employé hors de France, rupture entraînant le retour, voyage de retour d'un mois : le préavis de deux mois est augmenté d'un mois, soit trois mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (PréavisAugmenté contenu 3 mois))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleRetourNonEtabli:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleRetourNonEtabli:
+  # Cas d'essai synthétique (Article L7313-10) : La rupture n'entraîne pas le retour : la durée de base est inchangée, même avec une durée de voyage fournie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu faux
+  assertion (cas.issue_du_préavis = (PréavisNonAugmenté contenu 2 mois))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleEmployeEnFranceNonApplicable:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleEmployeEnFranceNonApplicable:
+  # Cas d'essai synthétique (Article L7313-10) : Employé en France : l'article ne s'applique pas, quels que soient le retour et la durée du voyage.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu faux
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (ArticleNonApplicable))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleLieuDEmploiInconnu:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleLieuDEmploiInconnu:
+  # Cas d'essai synthétique (Article L7313-10) : Lieu d'emploi non reçu : on ne sait pas si l'article s'applique, donc inconnu, même si le retour est établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Absent
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (EmploiHorsDeFranceInconnu))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleRetourAQualifier:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleRetourAQualifier:
+  # Cas d'essai synthétique (Article L7313-10) : Emploi hors de France établi, mais le lien rupture-retour n'est pas qualifié : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Présent contenu 1 mois
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Absent
+  assertion (cas.issue_du_préavis = (AugmentationÀQualifier))
+
+#[test]
+déclaration champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleVoyageDeRetourInconnu:
+  cas champ d'application PréavisVoyageurHorsFranceL7313_10
+
+champ d'application TestPréavisVoyageurHorsFranceL7313_10AveugleVoyageDeRetourInconnu:
+  # Cas d'essai synthétique (Article L7313-10) : Augmentation due mais durée du voyage non reçue : le montant ne peut pas être calculé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_du_préavis_de_base égal à 2 mois
+  définition cas.employé_hors_de_france égal à Présent contenu vrai
+  définition cas.durée_normale_du_voyage_de_retour égal à Absent
+  définition cas.appréciation_rupture_entraîne_retour_en_france égal à Présent contenu vrai
+  assertion (cas.issue_du_préavis = (DuréeDuVoyageDeRetourInconnue))
+
+```
