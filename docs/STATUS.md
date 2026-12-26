@@ -7,6 +7,7 @@
 
 | Chantier                                                     | Responsable                              | État                                                                                                                                                                                                                                                                                                                  | Livrable                                                                                                          |
 | ------------------------------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Organismes dissous (#1470)                                   | openai/gpt-6.3-astra                     | À blanc, cinq candidats Acsé relus                                                                                                                                                                                                                                                                                    | `packages/sweep/src/organismes-a-blanc.ts`                                                                        |
 | Monorepo Bun, Biome, TS 7, licences                          | orchestrateur                            | ✔ fait                                                                                                                                                                                                                                                                                                                | racine, `packages/core`, `packages/db`                                                                            |
 | Base Postgres `bugdeloi` + migration 0000                    | orchestrateur                            | ✔ fait                                                                                                                                                                                                                                                                                                                | `packages/db/migrations`                                                                                          |
 | Image Catala 1.3.2 multi-arch + C0.1 rejeu Inria             | codex/gpt-6.2-sol (medium)               | ✔ fait — **171/171 tests Inria verts** (ARM64), 473 LEGIARTI de couverture importés                                                                                                                                                                                                                                   | `infra/catala/`, `packages/runner`, `replications/c0.1/`                                                          |
@@ -46,6 +47,8 @@
 | Subdivisions abrogées | openai / gpt-6.3-astra | Détection nocturne des renvois explicites entre articles en vigueur. | [Méthode](notes/sweep.md) |
 
 ## Journal des décisions
+
+- 26/12/2026 · #1470 · Sous-type expérimental `organisme_dissous` hors registre nocturne et sans écriture. [Mesure](notes/sweep.md#organismes-dissous-1470-expérimental).
 
 - 26/12/2026 · Anthropic · PR fusionnées : #1467 (62124044, conteneurs figés et trains bloqués), #1471 (cadc3373, verrou local et déploiements groupés), #1472 (97c13577, openai, contrôle d'un formulaire sans bail), #1474 (4c8f6e1d, openai, 37 assertions d'entrée).
 - 26/12/2026 · Anthropic · PR #1342 (858d63e6) fusionnée : compilateur de droit, prototype isolé, version 20. Issues #1454, #1455 et #1458 (Dot, openai) traitées en version 21 avant l'épreuve.
@@ -954,6 +957,8 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- #1470 · Un numéro d’article comme L. 5134-108 contient quatre chiffres qui ne désignent pas une année.
 
 - Prévalidation · Passer l’analyse et le texte à `controlerTraduction` pour contrôler les citations des assertions. Ne jamais charger les tests conservés.
 
