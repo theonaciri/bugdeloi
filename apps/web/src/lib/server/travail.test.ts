@@ -117,11 +117,17 @@ test('un article pénal rappelle que ses faits matériels ne font pas une culpab
   for (const t of [
     'Le fait de fabriquer une carte est puni de six mois d’emprisonnement.',
     'Est puni de l’amende prévue pour les contraventions de la cinquième classe le fait de ne pas remettre l’attestation.',
+    'Sera puni de 3 750 euros d’amende quiconque refuse.',
+    'Le fait de refuser est passible de 3 750 euros d’amende.',
+    'Le fait de refuser est également puni d’une amende de 3 750 euros.',
+    "L'auteur des faits, passible d'une amende, est entendu.",
   ])
     expect(consigne(t)).toBe(true)
   for (const t of [
     'L’employeur verse une prime de 100 euros.',
     'Une amende administrative peut être prononcée.',
+    'Le tribunal correctionnel connaît des délits.',
+    'Les inspecteurs constatent les contraventions par procès-verbal.',
   ])
     expect(consigne(t)).toBe(false)
 })

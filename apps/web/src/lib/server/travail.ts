@@ -318,9 +318,12 @@ const EXEMPLE = `{
   "ambiguites": [], "confirmations": []
 }`
 
-/** Seulement les mots de la peine : « amende » seule sert aussi aux sanctions administratives, déjà nommées par le texte. */
+/**
+ * Une peine prononcée contre un comportement : « est puni », « passible de », « emprisonnement ». La seule mention d'un délit ou
+ * d'une amende ne suffit pas : un texte de compétence ou une sanction administrative ne punit rien par lui-même.
+ */
 const PENAL =
-  /(?<![\p{L}])(?:emprisonnement|réclusion|délits?|contraventions?|est puni|sont punis?|est punie|sont punies|peines? d'amende)(?![\p{L}])/iu
+  /(?<![\p{L}])(?:(?:(?:est|sont|sera|seront|serait|seraient|soit|soient|être)\s+(?:\p{L}+\s+)?punie?s?|(?:punie?s?|passibles?)\s+(?:de|des|par)|emprisonnement|réclusion|contraventions? de (?:la )?\p{L}+ classe)(?![\p{L}])|(?:punie?s?|passibles?)\s+d['’])/iu
 const CONSIGNE_PENALE =
   '- PÉNAL : ce texte punit un comportement. Il en décrit souvent les seuls faits matériels ; l’intention et les causes d’irresponsabilité relèvent d’autres textes. Nomme les résultats par ce que l’article établit (« faits_décrits_réunis », « peine_prévue_par_le_texte »), jamais « infraction constituée » ni la peine d’une personne. Si le texte pose lui-même l’intention (« sciemment »), reçois-la comme entrée ; sinon ne l’ajoute pas, et dis dans « sens » que le résultat n’en dit rien.'
 
