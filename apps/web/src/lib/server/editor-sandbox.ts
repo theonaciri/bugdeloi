@@ -622,7 +622,7 @@ export interface SandboxRunner {
 
 const OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024
 
-function execAsync(
+export function execAsync(
   command: string,
   args: string[],
   timeoutMs: number,
@@ -697,6 +697,23 @@ function execAsync(
       clearTimeout(timer)
       signal?.removeEventListener('abort', onAbort)
       rejectPromise(err)
+    })
+    // Podman peut laisser un processus qui garde la sortie ouverte : « close » n'arrive alors jamais. Après la fin de la
+    // commande, deux secondes sans rien recevoir suffisent pour cesser de l'attendre.
+    child.on('exit', () => {
+      let silence: ReturnType<typeof setTimeout>
+      const lacher = () => {
+        child.stdout?.destroy()
+        child.stderr?.destroy()
+      }
+      const attendre = () => {
+        clearTimeout(silence)
+        silence = setTimeout(lacher, 2_000)
+      }
+      attendre()
+      child.stdout?.on('data', attendre)
+      child.stderr?.on('data', attendre)
+      child.on('close', () => clearTimeout(silence))
     })
     child.on('close', (code) => {
       clearTimeout(timer)

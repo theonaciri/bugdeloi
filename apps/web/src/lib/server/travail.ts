@@ -1673,16 +1673,7 @@ export async function deposerTravail(
     : deposerAnalyse(database, bail, formulaire, costMicros)
 }
 
-/** Classement demandé explicitement. Sans rien à calculer, un critique le contrôle ; sinon un autre agent rédige. */
-async function deposerTri(
-  tx: Tx,
-  row: Ligne,
-  identite: Identite,
-  source: ArticleSource,
-  bail: string,
-  formulaire: unknown,
-  costMicros?: number,
-): Promise<Verdict> {
+export function controlerTri(source: ArticleSource, formulaire: unknown) {
   const { segments, mesures, confirmations, effets } = lireFormulaire(formulaire)
   const form = lireFormulaire({ segments, mesures, confirmations, effets })
   const parts = decouper(source.html)
@@ -1690,9 +1681,16 @@ async function deposerTri(
     l.map((e) => e.id).filter((id, i, tous) => tous.indexOf(id) !== i),
   )
   if (doubles.length > 0)
-    return refuser(tx, row, identite, [
-      { code: 'ELEMENT_DOUBLE', message: `Garde une seule ligne pour ${[...new Set(doubles)].join(', ')}.` },
-    ])
+    return {
+      form,
+      seul: false,
+      erreurs: [
+        {
+          code: 'ELEMENT_DOUBLE',
+          message: `Garde une seule ligne pour ${[...new Set(doubles)].join(', ')}.`,
+        },
+      ],
+    }
   const seul = sansInterface(form)
   // Quand un autre agent écrit ensuite la fiche, les effets relevés ici ne sont qu'une aide.
   const erreurs = (seul ? controler : controlerClassement)(form, parts, relever(parts)).map((e) =>
@@ -1706,6 +1704,20 @@ async function deposerTri(
         }
       : e,
   )
+  return { form, seul, erreurs }
+}
+
+/** Classement demandé explicitement. Sans rien à calculer, un critique le contrôle ; sinon un autre agent rédige. */
+async function deposerTri(
+  tx: Tx,
+  row: Ligne,
+  identite: Identite,
+  source: ArticleSource,
+  bail: string,
+  formulaire: unknown,
+  costMicros?: number,
+): Promise<Verdict> {
+  const { form, seul, erreurs } = controlerTri(source, formulaire)
   if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
   if (seul) {
     const { revision } = row.payload

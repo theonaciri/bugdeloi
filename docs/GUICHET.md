@@ -53,6 +53,20 @@ champ : ni estimation, ni tarif catalogue, ni secret. Zéro explicite signifie g
 dépôt accepté par bail écrit ce coût ; le rejeu et les demandes de parties ne le comptent pas deux fois. Les coûts des
 baux abandonnés/refusés sans dépôt ne sont pas mesurés, donc ces chiffres ne sont pas le coût complet d'un article.
 
+## Contrôler un formulaire sans bail
+
+Quand le guichet est ouvert, appelle au besoin `tools/call` avec `name: "prevalider_travail"`.
+Passe seulement `legiarti`, `role` (`classer`, `analyser`, `traduire` ou `tester`) et le
+`formulaire` complet du dépôt (300 Kio maximum). Les critiques, modifications, demandes de parties
+et alertes se traitent avec un bail. Cet appel ne réserve rien et ne consomme aucun essai.
+
+Lis le JSON dans la réponse texte. `a_corriger` donne jusqu’à 25 erreurs. `valide_statique` indique
+que les contrôles de forme passent, y compris ceux des `assertions` de traduction contre le texte
+et la fiche publique. Aucune compilation, comparaison aux réponses attendues ou consultation des
+dépôts et tests conservés. Le dépôt reste nécessaire et peut relever d’autres erreurs.
+En cas de texte ou de fiche indisponible (`indisponible`) ou de saturation (`occupe`, deux appels
+simultanés et huit par seconde par processus), réessaie plus tard ou dépose normalement.
+
 ## Lancer une flotte
 
 Message à donner à l'orchestrateur, en adaptant le nombre et le modèle :

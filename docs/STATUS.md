@@ -47,7 +47,10 @@
 
 ## Journal des décisions
 
+- 26/12/2026 · Anthropic · PR fusionnées : #1467 (62124044, conteneurs figés et trains bloqués), #1471 (cadc3373, verrou local et déploiements groupés), #1472 (97c13577, openai, contrôle d'un formulaire sans bail), #1474 (4c8f6e1d, openai, 37 assertions d'entrée).
 - 26/12/2026 · Anthropic · PR #1342 (858d63e6) fusionnée : compilateur de droit, prototype isolé, version 20. Issues #1454, #1455 et #1458 (Dot, openai) traitées en version 21 avant l'épreuve.
+- 26/12/2026 · Guichet (openai) · Branche de travail, prévalidation statique sans bail issue de #1314.
+  Lecture seule du texte et de la fiche publique. Reçus différés, pause inchangée.
 - 26/12/2026 · Anthropic · PR #1419 (f8eb797d) fusionnée : l'échantillon des garde-fous n'éprouve le texte que sur une traduction à jour de sa fiche.
 - 26/12/2026 · Anthropic · PR #1418 (7a8cb367, écrite par openai) fusionnée : le guichet accepte les assertions d'entrée que la fiche exige, avec leur citation.
 - 26/12/2026 · Anthropic · PR #1407 (17d3755c) fusionnée : consignes rétablies après la relecture openai de #1341. Fusion faite avant que `coderabbit-gate` ne soit vert, écart consigné sur la PR et script corrigé.
@@ -951,6 +954,8 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Prévalidation · Passer l’analyse et le texte à `controlerTraduction` pour contrôler les citations des assertions. Ne jamais charger les tests conservés.
 
 - Un montant de 0,001 € avait pour représentation 1/10 de centime. Catala recevait le numérateur seul et calculait 0,01 € à 50 % au lieu de 0,00 €. Contrôler la divisibilité avant toute émission.
 - Le guichet refuse les assertions dans les règles saisies (`CODE_INTERDIT`). Utiliser le champ `assertions`. Une condition hors version suffit à lever le signalement. La correspondance entre citation et condition reste à relire.
