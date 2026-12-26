@@ -198,7 +198,7 @@ const EXCEPTION =
 
 /** Mots de temps et de restriction : ils peuvent rester dans l'effet cité, mais une règle doit les porter quelque part. */
 const NUANCE =
-  /(?<![\p{L}])(?:après|avant|préalablement|préalable|uniquement|exclusivement|seulement)(?![\p{L}])/giu
+  /(?<![\p{L}])(?:après|avant|préalablement|préalable|uniquement|exclusivement|seulement|pour l'application)(?![\p{L}])/giu
 export const nuances = (t: string): (Zone & { mot: string })[] =>
   [...t.matchAll(NUANCE)].map((m) => ({ mot: m[0], debut: m.index, fin: m.index + m[0].length }))
 

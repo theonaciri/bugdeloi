@@ -157,6 +157,13 @@ describe('contrôles', () => {
         'Le règlement peut prévoir',
       ),
     ).toEqual(['FACULTE'])
+    expect(
+      p(
+        "Pour l'application du présent titre, le débiteur est assimilé à un employeur.",
+        'le débiteur est assimilé à un employeur',
+        null,
+      ),
+    ).toEqual(['NUANCE_OUBLIEE'])
     expect(p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés', null)).toEqual([
       'NUANCE_OUBLIEE',
     ])
