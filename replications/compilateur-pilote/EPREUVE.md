@@ -35,3 +35,6 @@ Auteur : Sonnet 5.6 (anthropic). Essayeur : Gemini Neon (google). Questions : As
 
 **Ce qui a changé depuis l'écriture du protocole.** Le code seulement : treize relectures adverses ont fait passer les contrôles de la
 version 8 à la version 20, sur les articles de réglage. L'échantillon, les mesures et les seuils ci-dessus n'ont pas bougé.
+
+**Contre-clé.** Nemotron 3.5 Lightning (nvidia), par OpenCode, choisi à 12:25 UTC avant toute lecture de résultat : DeepSeek et Muse,
+prévus d'abord, n'avaient plus de quota et n'ont rendu aucune réponse.

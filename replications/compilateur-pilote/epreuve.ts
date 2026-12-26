@@ -28,7 +28,15 @@ const liste = ((await Bun.file(join(ici, `${echantillon}.json`)).json()) as { so
   (x) => x.source,
 )
 const appeler = clients(mkdtempSync(join(tmpdir(), 'bdl-epreuve-')))
+/** Contre-clé de l'épreuve du 26/12/2026 : DeepSeek et Muse étaient à court de quota. Cette famille n'est pas dans la chaîne. */
+const NEMOTRON = {
+  nom: 'nemotron',
+  famille: 'nvidia',
+  modele: 'opencode/nemotron-3.5-lightning-free',
+  effort: 'medium',
+} as unknown as Profil
 const profil = (nom: string): Profil => {
+  if (nom === 'nemotron') return NEMOTRON
   const p = PROFILS[nom as keyof typeof PROFILS]
   if (!p) throw new Error(`Profil inconnu : ${nom}`)
   return p
