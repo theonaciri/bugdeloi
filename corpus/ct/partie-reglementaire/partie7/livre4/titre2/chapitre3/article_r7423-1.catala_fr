@@ -1,0 +1,589 @@
+#### Article R7423-1|LEGIARTI000018520946
+
+Le conseil de prud'hommes connaît les litiges relatifs à la rémunération des travailleurs à domicile et redresse notamment les comptes faisant ressortir des tarifs inférieurs au tarif minimum défini aux articles L. 7422-4 et L. 7422-5. La différence constatée entre le salaire effectivement versé et celui qui aurait dû l'être est payée au travailleur. Il ne doit pas être tenu compte de l'indemnité à laquelle le donneur d'ouvrage peut être condamné.
+
+Interface `RedressementTravailleurDomicileR7423_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LectureSalaireDûR7423_1:
+  -- SalaireDûTarifMinimumR7423_1
+  -- SalaireDûApplicableAuLitigeR7423_1
+
+déclaration énumération IndemnitéDonneurOuvrageR7423_1:
+  -- PasDeCondamnationIndemnitéR7423_1
+  -- CondamnationIndemnitéMontantConnuR7423_1 contenu argent
+  -- CondamnationIndemnitéMontantInconnuR7423_1
+
+déclaration énumération ÉtatDifférenceR7423_1:
+  -- DifférenceHorsChampR7423_1
+  -- DifférenceConnueR7423_1 contenu argent
+  -- DifférenceDonnéesInconnuesR7423_1
+  -- DifférenceÀQualifierR7423_1
+
+déclaration champ d'application RedressementTravailleurDomicileR7423_1:
+  entrée date_d_application contenu date
+  entrée litige_rémunération_travailleur_à_domicile contenu optionnel de booléen
+  entrée comptes_tarifs_inférieurs_au_tarif_minimum contenu optionnel de booléen
+  entrée salaire_effectivement_versé contenu optionnel de argent
+  entrée salaire_dû_au_tarif_minimum_l7422_4_l7422_5 contenu optionnel de argent
+  entrée salaire_dû_applicable_au_litige contenu optionnel de argent
+  entrée appréciation_lecture_du_salaire_dû contenu optionnel de LectureSalaireDûR7423_1
+  entrée indemnité_donneur_d_ouvrage contenu IndemnitéDonneurOuvrageR7423_1
+  résultat différence_à_payer_au_titre_du_redressement contenu ÉtatDifférenceR7423_1
+  interne fait_excluant contenu booléen
+  interne fait_absent contenu booléen
+  interne salaires_dus_égaux contenu booléen
+  interne base_sélectionnée contenu optionnel de argent
+  interne base_du_salaire_dû contenu optionnel de argent
+  interne lecture_absente contenu booléen
+
+champ d'application RedressementTravailleurDomicileR7423_1:
+  # Article R7423-1, LEGIARTI000018520946 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7423-1, A1 : Un fait déclencheur établi faux (litige hors rémunération d'un travailleur à domicile, ou comptes sans tarif inférieur au minimum) exclut le redressement, même si l'autre fait est inconnu.
+  définition fait_excluant égal à
+    litige_rémunération_travailleur_à_domicile = Présent contenu faux
+    ou comptes_tarifs_inférieurs_au_tarif_minimum = Présent contenu faux
+
+  # Article R7423-1, A1 : Sans exclusion établie, un fait déclencheur non reçu rend l'issue inconnue, jamais fausse.
+  définition fait_absent égal à
+    litige_rémunération_travailleur_à_domicile = Absent ou comptes_tarifs_inférieurs_au_tarif_minimum = Absent
+
+  # Article R7423-1, A1, A2.1 : Les deux bases du salaire dû convergent seulement si les deux montants sont présents et égaux ; une absence ne vaut pas égalité.
+  définition salaires_dus_égaux égal à
+    selon salaire_dû_au_tarif_minimum_l7422_4_l7422_5 sous forme
+    -- Présent contenu m : salaire_dû_applicable_au_litige = Présent contenu m
+    -- Absent : faux
+
+  # Article R7423-1, A2.1 : La lecture choisie sélectionne la base du salaire dû : tarif minimum des articles L. 7422-4 et L. 7422-5, ou salaire applicable au litige ; sans lecture, aucune base n'est sélectionnée.
+  définition base_sélectionnée égal à
+    selon appréciation_lecture_du_salaire_dû sous forme
+    -- Présent contenu lecture : (si lecture = SalaireDûTarifMinimumR7423_1 alors salaire_dû_au_tarif_minimum_l7422_4_l7422_5 sinon salaire_dû_applicable_au_litige)
+    -- Absent : Absent
+
+  # Article R7423-1, A2.1 : Si les deux bases présentes sont égales, cette valeur commune est la base même sans lecture choisie ; sinon la base est celle de la lecture choisie.
+  définition base_du_salaire_dû égal à
+    si salaires_dus_égaux alors salaire_dû_au_tarif_minimum_l7422_4_l7422_5 sinon base_sélectionnée
+
+  # Article R7423-1, A2.1 : L'absence de lecture choisie est un choix à qualifier, distinct d'une donnée inconnue.
+  définition lecture_absente égal à appréciation_lecture_du_salaire_dû = Absent
+
+  # Article R7423-1, A1, A2.1, A2.2 : sans effet : indemnité_donneur_d_ouvrage car le texte impose de ne pas en tenir compte dans la différence. La différence entre le salaire dû et le salaire effectivement versé est payée au travailleur, sans tenir compte de l'indemnité du donneur d'ouvrage, …
+  définition différence_à_payer_au_titre_du_redressement égal à
+    si fait_excluant alors DifférenceHorsChampR7423_1
+    sinon si fait_absent alors DifférenceDonnéesInconnuesR7423_1
+    sinon selon salaire_effectivement_versé sous forme
+    # Article R7423-1, A1, A2.1, A2.2 : sans effet : indemnité_donneur_d_ouvrage car le texte impose de ne pas en tenir compte dans la différence. La différence entre le salaire dû et le salaire effectivement versé est payée au travailleur, sans tenir compte de l'indemnité du donneur d'ouvrage, …
+    -- Absent : DifférenceDonnéesInconnuesR7423_1
+    -- Présent contenu v : (selon base_du_salaire_dû sous forme
+      -- Absent : (si lecture_absente alors DifférenceÀQualifierR7423_1 sinon DifférenceDonnéesInconnuesR7423_1)
+      # Article R7423-1, A1, A2.1, A2.2 : sans effet : indemnité_donneur_d_ouvrage car le texte impose de ne pas en tenir compte dans la différence. La différence entre le salaire dû et le salaire effectivement versé est payée au travailleur, sans tenir compte de l'indemnité du donneur d'ouvrage, …
+      -- Présent contenu b : (si b > v alors DifférenceConnueR7423_1 contenu (b - v)
+        sinon si b = v alors DifférenceConnueR7423_1 contenu 0 €
+        sinon DifférenceHorsChampR7423_1))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1LectureTarifMinimumIndemnitéIgnorée:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1LectureTarifMinimumIndemnitéIgnorée:
+  # Cas d'essai synthétique (Article R7423-1) : Versé 600, dû au tarif minimum 800, applicable 1000, indemnité 50 : lecture minimum donne 200, l'indemnité ne s'ajoute ni ne se déduit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 1 000 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à CondamnationIndemnitéMontantConnuR7423_1 contenu 50 €
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 200 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1LectureSalaireApplicableIndemnitéInconnue:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1LectureSalaireApplicableIndemnitéInconnue:
+  # Cas d'essai synthétique (Article R7423-1) : Mêmes montants, lecture applicable : 1000-600=400 ; indemnité de montant inconnu sans effet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 1 000 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûApplicableAuLitigeR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à CondamnationIndemnitéMontantInconnuR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 400 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1LectureAbsenteBasesDivergentes:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1LectureAbsenteBasesDivergentes:
+  # Cas d'essai synthétique (Article R7423-1) : 800 contre 1000 sans lecture choisie : à qualifier, pas de choix arbitraire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 1 000 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceÀQualifierR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1ConvergenceSansLecture:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1ConvergenceSansLecture:
+  # Cas d'essai synthétique (Article R7423-1) : Deux bases présentes égales à 800, versé 600 : 200 malgré l'absence de lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 200 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1ÉgalitéDûEtVersé:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1ÉgalitéDûEtVersé:
+  # Cas d'essai synthétique (Article R7423-1) : Dû 800, versé 800 : différence connue de 0, pas hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 800 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 900 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1TropVerséSansRemboursement:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1TropVerséSansRemboursement:
+  # Cas d'essai synthétique (Article R7423-1) : Versé 900, dû au minimum 800 : aucune différence à payer, le texte ne prévoit pas de remboursement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 900 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 850 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceHorsChampR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1ExclusionÉtablieResteInconnu:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1ExclusionÉtablieResteInconnu:
+  # Cas d'essai synthétique (Article R7423-1) : Litige hors champ établi, comptes et montants inconnus : l'exclusion décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu faux
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Absent
+  définition cas.salaire_effectivement_versé égal à Absent
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Absent
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceHorsChampR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1ComptesSansTarifInférieur:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1ComptesSansTarifInférieur:
+  # Cas d'essai synthétique (Article R7423-1) : Comptes ne faisant pas ressortir de tarif inférieur au minimum : hors champ même avec une différence apparente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu faux
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceHorsChampR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1FaitDéclencheurAbsent:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1FaitDéclencheurAbsent:
+  # Cas d'essai synthétique (Article R7423-1) : Nature du litige non reçue, montants connus : donnée manquante, jamais hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Absent
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceDonnéesInconnuesR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1VerséAbsentPrioritaireSurLecture:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1VerséAbsentPrioritaireSurLecture:
+  # Cas d'essai synthétique (Article R7423-1) : Salaire versé inconnu et lecture non choisie sur bases divergentes : donnée manquante commune aux deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Absent
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 1 000 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceDonnéesInconnuesR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1BaseChoisieAbsenteAutrePrésente:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1BaseChoisieAbsenteAutrePrésente:
+  # Cas d'essai synthétique (Article R7423-1) : Lecture tarif minimum mais montant au minimum inconnu : donnée manquante, on ne bascule pas sur l'autre base.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Absent
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 1 000 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceDonnéesInconnuesR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1BaseApplicableAbsenteMinimumPrésent:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1BaseApplicableAbsenteMinimumPrésent:
+  # Cas d'essai synthétique (Article R7423-1) : Lecture applicable mais montant applicable inconnu : donnée manquante malgré le minimum connu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûApplicableAuLitigeR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceDonnéesInconnuesR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1CentimesExacts:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1CentimesExacts:
+  # Cas d'essai synthétique (Article R7423-1) : 800,02 - 600,01 = 200,01, sans arrondi énoncé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600,01 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800,02 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 800,02 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 200,01 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1BorneUnCentime:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1BorneUnCentime:
+  # Cas d'essai synthétique (Article R7423-1) : Versé 0 connu, dû 0,01 : différence d'un centime, 0 n'est pas une absence.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 0 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 0,01 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 0,01 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 0,01 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1IndemnitéÉnormeSansEffet:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1IndemnitéÉnormeSansEffet:
+  # Cas d'essai synthétique (Article R7423-1) : Dû égal au versé et indemnité de 10 000 : toujours 0, l'indemnité est exclue du calcul.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 800 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à CondamnationIndemnitéMontantConnuR7423_1 contenu 10 000 €
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1LectureAbsenteUneBaseAbsente:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1LectureAbsenteUneBaseAbsente:
+  # Cas d'essai synthétique (Article R7423-1) : Une seule base présente sans lecture choisie : à qualifier, la convergence exige deux montants présents égaux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceÀQualifierR7423_1))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleCasCourantBaseTarifMinimum:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleCasCourantBaseTarifMinimum:
+  # Cas d'essai synthétique (Article R7423-1) : Litige et comptes en tarif inférieur ; base = tarif minimum : 800 € − 600 € = 200 €. L'indemnité est sans condamnation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 1 000 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 200 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleCasCourantBaseSalaireApplicableAuLitige:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleCasCourantBaseSalaireApplicableAuLitige:
+  # Cas d'essai synthétique (Article R7423-1) : Même situation, base = salaire applicable au litige : 1 000 € − 600 € = 400 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 1 000 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûApplicableAuLitigeR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 400 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleLectureNonChoisieSalairesDusDifférents:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleLectureNonChoisieSalairesDusDifférents:
+  # Cas d'essai synthétique (Article R7423-1) : Deux bases différentes sans lecture choisie : la sortie reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 1 000 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceÀQualifierR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleLectureNonChoisieUnSeulSalaireDû:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleLectureNonChoisieUnSeulSalaireDû:
+  # Cas d'essai synthétique (Article R7423-1) : Une seule base connue sans lecture choisie : la sortie reste à qualifier, pas de convergence.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceÀQualifierR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleConvergenceDesBasesSansLecture:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleConvergenceDesBasesSansLecture:
+  # Cas d'essai synthétique (Article R7423-1) : Les deux salaires dus sont égaux à 800 € : la base est commune, sans lecture choisie. 800 € − 600 € = 200 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Présent contenu 800 €
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 200 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleÉgalitéVerséEtDû:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleÉgalitéVerséEtDû:
+  # Cas d'essai synthétique (Article R7423-1) : Salaire dû égal au salaire versé : aucune différence, montant 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 800 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleJusteAuDessusDeLÉgalité:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleJusteAuDessusDeLÉgalité:
+  # Cas d'essai synthétique (Article R7423-1) : Dû dépasse le versé de 0,01 € : 800,01 € − 800 € = 0,01 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 800 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800,01 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 0,01 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleJusteEnDessousDeLÉgalitéVerséSupérieur:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleJusteEnDessousDeLÉgalitéVerséSupérieur:
+  # Cas d'essai synthétique (Article R7423-1) : Versé dépasse le dû de 0,01 € : le texte ne prévoit rien à payer, la sortie est hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 800,01 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceHorsChampR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleLitigeHorsRémunérationDeTravailleurÀDomicile:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleLitigeHorsRémunérationDeTravailleurÀDomicile:
+  # Cas d'essai synthétique (Article R7423-1) : Le litige ne porte pas sur un travailleur à domicile : hors champ, même si le salaire versé est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu faux
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Absent
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Absent
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Absent
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceHorsChampR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleComptesSansTarifInférieur:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleComptesSansTarifInférieur:
+  # Cas d'essai synthétique (Article R7423-1) : Les comptes ne font pas ressortir de tarif inférieur au minimum : hors champ, même si la base de salaire est connue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Absent
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu faux
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceHorsChampR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleFaitDeLitigeInconnu:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleFaitDeLitigeInconnu:
+  # Cas d'essai synthétique (Article R7423-1) : Le litige n'est pas reçu : données inconnues, même si la base est connue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Absent
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceDonnéesInconnuesR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleSalaireVerséInconnu:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleSalaireVerséInconnu:
+  # Cas d'essai synthétique (Article R7423-1) : Le salaire versé n'est pas reçu : la différence ne peut pas être calculée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Absent
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceDonnéesInconnuesR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleSalaireDûDeLaLectureChoisieInconnu:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleSalaireDûDeLaLectureChoisieInconnu:
+  # Cas d'essai synthétique (Article R7423-1) : La lecture retient le salaire applicable au litige, qui est inconnu : données inconnues.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûApplicableAuLitigeR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à PasDeCondamnationIndemnitéR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceDonnéesInconnuesR7423_1))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleIndemnitéConnueIgnorée:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleIndemnitéConnueIgnorée:
+  # Cas d'essai synthétique (Article R7423-1) : Une indemnité de 50 € est sans effet : le résultat reste 800 € − 600 € = 200 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à CondamnationIndemnitéMontantConnuR7423_1 contenu 50 €
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 200 €))
+
+#[test]
+déclaration champ d'application TestRedressementTravailleurDomicileR7423_1AveugleIndemnitéDeMontantInconnuIgnorée:
+  cas champ d'application RedressementTravailleurDomicileR7423_1
+
+champ d'application TestRedressementTravailleurDomicileR7423_1AveugleIndemnitéDeMontantInconnuIgnorée:
+  # Cas d'essai synthétique (Article R7423-1) : Une condamnation au montant inconnu n'empêche pas le calcul : 200 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.litige_rémunération_travailleur_à_domicile égal à Présent contenu vrai
+  définition cas.comptes_tarifs_inférieurs_au_tarif_minimum égal à Présent contenu vrai
+  définition cas.salaire_effectivement_versé égal à Présent contenu 600 €
+  définition cas.salaire_dû_au_tarif_minimum_l7422_4_l7422_5 égal à Présent contenu 800 €
+  définition cas.salaire_dû_applicable_au_litige égal à Absent
+  définition cas.appréciation_lecture_du_salaire_dû égal à Présent contenu SalaireDûTarifMinimumR7423_1
+  définition cas.indemnité_donneur_d_ouvrage égal à CondamnationIndemnitéMontantInconnuR7423_1
+  assertion (cas.différence_à_payer_au_titre_du_redressement = (DifférenceConnueR7423_1 contenu 200 €))
+
+```
