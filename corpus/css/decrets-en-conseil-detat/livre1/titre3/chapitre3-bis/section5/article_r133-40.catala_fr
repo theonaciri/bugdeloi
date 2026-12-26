@@ -1,0 +1,393 @@
+#### Article R133-40|LEGIARTI000018503707
+
+En cas de règlement partiel par un employeur, l'organisme habilité répartit l'encaissement au prorata des cotisations et contributions dues à chaque organisme mentionné à l'article L. 133-9-1. En cas de paiement partiel, sauf si l'employeur en a manifesté la volonté expresse contraire, l'organisme habilité impute prioritairement le paiement effectué sur les créances que l'employeur est tenu de précompter sur la rémunération du salarié. Lorsque ce paiement est insuffisant pour éteindre ces créances, l'organisme habilité impute le paiement au prorata de celles-ci. Lorsque le paiement est suffisant pour éteindre ces créances et qu'il subsiste un solde, ce solde est imputé au prorata des cotisations ou contributions restant dues à chaque organisme mentionné à l'article L. 133-9-1.
+
+Interface `RépartitionPaiementR133_40@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration structure RépartitionPaiementR133_40Dette:
+  donnée identifiant_organisme contenu entier
+  donnée montant contenu argent
+
+déclaration structure RépartitionPaiementR133_40Imputation:
+  donnée identifiant_organisme contenu entier
+  donnée imputé_sur_créances_à_précompter contenu argent
+  donnée imputé_sur_cotisations_dues contenu argent
+
+déclaration champ d'application RépartitionPaiementR133_40:
+  entrée date_d_application contenu date
+  entrée montant_du_paiement contenu argent
+  entrée créances_à_précompter contenu liste de RépartitionPaiementR133_40Dette
+  entrée cotisations_dues_par_organisme contenu liste de RépartitionPaiementR133_40Dette
+  entrée volonté_expresse_contraire_de_l_employeur contenu booléen
+  résultat montant_total_des_créances_à_précompter contenu argent
+  résultat montant_total_des_cotisations_dues contenu argent
+  résultat imputation_sur_créances_à_précompter contenu argent
+  résultat solde_pour_les_cotisations contenu argent
+  résultat excédent_non_affecté contenu argent
+  résultat imputations_par_organisme contenu liste de RépartitionPaiementR133_40Imputation
+  interne ratio_créances contenu décimal
+  interne ratio_cotisations contenu décimal
+
+champ d'application RépartitionPaiementR133_40:
+  # Article R133-40, LEGIARTI000018503707 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R133-40, A2.1 : Total des créances à précompter sur la rémunération, somme de la liste reçue.
+  définition montant_total_des_créances_à_précompter égal à Argent.somme de (transforme chaque x parmi créances_à_précompter en x.montant)
+
+  # Article R133-40, A1 : Total des cotisations et contributions dues aux organismes, somme de la liste reçue.
+  définition montant_total_des_cotisations_dues égal à Argent.somme de (transforme chaque x parmi cotisations_dues_par_organisme en x.montant)
+
+  # Article R133-40, A2.1, A2.2 : Imputation prioritaire sur les créances à précompter, sauf volonté expresse contraire : minimum du paiement et du total des créances, zéro en cas d'opposition.
+  définition imputation_sur_créances_à_précompter égal à si volonté_expresse_contraire_de_l_employeur alors 0 € sinon Argent.plafond de montant_du_paiement, montant_total_des_créances_à_précompter
+
+  # Article R133-40, A2.3, A1 : Solde après créances imputé aux cotisations, plafonné à leur total.
+  définition solde_pour_les_cotisations égal à Argent.plafond de (montant_du_paiement - imputation_sur_créances_à_précompter), montant_total_des_cotisations_dues
+
+  # Article R133-40, A2.3 : Excédent au-delà des créances et des cotisations, non affecté par l'article.
+  définition excédent_non_affecté égal à montant_du_paiement - imputation_sur_créances_à_précompter - solde_pour_les_cotisations
+
+  # Article R133-40, A2.2 : Part du total des créances effectivement imputée, pour le prorata entre organismes.
+  définition ratio_créances égal à si montant_total_des_créances_à_précompter = 0 € alors 0,0 sinon décimal de imputation_sur_créances_à_précompter / décimal de montant_total_des_créances_à_précompter
+
+  # Article R133-40, A1, A2.3 : Part du total des cotisations effectivement imputée, pour le prorata entre organismes.
+  définition ratio_cotisations égal à si montant_total_des_cotisations_dues = 0 € alors 0,0 sinon décimal de solde_pour_les_cotisations / décimal de montant_total_des_cotisations_dues
+
+  # Article R133-40, A1, A2.2, A2.3 : Imputations par organisme au prorata des créances puis des cotisations, organismes des créances d'abord puis ceux des seules cotisations.
+  définition imputations_par_organisme égal à
+    (transforme chaque x parmi créances_à_précompter en RépartitionPaiementR133_40Imputation {
+      -- identifiant_organisme: x.identifiant_organisme
+      -- imputé_sur_créances_à_précompter: x.montant * ratio_créances
+      # Article R133-40, A1, A2.2, A2.3 : Imputations par organisme au prorata des créances puis des cotisations, organismes des créances d'abord puis ceux des seules cotisations.
+      -- imputé_sur_cotisations_dues: (Argent.somme de (transforme chaque y parmi cotisations_dues_par_organisme en (si y.identifiant_organisme = x.identifiant_organisme alors y.montant sinon 0 €))) * ratio_cotisations
+    })
+    ++ (transforme chaque y parmi (liste de z parmi cotisations_dues_par_organisme tel que non (existe x parmi créances_à_précompter tel que x.identifiant_organisme = z.identifiant_organisme)) en RépartitionPaiementR133_40Imputation {
+      -- identifiant_organisme: y.identifiant_organisme
+      # Article R133-40, A1, A2.2, A2.3 : Imputations par organisme au prorata des créances puis des cotisations, organismes des créances d'abord puis ceux des seules cotisations.
+      -- imputé_sur_créances_à_précompter: 0 €
+      -- imputé_sur_cotisations_dues: y.montant * ratio_cotisations
+    })
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40PaiementInsuffisantPourCréances:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40PaiementInsuffisantPourCréances:
+  # Cas d'essai synthétique (Article R133-40) : 200 sur 400 de créances : tout aux créances au prorata 3/4 et 1/4.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 200 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 300 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 600 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 400 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.excédent_non_affecté = (0 €))
+  assertion (cas.imputations_par_organisme = ([RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 1 -- imputé_sur_créances_à_précompter: 150 € -- imputé_sur_cotisations_dues: 0 € }; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 2 -- imputé_sur_créances_à_précompter: 50 € -- imputé_sur_cotisations_dues: 0 € }]))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.montant_total_des_cotisations_dues = (1 000 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_créances_à_précompter = (400 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40CréancesÉteintesSoldeProrata:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40CréancesÉteintesSoldeProrata:
+  # Cas d'essai synthétique (Article R133-40) : 900 : 400 aux créances, solde 500 aux cotisations au prorata 600/400.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 900 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 300 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 600 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 400 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.excédent_non_affecté = (0 €))
+  assertion (cas.imputations_par_organisme = ([RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 1 -- imputé_sur_créances_à_précompter: 300 € -- imputé_sur_cotisations_dues: 300 € }; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 2 -- imputé_sur_créances_à_précompter: 100 € -- imputé_sur_cotisations_dues: 200 € }]))
+  assertion (cas.solde_pour_les_cotisations = (500 €))
+  assertion (cas.montant_total_des_cotisations_dues = (1 000 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (400 €))
+  assertion (cas.montant_total_des_créances_à_précompter = (400 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40OppositionEmployeur:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40OppositionEmployeur:
+  # Cas d'essai synthétique (Article R133-40) : Volonté expresse contraire : priorité écartée, 500 au prorata des cotisations.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 500 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 300 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 600 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 400 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à vrai
+  assertion (cas.excédent_non_affecté = (0 €))
+  assertion (cas.imputations_par_organisme = ([RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 1 -- imputé_sur_créances_à_précompter: 0 € -- imputé_sur_cotisations_dues: 300 € }; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 2 -- imputé_sur_créances_à_précompter: 0 € -- imputé_sur_cotisations_dues: 200 € }]))
+  assertion (cas.solde_pour_les_cotisations = (500 €))
+  assertion (cas.montant_total_des_cotisations_dues = (1 000 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (0 €))
+  assertion (cas.montant_total_des_créances_à_précompter = (400 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40PaiementExcédentaire:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40PaiementExcédentaire:
+  # Cas d'essai synthétique (Article R133-40) : 2 000 au-delà de 400 plus 1 000 : excédent 600 non affecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 2 000 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 300 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 600 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 400 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.excédent_non_affecté = (600 €))
+  assertion (cas.imputations_par_organisme = ([RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 1 -- imputé_sur_créances_à_précompter: 300 € -- imputé_sur_cotisations_dues: 600 € }; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 2 -- imputé_sur_créances_à_précompter: 100 € -- imputé_sur_cotisations_dues: 400 € }]))
+  assertion (cas.solde_pour_les_cotisations = (1 000 €))
+  assertion (cas.montant_total_des_cotisations_dues = (1 000 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (400 €))
+  assertion (cas.montant_total_des_créances_à_précompter = (400 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40ListesVides:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40ListesVides:
+  # Cas d'essai synthétique (Article R133-40) : Aucune dette reçue : tout le paiement est excédent, aucune imputation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 100 €
+  définition cas.créances_à_précompter égal à []
+  définition cas.cotisations_dues_par_organisme égal à []
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.excédent_non_affecté = (100 €))
+  assertion (cas.imputations_par_organisme = ([]))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.montant_total_des_cotisations_dues = (0 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (0 €))
+  assertion (cas.montant_total_des_créances_à_précompter = (0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40OrganismeSeulementCotisations:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40OrganismeSeulementCotisations:
+  # Cas d'essai synthétique (Article R133-40) : Organisme 2 seulement en cotisations : il suit l'organisme 1 des créances.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 300 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 200 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.excédent_non_affecté = (0 €))
+  assertion (cas.imputations_par_organisme = ([RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 1 -- imputé_sur_créances_à_précompter: 100 € -- imputé_sur_cotisations_dues: 0 € }; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 2 -- imputé_sur_créances_à_précompter: 0 € -- imputé_sur_cotisations_dues: 200 € }]))
+  assertion (cas.solde_pour_les_cotisations = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (200 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (100 €))
+  assertion (cas.montant_total_des_créances_à_précompter = (100 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40PaiementExactementCréances:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40PaiementExactementCréances:
+  # Cas d'essai synthétique (Article R133-40) : 400 éteint exactement les créances, solde nul.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 400 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 300 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 600 € }; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 400 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.excédent_non_affecté = (0 €))
+  assertion (cas.imputations_par_organisme = ([RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 1 -- imputé_sur_créances_à_précompter: 300 € -- imputé_sur_cotisations_dues: 0 € }; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 2 -- imputé_sur_créances_à_précompter: 100 € -- imputé_sur_cotisations_dues: 0 € }]))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.montant_total_des_cotisations_dues = (1 000 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (400 €))
+  assertion (cas.montant_total_des_créances_à_précompter = (400 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleCourantCreancesSuffisantesSansSolde:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleCourantCreancesSuffisantesSansSolde:
+  # Cas d'essai synthétique (Article R133-40) : Paiement de 150 € inférieur aux créances de 200 € : tout le paiement va aux créances (priorité, pas d'opposition), rien ne reste pour les cotisations.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 150 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (150 €))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.excédent_non_affecté = (0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveuglePrioriteSuffisanteAvecSoldeEtImputations:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveuglePrioriteSuffisanteAvecSoldeEtImputations:
+  # Cas d'essai synthétique (Article R133-40) : Paiement de 300 € : créances éteintes (200 €), solde de 100 € réparti au prorata des cotisations 60 et 40, et détail par organisme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 300 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (200 €))
+  assertion (cas.solde_pour_les_cotisations = (100 €))
+  assertion (cas.excédent_non_affecté = (0 €))
+  assertion (cas.imputations_par_organisme = ([RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 1 -- imputé_sur_créances_à_précompter: 100 € -- imputé_sur_cotisations_dues: 0 € } ; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 2 -- imputé_sur_créances_à_précompter: 100 € -- imputé_sur_cotisations_dues: 0 € } ; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 3 -- imputé_sur_créances_à_précompter: 0 € -- imputé_sur_cotisations_dues: 60 € } ; RépartitionPaiementR133_40Imputation { -- identifiant_organisme: 4 -- imputé_sur_créances_à_précompter: 0 € -- imputé_sur_cotisations_dues: 40 € }]))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleExcedentNonAffecte:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleExcedentNonAffecte:
+  # Cas d'essai synthétique (Article R133-40) : Paiement de 350 € : après 200 € de créances et 100 € de cotisations, 50 € ne sont affectés à rien par l'article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 350 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (200 €))
+  assertion (cas.solde_pour_les_cotisations = (100 €))
+  assertion (cas.excédent_non_affecté = (50 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleOppositionEmployeurPrioriteTombee:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleOppositionEmployeurPrioriteTombee:
+  # Cas d'essai synthétique (Article R133-40) : Opposition expresse de l'employeur : aucune imputation sur les créances ; le paiement de 150 € va aux cotisations au prorata, plafonné à 100 €, reste 50 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 150 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à vrai
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (0 €))
+  assertion (cas.solde_pour_les_cotisations = (100 €))
+  assertion (cas.excédent_non_affecté = (50 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleBornePaiementEgalCreances:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleBornePaiementEgalCreances:
+  # Cas d'essai synthétique (Article R133-40) : Paiement exactement égal aux créances (200 €) : borne incluse, créances éteintes, aucun solde.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 200 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (200 €))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.excédent_non_affecté = (0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleBorneJusteSousCreances:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleBorneJusteSousCreances:
+  # Cas d'essai synthétique (Article R133-40) : Paiement de 199,99 € : juste en dessous des créances de 200 €, tout va aux créances, aucun solde.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 199,99 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (199,99 €))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.excédent_non_affecté = (0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleBorneJusteAuDessusCreances:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleBorneJusteAuDessusCreances:
+  # Cas d'essai synthétique (Article R133-40) : Paiement de 200,01 € : juste au-dessus des créances, le centime restant va aux cotisations.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 200,01 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (200 €))
+  assertion (cas.solde_pour_les_cotisations = (0,01 €))
+  assertion (cas.excédent_non_affecté = (0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleSansCreanceAPrecompter:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleSansCreanceAPrecompter:
+  # Cas d'essai synthétique (Article R133-40) : Aucune créance à précompter : rien n'est imputé en priorité, le paiement de 100 € va entièrement aux cotisations.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 100 €
+  définition cas.créances_à_précompter égal à []
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (0 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (0 €))
+  assertion (cas.solde_pour_les_cotisations = (100 €))
+  assertion (cas.excédent_non_affecté = (0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleSansCotisationRestantDue:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleSansCotisationRestantDue:
+  # Cas d'essai synthétique (Article R133-40) : Aucune cotisation restant due : le paiement de 100 € s'impute aux créances, aucun solde ni excédent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 100 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à []
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (0 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (100 €))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.excédent_non_affecté = (0 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveugleListesVidesExcedentTotal:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveugleListesVidesExcedentTotal:
+  # Cas d'essai synthétique (Article R133-40) : Aucune créance ni cotisation : tout le paiement de 50 € reste non affecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 50 €
+  définition cas.créances_à_précompter égal à []
+  définition cas.cotisations_dues_par_organisme égal à []
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (0 €))
+  assertion (cas.montant_total_des_cotisations_dues = (0 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (0 €))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.excédent_non_affecté = (50 €))
+
+#[test]
+déclaration champ d'application TestRépartitionPaiementR133_40AveuglePaiementNul:
+  cas champ d'application RépartitionPaiementR133_40
+
+champ d'application TestRépartitionPaiementR133_40AveuglePaiementNul:
+  # Cas d'essai synthétique (Article R133-40) : Paiement nul : aucune imputation, aucun solde, aucun excédent, quelles que soient les créances et cotisations.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.montant_du_paiement égal à 0 €
+  définition cas.créances_à_précompter égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 1 -- montant: 100 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 2 -- montant: 100 € }]
+  définition cas.cotisations_dues_par_organisme égal à [RépartitionPaiementR133_40Dette { -- identifiant_organisme: 3 -- montant: 60 € } ; RépartitionPaiementR133_40Dette { -- identifiant_organisme: 4 -- montant: 40 € }]
+  définition cas.volonté_expresse_contraire_de_l_employeur égal à faux
+  assertion (cas.montant_total_des_créances_à_précompter = (200 €))
+  assertion (cas.montant_total_des_cotisations_dues = (100 €))
+  assertion (cas.imputation_sur_créances_à_précompter = (0 €))
+  assertion (cas.solde_pour_les_cotisations = (0 €))
+  assertion (cas.excédent_non_affecté = (0 €))
+
+```

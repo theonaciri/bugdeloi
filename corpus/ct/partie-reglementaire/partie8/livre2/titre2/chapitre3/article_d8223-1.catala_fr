@@ -1,0 +1,428 @@
+#### Article D8223-1|LEGIARTI000018520690
+
+En application de l'article L. 8223-2, le salarié obtient les informations relatives à l'accomplissement par l'employeur de la déclaration préalable à l'embauche le concernant sur demande écrite. La demande du salarié contient : 1° Ses nom, prénoms, nationalité, date et lieu de naissance ; 2° Son numéro national d'identification, s'il est déjà immatriculé à la sécurité sociale ; 3° Son adresse ; 4° Sa date d'embauche et la période de travail pour laquelle l'information relative à l'accomplissement de la déclaration préalable à l'embauche est sollicitée.
+
+Interface `DemandeSalariéD8223_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatMentionD8223_1:
+  -- MentionFournie
+  -- MentionNonFournie
+  -- ÉtatMentionInconnu
+
+déclaration énumération FormeDemandeD8223_1:
+  -- DemandeÉcrite
+  -- DemandeNonÉcrite
+  -- FormeDemandeInconnue
+
+déclaration énumération ImmatriculationSécuritéSocialeD8223_1:
+  -- DéjàImmatriculé
+  -- NonImmatriculé
+  -- ImmatriculationInconnue
+
+déclaration énumération NuméroIdentificationD8223_1:
+  -- NuméroFourni
+  -- NuméroNonFourni
+  -- NuméroInconnu
+
+déclaration structure DemandeD8223_1:
+  donnée forme contenu FormeDemandeD8223_1
+  donnée nom contenu ÉtatMentionD8223_1
+  donnée prénoms contenu ÉtatMentionD8223_1
+  donnée nationalité contenu ÉtatMentionD8223_1
+  donnée date_de_naissance contenu ÉtatMentionD8223_1
+  donnée lieu_de_naissance contenu ÉtatMentionD8223_1
+  donnée numéro_national_identification contenu NuméroIdentificationD8223_1
+  donnée adresse contenu ÉtatMentionD8223_1
+  donnée date_d_embauche contenu ÉtatMentionD8223_1
+  donnée période_de_travail contenu ÉtatMentionD8223_1
+
+déclaration énumération ContenuDemandeD8223_1:
+  -- ContenuComplet
+  -- ContenuIncomplet
+  -- ContenuÀQualifier
+
+déclaration énumération LectureDemandeIncomplèteD8223_1:
+  -- LettreSeuleSuffit
+  -- ContenuExigé
+
+déclaration énumération DroitInformationD8223_1:
+  -- DroitOuvert
+  -- DroitNonOuvert
+  -- DroitÀQualifier
+
+déclaration champ d'application DemandeSalariéD8223_1:
+  entrée date_d_application contenu date
+  entrée demande contenu DemandeD8223_1
+  entrée immatriculation_sécurité_sociale contenu ImmatriculationSécuritéSocialeD8223_1
+  entrée appréciation_lecture_demande_incomplète contenu optionnel de LectureDemandeIncomplèteD8223_1
+  résultat contenu_demande contenu ContenuDemandeD8223_1
+  résultat droit_à_l_information contenu DroitInformationD8223_1
+  interne mention_manquante contenu booléen
+  interne mention_inconnue contenu booléen
+
+champ d'application DemandeSalariéD8223_1:
+  # Article D8223-1, LEGIARTI000018520690 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D8223-1, A2, A3, A4, A5, A6 : Une mention exigée manque si l'une des huit mentions inconditionnelles est non fournie, ou si le numéro national d'identification est non fourni alors que le salarié est déjà immatriculé (2°).
+  définition mention_manquante égal à
+    demande.nom = MentionNonFournie ou demande.prénoms = MentionNonFournie ou demande.nationalité = MentionNonFournie ou demande.date_de_naissance = MentionNonFournie ou demande.lieu_de_naissance = MentionNonFournie ou demande.adresse = MentionNonFournie ou demande.date_d_embauche = MentionNonFournie ou demande.période_de_travail = MentionNonFournie ou (immatriculation_sécurité_sociale = DéjàImmatriculé et demande.numéro_national_identification = NuméroNonFourni)
+
+  # Article D8223-1, A2, A3, A4, A5, A6 : Une mention exigée est inconnue si l'une des huit mentions est d'état inconnu, ou si le numéro est inconnu chez un déjà immatriculé, ou si l'immatriculation est inconnue sans numéro fourni ; inconnu ne vaut jamais absence.
+  définition mention_inconnue égal à
+    demande.nom = ÉtatMentionInconnu ou demande.prénoms = ÉtatMentionInconnu ou demande.nationalité = ÉtatMentionInconnu ou demande.date_de_naissance = ÉtatMentionInconnu ou demande.lieu_de_naissance = ÉtatMentionInconnu ou demande.adresse = ÉtatMentionInconnu ou demande.date_d_embauche = ÉtatMentionInconnu ou demande.période_de_travail = ÉtatMentionInconnu ou (immatriculation_sécurité_sociale = DéjàImmatriculé et demande.numéro_national_identification = NuméroInconnu) ou (immatriculation_sécurité_sociale = ImmatriculationInconnue et non (demande.numéro_national_identification = NuméroFourni))
+
+  # Article D8223-1, A1, A2 : Contenu incomplet si demande non écrite ou mention exigée manquante établie ; sinon à qualifier si forme ou mention inconnue, ou avant le 2008-05-01, version non applicable ; sinon complet.
+  définition contenu_demande égal à
+    si date_d_application < |2008-05-01| alors ContenuÀQualifier
+    sinon si demande.forme = DemandeNonÉcrite ou mention_manquante alors ContenuIncomplet
+    sinon si demande.forme = FormeDemandeInconnue ou mention_inconnue alors ContenuÀQualifier
+    sinon ContenuComplet
+
+  # Article D8223-1, A1, A2 : Droit non ouvert si demande non écrite ; à qualifier si forme inconnue, contenu à qualifier, version non applicable, ou demande écrite incomplète sans lecture choisie ; ouvert si contenu complet, ou incomplet avec la lecture LettreSeuleSuffit ; non ouvert …
+  définition droit_à_l_information égal à
+    si date_d_application < |2008-05-01| alors DroitÀQualifier
+    sinon si demande.forme = DemandeNonÉcrite alors DroitNonOuvert
+    sinon si demande.forme = FormeDemandeInconnue alors DroitÀQualifier
+    sinon si contenu_demande = ContenuÀQualifier alors DroitÀQualifier
+    sinon si contenu_demande = ContenuComplet alors DroitOuvert
+    sinon selon appréciation_lecture_demande_incomplète sous forme
+      -- Présent contenu lecture : (selon lecture sous forme
+        -- LettreSeuleSuffit : DroitOuvert
+        -- ContenuExigé : DroitNonOuvert)
+      -- Absent : DroitÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1ComplèteDéjàImmatriculé:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1ComplèteDéjàImmatriculé:
+  # Cas d'essai synthétique (Article D8223-1) : Demande écrite avec les neuf mentions, salarié déjà immatriculé : contenu complet et droit ouvert sans lecture à choisir.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuComplet))
+  assertion (cas.droit_à_l_information = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1ComplèteNonImmatriculéSansNuméro:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1ComplèteNonImmatriculéSansNuméro:
+  # Cas d'essai synthétique (Article D8223-1) : Le 2° n'exige le numéro que si le salarié est déjà immatriculé ; non immatriculé sans numéro, la demande écrite complète ouvre le droit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroNonFourni }
+  définition cas.immatriculation_sécurité_sociale égal à NonImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuComplet))
+  assertion (cas.droit_à_l_information = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1NonImmatriculéNuméroInconnu:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1NonImmatriculéNuméroInconnu:
+  # Cas d'essai synthétique (Article D8223-1) : Non immatriculé, le numéro est sans objet : son état inconnu ne peut pas rendre le contenu à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroInconnu }
+  définition cas.immatriculation_sécurité_sociale égal à NonImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuComplet))
+  assertion (cas.droit_à_l_information = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1DemandeNonÉcriteComplète:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1DemandeNonÉcriteComplète:
+  # Cas d'essai synthétique (Article D8223-1) : La condition expresse est la demande écrite : même avec toutes les mentions, une demande non écrite n'ouvre pas le droit et le contenu est incomplet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeNonÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1SansAdresseLectureAbsente:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1SansAdresseLectureAbsente:
+  # Cas d'essai synthétique (Article D8223-1) : Demande écrite sans adresse, aucune lecture choisie : le contenu est incomplet mais l'effet sur le droit est à qualifier, le texte ne sanctionnant pas expressément l'omission.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionNonFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1SansAdresseLettreSeuleSuffit:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1SansAdresseLettreSeuleSuffit:
+  # Cas d'essai synthétique (Article D8223-1) : Lecture LettreSeuleSuffit : la seule forme écrite ouvre le droit malgré l'adresse manquante, contenu incomplet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionNonFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Présent contenu LettreSeuleSuffit
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1SansAdresseContenuExigé:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1SansAdresseContenuExigé:
+  # Cas d'essai synthétique (Article D8223-1) : Lecture ContenuExigé : l'adresse exigée au 3° manquant, le droit n'est pas ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionNonFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Présent contenu ContenuExigé
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1NomInconnu:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1NomInconnu:
+  # Cas d'essai synthétique (Article D8223-1) : Présence du nom non établie : inconnu ne vaut pas absence, contenu et droit à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: ÉtatMentionInconnu -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuÀQualifier))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1FormeInconnueMentionsComplètes:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1FormeInconnueMentionsComplètes:
+  # Cas d'essai synthétique (Article D8223-1) : Forme écrite non établie : même mentions complètes, on ne peut conclure ni au contenu complet ni au droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: FormeDemandeInconnue -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuÀQualifier))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1FormeInconnueEtAdresseManquante:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1FormeInconnueEtAdresseManquante:
+  # Cas d'essai synthétique (Article D8223-1) : Adresse manquante établie : contenu incomplet ; mais forme inconnue, donc droit à qualifier même si la lecture LettreSeuleSuffit est choisie, car une demande non écrite n'ouvrirait pas le droit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: FormeDemandeInconnue -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionNonFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Présent contenu LettreSeuleSuffit
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1ImmatriculationInconnueNuméroFourni:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1ImmatriculationInconnueNuméroFourni:
+  # Cas d'essai synthétique (Article D8223-1) : Numéro fourni : que le salarié soit ou non déjà immatriculé, l'exigence du 2° est satisfaite, demande complète et droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à ImmatriculationInconnue
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuComplet))
+  assertion (cas.droit_à_l_information = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1ImmatriculationInconnueSansNuméro:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1ImmatriculationInconnueSansNuméro:
+  # Cas d'essai synthétique (Article D8223-1) : Immatriculation inconnue et numéro non fourni : si déjà immatriculé le contenu serait incomplet, sinon complet ; à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroNonFourni }
+  définition cas.immatriculation_sécurité_sociale égal à ImmatriculationInconnue
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuÀQualifier))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1ImmatriculationEtNuméroInconnus:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1ImmatriculationEtNuméroInconnus:
+  # Cas d'essai synthétique (Article D8223-1) : Double inconnue sur le 2° : contenu et droit à qualifier, l'inconnu ne vaut pas non.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroInconnu }
+  définition cas.immatriculation_sécurité_sociale égal à ImmatriculationInconnue
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuÀQualifier))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1DéjàImmatriculéNuméroInconnu:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1DéjàImmatriculéNuméroInconnu:
+  # Cas d'essai synthétique (Article D8223-1) : Déjà immatriculé, présence du numéro non établie : contenu et droit à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroInconnu }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuÀQualifier))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1DéjàImmatriculéSansNuméro:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1DéjàImmatriculéSansNuméro:
+  # Cas d'essai synthétique (Article D8223-1) : Déjà immatriculé sans numéro : mention du 2° manquante, contenu incomplet, droit à qualifier sans lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroNonFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1ManquanteEtInconnueContenuExigé:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1ManquanteEtInconnueContenuExigé:
+  # Cas d'essai synthétique (Article D8223-1) : Adresse manquante établie et nom inconnu : le contenu est incomplet car l'absence établie décide ; lecture ContenuExigé, droit non ouvert malgré l'inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: ÉtatMentionInconnu -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- adresse: MentionNonFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie -- numéro_national_identification: NuméroFourni }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Présent contenu ContenuExigé
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitNonOuvert))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleCompletImmatricule:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleCompletImmatricule:
+  # Cas d'essai synthétique (Article D8223-1) : Demande écrite avec toutes les mentions, salarié déjà immatriculé avec son numéro : contenu complet, droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroFourni -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuComplet))
+  assertion (cas.droit_à_l_information = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleCompletNonImmatricule:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleCompletNonImmatricule:
+  # Cas d'essai synthétique (Article D8223-1) : Salarié non immatriculé : le numéro n'est pas exigé (2°), la demande est complète, droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroNonFourni -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à NonImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuComplet))
+  assertion (cas.droit_à_l_information = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleAdresseAbsenteLettreSuffit:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleAdresseAbsenteLettreSuffit:
+  # Cas d'essai synthétique (Article D8223-1) : Demande écrite sans adresse, lecture LettreSeuleSuffit choisie : droit ouvert, contenu incomplet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroNonFourni -- adresse: MentionNonFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à NonImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Présent contenu LettreSeuleSuffit
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleAdresseAbsenteContenuExigé:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleAdresseAbsenteContenuExigé:
+  # Cas d'essai synthétique (Article D8223-1) : Même demande, lecture ContenuExigé : la mention manquante ferme le droit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroNonFourni -- adresse: MentionNonFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à NonImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Présent contenu ContenuExigé
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleAdresseAbsenteLectureNonChoisie:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleAdresseAbsenteLectureNonChoisie:
+  # Cas d'essai synthétique (Article D8223-1) : Demande écrite incomplète sans lecture choisie : le droit reste à qualifier, pas fermé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroNonFourni -- adresse: MentionNonFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à NonImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleDemandeNonÉcrite:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleDemandeNonÉcrite:
+  # Cas d'essai synthétique (Article D8223-1) : Demande non écrite : la condition expresse de l'article manque, droit non ouvert quelle que soit la lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeNonÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroNonFourni -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à NonImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Présent contenu LettreSeuleSuffit
+  assertion (cas.contenu_demande = (ContenuIncomplet))
+  assertion (cas.droit_à_l_information = (DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleNuméroInconnuPourImmatricule:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleNuméroInconnuPourImmatricule:
+  # Cas d'essai synthétique (Article D8223-1) : Salarié déjà immatriculé dont le numéro est inconnu : le contenu ne peut être tranché.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroInconnu -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à DéjàImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuÀQualifier))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleImmatriculationInconnueSansNuméro:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleImmatriculationInconnueSansNuméro:
+  # Cas d'essai synthétique (Article D8223-1) : Immatriculation inconnue et numéro inconnu : rien ne permet de trancher, donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: DemandeÉcrite -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroInconnu -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à ImmatriculationInconnue
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuÀQualifier))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestDemandeSalariéD8223_1AveugleFormeInconnue:
+  cas champ d'application DemandeSalariéD8223_1
+
+champ d'application TestDemandeSalariéD8223_1AveugleFormeInconnue:
+  # Cas d'essai synthétique (Article D8223-1) : Forme de la demande non établie : la règle 2 de l'interface donne contenu à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.demande égal à DemandeD8223_1 { -- forme: FormeDemandeInconnue -- nom: MentionFournie -- prénoms: MentionFournie -- nationalité: MentionFournie -- date_de_naissance: MentionFournie -- lieu_de_naissance: MentionFournie -- numéro_national_identification: NuméroNonFourni -- adresse: MentionFournie -- date_d_embauche: MentionFournie -- période_de_travail: MentionFournie }
+  définition cas.immatriculation_sécurité_sociale égal à NonImmatriculé
+  définition cas.appréciation_lecture_demande_incomplète égal à Absent
+  assertion (cas.contenu_demande = (ContenuÀQualifier))
+  assertion (cas.droit_à_l_information = (DroitÀQualifier))
+
+```
