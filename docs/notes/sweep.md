@@ -603,3 +603,34 @@ un renvoi sans rapport avec la période mentionnée ailleurs dans le même artic
 
 Un seul candidat `REF_MORTE` de sous-type `subdivision_abrogee` est retenu par couple de versions.
 Le certificat conserve le premier renvoi retenu, le passage, les dates et les empreintes des deux textes.
+
+## Organismes dissous (#1470, expérimental)
+
+`bun packages/sweep/src/organismes-a-blanc.ts` lit la base locale `bugdeloi` par
+`psql` en transaction READ ONLY. La sortie standard contient un objet JSON par couple
+version d’article et organisme, la sortie d’erreur les effectifs. Aucun enregistrement,
+aucune inscription dans DETECTORS. Le sous-type proposé `organisme_dissous` désigne
+une attribution explicite à un organisme nommé en toutes lettres, dans une version
+en vigueur à une date de projection égale ou postérieure à sa dissolution documentée.
+Aucun type public ne couvre actuellement ce cas. Le transfert ne permet pas à lui seul
+de conclure qui exerce chaque mission.
+
+Le registre 1.0.0 reprend les noms des textes de dissolution, sans alias ni sigles.
+La recherche tolère casse, espaces et apostrophes typographiques. Elle exige une
+tournure d’attribution reconnue et écarte les mentions historiques et de transfert
+par indices dans la même phrase. Elle peut manquer une formulation ou un nom
+accentué différemment, ou ignorer une restriction portée par une autre phrase.
+
+Projection du 26/12/2026, lecture manuelle de tous les candidats Acsé
+([loi, art. 14 I](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000030024249/2015-01-01)) :
+
+- LEGIARTI000006904945, D. 121-27, délivrance de l’agrément.
+- LEGIARTI000006904948, D. 121-30, contrôle de la formation.
+- LEGIARTI000006904950, D. 121-32, tenue du registre.
+- LEGIARTI000006904952, D. 121-33, financement.
+- LEGIARTI000021431100, D. 5134-157, versement de l’aide.
+
+Aucune fausse alerte observée sur ces cinq désignations. Aucun candidat pour
+[Plaine de France](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000033724174),
+[les deux établissements de La Défense](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000034567572)
+ou [le palais de justice de Paris](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000037879371).
