@@ -795,6 +795,25 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
   return erreurs
 }
 
+/**
+ * Une durée reçue se compte en jours (ou semaines) ou en mois (ou années) : Catala n'ordonne pas les uns par rapport aux autres.
+ * Seule compte l'unité annoncée comme telle, « en mois », « en mois ou en années », « nombre de jours ». « À compter du jour de la
+ * notification » ou « moins de 18 ans » n'en sont pas une.
+ */
+export function uniteDeDuree(sens: string): 'jours' | 'mois' | null {
+  const UNITE = '(?:jours?|semaines?|mois|trimestres?|semestres?|ans?|années?)'
+  const annonces = sens.matchAll(
+    new RegExp(
+      `(?<![\\p{L}])(?:en|unités?\\s*:?|\\((?=jours|semaines|mois|trimestres|semestres|ans|années)|nombre (?:\\p{L}+ ){0,2}(?:de|d['’]))\\s*(${UNITE}(?:\\s*(?:,|ou|et|/)\\s*(?:en |de |d['’])?${UNITE})*)(?![\\p{L}])`,
+      'giu',
+    ),
+  )
+  const unites = [...annonces].map((m) => m[1] ?? '').join(' ')
+  const jours = /jour|semaine/iu.test(unites)
+  const mois = /mois|trimestre|semestre|(?<![\p{L}])an/iu.test(unites)
+  return jours === mois ? null : jours ? 'jours' : 'mois'
+}
+
 export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[]): Erreur[] {
   const erreurs = [...controlerClassement(form, segments, mesures), ...controlerEffets(form, segments)]
   const refuse = (code: string, message: string) => erreurs.push({ code, message })
@@ -890,6 +909,11 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
       else if (nomReserve(c.nom)) refuse('NOM_RESERVE', motReserve(c.nom))
       else if (noms.has(nom)) refuse('NOM_DOUBLE', `« ${nom} » est donné deux fois.`)
       noms.add(nom)
+      if (liste === 'entrée' && lireType(c.type, connus)?.base === 'durée' && !uniteDeDuree(c.sens))
+        refuse(
+          'DUREE_SANS_UNITE',
+          `L'entrée « ${c.nom} » : dis dans « sens » en quoi cette durée se compte, « en jours » ou « en mois ou en années », jamais les deux. Catala s'arrête quand il compare des jours à des mois, et 90 jours ne font pas toujours trois mois. Si le texte fait courir la durée d'un événement, reçois plutôt les dates.`,
+        )
       verifieType(`${liste} ${c.nom}`, c.type, undefined, c)
       if (c.sens.length < 10)
         refuse(
