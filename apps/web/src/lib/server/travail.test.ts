@@ -131,6 +131,9 @@ test('un article pénal rappelle que ses faits matériels ne font pas une culpab
     'Les inspecteurs constatent les contraventions par procès-verbal.',
     'Le tribunal de police connaît des contraventions de la cinquième classe.',
     'Le contrevenant est passible d’une amende administrative.',
+    'La durée de la détention provisoire est déduite de la peine d’emprisonnement prononcée.',
+    'Le juge peut suspendre l’exécution de la peine d’emprisonnement.',
+    'Le manquement est puni d’une amende administrative.',
   ])
     expect(consigne(t)).toBe(false)
 })
