@@ -1,0 +1,618 @@
+#### Article R7123-36|LEGIARTI000018521552
+
+Le garant qui a payé les sommes définies à l'article R. 7123-20 est subrogé, à due concurrence, dans tous les droits des salariés, des organismes de sécurité sociale et des institutions sociales contre l'agence de mannequins. Le garant informe l'utilisateur intéressé ainsi que le préfet du paiement de ces sommes.
+
+Interface `R7123_36SubrogationDuGarant@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération R7123_36PaiementDuGarant:
+  -- PaiementEffectué contenu argent
+  -- PaiementNonEffectué
+  -- PaiementInconnu
+
+déclaration énumération R7123_36LectureDuPlafond:
+  -- PlafondParLesDroits
+  -- PlafondParLePaiementSeul
+
+déclaration énumération R7123_36ÉtatDInformation:
+  -- InformationFaite
+  -- InformationNonFaite
+  -- InformationInconnue
+
+déclaration énumération R7123_36Destinataire:
+  -- UtilisateurIntéressé
+  -- Préfet
+
+déclaration énumération R7123_36Subrogation:
+  -- SubrogationSansObjet
+  -- SubrogationAcquise contenu argent
+  -- SubrogationÀQualifier
+
+déclaration énumération R7123_36ConstatDInformation:
+  -- InformationSansObjet
+  -- InformationComplète
+  -- InformationIncomplète
+  -- InformationÀQualifier
+
+déclaration champ d'application R7123_36SubrogationDuGarant:
+  entrée date_d_application contenu date
+  entrée paiement_du_garant contenu R7123_36PaiementDuGarant
+  entrée droits_totaux_contre_l_agence contenu optionnel de argent
+  entrée appréciation_plafond_par_les_droits contenu optionnel de R7123_36LectureDuPlafond
+  entrée information_utilisateur contenu R7123_36ÉtatDInformation
+  entrée information_préfet contenu R7123_36ÉtatDInformation
+  résultat subrogation contenu R7123_36Subrogation
+  résultat constat_information contenu R7123_36ConstatDInformation
+  résultat destinataires_non_informés contenu liste de R7123_36Destinataire
+  interne paiement_fait contenu booléen
+  interne paiement_inconnu contenu booléen
+  interne plafond_droits contenu booléen
+  interne plafond_paiement contenu booléen
+  interne utilisateur_non_informé contenu booléen
+  interne préfet_non_informé contenu booléen
+  interne utilisateur_inconnu contenu booléen
+  interne préfet_inconnu contenu booléen
+
+champ d'application R7123_36SubrogationDuGarant:
+  # Article R7123-36, LEGIARTI000018521552 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7123-36, A1 : Paiement du garant effectué.
+  définition paiement_fait égal à
+    selon paiement_du_garant sous forme
+    -- PaiementEffectué contenu p : vrai
+    -- n'importe quel : faux
+
+  # Article R7123-36, A1 : Paiement inconnu.
+  définition paiement_inconnu égal à
+    selon paiement_du_garant sous forme
+    -- PaiementInconnu : vrai
+    -- n'importe quel : faux
+
+  # Article R7123-36, A1 : Lecture plafond par les droits retenue.
+  définition plafond_droits égal à
+    selon appréciation_plafond_par_les_droits sous forme
+    -- Présent contenu l : (selon l sous forme
+        -- PlafondParLesDroits : vrai
+        -- PlafondParLePaiementSeul : faux)
+    -- Absent : faux
+
+  # Article R7123-36, A1 : Lecture plafond par le paiement seul retenue.
+  définition plafond_paiement égal à
+    selon appréciation_plafond_par_les_droits sous forme
+    -- Présent contenu l : (selon l sous forme
+        -- PlafondParLesDroits : faux
+        -- PlafondParLePaiementSeul : vrai)
+    -- Absent : faux
+
+  # Article R7123-36, A2 : Utilisateur intéressé non informé établi.
+  définition utilisateur_non_informé égal à
+    selon information_utilisateur sous forme
+    -- InformationNonFaite : vrai
+    -- n'importe quel : faux
+
+  # Article R7123-36, A2 : Préfet non informé établi.
+  définition préfet_non_informé égal à
+    selon information_préfet sous forme
+    -- InformationNonFaite : vrai
+    -- n'importe quel : faux
+
+  # Article R7123-36, A2 : Information de l'utilisateur inconnue.
+  définition utilisateur_inconnu égal à
+    selon information_utilisateur sous forme
+    -- InformationInconnue : vrai
+    -- n'importe quel : faux
+
+  # Article R7123-36, A2 : Information du préfet inconnue.
+  définition préfet_inconnu égal à
+    selon information_préfet sous forme
+    -- InformationInconnue : vrai
+    -- n'importe quel : faux
+
+  # Article R7123-36, A1 : Subrogation à due concurrence : sans paiement sans objet, paiement inconnu à qualifier ; lecture paiement seul : le paiement ; lecture droits : le moindre du paiement et des droits, à qualifier si droits inconnus ; sans lecture, concordance seulement si …
+  définition subrogation égal à
+    si non paiement_fait et non paiement_inconnu alors SubrogationSansObjet
+    sinon si paiement_inconnu alors SubrogationÀQualifier
+    sinon selon paiement_du_garant sous forme
+    -- PaiementEffectué contenu p :
+      (si plafond_paiement alors SubrogationAcquise contenu p
+       sinon si plafond_droits alors
+         (selon droits_totaux_contre_l_agence sous forme
+          -- Présent contenu d : SubrogationAcquise contenu (si p <= d alors p sinon d)
+          -- Absent : SubrogationÀQualifier)
+       # Article R7123-36, A1 : Subrogation à due concurrence : sans paiement sans objet, paiement inconnu à qualifier ; lecture paiement seul : le paiement ; lecture droits : le moindre du paiement et des droits, à qualifier si droits inconnus ; sans lecture, concordance seulement si …
+       sinon si p = 0 € alors SubrogationAcquise contenu 0 €
+       sinon selon droits_totaux_contre_l_agence sous forme
+       -- Présent contenu d : (si d >= p alors SubrogationAcquise contenu p
+           sinon SubrogationÀQualifier)
+       -- Absent : SubrogationÀQualifier)
+    -- n'importe quel : SubrogationÀQualifier
+
+  # Article R7123-36, A2 : Constat d'information : sans objet sans paiement, à qualifier si paiement ou information inconnus, incomplète dès un destinataire non informé, complète si les deux sont informés.
+  définition constat_information égal à
+    si non paiement_fait et non paiement_inconnu alors InformationSansObjet
+    sinon si paiement_inconnu alors InformationÀQualifier
+    sinon si utilisateur_non_informé ou préfet_non_informé alors InformationIncomplète
+    sinon si utilisateur_inconnu ou préfet_inconnu alors InformationÀQualifier
+    sinon InformationComplète
+
+  # Article R7123-36, A2 : Destinataires non informés, dans l'ordre du texte ; inconnus jamais listés ; vide sans paiement.
+  définition destinataires_non_informés égal à
+    si non paiement_fait et non paiement_inconnu alors []
+    sinon si utilisateur_non_informé et préfet_non_informé alors [UtilisateurIntéressé; Préfet]
+    sinon si utilisateur_non_informé alors [UtilisateurIntéressé]
+    sinon si préfet_non_informé alors [Préfet]
+    sinon []
+```
+
+```catala
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantPlafondDroitsInférieur:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantPlafondDroitsInférieur:
+  # Cas d'essai synthétique (Article R7123-36) : Payé 1 000, droits 600, lecture droits : subrogation 600.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 600 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 600 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantPlafondDroitsSupérieur:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantPlafondDroitsSupérieur:
+  # Cas d'essai synthétique (Article R7123-36) : Payé 1 000, droits 1 500 : subrogation 1 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 1500 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 1000 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantPlafondPaiementSeul:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantPlafondPaiementSeul:
+  # Cas d'essai synthétique (Article R7123-36) : Lecture paiement seul : 1 000 malgré des droits de 600.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 600 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLePaiementSeul
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 1000 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantSansLectureConcordance:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantSansLectureConcordance:
+  # Cas d'essai synthétique (Article R7123-36) : Droits 1 000 égaux au paiement : les lectures concordent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 1000 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 1000 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantSansLectureDivergence:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantSansLectureDivergence:
+  # Cas d'essai synthétique (Article R7123-36) : Droits 600 inférieurs au paiement : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 600 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationÀQualifier))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantSansLectureDroitsInconnus:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantSansLectureDroitsInconnus:
+  # Cas d'essai synthétique (Article R7123-36) : Droits inconnus sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Absent
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationÀQualifier))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantPaiementNulDroitsInconnus:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantPaiementNulDroitsInconnus:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement nul : subrogation nulle sous les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 0 €
+  définition cas.droits_totaux_contre_l_agence égal à Absent
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 0 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantPasDePaiement:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantPasDePaiement:
+  # Cas d'essai synthétique (Article R7123-36) : Sans paiement : subrogation et information sans objet, liste vide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementNonEffectué
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 600 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationNonFaite
+  définition cas.information_préfet égal à InformationNonFaite
+  assertion (cas.subrogation = (SubrogationSansObjet))
+  assertion (cas.constat_information = (InformationSansObjet))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantPaiementInconnu:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantPaiementInconnu:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement inconnu : à qualifier ; non informés listés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementInconnu
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 600 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationNonFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationÀQualifier))
+  assertion (cas.constat_information = (InformationÀQualifier))
+  assertion (cas.destinataires_non_informés = ([UtilisateurIntéressé]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantInformationIncomplèteDeux:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantInformationIncomplèteDeux:
+  # Cas d'essai synthétique (Article R7123-36) : Aucun destinataire informé : incomplète, liste dans l'ordre du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 1500 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationNonFaite
+  définition cas.information_préfet égal à InformationNonFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 1000 €))
+  assertion (cas.constat_information = (InformationIncomplète))
+  assertion (cas.destinataires_non_informés = ([UtilisateurIntéressé; Préfet]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantManquementLEmporteSurInconnu:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantManquementLEmporteSurInconnu:
+  # Cas d'essai synthétique (Article R7123-36) : Préfet non informé, utilisateur inconnu : incomplète, seul le préfet listé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 1500 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationInconnue
+  définition cas.information_préfet égal à InformationNonFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 1000 €))
+  assertion (cas.constat_information = (InformationIncomplète))
+  assertion (cas.destinataires_non_informés = ([Préfet]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantInformationInconnueSeule:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantInformationInconnueSeule:
+  # Cas d'essai synthétique (Article R7123-36) : Aucun manquement établi, un inconnu : à qualifier, liste vide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 1000 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 1500 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationInconnue
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 1000 €))
+  assertion (cas.constat_information = (InformationÀQualifier))
+  assertion (cas.destinataires_non_informés = ([]))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveuglePaiementNonEffectueSansObjet:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveuglePaiementNonEffectueSansObjet:
+  # Cas d'essai synthétique (Article R7123-36) : Le garant n'a pas payé : aucune subrogation, aucun constat d'information, aucune liste de destinataires non informés, meme si l'information est non faite ou inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementNonEffectué
+  définition cas.droits_totaux_contre_l_agence égal à Absent
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationNonFaite
+  définition cas.information_préfet égal à InformationInconnue
+  assertion (cas.subrogation = (SubrogationSansObjet))
+  assertion (cas.constat_information = (InformationSansObjet))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveuglePaiementInconnu:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveuglePaiementInconnu:
+  # Cas d'essai synthétique (Article R7123-36) : On ne sait pas si le garant a payé : subrogation et constat à qualifier ; le destinataire dont l'information est non faite est listé, l'inconnu n'y figure jamais.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementInconnu
+  définition cas.droits_totaux_contre_l_agence égal à Absent
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationNonFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationÀQualifier))
+  assertion (cas.constat_information = (InformationÀQualifier))
+  assertion (cas.destinataires_non_informés = ([UtilisateurIntéressé]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsSuperieursAuPaiementSansLecture:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsSuperieursAuPaiementSansLecture:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, droits de 150 euros, aucune lecture choisie : les deux lectures donnent 100 euros, subrogation acquise a 100 euros ; information complete des deux destinataires.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 150 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsEgauxAuPaiementSansLecture:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsEgauxAuPaiementSansLecture:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, droits de 100 euros, aucune lecture : borne d'egalite, les deux lectures concordent a 100 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsInferieursAuPaiementSansLecture:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsInferieursAuPaiementSansLecture:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 150 euros, droits de 100 euros, aucune lecture : les lectures divergent (150 ou 100 euros), subrogation a qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 150 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationÀQualifier))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleLecturePlafondParLePaiementSeul:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleLecturePlafondParLePaiementSeul:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 150 euros, droits de 100 euros, lecture du plafond par le paiement seul : subrogation acquise pour 150 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 150 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLePaiementSeul
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 150 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleLecturePlafondParLesDroits:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleLecturePlafondParLesDroits:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 150 euros, droits de 100 euros, lecture du plafond par les droits : subrogation plafonnee a 100 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 150 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsInconnusPaiementPositifSansLecture:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsInconnusPaiementPositifSansLecture:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, droits inconnus, aucune lecture : les lectures divergent, subrogation a qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Absent
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationÀQualifier))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveuglePaiementNulDroitsInconnusSansLecture:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveuglePaiementNulDroitsInconnusSansLecture:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 0 euro, droits inconnus, aucune lecture : les deux lectures donnent 0 euro, subrogation acquise a 0 euro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 0 €
+  définition cas.droits_totaux_contre_l_agence égal à Absent
+  définition cas.appréciation_plafond_par_les_droits égal à Absent
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 0 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsInconnusLecturePaiementSeul:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsInconnusLecturePaiementSeul:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, droits inconnus, lecture du plafond par le paiement seul : le montant paye suffit, subrogation acquise a 100 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Absent
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLePaiementSeul
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsInconnusLectureParLesDroits:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleDroitsInconnusLectureParLesDroits:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, droits inconnus, lecture du plafond par les droits : le plafond ne peut pas etre calcule, subrogation a qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Absent
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationÀQualifier))
+  assertion (cas.constat_information = (InformationComplète))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleInformationUtilisateurNonFaite:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleInformationUtilisateurNonFaite:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, droits de 100 euros, utilisateur non informe et prefet informe : constat incomplet, seul l'utilisateur est dans la liste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationNonFaite
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationIncomplète))
+  assertion (cas.destinataires_non_informés = ([UtilisateurIntéressé]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleInformationPrefetNonFaite:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleInformationPrefetNonFaite:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, droits de 100 euros, utilisateur informe et prefet non informe : constat incomplet, seul le prefet est dans la liste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationFaite
+  définition cas.information_préfet égal à InformationNonFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationIncomplète))
+  assertion (cas.destinataires_non_informés = ([Préfet]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleManquementEtInformationInconnue:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleManquementEtInformationInconnue:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, utilisateur non informe et prefet inconnu : le manquement constate l'emporte sur l'inconnu, constat incomplet et seul l'utilisateur est liste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationNonFaite
+  définition cas.information_préfet égal à InformationInconnue
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationIncomplète))
+  assertion (cas.destinataires_non_informés = ([UtilisateurIntéressé]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleInformationInconnueSansManquement:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleInformationInconnueSansManquement:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, utilisateur inconnu et prefet informe : aucun manquement constate mais un destinataire inconnu, constat a qualifier, liste vide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationInconnue
+  définition cas.information_préfet égal à InformationFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationÀQualifier))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleDeuxInformationsInconnues:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleDeuxInformationsInconnues:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, les deux destinataires sont d'etat inconnu : constat a qualifier, aucun destinataire non informe n'est liste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationInconnue
+  définition cas.information_préfet égal à InformationInconnue
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationÀQualifier))
+  assertion (cas.destinataires_non_informés = ([]))
+
+#[test]
+déclaration champ d'application TestR7123_36SubrogationDuGarantAveugleDeuxDestinatairesNonInformes:
+  cas champ d'application R7123_36SubrogationDuGarant
+
+champ d'application TestR7123_36SubrogationDuGarantAveugleDeuxDestinatairesNonInformes:
+  # Cas d'essai synthétique (Article R7123-36) : Paiement de 100 euros, ni l'utilisateur ni le prefet ne sont informes : constat incomplet et liste des deux dans l'ordre du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.paiement_du_garant égal à PaiementEffectué contenu 100 €
+  définition cas.droits_totaux_contre_l_agence égal à Présent contenu 100 €
+  définition cas.appréciation_plafond_par_les_droits égal à Présent contenu PlafondParLesDroits
+  définition cas.information_utilisateur égal à InformationNonFaite
+  définition cas.information_préfet égal à InformationNonFaite
+  assertion (cas.subrogation = (SubrogationAcquise contenu 100 €))
+  assertion (cas.constat_information = (InformationIncomplète))
+  assertion (cas.destinataires_non_informés = ([UtilisateurIntéressé; Préfet]))
+
+```
