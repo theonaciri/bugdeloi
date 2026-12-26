@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-
 /**
  * Contrôle léger du corpus Catala (sans PostgreSQL requis), conçu pour les contributeurs externes
  * et la CI GitHub Actions sur les Pull Requests touchant `corpus/`.

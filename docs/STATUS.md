@@ -1079,6 +1079,6 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 
 ### 26/12/2026 — Invariants d’entrée (#1456, openai)
 
-- Dépôt et diff des traductions uniquement. Sur 75053c39a, 52 contraintes reconnues, 42 couvertes, 10 absentes dans 8 fichiers.
-- Relecture de 25 contraintes tirées parmi 27 absences (stock, avant #1474 et trois PR de #1456), aucune fausse alerte relevée. Le stock seul ne fournit pas 25 absences.
+- Dépôt et diff des traductions uniquement. Sur 75053c39a, 51 contraintes reconnues, 42 couvertes, 9 absentes dans 7 fichiers.
+- Relecture de 25 contraintes tirées parmi 26 absences (stock, avant #1474 et trois PR de #1456), aucune fausse alerte relevée. Le stock seul ne fournit pas 25 absences. Après relecture, les fiches qui donnent une réponse hors domaine sont écartées (dont R221-66, fausse alerte initiale).
 - Limite : reconnaissance syntaxique de formulations et d’assertions usuelles. Une expression équivalente écrite autrement peut échapper au contrôle.

@@ -33,7 +33,7 @@ test('L2344-3, sièges et champs de listes distincts', () => {
   ).toEqual(['>= 0', '>= 0', '>= 0', '>= 0', 'référence', 'unique', 'unique'])
 })
 test('L2342-10, L2222-6 et A931-3-33', () => {
-  for (const id of ['902168', '901668', '734993']) expect(lire(id)).toEqual([])
+  for (const id of ['902168', '901668', '734993', '683405']) expect(lire(id)).toEqual([])
 })
 test('seules les assertions du champ principal comptent', () => {
   expect(
@@ -55,4 +55,14 @@ test('diviseur strict, date et borne inversée, sans accepter le mauvais sens', 
   expect(i).toHaveLength(3)
   expect(invariantsManquants(i, ['x >= 0', 'y >= 0', 'E >= d']).map((c) => c.entree)).toEqual(['y'])
   expect(extraireInvariants('Si x >= 0, la règle vaut. Le montant peut être positif ou nul.', d)).toEqual([])
+})
+
+test('une valeur négative qui donne MesuresÀQualifier reste recevable', () => {
+  const fiche = readFileSync(
+    new URL('../../../corpus/analyses/LEGIARTI000018531445.md', import.meta.url),
+    'utf8',
+  )
+  const d = lireDeclaration(fiche.split('```catala')[1]?.split('```')[0] ?? '')
+  if (!d) throw Error()
+  expect(extraireInvariants(fiche, d)).toEqual([])
 })

@@ -16,6 +16,19 @@ export function extraireInvariants(fiche: string, d: Declaration) {
     /```[\s\S]*?```/g,
     '',
   )
+  // Si le contrat décrit la réponse hors domaine, l'appel doit rester possible.
+  if (
+    /(?:négati[fv]|hors (?:borne|domaine)|inférieur à zéro)[^.\n]{0,160}(?:donne|produit|renvoie|retourne|conduit à|vaut|→|représenté comme une entrée invalide)/iu.test(
+      prose,
+    )
+  )
+    return []
+  function champsListe(nom: string) {
+    const type = entrees.get(nom)
+    if (!type?.startsWith('liste de ')) return []
+    const bloc = d.types.split(`déclaration structure ${type.slice(9)}:`)[1]?.split(/^\S/m)[0] ?? ''
+    return [...bloc.matchAll(/donnée (\S+) contenu entier/g)].map((m) => m[1] ?? '')
+  }
   for (const citation of prose.split(/\n|(?<=[.!?])\s+/).map((s) => s.trim())) {
     if (
       !citation ||
@@ -84,27 +97,43 @@ export function extraireInvariants(fiche: string, d: Declaration) {
       /`([^'` ]+)`\s*(?:(?:est|doit être) |\((?:`[^`]+`, )?)(strictement positif, diviseur|positi[fv]e? ou nul(le)?)/gu,
     ))
       ajouter(m[1] ?? '', m[2]?.startsWith('strict') ? '> 0' : '>= 0')
-    if (s.startsWith('Le solde restant et les salaires sont positifs ou nuls')) {
-      for (const prefixe of [
-        'frais_avancés_restant_à_rembourser',
-        'salaires_et_rémunérations_exigibles_de_la_période',
-      ])
-        ajouter(prefixe, '>= 0')
+    // Deux groupes nominaux, chacun avec un mot distinctif dans un seul montant déclaré.
+    const paire = /^(?:Le|La|Les) ([\p{L} ]+) et (?:le|la|les) ([\p{L} ]+) sont positifs ou nuls/gu.exec(s)
+    if (paire) {
+      const candidats = paire
+        .slice(1)
+        .map((groupe) =>
+          d.entrees.filter(
+            (e) =>
+              /^(?:optionnel de )?argent$/.test(e.type) &&
+              groupe.split(' ').some((mot) => mot.length >= 5 && e.nom.split('_').includes(mot)),
+          ),
+        )
+      const [a, b] = candidats
+      if (a?.length === 1 && b?.length === 1 && a[0] && b[0] && a[0] !== b[0]) {
+        ajouter(a[0].nom, '>= 0')
+        ajouter(b[0].nom, '>= 0')
+      }
     }
     for (const m of s.matchAll(/([\p{L}\d_]+) n['’]est pas postérieure à ([\p{L}\d_]+)/gu))
       ajouter(m[1] ?? '', '<=', [], m[2])
     for (const m of s.matchAll(/les identifiants de (\S+) sont uniques/gi)) {
       const nom = m[1] ?? ''
-      ajouter(nom, 'unique', ['identifiant'])
-      if (s.includes('leurs effectifs et élus non syndicaux sont positifs ou nuls'))
-        for (const c of ['effectif', 'nombre_d_élus_sur_listes_non_syndicales']) ajouter(nom, '>= 0', [c])
+      const champs = champsListe(nom)
+      const ids = champs.filter((c) => c.startsWith('identifiant'))
+      if (ids.length === 1) ajouter(nom, 'unique', ids)
+      if (s.includes('leurs effectifs et élus non syndicaux sont positifs ou nuls')) {
+        for (const c of champs)
+          if (/^effectifs?$/.test(c) || /élus.*non.*syndica/.test(c)) ajouter(nom, '>= 0', [c])
+      }
     }
     for (const m of s.matchAll(/chaque (\S+) de (\S+) figure dans ([\p{L}\d_]+)/gu)) {
       const nom = m[2] ?? ''
       ajouter(nom, 'référence', [m[1] ?? ''], m[3])
-      if (s.includes('chaque couple est unique'))
-        ajouter(nom, 'unique', ['identifiant_collège', 'identifiant_organisation'])
-      if (s.includes('chaque nombre_d_élus est positif ou nul')) ajouter(nom, '>= 0', ['nombre_d_élus'])
+      const ids = champsListe(nom).filter((c) => c.startsWith('identifiant'))
+      if (s.includes('chaque couple est unique') && ids.length === 2) ajouter(nom, 'unique', ids)
+      for (const champ of s.matchAll(/chaque (\S+) est positif ou nul/gu))
+        ajouter(nom, '>= 0', [champ[1] ?? ''])
     }
   }
   return [...resultat.values()]
