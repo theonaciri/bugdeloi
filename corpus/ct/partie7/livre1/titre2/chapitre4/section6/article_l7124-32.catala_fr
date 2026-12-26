@@ -1,0 +1,402 @@
+#### Article L7124-32|LEGIARTI000006904669
+
+Le fait, pour toute personne exerçant une des professions mentionnées à l'article L. 7124-16, de ne pas être porteur de l'extrait des actes de naissance des enfants placés sous son autorité et de ne pas justifier de leur origine ainsi que de leur identité par la production d'un passeport, en méconnaissance des dispositions de l'article L. 7124-18, est puni d'un emprisonnement de six mois et d'une amende de 3 750 euros.
+
+Interface `TravailL7124_32@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatExtraitNaissanceL7124_32:
+  -- ExtraitPorté
+  -- ExtraitNonPorté
+  -- ExtraitInconnu
+
+déclaration énumération ÉtatJustificationIdentitéL7124_32:
+  -- Justifiée
+  -- NonJustifiée
+  -- JustificationInconnue
+
+déclaration énumération LectureDesOmissionsL7124_32:
+  -- Cumulative
+  -- Alternative
+
+déclaration structure PeinesL7124_32:
+  donnée emprisonnement contenu durée
+  donnée amende contenu argent
+
+déclaration énumération SanctionL7124_32:
+  -- PeinesApplicables contenu PeinesL7124_32
+  -- AucunePeineAuTitreDeCetArticle
+  -- ÀQualifier
+  -- IndéterminéeFauteDeDonnées
+
+déclaration champ d'application TravailL7124_32:
+  entrée date_d_application contenu date
+  entrée appréciation_profession_mentionnée_L7124_16 contenu booléen
+  entrée extrait_acte_de_naissance_porté contenu ÉtatExtraitNaissanceL7124_32
+  entrée justification_origine_et_identité_par_passeport contenu ÉtatJustificationIdentitéL7124_32
+  entrée appréciation_lecture_des_omissions contenu optionnel de LectureDesOmissionsL7124_32
+  résultat sanction contenu SanctionL7124_32
+  interne lecture_cumulative contenu booléen
+  interne lecture_alternative contenu booléen
+
+champ d'application TravailL7124_32:
+  # Article L7124-32, LEGIARTI000006904669 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7124-32, A1 : Lecture cumulative choisie.
+  définition lecture_cumulative égal à
+    selon appréciation_lecture_des_omissions sous forme
+    -- Présent contenu l : l = Cumulative
+    -- Absent : faux
+
+  # Article L7124-32, A1 : Lecture alternative choisie.
+  définition lecture_alternative égal à
+    selon appréciation_lecture_des_omissions sous forme
+    -- Présent contenu l : l = Alternative
+    -- Absent : faux
+
+  # Article L7124-32, A1 : Six mois et 3750 euros si les deux omissions (ou une seule en lecture alternative) ; aucune peine si profession non visée ou formalités accomplies selon la lecture ; inconnus et divergence des lectures distingués.
+  définition sanction égal à
+    si non appréciation_profession_mentionnée_L7124_16 alors AucunePeineAuTitreDeCetArticle
+    sinon si extrait_acte_de_naissance_porté = ExtraitNonPorté et justification_origine_et_identité_par_passeport = NonJustifiée alors PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }
+    sinon si extrait_acte_de_naissance_porté = ExtraitPorté et justification_origine_et_identité_par_passeport = Justifiée alors AucunePeineAuTitreDeCetArticle
+    sinon si lecture_cumulative et (extrait_acte_de_naissance_porté = ExtraitPorté ou justification_origine_et_identité_par_passeport = Justifiée) alors AucunePeineAuTitreDeCetArticle
+    # Article L7124-32, A1 : Six mois et 3750 euros si les deux omissions (ou une seule en lecture alternative) ; aucune peine si profession non visée ou formalités accomplies selon la lecture ; inconnus et divergence des lectures distingués.
+    sinon si lecture_alternative et (extrait_acte_de_naissance_porté = ExtraitNonPorté ou justification_origine_et_identité_par_passeport = NonJustifiée) alors PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }
+    sinon si lecture_cumulative ou lecture_alternative alors IndéterminéeFauteDeDonnées
+    sinon si extrait_acte_de_naissance_porté = ExtraitInconnu ou justification_origine_et_identité_par_passeport = JustificationInconnue alors IndéterminéeFauteDeDonnées
+    sinon ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL7124_32DeuxOmissionsSansLecture:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32DeuxOmissionsSansLecture:
+  # Cas d'essai synthétique (Article L7124-32) : Lectures concordent : peines.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32DeuxFormalitesSansLecture:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32DeuxFormalitesSansLecture:
+  # Cas d'essai synthétique (Article L7124-32) : Aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32MixteSansLectureCas1:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32MixteSansLectureCas1:
+  # Cas d'essai synthétique (Article L7124-32) : Extrait manquant, identité justifiée : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32MixteSansLectureCas2:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32MixteSansLectureCas2:
+  # Cas d'essai synthétique (Article L7124-32) : Extrait porté, identité non justifiée : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32MixteLectureCumulative:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32MixteLectureCumulative:
+  # Cas d'essai synthétique (Article L7124-32) : Une formalité accomplie écarte l'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Cumulative
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32MixteLectureAlternative:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32MixteLectureAlternative:
+  # Cas d'essai synthétique (Article L7124-32) : Une omission suffit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Alternative
+  assertion (cas.sanction = (PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32OmissionEtInconnuAlternative:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32OmissionEtInconnuAlternative:
+  # Cas d'essai synthétique (Article L7124-32) : Omission établie suffit malgré inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à JustificationInconnue
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Alternative
+  assertion (cas.sanction = (PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32FormaliteEtInconnuCumulative:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32FormaliteEtInconnuCumulative:
+  # Cas d'essai synthétique (Article L7124-32) : Formalité accomplie écarte malgré inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à JustificationInconnue
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Cumulative
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32OmissionEtInconnuCumulative:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32OmissionEtInconnuCumulative:
+  # Cas d'essai synthétique (Article L7124-32) : L'inconnu peut être accompli : indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à JustificationInconnue
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Cumulative
+  assertion (cas.sanction = (IndéterminéeFauteDeDonnées))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32FormaliteEtInconnuAlternative:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32FormaliteEtInconnuAlternative:
+  # Cas d'essai synthétique (Article L7124-32) : L'inconnu peut être omis : indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à JustificationInconnue
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Alternative
+  assertion (cas.sanction = (IndéterminéeFauteDeDonnées))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32InconnuEtJustifieeSansLecture:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32InconnuEtJustifieeSansLecture:
+  # Cas d'essai synthétique (Article L7124-32) : Une lecture indéterminée : indéterminée, pas à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitInconnu
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (IndéterminéeFauteDeDonnées))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32InconnuEtNonJustifieeSansLecture:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32InconnuEtNonJustifieeSansLecture:
+  # Cas d'essai synthétique (Article L7124-32) : Indéterminée sans lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitInconnu
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (IndéterminéeFauteDeDonnées))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32DeuxInconnus:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32DeuxInconnus:
+  # Cas d'essai synthétique (Article L7124-32) : Indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitInconnu
+  définition cas.justification_origine_et_identité_par_passeport égal à JustificationInconnue
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (IndéterminéeFauteDeDonnées))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32ProfessionNonViseeDeuxOmissions:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32ProfessionNonViseeDeuxOmissions:
+  # Cas d'essai synthétique (Article L7124-32) : Article inapplicable : aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à faux
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleProfessionHorsChamp:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleProfessionHorsChamp:
+  # Cas d'essai synthétique (Article L7124-32) : La personne n'exerce pas une profession de L. 7124-16 : l'article ne s'applique pas, aucune peine au titre de cet article, quelles que soient les autres données.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à faux
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleCumulativeDeuxOmissions:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleCumulativeDeuxOmissions:
+  # Cas d'essai synthétique (Article L7124-32) : Lecture cumulative, extrait non porté et identité non justifiée : les deux omissions sont réunies, peines de six mois et 3 750 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Cumulative
+  assertion (cas.sanction = (PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleCumulativeUneFormaliteFaite:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleCumulativeUneFormaliteFaite:
+  # Cas d'essai synthétique (Article L7124-32) : Lecture cumulative, identité justifiée par passeport : une seule omission ne suffit pas, aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Cumulative
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleCumulativeExtraitPorte:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleCumulativeExtraitPorte:
+  # Cas d'essai synthétique (Article L7124-32) : Lecture cumulative, extrait porté mais identité non justifiée : l'extrait étant porté, l'infraction n'est pas constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Cumulative
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleAlternativeUneOmissionSuffit:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleAlternativeUneOmissionSuffit:
+  # Cas d'essai synthétique (Article L7124-32) : Lecture alternative, identité justifiée mais extrait non porté : une omission suffit, peines de six mois et 3 750 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Alternative
+  assertion (cas.sanction = (PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleAlternativeToutFait:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleAlternativeToutFait:
+  # Cas d'essai synthétique (Article L7124-32) : Lecture alternative, extrait et identité tous deux accomplis : aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Alternative
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleAlternativeIdentiteNonJustifieeSeule:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleAlternativeIdentiteNonJustifieeSeule:
+  # Cas d'essai synthétique (Article L7124-32) : Lecture alternative, extrait porté et identité non justifiée : la seule omission suffit, peines.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Alternative
+  assertion (cas.sanction = (PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleLectureNonChoisieDivergente:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleLectureNonChoisieDivergente:
+  # Cas d'essai synthétique (Article L7124-32) : Sans lecture choisie, les deux lectures divergent (une omission, une formalité accomplie) : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitNonPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleLectureNonChoisieConcordante:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleLectureNonChoisieConcordante:
+  # Cas d'essai synthétique (Article L7124-32) : Sans lecture choisie, les deux lectures donnent la même absence de peine : la sortie est ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitPorté
+  définition cas.justification_origine_et_identité_par_passeport égal à Justifiée
+  définition cas.appréciation_lecture_des_omissions égal à Absent
+  assertion (cas.sanction = (AucunePeineAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleDonneeInconnueLectureCumulative:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleDonneeInconnueLectureCumulative:
+  # Cas d'essai synthétique (Article L7124-32) : Lecture cumulative, extrait inconnu et identité non justifiée : la seconde omission est établie, la première ne l'est pas : indeterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitInconnu
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Cumulative
+  assertion (cas.sanction = (IndéterminéeFauteDeDonnées))
+
+#[test]
+déclaration champ d'application TestTravailL7124_32AveugleDonneeInconnueLectureAlternative:
+  cas champ d'application TravailL7124_32
+
+champ d'application TestTravailL7124_32AveugleDonneeInconnueLectureAlternative:
+  # Cas d'essai synthétique (Article L7124-32) : Lecture alternative, extrait inconnu mais identité non justifiée : une omission établie suffit, peines.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_profession_mentionnée_L7124_16 égal à vrai
+  définition cas.extrait_acte_de_naissance_porté égal à ExtraitInconnu
+  définition cas.justification_origine_et_identité_par_passeport égal à NonJustifiée
+  définition cas.appréciation_lecture_des_omissions égal à Présent contenu Alternative
+  assertion (cas.sanction = (PeinesApplicables contenu PeinesL7124_32 { -- emprisonnement: 6 mois -- amende: 3 750 € }))
+
+```
