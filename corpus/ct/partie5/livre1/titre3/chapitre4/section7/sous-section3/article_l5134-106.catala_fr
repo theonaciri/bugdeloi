@@ -1,0 +1,334 @@
+#### Article L5134-106|LEGIARTI000006903652
+
+Le salarié dont le contrat est rompu par son employeur dans les conditions prévues à l'article L. 5134-104 bénéficie d'une indemnité calculée sur la base de la rémunération perçue. Le montant retenu pour le calcul de cette indemnité ne peut cependant excéder le montant perçu par le salarié au titre des dix-huit derniers mois d'exécution de son contrat de travail. Son taux est identique à celui de l'indemnité de fin de contrat prévue à l'article L. 1243-8.
+
+Interface `IndemnitéRuptureAdulteRelais@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssueIndemnitéRupture:
+  -- IndemnitéNonDue
+  -- IndemnitéDueMontantConnu
+  -- IndemnitéDueMontantInconnu
+
+déclaration champ d'application IndemnitéRuptureAdulteRelais:
+  entrée date_d_application contenu date
+  entrée appréciation_rupture_dans_les_conditions_de_l_5134_104 contenu booléen
+  entrée rémunération_perçue contenu optionnel de argent
+  entrée montant_perçu_dix_huit_derniers_mois contenu optionnel de argent
+  entrée taux_indemnité_fin_de_contrat contenu décimal
+  résultat issue_indemnité contenu IssueIndemnitéRupture
+  résultat base_retenue contenu optionnel de argent
+  résultat montant_indemnité contenu optionnel de argent
+
+champ d'application IndemnitéRuptureAdulteRelais:
+  # Article L5134-106, LEGIARTI000006903652 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5134-106, A1, A2.1 : Si rupture dans les conditions de L.5134-104, assiette = rémunération perçue plafonnée au montant des dix-huit derniers mois ; absente si non due ou si un montant manque.
+  définition base_retenue égal à
+    si non appréciation_rupture_dans_les_conditions_de_l_5134_104 alors Absent
+    sinon (selon rémunération_perçue sous forme
+      -- Présent contenu r : (selon montant_perçu_dix_huit_derniers_mois sous forme
+        -- Présent contenu p : Présent contenu (Argent.plafond de r, p)
+        -- Absent : Absent)
+      -- Absent : Absent)
+
+  # Article L5134-106, A1, A2.1 : Non due hors conditions de L.5134-104 ; due montant connu si les deux montants sont présents, due montant inconnu sinon.
+  définition issue_indemnité égal à
+    si non appréciation_rupture_dans_les_conditions_de_l_5134_104 alors IndemnitéNonDue
+    sinon (selon base_retenue sous forme
+      -- Présent contenu b : IndemnitéDueMontantConnu
+      -- Absent : IndemnitéDueMontantInconnu)
+
+  # Article L5134-106, A2.2 : Montant = taux de l'indemnité de fin de contrat (L.1243-8, reçu en entrée) appliqué à l'assiette retenue, arrondi au centime.
+  définition montant_indemnité égal à
+    selon base_retenue sous forme
+    -- Présent contenu b : Présent contenu (b * taux_indemnité_fin_de_contrat)
+    -- Absent : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisCourantSousPlafond:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisCourantSousPlafond:
+  # Cas d'essai synthétique (Article L5134-106) : Rémunération 10 000 sous plafond 18 000, taux 10 % : 1 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 10 000 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Présent contenu 10 000 €))
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantConnu))
+  assertion (cas.montant_indemnité = (Présent contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisPlafondMord:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisPlafondMord:
+  # Cas d'essai synthétique (Article L5134-106) : Rémunération 20 000 plafonnée à 18 000, taux 10 % : 1 800, pas 2 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 20 000 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Présent contenu 18 000 €))
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantConnu))
+  assertion (cas.montant_indemnité = (Présent contenu 1 800 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisBorneExactePlafond:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisBorneExactePlafond:
+  # Cas d'essai synthétique (Article L5134-106) : Rémunération égale au plafond : assiette entière retenue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 18 000 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Présent contenu 18 000 €))
+  assertion (cas.montant_indemnité = (Présent contenu 1 800 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisUnCentimeAuDessusDuPlafond:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisUnCentimeAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article L5134-106) : 18 000,01 plafonné à 18 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 18 000,01 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Présent contenu 18 000 €))
+  assertion (cas.montant_indemnité = (Présent contenu 1 800 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisUnCentimeSousLePlafond:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisUnCentimeSousLePlafond:
+  # Cas d'essai synthétique (Article L5134-106) : 17 999,99 non plafonné ; 10 % = 1 799,999 arrondi 1 800.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 17 999,99 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Présent contenu 17 999,99 €))
+  assertion (cas.montant_indemnité = (Présent contenu 1 800 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisHorsConditions:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisHorsConditions:
+  # Cas d'essai synthétique (Article L5134-106) : Rupture hors L.5134-104 : non due malgré montants connus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à faux
+  définition cas.rémunération_perçue égal à Présent contenu 10 000 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Absent))
+  assertion (cas.issue_indemnité = (IndemnitéNonDue))
+  assertion (cas.montant_indemnité = (Absent))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisHorsConditionsMontantsInconnus:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisHorsConditionsMontantsInconnus:
+  # Cas d'essai synthétique (Article L5134-106) : L'exclusion décide même sans données de paie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à faux
+  définition cas.rémunération_perçue égal à Absent
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Absent
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Absent))
+  assertion (cas.issue_indemnité = (IndemnitéNonDue))
+  assertion (cas.montant_indemnité = (Absent))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisRémunérationInconnue:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisRémunérationInconnue:
+  # Cas d'essai synthétique (Article L5134-106) : Due mais montant inconnu, jamais zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Absent
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Absent))
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantInconnu))
+  assertion (cas.montant_indemnité = (Absent))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisPlafondInconnu:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisPlafondInconnu:
+  # Cas d'essai synthétique (Article L5134-106) : Sans montant des dix-huit mois, assiette non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 10 000 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Absent
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Absent))
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantInconnu))
+  assertion (cas.montant_indemnité = (Absent))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisRémunérationNulleConnue:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisRémunérationNulleConnue:
+  # Cas d'essai synthétique (Article L5134-106) : Zéro connu n'est pas inconnu : due, montant 0.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 0 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.base_retenue = (Présent contenu 0 €))
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantConnu))
+  assertion (cas.montant_indemnité = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisTauxDifférent:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisTauxDifférent:
+  # Cas d'essai synthétique (Article L5134-106) : Taux reçu 25 % appliqué, pas un taux supposé de 10 %.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 8 000 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,25
+  assertion (cas.montant_indemnité = (Présent contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisArrondiCentime:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisArrondiCentime:
+  # Cas d'essai synthétique (Article L5134-106) : 100,06 x 10 % = 10,006 arrondi à 10,01.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 100,06 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 18 000 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.montant_indemnité = (Présent contenu 10,01 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisAveugleCasCourantSousLePlafond:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisAveugleCasCourantSousLePlafond:
+  # Cas d'essai synthétique (Article L5134-106) : Rupture dans les conditions, rémunération 1 200 € sous le plafond de 1 500 € : assiette 1 200 €, indemnité = 0,10 × 1 200 € = 120 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 1 200 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 1 500 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantConnu))
+  assertion (cas.base_retenue = (Présent contenu 1 200 €))
+  assertion (cas.montant_indemnité = (Présent contenu 120 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisAveuglePlafondApplique:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisAveuglePlafondApplique:
+  # Cas d'essai synthétique (Article L5134-106) : Rémunération 2 000 €, plafond 1 500 € : l'assiette est plafonnée à 1 500 €, indemnité = 150 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 2 000 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 1 500 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantConnu))
+  assertion (cas.base_retenue = (Présent contenu 1 500 €))
+  assertion (cas.montant_indemnité = (Présent contenu 150 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisAveugleEgalAuPlafond:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisAveugleEgalAuPlafond:
+  # Cas d'essai synthétique (Article L5134-106) : Rémunération égale au plafond : le plafond ne retranche rien, assiette 1 500 €, indemnité 150 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 1 500 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 1 500 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantConnu))
+  assertion (cas.base_retenue = (Présent contenu 1 500 €))
+  assertion (cas.montant_indemnité = (Présent contenu 150 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisAveugleJusteSousLePlafond:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisAveugleJusteSousLePlafond:
+  # Cas d'essai synthétique (Article L5134-106) : Rémunération 1 499 €, juste sous le plafond : assiette 1 499 €, indemnité 149,90 € (exact, sans arrondi).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 1 499 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 1 500 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantConnu))
+  assertion (cas.base_retenue = (Présent contenu 1 499 €))
+  assertion (cas.montant_indemnité = (Présent contenu 149,90 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisAveuglePlafondInconnu:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisAveuglePlafondInconnu:
+  # Cas d'essai synthétique (Article L5134-106) : Montant des dix-huit derniers mois non connu : l'indemnité est due mais son montant ne peut pas être établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Présent contenu 1 200 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Absent
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantInconnu))
+  assertion (cas.base_retenue = (Absent))
+  assertion (cas.montant_indemnité = (Absent))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisAveugleRemunerationInconnue:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisAveugleRemunerationInconnue:
+  # Cas d'essai synthétique (Article L5134-106) : Rémunération perçue non connue : indemnité due, montant inconnu, aucune assiette fixée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à vrai
+  définition cas.rémunération_perçue égal à Absent
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 1 500 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.issue_indemnité = (IndemnitéDueMontantInconnu))
+  assertion (cas.base_retenue = (Absent))
+  assertion (cas.montant_indemnité = (Absent))
+
+#[test]
+déclaration champ d'application TestIndemnitéRuptureAdulteRelaisAveugleRuptureHorsConditions:
+  cas champ d'application IndemnitéRuptureAdulteRelais
+
+champ d'application TestIndemnitéRuptureAdulteRelaisAveugleRuptureHorsConditions:
+  # Cas d'essai synthétique (Article L5134-106) : Rupture ne remplissant pas les conditions de L. 5134-104 : aucune indemnité de cet article, montants non applicables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_rupture_dans_les_conditions_de_l_5134_104 égal à faux
+  définition cas.rémunération_perçue égal à Présent contenu 1 200 €
+  définition cas.montant_perçu_dix_huit_derniers_mois égal à Présent contenu 1 500 €
+  définition cas.taux_indemnité_fin_de_contrat égal à 0,10
+  assertion (cas.issue_indemnité = (IndemnitéNonDue))
+  assertion (cas.base_retenue = (Absent))
+  assertion (cas.montant_indemnité = (Absent))
+
+```

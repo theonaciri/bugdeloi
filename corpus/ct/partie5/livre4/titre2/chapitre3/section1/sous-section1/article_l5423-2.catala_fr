@@ -1,0 +1,420 @@
+#### Article L5423-2|LEGIARTI000006903848
+
+Ont également droit à l'allocation de solidarité spécifique les bénéficiaires de l'allocation d'assurance âgés de cinquante ans au moins qui satisfont aux conditions mentionnées à l'article L. 5423-1 et qui optent pour la perception de cette allocation. Dans ce cas, le versement de l'allocation d'assurance est interrompu.
+
+Interface `DroitAssL5423_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération AssL5423_2Droit:
+  -- AssL5423_2DroitOuvert
+  -- AssL5423_2DroitNonOuvert
+  -- AssL5423_2DroitDonnéeManquante
+
+déclaration énumération AssL5423_2Interruption:
+  -- AssL5423_2InterruptionDue
+  -- AssL5423_2InterruptionNonDue
+  -- AssL5423_2InterruptionDonnéeManquante
+
+déclaration champ d'application DroitAssL5423_2:
+  entrée date_d_application contenu date
+  entrée date_de_naissance contenu date
+  entrée date_d_appréciation_de_l_âge contenu date
+  entrée bénéficiaire_de_l_allocation_d_assurance contenu optionnel de booléen
+  entrée appréciation_conditions_de_l_article_L_5423_1_satisfaites contenu optionnel de booléen
+  entrée opte_pour_l_allocation_de_solidarité_spécifique contenu optionnel de booléen
+  résultat âge_en_années_révolues contenu entier
+  résultat droit_à_l_allocation_de_solidarité_spécifique contenu AssL5423_2Droit
+  résultat versement_de_l_allocation_d_assurance_interrompu contenu AssL5423_2Interruption
+  interne écart_en_années contenu entier
+  interne anniversaire_atteint contenu booléen
+  interne condition_connue_fausse contenu booléen
+  interne condition_manquante contenu booléen
+
+champ d'application DroitAssL5423_2:
+  # Article L5423-2, LEGIARTI000006903848 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5423-2, A1 : Écart entre les années de naissance et d'appréciation.
+  définition écart_en_années égal à Date.accès_année de date_d_appréciation_de_l_âge - Date.accès_année de date_de_naissance
+
+  # Article L5423-2, A1 : L'anniversaire de l'année d'appréciation est atteint si la naissance augmentée de l'écart en années ne dépasse pas la date d'appréciation.
+  définition anniversaire_atteint égal à Date.ajout_arrondi_inférieur de date_de_naissance, (écart_en_années * 1 an) <= date_d_appréciation_de_l_âge
+
+  # Article L5423-2, A1 : Âge en années révolues : il augmente le jour anniversaire.
+  définition âge_en_années_révolues égal à si anniversaire_atteint alors écart_en_années sinon écart_en_années - 1
+
+  # Article L5423-2, A1 : Condition connue fausse : moins de cinquante ans, ou une des trois conditions reçue fausse.
+  définition condition_connue_fausse égal à âge_en_années_révolues < 50 ou (selon bénéficiaire_de_l_allocation_d_assurance sous forme -- Présent contenu valeur : non valeur -- Absent : faux) ou (selon appréciation_conditions_de_l_article_L_5423_1_satisfaites sous forme -- Présent contenu valeur : non valeur -- Absent : faux) ou (selon opte_pour_l_allocation_de_solidarité_spécifique sous forme -- Présent contenu valeur : non valeur -- Absent : faux)
+
+  # Article L5423-2, A1 : Condition manquante : une des trois conditions non reçue.
+  définition condition_manquante égal à (selon bénéficiaire_de_l_allocation_d_assurance sous forme -- Absent : vrai -- Présent contenu valeur : faux) ou (selon appréciation_conditions_de_l_article_L_5423_1_satisfaites sous forme -- Absent : vrai -- Présent contenu valeur : faux) ou (selon opte_pour_l_allocation_de_solidarité_spécifique sous forme -- Absent : vrai -- Présent contenu valeur : faux)
+
+  # Article L5423-2, A1 : Droit ouvert si les quatre conditions sont vraies ; non ouvert dès une condition connue fausse ; donnée manquante sinon.
+  définition droit_à_l_allocation_de_solidarité_spécifique égal à
+    si condition_connue_fausse alors AssL5423_2DroitNonOuvert
+    sinon si condition_manquante alors AssL5423_2DroitDonnéeManquante
+    # Article L5423-2, A1 : Droit ouvert si les quatre conditions sont vraies ; non ouvert dès une condition connue fausse ; donnée manquante sinon.
+    sinon AssL5423_2DroitOuvert
+
+  # Article L5423-2, A2 : Versement de l'allocation d'assurance interrompu dans le cas où le droit est ouvert ; non dû s'il ne l'est pas ; donnée manquante si le droit l'est.
+  définition versement_de_l_allocation_d_assurance_interrompu égal à
+    selon droit_à_l_allocation_de_solidarité_spécifique sous forme
+    -- AssL5423_2DroitOuvert : AssL5423_2InterruptionDue
+    # Article L5423-2, A2 : Versement de l'allocation d'assurance interrompu dans le cas où le droit est ouvert ; non dû s'il ne l'est pas ; donnée manquante si le droit l'est.
+    -- AssL5423_2DroitNonOuvert : AssL5423_2InterruptionNonDue
+    -- AssL5423_2DroitDonnéeManquante : AssL5423_2InterruptionDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDroitAssL5423_2CinquanteAnsJourAnniversaire:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2CinquanteAnsJourAnniversaire:
+  # Cas d'essai synthétique (Article L5423-2) : Né le 2 mars 1976, appréciation le 2 mars 2026 : cinquante ans révolus, droit ouvert, versement interrompu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-02|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2VeilleDesCinquanteAns:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2VeilleDesCinquanteAns:
+  # Cas d'essai synthétique (Article L5423-2) : Appréciation la veille de l'anniversaire : quarante-neuf ans, droit non ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (49))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2LendemainDesCinquanteAns:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2LendemainDesCinquanteAns:
+  # Cas d'essai synthétique (Article L5423-2) : Lendemain de l'anniversaire : toujours cinquante ans révolus, droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-03|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2NonBénéficiaire:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2NonBénéficiaire:
+  # Cas d'essai synthétique (Article L5423-2) : Non bénéficiaire de l'allocation d'assurance : droit non ouvert malgré l'âge et l'option.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-02|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu faux
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2ConditionsL54231NonSatisfaites:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2ConditionsL54231NonSatisfaites:
+  # Cas d'essai synthétique (Article L5423-2) : Conditions de L. 5423-1 non satisfaites : droit non ouvert, versement non interrompu malgré l'option.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-02|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu faux
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2SansOption:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2SansOption:
+  # Cas d'essai synthétique (Article L5423-2) : Pas d'option pour l'allocation de solidarité spécifique : droit non ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-02|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu faux
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2BénéficiaireInconnu:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2BénéficiaireInconnu:
+  # Cas d'essai synthétique (Article L5423-2) : Qualité de bénéficiaire non reçue, rien de faux : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-02|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Absent
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitDonnéeManquante))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2ConditionsInconnues:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2ConditionsInconnues:
+  # Cas d'essai synthétique (Article L5423-2) : Conditions de L. 5423-1 non reçues : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-02|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Absent
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitDonnéeManquante))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2OptionInconnue:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2OptionInconnue:
+  # Cas d'essai synthétique (Article L5423-2) : Option non reçue : donnée manquante, interruption indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-02|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Absent
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitDonnéeManquante))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2FauxDécideMalgréInconnu:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2FauxDécideMalgréInconnu:
+  # Cas d'essai synthétique (Article L5423-2) : Âge insuffisant et option inconnue : la condition fausse décide, droit non ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-03-02|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Absent
+  assertion (cas.âge_en_années_révolues = (49))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2SoixanteAns:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2SoixanteAns:
+  # Cas d'essai synthétique (Article L5423-2) : Né en 1966, appréciation en 2026 après l'anniversaire : soixante ans, droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1966-01-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-03-02|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (60))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleCourantOuvert:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleCourantOuvert:
+  # Cas d'essai synthétique (Article L5423-2) : Cinquante ans révolus, toutes les conditions réunies : droit ouvert, versement interrompu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-07-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleAgeJusteAvantCinquante:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleAgeJusteAvantCinquante:
+  # Cas d'essai synthétique (Article L5423-2) : Anniversaire des cinquante ans pas encore atteint le jour d'appréciation : 49 ans révolus, droit non ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-06-14|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (49))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleAgeJourDuCinquantiemeAnniversaire:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleAgeJourDuCinquantiemeAnniversaire:
+  # Cas d'essai synthétique (Article L5423-2) : Le jour de l'anniversaire, cinquante ans révolus : seuil atteint, droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-06-15|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleAgeLendemainDuCinquantiemeAnniversaire:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleAgeLendemainDuCinquantiemeAnniversaire:
+  # Cas d'essai synthétique (Article L5423-2) : Le lendemain de l'anniversaire : toujours cinquante ans révolus, droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-06-16|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.âge_en_années_révolues = (50))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveuglePasDOption:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveuglePasDOption:
+  # Cas d'essai synthétique (Article L5423-2) : Toutes les autres conditions remplies mais aucune option : droit non ouvert, pas d'interruption.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-07-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu faux
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleConditionsL54231NonSatisfaites:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleConditionsL54231NonSatisfaites:
+  # Cas d'essai synthétique (Article L5423-2) : Conditions de L. 5423-1 connues non satisfaites : droit non ouvert, pas d'interruption.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-07-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu faux
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleNonBeneficiaireAllocationAssurance:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleNonBeneficiaireAllocationAssurance:
+  # Cas d'essai synthétique (Article L5423-2) : Non-bénéficiaire de l'allocation d'assurance : droit non ouvert, même si le reste est rempli.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-07-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu faux
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleOptionInconnue:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleOptionInconnue:
+  # Cas d'essai synthétique (Article L5423-2) : Option non reçue, autres conditions remplies : donnée manquante, ni ouvert ni non ouvert, versement à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-07-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Absent
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitDonnéeManquante))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleBeneficeInconnu:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleBeneficeInconnu:
+  # Cas d'essai synthétique (Article L5423-2) : Qualité de bénéficiaire non reçue, autres conditions remplies : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-07-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Absent
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Présent contenu vrai
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitDonnéeManquante))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleFaussePrimeSurInconnue:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleFaussePrimeSurInconnue:
+  # Cas d'essai synthétique (Article L5423-2) : Une condition connue fausse l'emporte sur une option non reçue : droit non ouvert, pas de donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-07-01|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu faux
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Absent
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Absent
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+#[test]
+déclaration champ d'application TestDroitAssL5423_2AveugleAgeInsuffisantSurOptionInconnue:
+  cas champ d'application DroitAssL5423_2
+
+champ d'application TestDroitAssL5423_2AveugleAgeInsuffisantSurOptionInconnue:
+  # Cas d'essai synthétique (Article L5423-2) : Âge de 49 ans révolus : condition connue fausse, l'option inconnue ne change pas le résultat.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance égal à |1976-06-15|
+  définition cas.date_d_appréciation_de_l_âge égal à |2026-06-14|
+  définition cas.bénéficiaire_de_l_allocation_d_assurance égal à Présent contenu vrai
+  définition cas.appréciation_conditions_de_l_article_L_5423_1_satisfaites égal à Présent contenu vrai
+  définition cas.opte_pour_l_allocation_de_solidarité_spécifique égal à Absent
+  assertion (cas.âge_en_années_révolues = (49))
+  assertion (cas.droit_à_l_allocation_de_solidarité_spécifique = (AssL5423_2DroitNonOuvert))
+  assertion (cas.versement_de_l_allocation_d_assurance_interrompu = (AssL5423_2InterruptionNonDue))
+
+```

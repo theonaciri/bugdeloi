@@ -1,0 +1,513 @@
+#### Article L6222-26|LEGIARTI000006904022
+
+Le travail de nuit défini à l'article L. 3163-1 est interdit pour l'apprenti de moins de dix-huit ans. Toutefois, des dérogations peuvent être accordées dans les conditions prévues à l'article L. 3163-2 pour les établissements mentionnés à ce même article.
+
+Interface `TravailNuitApprentiL6222_26@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailDeNuitL6222_26:
+  -- TravailDeNuit
+  -- PasTravailDeNuit
+  -- TravailDeNuitNonQualifié
+
+déclaration énumération DérogationL6222_26:
+  -- DérogationEffective
+  -- PasDeDérogationEffective
+  -- DérogationNonQualifiée
+
+déclaration énumération AnniversaireDu29FévrierL6222_26:
+  -- AnniversaireLe28Février
+  -- AnniversaireLe1erMars
+
+déclaration énumération IssueTravailNuitApprentiL6222_26:
+  -- HorsChamp
+  -- Interdit
+  -- AutoriséParDérogation
+  -- NonInterditMajeur
+  -- NonInterditPasTravailDeNuit
+  -- ÂgeInconnu
+  -- ÂgeÀQualifier
+  -- TravailDeNuitÀQualifier
+  -- DérogationÀQualifier
+
+déclaration champ d'application TravailNuitApprentiL6222_26:
+  entrée date_d_application contenu date
+  entrée est_apprenti contenu booléen
+  entrée date_du_travail contenu date
+  entrée date_de_naissance contenu optionnel de date
+  entrée travail_de_nuit_l3163_1 contenu TravailDeNuitL6222_26
+  entrée appréciation_dérogation_l3163_2 contenu DérogationL6222_26
+  entrée appréciation_anniversaire_du_29_février contenu optionnel de AnniversaireDu29FévrierL6222_26
+  résultat issue contenu IssueTravailNuitApprentiL6222_26
+  interne naissance_connue contenu booléen
+  interne naissance contenu date
+  interne ne_un_29_fevrier contenu booléen
+  interne dixhuitieme_28 contenu date
+  interne dixhuitieme_mars contenu date
+  interne majeur_certain contenu booléen
+  interne age_ambigu contenu booléen
+
+champ d'application TravailNuitApprentiL6222_26:
+  # Article L6222-26, LEGIARTI000006904022 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6222-26, A1 : Date de naissance connue ou inconnue.
+  définition naissance_connue égal à
+    (selon date_de_naissance sous forme -- Présent contenu d : vrai -- Absent : faux)
+
+  # Article L6222-26, A1 : Date de naissance, défaut de calcul si inconnue.
+  définition naissance égal à
+    (selon date_de_naissance sous forme -- Présent contenu d : d -- Absent : |2000-01-01|)
+
+  # Article L6222-26, A1 : Naissance un 29 février.
+  définition ne_un_29_fevrier égal à
+    (Date.accès_mois de naissance = 2 et Date.accès_jour de naissance = 29)
+
+  # Article L6222-26, A1 : Dix-huitième anniversaire compté au 28 février si né un 29 février.
+  définition dixhuitieme_28 égal à
+    Date.ajout_arrondi_inférieur de naissance, 18 an
+
+  # Article L6222-26, A1 : Dix-huitième anniversaire compté au 1er mars dans le même cas.
+  définition dixhuitieme_mars égal à
+    (si (ne_un_29_fevrier et Date.dernier_jour_du_mois de dixhuitieme_28 = dixhuitieme_28) alors Date.ajout_arrondi_inférieur de dixhuitieme_28, 1 jour sinon dixhuitieme_28)
+
+  # Article L6222-26, A1 : Dix-huit ans révolus à la date du travail, de façon non ambiguë selon la lecture choisie ou les deux lectures ; moins de dix-huit ans est strict, le jour anniversaire n'est plus visé.
+  définition majeur_certain égal à
+    (naissance_connue et (selon appréciation_anniversaire_du_29_février sous forme -- Présent contenu a : (si a = AnniversaireDu29FévrierL6222_26.AnniversaireLe28Février alors date_du_travail >= dixhuitieme_28 sinon date_du_travail >= dixhuitieme_mars) -- Absent : date_du_travail >= dixhuitieme_mars))
+
+  # Article L6222-26, A1 : Âge ambigu seulement le jour où les deux lectures du 29 février divergent, sans lecture choisie.
+  définition age_ambigu égal à
+    (naissance_connue et (selon appréciation_anniversaire_du_29_février sous forme -- Présent contenu a : faux -- Absent : (date_du_travail >= dixhuitieme_28 et date_du_travail < dixhuitieme_mars)))
+
+  # Article L6222-26, A1, A2 : Priorité : hors champ si non apprenti, majeur, pas travail de nuit, âge inconnu, âge à qualifier, travail de nuit à qualifier, dérogation à qualifier, autorisé par dérogation, sinon interdit pour l'apprenti de moins de dix-huit ans sans dérogation effective.
+  définition issue égal à
+    (si non est_apprenti alors IssueTravailNuitApprentiL6222_26.HorsChamp sinon si majeur_certain alors IssueTravailNuitApprentiL6222_26.NonInterditMajeur sinon si travail_de_nuit_l3163_1 = TravailDeNuitL6222_26.PasTravailDeNuit alors IssueTravailNuitApprentiL6222_26.NonInterditPasTravailDeNuit sinon si non naissance_connue alors IssueTravailNuitApprentiL6222_26.ÂgeInconnu sinon si age_ambigu alors IssueTravailNuitApprentiL6222_26.ÂgeÀQualifier sinon si travail_de_nuit_l3163_1 = TravailDeNuitL6222_26.TravailDeNuitNonQualifié alors IssueTravailNuitApprentiL6222_26.TravailDeNuitÀQualifier sinon si appréciation_dérogation_l3163_2 = DérogationL6222_26.DérogationNonQualifiée alors IssueTravailNuitApprentiL6222_26.DérogationÀQualifier sinon si appréciation_dérogation_l3163_2 = DérogationL6222_26.DérogationEffective alors IssueTravailNuitApprentiL6222_26.AutoriséParDérogation sinon IssueTravailNuitApprentiL6222_26.Interdit)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26InterditMineur:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26InterditMineur:
+  # Cas d'essai synthétique (Article L6222-26) : Apprenti de 17 ans, travail de nuit, pas de dérogation : interdit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Présent contenu |2007-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.Interdit))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AutoriséParDérogation:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AutoriséParDérogation:
+  # Cas d'essai synthétique (Article L6222-26) : Dérogation effective au sens de L. 3163-2 : autorisé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Présent contenu |2007-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.DérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.AutoriséParDérogation))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26JourDesDixHuitAns:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26JourDesDixHuitAns:
+  # Cas d'essai synthétique (Article L6222-26) : 18 ans le jour du travail : moins de dix-huit ans est strict, non interdit par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Présent contenu |2006-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.NonInterditMajeur))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26VeilleDesDixHuitAns:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26VeilleDesDixHuitAns:
+  # Cas d'essai synthétique (Article L6222-26) : Encore 17 ans la veille : interdit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-14|
+  définition cas.date_de_naissance égal à Présent contenu |2006-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.Interdit))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26PasApprenti:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26PasApprenti:
+  # Cas d'essai synthétique (Article L6222-26) : Non apprenti : hors champ, même mineur de nuit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à faux
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Présent contenu |2007-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26PasTravailDeNuit:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26PasTravailDeNuit:
+  # Cas d'essai synthétique (Article L6222-26) : Mineur mais pas de travail de nuit au sens de L. 3163-1 : non interdit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Présent contenu |2007-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.PasTravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.NonInterditPasTravailDeNuit))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26PasDeNuitÂgeInconnu:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26PasDeNuitÂgeInconnu:
+  # Cas d'essai synthétique (Article L6222-26) : Pas travail de nuit décide avant l'âge inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Absent
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.PasTravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.NonInterditPasTravailDeNuit))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26MajeurTravailNonQualifié:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26MajeurTravailNonQualifié:
+  # Cas d'essai synthétique (Article L6222-26) : Majeur décide avant la qualification du travail.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Présent contenu |2006-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuitNonQualifié
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.DérogationNonQualifiée
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.NonInterditMajeur))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26ÂgeInconnu:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26ÂgeInconnu:
+  # Cas d'essai synthétique (Article L6222-26) : Naissance inconnue, travail de nuit : âge inconnu, jamais mineur supposé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Absent
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.DérogationNonQualifiée
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.ÂgeInconnu))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26TravailDeNuitÀQualifier:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26TravailDeNuitÀQualifier:
+  # Cas d'essai synthétique (Article L6222-26) : Mineur, qualification L. 3163-1 non établie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Présent contenu |2007-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuitNonQualifié
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.TravailDeNuitÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26DérogationÀQualifier:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26DérogationÀQualifier:
+  # Cas d'essai synthétique (Article L6222-26) : Mineur de nuit, dérogation non qualifiée : à qualifier, jamais interdite par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2024-06-15|
+  définition cas.date_de_naissance égal à Présent contenu |2007-06-15|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.DérogationNonQualifiée
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.DérogationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26N29FévrierSansLecture:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26N29FévrierSansLecture:
+  # Cas d'essai synthétique (Article L6222-26) : Né un 29 février, 28 février des 18 ans, lecture non choisie : âge à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-02-28|
+  définition cas.date_de_naissance égal à Présent contenu |2008-02-29|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.ÂgeÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26N29FévrierLecture28:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26N29FévrierLecture28:
+  # Cas d'essai synthétique (Article L6222-26) : Anniversaire le 28 février : majeur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-02-28|
+  définition cas.date_de_naissance égal à Présent contenu |2008-02-29|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireDu29FévrierL6222_26.AnniversaireLe28Février
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.NonInterditMajeur))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26N29FévrierLecture1erMars:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26N29FévrierLecture1erMars:
+  # Cas d'essai synthétique (Article L6222-26) : Anniversaire le 1er mars : encore 17 ans, interdit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-02-28|
+  définition cas.date_de_naissance égal à Présent contenu |2008-02-29|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireDu29FévrierL6222_26.AnniversaireLe1erMars
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.Interdit))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26N29FévrierAu1erMars:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26N29FévrierAu1erMars:
+  # Cas d'essai synthétique (Article L6222-26) : Le 1er mars, les deux lectures donnent 18 ans : majeur sans lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-03-01|
+  définition cas.date_de_naissance égal à Présent contenu |2008-02-29|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.NonInterditMajeur))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26N29FévrierPasDeNuit:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26N29FévrierPasDeNuit:
+  # Cas d'essai synthétique (Article L6222-26) : Pas travail de nuit décide avant l'âge ambigu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-02-28|
+  définition cas.date_de_naissance égal à Présent contenu |2008-02-29|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitL6222_26.PasTravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationL6222_26.PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (IssueTravailNuitApprentiL6222_26.NonInterditPasTravailDeNuit))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleMoinsDe18JusteAvantAnniversaire:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleMoinsDe18JusteAvantAnniversaire:
+  # Cas d'essai synthétique (Article L6222-26) : Apprenti né le 25 décembre 2008, travail de nuit le 24 décembre 2026 : 17 ans révolus, sans dérogation effective : interdit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-12-24|
+  définition cas.date_de_naissance égal à Présent contenu |2008-12-25|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (Interdit))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleN18AnsRevolusExact:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleN18AnsRevolusExact:
+  # Cas d'essai synthétique (Article L6222-26) : Le jour du dix-huitième anniversaire, 25 décembre 2026 : dix-huit ans révolus, l'interdiction ne vise plus l'apprenti.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-12-25|
+  définition cas.date_de_naissance égal à Présent contenu |2008-12-25|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (NonInterditMajeur))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleN18AnsJusteApres:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleN18AnsJusteApres:
+  # Cas d'essai synthétique (Article L6222-26) : Le lendemain du dix-huitième anniversaire : toujours majeur, non visé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-12-26|
+  définition cas.date_de_naissance égal à Présent contenu |2008-12-25|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (NonInterditMajeur))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleHorsChampNonApprenti:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleHorsChampNonApprenti:
+  # Cas d'essai synthétique (Article L6222-26) : Personne qui n'est pas apprentie : l'article ne s'applique pas, même mineure et de nuit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à faux
+  définition cas.date_du_travail égal à |2026-12-24|
+  définition cas.date_de_naissance égal à Présent contenu |2010-01-01|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveuglePasDeTravailDeNuit:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveuglePasDeTravailDeNuit:
+  # Cas d'essai synthétique (Article L6222-26) : Apprentie mineure, travail hors de la plage de nuit : le travail de nuit n'est pas visé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-12-24|
+  définition cas.date_de_naissance égal à Présent contenu |2010-01-01|
+  définition cas.travail_de_nuit_l3163_1 égal à PasTravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (NonInterditPasTravailDeNuit))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleDerogationEffective:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleDerogationEffective:
+  # Cas d'essai synthétique (Article L6222-26) : Apprenti mineur, travail de nuit, dérogation effective au sens de L. 3163-2 : autorisé par dérogation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-12-24|
+  définition cas.date_de_naissance égal à Présent contenu |2008-12-25|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (AutoriséParDérogation))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleDerogationNonQualifiee:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleDerogationNonQualifiee:
+  # Cas d'essai synthétique (Article L6222-26) : Apprenti mineur, travail de nuit, dérogation non qualifiée : l'interdiction s'appliquerait sinon, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-12-24|
+  définition cas.date_de_naissance égal à Présent contenu |2008-12-25|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à DérogationNonQualifiée
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (DérogationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleDateDeNaissanceInconnue:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleDateDeNaissanceInconnue:
+  # Cas d'essai synthétique (Article L6222-26) : Apprenti de nuit, date de naissance non reçue : l'âge manque, la décision est impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-12-24|
+  définition cas.date_de_naissance égal à Absent
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (ÂgeInconnu))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleQualificationNuitNonEtablie:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleQualificationNuitNonEtablie:
+  # Cas d'essai synthétique (Article L6222-26) : Apprenti mineur, qualification du travail de nuit non établie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-12-24|
+  définition cas.date_de_naissance égal à Présent contenu |2008-12-25|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuitNonQualifié
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (TravailDeNuitÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleN29FevrierLectureNonChoisie:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleN29FevrierLectureNonChoisie:
+  # Cas d'essai synthétique (Article L6222-26) : Né un 29 février 2008, travail le 28 février 2026 : le jour de l'anniversaire n'est pas tranché, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-02-28|
+  définition cas.date_de_naissance égal à Présent contenu |2008-02-29|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.issue = (ÂgeÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleN29FevrierLecture28Fevrier:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleN29FevrierLecture28Fevrier:
+  # Cas d'essai synthétique (Article L6222-26) : Même date avec la lecture de l'anniversaire au 28 février : dix-huit ans révolus, non visé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-02-28|
+  définition cas.date_de_naissance égal à Présent contenu |2008-02-29|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireLe28Février
+  assertion (cas.issue = (NonInterditMajeur))
+
+#[test]
+déclaration champ d'application TestTravailNuitApprentiL6222_26AveugleN29FevrierLecture1erMars:
+  cas champ d'application TravailNuitApprentiL6222_26
+
+champ d'application TestTravailNuitApprentiL6222_26AveugleN29FevrierLecture1erMars:
+  # Cas d'essai synthétique (Article L6222-26) : Même date avec la lecture au 1er mars : encore dix-sept ans le 28 février, interdit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti égal à vrai
+  définition cas.date_du_travail égal à |2026-02-28|
+  définition cas.date_de_naissance égal à Présent contenu |2008-02-29|
+  définition cas.travail_de_nuit_l3163_1 égal à TravailDeNuit
+  définition cas.appréciation_dérogation_l3163_2 égal à PasDeDérogationEffective
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireLe1erMars
+  assertion (cas.issue = (Interdit))
+
+```

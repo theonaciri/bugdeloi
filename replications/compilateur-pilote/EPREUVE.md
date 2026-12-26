@@ -30,7 +30,7 @@ sont la mesure principale. Les règles « sous réserve » sont comptées à par
 
 Un critère manqué est annoncé comme tel. Une seule version du code passe l'épreuve ; toute correction qui suit demande un nouveau tirage.
 
-**Version éprouvée.** Version 20 du compilateur, commit `d2e18048ca23750866a7d567bc2bbfa1b15b562b` (PR #1342), relue par google et openai.
+**Version inscrite d'abord.** Version 20 du compilateur, commit `d2e18048ca23750866a7d567bc2bbfa1b15b562b` (PR #1342), relue par google et openai.
 Auteur : Sonnet 5.6 (anthropic). Essayeur : Gemini Neon (google). Questions : Astra (openai). Inscrit le 26/12/2026, avant le passage.
 
 **Ce qui a changé depuis l'écriture du protocole.** Le code seulement : treize relectures adverses ont fait passer les contrôles de la
@@ -39,5 +39,12 @@ version 8 à la version 20, sur les articles de réglage. L'échantillon, les me
 **Contre-clé.** Nemotron 3.5 Lightning (nvidia), par OpenCode, choisi à 12:25 UTC avant toute lecture de résultat : DeepSeek et Muse,
 prévus d'abord, n'avaient plus de quota et n'ont rendu aucune réponse.
 
-**Interruption.** Passage commencé le 26/12/2026 à 12:20 UTC et arrêté à 12:22 : quota de Gemini épuisé après 29 lots d'essais sur 40,
-aucune règle encore proposée, aucun résultat lu. Reprise prévue le 27/12 vers 03:35 UTC sur la même base, avec le même code.
+**Interruption.** Passage de la version 20 commencé le 26/12/2026 à 12:20 UTC et arrêté à 12:22 : quota de Gemini épuisé après 29 lots
+d'essais sur 40, aucune règle proposée, aucun résultat lu.
+
+**Remplacement par la version 21.** Inscrit le 26/12/2026, avant toute règle proposée et tout résultat lu. Une revue indépendante (#1458)
+a montré qu'une règle fausse de la version 20 pouvait être admise grâce à l'essai d'une règle voisine. Éprouver un code dont le défaut est
+connu n'aurait rien appris. L'article de cette revue (R182-2-9) n'est pas dans l'échantillon. Version 21, commit de `main`
+`71639d33bf31cf1f71eb337ed51b10d6619259f9` (#1478), relue par openai. Elle repart d'une base vide : les 29 lots d'essais de la version 20 ne sont ni
+repris ni lus. Questions, contre-clé, échantillon, mesures et seuils restent ceux qui étaient figés. La version 20 ne sera pas éprouvée.
+Reprise prévue le 27/12 vers 03:35 UTC.

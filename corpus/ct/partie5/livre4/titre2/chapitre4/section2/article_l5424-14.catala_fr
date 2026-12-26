@@ -1,0 +1,223 @@
+#### Article L5424-14|LEGIARTI000006903893
+
+Les indemnités journalières d'intempéries ne constituent pas un salaire et ne donnent pas lieu en conséquence au versement de cotisations sociales, à l'exception de celles concernant l'application de la législation sur les congés payés et de celles qui sont prévues à l'article 6 de la loi n° 82-1 du 4 janvier 1982 portant diverses mesures d'ordre social. Toutefois, les dispositions des titres III, IV et V du livre II de la troisième partie du présent code et de l'article 2101 du code civil sont applicables au paiement des indemnités d'intempéries. En vue de la détermination du droit des intéressés aux diverses prestations de la sécurité sociale, les périodes pour lesquelles ils ont bénéficié des indemnités journalières d'intempéries sont assimilées à des périodes de chômage involontaire.
+
+Interface `CotisationsIndemnitésIntempériesL5424_14@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération CotisationsIndemnitésIntempériesL5424_14Catégorie:
+  -- CotisationsIntempériesCongésPayés
+  -- CotisationsIntempériesArticle6Loi82_1
+  -- CotisationsIntempériesAutreCotisation
+
+déclaration énumération CotisationsIndemnitésIntempériesL5424_14Issue:
+  -- CotisationsIntempériesCotisationDue
+  -- CotisationsIntempériesCotisationNonDue
+  -- CotisationsIntempériesCotisationDonnéeManquante
+
+déclaration champ d'application CotisationsIndemnitésIntempériesL5424_14:
+  entrée date_d_application contenu date
+  entrée indemnités_journalières_d_intempéries_versées contenu optionnel de booléen
+  entrée catégorie_de_cotisation contenu optionnel de CotisationsIndemnitésIntempériesL5424_14Catégorie
+  résultat cotisation_sociale_due_sur_les_indemnités contenu CotisationsIndemnitésIntempériesL5424_14Issue
+
+champ d'application CotisationsIndemnitésIntempériesL5424_14:
+  # Article L5424-14, LEGIARTI000006903893 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5424-14, A1 : Les indemnités d'intempéries ne donnent pas lieu à cotisations sociales, sauf congés payés et article 6 loi 82-1. Si la catégorie est « autre », la cotisation est non due que les indemnités soient versées ou non : l'inconnu sur le versement ne change pas …
+  définition cotisation_sociale_due_sur_les_indemnités égal à
+    selon catégorie_de_cotisation sous forme
+    -- Présent contenu catégorie : (selon catégorie sous forme
+       -- CotisationsIntempériesAutreCotisation : CotisationsIntempériesCotisationNonDue
+       -- n'importe quel : (selon indemnités_journalières_d_intempéries_versées sous forme
+          -- Présent contenu versées : si versées alors CotisationsIntempériesCotisationDue sinon CotisationsIntempériesCotisationNonDue
+          -- Absent : CotisationsIntempériesCotisationDonnéeManquante))
+    -- Absent : (selon indemnités_journalières_d_intempéries_versées sous forme
+       -- Présent contenu versées : si versées alors CotisationsIntempériesCotisationDonnéeManquante sinon CotisationsIntempériesCotisationNonDue
+       -- Absent : CotisationsIntempériesCotisationDonnéeManquante)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14CongésPayésDus:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14CongésPayésDus:
+  # Cas d'essai synthétique (Article L5424-14) : Exception congés payés, indemnités versées : due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu vrai
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesCongésPayés
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14Article6Loi821Due:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14Article6Loi821Due:
+  # Cas d'essai synthétique (Article L5424-14) : Seconde exception, indemnités versées : due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu vrai
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesArticle6Loi82_1
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AutreCotisationNonDue:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AutreCotisationNonDue:
+  # Cas d'essai synthétique (Article L5424-14) : Hors exceptions : non due malgré versement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu vrai
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesAutreCotisation
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationNonDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AutreCotisationVersementInconnu:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AutreCotisationVersementInconnu:
+  # Cas d'essai synthétique (Article L5424-14) : Réfutation : catégorie autre, non due dans les deux cas, l'inconnu ne crée pas de donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Absent
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesAutreCotisation
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationNonDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14ExceptionVersementInconnu:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14ExceptionVersementInconnu:
+  # Cas d'essai synthétique (Article L5424-14) : Congés payés mais versement non établi : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Absent
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesCongésPayés
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14CatégorieInconnueVersées:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14CatégorieInconnueVersées:
+  # Cas d'essai synthétique (Article L5424-14) : Versement établi, catégorie inconnue : peut être due ou non, donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu vrai
+  définition cas.catégorie_de_cotisation égal à Absent
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14RienVerséException:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14RienVerséException:
+  # Cas d'essai synthétique (Article L5424-14) : Cas négatif : pas d'indemnités, pas de cotisation même en catégorie d'exception.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu faux
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesCongésPayés
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationNonDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14RienVerséCatégorieInconnue:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14RienVerséCatégorieInconnue:
+  # Cas d'essai synthétique (Article L5424-14) : Sans indemnités, catégorie indifférente : non due certaine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu faux
+  définition cas.catégorie_de_cotisation égal à Absent
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationNonDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14ToutInconnu:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14ToutInconnu:
+  # Cas d'essai synthétique (Article L5424-14) : Ni versement ni catégorie : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Absent
+  définition cas.catégorie_de_cotisation égal à Absent
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleCongésPayésVersées:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleCongésPayésVersées:
+  # Cas d'essai synthétique (Article L5424-14) : Indemnités versées, cotisation au titre des congés payés : exception, la cotisation reste due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu vrai
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesCongésPayés
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleArticle6Versees:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleArticle6Versees:
+  # Cas d'essai synthétique (Article L5424-14) : Indemnités versées, cotisation prévue à l'article 6 de la loi du 4 janvier 1982 : exception, la cotisation reste due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu vrai
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesArticle6Loi82_1
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleAutreCotisationVersees:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleAutreCotisationVersees:
+  # Cas d'essai synthétique (Article L5424-14) : Indemnités versées, autre cotisation : hors exceptions, elle n'est pas due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu vrai
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesAutreCotisation
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationNonDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleNonVerseesCongés:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleNonVerseesCongés:
+  # Cas d'essai synthétique (Article L5424-14) : Indemnités non versées : aucune cotisation n'est due, même pour une catégorie d'exception.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu faux
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesCongésPayés
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationNonDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleNonVerseesAutre:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleNonVerseesAutre:
+  # Cas d'essai synthétique (Article L5424-14) : Indemnités non versées, autre cotisation : non due, et la priorité du non-versement s'applique.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu faux
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesAutreCotisation
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationNonDue))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleVerseesCategorieInconnue:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleVerseesCategorieInconnue:
+  # Cas d'essai synthétique (Article L5424-14) : Indemnités versées, catégorie non reçue : donnée manquante, aucune conclusion.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Présent contenu vrai
+  définition cas.catégorie_de_cotisation égal à Absent
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleVersementInconnuCongés:
+  cas champ d'application CotisationsIndemnitésIntempériesL5424_14
+
+champ d'application TestCotisationsIndemnitésIntempériesL5424_14AveugleVersementInconnuCongés:
+  # Cas d'essai synthétique (Article L5424-14) : Versement non établi, catégorie connue : donnée manquante, la sortie ne tranche pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.indemnités_journalières_d_intempéries_versées égal à Absent
+  définition cas.catégorie_de_cotisation égal à Présent contenu CotisationsIntempériesCongésPayés
+  assertion (cas.cotisation_sociale_due_sur_les_indemnités = (CotisationsIntempériesCotisationDonnéeManquante))
+
+```

@@ -1,0 +1,345 @@
+#### Article L4532-2|LEGIARTI000006903263
+
+Une coordination en matière de sécurité et de santé des travailleurs est organisée pour tout chantier de bâtiment ou de génie civil où sont appelés à intervenir plusieurs travailleurs indépendants ou entreprises, entreprises sous-traitantes incluses, afin de prévenir les risques résultant de leurs interventions simultanées ou successives et de prévoir, lorsqu'elle s'impose, l'utilisation des moyens communs tels que les infrastructures, les moyens logistiques et les protections collectives.
+
+Interface `CoordinationSecuriteChantier@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération CoordinationSecuriteChantierSortCoordination:
+  -- NonRequise
+  -- ÀQualifier
+  -- Requise
+
+déclaration champ d'application CoordinationSecuriteChantier:
+  entrée date_d_application contenu date
+  entrée chantier_de_batiment_ou_genie_civil contenu booléen
+  entrée nombre_travailleurs_independants contenu optionnel de entier
+  entrée nombre_entreprises_sous_traitantes_incluses contenu optionnel de entier
+  résultat coordination contenu CoordinationSecuriteChantierSortCoordination
+  interne indépendants_connus contenu entier
+  interne entreprises_connues contenu entier
+
+champ d'application CoordinationSecuriteChantier:
+  # Article L4532-2, LEGIARTI000006903263 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L4532-2, A1 : Effectif connu des travailleurs indépendants, zéro si absent pour le calcul de la somme connue.
+  définition indépendants_connus égal à
+    selon nombre_travailleurs_independants sous forme
+    -- Présent contenu n : n
+    # Article L4532-2, A1 : Effectif connu des travailleurs indépendants, zéro si absent pour le calcul de la somme connue.
+    -- Absent : 0
+
+  # Article L4532-2, A1 : Effectif connu des entreprises, sous-traitantes incluses, zéro si absent.
+  définition entreprises_connues égal à
+    selon nombre_entreprises_sous_traitantes_incluses sous forme
+    -- Présent contenu n : n
+    # Article L4532-2, A1 : Effectif connu des entreprises, sous-traitantes incluses, zéro si absent.
+    -- Absent : 0
+
+  # Article L4532-2, A1 : Coordination organisée pour tout chantier de bâtiment ou de génie civil où interviennent plusieurs travailleurs indépendants ou entreprises, sous-traitantes incluses : au moins deux intervenants au total. Hors chantier visé, non requise ; somme connue …
+  définition coordination égal à
+    si date_d_application < |2008-05-01| alors ÀQualifier
+    sinon si non chantier_de_batiment_ou_genie_civil alors NonRequise
+    # Article L4532-2, A1 : Coordination organisée pour tout chantier de bâtiment ou de génie civil où interviennent plusieurs travailleurs indépendants ou entreprises, sous-traitantes incluses : au moins deux intervenants au total. Hors chantier visé, non requise ; somme connue …
+    sinon si indépendants_connus < 0 ou entreprises_connues < 0 alors ÀQualifier
+    sinon si indépendants_connus + entreprises_connues >= 2 alors Requise
+    sinon si nombre_travailleurs_independants = Absent ou nombre_entreprises_sous_traitantes_incluses = Absent alors ÀQualifier
+    sinon NonRequise
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierUnIndépendantUneEntreprise:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierUnIndépendantUneEntreprise:
+  # Cas d'essai synthétique (Article L4532-2) : Plusieurs intervenants au total, catégories confondues : requise, borne exacte deux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 1
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 1
+  assertion (cas.coordination = (Requise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierDeuxIndépendants:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierDeuxIndépendants:
+  # Cas d'essai synthétique (Article L4532-2) : Deux indépendants, aucune entreprise : requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 2
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 0
+  assertion (cas.coordination = (Requise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierDeuxEntreprisesSousTraitantesIncluses:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierDeuxEntreprisesSousTraitantesIncluses:
+  # Cas d'essai synthétique (Article L4532-2) : Deux entreprises, sous-traitantes comptées : requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 0
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 2
+  assertion (cas.coordination = (Requise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierUnSeulIntervenant:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierUnSeulIntervenant:
+  # Cas d'essai synthétique (Article L4532-2) : Un seul intervenant : pas plusieurs, non requise, juste sous la borne.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 1
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 0
+  assertion (cas.coordination = (NonRequise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAucunIntervenant:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAucunIntervenant:
+  # Cas d'essai synthétique (Article L4532-2) : Aucun intervenant : non requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 0
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 0
+  assertion (cas.coordination = (NonRequise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierUnConnuAutreInconnu:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierUnConnuAutreInconnu:
+  # Cas d'essai synthétique (Article L4532-2) : Un indépendant connu, entreprises inconnues : le total peut atteindre deux, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 1
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierZéroConnuAutreInconnu:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierZéroConnuAutreInconnu:
+  # Cas d'essai synthétique (Article L4532-2) : Zéro connu, autre inconnu : à qualifier, l'inconnu ne vaut pas zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 0
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierDeuxInconnus:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierDeuxInconnus:
+  # Cas d'essai synthétique (Article L4532-2) : Aucun effectif connu : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Absent
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierDeuxConnusAutreInconnu:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierDeuxConnusAutreInconnu:
+  # Cas d'essai synthétique (Article L4532-2) : Deux déjà connus : requise quel que soit l'inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 2
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (Requise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierTroisEntreprisesIndépendantsInconnus:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierTroisEntreprisesIndépendantsInconnus:
+  # Cas d'essai synthétique (Article L4532-2) : Trois entreprises suffisent : requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Absent
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 3
+  assertion (cas.coordination = (Requise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierHorsBâtimentGénieCivil:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierHorsBâtimentGénieCivil:
+  # Cas d'essai synthétique (Article L4532-2) : Chantier d'une autre nature : non requise malgré plusieurs intervenants.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à faux
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 5
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 5
+  assertion (cas.coordination = (NonRequise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierHorsChampEffectifsInconnus:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierHorsChampEffectifsInconnus:
+  # Cas d'essai synthétique (Article L4532-2) : Hors champ établi : non requise, les inconnus ne rouvrent pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à faux
+  définition cas.nombre_travailleurs_independants égal à Absent
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (NonRequise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierEffectifNégatifIncohérent:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierEffectifNégatifIncohérent:
+  # Cas d'essai synthétique (Article L4532-2) : Un effectif négatif est incohérent : à qualifier plutôt qu'un total fabriqué.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu -1
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 5
+  assertion (cas.coordination = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierTroisIntervenants:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierTroisIntervenants:
+  # Cas d'essai synthétique (Article L4532-2) : Au-dessus de la borne : requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 1
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 2
+  assertion (cas.coordination = (Requise))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleHorsChantierEffectifsEleves:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleHorsChantierEffectifsEleves:
+  # Cas d'essai synthétique (Article L4532-2) : Hors bâtiment et génie civil : pas de coordination, quels que soient les effectifs.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à faux
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 5
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 3
+  assertion (cas.coordination = (NonRequise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleUnSeulIntervenantBorneBasse:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleUnSeulIntervenantBorneBasse:
+  # Cas d'essai synthétique (Article L4532-2) : Chantier avec un seul intervenant (un travailleur, aucune entreprise) : la condition « plusieurs » n'est pas remplie, donc pas de coordination.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 1
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 0
+  assertion (cas.coordination = (NonRequise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleDeuxIntervenantsBorneExacte:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleDeuxIntervenantsBorneExacte:
+  # Cas d'essai synthétique (Article L4532-2) : Chantier avec exactement deux intervenants (un travailleur et une entreprise) : seuil atteint, coordination requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 1
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 1
+  assertion (cas.coordination = (Requise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleAucunIntervenantConnu:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleAucunIntervenantConnu:
+  # Cas d'essai synthétique (Article L4532-2) : Chantier avec zéro intervenant connu sur les deux effectifs : moins de deux, donc pas de coordination.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 0
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 0
+  assertion (cas.coordination = (NonRequise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleEffectifAbsentSommeInferieure:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleEffectifAbsentSommeInferieure:
+  # Cas d'essai synthétique (Article L4532-2) : Chantier, un effectif absent et une somme connue de un : impossible de trancher, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 1
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleEffectifAbsentSommeAtteinte:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleEffectifAbsentSommeAtteinte:
+  # Cas d'essai synthétique (Article L4532-2) : Chantier, un effectif absent mais l'autre déjà à deux : le seuil est atteint sans connaître le second, donc requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Absent
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 2
+  assertion (cas.coordination = (Requise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleDeuxEffectifsAbsents:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleDeuxEffectifsAbsents:
+  # Cas d'essai synthétique (Article L4532-2) : Chantier, aucun effectif connu : rien ne permet de conclure, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Absent
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleEffectifAbsentZeroConnu:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleEffectifAbsentZeroConnu:
+  # Cas d'essai synthétique (Article L4532-2) : Chantier, un effectif absent et l'autre à zéro : la somme connue reste inférieure à deux, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 0
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleHorsChantierEffectifsAbsents:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleHorsChantierEffectifsAbsents:
+  # Cas d'essai synthétique (Article L4532-2) : Hors chantier de bâtiment, effectifs inconnus : la nature du chantier suffit à exclure la coordination, sans à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à faux
+  définition cas.nombre_travailleurs_independants égal à Absent
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Absent
+  assertion (cas.coordination = (NonRequise))
+
+#[test]
+déclaration champ d'application TestCoordinationSecuriteChantierAveugleDeuxIndependantsSansEntreprise:
+  cas champ d'application CoordinationSecuriteChantier
+
+champ d'application TestCoordinationSecuriteChantierAveugleDeuxIndependantsSansEntreprise:
+  # Cas d'essai synthétique (Article L4532-2) : Deux travailleurs indépendants et aucune entreprise : deux intervenants, coordination requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.chantier_de_batiment_ou_genie_civil égal à vrai
+  définition cas.nombre_travailleurs_independants égal à Présent contenu 2
+  définition cas.nombre_entreprises_sous_traitantes_incluses égal à Présent contenu 0
+  assertion (cas.coordination = (Requise))
+
+```

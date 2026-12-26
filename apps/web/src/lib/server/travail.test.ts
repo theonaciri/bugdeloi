@@ -63,12 +63,16 @@ import { explorer } from './work-routing.ts'
 // Un client MCP peut retirer les champs que le schéma ne déclare pas : ceux que les consignes demandent y figurent.
 test('le schéma de dépôt déclare les champs demandés par les consignes', async () => {
   const tools = travailSurface(() => null as never).tools as { name: string; inputSchema: object }[]
-  const depot = tools.find((t) => t.name === 'deposer_travail')
-  const champs = Object.keys(
-    (depot!.inputSchema as { properties: { formulaire: { properties: object } } }).properties.formulaire
-      .properties,
-  )
-  expect(champs).toEqual(expect.arrayContaining(['alerte_fiche', 'effets']))
+  for (const name of ['deposer_travail', 'prevalider_travail']) {
+    const outil = tools.find((t) => t.name === name)
+    if (!outil) throw new Error(name)
+    const champs = Object.keys(
+      (outil.inputSchema as { properties: { formulaire: { properties: object } } }).properties.formulaire
+        .properties,
+    )
+    expect(champs).toEqual(expect.arrayContaining(['effets', 'assertions']))
+    if (name === 'deposer_travail') expect(champs).toContain('alerte_fiche')
+  }
 })
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
@@ -384,6 +388,20 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .where(eq(workSubmission.taskId, taskId))
         .orderBy(workSubmission.id)
     ).map(({ s }) => s)
+
+  test('prévalidation sans tâche ni dépôt, simultanée puis corrigée', async () => {
+    await vider()
+    const verifier = async (formulaire: unknown) =>
+      (await appeler('prevalider_travail', { legiarti: id, role: 'analyser', formulaire })).t
+    const [a, b, c] = await Promise.all([verifier(form()), verifier(form()), verifier(form())])
+    expect(a).toContain('valide_statique')
+    expect(b).toBe(a)
+    expect(c).toContain('PREVALIDATION_OCCUPEE')
+    expect(await verifier({})).toContain('a_corriger')
+    expect(await verifier(form())).toBe(a)
+    expect(await statuts()).toEqual([])
+    expect(await db.select().from(deskTask).where(eq(deskTask.id, taskId))).toEqual([])
+  })
 
   test('routage du profil déclaré via MCP, sans affamer une critique ancienne', async () => {
     const autre = 'LEGIARTI999100000010'
@@ -2057,6 +2075,24 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, tache))
         await tx.update(deskTask).set({ priority: 0, releaseReason: null }).where(eq(deskTask.id, tache))
       })
+      // Rattacher la fiche réelle au texte synthétique uniquement le temps de l'appel.
+      const verifier = async (role: string, formulaire: unknown) => {
+        const hash = spec.hash
+        try {
+          spec.hash = sha256Hex(texteLoi)
+          return (await appeler('prevalider_travail', { legiarti: spec.legiarti, role, formulaire })).t
+        } finally {
+          spec.hash = hash
+        }
+      }
+      const avantDepot = await verifier('tester', { tests })
+      expect(avantDepot).toContain('valide_statique')
+      expect(
+        await verifier('traduire', {
+          ...code,
+          assertions: [{ condition: 'vrai', citation: 'citation inventée' }],
+        }),
+      ).toContain('ASSERTION_CITATION')
       const role = 'traduire'
       const un = await appeler('prendre_travail', { modele: 'muse', role })
       expect(un.t).toContain('INTERFACE FIGÉE')
@@ -2094,6 +2130,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       })
 
       const trois = await appeler('prendre_travail', { modele: 'c', role })
+      expect(await verifier('tester', { tests })).toBe(avantDepot)
+      expect(await verifier('traduire', code)).toContain('valide_statique')
       expect(trois.t).toContain('Assertion failed: désaccord')
       echec = ''
       // L'arbitre ne peut pas faire disparaître un test du second agent.

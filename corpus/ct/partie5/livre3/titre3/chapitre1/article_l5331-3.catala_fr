@@ -1,0 +1,148 @@
+#### Article L5331-3|LEGIARTI000006903794
+
+Il est interdit de faire publier dans un journal, revue ou écrit périodique ou de diffuser par tout autre moyen de communication accessible au public une insertion d'offres d'emploi ou d'offres de travaux à domicile comportant des allégations fausses ou susceptibles d'induire en erreur et portant en particulier sur un ou plusieurs éléments suivants : 1° L'existence, le caractère effectivement disponible, l'origine, la nature et la description de l'emploi ou du travail à domicile offert ; 2° La rémunération et les avantages annexes proposés ; 3° Le lieu du travail.
+
+Interface `InsertionOffresEmploiTrompeuse@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssueInsertionOffres:
+  -- AucuneInsertion
+  -- InsertionInterdite
+  -- InsertionNonInterdite
+  -- InsertionÀQualifier
+
+déclaration champ d'application InsertionOffresEmploiTrompeuse:
+  entrée date_d_application contenu date
+  entrée insertion_publiée_ou_diffusée contenu booléen
+  entrée appréciation_allégations_fausses_ou_inductrices contenu optionnel de booléen
+  résultat issue_insertion contenu IssueInsertionOffres
+
+champ d'application InsertionOffresEmploiTrompeuse:
+  # Article L5331-3, LEGIARTI000006903794 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5331-3, A1, A2, A3, A4 : Interdiction seulement si une insertion d'offres d'emploi ou de travaux à domicile est publiée ou diffusée publiquement ET comporte des allégations fausses ou susceptibles d'induire en erreur ; la liste 1° à 3° est illustrative (« en particulier »), elle …
+  définition issue_insertion égal à
+    si non insertion_publiée_ou_diffusée alors AucuneInsertion
+    sinon selon appréciation_allégations_fausses_ou_inductrices sous forme
+    -- Présent contenu fausses : si fausses alors InsertionInterdite sinon InsertionNonInterdite
+    -- Absent : InsertionÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeuseInsertionTrompeuseInterdite:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeuseInsertionTrompeuseInterdite:
+  # Cas d'essai synthétique (Article L5331-3) : Insertion publiée avec allégations fausses ou inductrices : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à vrai
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Présent contenu vrai
+  assertion (cas.issue_insertion = (InsertionInterdite))
+
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeuseInsertionSansAllégationTrompeuse:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeuseInsertionSansAllégationTrompeuse:
+  # Cas d'essai synthétique (Article L5331-3) : Appréciation établie fausse : cet article ne l'interdit pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à vrai
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Présent contenu faux
+  assertion (cas.issue_insertion = (InsertionNonInterdite))
+
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeuseAllégationsNonÉtablies:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeuseAllégationsNonÉtablies:
+  # Cas d'essai synthétique (Article L5331-3) : Insertion publiée mais caractère trompeur inconnu : à qualifier, pas non interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à vrai
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Absent
+  assertion (cas.issue_insertion = (InsertionÀQualifier))
+
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeusePasDInsertionMalgréAllégations:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeusePasDInsertionMalgréAllégations:
+  # Cas d'essai synthétique (Article L5331-3) : Cas négatif : allégations fausses mais aucune insertion publiée ou diffusée publiquement, l'article ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à faux
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Présent contenu vrai
+  assertion (cas.issue_insertion = (AucuneInsertion))
+
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeusePasDInsertionAppréciationAbsente:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeusePasDInsertionAppréciationAbsente:
+  # Cas d'essai synthétique (Article L5331-3) : Sans insertion, l'inconnu sur les allégations ne change pas l'issue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à faux
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Absent
+  assertion (cas.issue_insertion = (AucuneInsertion))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeuseAveuglePublieeAllegationsFausses:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeuseAveuglePublieeAllegationsFausses:
+  # Cas d'essai synthétique (Article L5331-3) : Insertion diffusée au public avec allégations fausses ou inductrices : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à vrai
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Présent contenu vrai
+  assertion (cas.issue_insertion = (InsertionInterdite))
+
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeuseAveuglePublieeAllegationsNonFausses:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeuseAveuglePublieeAllegationsNonFausses:
+  # Cas d'essai synthétique (Article L5331-3) : Insertion diffusée au public sans allégations fausses ni inductrices : le présent article ne l'interdit pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à vrai
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Présent contenu faux
+  assertion (cas.issue_insertion = (InsertionNonInterdite))
+
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeuseAveuglePublieeAllegationsInconnues:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeuseAveuglePublieeAllegationsInconnues:
+  # Cas d'essai synthétique (Article L5331-3) : Insertion diffusée, allégations non établies : l'issue reste à qualifier, sans conclure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à vrai
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Absent
+  assertion (cas.issue_insertion = (InsertionÀQualifier))
+
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeuseAveugleNonPublieeAllegationsFausses:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeuseAveugleNonPublieeAllegationsFausses:
+  # Cas d'essai synthétique (Article L5331-3) : Aucune insertion diffusée : même si les allégations seraient fausses, l'article ne vise pas une insertion, donc aucune insertion.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à faux
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Présent contenu vrai
+  assertion (cas.issue_insertion = (AucuneInsertion))
+
+#[test]
+déclaration champ d'application TestInsertionOffresEmploiTrompeuseAveugleNonPublieeAllegationsInconnues:
+  cas champ d'application InsertionOffresEmploiTrompeuse
+
+champ d'application TestInsertionOffresEmploiTrompeuseAveugleNonPublieeAllegationsInconnues:
+  # Cas d'essai synthétique (Article L5331-3) : Aucune insertion diffusée et allégations non établies : le hors-champ l'emporte, la sortie est aucune insertion et non à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.insertion_publiée_ou_diffusée égal à faux
+  définition cas.appréciation_allégations_fausses_ou_inductrices égal à Absent
+  assertion (cas.issue_insertion = (AucuneInsertion))
+
+```

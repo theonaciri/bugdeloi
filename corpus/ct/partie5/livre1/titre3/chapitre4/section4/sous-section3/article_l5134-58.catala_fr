@@ -1,0 +1,363 @@
+#### Article L5134-58|LEGIARTI000006903591
+
+Les employeurs soumis à l'obligation d'assurance prévue à l'article L. 5422-13, à l'exception des particuliers, bénéficient pour chaque contrat jeune en entreprise d'une aide de l'Etat. Les employeurs de pêche maritime bénéficient également de cette aide.
+
+Interface `AideEtatContratJeuneEntreprise5134_58@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LecturePecheMaritime5134_58:
+  -- PecheMaritimeCategorieAjoutee5134_58
+  -- PecheMaritimeSousConditions5134_58
+  -- PecheMaritimeLectureNonTranchee5134_58
+
+déclaration énumération DroitAide5134_58:
+  -- AideDue5134_58
+  -- AideNonDue5134_58
+  -- AideÀQualifier5134_58
+  -- AideNonApplicable5134_58
+
+déclaration champ d'application AideEtatContratJeuneEntreprise5134_58:
+  entrée date_d_application contenu date
+  entrée contrat_jeune_en_entreprise contenu booléen
+  entrée contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 contenu booléen
+  entrée employeur_soumis_assurance_l5422_13 contenu booléen
+  entrée employeur_particulier contenu booléen
+  entrée employeur_peche_maritime contenu booléen
+  entrée lecture_peche_maritime contenu LecturePecheMaritime5134_58
+  résultat droit_aide contenu DroitAide5134_58
+  interne conditions_premiere_phrase contenu booléen
+  interne peche_categorie_ajoutee contenu booléen
+  interne peche_lecture_non_tranchee contenu booléen
+
+champ d'application AideEtatContratJeuneEntreprise5134_58:
+  # Article L5134-58, LEGIARTI000006903591 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5134-58, A1 : Conditions de la première phrase : employeur soumis à l'obligation d'assurance de l'article L. 5422-13, à l'exception des particuliers.
+  définition conditions_premiere_phrase égal à
+    (employeur_soumis_assurance_l5422_13 et non employeur_particulier)
+
+  # Article L5134-58, A2 : Lecture : les employeurs de pêche maritime sont une catégorie ajoutée bénéficiaire de l'aide.
+  définition peche_categorie_ajoutee égal à
+    lecture_peche_maritime = PecheMaritimeCategorieAjoutee5134_58
+
+  # Article L5134-58, A2 : Lecture du « également » pour la pêche maritime non tranchée.
+  définition peche_lecture_non_tranchee égal à
+    lecture_peche_maritime = PecheMaritimeLectureNonTranchee5134_58
+
+  # Article L5134-58, A1, A2 : Droit à l'aide de l'État pour chaque contrat jeune en entreprise : non applicable hors contrat jeune en entreprise ou pour un contrat n'ayant pas ouvert le droit avant l'entrée en vigueur de la loi du 24 décembre 2007, l'article étant abrogé sauf pour ces …
+  définition droit_aide égal à
+    si (non contrat_jeune_en_entreprise ou non contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822) alors AideNonApplicable5134_58
+    sinon si (employeur_peche_maritime et peche_lecture_non_tranchee et non conditions_premiere_phrase) alors AideÀQualifier5134_58
+    # Article L5134-58, A1, A2 : Droit à l'aide de l'État pour chaque contrat jeune en entreprise : non applicable hors contrat jeune en entreprise ou pour un contrat n'ayant pas ouvert le droit avant l'entrée en vigueur de la loi du 24 décembre 2007, l'article étant abrogé sauf pour ces …
+    sinon si (conditions_premiere_phrase ou (employeur_peche_maritime et peche_categorie_ajoutee)) alors AideDue5134_58
+    sinon AideNonDue5134_58
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58EmployeurSoumisNonParticulier:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58EmployeurSoumisNonParticulier:
+  # Cas d'essai synthétique (Article L5134-58) : Employeur soumis à l'assurance L. 5422-13, non particulier, contrat antérieur : aide due.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58ParticulierExclu:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58ParticulierExclu:
+  # Cas d'essai synthétique (Article L5134-58) : Particulier, même soumis à l'assurance : exception du texte, aide non due.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à vrai
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideNonDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58NonSoumisÀLAssurance:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58NonSoumisÀLAssurance:
+  # Cas d'essai synthétique (Article L5134-58) : Employeur non soumis à l'obligation d'assurance et non pêche maritime : aide non due.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideNonDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58PêcheCatégorieAjoutée:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58PêcheCatégorieAjoutée:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime en lecture catégorie ajoutée, sans les conditions de la première phrase : aide due également.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeCategorieAjoutee5134_58
+  assertion (cas.droit_aide = (AideDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58PêcheSousConditionsNonRemplies:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58PêcheSousConditionsNonRemplies:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime en lecture sous conditions, conditions non remplies : aide non due.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeSousConditions5134_58
+  assertion (cas.droit_aide = (AideNonDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58PêcheLectureNonTranchée:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58PêcheLectureNonTranchée:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime, conditions non remplies, lecture non tranchée : les deux lectures divergent, à qualifier.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideÀQualifier5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58PêcheConditionsRempliesLectureNonTranchée:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58PêcheConditionsRempliesLectureNonTranchée:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime remplissant les conditions de la première phrase : aide due dans les deux lectures malgré la lecture non tranchée.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58ContratPostérieurAbrogation:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58ContratPostérieurAbrogation:
+  # Cas d'essai synthétique (Article L5134-58) : Contrat n'ayant pas ouvert le droit avant l'entrée en vigueur de la loi de 2007 : article abrogé, non applicable.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à faux
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideNonApplicable5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58PasUnContratJeune:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58PasUnContratJeune:
+  # Cas d'essai synthétique (Article L5134-58) : Pas un contrat jeune en entreprise : non applicable, avant toute autre condition.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.contrat_jeune_en_entreprise égal à faux
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeCategorieAjoutee5134_58
+  assertion (cas.droit_aide = (AideNonApplicable5134_58))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleCourantSoumisNonParticulier:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleCourantSoumisNonParticulier:
+  # Cas d'essai synthétique (Article L5134-58) : Employeur soumis à l'obligation d'assurance, non particulier, contrat jeune ouvert avant l'abrogation : aide due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeSousConditions5134_58
+  assertion (cas.droit_aide = (AideDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleParticulierExclu:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleParticulierExclu:
+  # Cas d'essai synthétique (Article L5134-58) : Particulier soumis à l'obligation d'assurance : exclu par la première phrase, aide non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à vrai
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeSousConditions5134_58
+  assertion (cas.droit_aide = (AideNonDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleNonSoumisNonPeche:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleNonSoumisNonPeche:
+  # Cas d'essai synthétique (Article L5134-58) : Employeur non soumis à l'obligation d'assurance, hors pêche maritime : aucune condition de la première phrase, aide non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeSousConditions5134_58
+  assertion (cas.droit_aide = (AideNonDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleContratNonJeune:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleContratNonJeune:
+  # Cas d'essai synthétique (Article L5134-58) : Contrat qui n'est pas un contrat jeune en entreprise : hors de la version, non applicable, même si l'employeur est soumis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à faux
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeSousConditions5134_58
+  assertion (cas.droit_aide = (AideNonApplicable5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleContratApresLoi20071822:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveugleContratApresLoi20071822:
+  # Cas d'essai synthétique (Article L5134-58) : Droit ouvert après l'entrée en vigueur de la loi : la version abrogée ne s'applique pas, non applicable (borne de la note LEGI).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à faux
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à faux
+  définition cas.lecture_peche_maritime égal à PecheMaritimeSousConditions5134_58
+  assertion (cas.droit_aide = (AideNonApplicable5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheNonSoumisCategorieAjoutee:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheNonSoumisCategorieAjoutee:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime, non soumis, non particulier, lecture catégorie ajoutée : la seconde phrase donne l'aide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeCategorieAjoutee5134_58
+  assertion (cas.droit_aide = (AideDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheNonSoumisSousConditions:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheNonSoumisSousConditions:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime, non soumis, lecture sous conditions : les conditions de la première phrase ne sont pas remplies, aide non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeSousConditions5134_58
+  assertion (cas.droit_aide = (AideNonDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheNonSoumisLectureNonTranchee:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheNonSoumisLectureNonTranchee:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime, non soumis, lecture non tranchée : les deux lectures divergent, la sortie reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideÀQualifier5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheSoumisLectureNonTranchee:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheSoumisLectureNonTranchee:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime, soumis non particulier : les conditions de la première phrase sont remplies, la lecture non tranchée ne bloque pas : aide due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à vrai
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideDue5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheNonApplicablePrioritaire:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheNonApplicablePrioritaire:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime avec lecture non tranchée, mais contrat non applicable : la première priorité donne non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à faux
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à faux
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeLectureNonTranchee5134_58
+  assertion (cas.droit_aide = (AideNonApplicable5134_58))
+
+#[test]
+déclaration champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheParticulierSousConditions:
+  cas champ d'application AideEtatContratJeuneEntreprise5134_58
+
+champ d'application TestAideEtatContratJeuneEntreprise5134_58AveuglePecheParticulierSousConditions:
+  # Cas d'essai synthétique (Article L5134-58) : Pêche maritime, particulier, lecture sous conditions : le particulier est exclu, aide non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_jeune_en_entreprise égal à vrai
+  définition cas.contrat_a_ouvert_le_droit_avant_l_entree_en_vigueur_de_la_loi_2007_1822 égal à vrai
+  définition cas.employeur_soumis_assurance_l5422_13 égal à faux
+  définition cas.employeur_particulier égal à vrai
+  définition cas.employeur_peche_maritime égal à vrai
+  définition cas.lecture_peche_maritime égal à PecheMaritimeSousConditions5134_58
+  assertion (cas.droit_aide = (AideNonDue5134_58))
+
+```

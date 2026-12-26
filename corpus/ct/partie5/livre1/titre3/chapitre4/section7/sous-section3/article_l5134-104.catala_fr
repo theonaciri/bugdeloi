@@ -1,0 +1,699 @@
+#### Article L5134-104|LEGIARTI000006903650
+
+Sans préjudice des cas prévus aux articles L. 1243-1 et L. 1243-2, le contrat de travail relatif à des activités d'adultes-relais peut être rompu, à l'expiration de chacune des périodes annuelles de leur exécution, à l'initiative du salarié, sous réserve du respect d'un préavis de deux semaines, ou de l'employeur, s'il justifie d'une cause réelle et sérieuse. Dans ce dernier cas, les dispositions relatives à l'entretien préalable au licenciement, prévues aux articles L. 1232-2 à L. 1232-4, L. 1233-11 à L. 1233-13 et L. 1233-38, et celles relatives au préavis, prévues à l'article L. 1234-1, sont applicables.
+
+Interface `RuptureContratAdultesRelais@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération InitiateurRuptureAdultesRelais:
+  -- RuptureParLeSalarié
+  -- RuptureParLEmployeur
+
+déclaration énumération DécomptePréavis:
+  -- DécompteJourDeNotificationNonCompté
+  -- DécompteJourDeNotificationCompté
+
+déclaration énumération VerdictPréavis:
+  -- PréavisSansObjet
+  -- PréavisDonnéeManquante
+  -- PréavisNonRespecté
+  -- PréavisRespecté
+  -- PréavisÀQualifier
+
+déclaration énumération LectureAnniversaire29Février:
+  -- AnniversaireAu28Février
+  -- AnniversaireAu1erMars
+
+déclaration énumération ÉtatÉchéanceAnnuelle:
+  -- ÉchéanceAnnuelleAtteinte
+  -- ÉchéanceAnnuelleNonAtteinte
+  -- ÉchéanceAnnuelleÀQualifier
+
+déclaration énumération QualificationDeLaCause:
+  -- CauseSansObjet
+  -- CauseÉtablie
+  -- CauseNonÉtablie
+  -- CauseÀQualifier
+
+déclaration champ d'application RuptureContratAdultesRelais:
+  entrée date_d_application contenu date
+  entrée date_début_exécution contenu date
+  entrée dernier_jour_du_contrat contenu date
+  entrée initiateur contenu InitiateurRuptureAdultesRelais
+  entrée date_notification_de_la_rupture contenu optionnel de date
+  entrée appréciation_décompte_du_préavis contenu optionnel de DécomptePréavis
+  entrée appréciation_cause_réelle_et_sérieuse contenu optionnel de booléen
+  entrée appréciation_anniversaire_du_29_février contenu optionnel de LectureAnniversaire29Février
+  résultat échéance_annuelle contenu ÉtatÉchéanceAnnuelle
+  résultat verdict_du_préavis contenu VerdictPréavis
+  résultat qualification_de_la_cause contenu QualificationDeLaCause
+  résultat procédures_du_licenciement_applicables contenu booléen
+  interne lendemain_dernier_jour contenu date
+  interne nombre_années contenu entier
+  interne échéance_arrondi_inférieur contenu booléen
+  interne échéance_arrondi_supérieur contenu booléen
+  interne écart_notification contenu entier
+
+champ d'application RuptureContratAdultesRelais:
+  # Article L5134-104, LEGIARTI000006903650 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5134-104, fiche d’analyse, cohérence des entrées : fin du contrat au plus tôt au début de son exécution.
+  assertion dernier_jour_du_contrat >= date_début_exécution
+
+  # Article L5134-104, fiche d’analyse, cohérence des entrées : notification au plus tard le dernier jour du contrat.
+  assertion selon date_notification_de_la_rupture sous forme
+    -- Absent : vrai
+    -- Présent contenu valeur : valeur <= dernier_jour_du_contrat
+
+  # Article L5134-104, A1 : Lendemain du dernier jour : l'anniversaire que l'expiration précède d'un jour.
+  définition lendemain_dernier_jour égal à
+    Date.ajout_arrondi_inférieur de dernier_jour_du_contrat, 1 jour
+
+  # Article L5134-104, A1 : Nombre d'années entre le début d'exécution et cet anniversaire candidat.
+  définition nombre_années égal à
+    Date.accès_année de lendemain_dernier_jour - Date.accès_année de date_début_exécution
+
+  # Article L5134-104, A1 : Lecture anniversaire arrondi au 28 février pour un début un 29 février.
+  définition échéance_arrondi_inférieur égal à
+    nombre_années >= 1 et Date.ajout_arrondi_inférieur de date_début_exécution, (nombre_années * 1 an) = lendemain_dernier_jour
+
+  # Article L5134-104, A1 : Lecture anniversaire arrondi au 1er mars pour un début un 29 février.
+  définition échéance_arrondi_supérieur égal à
+    nombre_années >= 1 et Date.ajout_arrondi_supérieur de date_début_exécution, (nombre_années * 1 an) = lendemain_dernier_jour
+
+  # Article L5134-104, A1 : Écart en jours de la notification au dernier jour, pour le préavis de deux semaines.
+  définition écart_notification égal à
+    selon date_notification_de_la_rupture sous forme
+    -- Présent contenu jour_notification : entier de ((dernier_jour_du_contrat - jour_notification) / 1 jour)
+    # Article L5134-104, A1 : Écart en jours de la notification au dernier jour, pour le préavis de deux semaines.
+    -- Absent : 0
+
+  # Article L5134-104, A1 : Rupture à l'expiration de chacune des périodes annuelles d'exécution : dernier jour égal à la veille d'un anniversaire du début. Lectures concordantes décident ; divergentes, la lecture choisie décide, absente rend à qualifier.
+  définition échéance_annuelle égal à
+    si échéance_arrondi_inférieur et échéance_arrondi_supérieur alors ÉchéanceAnnuelleAtteinte
+    sinon si non échéance_arrondi_inférieur et non échéance_arrondi_supérieur alors ÉchéanceAnnuelleNonAtteinte
+    # Article L5134-104, A1 : Rupture à l'expiration de chacune des périodes annuelles d'exécution : dernier jour égal à la veille d'un anniversaire du début. Lectures concordantes décident ; divergentes, la lecture choisie décide, absente rend à qualifier.
+    sinon si appréciation_anniversaire_du_29_février = Présent contenu AnniversaireAu28Février alors (si échéance_arrondi_inférieur alors ÉchéanceAnnuelleAtteinte sinon ÉchéanceAnnuelleNonAtteinte)
+    sinon si appréciation_anniversaire_du_29_février = Présent contenu AnniversaireAu1erMars alors (si échéance_arrondi_supérieur alors ÉchéanceAnnuelleAtteinte sinon ÉchéanceAnnuelleNonAtteinte)
+    sinon ÉchéanceAnnuelleÀQualifier
+
+  # Article L5134-104, A1 : Préavis de deux semaines à l'initiative du salarié seulement : sans objet pour l'employeur, donnée manquante sans notification, respecté à 14 jours et plus, non respecté à 12 et moins, 13 jours selon le décompte choisi ou à qualifier.
+  définition verdict_du_préavis égal à
+    si initiateur = RuptureParLEmployeur alors PréavisSansObjet
+    sinon si date_notification_de_la_rupture = Absent alors PréavisDonnéeManquante
+    # Article L5134-104, A1 : Préavis de deux semaines à l'initiative du salarié seulement : sans objet pour l'employeur, donnée manquante sans notification, respecté à 14 jours et plus, non respecté à 12 et moins, 13 jours selon le décompte choisi ou à qualifier.
+    sinon si écart_notification >= 14 alors PréavisRespecté
+    sinon si écart_notification <= 12 alors PréavisNonRespecté
+    sinon si appréciation_décompte_du_préavis = Présent contenu DécompteJourDeNotificationNonCompté alors PréavisNonRespecté
+    sinon si appréciation_décompte_du_préavis = Présent contenu DécompteJourDeNotificationCompté alors PréavisRespecté
+    sinon PréavisÀQualifier
+
+  # Article L5134-104, A1 : Cause réelle et sérieuse exigée de l'employeur seulement : sans objet pour le salarié, à qualifier si non appréciée.
+  définition qualification_de_la_cause égal à
+    si initiateur = RuptureParLeSalarié alors CauseSansObjet
+    sinon si appréciation_cause_réelle_et_sérieuse = Absent alors CauseÀQualifier
+    sinon si appréciation_cause_réelle_et_sérieuse = Présent contenu vrai alors CauseÉtablie
+    sinon CauseNonÉtablie
+
+  # Article L5134-104, A2 : Dans le cas de la rupture à l'initiative de l'employeur, entretien préalable et préavis du licenciement sont applicables.
+  définition procédures_du_licenciement_applicables égal à
+    initiateur = RuptureParLEmployeur
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisÉchéanceAnnuellePréavis14Jours:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisÉchéanceAnnuellePréavis14Jours:
+  # Cas d'essai synthétique (Article L5134-104) : Début 2024-05-01, dernier jour 2025-04-30 veille d'anniversaire ; notification 14 jours avant : respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-16|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisVeilleDuDernierJourDePériode:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisVeilleDuDernierJourDePériode:
+  # Cas d'essai synthétique (Article L5134-104) : 2025-04-29 n'est pas l'expiration de la période.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-29|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-15|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleNonAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisJourAnniversaire:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisJourAnniversaire:
+  # Cas d'essai synthétique (Article L5134-104) : 2025-05-01 ouvre la période suivante, ce n'est plus l'expiration.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-05-01|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-17|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleNonAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisDeuxièmePériodeAnnuelle:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisDeuxièmePériodeAnnuelle:
+  # Cas d'essai synthétique (Article L5134-104) : Expiration de la deuxième période : atteinte aussi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2026-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2026-04-16|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisPréavis13JoursNonCompté:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisPréavis13JoursNonCompté:
+  # Cas d'essai synthétique (Article L5134-104) : Écart 13, jour de notification non compté : moins de deux semaines pleines.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-17|
+  définition cas.appréciation_décompte_du_préavis égal à Présent contenu DécompteJourDeNotificationNonCompté
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisNonRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisPréavis13JoursCompté:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisPréavis13JoursCompté:
+  # Cas d'essai synthétique (Article L5134-104) : Écart 13, jour de notification compté : deux semaines atteintes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-17|
+  définition cas.appréciation_décompte_du_préavis égal à Présent contenu DécompteJourDeNotificationCompté
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisPréavis13JoursLectureAbsente:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisPréavis13JoursLectureAbsente:
+  # Cas d'essai synthétique (Article L5134-104) : Écart 13 sans lecture choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-17|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisÀQualifier))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisPréavis12Jours:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisPréavis12Jours:
+  # Cas d'essai synthétique (Article L5134-104) : Écart 12 : non respecté sous les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-18|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisNonRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisPréavis15Jours:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisPréavis15Jours:
+  # Cas d'essai synthétique (Article L5134-104) : Écart 15 : respecté sous les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-15|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisNotificationInconnueSalarié:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisNotificationInconnueSalarié:
+  # Cas d'essai synthétique (Article L5134-104) : Date de notification absente : donnée manquante, échéance inchangée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Absent
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisDonnéeManquante))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisEmployeurCauseÉtablie:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisEmployeurCauseÉtablie:
+  # Cas d'essai synthétique (Article L5134-104) : Rupture employeur, cause établie : préavis deux semaines sans objet, procédures applicables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLEmployeur
+  définition cas.date_notification_de_la_rupture égal à Absent
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Présent contenu vrai
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisSansObjet))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseÉtablie))
+  assertion (cas.procédures_du_licenciement_applicables = (vrai))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisEmployeurCauseNonÉtablie:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisEmployeurCauseNonÉtablie:
+  # Cas d'essai synthétique (Article L5134-104) : Cause écartée : non établie, procédures néanmoins applicables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLEmployeur
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-20|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Présent contenu faux
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisSansObjet))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseNonÉtablie))
+  assertion (cas.procédures_du_licenciement_applicables = (vrai))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisEmployeurCauseNonQualifiée:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisEmployeurCauseNonQualifiée:
+  # Cas d'essai synthétique (Article L5134-104) : Cause absente : à qualifier, jamais établie par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLEmployeur
+  définition cas.date_notification_de_la_rupture égal à Absent
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisSansObjet))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseÀQualifier))
+  assertion (cas.procédures_du_licenciement_applicables = (vrai))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisSalariéCauseRenseignée:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisSalariéCauseRenseignée:
+  # Cas d'essai synthétique (Article L5134-104) : Cause renseignée mais rupture du salarié : sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-16|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Présent contenu vrai
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisN29FévrierLecture28Février:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisN29FévrierLecture28Février:
+  # Cas d'essai synthétique (Article L5134-104) : Début 2024-02-29, dernier jour 2025-02-27 : expiration sous la lecture anniversaire au 28 février.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-02-29|
+  définition cas.dernier_jour_du_contrat égal à |2025-02-27|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-02-13|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireAu28Février
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisN29FévrierLecture1erMars27:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisN29FévrierLecture1erMars27:
+  # Cas d'essai synthétique (Article L5134-104) : Même cas sous la lecture 1er mars : pas encore l'expiration.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-02-29|
+  définition cas.dernier_jour_du_contrat égal à |2025-02-27|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-02-13|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireAu1erMars
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleNonAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisN29FévrierLectureAbsente27:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisN29FévrierLectureAbsente27:
+  # Cas d'essai synthétique (Article L5134-104) : Lectures divergentes sans choix : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-02-29|
+  définition cas.dernier_jour_du_contrat égal à |2025-02-27|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-02-13|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleÀQualifier))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisN29FévrierLecture1erMars28:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisN29FévrierLecture1erMars28:
+  # Cas d'essai synthétique (Article L5134-104) : Dernier jour 2025-02-28 : expiration sous la lecture 1er mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-02-29|
+  définition cas.dernier_jour_du_contrat égal à |2025-02-28|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-02-14|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireAu1erMars
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisN29FévrierLecture28Février28:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisN29FévrierLecture28Février28:
+  # Cas d'essai synthétique (Article L5134-104) : Dernier jour 2025-02-28 sous la lecture 28 février : période déjà expirée la veille.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-02-29|
+  définition cas.dernier_jour_du_contrat égal à |2025-02-28|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-02-14|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireAu28Février
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleNonAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisN29FévrierAnnéeBissextile:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisN29FévrierAnnéeBissextile:
+  # Cas d'essai synthétique (Article L5134-104) : 2028 bissextile, dernier jour 2028-02-28 : les deux lectures concordent, atteinte sans lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-02-29|
+  définition cas.dernier_jour_du_contrat égal à |2028-02-28|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2028-02-14|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisNotificationLeDernierJour:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisNotificationLeDernierJour:
+  # Cas d'essai synthétique (Article L5134-104) : Notification le dernier jour : préavis non respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-30|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisNonRespecté))
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleSalariePreavisQuatorzeJoursRespecte:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleSalariePreavisQuatorzeJoursRespecte:
+  # Cas d'essai synthétique (Article L5134-104) : Rupture par le salarié, fin de contrat le 2025-04-30 (dernier jour d'une période annuelle commençant le 2024-05-01), notification le 2025-04-16 : écart de 14 jours, préavis respecté, échéance atteinte, cause sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-16|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleSalariePreavisDouzeJoursNonRespecte:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleSalariePreavisDouzeJoursNonRespecte:
+  # Cas d'essai synthétique (Article L5134-104) : Même contrat, notification le 2025-04-18 : écart de 12 jours, juste en dessous du seuil de 14, préavis non respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-18|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.verdict_du_préavis = (PréavisNonRespecté))
+  assertion (cas.qualification_de_la_cause = (CauseSansObjet))
+  assertion (cas.procédures_du_licenciement_applicables = (faux))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleSalarieTreizeJoursDecompteCompte:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleSalarieTreizeJoursDecompteCompte:
+  # Cas d'essai synthétique (Article L5134-104) : Notification le 2025-04-17 : écart de 13 jours. Si le jour de notification est compté, le préavis est respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-17|
+  définition cas.appréciation_décompte_du_préavis égal à Présent contenu DécompteJourDeNotificationCompté
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisRespecté))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleSalarieTreizeJoursDecompteNonCompte:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleSalarieTreizeJoursDecompteNonCompte:
+  # Cas d'essai synthétique (Article L5134-104) : Ce même écart de 13 jours, lecture non comptée : le préavis n'atteint pas quatorze jours, il n'est pas respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-17|
+  définition cas.appréciation_décompte_du_préavis égal à Présent contenu DécompteJourDeNotificationNonCompté
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisNonRespecté))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleSalarieTreizeJoursDecompteAbsentAQualifier:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleSalarieTreizeJoursDecompteAbsentAQualifier:
+  # Cas d'essai synthétique (Article L5134-104) : Ce même écart de 13 jours sans lecture du décompte choisie : le verdict reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-17|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisÀQualifier))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleSalarieNotificationInconnue:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleSalarieNotificationInconnue:
+  # Cas d'essai synthétique (Article L5134-104) : Rupture par le salarié sans date de notification connue : le préavis est donnée manquante, et non non respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Absent
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.verdict_du_préavis = (PréavisDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleEcheanceVeilleDuDernierJourNonAtteinte:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleEcheanceVeilleDuDernierJourNonAtteinte:
+  # Cas d'essai synthétique (Article L5134-104) : Fin de contrat le 2025-04-29, la veille du dernier jour de la période annuelle (qui finit le 2025-04-30) : échéance non atteinte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-29|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-15|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleNonAtteinte))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleEcheanceAnniversaireNonAtteinte:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleEcheanceAnniversaireNonAtteinte:
+  # Cas d'essai synthétique (Article L5134-104) : Fin de contrat le 2025-05-01, premier jour de la période suivante : l'échéance de la période précédente n'est pas atteinte, la fin ne tombe pas à l'expiration de la période.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-05-01|
+  définition cas.initiateur égal à RuptureParLeSalarié
+  définition cas.date_notification_de_la_rupture égal à Présent contenu |2025-04-15|
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleNonAtteinte))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleEmployeurCauseEtablieProcedureApplicable:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleEmployeurCauseEtablieProcedureApplicable:
+  # Cas d'essai synthétique (Article L5134-104) : Rupture par l'employeur, cause réelle et sérieuse établie, à l'échéance : les procédures du licenciement s'appliquent, le préavis du salarié ne vise pas cette rupture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLEmployeur
+  définition cas.date_notification_de_la_rupture égal à Absent
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Présent contenu vrai
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.échéance_annuelle = (ÉchéanceAnnuelleAtteinte))
+  assertion (cas.verdict_du_préavis = (PréavisSansObjet))
+  assertion (cas.qualification_de_la_cause = (CauseÉtablie))
+  assertion (cas.procédures_du_licenciement_applicables = (vrai))
+
+#[test]
+déclaration champ d'application TestRuptureContratAdultesRelaisAveugleEmployeurCauseNonQualifiee:
+  cas champ d'application RuptureContratAdultesRelais
+
+champ d'application TestRuptureContratAdultesRelaisAveugleEmployeurCauseNonQualifiee:
+  # Cas d'essai synthétique (Article L5134-104) : Rupture par l'employeur sans appréciation de la cause : la cause reste à qualifier, les procédures du licenciement s'appliquent quand même.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_début_exécution égal à |2024-05-01|
+  définition cas.dernier_jour_du_contrat égal à |2025-04-30|
+  définition cas.initiateur égal à RuptureParLEmployeur
+  définition cas.date_notification_de_la_rupture égal à Absent
+  définition cas.appréciation_décompte_du_préavis égal à Absent
+  définition cas.appréciation_cause_réelle_et_sérieuse égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.qualification_de_la_cause = (CauseÀQualifier))
+  assertion (cas.procédures_du_licenciement_applicables = (vrai))
+
+```

@@ -1,0 +1,448 @@
+#### Article L3132-1|LEGIARTI000006902580
+
+Il est interdit de faire travailler un même salarié plus de six jours par semaine.
+
+Interface `LimiteSixJoursParSemaine@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LimiteSixJoursParSemaineJourDeLaSemaine:
+  -- Lundi
+  -- Mardi
+  -- Mercredi
+  -- Jeudi
+  -- Vendredi
+  -- Samedi
+  -- Dimanche
+
+déclaration énumération LimiteSixJoursParSemaineComplétude:
+  -- RelevéComplet
+  -- RelevéIncomplet
+  -- ComplétudeInconnue
+
+déclaration énumération LimiteSixJoursParSemaineLecture:
+  -- SemaineNonTranchée
+  -- SemaineCivile
+  -- FenêtreDeSeptJoursGlissants
+
+déclaration énumération LimiteSixJoursParSemaineStatut:
+  -- InterdictionRespectée
+  -- InterdictionViolée
+  -- InterdictionÀQualifier
+  -- InterdictionIndéterminée
+
+déclaration champ d'application LimiteSixJoursParSemaine:
+  entrée date_d_application contenu date
+  entrée jours_de_travail_effectif contenu liste de date
+  entrée premier_jour_de_la_semaine contenu LimiteSixJoursParSemaineJourDeLaSemaine
+  entrée complétude_du_relevé contenu LimiteSixJoursParSemaineComplétude
+  entrée lecture_de_la_semaine contenu LimiteSixJoursParSemaineLecture
+  résultat nombre_maximal_de_jours_travaillés_sur_une_semaine_civile contenu entier
+  résultat nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants contenu entier
+  résultat interdiction_de_travailler_violée contenu LimiteSixJoursParSemaineStatut
+  interne décalage_premier_jour contenu entier
+  interne indices_de_semaine contenu liste de entier
+  interne comptes_par_semaine_civile contenu liste de entier
+  interne comptes_par_fenêtre_glissante contenu liste de entier
+  interne violation_établie contenu booléen
+
+champ d'application LimiteSixJoursParSemaine:
+  # Article L3132-1, LEGIARTI000006902580 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3132-1, fiche d’analyse, cohérence des entrées : dates de travail distinctes.
+  assertion pour tout jour_connu parmi jours_de_travail_effectif on a
+    (nombre de (liste de autre parmi jours_de_travail_effectif tel que autre = jour_connu)) = 1
+
+  # Article L3132-1, A1 : Décalage du premier jour de la semaine civile par rapport au lundi.
+  définition décalage_premier_jour égal à
+    selon premier_jour_de_la_semaine sous forme
+    -- Lundi : 0
+    # Article L3132-1, A1 : Décalage du premier jour de la semaine civile par rapport au lundi.
+    -- Mardi : 1
+    -- Mercredi : 2
+    -- Jeudi : 3
+    # Article L3132-1, A1 : Décalage du premier jour de la semaine civile par rapport au lundi.
+    -- Vendredi : 4
+    -- Samedi : 5
+    -- Dimanche : 6
+
+  # Article L3132-1, A1 : Indice de la semaine civile de chaque jour travaillé, semaines de sept jours alignées sur le premier jour reçu.
+  définition indices_de_semaine égal à
+    transforme chaque jour_travaillé parmi jours_de_travail_effectif en (si (entier de ((jour_travaillé - |2008-01-07|) / 1 jour) - décalage_premier_jour) < 0 et non ((entier de ((jour_travaillé - |2008-01-07|) / 1 jour) - décalage_premier_jour) = 7 * entier de ((entier de ((jour_travaillé - |2008-01-07|) / 1 jour) - décalage_premier_jour) / 7)) alors entier de ((entier de ((jour_travaillé - |2008-01-07|) / 1 jour) - décalage_premier_jour) / 7) - 1 sinon entier de ((entier de ((jour_travaillé - |2008-01-07|) / 1 jour) - décalage_premier_jour) / 7))
+
+  # Article L3132-1, A1 : Pour chaque jour, nombre de jours travaillés dans sa semaine civile.
+  définition comptes_par_semaine_civile égal à
+    transforme chaque indice parmi indices_de_semaine en nombre de (liste de autre_indice parmi indices_de_semaine tel que autre_indice = indice)
+
+  # Article L3132-1, A1 : Pour chaque jour, nombre de jours travaillés dans la fenêtre de sept jours consécutifs qui commence ce jour-là ; toute fenêtre maximale peut être ramenée à commencer un jour travaillé.
+  définition comptes_par_fenêtre_glissante égal à
+    transforme chaque début parmi jours_de_travail_effectif en nombre de (liste de jour_travaillé parmi jours_de_travail_effectif tel que début <= jour_travaillé et jour_travaillé <= Date.ajout_arrondi_inférieur de début, 6 jour)
+
+  # Article L3132-1, A1 : Maximum sur les semaines civiles ; zéro si aucun jour.
+  définition nombre_maximal_de_jours_travaillés_sur_une_semaine_civile égal à
+    selon (Liste.premier_élément de (liste de compte parmi comptes_par_semaine_civile tel que pour tout autre_compte parmi comptes_par_semaine_civile on a compte >= autre_compte)) sous forme
+    -- Présent contenu compte_maximal : compte_maximal
+    # Article L3132-1, A1 : Maximum sur les semaines civiles ; zéro si aucun jour.
+    -- Absent : 0
+
+  # Article L3132-1, A1 : Maximum sur les fenêtres de sept jours glissants ; zéro si aucun jour.
+  définition nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants égal à
+    selon (Liste.premier_élément de (liste de compte parmi comptes_par_fenêtre_glissante tel que pour tout autre_compte parmi comptes_par_fenêtre_glissante on a compte >= autre_compte)) sous forme
+    -- Présent contenu compte_maximal : compte_maximal
+    # Article L3132-1, A1 : Maximum sur les fenêtres de sept jours glissants ; zéro si aucun jour.
+    -- Absent : 0
+
+  # Article L3132-1, A1 : Violation établie si le maximum dépasse six dans la lecture choisie, ou dans les deux lectures si elle n'est pas tranchée.
+  définition violation_établie égal à
+    selon lecture_de_la_semaine sous forme
+    -- SemaineCivile : nombre_maximal_de_jours_travaillés_sur_une_semaine_civile > 6
+    # Article L3132-1, A1 : Violation établie si le maximum dépasse six dans la lecture choisie, ou dans les deux lectures si elle n'est pas tranchée.
+    -- FenêtreDeSeptJoursGlissants : nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants > 6
+    -- SemaineNonTranchée : nombre_maximal_de_jours_travaillés_sur_une_semaine_civile > 6 et nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants > 6
+
+  # Article L3132-1, A1 : Priorité : violation établie, puis relevé non complet, puis lectures divergentes sans choix, sinon interdiction respectée. Six jours sont permis, le septième viole.
+  définition interdiction_de_travailler_violée égal à
+    si violation_établie alors InterdictionViolée
+    sinon si non (complétude_du_relevé = RelevéComplet) alors InterdictionIndéterminée
+    # Article L3132-1, A1 : Priorité : violation établie, puis relevé non complet, puis lectures divergentes sans choix, sinon interdiction respectée. Six jours sont permis, le septième viole.
+    sinon si lecture_de_la_semaine = SemaineNonTranchée et ((nombre_maximal_de_jours_travaillés_sur_une_semaine_civile > 6 et nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants <= 6) ou (nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants > 6 et nombre_maximal_de_jours_travaillés_sur_une_semaine_civile <= 6)) alors InterdictionÀQualifier
+    sinon InterdictionRespectée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAucunJour:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAucunJour:
+  # Cas d'essai synthétique (Article L3132-1) : Liste vide, relevé complet : maxima zéro, respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à []
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionRespectée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (0))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (0))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineSixJoursBorneExacte:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineSixJoursBorneExacte:
+  # Cas d'essai synthétique (Article L3132-1) : Six jours du lundi au samedi : permis, « plus de six » seulement est interdit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionRespectée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (6))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineSeptJoursMêmeSemaine:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineSeptJoursMêmeSemaine:
+  # Cas d'essai synthétique (Article L3132-1) : Sept jours dans la même semaine civile et en fenêtre glissante : violée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|; |2026-01-11|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionViolée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (7))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAmbiguïtéChevalSurDeuxSemaines:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAmbiguïtéChevalSurDeuxSemaines:
+  # Cas d'essai synthétique (Article L3132-1) : 30 décembre au 5 janvier, premier jour lundi : six en semaine civile, sept en glissant, sans lecture à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2025-12-30|; |2025-12-31|; |2026-01-01|; |2026-01-02|; |2026-01-03|; |2026-01-04|; |2026-01-05|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionÀQualifier))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAmbiguïtéLectureCivile:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAmbiguïtéLectureCivile:
+  # Cas d'essai synthétique (Article L3132-1) : Même cas, lecture semaine civile : respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2025-12-30|; |2025-12-31|; |2026-01-01|; |2026-01-02|; |2026-01-03|; |2026-01-04|; |2026-01-05|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionRespectée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAmbiguïtéLectureGlissante:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAmbiguïtéLectureGlissante:
+  # Cas d'essai synthétique (Article L3132-1) : Même cas, lecture glissante : violée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2025-12-30|; |2025-12-31|; |2026-01-01|; |2026-01-02|; |2026-01-03|; |2026-01-04|; |2026-01-05|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à FenêtreDeSeptJoursGlissants
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionViolée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineSixJoursRelevéIncomplet:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineSixJoursRelevéIncomplet:
+  # Cas d'essai synthétique (Article L3132-1) : Six jours connus mais relevé incomplet : un septième jour manquant pourrait violer, indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéIncomplet
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionIndéterminée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (6))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineSeptJoursRelevéIncomplet:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineSeptJoursRelevéIncomplet:
+  # Cas d'essai synthétique (Article L3132-1) : Violation déjà établie dans les deux lectures : elle prime sur le relevé incomplet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|; |2026-01-11|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéIncomplet
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionViolée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (7))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAmbiguïtéRelevéIncomplet:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAmbiguïtéRelevéIncomplet:
+  # Cas d'essai synthétique (Article L3132-1) : Lectures divergentes mais relevé incomplet : la donnée manquante prime sur l'ambiguïté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2025-12-30|; |2025-12-31|; |2026-01-01|; |2026-01-02|; |2026-01-03|; |2026-01-04|; |2026-01-05|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à ComplétudeInconnue
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionIndéterminée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemainePremierJourDimanche:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemainePremierJourDimanche:
+  # Cas d'essai synthétique (Article L3132-1) : Dimanche 4 au samedi 10 janvier, semaine commençant le dimanche : sept jours dans la semaine civile.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-04|; |2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|]
+  définition cas.premier_jour_de_la_semaine égal à Dimanche
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionViolée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (7))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineJoursÉpars:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineJoursÉpars:
+  # Cas d'essai synthétique (Article L3132-1) : Deux lundis à une semaine d'intervalle : maximum un dans chaque lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-12|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionRespectée))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (1))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (1))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleSeptJoursLectureCivile:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleSeptJoursLectureCivile:
+  # Cas d'essai synthétique (Article L3132-1) : Sept jours consécutifs du mardi 30 décembre au lundi 5 janvier : sous la semaine civile du lundi, six jours dans une semaine et un jour dans l'autre, donc respect.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2025-12-30|; |2025-12-31|; |2026-01-01|; |2026-01-02|; |2026-01-03|; |2026-01-04|; |2026-01-05|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionRespectée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleSeptJoursLectureGlissante:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleSeptJoursLectureGlissante:
+  # Cas d'essai synthétique (Article L3132-1) : Mêmes dates, lecture par fenêtres de sept jours : la fenêtre complète contient sept jours, donc violation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2025-12-30|; |2025-12-31|; |2026-01-01|; |2026-01-02|; |2026-01-03|; |2026-01-04|; |2026-01-05|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à FenêtreDeSeptJoursGlissants
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionViolée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleSeptJoursLectureNonTranchee:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleSeptJoursLectureNonTranchee:
+  # Cas d'essai synthétique (Article L3132-1) : Mêmes dates, lecture non tranchée : les deux maxima ne donnent pas le même verdict, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2025-12-30|; |2025-12-31|; |2026-01-01|; |2026-01-02|; |2026-01-03|; |2026-01-04|; |2026-01-05|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineNonTranchée
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionÀQualifier))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleSixJoursBorneExacte:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleSixJoursBorneExacte:
+  # Cas d'essai synthétique (Article L3132-1) : Exactement six jours dans une semaine civile : la limite est respectée (plus de six est interdit).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (6))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionRespectée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleSeptJoursDansUneSemaineCivile:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleSeptJoursDansUneSemaineCivile:
+  # Cas d'essai synthétique (Article L3132-1) : Sept jours du lundi au dimanche dans une même semaine civile : juste au-dessus de la borne, violation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|; |2026-01-11|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (7))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionViolée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleReleveIncompletSixJours:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleReleveIncompletSixJours:
+  # Cas d'essai synthétique (Article L3132-1) : Six jours mais relevé incomplet : une date manquante pourrait établir une violation, donc indéterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéIncomplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (6))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionIndéterminée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleCompletudeInconnueSixJours:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleCompletudeInconnueSixJours:
+  # Cas d'essai synthétique (Article L3132-1) : Complétude du relevé inconnue, six jours : distincte de l'incomplétude mais tout aussi indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à ComplétudeInconnue
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (6))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionIndéterminée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleViolationPrimeSurReleveIncomplet:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleViolationPrimeSurReleveIncomplet:
+  # Cas d'essai synthétique (Article L3132-1) : Sept jours dans une semaine civile avec relevé incomplet : la violation établie l'emporte sur la donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|; |2026-01-11|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéIncomplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (7))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionViolée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveugleListeVide:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveugleListeVide:
+  # Cas d'essai synthétique (Article L3132-1) : Aucun jour travaillé : aucun maximum, interdiction respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à []
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (0))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (0))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionRespectée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveuglePremierJourDimancheViolation:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveuglePremierJourDimancheViolation:
+  # Cas d'essai synthétique (Article L3132-1) : Du dimanche 4 au samedi 10 janvier : avec un début de semaine le dimanche, la semaine civile compte sept jours, donc violation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-04|; |2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|]
+  définition cas.premier_jour_de_la_semaine égal à Dimanche
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (7))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionViolée))
+
+#[test]
+déclaration champ d'application TestLimiteSixJoursParSemaineAveuglePremierJourLundiMemeListe:
+  cas champ d'application LimiteSixJoursParSemaine
+
+champ d'application TestLimiteSixJoursParSemaineAveuglePremierJourLundiMemeListe:
+  # Cas d'essai synthétique (Article L3132-1) : Mêmes dates, début de semaine le lundi : le dimanche 4 janvier reste avec la semaine précédente, six jours par semaine civile, donc respect.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.jours_de_travail_effectif égal à [|2026-01-04|; |2026-01-05|; |2026-01-06|; |2026-01-07|; |2026-01-08|; |2026-01-09|; |2026-01-10|]
+  définition cas.premier_jour_de_la_semaine égal à Lundi
+  définition cas.complétude_du_relevé égal à RelevéComplet
+  définition cas.lecture_de_la_semaine égal à SemaineCivile
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_une_semaine_civile = (6))
+  assertion (cas.nombre_maximal_de_jours_travaillés_sur_sept_jours_glissants = (7))
+  assertion (cas.interdiction_de_travailler_violée = (InterdictionRespectée))
+
+```

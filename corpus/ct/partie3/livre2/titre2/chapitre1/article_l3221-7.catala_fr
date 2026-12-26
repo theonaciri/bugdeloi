@@ -1,0 +1,503 @@
+#### Article L3221-7|LEGIARTI000006902825
+
+Est nulle de plein droit toute disposition figurant notamment dans un contrat de travail, une convention ou accord collectif de travail, un accord de salaires, un règlement ou barème de salaires résultant d'une décision d'un employeur ou d'un groupement d'employeurs et qui, contrairement aux articles L. 3221-2 à L. 3221-6, comporte, pour un ou des salariés de l'un des deux sexes, une rémunération inférieure à celle de salariés de l'autre sexe pour un même travail ou un travail de valeur égale. La rémunération plus élevée dont bénéficient ces derniers salariés est substituée de plein droit à celle que comportait la disposition entachée de nullité.
+
+Interface `EgaliteRemunerationL3221_7@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération EgaliteRemunerationL3221_7Sexe:
+  -- Femme
+  -- Homme
+  -- SexeNonRenseigné
+
+déclaration énumération EgaliteRemunerationL3221_7Comparabilité:
+  -- TravauxComparables
+  -- TravauxNonComparables
+  -- ComparabilitéÀQualifier
+
+déclaration énumération EgaliteRemunerationL3221_7ImputabilitéClause:
+  -- ÉcartImputableÀLaDisposition
+  -- ÉcartNonImputableÀLaDisposition
+  -- ImputabilitéÀQualifier
+
+déclaration énumération EgaliteRemunerationL3221_7QualificationRenvoi:
+  -- ContraireAuxArticlesL3221_2ÀL3221_6
+  -- ConformeAuxArticlesL3221_2ÀL3221_6
+  -- QualificationRenvoiÀQualifier
+
+déclaration structure EgaliteRemunerationL3221_7RémunérationSalariée:
+  donnée identifiant contenu entier
+  donnée sexe contenu EgaliteRemunerationL3221_7Sexe
+  donnée rémunération contenu optionnel de argent
+
+déclaration énumération EgaliteRemunerationL3221_7Nullité:
+  -- NullitéEncourue
+  -- AucuneNullité
+  -- NullitéÀQualifier
+  -- NullitéHorsChamp
+
+déclaration énumération EgaliteRemunerationL3221_7LectureDeLaSubstitution:
+  -- SubstitutionParLeComparateurImmédiatementSupérieur
+  -- SubstitutionParComparaisonIndividuelle
+
+déclaration énumération EgaliteRemunerationL3221_7Substitution:
+  -- MontantSubstitué contenu argent
+  -- AucuneSubstitution
+  -- SubstitutionÀQualifier
+  -- SubstitutionHorsChamp
+
+déclaration structure EgaliteRemunerationL3221_7RésultatParSalarié:
+  donnée identifiant contenu entier
+  donnée montant_substitué contenu EgaliteRemunerationL3221_7Substitution
+
+déclaration champ d'application EgaliteRemunerationL3221_7:
+  entrée date_d_application contenu date
+  entrée salariés_comparés contenu liste de EgaliteRemunerationL3221_7RémunérationSalariée
+  entrée appréciation_même_travail_ou_valeur_égale contenu EgaliteRemunerationL3221_7Comparabilité
+  entrée appréciation_écart_imputable_à_la_disposition contenu EgaliteRemunerationL3221_7ImputabilitéClause
+  entrée appréciation_contraire_aux_articles_L3221_2_à_L3221_6 contenu EgaliteRemunerationL3221_7QualificationRenvoi
+  entrée appréciation_lecture_de_la_substitution contenu optionnel de EgaliteRemunerationL3221_7LectureDeLaSubstitution
+  résultat nullité contenu EgaliteRemunerationL3221_7Nullité
+  résultat rémunérations_substituées contenu liste de EgaliteRemunerationL3221_7RésultatParSalarié
+  interne inegalite_brute contenu booléen
+  interne deux_sexes_connus contenu booléen
+  interne inconnu_present contenu booléen
+
+champ d'application EgaliteRemunerationL3221_7:
+  # Article L3221-7, LEGIARTI000006902825 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3221-7, A1 : Inégalité brute établie dès qu'une paire de sexes opposés connus a des rémunérations connues différentes, strictement.
+  définition inegalite_brute égal à existe a parmi salariés_comparés tel que existe b parmi salariés_comparés tel que ((a.sexe = Femme et b.sexe = Homme) ou (a.sexe = Homme et b.sexe = Femme)) et (selon a.rémunération sous forme -- Présent contenu ma : (selon b.rémunération sous forme -- Présent contenu mb : ma < mb -- Absent : faux) -- Absent : faux)
+
+  # Article L3221-7, A1 : Les deux sexes sont représentés par au moins un salarié connu de chaque sexe.
+  définition deux_sexes_connus égal à (existe a parmi salariés_comparés tel que a.sexe = Femme) et (existe a parmi salariés_comparés tel que a.sexe = Homme)
+
+  # Article L3221-7, A1 : Un sexe non renseigné ou une rémunération non reçue est présent dans le groupe.
+  définition inconnu_present égal à existe a parmi salariés_comparés tel que a.sexe = SexeNonRenseigné ou (selon a.rémunération sous forme -- Absent : vrai -- n'importe quel : faux)
+
+  # Article L3221-7, A1 : Ordre de lecture : travaux non comparables hors champ ; écart non imputable ou disposition conforme, aucune nullité ; comparabilité à qualifier ; inégalité brute établie, nullité encourue seulement si imputable et contraire au renvoi, sinon à qualifier ; …
+  définition nullité égal à
+    si appréciation_même_travail_ou_valeur_égale = TravauxNonComparables alors NullitéHorsChamp
+    sinon si appréciation_écart_imputable_à_la_disposition = ÉcartNonImputableÀLaDisposition ou appréciation_contraire_aux_articles_L3221_2_à_L3221_6 = ConformeAuxArticlesL3221_2ÀL3221_6 alors AucuneNullité
+    sinon si appréciation_même_travail_ou_valeur_égale = ComparabilitéÀQualifier alors NullitéÀQualifier
+    # Article L3221-7, A1 : Ordre de lecture : travaux non comparables hors champ ; écart non imputable ou disposition conforme, aucune nullité ; comparabilité à qualifier ; inégalité brute établie, nullité encourue seulement si imputable et contraire au renvoi, sinon à qualifier ; …
+    sinon si inegalite_brute alors si appréciation_écart_imputable_à_la_disposition = ÉcartImputableÀLaDisposition et appréciation_contraire_aux_articles_L3221_2_à_L3221_6 = ContraireAuxArticlesL3221_2ÀL3221_6 alors NullitéEncourue sinon NullitéÀQualifier
+    sinon si non deux_sexes_connus alors NullitéÀQualifier
+    sinon si inconnu_present alors NullitéÀQualifier
+    sinon AucuneNullité
+
+  # Article L3221-7, A2 : Substitution salarié par salarié : hors champ, aucune ou à qualifier selon la nullité ; nullité encourue, lecture A comparateur immédiatement supérieur de l'autre sexe, lecture B maximum de l'autre sexe, lecture non choisie seulement si les deux …
+  définition rémunérations_substituées égal à transforme chaque s parmi salariés_comparés en EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: s.identifiant -- montant_substitué: (selon nullité sous forme -- NullitéHorsChamp : SubstitutionHorsChamp -- AucuneNullité : AucuneSubstitution -- NullitéÀQualifier : SubstitutionÀQualifier -- NullitéEncourue : (si s.sexe = SexeNonRenseigné alors SubstitutionÀQualifier sinon selon s.rémunération sous forme -- Absent : SubstitutionÀQualifier -- Présent contenu ms : (selon appréciation_lecture_de_la_substitution sous forme -- Présent contenu lecture : (selon lecture sous forme -- SubstitutionParLeComparateurImmédiatementSupérieur : (si (existe t parmi salariés_comparés tel que t.identifiant != s.identifiant et (t.sexe = SexeNonRenseigné ou ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme))) et non (((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : vrai -- Absent : faux)) et ((selon t.rémunération sous forme -- Absent : vrai -- n'importe quel : faux) ou (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et (non (existe t parmi salariés_comparés tel que ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms -- Absent : faux)) ou mt < (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > ms et (mu < mt ou (mu = mt et u.identifiant < t.identifiant)) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €))) -- Absent : faux))) alors SubstitutionÀQualifier sinon si (existe t parmi salariés_comparés tel que ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms -- Absent : faux)) alors MontantSubstitué contenu (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > ms et (mu < mt ou (mu = mt et u.identifiant < t.identifiant)) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)) sinon AucuneSubstitution) -- SubstitutionParComparaisonIndividuelle : (si (existe t parmi salariés_comparés tel que t.identifiant != s.identifiant et (t.sexe = SexeNonRenseigné ou ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme))) et non (((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : vrai -- Absent : faux)) et ((selon t.rémunération sous forme -- Absent : vrai -- n'importe quel : faux) ou (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et mt > (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > mt ou (mu = mt et u.identifiant < t.identifiant) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)) -- Absent : faux))) alors SubstitutionÀQualifier sinon si (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > mt ou (mu = mt et u.identifiant < t.identifiant) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)) > ms alors MontantSubstitué contenu (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > mt ou (mu = mt et u.identifiant < t.identifiant) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)) sinon AucuneSubstitution)) -- Absent : si ((non (existe t parmi salariés_comparés tel que t.identifiant != s.identifiant et (t.sexe = SexeNonRenseigné ou ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme))) et non (((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : vrai -- Absent : faux)) et ((selon t.rémunération sous forme -- Absent : vrai -- n'importe quel : faux) ou (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et (non (existe t parmi salariés_comparés tel que ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms -- Absent : faux)) ou mt < (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > ms et (mu < mt ou (mu = mt et u.identifiant < t.identifiant)) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €))) -- Absent : faux)))) et (non (existe t parmi salariés_comparés tel que t.identifiant != s.identifiant et (t.sexe = SexeNonRenseigné ou ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme))) et non (((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : vrai -- Absent : faux)) et ((selon t.rémunération sous forme -- Absent : vrai -- n'importe quel : faux) ou (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et mt > (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > mt ou (mu = mt et u.identifiant < t.identifiant) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)) -- Absent : faux)))) et (existe t parmi salariés_comparés tel que ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms -- Absent : faux)) = ((Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > mt ou (mu = mt et u.identifiant < t.identifiant) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)) > ms) et (non (existe t parmi salariés_comparés tel que ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms -- Absent : faux)) ou (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > ms et (mu < mt ou (mu = mt et u.identifiant < t.identifiant)) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)) = (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > mt ou (mu = mt et u.identifiant < t.identifiant) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)))) alors (si (existe t parmi salariés_comparés tel que t.identifiant != s.identifiant et (t.sexe = SexeNonRenseigné ou ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme))) et non (((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : vrai -- Absent : faux)) et ((selon t.rémunération sous forme -- Absent : vrai -- n'importe quel : faux) ou (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et (non (existe t parmi salariés_comparés tel que ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms -- Absent : faux)) ou mt < (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > ms et (mu < mt ou (mu = mt et u.identifiant < t.identifiant)) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €))) -- Absent : faux))) alors SubstitutionÀQualifier sinon si (existe t parmi salariés_comparés tel que ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms -- Absent : faux)) alors MontantSubstitué contenu (Argent.somme de (transforme chaque t parmi salariés_comparés en si ((s.sexe = Femme et t.sexe = Homme) ou (s.sexe = Homme et t.sexe = Femme)) et (selon t.rémunération sous forme -- Présent contenu mt : mt > ms et pour tout u parmi salariés_comparés on a non (((s.sexe = Femme et u.sexe = Homme) ou (s.sexe = Homme et u.sexe = Femme)) et (selon u.rémunération sous forme -- Présent contenu mu : mu > ms et (mu < mt ou (mu = mt et u.identifiant < t.identifiant)) -- Absent : faux)) -- Absent : faux) alors (selon t.rémunération sous forme -- Présent contenu mt : mt -- Absent : 0 €) sinon 0 €)) sinon AucuneSubstitution) sinon SubstitutionÀQualifier))) }
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7CasSimple:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7CasSimple:
+  # Cas d'essai synthétique (Article L3221-7) : Femme 90, homme 100 : nullité encourue, substitution 100, homme aucune.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7LectureATroisNiveaux:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7LectureATroisNiveaux:
+  # Cas d'essai synthétique (Article L3221-7) : Femme 90, hommes 100 et 110, lecture A : 100.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Homme -- rémunération: Présent contenu 110 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Présent contenu SubstitutionParLeComparateurImmédiatementSupérieur
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7LectureBTroisNiveaux:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7LectureBTroisNiveaux:
+  # Cas d'essai synthétique (Article L3221-7) : Femme 90, hommes 100 et 110, lecture B : maximum 110.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Homme -- rémunération: Présent contenu 110 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Présent contenu SubstitutionParComparaisonIndividuelle
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 110 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7LecturesDivergent:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7LecturesDivergent:
+  # Cas d'essai synthétique (Article L3221-7) : Sans lecture choisie, femme 90 entre 100 et 110 : à qualifier, hommes fermes aucune.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Homme -- rémunération: Présent contenu 110 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: SubstitutionÀQualifier }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7LecturesConcordent:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7LecturesConcordent:
+  # Cas d'essai synthétique (Article L3221-7) : Femmes 90 et 120, homme 100 : 100, aucune, 120 sans lecture choisie ; jamais le montant du même sexe.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Femme -- rémunération: Présent contenu 120 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: MontantSubstitué contenu 120 € }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7GroupeMonosexe:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7GroupeMonosexe:
+  # Cas d'essai synthétique (Article L3221-7) : Deux femmes 90 et 100 : pas de comparateur de l'autre sexe, nullité et substitutions à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Femme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéÀQualifier))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: SubstitutionÀQualifier }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: SubstitutionÀQualifier }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7ÉcartNonImputable:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7ÉcartNonImputable:
+  # Cas d'essai synthétique (Article L3221-7) : Écart brut non imputable à la disposition : aucune nullité ni substitution.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartNonImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à QualificationRenvoiÀQualifier
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (AucuneNullité))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7DispositionConforme:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7DispositionConforme:
+  # Cas d'essai synthétique (Article L3221-7) : Conforme aux articles L3221-2 à L3221-6 : aucune nullité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ConformeAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (AucuneNullité))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7TravauxNonComparables:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7TravauxNonComparables:
+  # Cas d'essai synthétique (Article L3221-7) : Hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxNonComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéHorsChamp))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: SubstitutionHorsChamp }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: SubstitutionHorsChamp }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7ComparabilitéÀQualifier:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7ComparabilitéÀQualifier:
+  # Cas d'essai synthétique (Article L3221-7) : Comparabilité non qualifiée : nullité à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à ComparabilitéÀQualifier
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéÀQualifier))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: SubstitutionÀQualifier }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: SubstitutionÀQualifier }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7ÉgalitéStricte:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7ÉgalitéStricte:
+  # Cas d'essai synthétique (Article L3221-7) : 100 contre 100 : pas d'inégalité, aucune nullité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (AucuneNullité))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7GroupeVide:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7GroupeVide:
+  # Cas d'essai synthétique (Article L3221-7) : Liste vide : nullité à qualifier, aucun résultat.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à []
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéÀQualifier))
+  assertion (cas.rémunérations_substituées = ([]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7SexeInconnuLectureA:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7SexeInconnuLectureA:
+  # Cas d'essai synthétique (Article L3221-7) : Femme 90, homme 100, sexe inconnu 95, lecture A : le 95 peut être le comparateur immédiat, femme à qualifier ; homme aucune ; inconnu à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: SexeNonRenseigné -- rémunération: Présent contenu 95 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Présent contenu SubstitutionParLeComparateurImmédiatementSupérieur
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: SubstitutionÀQualifier }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: SubstitutionÀQualifier }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7SexeInconnuLectureB:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7SexeInconnuLectureB:
+  # Cas d'essai synthétique (Article L3221-7) : Même groupe lecture B : le maximum masculin reste 100, femme substituée 100.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: SexeNonRenseigné -- rémunération: Présent contenu 95 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Présent contenu SubstitutionParComparaisonIndividuelle
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: SubstitutionÀQualifier }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7ÉgalitéAuComparateur:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7ÉgalitéAuComparateur:
+  # Cas d'essai synthétique (Article L3221-7) : Femme 90, deux hommes à 100 : substitution 100 une seule fois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7OrdreInverseLectureA:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7OrdreInverseLectureA:
+  # Cas d'essai synthétique (Article L3221-7) : Hommes 110 puis 100, femme 90, lecture A : comparateur immédiat 100 quel que soit l'ordre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Homme -- rémunération: Présent contenu 110 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Femme -- rémunération: Présent contenu 90 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Présent contenu SubstitutionParLeComparateurImmédiatementSupérieur
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: MontantSubstitué contenu 100 € }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7ImputabilitéÀQualifier:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7ImputabilitéÀQualifier:
+  # Cas d'essai synthétique (Article L3221-7) : Inégalité brute mais imputabilité à qualifier : nullité à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ImputabilitéÀQualifier
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéÀQualifier))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: SubstitutionÀQualifier }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: SubstitutionÀQualifier }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7RémunérationAbsenteLectureB:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7RémunérationAbsenteLectureB:
+  # Cas d'essai synthétique (Article L3221-7) : Femme 90, homme 100, femme rémunération absente, lecture B : femme 90 substituée 100, homme à qualifier car l'absente peut dépasser, absente à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Femme -- rémunération: Absent }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Présent contenu SubstitutionParComparaisonIndividuelle
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: SubstitutionÀQualifier }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: SubstitutionÀQualifier }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7SensInverse:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7SensInverse:
+  # Cas d'essai synthétique (Article L3221-7) : Homme 90, femme 100 : homme substitué 100.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Homme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Femme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7DeuxHommesSousLaFemme:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7DeuxHommesSousLaFemme:
+  # Cas d'essai synthétique (Article L3221-7) : Femme 100, hommes 90 et 95 : chacun substitué 100, femme aucune.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Homme -- rémunération: Présent contenu 95 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: MontantSubstitué contenu 100 € }]))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7AveugleEgaliteDesRemunerations:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7AveugleEgaliteDesRemunerations:
+  # Cas d'essai synthétique (Article L3221-7) : Deux salariés de sexes opposés, même rémunération (100 €) : aucune inégalité, donc aucune nullité et aucune substitution.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (AucuneNullité))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7AveugleInegaliteLectureComparateur:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7AveugleInegaliteLectureComparateur:
+  # Cas d'essai synthétique (Article L3221-7) : Une femme à 90 €, deux hommes à 100 € et 110 €, inégalité imputable et contraire : nullité encourue ; lecture du comparateur immédiatement supérieur : la femme reçoit 100 €, les hommes aucun montant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Homme -- rémunération: Présent contenu 110 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Présent contenu SubstitutionParLeComparateurImmédiatementSupérieur
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 100 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7AveugleLectureComparaisonIndividuelle:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7AveugleLectureComparaisonIndividuelle:
+  # Cas d'essai synthétique (Article L3221-7) : Même situation, lecture de la comparaison individuelle : la femme reçoit le maximum des hommes, 110 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 3 -- sexe: Homme -- rémunération: Présent contenu 110 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Présent contenu SubstitutionParComparaisonIndividuelle
+  assertion (cas.nullité = (NullitéEncourue))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: MontantSubstitué contenu 110 € }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 3 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7AveugleTravauxNonComparablesHorsChamp:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7AveugleTravauxNonComparablesHorsChamp:
+  # Cas d'essai synthétique (Article L3221-7) : Travaux non comparables : l'article ne s'applique pas, quelle que soit la rémunération (hors champ, jamais une nullité).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxNonComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéHorsChamp))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: SubstitutionHorsChamp }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: SubstitutionHorsChamp }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7AveugleEcartNonImputableALaClause:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7AveugleEcartNonImputableALaClause:
+  # Cas d'essai synthétique (Article L3221-7) : Écart brut de 10 € non imputable à la clause : pas de nullité, pas de substitution.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartNonImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à QualificationRenvoiÀQualifier
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (AucuneNullité))
+  assertion (cas.rémunérations_substituées = ([EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 1 -- montant_substitué: AucuneSubstitution }; EgaliteRemunerationL3221_7RésultatParSalarié { -- identifiant: 2 -- montant_substitué: AucuneSubstitution }]))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7AveugleSexeNonRenseigneAQualifier:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7AveugleSexeNonRenseigneAQualifier:
+  # Cas d'essai synthétique (Article L3221-7) : Sexe d'un salarié non reçu : aucune paire de sexes opposés connue, la nullité reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: SexeNonRenseigné -- rémunération: Présent contenu 90 € }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéÀQualifier))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationL3221_7AveugleRemunerationAbsenteAQualifier:
+  cas champ d'application EgaliteRemunerationL3221_7
+
+champ d'application TestEgaliteRemunerationL3221_7AveugleRemunerationAbsenteAQualifier:
+  # Cas d'essai synthétique (Article L3221-7) : Rémunération d'une salariée non reçue (Absent) : pas de différence établie, la nullité reste à qualifier, jamais tranchée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_comparés égal à [EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 1 -- sexe: Femme -- rémunération: Absent }; EgaliteRemunerationL3221_7RémunérationSalariée { -- identifiant: 2 -- sexe: Homme -- rémunération: Présent contenu 100 € }]
+  définition cas.appréciation_même_travail_ou_valeur_égale égal à TravauxComparables
+  définition cas.appréciation_écart_imputable_à_la_disposition égal à ÉcartImputableÀLaDisposition
+  définition cas.appréciation_contraire_aux_articles_L3221_2_à_L3221_6 égal à ContraireAuxArticlesL3221_2ÀL3221_6
+  définition cas.appréciation_lecture_de_la_substitution égal à Absent
+  assertion (cas.nullité = (NullitéÀQualifier))
+
+```

@@ -351,13 +351,8 @@ async function controlerDepot(m: Magasin, t: Travail) {
     duree_ms: Math.round(performance.now() - debut),
   }
   const sha = await m.deposer('rapport', rapport)
-  await m.etablir(t.article, sha, rapport.jugements)
-  await m.noter('verification', t.article, null, {
-    tour: e.tour,
-    duree_ms: rapport.duree_ms,
-    situations: rapport.situations,
-  })
-  if (!(await m.finir(t, sha))) return
+  const note = { tour: e.tour, duree_ms: rapport.duree_ms, situations: rapport.situations }
+  if (!(await m.conclure(t, sha, rapport.jugements, note))) return
   // Seuls les essais qui contredisent sont montrés ; les autres gardent leur valeur.
   const contraires = v.resultats.filter((r) => r.verdict === 'contraire' || r.verdict === 'condition_absente')
   // Pour un effet oublié, on ne montre que ses mots : la situation et la réponse attendue restent cachées.

@@ -1,0 +1,267 @@
+#### Article L7124-28|LEGIARTI000006904665
+
+Le fait de réaliser une publicité abusive tendant à attirer un mineur vers des professions artistiques dont elle souligne le caractère lucratif, en méconnaissance des dispositions de l'article L. 7124-14, est puni d'une amende de 6 000 euros. La récidive est punie d'un emprisonnement de deux ans.
+
+Interface `PeinesL7124_28@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PeinesL7124_28Amende:
+  -- SixMilleEuros
+  -- AucuneAmende
+  -- AmendeNonApplicable
+  -- AmendeÀQualifier
+
+déclaration champ d'application PeinesL7124_28:
+  entrée date_d_application contenu date
+  entrée appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 contenu booléen
+  entrée appréciation_état_de_récidive contenu booléen
+  entrée appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive contenu optionnel de booléen
+  résultat amende_encourue contenu PeinesL7124_28Amende
+  résultat emprisonnement_encouru contenu optionnel de durée
+  interne cumul_choisi contenu booléen
+  interne substitutif_choisi contenu booléen
+
+champ d'application PeinesL7124_28:
+  # Article L7124-28, LEGIARTI000006904665 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7124-28, A2 : Lecture cumulative choisie.
+  définition cumul_choisi égal à
+    selon appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article L7124-28, A2 : Lecture substitutive choisie.
+  définition substitutif_choisi égal à
+    selon appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux
+
+  # Article L7124-28, A1, A2 : Amende 6000 si infraction sans récidive ; en récidive selon lecture du cumul, à qualifier si non choisie ; non applicable sans infraction.
+  définition amende_encourue égal à
+    si non appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 alors AmendeNonApplicable
+    sinon si non appréciation_état_de_récidive alors SixMilleEuros
+    sinon si cumul_choisi alors SixMilleEuros
+    sinon si substitutif_choisi alors AucuneAmende
+    sinon AmendeÀQualifier
+
+  # Article L7124-28, A2 : Récidive punie de deux ans d'emprisonnement, seulement si infraction établie et récidive.
+  définition emprisonnement_encouru égal à
+    si appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 et appréciation_état_de_récidive alors Présent contenu 2 an sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPeinesL7124_28InfractionSansRecidive:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28InfractionSansRecidive:
+  # Cas d'essai synthétique (Article L7124-28) : 6000, pas d'emprisonnement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à faux
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Absent
+  assertion (cas.amende_encourue = (SixMilleEuros))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28SansRecidiveLectureSubstitutive:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28SansRecidiveLectureSubstitutive:
+  # Cas d'essai synthétique (Article L7124-28) : Lecture sans effet hors récidive : amende due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à faux
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu faux
+  assertion (cas.amende_encourue = (SixMilleEuros))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28RecidiveCumul:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28RecidiveCumul:
+  # Cas d'essai synthétique (Article L7124-28) : Amende et deux ans.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu vrai
+  assertion (cas.amende_encourue = (SixMilleEuros))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28RecidiveSubstitutif:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28RecidiveSubstitutif:
+  # Cas d'essai synthétique (Article L7124-28) : Deux ans sans amende, distinct de non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu faux
+  assertion (cas.amende_encourue = (AucuneAmende))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28RecidiveLectureNonChoisie:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28RecidiveLectureNonChoisie:
+  # Cas d'essai synthétique (Article L7124-28) : Amende à qualifier, emprisonnement certain dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Absent
+  assertion (cas.amende_encourue = (AmendeÀQualifier))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28PasDinfraction:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28PasDinfraction:
+  # Cas d'essai synthétique (Article L7124-28) : Amende non applicable, pas d'emprisonnement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à faux
+  définition cas.appréciation_état_de_récidive égal à faux
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Absent
+  assertion (cas.amende_encourue = (AmendeNonApplicable))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28RecidiveSansInfraction:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28RecidiveSansInfraction:
+  # Cas d'essai synthétique (Article L7124-28) : Récidive seule sans fait nouveau : rien.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à faux
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu vrai
+  assertion (cas.amende_encourue = (AmendeNonApplicable))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28PasDinfractionLectureSubstitutive:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28PasDinfractionLectureSubstitutive:
+  # Cas d'essai synthétique (Article L7124-28) : Non applicable distincte d'aucune amende.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à faux
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu faux
+  assertion (cas.amende_encourue = (AmendeNonApplicable))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPeinesL7124_28AveugleInfractionNonEtablie:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28AveugleInfractionNonEtablie:
+  # Cas d'essai synthétique (Article L7124-28) : Meséquation de l'article L. 7124-14 non établie : aucune amende, aucun emprisonnement, sans récidive.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à faux
+  définition cas.appréciation_état_de_récidive égal à faux
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Absent
+  assertion (cas.amende_encourue = (AmendeNonApplicable))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28AveugleInfractionEtablieSansRecidive:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28AveugleInfractionEtablieSansRecidive:
+  # Cas d'essai synthétique (Article L7124-28) : Infraction établie, sans récidive : amende de 6 000 euros, pas d'emprisonnement encouru.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à faux
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Absent
+  assertion (cas.amende_encourue = (SixMilleEuros))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28AveugleRecidiveLectureCumulative:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28AveugleRecidiveLectureCumulative:
+  # Cas d'essai synthétique (Article L7124-28) : Infraction établie en récidive, lecture cumulative : amende de 6 000 euros et deux ans d'emprisonnement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu vrai
+  assertion (cas.amende_encourue = (SixMilleEuros))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28AveugleRecidiveLectureSubstitutive:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28AveugleRecidiveLectureSubstitutive:
+  # Cas d'essai synthétique (Article L7124-28) : Infraction établie en récidive, lecture substitutive : pas d'amende, deux ans d'emprisonnement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu faux
+  assertion (cas.amende_encourue = (AucuneAmende))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28AveugleRecidiveLectureAbsente:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28AveugleRecidiveLectureAbsente:
+  # Cas d'essai synthétique (Article L7124-28) : Infraction établie en récidive, aucune lecture choisie : l'amende reste à qualifier, l'emprisonnement vaut deux ans dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Absent
+  assertion (cas.amende_encourue = (AmendeÀQualifier))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 2 an))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28AveugleNonEtablieRecidiveSubstitutive:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28AveugleNonEtablieRecidiveSubstitutive:
+  # Cas d'essai synthétique (Article L7124-28) : Infraction non établie, récidive et lecture substitutive : ni amende ni emprisonnement, quelle que soit la lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à faux
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu faux
+  assertion (cas.amende_encourue = (AmendeNonApplicable))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28AveugleNonEtablieRecidiveCumulative:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28AveugleNonEtablieRecidiveCumulative:
+  # Cas d'essai synthétique (Article L7124-28) : Infraction non établie, récidive et lecture cumulative : ni amende ni emprisonnement, la récidive ne crée pas d'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à faux
+  définition cas.appréciation_état_de_récidive égal à vrai
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu vrai
+  assertion (cas.amende_encourue = (AmendeNonApplicable))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL7124_28AveugleEtablieSansRecidiveLectureSubstitutive:
+  cas champ d'application PeinesL7124_28
+
+champ d'application TestPeinesL7124_28AveugleEtablieSansRecidiveLectureSubstitutive:
+  # Cas d'essai synthétique (Article L7124-28) : Infraction établie sans récidive : la lecture substitutive ne joue pas, l'amende de 6 000 euros reste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_L7124_14 égal à vrai
+  définition cas.appréciation_état_de_récidive égal à faux
+  définition cas.appréciation_cumul_de_l_amende_et_de_l_emprisonnement_en_récidive égal à Présent contenu faux
+  assertion (cas.amende_encourue = (SixMilleEuros))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+```

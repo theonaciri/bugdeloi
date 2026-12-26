@@ -1,0 +1,423 @@
+#### Article L6222-24|LEGIARTI000006904020
+
+Le temps consacré par l'apprenti à la formation dispensée dans les centres de formation d'apprentis est compris dans l'horaire de travail, sauf lorsqu'il s'agit de modules complémentaires au cycle de formation, librement choisis par l'apprenti et acceptés par le centre de formation d'apprentis. Pour le temps restant, et dans la limite de l'horaire de travail applicable dans l'entreprise, l'apprenti accomplit le travail qui lui est confié par l'employeur. Ce travail doit être en relation directe avec la formation professionnelle prévue au contrat.
+
+Interface `TempsTravailApprenti@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration structure TempsTravailApprentiPériodeDeFormation:
+  donnée numéro_de_période contenu entier
+  donnée durée_de_la_période_en_heures contenu décimal
+  donnée module_complémentaire_au_cycle contenu booléen
+  donnée librement_choisi_par_l_apprenti contenu optionnel de booléen
+  donnée accepté_par_le_centre_de_formation contenu optionnel de booléen
+
+déclaration énumération TempsTravailApprentiLectureDeLException:
+  -- LectureCumulative
+  -- LectureDescriptive
+
+déclaration énumération TempsTravailApprentiClassementPériode:
+  -- CompriseDansLHoraire
+  -- ExclueDeLHoraire
+  -- ClassementÀQualifier
+
+déclaration structure TempsTravailApprentiPériodeClassée:
+  donnée numéro_de_période contenu entier
+  donnée durée_de_la_période_en_heures contenu décimal
+  donnée classement contenu TempsTravailApprentiClassementPériode
+
+déclaration structure TempsTravailApprentiBornes:
+  donnée borne_minimum contenu décimal
+  donnée borne_maximum contenu décimal
+
+déclaration énumération TempsTravailApprentiDurée:
+  -- DuréeÉtablie contenu décimal
+  -- DuréeÀQualifier contenu TempsTravailApprentiBornes
+
+déclaration énumération TempsTravailApprentiRelation:
+  -- RelationÉtablie
+  -- RelationNonÉtablie
+  -- RelationÀQualifier
+  -- RelationSansObjet
+
+déclaration champ d'application TempsTravailApprenti:
+  entrée date_d_application contenu date
+  entrée horaire_de_travail_applicable_en_heures contenu décimal
+  entrée périodes_de_formation_en_centre contenu liste de TempsTravailApprentiPériodeDeFormation
+  entrée appréciation_lecture_de_l_exception contenu optionnel de TempsTravailApprentiLectureDeLException
+  entrée appréciation_relation_directe_avec_la_formation_prévue_au_contrat contenu optionnel de booléen
+  résultat classement_des_périodes contenu liste de TempsTravailApprentiPériodeClassée
+  résultat temps_de_formation_compris_dans_l_horaire contenu TempsTravailApprentiDurée
+  résultat temps_de_formation_hors_horaire contenu TempsTravailApprentiDurée
+  résultat temps_de_travail_restant contenu TempsTravailApprentiDurée
+  résultat relation_du_travail_à_la_formation contenu TempsTravailApprentiRelation
+  interne somme_comprises contenu décimal
+  interne somme_exclues contenu décimal
+  interne somme_à_qualifier contenu décimal
+  interne borne_min_restant contenu décimal
+  interne borne_max_restant contenu décimal
+
+champ d'application TempsTravailApprenti:
+  # Article L6222-24, LEGIARTI000006904020 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6222-24, fiche d’analyse, cohérence des entrées : horaire positif ou nul.
+  assertion horaire_de_travail_applicable_en_heures >= 0,0
+
+  # Article L6222-24, fiche d’analyse, cohérence des entrées : durées positives ou nulles.
+  assertion pour tout période parmi périodes_de_formation_en_centre on a
+    période.durée_de_la_période_en_heures >= 0,0
+
+  # Article L6222-24, fiche d’analyse, cohérence des entrées : numéros de période uniques.
+  assertion pour tout période parmi périodes_de_formation_en_centre on a
+    (nombre de (liste de autre parmi périodes_de_formation_en_centre tel que
+      autre.numéro_de_période = période.numéro_de_période)) = 1
+
+  # Article L6222-24, A1 : Classement par période selon module complémentaire, lecture de l'exception et faits ; divergence = à qualifier.
+  définition classement_des_périodes égal à
+    transforme chaque p parmi périodes_de_formation_en_centre en
+      TempsTravailApprentiPériodeClassée {
+        -- numéro_de_période: p.numéro_de_période
+        -- durée_de_la_période_en_heures: p.durée_de_la_période_en_heures
+        -- classement: (si non p.module_complémentaire_au_cycle alors CompriseDansLHoraire
+          sinon si appréciation_lecture_de_l_exception = Présent contenu LectureDescriptive alors ExclueDeLHoraire
+          sinon si p.librement_choisi_par_l_apprenti = Présent contenu vrai et p.accepté_par_le_centre_de_formation = Présent contenu vrai alors ExclueDeLHoraire
+          sinon si appréciation_lecture_de_l_exception = Présent contenu LectureCumulative et (p.librement_choisi_par_l_apprenti = Présent contenu faux ou p.accepté_par_le_centre_de_formation = Présent contenu faux) alors CompriseDansLHoraire
+          sinon ClassementÀQualifier) }
+
+  # Article L6222-24, A1 : Somme des durées comprises.
+  définition somme_comprises égal à
+    Décimal.somme de (transforme chaque p parmi (liste de p parmi classement_des_périodes tel que p.classement = CompriseDansLHoraire) en p.durée_de_la_période_en_heures)
+
+  # Article L6222-24, A1 : Somme des durées exclues.
+  définition somme_exclues égal à
+    Décimal.somme de (transforme chaque p parmi (liste de p parmi classement_des_périodes tel que p.classement = ExclueDeLHoraire) en p.durée_de_la_période_en_heures)
+
+  # Article L6222-24, A1 : Somme des durées à qualifier.
+  définition somme_à_qualifier égal à
+    Décimal.somme de (transforme chaque p parmi (liste de p parmi classement_des_périodes tel que p.classement = ClassementÀQualifier) en p.durée_de_la_période_en_heures)
+
+  # Article L6222-24, A1 : Compris : bornes C et C+Q, établi si Q nul.
+  définition temps_de_formation_compris_dans_l_horaire égal à
+    si somme_à_qualifier = 0,0 alors DuréeÉtablie contenu somme_comprises
+    sinon DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: somme_comprises -- borne_maximum: somme_comprises + somme_à_qualifier }
+
+  # Article L6222-24, A1 : Hors horaire : bornes E et E+Q, établi si Q nul.
+  définition temps_de_formation_hors_horaire égal à
+    si somme_à_qualifier = 0,0 alors DuréeÉtablie contenu somme_exclues
+    sinon DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: somme_exclues -- borne_maximum: somme_exclues + somme_à_qualifier }
+
+  # Article L6222-24, A2.1 : Borne basse du restant : horaire moins compris maximal, plancher zéro.
+  définition borne_min_restant égal à
+    si horaire_de_travail_applicable_en_heures - (somme_comprises + somme_à_qualifier) > 0,0 alors horaire_de_travail_applicable_en_heures - (somme_comprises + somme_à_qualifier) sinon 0,0
+
+  # Article L6222-24, A2.1 : Borne haute du restant : horaire moins compris certain, plancher zéro.
+  définition borne_max_restant égal à
+    si horaire_de_travail_applicable_en_heures - somme_comprises > 0,0 alors horaire_de_travail_applicable_en_heures - somme_comprises sinon 0,0
+
+  # Article L6222-24, A2.1 : Restant établi si bornes égales, sinon à qualifier avec bornes.
+  définition temps_de_travail_restant égal à
+    si borne_min_restant = borne_max_restant alors DuréeÉtablie contenu borne_min_restant
+    sinon DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: borne_min_restant -- borne_maximum: borne_max_restant }
+
+  # Article L6222-24, A2.2 : Relation sans objet si restant certainement nul ; sinon selon appréciation, absente = à qualifier.
+  définition relation_du_travail_à_la_formation égal à
+    si borne_max_restant = 0,0 alors RelationSansObjet
+    sinon (selon appréciation_relation_directe_avec_la_formation_prévue_au_contrat sous forme
+      -- Présent contenu r : (si r alors RelationÉtablie sinon RelationNonÉtablie)
+      -- Absent : RelationÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTempsTravailApprentiListeVide:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiListeVide:
+  # Cas d'essai synthétique (Article L6222-24) : Aucune formation : temps 0, restant = horaire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à []
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Présent contenu vrai
+  assertion (cas.classement_des_périodes = ([]))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 35,0))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÉtablie contenu 0,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationÉtablie))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 0,0))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiFormationDuCycle:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiFormationDuCycle:
+  # Cas d'essai synthétique (Article L6222-24) : Non complémentaire : comprise même faits absents, lecture absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 7,0 -- module_complémentaire_au_cycle: faux -- librement_choisi_par_l_apprenti: Absent -- accepté_par_le_centre_de_formation: Absent }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 7,0 -- classement: CompriseDansLHoraire }]))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 28,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationÀQualifier))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 7,0))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiComplémentaireChoisiAccepté:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiComplémentaireChoisiAccepté:
+  # Cas d'essai synthétique (Article L6222-24) : Les deux lectures excluent : ferme sans lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu vrai -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Présent contenu faux
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: ExclueDeLHoraire }]))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 35,0))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÉtablie contenu 4,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationNonÉtablie))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 0,0))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiDescriptiveMalgréNonChoisi:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiDescriptiveMalgréNonChoisi:
+  # Cas d'essai synthétique (Article L6222-24) : Lecture descriptive : complémentaire suffit, exclu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu faux -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Présent contenu LectureDescriptive
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: ExclueDeLHoraire }]))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 35,0))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiCumulativeNonChoisi:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiCumulativeNonChoisi:
+  # Cas d'essai synthétique (Article L6222-24) : Lecture cumulative, choix libre faux : compris.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu faux -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Présent contenu LectureCumulative
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: CompriseDansLHoraire }]))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 31,0))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiSansLectureNonChoisi:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiSansLectureNonChoisi:
+  # Cas d'essai synthétique (Article L6222-24) : Lectures divergentes : à qualifier, bornes 0-4 et restant 31-35.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu faux -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: ClassementÀQualifier }]))
+  assertion (cas.temps_de_travail_restant = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 31,0 -- borne_maximum: 35,0 }))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 0,0 -- borne_maximum: 4,0 }))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationÀQualifier))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 0,0 -- borne_maximum: 4,0 }))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiCumulativeFaitAbsent:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiCumulativeFaitAbsent:
+  # Cas d'essai synthétique (Article L6222-24) : Choix inconnu, accepté vrai : à qualifier, pas exclu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Absent -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Présent contenu LectureCumulative
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: ClassementÀQualifier }]))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 0,0 -- borne_maximum: 4,0 }))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiCumulativeUnFauxUnAbsent:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiCumulativeUnFauxUnAbsent:
+  # Cas d'essai synthétique (Article L6222-24) : Un faux suffit en cumulative : compris malgré inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu faux -- accepté_par_le_centre_de_formation: Absent }]
+  définition cas.appréciation_lecture_de_l_exception égal à Présent contenu LectureCumulative
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: CompriseDansLHoraire }]))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 31,0))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiMixteTroisPériodes:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiMixteTroisPériodes:
+  # Cas d'essai synthétique (Article L6222-24) : 7 comprise + 4 exclue + 2 à qualifier : compris 7-9, hors 4-6, restant 26-28.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 7,0 -- module_complémentaire_au_cycle: faux -- librement_choisi_par_l_apprenti: Absent -- accepté_par_le_centre_de_formation: Absent }; TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 2 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu vrai -- accepté_par_le_centre_de_formation: Présent contenu vrai }; TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 3 -- durée_de_la_période_en_heures: 2,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu faux -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.temps_de_travail_restant = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 26,0 -- borne_maximum: 28,0 }))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 4,0 -- borne_maximum: 6,0 }))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 7,0 -- borne_maximum: 9,0 }))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiFormationRemplitHoraire:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiFormationRemplitHoraire:
+  # Cas d'essai synthétique (Article L6222-24) : 35 comprises sur 35 : restant 0, relation sans objet même appréciation absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 35,0 -- module_complémentaire_au_cycle: faux -- librement_choisi_par_l_apprenti: Absent -- accepté_par_le_centre_de_formation: Absent }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 0,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationSansObjet))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiFormationDépasseHoraire:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiFormationDépasseHoraire:
+  # Cas d'essai synthétique (Article L6222-24) : 40 comprises sur 35 : restant plancher 0, jamais négatif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 40,0 -- module_complémentaire_au_cycle: faux -- librement_choisi_par_l_apprenti: Absent -- accepté_par_le_centre_de_formation: Absent }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Présent contenu vrai
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 0,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationSansObjet))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 40,0))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTempsTravailApprentiAveugleCycleDansLHoraire:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiAveugleCycleDansLHoraire:
+  # Cas d'essai synthétique (Article L6222-24) : Formation du cycle (module non complémentaire) : comprise dans l'horaire quelle que soit la lecture ; reste 35 - 6 = 29 h ; relation établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 6,0 -- module_complémentaire_au_cycle: faux -- librement_choisi_par_l_apprenti: Absent -- accepté_par_le_centre_de_formation: Absent }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Présent contenu vrai
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 6,0 -- classement: CompriseDansLHoraire }]))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 6,0))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÉtablie contenu 0,0))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 29,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationÉtablie))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiAveugleModuleExcluLectureDescriptive:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiAveugleModuleExcluLectureDescriptive:
+  # Cas d'essai synthétique (Article L6222-24) : Module complémentaire, deux faits vrais, lecture descriptive : exclu de l'horaire, reste 35 h ; relation non qualifiée (Absent).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu vrai -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Présent contenu LectureDescriptive
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: ExclueDeLHoraire }]))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 0,0))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÉtablie contenu 4,0))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 35,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiAveugleModuleImposeLectureCumulative:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiAveugleModuleImposeLectureCumulative:
+  # Cas d'essai synthétique (Article L6222-24) : Module imposé par le CFA (choix libre faux) : la lecture cumulative ne retient pas l'exclusion, compris dans l'horaire ; reste 31 h ; relation non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu faux -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Présent contenu LectureCumulative
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Présent contenu faux
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: CompriseDansLHoraire }]))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 4,0))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÉtablie contenu 0,0))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 31,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationNonÉtablie))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiAveugleLectureAbsenteFaitsConcordants:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiAveugleLectureAbsenteFaitsConcordants:
+  # Cas d'essai synthétique (Article L6222-24) : Lecture non choisie mais les deux faits valent vrai : les deux lectures excluent le module, la sortie reste ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Présent contenu vrai -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Présent contenu vrai
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: ExclueDeLHoraire }]))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 0,0))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÉtablie contenu 4,0))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 35,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationÉtablie))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiAveugleLectureAbsenteFaitsNonRecus:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiAveugleLectureAbsenteFaitsNonRecus:
+  # Cas d'essai synthétique (Article L6222-24) : Lecture non choisie et un fait non reçu : le module est à qualifier entre 0 et 4 h compris ; restant entre 31 et 35 h.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- module_complémentaire_au_cycle: vrai -- librement_choisi_par_l_apprenti: Absent -- accepté_par_le_centre_de_formation: Présent contenu vrai }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Présent contenu vrai
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 4,0 -- classement: ClassementÀQualifier }]))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 0,0 -- borne_maximum: 4,0 }))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 0,0 -- borne_maximum: 4,0 }))
+  assertion (cas.temps_de_travail_restant = (DuréeÀQualifier contenu TempsTravailApprentiBornes { -- borne_minimum: 31,0 -- borne_maximum: 35,0 }))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationÉtablie))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiAveugleListeVideHoraireEntier:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiAveugleListeVideHoraireEntier:
+  # Cas d'essai synthétique (Article L6222-24) : Aucune période de formation : aucune durée de formation, tout l'horaire reste pour le travail confié ; relation établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 35,0
+  définition cas.périodes_de_formation_en_centre égal à []
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Présent contenu vrai
+  assertion (cas.classement_des_périodes = ([]))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 0,0))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÉtablie contenu 0,0))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 35,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationÉtablie))
+
+#[test]
+déclaration champ d'application TestTempsTravailApprentiAveugleFormationDepasseHoraire:
+  cas champ d'application TempsTravailApprenti
+
+champ d'application TestTempsTravailApprentiAveugleFormationDepasseHoraire:
+  # Cas d'essai synthétique (Article L6222-24) : 6 h de formation du cycle pour un horaire de 5 h : le temps restant est borné à zéro ; aucun travail à qualifier, relation sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.horaire_de_travail_applicable_en_heures égal à 5,0
+  définition cas.périodes_de_formation_en_centre égal à [TempsTravailApprentiPériodeDeFormation { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 6,0 -- module_complémentaire_au_cycle: faux -- librement_choisi_par_l_apprenti: Absent -- accepté_par_le_centre_de_formation: Absent }]
+  définition cas.appréciation_lecture_de_l_exception égal à Absent
+  définition cas.appréciation_relation_directe_avec_la_formation_prévue_au_contrat égal à Absent
+  assertion (cas.classement_des_périodes = ([TempsTravailApprentiPériodeClassée { -- numéro_de_période: 1 -- durée_de_la_période_en_heures: 6,0 -- classement: CompriseDansLHoraire }]))
+  assertion (cas.temps_de_formation_compris_dans_l_horaire = (DuréeÉtablie contenu 6,0))
+  assertion (cas.temps_de_formation_hors_horaire = (DuréeÉtablie contenu 0,0))
+  assertion (cas.temps_de_travail_restant = (DuréeÉtablie contenu 0,0))
+  assertion (cas.relation_du_travail_à_la_formation = (RelationSansObjet))
+
+```
