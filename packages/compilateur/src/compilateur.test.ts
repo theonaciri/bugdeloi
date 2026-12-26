@@ -441,6 +441,125 @@ describe('essais à l’aveugle et états', () => {
     ).toBe('a_eprouver')
     expect(await etat(base, [...complet, essai('199', false, 'applicable')])).toBe('contestee')
   })
+  test('une réserve prévue par d’autres articles laisse la règle réservée', () => {
+    const t = source(TEXTE.replace("L'employeur", "Sous les réserves prévues à l'article 3, l'employeur"))
+    expect(codes(base, t)).toContain('RENVOI')
+    expect(
+      codes(base, source(TEXTE.replace("L'employeur", "Sous réserve d'un vote, l'employeur"))),
+    ).not.toContain('RENVOI')
+  })
+  // Relecture openai du 26/12/2026, SHA 8dae30620 : ces six règles fausses étaient admises.
+  describe('un essai plus précis que la règle ne la confirme pas', () => {
+    const c = (t: string, n?: number) => ({ s: 'A1', t, ...(n ? { n } : {}) })
+    const admise = async (
+      texte: string,
+      regle: Partial<Regle>,
+      lu: Partial<Essai>,
+      faits: [string, string][] = [],
+    ) => {
+      const t = source(texte)
+      const g = segmenter(t)
+      const r: Regle = {
+        ...prime,
+        cle: 'r',
+        genre: 'obligation',
+        si: faits[0] ? { vrai: 'f' } : null,
+        sauf: [],
+        calcul: null,
+        ...regle,
+      }
+      const p: Proposition = {
+        ...base,
+        faits: faits.map(([x]) => fait('f', x, 'oui_non')),
+        regles: [r],
+      }
+      const e: Essai = {
+        ...essai(null, null, 'applicable'),
+        genre: 'obligation',
+        borne: null,
+        situation: [],
+        ...lu,
+      }
+      const lire = faits[0]?.[1]
+      const l = lire
+        ? [true, false].map(
+            (valeur): Essai => ({
+              ...e,
+              attendu: valeur ? 'applicable' : 'non_applicable',
+              situation: [{ cite: c(lire), valeur }],
+            }),
+          )
+        : [e]
+      return juger(r, {
+        proposition: p,
+        diagnostics: controler(p, t, g),
+        analyse: await analyser(p),
+        resultats: confronter(p, l, g),
+        catala: new Set(['r']),
+        rejete: rejeter(p, l, g, []),
+      }).etat
+    }
+    const maire = { destinataire: c('maire') }
+    const agir = { effet: c('doit agir'), personne: c('Le maire') }
+    test('la règle juste reste admise', async () => {
+      expect(await admise('Le maire doit agir.', { ...maire, effet: c('agir') }, agir)).toBe('admise')
+      expect(
+        await admise('Le maire doit agir en cas de crue.', { ...maire, effet: c('doit agir') }, agir, [
+          ['crue', 'en cas de crue'],
+        ]),
+      ).toBe('admise')
+    })
+    test('objet de l’effet', async () =>
+      expect(
+        await admise(
+          'Le maire doit demander au préfet de suspendre le permis.',
+          { ...maire, effet: c('suspendre le permis') },
+          { personne: c('Le maire'), effet: c('doit demander au préfet de suspendre le permis') },
+        ),
+      ).not.toBe('admise'))
+    test('objet d’un plafond', async () =>
+      expect(
+        await admise(
+          'Le remboursement de la prime est limité à 100 euros.',
+          { genre: 'valeur', effet: c('prime'), calcul: { mesure: c('100 euros') }, borne: 'maximum' },
+          { genre: 'valeur', effet: c('remboursement de la prime'), resultat: '100 euros', borne: 'maximum' },
+        ),
+      ).not.toBe('admise'))
+    test('« défaut » et « sans défaut »', async () =>
+      expect(
+        await admise(
+          'Le maire doit agir si le dossier est sans défaut.',
+          { ...maire, effet: c('doit agir') },
+          agir,
+          [['défaut', 'sans défaut']],
+        ),
+      ).not.toBe('admise'))
+    test('complément nommé ailleurs dans la phrase', async () =>
+      expect(
+        await admise(
+          'Le tuteur doit agir en cas de faute du tuteur.',
+          { destinataire: c('tuteur', 1), effet: c('doit agir') },
+          { ...agir, personne: c('Le tuteur') },
+          [['faute', 'faute du tuteur']],
+        ),
+      ).not.toBe('admise'))
+    test('personne dont le nom se répète', async () =>
+      expect(
+        await admise(
+          'Le représentant du représentant légal doit agir.',
+          { destinataire: c('représentant légal'), effet: c('doit agir') },
+          { ...agir, personne: c('Le représentant du représentant légal') },
+        ),
+      ).not.toBe('admise'))
+    test('genre seulement voisin', async () => {
+      expect(
+        await admise('Le maire doit agir.', { ...maire, genre: 'statut', effet: c('doit agir') }, agir),
+      ).not.toBe('admise')
+      expect(await admise('Le maire doit agir.', { genre: 'droit', effet: c('doit agir') }, agir)).not.toBe(
+        'admise',
+      )
+    })
+  })
   // Relecture openai du 26/12/2026, SHA a742ef50f : la règle visait « l'employeur » et était admise.
   test('un complément que la règle a perdu empêche l’admission', async () => {
     const t = source(TEXTE.replace('faute grave', 'faute grave du tuteur'))

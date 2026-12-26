@@ -27,7 +27,7 @@ import {
   typer,
   type Valeur,
 } from './logique.ts'
-import { chevauchement, jourDe, type Segment, situer } from './source.ts'
+import { chevauchement, jourDe, type Segment, situer, type Zone } from './source.ts'
 
 export interface Essai {
   effet: Citation
@@ -168,14 +168,38 @@ function comparerPersonnes(a: string, ailleursA: string[], b: string, ailleursB:
 }
 
 const OUTILS = new Set(
-  'en cas si lorsque lorsqu est sont a ont été être par pour à dans sur que qu qui il elle ils elles et ou ni sauf ne n pas non se s y sous dont avec sans quand après avant présent présente code mentionné mentionnée mentionnés mentionnées ledit ladite lesdits lesdites'
+  'en cas si lorsque lorsqu est sont a ont été être par pour à dans sur que qu qui il elle ils elles et ou ni sauf ne n pas non se s y sous dont avec sans quand après avant doit doivent devra devront peut peuvent pourra pourront présent présente code mentionné mentionnée mentionnés mentionnées ledit ladite lesdits lesdites'
     .split(' ')
     .map(nu),
 )
-/** Mots de l'essai que la règle ne reprend nulle part : « faute grave du représentant » n'est pas « faute grave ». */
-const perdus = (cite: string, dits: Set<string>) => pleins(cite).filter((m) => !OUTILS.has(m) && !dits.has(m))
+type Place = Zone & { s: string }
+const MOT = /[\p{L}\d]+(?:-[\p{L}\d]+)*/gu
+/**
+ * Mots pleins d'un passage que d'autres passages ne couvrent pas, comparés à leur place dans le texte. « Faute grave du tuteur »
+ * n'est pas « faute grave », même si le tuteur est nommé plus haut.
+ */
+const decouverts = (z: Place, texte: string, par: Place[]) =>
+  [...texte.slice(z.debut, z.fin).matchAll(MOT)].filter((m) => {
+    const mot = m[0].toLowerCase()
+    const debut = z.debut + m.index
+    return (
+      !ARTICLES.has(mot) &&
+      !DE.has(mot) &&
+      !OUTILS.has(nu(mot)) &&
+      !par.some((x) => x.s === z.s && x.debut < debut + mot.length && x.fin > debut)
+    )
+  })
 
 const NEGATION = /(?<![\p{L}])(?:ne|n'|non|pas|sans|aucune?|ni|absence|défaut)(?![\p{L}])/iu
+const NIE = /(?<![\p{L}])(?:non|pas|sans|aucune?|ni|absence|défaut)(?![\p{L}])/giu
+/** Une négation que l'un des deux passages contient et l'autre non : « défaut » et « sans défaut » se contredisent. */
+const nieAutrement = (a: Place, b: Place, texte: string) => {
+  const seul = (x: Place, y: Place) =>
+    [...texte.slice(x.debut, x.fin).matchAll(NIE)].some(
+      (m) => x.debut + m.index < y.debut || x.debut + m.index >= y.fin,
+    )
+  return seul(a, b) || seul(b, a)
+}
 const compatible = (f: Fait, v: Donnee) =>
   v === null ||
   (typeof v === 'boolean'
@@ -190,6 +214,11 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     if (typeof z !== 'string') return { ...z, s: c.s }
     // Un mot répété sans rang ne désigne aucun passage : choisir le premier créerait de faux désaccords.
     return null
+  }
+  const texteDe = (s: string) => segments.find((x) => x.id === s)?.texte ?? ''
+  const opposees = (a: Citation, b: Citation) => {
+    const [x, y] = [place(a), place(b)]
+    return !!x && !!y && x.s === y.s && nieAutrement(x, y, texteDe(x.s))
   }
   const score = (a: Citation, b: Citation) => {
     const [x, y] = [place(a), place(b)]
@@ -233,7 +262,8 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       const autre = regles.find((r) => opposes(r.genre, genre))
       if (autre)
         return rendre('contraire', cles, `effet lu comme « ${genre} », décrit comme « ${autre.genre} »`)
-      confirme.push('genre')
+      // « Statut » et « obligation » ne se contredisent pas, mais l'un n'établit pas l'autre.
+      if (regles.every((r) => r.genre === genre)) confirme.push('genre')
     }
     // Un droit et l'obligation qui lui répond ne visent pas la même personne : rien à comparer, donc rien d'établi.
     const memeFace = regles.every(
@@ -289,12 +319,15 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
         !NEGATION.test(f.cite.t)
       )
         donnees[f.id] ??= true
+      else if (
+        typeof d.valeur === 'boolean' &&
+        (opposees(f.cite, d.cite) || NEGATION.test(f.cite.t) !== NEGATION.test(d.cite.t))
+      )
+        discordants.push(d.cite.t)
       // Deux passages de l'essai pour un seul fait : ses mots ne sont exacts que si les deux le sont.
       else if (typeof d.valeur === 'boolean' && typeof donnees[f.id] === 'boolean')
         donnees[f.id] = donnees[f.id] === true && d.valeur
       else if (!compatible(f, d.valeur)) discordants.push(d.cite.t)
-      else if (typeof d.valeur === 'boolean' && NEGATION.test(f.cite.t) !== NEGATION.test(d.cite.t))
-        discordants.push(d.cite.t)
       else donnees[f.id] = d.valeur
     }
     // Nier la personne visée, ou un mot de l'effet, ne dit rien d'une condition oubliée. Mais une règle annoncée sans
@@ -305,11 +338,13 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       ...(r.destinataire && !restreint(r.destinataire.t) ? [r.destinataire] : []),
     ])
     const candidats = orphelins.filter((o) => !portes.some((c) => score(c, o.cite) >= 0.5))
-    const dits = new Set(regles.flatMap((r) => citationsDe(r, p.faits)).flatMap((c) => pleins(c.t)))
-    ignores = [
-      ...candidats,
-      ...e.situation.filter((d) => !orphelins.includes(d) && perdus(d.cite.t, dits).length),
-    ].map((d) => d.cite.t)
+    const dits = regles.flatMap((r) => citationsDe(r, p.faits)).flatMap((c) => place(c) ?? [])
+    const lus = [e.effet, ...(personne ? [personne] : []), ...e.situation.map((d) => d.cite)]
+    const perdu = (c: Citation) => {
+      const z = place(c)
+      return z !== null && decouverts(z, texteDe(c.s), dits).length > 0
+    }
+    ignores = [...new Set([...candidats.map((o) => o.cite), ...lus.filter(perdu)].map((c) => c.t))]
     const m = monde(p.faits, donnees)
     const rendus = regles.map((r) => ({ r, ...appliquer(r, m) }))
     const issue = rendus.some((x) => x.issue === 'applicable')

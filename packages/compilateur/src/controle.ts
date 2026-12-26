@@ -34,6 +34,9 @@ const MINIMUM =
 const MAXIMUM =
   /(?<![\p{L}])(?:au plus|au maximum|maximum|maximale?|excéder|dépasser|dans la limite|jusqu'à|ne peu(?:t|vent)[^.;]{0,40} supérieure?s?|pas supérieure?s?)(?![\p{L}])/iu
 
+const RESERVE =
+  /(?<![\p{L}])sous (?:la |les )?réserves?[^.;]{0,60}(?:articles?|dispositions?|décrets?|arrêtés?|règlements?|conventions?)(?![\p{L}])/iu
+
 export function segmentsDe(r: Regle, p: Proposition): string[] {
   return [...new Set(citationsDe(r, p.faits).map((c) => c.s))]
 }
@@ -128,6 +131,10 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
       dire('TYPE', e.message, ou)
     }
     for (const i of r.incertitudes) dire('AMBIGU', `« ${i.cite.t} » : ${i.lectures.join(' / ')}`, ou)
+    // Une réserve énoncée ailleurs peut adapter la règle sans l'écarter : tant qu'elle n'est pas lue, son effet est inconnu.
+    for (const s of segments)
+      if (segmentsDe(r, p).includes(s.id) && RESERVE.test(s.texte))
+        dire('RENVOI', 'réserve énoncée ailleurs, dont le contenu n’est pas lu', ou)
     if (source.note) dire('RENVOI', 'LEGI joint à cette version une note qui n’est pas lue', ou)
     for (const v of renvoisDe(r, p, source))
       if (!v.cibles.length) dire('RENVOI', `« ${v.texte} » ne mène à aucune version de LEGI lue`, ou)
