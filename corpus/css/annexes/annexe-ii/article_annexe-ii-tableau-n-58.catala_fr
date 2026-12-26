@@ -1,0 +1,479 @@
+#### Article Annexe II : Tableau n° 58|LEGIARTI000006746370
+
+AFFECTIONS PROFESSIONNELLES PROVOQUEES PAR LE TRAVAIL A HAUTE TEMPERATURE. Date de création : 9 novembre 1972. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Crampes musculaires avec sueurs profuses, oligurie et chlorure urinaire égal ou inférieur à 5 g/litre. 3 jours Tous travaux effectués dans les mines de potasse exposant à une température résultante égale ou supérieure à 28° (1). (1) La température résultante doit être calculée selon la formule utilisée dans les mines françaises.
+
+Interface `PriseEnChargeTableau58HauteTempérature@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération PriseEnChargeTableau58Statut:
+  -- MaladieNonDésignée
+  -- ExpositionNonÉtablie
+  -- DélaiExpiré
+  -- DélaiÀQualifier
+  -- DateInconnue
+  -- ConditionsDuTableauRéunies
+
+déclaration champ d'application PriseEnChargeTableau58HauteTempérature:
+  entrée date_d_application contenu date
+  entrée appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie contenu booléen
+  entrée chlorure_urinaire_en_g_par_litre contenu décimal
+  entrée appréciation_travaux_dans_les_mines_de_potasse contenu booléen
+  entrée température_résultante_en_degrés contenu décimal
+  entrée origine_du_délai contenu optionnel de date
+  entrée date_de_première_constatation_médicale contenu optionnel de date
+  résultat condition_chlorure_urinaire_remplie contenu booléen
+  résultat condition_température_remplie contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat statut contenu PriseEnChargeTableau58Statut
+
+champ d'application PriseEnChargeTableau58HauteTempérature:
+  # Article Annexe II : Tableau n° 58, LEGIARTI000006746370 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article Annexe II : Tableau n° 58, A6 : Chlorure urinaire égal ou inférieur à 5 g/litre, borne incluse.
+  définition condition_chlorure_urinaire_remplie égal à chlorure_urinaire_en_g_par_litre <= 5,0
+
+  # Article Annexe II : Tableau n° 58, A8 : Température résultante égale ou supérieure à 28°, borne incluse.
+  définition condition_température_remplie égal à température_résultante_en_degrés >= 28,0
+
+  # Article Annexe II : Tableau n° 58, A7 : Délai de prise en charge: 3 jours.
+  définition délai_de_prise_en_charge égal à 3 jour
+
+  # Article Annexe II : Tableau n° 58, A6, A7, A8 : Maladie désignée (signes et chlorure), exposition (mines de potasse et température), puis délai: +2 au plus réunit les deux décomptes, +3 les sépare (à qualifier), au-delà expiré; date absente: inconnue.
+  définition statut égal à
+    si non (appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie et condition_chlorure_urinaire_remplie) alors MaladieNonDésignée
+    sinon si non (appréciation_travaux_dans_les_mines_de_potasse et condition_température_remplie) alors ExpositionNonÉtablie
+    sinon selon origine_du_délai sous forme
+    -- Absent : DateInconnue
+    -- Présent contenu origine : (selon date_de_première_constatation_médicale sous forme
+        -- Absent : DateInconnue
+        # Article Annexe II : Tableau n° 58, A6, A7, A8 : Maladie désignée (signes et chlorure), exposition (mines de potasse et température), puis délai: +2 au plus réunit les deux décomptes, +3 les sépare (à qualifier), au-delà expiré; date absente: inconnue.
+        -- Présent contenu constatation : si constatation <= Date.ajout_arrondi_inférieur de origine, 2 jour alors ConditionsDuTableauRéunies
+            sinon si constatation = Date.ajout_arrondi_inférieur de origine, 3 jour alors DélaiÀQualifier
+            sinon DélaiExpiré)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureBornesExactes5Et28:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureBornesExactes5Et28:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Égal ou inférieur à 5, égale ou supérieure à 28: bornes incluses; constatation à origine+2 réunit les deux décomptes
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureChlorure51:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureChlorure51:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Au-dessus de 5: maladie non désignée malgré le reste
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,1
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 30,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-02|
+  assertion (cas.statut = (MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (faux))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureChlorure49:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureChlorure49:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Sous le seuil
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,9
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-01|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureSignesAbsentsChlorureBas:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureSignesAbsentsChlorureBas:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Sans crampes/sueurs/oligurie, le chlorure bas ne suffit pas
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à faux
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 3,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 30,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-02|
+  assertion (cas.statut = (MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureTempérature279:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureTempérature279:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Sous 28: exposition non établie
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 27,9
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-02|
+  assertion (cas.statut = (ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (faux))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureTempérature281HorsMines:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureTempérature281HorsMines:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Chaud mais pas mines de potasse (liste limitative): exposition non établie
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à faux
+  définition cas.température_résultante_en_degrés égal à 28,1
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-02|
+  assertion (cas.statut = (ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureConstatationOriginePlus3:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureConstatationOriginePlus3:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Ambiguïté de décompte: +3 réunit une lecture, expire l'autre ⇒ à qualifier
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-04|
+  assertion (cas.statut = (DélaiÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureConstatationOriginePlus4:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureConstatationOriginePlus4:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : +4: expiré dans les deux décomptes
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-05|
+  assertion (cas.statut = (DélaiExpiré))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureConstatationAvantOrigine:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureConstatationAvantOrigine:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Avant l'origine, dans le délai dans les deux lectures
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-10|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-09|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureOrigineAbsente:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureOrigineAbsente:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Origine non reçue: date inconnue, pas expiré
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-02|
+  assertion (cas.statut = (DateInconnue))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureConstatationAbsente:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureConstatationAbsente:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Constatation non reçue: date inconnue
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (DateInconnue))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureMaladieNonDésignéeDatesAbsentes:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureMaladieNonDésignéeDatesAbsentes:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Exclusion établie décide même sans dates
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à faux
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 9,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (vrai))
+  assertion (cas.condition_chlorure_urinaire_remplie = (faux))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureExpositionNonÉtablieDatesAbsentes:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureExpositionNonÉtablieDatesAbsentes:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Exposition écartée décide même sans dates
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à faux
+  définition cas.température_résultante_en_degrés égal à 20,0
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+  assertion (cas.condition_température_remplie = (faux))
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleCasCourant:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleCasCourant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Signes et exposition réunis ; le 3 janvier est dans le délai selon les deux décomptes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (3 jour))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleChlorureAvant:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleChlorureAvant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : 4,9 est inférieur au seuil de 5 g/litre.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,9
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleChlorureÉgal:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleChlorureÉgal:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Le seuil comprend 5 g/litre.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.condition_chlorure_urinaire_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleChlorureAprès:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleChlorureAprès:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : 5,1 dépasse le seuil de 5 g/litre.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 5,1
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.condition_chlorure_urinaire_remplie = (faux))
+  assertion (cas.statut = (MaladieNonDésignée))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleTempératureAvant:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleTempératureAvant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : 27,9 est en dessous de 28 degrés.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 27,9
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.condition_température_remplie = (faux))
+  assertion (cas.statut = (ExpositionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleTempératureÉgale:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleTempératureÉgale:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : La température de 28 degrés est comprise.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.condition_température_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleTempératureAprès:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleTempératureAprès:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : 28,1 dépasse 28 degrés.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 28,1
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.condition_température_remplie = (vrai))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleJourLimiteDiscuté:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleJourLimiteDiscuté:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Le 4 janvier donne des résultats différents selon le décompte du premier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-04|
+  assertion (cas.statut = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleAprèsLesDélais:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleAprèsLesDélais:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Le 5 janvier est après les deux termes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-05|
+  assertion (cas.statut = (DélaiExpiré))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleOrigineInconnue:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleOrigineInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Le délai ne peut être situé sans date d'origine.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.statut = (DateInconnue))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleTravauxAilleurs:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleTravauxAilleurs:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Les travaux hors mines de potasse ne satisfont pas la liste.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à vrai
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à faux
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.statut = (ExpositionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleSignesAbsents:
+  cas champ d'application PriseEnChargeTableau58HauteTempérature
+
+champ d'application TestPriseEnChargeTableau58HauteTempératureAveugleSignesAbsents:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 58) : Les signes médicaux exigés ne sont pas réunis.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_crampes_musculaires_avec_sueurs_profuses_et_oligurie égal à faux
+  définition cas.chlorure_urinaire_en_g_par_litre égal à 4,0
+  définition cas.appréciation_travaux_dans_les_mines_de_potasse égal à vrai
+  définition cas.température_résultante_en_degrés égal à 29,0
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-01-03|
+  assertion (cas.statut = (MaladieNonDésignée))
+
+```
