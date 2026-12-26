@@ -1023,7 +1023,8 @@ async function ouvrir(role: Role, sansCompte = false): Promise<boolean> {
     )
     .orderBy(asc(workSubmission.id))
     .limit(CANDIDATS)
-  const taille = REGLAGES.taille[role]
+  // Un dépôt sans compte a sa PR à lui : la bannière et le trailer ne visent que lui.
+  const taille = sansCompte ? 1 : REGLAGES.taille[role]
   const attendre = (d: Depot[]) =>
     d.length === 0 ||
     (!sansCompte &&
