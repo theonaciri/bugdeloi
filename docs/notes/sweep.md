@@ -637,7 +637,7 @@ ou [le palais de justice de Paris](https://www.legifrance.gouv.fr/jorf/id/JORFTE
 
 <a name="numero-reutilise"></a>
 
-## Numéros réutilisés (`numero-reutilise@1.1.1`, #1603)
+## Numéros réutilisés (`numero-reutilise@1.1.2`, #1603)
 
 Un article en vigueur cite un numéro abrogé, transféré ou périmé, puis repris après une interruption par un autre texte. Le renvoi paraît
 vivant. Type `REF_MORTE`, sous-type `numero_reutilise` : l'unité visée à l'entrée en vigueur du texte citant est abrogée.

@@ -36,10 +36,11 @@ function lire(
   lignes: Ligne[],
   citations: object[] = [],
   brut: Partial<Ligne & { contentText: string }> = {},
+  codes = [CODE],
 ) {
   const ctx = buildContext({
     articles: lignes,
-    codes: [CODE],
+    codes,
     citations,
     endOfLife: [],
     contents: lignes.map((l) => ({
@@ -211,6 +212,37 @@ test('seconde relecture de #1647 : les liens CITATION de LEGI sont montrés, et 
     proof: { liens_citation_legi: { ...vide, divergents: [nouveau] } },
   })
   expect(lire(base, [lien(null, null)]).candidates[0]).toMatchObject({ signal: 'fort' })
+})
+
+test('quatrième relecture de #1647 : deux codes projetés à deux dates laissent la source non couverte', () => {
+  const cgi = { ...CODES_FIXTURE.find((c) => c.code === 'CGI')!, asOf: CODE.asOf }
+  const css = { ...CODES_FIXTURE.find((c) => c.code === 'CSS')!, asOf: CODE.asOf }
+  const lignes = [
+    {
+      ...ligne('LEGIARTI000000000001', '123', 'ABROGE', '2000-01-01', '2005-01-01', ancien),
+      textId: cgi.textId,
+    },
+    {
+      ...ligne('LEGIARTI000000000002', '123', 'VIGUEUR', '2015-01-01', '2999-01-01', actuel),
+      textId: cgi.textId,
+    },
+    {
+      ...ligne(
+        'LEGIARTI000000000003',
+        'R2',
+        'VIGUEUR',
+        '2001-01-01',
+        '2999-01-01',
+        "Les dispositions de l'article 123 du code général des impôts sont applicables.",
+      ),
+      textId: css.textId,
+    },
+  ]
+  expect(lire(lignes, [], {}, [css, cgi]).candidates).toHaveLength(1)
+  expect(lire(lignes, [], {}, [css, { ...cgi, asOf: '2026-12-25' }])).toMatchObject({
+    candidates: [],
+    incomplete: ['LEGIARTI000000000003'],
+  })
 })
 
 test('troisième relecture de #1647 : une version perdue ou un texte changé laisse la source non couverte', () => {

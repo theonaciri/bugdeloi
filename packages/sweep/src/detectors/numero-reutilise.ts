@@ -18,7 +18,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { isConcordanceTable, targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'numero-reutilise'
-const VERSION = '1.1.1'
+const VERSION = '1.1.2'
 const NEVER = new Set<string>(NEVER_IN_FORCE_ETATS)
 const FINIE = new Set(['ABROGE', 'TRANSFERE', 'PERIME'])
 const TEMPORAL =
@@ -173,7 +173,12 @@ export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
       for (const c of extractCitations(text)) {
         if (isQuoted(c.matchStart) || c.rangeRole) continue
         const textId = targetTextId(ctx, source, c)
-        if (!textId || dates.get(textId) !== date) continue
+        if (!textId) continue
+        // Deux codes lus à deux dates : aucune comparaison n'est possible, et ce silence ne prouve rien.
+        if (dates.get(textId) !== date) {
+          incomplets.add(source.id)
+          continue
+        }
         const citation = excerptAround(text, c.start, c.end)
         const autour = text.slice(Math.max(0, c.start - 160), c.end + 160)
         if (hintsAround(text, c.start, c.end).length || TEMPORAL.test(autour)) continue
