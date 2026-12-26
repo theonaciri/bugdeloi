@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from 'node:path'
 import { type Rapport, verifier } from './chaine.ts'
 import { type Citation, citationsDe, type Proposition, type Regle, VERSION } from './contrat.ts'
-import { controler } from './controle.ts'
+import { CODES, controler } from './controle.ts'
 import type { Essai } from './essais.ts'
 import { ETATS } from './etats.ts'
 import { canonique, empreinte, type Magasin } from './magasin.ts'
@@ -56,8 +56,10 @@ const bouchon = (a: Dossier['attente'][number], i: number): Regle => ({
 
 /** États et motifs qu'une règle en attente peut déclarer. Ils sont annoncés, pas rejoués : leurs essais ne sont pas publiés. */
 const EN_ATTENTE = ETATS.filter((e) => e !== 'admise')
-const MOTIF =
-  /^(?:[A-Z][A-Z_]{2,30}|CONFLIT avec [a-z0-9_,]+|essai \d+|Catala non exécuté|(?:aucun essai indépendant|un essai fait dépendre) .{5,}|à relire)$/u
+const MOTIF = new RegExp(
+  `^(?:${[...CODES, 'MORTE', 'SANS_FREIN', 'INDECISE', 'CATALA'].join('|')}|CONFLIT avec [a-z0-9_,]+|essai \\d+|Catala non exécuté|aucun essai indépendant (?:ne|n') ?.{5,}|un essai fait dépendre sa réponse de mots que la règle ignore|à relire)$`,
+  'u',
+)
 const attenteLisible = (l: Dossier['attente']) =>
   l.every(
     (a) =>

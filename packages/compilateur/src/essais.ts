@@ -5,6 +5,7 @@
 import {
   BORNES,
   type Citation,
+  citationsDe,
   essayer,
   type Fait,
   faitsDe,
@@ -136,6 +137,44 @@ const restreint = (t: string) => {
   return plein(i < 0 ? mots : mots.slice(0, i)) > 1 || (i >= 0 && plein(mots.slice(i)) > 1)
 }
 
+const nu = (m: string) => m.replace(/[sx]$/, '')
+/** Mots pleins d'un passage, sans article ni pluriel ; « ou » et « et » gardés à part. */
+const pleins = (t: string) =>
+  t
+    .toLowerCase()
+    .split(/[^\p{L}-]+/u)
+    .filter((m) => m && !ARTICLES.has(m) && !DE.has(m))
+    .map(nu)
+/** Noms des personnes citées : « l'employeur ou son représentant » en nomme deux, « le représentant de l'employeur » un seul. */
+const tetes = (t: string) =>
+  new Set(t.split(/(?<![\p{L}])(?:ou|et|ni)(?![\p{L}])|,/iu).flatMap((x) => pleins(x).slice(0, 1)))
+/**
+ * Des mots en commun ne font pas la même personne. `autre` : aucun nom commun. `meme` : les mêmes noms, et chaque complément que
+ * l'une des deux lectures ajoute (« licencié ») est repris ailleurs par l'autre. Sinon rien n'est établi.
+ */
+function comparerPersonnes(a: string, ailleursA: string[], b: string, ailleursB: string[]) {
+  const [x, y] = [tetes(a), tetes(b)]
+  if (![...x].some((m) => y.has(m))) return 'autre'
+  const couvre = (mots: string[], par: string[]) => {
+    const l = new Set(par.flatMap(pleins))
+    return mots.every((m) => l.has(m))
+  }
+  return x.size === y.size &&
+    [...x].every((m) => y.has(m)) &&
+    couvre(pleins(a), [b, ...ailleursB]) &&
+    couvre(pleins(b), [a, ...ailleursA])
+    ? 'meme'
+    : 'incertaine'
+}
+
+const OUTILS = new Set(
+  'en cas si lorsque lorsqu est sont a ont été être par pour à dans sur que qu qui il elle ils elles et ou ni sauf ne n pas non se s y sous dont avec sans quand après avant présent présente code mentionné mentionnée mentionnés mentionnées ledit ladite lesdits lesdites'
+    .split(' ')
+    .map(nu),
+)
+/** Mots de l'essai que la règle ne reprend nulle part : « faute grave du représentant » n'est pas « faute grave ». */
+const perdus = (cite: string, dits: Set<string>) => pleins(cite).filter((m) => !OUTILS.has(m) && !dits.has(m))
+
 const NEGATION = /(?<![\p{L}])(?:ne|n'|non|pas|sans|aucune?|ni|absence|défaut)(?![\p{L}])/iu
 const compatible = (f: Fait, v: Donnee) =>
   v === null ||
@@ -202,15 +241,23 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     )
     const personne = memeFace && e.personne && place(e.personne) ? e.personne : null
     if (personne) {
-      const vises = regles.map((r) => r.destinataire).filter((c) => c !== null)
-      const ailleurs = vises.find((c) => c.s === personne.s && place(c) && score(c, personne) === 0)
+      const vises = regles.flatMap((r) => (r.destinataire ? [{ r, c: r.destinataire }] : []))
+      const lues = e.situation.map((d) => d.cite.t)
+      const comparer = ({ r, c }: (typeof vises)[number]) =>
+        comparerPersonnes(
+          c.t,
+          p.faits.filter((f) => faitsDe(r).includes(f.id)).map((f) => f.cite.t),
+          personne.t,
+          lues,
+        )
+      const ailleurs = vises.find((v) => v.c.s === personne.s && place(v.c) && comparer(v) === 'autre')?.c
       if (ailleurs)
         return rendre('contraire', cles, `personne lue : « ${personne.t} », décrite : « ${ailleurs.t} »`)
       const muette = regles.find(
         (r) => !r.destinataire && ['obligation', 'interdiction', 'faculte', 'droit'].includes(r.genre),
       )
       if (muette) return rendre('contraire', cles, `personne lue : « ${personne.t} », aucune décrite`)
-      if (vises.length === regles.length && vises.every((c) => score(c, personne) > 0))
+      if (vises.length === regles.length && vises.every((v) => comparer(v) === 'meme'))
         confirme.push('personne')
     }
     if (e.borne) {
@@ -258,7 +305,11 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       ...(r.destinataire && !restreint(r.destinataire.t) ? [r.destinataire] : []),
     ])
     const candidats = orphelins.filter((o) => !portes.some((c) => score(c, o.cite) >= 0.5))
-    ignores = candidats.map((o) => o.cite.t)
+    const dits = new Set(regles.flatMap((r) => citationsDe(r, p.faits)).flatMap((c) => pleins(c.t)))
+    ignores = [
+      ...candidats,
+      ...e.situation.filter((d) => !orphelins.includes(d) && perdus(d.cite.t, dits).length),
+    ].map((d) => d.cite.t)
     const m = monde(p.faits, donnees)
     const rendus = regles.map((r) => ({ r, ...appliquer(r, m) }))
     const issue = rendus.some((x) => x.issue === 'applicable')

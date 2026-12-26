@@ -38,10 +38,29 @@ export function segmentsDe(r: Regle, p: Proposition): string[] {
   return [...new Set(citationsDe(r, p.faits).map((c) => c.s))]
 }
 
+/** Tous les défauts qu'un contrôle sans modèle peut relever. Un lot ne peut en citer aucun autre. */
+export const CODES = [
+  'FACULTE',
+  'FAIT',
+  'CITATION',
+  'CONSTANTE',
+  'UNITE',
+  'BORNE',
+  'TYPE',
+  'AMBIGU',
+  'RENVOI',
+  'NON_LU',
+  'STATUT',
+  'EXCLUSION',
+  'CONSTANTE_OUBLIEE',
+  'NUANCE_OUBLIEE',
+  'CONDITION_OUBLIEE',
+] as const
+
 export function controler(p: Proposition, source: Source, segments: Segment[]): Diagnostic[] {
   const out: Diagnostic[] = []
   const faits = new Map(p.faits.map((f) => [f.id, f]))
-  const dire = (code: string, message: string, ou: { regle?: string; segment?: string }) =>
+  const dire = (code: (typeof CODES)[number], message: string, ou: { regle?: string; segment?: string }) =>
     out.push({ code, message, ...ou })
 
   for (const r of p.regles) {

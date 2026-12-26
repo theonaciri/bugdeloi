@@ -90,6 +90,8 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
   montré que la version 8 déclarait mortes des règles valables (dates avant 2020, montants au-delà de 10 millions d'euros).
 - Un essai concordant qui repose sur un fait que la règle ignore empêche l'admission. Chaque mot de condition, et chaque cas joint
   par « ou », « et » ou une virgule, doit être repris par une règle.
+- Des mots en commun ne suffisent pas : la personne visée se compare par son nom et ses compléments, et un complément que la règle
+  a perdu (« faute grave du tuteur » devenu « faute grave ») empêche l'admission.
 - Dans un lot, l'état et les motifs d'une règle en attente sont annoncés, pas rejoués : seules les règles admises se rejouent.
 - Changer le sens d'un contrôle ou du Catala engendré change `VERSION` : tout est alors recalculé.
 

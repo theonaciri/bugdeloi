@@ -441,6 +441,59 @@ describe('essais à l’aveugle et états', () => {
     ).toBe('a_eprouver')
     expect(await etat(base, [...complet, essai('199', false, 'applicable')])).toBe('contestee')
   })
+  // Relecture openai du 26/12/2026, SHA a742ef50f : la règle visait « l'employeur » et était admise.
+  test('un complément que la règle a perdu empêche l’admission', async () => {
+    const t = source(TEXTE.replace('faute grave', 'faute grave du tuteur'))
+    const l = [
+      essai('200', false, 'applicable', '100'),
+      essai('199', false, 'non_applicable'),
+      essai('200', true, 'non_applicable'),
+    ].map((e) => ({
+      ...e,
+      situation: [
+        e.situation[0] as Essai['situation'][number],
+        { cite: { s: 'A1', t: 'faute grave du tuteur' }, valeur: e.situation[1]?.valeur ?? null },
+      ],
+    }))
+    const x = confronter(base, l, segmenter(t))
+    expect(x.map((y) => y.verdict)).toEqual(['accord', 'accord', 'accord'])
+    expect(x.every((y) => y.ignores.includes('faute grave du tuteur'))).toBe(true)
+  })
+  test('des mots en commun ne font pas la même personne', () => {
+    const verdict = (regle: string, lue: string, plus: Essai['situation'] = []) => {
+      const c = (t: string) => ({ s: 'A1', t })
+      const texte = source(
+        "Il est interdit au représentant de l'employeur ou au salarié licencié de sanctionner le délégué.",
+      )
+      const r: Regle = {
+        ...prime,
+        genre: 'interdiction',
+        effet: c('sanctionner'),
+        calcul: null,
+        si: null,
+        sauf: [],
+      }
+      const p = { ...base, faits: [], regles: [{ ...r, destinataire: c(regle) }] }
+      const e: Essai = {
+        ...essai(null, null, 'applicable'),
+        effet: c('sanctionner'),
+        genre: 'interdiction',
+        borne: null,
+        personne: c(lue),
+        situation: plus,
+      }
+      const x = confronter(p, [e], segmenter(texte))[0]
+      return x?.verdict === 'accord' ? x.confirme.includes('personne') : x?.verdict
+    }
+    expect(verdict("l'employeur", "représentant de l'employeur")).toBe('contraire')
+    expect(verdict("représentant de l'employeur", "l'employeur")).toBe('contraire')
+    expect(verdict("au représentant de l'employeur", "représentant de l'employeur")).toBe(true)
+    // Une personne sur deux, ou un complément perdu : rien n'est établi, donc rien n'est admis.
+    expect(verdict("représentant de l'employeur", "représentant de l'employeur ou au salarié licencié")).toBe(
+      false,
+    )
+    expect(verdict('salarié', 'salarié licencié')).toBe(false)
+  })
   // Contre-exemples de la relecture openai du 26/12/2026 (SHA 6ee5753eb) : tous trois étaient admis ou refusés à tort.
   test('une seconde condition jointe par « et » ne se cache pas derrière la première', async () => {
     const t = source(TEXTE.replace('lorsque', 'si le salarié est titulaire et lorsque'))
@@ -843,6 +896,7 @@ describe('lot', () => {
       expect(await controle([a])).toEqual([])
       expect(await controle([{ ...a, etat: 'admise' }])).toHaveLength(1)
       expect(await controle([{ ...a, motifs: ['inventé'] }])).toHaveLength(1)
+      expect(await controle([{ ...a, motifs: ['INVENTE'] }])).toHaveLength(1)
       expect(await controle([{ ...a, verdict: 'admise' }])).toHaveLength(1)
     } finally {
       rmSync(dossier, { recursive: true, force: true })
