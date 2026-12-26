@@ -1,0 +1,354 @@
+#### Article L821-7-1|LEGIARTI000006745351
+
+L'allocation prévue par le présent titre peut faire l'objet de la part de l'organisme gestionnaire d'une avance sur droits supposés si, à l'expiration de la période de versement, la commission mentionnée à l'article L. 146-9 du code de l'action sociale et des familles ne s'est pas prononcée sur le bien-fondé de la demande de renouvellement.
+
+Interface `AvanceSurDroitsSupposésAah@v1`. Version applicable à compter du 2005-02-12, sans date de fin connue.
+
+```catala
+déclaration énumération AvanceAahDécisionDeLaCommission:
+  -- DécisionRendue
+  -- DécisionNonRendue
+  -- DécisionInconnue
+
+déclaration énumération AvanceAahIssue:
+  -- HorsChamp
+  -- AvancePossible
+  -- AvanceExclue
+  -- IssueÀQualifier
+  -- IssueInconnue
+
+déclaration champ d'application AvanceSurDroitsSupposésAah:
+  entrée date_d_application contenu date
+  entrée demande_de_renouvellement_déposée contenu booléen
+  entrée date_d_expiration_de_la_période_de_versement contenu date
+  entrée décision_de_la_commission contenu AvanceAahDécisionDeLaCommission
+  entrée date_de_la_décision contenu optionnel de date
+  entrée appréciation_décision_le_jour_de_l_expiration contenu optionnel de booléen
+  résultat issue contenu AvanceAahIssue
+
+champ d'application AvanceSurDroitsSupposésAah:
+  # Article L821-7-1, LEGIARTI000006745351 : début de validité de la version.
+  assertion date_d_application >= |2005-02-12|
+
+  # Article L821-7-1, A1 : Avance possible si, à l'expiration de la période de versement, la commission L.146-9 CASF ne s'est pas prononcée sur le renouvellement ; exclue si elle s'est prononcée avant ; décision du jour même selon l'appréciation, sinon à qualifier ; inconnus jamais …
+  définition issue égal à
+    si date_d_application < |2005-02-12| alors HorsChamp
+    sinon si non demande_de_renouvellement_déposée alors HorsChamp
+    sinon selon décision_de_la_commission sous forme
+    -- DécisionInconnue : IssueInconnue
+    -- DécisionNonRendue :
+       (selon date_de_la_décision sous forme
+        -- Présent contenu d : IssueInconnue
+        -- Absent : AvancePossible)
+    -- DécisionRendue :
+       (selon date_de_la_décision sous forme
+        -- Absent : IssueInconnue
+        -- Présent contenu d :
+           si d < date_d_expiration_de_la_période_de_versement alors AvanceExclue
+           sinon si d > date_d_expiration_de_la_période_de_versement alors AvancePossible
+           sinon selon appréciation_décision_le_jour_de_l_expiration sous forme
+           -- Présent contenu lecture : si lecture alors AvanceExclue sinon AvancePossible
+           -- Absent : IssueÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahSansDemandeRenouvellement:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahSansDemandeRenouvellement:
+  # Cas d'essai synthétique (Article L821-7-1) : Sans demande de renouvellement, l'avance n'a pas d'objet : hors champ, même si la décision est inconnue.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à faux
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionInconnue
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahCommissionMuetteAExpiration:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahCommissionMuetteAExpiration:
+  # Cas d'essai synthétique (Article L821-7-1) : La commission ne s'est pas prononcée : l'avance sur droits supposés est possible (faculté, pas droit).
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionNonRendue
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (AvancePossible))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahDecisionVeilleExpiration:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahDecisionVeilleExpiration:
+  # Cas d'essai synthétique (Article L821-7-1) : Décision rendue la veille de l'expiration : la condition fait défaut, avance exclue.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-29|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (AvanceExclue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahDecisionLendemainExpiration:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahDecisionLendemainExpiration:
+  # Cas d'essai synthétique (Article L821-7-1) : Décision rendue le lendemain : à l'expiration la commission ne s'était pas prononcée, avance possible.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-07-01|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (AvancePossible))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahDecisionJourExpirationLectureRendue:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahDecisionJourExpirationLectureRendue:
+  # Cas d'essai synthétique (Article L821-7-1) : Décision le jour d'expiration, lecture 'rendue à l'expiration' choisie : avance exclue.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-30|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Présent contenu vrai
+  assertion (cas.issue = (AvanceExclue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahDecisionJourExpirationLectureApres:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahDecisionJourExpirationLectureApres:
+  # Cas d'essai synthétique (Article L821-7-1) : Décision le jour d'expiration, lecture 'rendue après l'expiration' choisie : avance possible.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-30|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Présent contenu faux
+  assertion (cas.issue = (AvancePossible))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahDecisionJourExpirationNonTranchee:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahDecisionJourExpirationNonTranchee:
+  # Cas d'essai synthétique (Article L821-7-1) : Décision le jour d'expiration sans lecture tranchée : à qualifier, jamais un choix implicite.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-30|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahDecisionInconnue:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahDecisionInconnue:
+  # Cas d'essai synthétique (Article L821-7-1) : On ignore si la commission s'est prononcée : issue inconnue, jamais assimilée à un silence.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionInconnue
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (IssueInconnue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahDecisionRendueSansDate:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahDecisionRendueSansDate:
+  # Cas d'essai synthétique (Article L821-7-1) : Décision rendue mais date inconnue : impossible de la situer par rapport à l'expiration.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (IssueInconnue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahNonRendueMaisDatePresente:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahNonRendueMaisDatePresente:
+  # Cas d'essai synthétique (Article L821-7-1) : Entrées contradictoires (non rendue avec une date) : issue inconnue plutôt qu'une réponse inventée.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionNonRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (IssueInconnue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahDecisionTresAnterieure:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahDecisionTresAnterieure:
+  # Cas d'essai synthétique (Article L821-7-1) : Décision rendue bien avant l'expiration : avance exclue.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2025-01-15|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (AvanceExclue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAppreciationSansObjetSiAvant:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAppreciationSansObjetSiAvant:
+  # Cas d'essai synthétique (Article L821-7-1) : L'appréciation du jour même ne change rien quand la décision précède l'expiration.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-29|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Présent contenu faux
+  assertion (cas.issue = (AvanceExclue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveugleAvantExpiration:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveugleAvantExpiration:
+  # Cas d'essai synthétique (Article L821-7-1) : Une décision sur le fond avant l'expiration ferme cette faculté.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-29|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (AvanceExclue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveugleJourExpirationIndécis:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveugleJourExpirationIndécis:
+  # Cas d'essai synthétique (Article L821-7-1) : La lecture de la décision le jour même reste à qualifier.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-30|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveugleJourExpirationRetenu:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveugleJourExpirationRetenu:
+  # Cas d'essai synthétique (Article L821-7-1) : La décision est considérée comme rendue à l'expiration.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-30|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Présent contenu vrai
+  assertion (cas.issue = (AvanceExclue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveugleJourExpirationNonRetenu:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveugleJourExpirationNonRetenu:
+  # Cas d'essai synthétique (Article L821-7-1) : La décision est considérée comme postérieure à l'expiration.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-06-30|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Présent contenu faux
+  assertion (cas.issue = (AvancePossible))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveugleAprèsExpiration:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveugleAprèsExpiration:
+  # Cas d'essai synthétique (Article L821-7-1) : Une décision postérieure ne change pas le constat à l'expiration.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Présent contenu |2026-07-01|
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (AvancePossible))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveuglePasDeDécision:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveuglePasDeDécision:
+  # Cas d'essai synthétique (Article L821-7-1) : En l'absence de décision la faculté est ouverte.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionNonRendue
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (AvancePossible))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveugleDécisionInconnue:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveugleDécisionInconnue:
+  # Cas d'essai synthétique (Article L821-7-1) : L'existence d'une décision étant inconnue, l'issue est inconnue.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionInconnue
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (IssueInconnue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveugleDateInconnue:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveugleDateInconnue:
+  # Cas d'essai synthétique (Article L821-7-1) : Une décision connue sans date ne permet pas de savoir si elle précédait l'expiration.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à vrai
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionRendue
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (IssueInconnue))
+
+#[test]
+déclaration champ d'application TestAvanceSurDroitsSupposésAahAveugleAucuneDemande:
+  cas champ d'application AvanceSurDroitsSupposésAah
+
+champ d'application TestAvanceSurDroitsSupposésAahAveugleAucuneDemande:
+  # Cas d'essai synthétique (Article L821-7-1) : Sans demande de renouvellement, la disposition est hors champ.
+  définition cas.date_d_application égal à |2005-02-12|
+  définition cas.demande_de_renouvellement_déposée égal à faux
+  définition cas.date_d_expiration_de_la_période_de_versement égal à |2026-06-30|
+  définition cas.décision_de_la_commission égal à DécisionNonRendue
+  définition cas.date_de_la_décision égal à Absent
+  définition cas.appréciation_décision_le_jour_de_l_expiration égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+```
