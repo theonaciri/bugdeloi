@@ -98,8 +98,27 @@ export async function ouvrir(url: string, schema = 'compilateur') {
   }
 
   /** Un changement d'état et son écriture au journal sont une seule transaction. */
-  const etablir = (article: string, rapport: string, l: (Jugement & { empreinte: string })[]) =>
+  /**
+   * Termine une vérification et installe ses états, ensemble ou pas du tout. Un travail dont le bail a été repris, ou qu'une
+   * vérification plus récente du même article a dépassé, ne touche ni aux états ni au journal.
+   */
+  const conclure = (
+    t: Travail,
+    rapport: string,
+    l: (Jugement & { empreinte: string })[],
+    note: Record<string, unknown> = {},
+  ): Promise<boolean> =>
     sql.begin(async (tx) => {
+      const article = t.article
+      await tx`select pg_advisory_xact_lock(hashtext(${`compilateur ${article}`}))`
+      const [mien] =
+        await tx`select cree from travail where cle = ${t.cle} and jeton = ${t.jeton} and fini is null for update`
+      if (!mien) return false
+      const [plusRecent] = await tx`select 1 from travail where article = ${article} and genre = ${t.genre}
+        and cle <> ${t.cle} and fini is not null and sortie is not null and cree > ${mien.cree} limit 1`
+      await tx`update travail set fini = now(), sortie = ${rapport}, bail = null where cle = ${t.cle}`
+      if (plusRecent) return false
+      await tx`insert into journal (type, article, sujet, donnees) values ('verification', ${article}, null, ${json(note)})`
       const avant = await tx`select cle, etat, empreinte from regle where article = ${article} for update`
       for (const j of l) {
         const a = avant.find((x) => x.cle === j.cle)
@@ -113,6 +132,7 @@ export async function ouvrir(url: string, schema = 'compilateur') {
         await tx`delete from regle where article = ${article} and cle = ${a.cle}`
         await tx`insert into journal (type, article, sujet, donnees) values ('retiree', ${article}, ${a.cle}, ${json({ de: a.etat, empreinte: a.empreinte })})`
       }
+      return true
     })
   /** Règles dont l'empreinte attendue a changé : elles seules quittent les instantanés. */
   const perimer = (article: string, cles: string[], cause: string) =>
@@ -133,7 +153,7 @@ export async function ouvrir(url: string, schema = 'compilateur') {
     finir,
     echouer,
     reporter,
-    etablir,
+    conclure,
     perimer,
     fermer: () => sql.end(),
   }

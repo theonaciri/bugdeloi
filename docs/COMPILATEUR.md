@@ -90,6 +90,9 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
   montré que la version 8 déclarait mortes des règles valables (dates avant 2020, montants au-delà de 10 millions d'euros).
 - Un essai qui contredit la règle empêche l'admission, même quand on ne sait pas laquelle des deux lectures est en cause.
   Quand une donnée de l'essai ne se rattache pas, la règle n'attend pas si une façon de la rapprocher redonne la réponse de l'essai.
+- Plusieurs règles peuvent répondre au même effet : chacune est jugée sur sa propre valeur et sa propre condition.
+- Une vérification installe ses états et se termine dans la même transaction. Si son bail a été repris, ou si une plus récente a fini,
+  elle ne change rien.
 - Un essai concordant qui repose sur un fait que la règle ignore empêche l'admission. Chaque mot de condition, et chaque cas joint
   par « ou », « et » ou une virgule, doit être repris par une règle.
 - Un essai plus précis que la règle ne la confirme pas : chaque mot plein qu'il cite doit être couvert, à sa place dans le texte,

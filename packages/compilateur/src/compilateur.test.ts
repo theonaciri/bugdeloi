@@ -938,6 +938,82 @@ describe('essais à l’aveugle et états', () => {
       }
       expect(confronter(q, [e], segmenter(u))[0]?.doute).toEqual(['prime'])
     })
+    // Issue #1458 (Dot, openai) : R182-2-9 du code de la sécurité sociale, version 20.
+    describe('deux règles qui répondent au même effet répondent chacune pour elle', () => {
+      const alineas = [
+        "Le conseil d'administration de la caisse nationale de l'assurance maladie comporte trente-trois membres.",
+        'Il est composé de quatre collèges.',
+      ]
+      const t = source(alineas.join('<br/>'), { sha256: sha256Hex(alineas.join(' ')) })
+      const g = segmenter(t)
+      const effet = (alineas[0] ?? '').slice(0, -1)
+      const juste: Regle = {
+        ...prime,
+        cle: 'juste',
+        effet: c(effet),
+        destinataire: null,
+        si: null,
+        sauf: [],
+        calcul: { mesure: c('trente-trois') },
+        borne: 'exacte',
+      }
+      const fausse: Regle = {
+        ...juste,
+        cle: 'fausse',
+        effet: c(effet.slice(3)),
+        calcul: { mesure: { s: 'A2', t: 'quatre' } },
+      }
+      const lu = (x: Partial<Essai> = {}): Essai => ({
+        ...essai(null, null, 'applicable', '33'),
+        effet: c(effet),
+        personne: null,
+        situation: [],
+        ...x,
+      })
+      const etats = async (regles: Regle[], essais: Essai[], faits: Fait[] = []) => {
+        const p: Proposition = {
+          segments: g.map((x) => ({ s: x.id, statut: 'regle' as const, motif: '' })),
+          faits,
+          regles,
+        }
+        const pieces = {
+          proposition: p,
+          diagnostics: [],
+          analyse: await analyser(p),
+          resultats: confronter(p, essais, g),
+          catala: new Set(regles.map((r) => r.cle)),
+          rejete: rejeter(p, essais, g, []),
+        }
+        return Object.fromEntries(regles.map((r) => [r.cle, juger(r, pieces).etat]))
+      }
+      test('l’essai qui dit 33 ne confirme pas la règle qui dit 4, dans les deux ordres', async () => {
+        for (const l of [
+          [juste, fausse],
+          [fausse, juste],
+        ]) {
+          const p = { segments: [], faits: [], regles: l }
+          const r = confronter(p, [lu()], g)
+          expect(r.map((x) => [x.verdict, x.regles])).toEqual([
+            ['accord', ['juste']],
+            ['contraire', ['fausse']],
+          ])
+          expect((await etats(l, [lu()])).fausse).toBe('contestee')
+        }
+        // Seule, la règle juste reste admise.
+        expect(await etats([juste], [lu()])).toEqual({ juste: 'admise' })
+      })
+      test('« Le conseil » et « conseil » : la contradiction se voit aussi sans essai', async () => {
+        const a = await analyser({ segments: [], faits: [], regles: [juste, fausse] })
+        expect(a.anomalies.map((x) => [x.type, x.regles])).toEqual([['CONFLIT', ['juste', 'fausse']]])
+      })
+      test('un essai n’établit rien pour la voisine qui ne s’applique pas dans ce cas', () => {
+        const faits = [fait('f', 'caisse nationale', 'oui_non')]
+        const si = (r: Regle, v: boolean): Regle => ({ ...r, si: v ? { vrai: 'f' } : { non: { vrai: 'f' } } })
+        const p = { segments: [], faits, regles: [si(juste, true), si(fausse, false)] }
+        const r = confronter(p, [lu({ situation: [{ cite: c('caisse nationale'), valeur: true }] })], g)
+        expect(r.map((x) => [x.verdict, x.regles])).toEqual([['accord', ['juste']]])
+      })
+    })
     test('genre seulement voisin', async () => {
       expect(
         await admise('Le maire doit agir.', { ...maire, genre: 'statut', effet: c('doit agir') }, agir),
