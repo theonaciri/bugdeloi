@@ -1,0 +1,267 @@
+#### Article R314-51|LEGIARTI000006906847
+
+I.-L'affectation du résultat du budget général, ou le cas échéant des budgets principal et annexes, ainsi que, pour les établissements mentionnés au I de l'article L. 313-12, de chaque section d'imputation tarifaire, est décidée par l'autorité de tarification. Celle-ci tient compte des circonstances qui expliquent le résultat. II.-L'excédent d'exploitation peut être affecté : 1° À la réduction des charges d'exploitation de l'exercice au cours duquel il est constaté, ou de l'exercice qui suit ; 2° Au financement de mesures d'investissement ; 3° Au financement de mesures d'exploitation n'accroissant pas les charges d'exploitation des exercices suivant celui auquel le résultat est affecté ; 4° À un compte de réserve de compensation ; 5° À un compte de réserve de trésorerie dans la limite de la couverture du besoin en fonds de roulement, tel que défini au III de l'article R. 314-48 ; 6° A un compte d'excédent affecté à la compensation des charges d'amortissement des équipements, agencements et installations de mise aux normes de sécurité. III.-Le déficit est couvert en priorité par reprise sur le compte de réserve de compensation, le surplus étant ajouté aux charges d'exploitation de l'exercice au cours duquel le déficit est constaté, ou de l'exercice qui suit. En cas de circonstances exceptionnelles, la reprise du déficit peut être étalée sur trois exercices. IV.-Les résultats du budget principal et des budgets annexes sont affectés aux budgets dont ils sont issus.
+
+Interface `AffectationDuRésultatR314_51@v1`. Version applicable à compter du 2006-04-09, sans date de fin connue.
+
+```catala
+déclaration champ d'application AffectationDuRésultatR314_51:
+  entrée date_d_application contenu date
+  entrée besoin_en_fonds_de_roulement contenu argent
+  entrée montant_affecté_au_compte_de_réserve_de_trésorerie contenu argent
+  entrée déficit_d_exploitation contenu argent
+  entrée solde_du_compte_de_réserve_de_compensation contenu argent
+  résultat réserve_de_trésorerie_excède_le_plafond contenu booléen
+  résultat reprise_sur_la_réserve_de_compensation contenu argent
+  résultat surplus_ajouté_aux_charges_d_exploitation contenu argent
+
+champ d'application AffectationDuRésultatR314_51:
+  # Article R314-51, LEGIARTI000006906847 : début de validité de la version.
+  assertion date_d_application >= |2006-04-09|
+
+  # Article R314-51, A7 : Le compte de réserve de trésorerie est plafonné à la couverture du besoin en fonds de roulement : excès seulement si le montant affecté dépasse strictement ce besoin.
+  définition réserve_de_trésorerie_excède_le_plafond égal à
+    montant_affecté_au_compte_de_réserve_de_trésorerie > besoin_en_fonds_de_roulement
+
+  # Article R314-51, A9.1 : Le déficit est couvert en priorité par reprise sur le compte de réserve de compensation, dans la limite de son solde et du déficit.
+  définition reprise_sur_la_réserve_de_compensation égal à
+    si déficit_d_exploitation <= solde_du_compte_de_réserve_de_compensation alors déficit_d_exploitation
+    sinon solde_du_compte_de_réserve_de_compensation
+
+  # Article R314-51, A9.1 : Seul le surplus du déficit après reprise prioritaire est ajouté aux charges d'exploitation.
+  définition surplus_ajouté_aux_charges_d_exploitation égal à
+    déficit_d_exploitation - reprise_sur_la_réserve_de_compensation
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51PlafondExactementAtteint:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51PlafondExactementAtteint:
+  # Cas d'essai synthétique (Article R314-51) : Dans la limite de la couverture : égalité au besoin en fonds de roulement sans excès.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 1000 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 1000 €
+  définition cas.déficit_d_exploitation égal à 500 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 800 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (500 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51PlafondDépasséDUnEuro:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51PlafondDépasséDUnEuro:
+  # Cas d'essai synthétique (Article R314-51) : Un euro au-delà du besoin excède le plafond.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 1000 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 1001 €
+  définition cas.déficit_d_exploitation égal à 500 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 800 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (500 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (vrai))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51SousLePlafond:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51SousLePlafond:
+  # Cas d'essai synthétique (Article R314-51) : Montant inférieur au besoin : pas d'excès.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 1000 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 999 €
+  définition cas.déficit_d_exploitation égal à 500 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 800 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (500 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51DéficitÉgalAuSolde:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51DéficitÉgalAuSolde:
+  # Cas d'essai synthétique (Article R314-51) : Reprise intégrale, aucun surplus ajouté aux charges.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 0 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 0 €
+  définition cas.déficit_d_exploitation égal à 800 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 800 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (800 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51DéficitSupérieurAuSolde:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51DéficitSupérieurAuSolde:
+  # Cas d'essai synthétique (Article R314-51) : Reprise limitée au solde, surplus ajouté aux charges.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 0 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 0 €
+  définition cas.déficit_d_exploitation égal à 1000 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 800 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (800 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (200 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51DéficitInférieurAuSolde:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51DéficitInférieurAuSolde:
+  # Cas d'essai synthétique (Article R314-51) : Reprise limitée au déficit, pas au solde entier.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 0 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 0 €
+  définition cas.déficit_d_exploitation égal à 300 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 800 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (300 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51DéficitNul:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51DéficitNul:
+  # Cas d'essai synthétique (Article R314-51) : Sans déficit, ni reprise ni surplus, même avec une réserve pleine.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 500 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 500 €
+  définition cas.déficit_d_exploitation égal à 0 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 800 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (0 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51RéserveDeCompensationVide:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51RéserveDeCompensationVide:
+  # Cas d'essai synthétique (Article R314-51) : Solde nul : tout le déficit est surplus ajouté aux charges.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 0 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 0 €
+  définition cas.déficit_d_exploitation égal à 600 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 0 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (0 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (600 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51BesoinNulRéservePositive:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51BesoinNulRéservePositive:
+  # Cas d'essai synthétique (Article R314-51) : Besoin en fonds de roulement nul : tout montant positif excède le plafond.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 0 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 1 €
+  définition cas.déficit_d_exploitation égal à 0 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 0 €
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (0 €))
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (vrai))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51AveugleReprisePartielleDuDeficit:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51AveugleReprisePartielleDuDeficit:
+  # Cas d'essai synthétique (Article R314-51) : Déficit de 1 000 €, réserve de compensation de 400 € : reprise prioritaire de 400 €, surplus de 600 € ajouté aux charges ; trésorerie 300 € sous un BFR de 500 €, plafond non dépassé.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 500 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 300 €
+  définition cas.déficit_d_exploitation égal à 1 000 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 400 €
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (400 €))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (600 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51AveugleSoldeEgalAuDeficit:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51AveugleSoldeEgalAuDeficit:
+  # Cas d'essai synthétique (Article R314-51) : Solde égal au déficit (400 €) : tout le déficit est repris, aucun surplus. La trésorerie égale au BFR (500 €) ne dépasse pas la limite « dans la limite de ».
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 500 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 500 €
+  définition cas.déficit_d_exploitation égal à 400 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 400 €
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (400 €))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51AveugleSoldeSuperieurAuDeficit:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51AveugleSoldeSuperieurAuDeficit:
+  # Cas d'essai synthétique (Article R314-51) : Solde (1 000 €) supérieur au déficit (300 €) : la reprise est limitée au déficit, aucun surplus.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 500 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 0 €
+  définition cas.déficit_d_exploitation égal à 300 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 1 000 €
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (300 €))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51AveugleDeficitNul:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51AveugleDeficitNul:
+  # Cas d'essai synthétique (Article R314-51) : Sans déficit, rien n'est repris ni ajouté aux charges ; la trésorerie (501 €) dépasse le BFR (500 €) d'un centime-euro : plafond dépassé.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 500 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 501 €
+  définition cas.déficit_d_exploitation égal à 0 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 500 €
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (vrai))
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (0 €))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51AveugleSoldeNulSurplusTotal:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51AveugleSoldeNulSurplusTotal:
+  # Cas d'essai synthétique (Article R314-51) : Réserve de compensation vide : aucune reprise, le déficit entier (800 €) est ajouté aux charges.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 500 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 0 €
+  définition cas.déficit_d_exploitation égal à 800 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 0 €
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (0 €))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (800 €))
+
+#[test]
+déclaration champ d'application TestAffectationDuRésultatR314_51AveugleTresorerieNulleSousBfrNul:
+  cas champ d'application AffectationDuRésultatR314_51
+
+champ d'application TestAffectationDuRésultatR314_51AveugleTresorerieNulleSousBfrNul:
+  # Cas d'essai synthétique (Article R314-51) : Trésorerie nulle et BFR nul : 0 n'excède pas 0, le plafond n'est pas dépassé.
+  définition cas.date_d_application égal à |2006-04-09|
+  définition cas.besoin_en_fonds_de_roulement égal à 0 €
+  définition cas.montant_affecté_au_compte_de_réserve_de_trésorerie égal à 0 €
+  définition cas.déficit_d_exploitation égal à 0 €
+  définition cas.solde_du_compte_de_réserve_de_compensation égal à 0 €
+  assertion (cas.réserve_de_trésorerie_excède_le_plafond = (faux))
+  assertion (cas.reprise_sur_la_réserve_de_compensation = (0 €))
+  assertion (cas.surplus_ajouté_aux_charges_d_exploitation = (0 €))
+
+```

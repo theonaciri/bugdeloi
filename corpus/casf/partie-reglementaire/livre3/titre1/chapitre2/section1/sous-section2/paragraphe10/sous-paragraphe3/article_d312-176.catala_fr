@@ -1,0 +1,273 @@
+#### Article D312-176|LEGIARTI000006906570
+
+Les services mentionnés aux articles D. 312-162 et D. 312-166 doivent satisfaire aux conditions techniques d'organisation et de fonctionnement prévues par le présent paragraphe dans un délai de trois ans à compter de la publication du décret n° 2005-223 du 11 mars 2005 relatif aux conditions d'organisation et de fonctionnement des services d'accompagnement à la vie sociale et des services d'accompagnement médico-social pour adultes handicapés.
+
+Interface `ActionSocialeD312_176@v1`. Version applicable à compter du 2005-09-10, sans date de fin connue.
+
+```catala
+déclaration énumération ActionSocialeD312_176Situation:
+  -- ConditionsSatisfaitesÀUneDate contenu date
+  -- ConditionsNonSatisfaites
+  -- SituationNonQualifiée
+
+déclaration énumération ActionSocialeD312_176Issue:
+  -- DansLeDélai
+  -- HorsDélai
+  -- DélaiEnCours
+  -- IssueNonQualifiée
+
+déclaration champ d'application ActionSocialeD312_176:
+  entrée date_d_application contenu date
+  entrée date_de_publication_du_décret_2005_223 contenu date
+  entrée date_d_évaluation contenu date
+  entrée situation_des_conditions_techniques contenu ActionSocialeD312_176Situation
+  résultat issue_au_regard_de_l_article contenu ActionSocialeD312_176Issue
+  interne échéance contenu date
+  interne satisfaites contenu booléen
+  interne date_satisfaction contenu date
+  interne non_satisfaites contenu booléen
+
+champ d'application ActionSocialeD312_176:
+  # Article D312-176, LEGIARTI000006906570 : début de validité de la version.
+  assertion date_d_application >= |2005-09-10|
+
+  # Article D312-176, A1 : Échéance : trois ans à compter de la publication du décret n° 2005-223, jour limite compris.
+  définition échéance égal à Date.ajout_arrondi_inférieur de date_de_publication_du_décret_2005_223, 3 an
+
+  # Article D312-176, A1 : Conditions satisfaites à une date connue.
+  définition satisfaites égal à
+    selon situation_des_conditions_techniques sous forme
+    -- ConditionsSatisfaitesÀUneDate contenu d : vrai
+    -- n'importe quel : faux
+
+  # Article D312-176, A1 : Date de satisfaction (fictive sinon).
+  définition date_satisfaction égal à
+    selon situation_des_conditions_techniques sous forme
+    -- ConditionsSatisfaitesÀUneDate contenu d : d
+    # Article D312-176, A1 : Date de satisfaction (fictive sinon).
+    -- n'importe quel : |2005-09-10|
+
+  # Article D312-176, A1 : Conditions non satisfaites à l'évaluation.
+  définition non_satisfaites égal à
+    selon situation_des_conditions_techniques sous forme
+    -- ConditionsNonSatisfaites : vrai
+    -- n'importe quel : faux
+
+  # Article D312-176, A1 : Satisfaites au plus tard à l'échéance : dans le délai ; après : hors délai. Non satisfaites : en cours jusqu'à l'échéance incluse, hors délai après. Situation non qualifiée : en cours avant l'échéance, issue non qualifiée après.
+  définition issue_au_regard_de_l_article égal à
+    si satisfaites alors (si date_satisfaction <= échéance alors DansLeDélai sinon HorsDélai)
+    sinon si non_satisfaites alors (si date_d_évaluation > échéance alors HorsDélai sinon DélaiEnCours)
+    sinon si date_d_évaluation > échéance alors IssueNonQualifiée sinon DélaiEnCours
+```
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeD312_176SatisfaitesAvantÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176SatisfaitesAvantÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Publication 15/03/2005, échéance 15/03/2008, satisfaites 01/03/2008 : dans le délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-01|
+  définition cas.situation_des_conditions_techniques égal à ConditionsSatisfaitesÀUneDate contenu |2008-03-01|
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176SatisfaitesLeJourÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176SatisfaitesLeJourÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Borne incluse : satisfaites le 15/03/2008, dans le délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-15|
+  définition cas.situation_des_conditions_techniques égal à ConditionsSatisfaitesÀUneDate contenu |2008-03-15|
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176SatisfaitesLendemainÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176SatisfaitesLendemainÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Satisfaites le 16/03/2008 : hors délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-16|
+  définition cas.situation_des_conditions_techniques égal à ConditionsSatisfaitesÀUneDate contenu |2008-03-16|
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176NonSatisfaitesAvantÉchéanceEnCours:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176NonSatisfaitesAvantÉchéanceEnCours:
+  # Cas d'essai synthétique (Article D312-176) : Non satisfaites au 14/03/2008 : délai encore en cours.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-14|
+  définition cas.situation_des_conditions_techniques égal à ConditionsNonSatisfaites
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176NonSatisfaitesJourÉchéanceEnCours:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176NonSatisfaitesJourÉchéanceEnCours:
+  # Cas d'essai synthétique (Article D312-176) : Non satisfaites le jour même de l'échéance : encore en cours, le jour est compris.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-15|
+  définition cas.situation_des_conditions_techniques égal à ConditionsNonSatisfaites
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176NonSatisfaitesAprèsÉchéanceHorsDélai:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176NonSatisfaitesAprèsÉchéanceHorsDélai:
+  # Cas d'essai synthétique (Article D312-176) : Non satisfaites le 16/03/2008 : hors délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-16|
+  définition cas.situation_des_conditions_techniques égal à ConditionsNonSatisfaites
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176NonQualifiéeAvantÉchéanceEnCours:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176NonQualifiéeAvantÉchéanceEnCours:
+  # Cas d'essai synthétique (Article D312-176) : Situation non qualifiée avant l'échéance : aucun manquement établissable, délai en cours.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2007-01-01|
+  définition cas.situation_des_conditions_techniques égal à SituationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176NonQualifiéeAprèsÉchéanceIssueNonQualifiée:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176NonQualifiéeAprèsÉchéanceIssueNonQualifiée:
+  # Cas d'essai synthétique (Article D312-176) : Situation non qualifiée après l'échéance : issue non qualifiée, ni dans ni hors délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-16|
+  définition cas.situation_des_conditions_techniques égal à SituationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176SatisfaitesDèsLaPublication:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176SatisfaitesDèsLaPublication:
+  # Cas d'essai synthétique (Article D312-176) : Satisfaites dès le jour de publication : dans le délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2005-03-15|
+  définition cas.situation_des_conditions_techniques égal à ConditionsSatisfaitesÀUneDate contenu |2005-03-15|
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeD312_176AveugleSatisfaitAvantLÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176AveugleSatisfaitAvantLÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Publication synthétique le 15 mars 2005 ( Cas d'essai synthétique : le texte ne donne pas la date de publication) ; échéance trois ans plus tard, le 15 mars 2008. Conditions satisfaites le 1er juin 2007 : dans le délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2010-01-01|
+  définition cas.situation_des_conditions_techniques égal à ConditionsSatisfaitesÀUneDate contenu |2007-06-01|
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176AveugleSatisfaitLaVeilleDeLÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176AveugleSatisfaitLaVeilleDeLÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Conditions satisfaites le 14 mars 2008, la veille de l'échéance du 15 mars 2008 : dans le délai. Cas d'essai synthétique pour la date de publication.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2010-01-01|
+  définition cas.situation_des_conditions_techniques égal à ConditionsSatisfaitesÀUneDate contenu |2008-03-14|
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176AveugleSatisfaitLeDernierJourDuDélai:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176AveugleSatisfaitLeDernierJourDuDélai:
+  # Cas d'essai synthétique (Article D312-176) : Conditions satisfaites le jour même de l'échéance, 15 mars 2008 : encore dans le délai (la borne est incluse).
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2010-01-01|
+  définition cas.situation_des_conditions_techniques égal à ConditionsSatisfaitesÀUneDate contenu |2008-03-15|
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176AveugleSatisfaitLeLendemainDeLÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176AveugleSatisfaitLeLendemainDeLÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Conditions satisfaites le 16 mars 2008, un jour après l'échéance : hors délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2010-01-01|
+  définition cas.situation_des_conditions_techniques égal à ConditionsSatisfaitesÀUneDate contenu |2008-03-16|
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176AveugleNonSatisfaitÉvaluationLeJourDeLÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176AveugleNonSatisfaitÉvaluationLeJourDeLÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Conditions non satisfaites, évaluation le 15 mars 2008 : le délai n'est pas encore passé, il est en cours.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-15|
+  définition cas.situation_des_conditions_techniques égal à ConditionsNonSatisfaites
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176AveugleNonSatisfaitÉvaluationLeLendemainDeLÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176AveugleNonSatisfaitÉvaluationLeLendemainDeLÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Conditions non satisfaites le 16 mars 2008, après l'échéance : hors délai.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-16|
+  définition cas.situation_des_conditions_techniques égal à ConditionsNonSatisfaites
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176AveugleSituationNonQualifiéeLeJourDeLÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176AveugleSituationNonQualifiéeLeJourDeLÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Situation non qualifiée, évaluation le 15 mars 2008 : aucun manquement ne peut encore être établi, le délai est en cours.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-15|
+  définition cas.situation_des_conditions_techniques égal à SituationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176AveugleSituationNonQualifiéeAprèsLÉchéance:
+  cas champ d'application ActionSocialeD312_176
+
+champ d'application TestActionSocialeD312_176AveugleSituationNonQualifiéeAprèsLÉchéance:
+  # Cas d'essai synthétique (Article D312-176) : Situation non qualifiée, évaluation le 16 mars 2008, après l'échéance : l'issue reste non qualifiée, la fiche ne tranche pas.
+  définition cas.date_d_application égal à |2005-09-10|
+  définition cas.date_de_publication_du_décret_2005_223 égal à |2005-03-15|
+  définition cas.date_d_évaluation égal à |2008-03-16|
+  définition cas.situation_des_conditions_techniques égal à SituationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+```
