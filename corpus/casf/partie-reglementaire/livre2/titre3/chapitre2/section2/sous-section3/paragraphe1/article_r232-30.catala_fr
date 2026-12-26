@@ -1,0 +1,386 @@
+#### Article R232-30|LEGIARTI000006905648
+
+Lorsqu'elle est versée directement à son bénéficiaire, l'allocation personnalisée d'autonomie est mandatée au plus tard le 10 du mois au titre duquel elle est versée. Le premier versement intervient le mois qui suit celui de la décision d'attribution. Il comprend le versement de l'allocation personnalisée d'autonomie due à compter de la date d'ouverture des droits telle que définie à l'article R. 232-23.
+
+Interface `AllocationPersonnaliseeAutonomieR23230@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration structure AllocationPersonnaliseeAutonomieR23230Mois:
+  donnée année contenu entier
+  donnée numéro_de_mois contenu entier
+
+déclaration énumération AllocationPersonnaliseeAutonomieR23230Direct:
+  -- VerséeDirectementBénéficiaireR23230
+  -- VerséeNonDirectementR23230
+  -- VersementDirectInconnuR23230
+
+déclaration énumération AllocationPersonnaliseeAutonomieR23230Décision:
+  -- DécisionAttributionDatéeR23230 contenu date
+  -- DécisionAttributionInconnueR23230
+
+déclaration énumération AllocationPersonnaliseeAutonomieR23230MoisVersement:
+  -- MoisVersementDatéR23230 contenu date
+  -- MoisVersementInconnuR23230
+
+déclaration énumération AllocationPersonnaliseeAutonomieR23230Ouverture:
+  -- OuvertureDroitsDatéeR23230 contenu date
+  -- OuvertureDroitsInconnueR23230
+
+déclaration énumération AllocationPersonnaliseeAutonomieR23230Limite:
+  -- DateLimiteMandatementR23230 contenu date
+  -- DélaiHorsChampR23230
+  -- DélaiÀQualifierR23230
+
+déclaration énumération AllocationPersonnaliseeAutonomieR23230PremierVersement:
+  -- MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois
+  -- PremierVersementHorsChampR23230
+  -- PremierVersementÀQualifierR23230
+
+déclaration énumération AllocationPersonnaliseeAutonomieR23230DébutPériode:
+  -- DébutPériodeDueR23230 contenu date
+  -- DébutPériodeHorsChampR23230
+  -- DébutPériodeÀQualifierR23230
+
+déclaration champ d'application AllocationPersonnaliseeAutonomieR23230:
+  entrée date_d_application contenu date
+  entrée allocation_attribuee contenu booléen
+  entrée versement_direct contenu AllocationPersonnaliseeAutonomieR23230Direct
+  entrée décision_attribution_date contenu AllocationPersonnaliseeAutonomieR23230Décision
+  entrée mois_au_titre_duquel_versement contenu AllocationPersonnaliseeAutonomieR23230MoisVersement
+  entrée ouverture_des_droits contenu AllocationPersonnaliseeAutonomieR23230Ouverture
+  résultat date_limite_mandatement contenu AllocationPersonnaliseeAutonomieR23230Limite
+  résultat mois_du_premier_versement contenu AllocationPersonnaliseeAutonomieR23230PremierVersement
+  résultat début_période_due_premier_versement contenu AllocationPersonnaliseeAutonomieR23230DébutPériode
+
+champ d'application AllocationPersonnaliseeAutonomieR23230:
+  # Article R232-30, LEGIARTI000006905648 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R232-30, A1 : Versement direct : mandaté au plus tard le 10 du mois au titre duquel il est versé ; non direct ou non attribuée : hors champ ; inconnu décisif : à qualifier.
+  définition date_limite_mandatement égal à
+    si non allocation_attribuee ou versement_direct = VerséeNonDirectementR23230 alors DélaiHorsChampR23230
+    sinon si versement_direct = VersementDirectInconnuR23230 alors DélaiÀQualifierR23230
+    sinon selon mois_au_titre_duquel_versement sous forme
+    # Article R232-30, A1 : Versement direct : mandaté au plus tard le 10 du mois au titre duquel il est versé ; non direct ou non attribuée : hors champ ; inconnu décisif : à qualifier.
+    -- MoisVersementInconnuR23230 : DélaiÀQualifierR23230
+    -- MoisVersementDatéR23230 contenu jour_mois : DateLimiteMandatementR23230 contenu
+        (Date.ajout_arrondi_inférieur de
+          # Article R232-30, A1 : Versement direct : mandaté au plus tard le 10 du mois au titre duquel il est versé ; non direct ou non attribuée : hors champ ; inconnu décisif : à qualifier.
+          (Date.dernier_jour_du_mois de (Date.soustraction_arrondi_inférieur de jour_mois, 1 mois)), 10 jour)
+
+  # Article R232-30, A2.1 : Premier versement le mois calendaire suivant celui de la décision, sans jour inventé.
+  définition mois_du_premier_versement égal à
+    si non allocation_attribuee alors PremierVersementHorsChampR23230
+    sinon selon décision_attribution_date sous forme
+    # Article R232-30, A2.1 : Premier versement le mois calendaire suivant celui de la décision, sans jour inventé.
+    -- DécisionAttributionInconnueR23230 : PremierVersementÀQualifierR23230
+    -- DécisionAttributionDatéeR23230 contenu jour_décision : MoisPremierVersementR23230 contenu
+        AllocationPersonnaliseeAutonomieR23230Mois {
+          # Article R232-30, A2.1 : Premier versement le mois calendaire suivant celui de la décision, sans jour inventé.
+          -- année: si Date.accès_mois de jour_décision = 12 alors Date.accès_année de jour_décision + 1 sinon Date.accès_année de jour_décision
+          -- numéro_de_mois: si Date.accès_mois de jour_décision = 12 alors 1 sinon Date.accès_mois de jour_décision + 1 }
+
+  # Article R232-30, A2.2 : Période due incluse dès la date d'ouverture des droits reçue en entrée.
+  définition début_période_due_premier_versement égal à
+    si non allocation_attribuee alors DébutPériodeHorsChampR23230
+    sinon selon ouverture_des_droits sous forme
+    # Article R232-30, A2.2 : Période due incluse dès la date d'ouverture des droits reçue en entrée.
+    -- OuvertureDroitsInconnueR23230 : DébutPériodeÀQualifierR23230
+    -- OuvertureDroitsDatéeR23230 contenu jour_ouverture : DébutPériodeDueR23230 contenu jour_ouverture
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230CasCourant:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230CasCourant:
+  # Cas d'essai synthétique (Article R232-30) : Décision en mars, premier versement en avril, mandatement au plus tard le 10 avril, période due dès le 1er février.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2026-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2026-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2026-02-01|
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2026-04-10|))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2026 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230DécisionEnDécembre:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230DécisionEnDécembre:
+  # Cas d'essai synthétique (Article R232-30) : Premier versement en janvier de l'année suivante.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2026-12-31|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2027-01-05|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2026-02-01|
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2027-01-10|))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2027 -- numéro_de_mois: 1 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230MoisViséFinDeMois:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230MoisViséFinDeMois:
+  # Cas d'essai synthétique (Article R232-30) : Le 10 du mois visé, quel que soit le jour reçu dans ce mois.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2026-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2026-03-31|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2026-02-01|
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2026-03-10|))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2026 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230VersementNonDirect:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230VersementNonDirect:
+  # Cas d'essai synthétique (Article R232-30) : Délai hors champ pour versement non direct ; autres résultats inchangés.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeNonDirectementR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2026-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2026-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2026-02-01|
+  assertion (cas.date_limite_mandatement = (DélaiHorsChampR23230))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2026 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230ModeInconnu:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230ModeInconnu:
+  # Cas d'essai synthétique (Article R232-30) : Mode de versement inconnu : délai à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VersementDirectInconnuR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2026-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2026-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2026-02-01|
+  assertion (cas.date_limite_mandatement = (DélaiÀQualifierR23230))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2026 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230MoisViséInconnu:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230MoisViséInconnu:
+  # Cas d'essai synthétique (Article R232-30) : Versement direct, mois inconnu : délai à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2026-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementInconnuR23230
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2026-02-01|
+  assertion (cas.date_limite_mandatement = (DélaiÀQualifierR23230))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2026 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230DécisionInconnue:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230DécisionInconnue:
+  # Cas d'essai synthétique (Article R232-30) : Premier versement à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionInconnueR23230
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2026-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2026-02-01|
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2026-04-10|))
+  assertion (cas.mois_du_premier_versement = (PremierVersementÀQualifierR23230))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230OuvertureInconnue:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230OuvertureInconnue:
+  # Cas d'essai synthétique (Article R232-30) : Début de période à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2026-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2026-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsInconnueR23230
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2026-04-10|))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2026 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeÀQualifierR23230))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230NonAttribuée:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230NonAttribuée:
+  # Cas d'essai synthétique (Article R232-30) : Allocation non attribuée : trois hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à faux
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2026-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2026-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2026-02-01|
+  assertion (cas.date_limite_mandatement = (DélaiHorsChampR23230))
+  assertion (cas.mois_du_premier_versement = (PremierVersementHorsChampR23230))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeHorsChampR23230))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleCasCourant:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleCasCourant:
+  # Cas d'essai synthétique (Article R232-30) : Décision en mars 2005, versement direct pour avril 2005 : mandatement au plus tard le 10 avril, premier versement en avril, période due dès l'ouverture des droits.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2005-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2005-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2005-03-01|
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2005-04-10|))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2005 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2005-03-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleDecisionEnDecembre:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleDecisionEnDecembre:
+  # Cas d'essai synthétique (Article R232-30) : Décision en décembre 2005 : le premier versement tombe en janvier 2006 (rollover d'année). Le 10 du mois de versement est la borne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2005-12-05|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2005-12-31|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2005-12-01|
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2005-12-10|))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2006 -- numéro_de_mois: 1 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2005-12-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleDecisionDernierJourJanvierEtMandatLe10:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleDecisionDernierJourJanvierEtMandatLe10:
+  # Cas d'essai synthétique (Article R232-30) : Décision le 31 janvier 2005 : premier versement en février 2005. Versement de janvier : le 10 janvier exact est la borne incluse.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2005-01-31|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2005-01-10|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2005-01-31|
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2005-01-10|))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2005 -- numéro_de_mois: 2 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2005-01-31|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleVersementNonDirect:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleVersementNonDirect:
+  # Cas d'essai synthétique (Article R232-30) : Versement non direct : la première phrase ne fixe aucun délai, donc hors champ. Le premier versement et la période due restent calculés.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeNonDirectementR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2005-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2005-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2005-03-01|
+  assertion (cas.date_limite_mandatement = (DélaiHorsChampR23230))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2005 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2005-03-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleModeDeVersementInconnu:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleModeDeVersementInconnu:
+  # Cas d'essai synthétique (Article R232-30) : Mode de versement inconnu : le délai de mandatement ne peut pas être fixé, il est à qualifier, pas hors champ. Le reste est calculé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VersementDirectInconnuR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2005-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2005-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2005-03-01|
+  assertion (cas.date_limite_mandatement = (DélaiÀQualifierR23230))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2005 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2005-03-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleMoisDeVersementInconnu:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleMoisDeVersementInconnu:
+  # Cas d'essai synthétique (Article R232-30) : Versement direct mais mois au titre duquel il est versé inconnu : la date limite ne peut pas être calculée, donc à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2005-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementInconnuR23230
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2005-03-01|
+  assertion (cas.date_limite_mandatement = (DélaiÀQualifierR23230))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2005 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2005-03-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleDecisionInconnue:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleDecisionInconnue:
+  # Cas d'essai synthétique (Article R232-30) : Date de décision inconnue : le mois du premier versement est à qualifier, et non calculé ni hors champ. Le délai de mandatement reste calculé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionInconnueR23230
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2005-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2005-03-01|
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2005-04-10|))
+  assertion (cas.mois_du_premier_versement = (PremierVersementÀQualifierR23230))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeDueR23230 contenu |2005-03-01|))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleOuvertureDesDroitsInconnue:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleOuvertureDesDroitsInconnue:
+  # Cas d'essai synthétique (Article R232-30) : Ouverture des droits inconnue : le point de départ de la période due est à qualifier. Les autres sorties restent calculées.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à vrai
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2005-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2005-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsInconnueR23230
+  assertion (cas.date_limite_mandatement = (DateLimiteMandatementR23230 contenu |2005-04-10|))
+  assertion (cas.mois_du_premier_versement = (MoisPremierVersementR23230 contenu AllocationPersonnaliseeAutonomieR23230Mois { -- année: 2005 -- numéro_de_mois: 4 }))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeÀQualifierR23230))
+
+#[test]
+déclaration champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleAllocationNonAttribuee:
+  cas champ d'application AllocationPersonnaliseeAutonomieR23230
+
+champ d'application TestAllocationPersonnaliseeAutonomieR23230AveugleAllocationNonAttribuee:
+  # Cas d'essai synthétique (Article R232-30) : Pas de décision d'attribution : les trois sorties valent leurs variantes hors champ, et non une date ou un mois.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.allocation_attribuee égal à faux
+  définition cas.versement_direct égal à VerséeDirectementBénéficiaireR23230
+  définition cas.décision_attribution_date égal à DécisionAttributionDatéeR23230 contenu |2005-03-15|
+  définition cas.mois_au_titre_duquel_versement égal à MoisVersementDatéR23230 contenu |2005-04-20|
+  définition cas.ouverture_des_droits égal à OuvertureDroitsDatéeR23230 contenu |2005-03-01|
+  assertion (cas.date_limite_mandatement = (DélaiHorsChampR23230))
+  assertion (cas.mois_du_premier_versement = (PremierVersementHorsChampR23230))
+  assertion (cas.début_période_due_premier_versement = (DébutPériodeHorsChampR23230))
+
+```

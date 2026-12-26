@@ -1,0 +1,220 @@
+#### Article D312-27|LEGIARTI000006906329
+
+Lorsqu'il est situé en milieu rural, le terrain d'assiette de l'établissement est calculé sur la base de deux hectares pour cinquante lits. Ce terrain doit bénéficier d'un environnement sain et agréable et de communications faciles avec les villes avoisinantes. Tout établissement accueillant des enfants comporte des terrains de jeux. Tout internat comporte des espaces verts suffisants. La construction des locaux est conçue de façon à favoriser la vie en petits groupes relativement autonomes. Des locaux en nombre suffisant et de dimension appropriée sont prévus pour l'ensemble des activités d'enseignement, sportives ou liées à la pédagogie, à la formation professionnelle, à la rééducation, et notamment une salle de réunion, une bibliothèque de documentation, un dépôt d'archives. Les diverses activités devront s'effectuer, autant que possible, dans des lieux distincts et clairement identifiables par les enfants ou adolescents. Les enfants disposent d'une salle de jour distincte de leurs chambres. D'une manière générale, les lieux d'accueil de l'enfant doivent présenter un aspect familial. Dans le restaurant d'enfants, l'espace est aménagé de manière à permettre la prise des repas en petits groupes. Les locaux techniques, cuisine, buanderie, ateliers d'entretien notamment, sont installés en fonction des besoins.
+
+Interface `InstallationsÉtablissementEnfantsD312_27@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+```catala
+déclaration énumération D312_27Terrain:
+  -- TerrainNonRègléParCetArticle
+  -- TerrainCalculé contenu décimal
+  -- TerrainÀQualifier
+
+déclaration champ d'application InstallationsÉtablissementEnfantsD312_27:
+  entrée date_d_application contenu date
+  entrée établissement_situé_en_milieu_rural contenu booléen
+  entrée nombre_de_lits contenu optionnel de entier
+  résultat superficie_du_terrain_d_assiette contenu D312_27Terrain
+  interne superficie_calculee contenu optionnel de décimal
+
+champ d'application InstallationsÉtablissementEnfantsD312_27:
+  # Article D312-27, LEGIARTI000006906329 : début de validité de la version.
+  assertion date_d_application >= |2005-01-08|
+
+  # Article D312-27, A1.1 : En milieu rural, le terrain d'assiette est calculé sur la base de deux hectares pour cinquante lits, soit proportionnellement au nombre de lits ; sans nombre de lits connu, la superficie ne peut pas être calculée.
+  définition superficie_calculee égal à
+    selon nombre_de_lits sous forme
+    -- Présent contenu lits : Présent contenu (2,0 * décimal de lits / 50,0)
+    -- Absent : Absent
+
+  # Article D312-27, A1.1 : Hors milieu rural, l'article ne fixe aucune base de calcul ; en milieu rural avec un nombre de lits connu, la superficie de base est le produit proportionnel ; en milieu rural sans nombre de lits, elle reste à qualifier.
+  définition superficie_du_terrain_d_assiette égal à
+    si non établissement_situé_en_milieu_rural alors TerrainNonRègléParCetArticle
+    sinon selon superficie_calculee sous forme
+    -- Présent contenu superficie : TerrainCalculé contenu superficie
+    -- Absent : TerrainÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27CinquanteLitsRural:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27CinquanteLitsRural:
+  # Cas d'essai synthétique (Article D312-27) : Base du texte : deux hectares pour cinquante lits.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 50
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 2,0))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27VingtCinqLitsRural:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27VingtCinqLitsRural:
+  # Cas d'essai synthétique (Article D312-27) : Proportionnalité : la moitié de cinquante lits donne un hectare.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 25
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 1,0))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27CinquanteEtUnLitsRural:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27CinquanteEtUnLitsRural:
+  # Cas d'essai synthétique (Article D312-27) : Juste au-dessus de la base : 2 x 51 / 50 = 2,04 hectares, sans arrondi ni palier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 51
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 2,04))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27UnLitRural:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27UnLitRural:
+  # Cas d'essai synthétique (Article D312-27) : Plus petite capacité positive : 2 / 50 = 0,04 hectare.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 1
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 0,04))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27CentLitsRural:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27CentLitsRural:
+  # Cas d'essai synthétique (Article D312-27) : Double de la base : quatre hectares.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 100
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 4,0))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27NonRuralLitsConnus:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27NonRuralLitsConnus:
+  # Cas d'essai synthétique (Article D312-27) : Hors milieu rural, aucune base n'est fixée par cet article, même avec cinquante lits.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à faux
+  définition cas.nombre_de_lits égal à Présent contenu 50
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainNonRègléParCetArticle))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27NonRuralLitsInconnus:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27NonRuralLitsInconnus:
+  # Cas d'essai synthétique (Article D312-27) : L'exclusion du milieu rural décide seule : l'absence du nombre de lits ne rend pas le résultat indéterminé.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à faux
+  définition cas.nombre_de_lits égal à Absent
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainNonRègléParCetArticle))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27RuralLitsInconnus:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27RuralLitsInconnus:
+  # Cas d'essai synthétique (Article D312-27) : En milieu rural sans nombre de lits, la superficie proportionnelle ne peut pas être calculée : à qualifier, jamais zéro par défaut.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Absent
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRuralCasCourant100Lits:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRuralCasCourant100Lits:
+  # Cas d'essai synthétique (Article D312-27) : Milieu rural, 100 lits : 2,0 x 100 / 50,0 = 4,0 hectares.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 100
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 4,0))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRuralCinquanteLitsExact:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRuralCinquanteLitsExact:
+  # Cas d'essai synthétique (Article D312-27) : Milieu rural, exactement cinquante lits : la base du texte, 2,0 hectares.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 50
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 2,0))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRural49LitsJusteEnDessous:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRural49LitsJusteEnDessous:
+  # Cas d'essai synthétique (Article D312-27) : Milieu rural, 49 lits, juste en dessous de la base : 2,0 x 49 / 50,0 = 1,96 hectare.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 49
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 1,96))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRural51LitsJusteAuDessus:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRural51LitsJusteAuDessus:
+  # Cas d'essai synthétique (Article D312-27) : Milieu rural, 51 lits, juste au-dessus de la base : 2,0 x 51 / 50,0 = 2,04 hectares.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 51
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 2,04))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRuralUnLit:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRuralUnLit:
+  # Cas d'essai synthétique (Article D312-27) : Milieu rural, un seul lit : proportionnalité stricte, 2,0 x 1 / 50,0 = 0,04 hectare.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Présent contenu 1
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainCalculé contenu 0,04))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleNonRuralHorsBase:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleNonRuralHorsBase:
+  # Cas d'essai synthétique (Article D312-27) : Hors milieu rural, le texte ne fixe aucune base : le résultat n'est pas calculé par cet article, même avec 50 lits.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à faux
+  définition cas.nombre_de_lits égal à Présent contenu 50
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainNonRègléParCetArticle))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRuralLitsInconnus:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleRuralLitsInconnus:
+  # Cas d'essai synthétique (Article D312-27) : Milieu rural mais nombre de lits inconnu : la base ne peut pas être calculée, le résultat reste à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à vrai
+  définition cas.nombre_de_lits égal à Absent
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainÀQualifier))
+
+#[test]
+déclaration champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleNonRuralLitsInconnus:
+  cas champ d'application InstallationsÉtablissementEnfantsD312_27
+
+champ d'application TestInstallationsÉtablissementEnfantsD312_27AveugleNonRuralLitsInconnus:
+  # Cas d'essai synthétique (Article D312-27) : Hors milieu rural et nombre de lits inconnu : le nombre de lits est sans effet, l'article ne fixe aucune base.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.établissement_situé_en_milieu_rural égal à faux
+  définition cas.nombre_de_lits égal à Absent
+  assertion (cas.superficie_du_terrain_d_assiette = (TerrainNonRègléParCetArticle))
+
+```
