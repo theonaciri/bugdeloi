@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { sheetErrors } from '../../../scripts/check-sheets.ts'
 import {
   type ArticleSource,
+  autoritesDeTutelle,
   controler,
   decouper,
   enParties,
@@ -836,6 +837,39 @@ test('Un champ qui prétend représenter des heures ne peut pas être une durée
   ).not.toContain('DUREE_INFRAJOUR')
 })
 
+// Issue #1479 : « 90 jour <= 3 mois » arrête Catala 1.3.2 (« ambiguous comparison between durations in different units »).
+test('Une durée reçue dit si elle se compte en jours ou en mois', () => {
+  const lire = (sens: string, type = 'durée') =>
+    codes({ ...juste, entrees: [...juste.entrees, { nom: 'durée_de_l_essai', type, sens }] }).includes(
+      'DUREE_SANS_UNITE',
+    )
+  for (const sens of [
+    'Durée de l’essai prévue au contrat.',
+    'Durée de l’essai, en jours ou en mois.',
+    // Relecture openai : ni un point de départ ni un âge ne disent l'unité.
+    'Durée du contrat au jour de la demande.',
+    'Durée du contrat (jour de la demande compris).',
+    'Durée du travail du salarié de moins de 18 ans.',
+  ])
+    expect(lire(sens)).toBe(true)
+  for (const sens of [
+    'Durée de l’essai, en mois ou en années.',
+    'Durée de l’essai comptée en jours.',
+    'Durée en mois à compter du jour de la notification.',
+    'Durée exprimée en semaines, à la date du 31 mars.',
+    'Durée du bail, en années (salarié de moins de 26 ans compris).',
+    'Nombre de jours calendaires de l’arrêt.',
+    'Durée du préavis (unité : mois).',
+    'Durée du préavis (mois).',
+    'Durée de présence (jours calendaires).',
+    'Ancienneté du salarié (années complètes).',
+    'Durée du contrat exprimée en nombre entier de mois.',
+  ])
+    expect(lire(sens)).toBe(false)
+  expect(lire('Durée des essais.', 'liste durée')).toBe(true)
+  expect(lire('Nombre de jours et de mois.', 'entier')).toBe(false)
+})
+
 test('Une date civile et une heure séparée restent possibles dans le même formulaire', () => {
   const entrees = [
     ...juste.entrees,
@@ -851,4 +885,75 @@ test('Une date civile et une heure séparée restent possibles dans le même for
     },
   ]
   expect(codes({ ...juste, entrees })).not.toContain('DUREE_INFRAJOUR')
+})
+
+test('une tutelle nomme chaque ministre dans les personnes visées (#1535)', () => {
+  const industrie =
+    "Le laboratoire national de métrologie et d'essais est placé sous la tutelle du ministre chargé de l'industrie."
+  const fonds =
+    "Le Fonds national des aides à la pierre est un établissement public national à caractère administratif placé sous la tutelle des ministres chargés du logement, de l'économie et du budget."
+  expect(autoritesDeTutelle(industrie)).toEqual(['industrie'])
+  expect(autoritesDeTutelle(fonds)).toEqual(['logement', 'économie', 'budget'])
+  expect(
+    autoritesDeTutelle(
+      'La caisse est placée sous la tutelle conjointe du ministre chargé du logement et du ministre chargé de l’économie. La caisse doit agir.',
+    ),
+  ).toEqual(['logement', 'économie'])
+  expect(
+    autoritesDeTutelle(
+      "I.-L'Agence est un établissement public national à caractère administratif placé sous la tutelle du ministre chargé du travail.",
+    ),
+  ).toEqual(['travail'])
+  // Passé, transfert, condition, autre autorité : rien n'est exigé.
+  for (const t of [
+    "L'institut, auparavant placé sous la tutelle du ministre chargé du travail, est dissous.",
+    "Si l'agence est placée sous la tutelle du ministre chargé du budget, elle lui rend compte.",
+    "L'agence placée sous la tutelle du ministre chargé du travail est transférée au ministre chargé du budget.",
+    "L'établissement est placé sous la tutelle de l'Etat et contribue à l'action extérieure.",
+    // Relectures openai de 1ae449f0b, puis de 3f76de4fc.
+    'En cas de dissolution de la fédération, le fonds est placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds a été un établissement public placé sous la tutelle du ministre chargé du budget.',
+    'De 1990 à 2000, le fonds est placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds, en cas de dissolution, est placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds est, à titre transitoire, un établissement public placé sous la tutelle du ministre chargé du budget.',
+    'Sauf décision contraire, le fonds est placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds est placé sous la tutelle du ministre chargé du budget, de la date de sa création à celle de sa dissolution.',
+    'Le fonds est placé sous la tutelle du ministre chargé du budget, de la date de sa création.',
+    'Le fonds a été placé sous la tutelle du ministre chargé du budget de 1990 à 2000.',
+    'Le fonds a été placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds peut être placé sous la tutelle du ministre chargé du budget en cas de déficit.',
+    'Le fonds est placé sous la tutelle du ministre chargé du budget en cas de déficit.',
+  ])
+    expect(autoritesDeTutelle(t)).toEqual([])
+
+  const debut = performance.now()
+  for (const t of [' '.repeat(200_000), ', '.repeat(100_000), ' et'.repeat(70_000), "de l'".repeat(40_000)])
+    autoritesDeTutelle(`Le fonds est placé sous la tutelle du ministre chargé du budget${t}fin`)
+  autoritesDeTutelle(`Le fonds ${'est '.repeat(50_000)}x sous la tutelle du ministre chargé du budget.`)
+  expect(performance.now() - debut).toBeLessThan(1000)
+
+  const refus = (genre: string, personnes: string) =>
+    controler(
+      lireFormulaire({
+        segments: [{ id: 'A1', classe: 'effet', raison: 'Place le Fonds sous une tutelle.' }],
+        effets: [
+          {
+            segment: 'A1',
+            genre,
+            personnes,
+            condition: '',
+            effet: 'Le Fonds est un établissement public placé sous leur tutelle.',
+            articles: [],
+          },
+        ],
+      }),
+      decouper(`<p>${fonds}</p>`),
+      [],
+    ).map((e) => e.code)
+  const tous =
+    "Le Fonds national des aides à la pierre ; les ministres chargés du logement, de l'économie et du budget"
+  expect(refus('affectation', tous)).toEqual([])
+  // La fiche d'origine : le Fonds seul, sous « autre ». Puis un ministre oublié.
+  expect(refus('autre', 'Le Fonds national des aides à la pierre')).toEqual(['TUTELLE_INCOMPLETE'])
+  expect(refus('affectation', tous.replace(' et du budget', ''))).toEqual(['TUTELLE_INCOMPLETE'])
 })
