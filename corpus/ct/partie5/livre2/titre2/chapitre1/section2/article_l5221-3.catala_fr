@@ -1,0 +1,295 @@
+#### Article L5221-3|LEGIARTI000006903733
+
+L'étranger qui souhaite entrer en France en vue d'y exercer une profession salariée et qui manifeste la volonté de s'y installer durablement atteste d'une connaissance suffisante de la langue française sanctionnée par une validation des acquis de l'expérience ou s'engage à l'acquérir après son installation en France.
+
+Interface `TravailL5221_3@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL5221_3ProjetDeLÉtranger:
+  -- EntréePourProfessionSalariéeEtInstallationDurable
+  -- AutreProjet
+  -- ProjetNonQualifié
+
+déclaration énumération TravailL5221_3ValidationDesAcquis:
+  -- ValidationDesAcquisObtenue
+  -- ValidationDesAcquisNonObtenue
+  -- ValidationDesAcquisNonQualifiée
+
+déclaration énumération TravailL5221_3EngagementDeLangue:
+  -- EngagéÀAcquérirAprèsInstallation
+  -- NonEngagé
+  -- EngagementNonQualifié
+
+déclaration énumération TravailL5221_3Issue:
+  -- HorsChamp
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- IssueNonQualifiée
+
+déclaration champ d'application TravailL5221_3:
+  entrée date_d_application contenu date
+  entrée projet_de_l_étranger contenu TravailL5221_3ProjetDeLÉtranger
+  entrée validation_des_acquis_de_l_expérience contenu TravailL5221_3ValidationDesAcquis
+  entrée engagement_de_langue contenu TravailL5221_3EngagementDeLangue
+  résultat condition_de_langue contenu TravailL5221_3Issue
+
+champ d'application TravailL5221_3:
+  # Article L5221-3, LEGIARTI000006903733 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5221-3, A1 : L'étranger entrant pour une profession salariée avec installation durable atteste une connaissance suffisante du français sanctionnée par une VAE ou s'engage à l'acquérir après installation ; autre projet hors champ, projet non qualifié ou justification …
+  définition condition_de_langue égal à
+    si projet_de_l_étranger = AutreProjet alors HorsChamp
+    sinon si projet_de_l_étranger = ProjetNonQualifié alors IssueNonQualifiée
+    sinon si validation_des_acquis_de_l_expérience = ValidationDesAcquisObtenue ou engagement_de_langue = EngagéÀAcquérirAprèsInstallation alors ConditionRemplie
+    sinon si validation_des_acquis_de_l_expérience = ValidationDesAcquisNonObtenue et engagement_de_langue = NonEngagé alors ConditionNonRemplie
+    sinon IssueNonQualifiée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL5221_3VaeObtenueSansEngagement:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3VaeObtenueSansEngagement:
+  # Cas d'essai synthétique (Article L5221-3) : Première branche de l'alternative satisfaite, engagement refusé : remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisObtenue
+  définition cas.engagement_de_langue égal à NonEngagé
+  assertion (cas.condition_de_langue = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3EngagementSansVae:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3EngagementSansVae:
+  # Cas d'essai synthétique (Article L5221-3) : Seconde branche satisfaite, VAE non obtenue : remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonObtenue
+  définition cas.engagement_de_langue égal à EngagéÀAcquérirAprèsInstallation
+  assertion (cas.condition_de_langue = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3VaeObtenueEngagementInconnu:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3VaeObtenueEngagementInconnu:
+  # Cas d'essai synthétique (Article L5221-3) : A vrai, B inconnu dans un « ou » : remplie, l'inconnu ne fait pas tomber la branche établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisObtenue
+  définition cas.engagement_de_langue égal à EngagementNonQualifié
+  assertion (cas.condition_de_langue = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3EngagementVaeInconnue:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3EngagementVaeInconnue:
+  # Cas d'essai synthétique (Article L5221-3) : B vrai, A inconnu : remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonQualifiée
+  définition cas.engagement_de_langue égal à EngagéÀAcquérirAprèsInstallation
+  assertion (cas.condition_de_langue = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3NiVaeNiEngagement:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3NiVaeNiEngagement:
+  # Cas d'essai synthétique (Article L5221-3) : Les deux branches établies négatives : condition non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonObtenue
+  définition cas.engagement_de_langue égal à NonEngagé
+  assertion (cas.condition_de_langue = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3VaeNegativeEngagementInconnu:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3VaeNegativeEngagementInconnu:
+  # Cas d'essai synthétique (Article L5221-3) : A faux, B inconnu : jamais faux, issue non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonObtenue
+  définition cas.engagement_de_langue égal à EngagementNonQualifié
+  assertion (cas.condition_de_langue = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3EngagementNegatifVaeInconnue:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3EngagementNegatifVaeInconnue:
+  # Cas d'essai synthétique (Article L5221-3) : B faux, A inconnu : issue non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonQualifiée
+  définition cas.engagement_de_langue égal à NonEngagé
+  assertion (cas.condition_de_langue = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3DeuxJustificationsInconnues:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3DeuxJustificationsInconnues:
+  # Cas d'essai synthétique (Article L5221-3) : Aucune branche établie ni exclue : issue non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonQualifiée
+  définition cas.engagement_de_langue égal à EngagementNonQualifié
+  assertion (cas.condition_de_langue = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AutreProjetToutSatisfait:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AutreProjetToutSatisfait:
+  # Cas d'essai synthétique (Article L5221-3) : Hors champ établi malgré VAE et engagement : l'exclusion décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à AutreProjet
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisObtenue
+  définition cas.engagement_de_langue égal à EngagéÀAcquérirAprèsInstallation
+  assertion (cas.condition_de_langue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AutreProjetToutInconnu:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AutreProjetToutInconnu:
+  # Cas d'essai synthétique (Article L5221-3) : Hors champ établi, autres faits inconnus : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à AutreProjet
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonQualifiée
+  définition cas.engagement_de_langue égal à EngagementNonQualifié
+  assertion (cas.condition_de_langue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3ProjetInconnuVaeObtenue:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3ProjetInconnuVaeObtenue:
+  # Cas d'essai synthétique (Article L5221-3) : Champ non qualifié : même une VAE obtenue ne qualifie pas l'issue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à ProjetNonQualifié
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisObtenue
+  définition cas.engagement_de_langue égal à EngagéÀAcquérirAprèsInstallation
+  assertion (cas.condition_de_langue = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3ProjetInconnuToutNegatif:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3ProjetInconnuToutNegatif:
+  # Cas d'essai synthétique (Article L5221-3) : Champ inconnu : ni hors champ ni condition non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à ProjetNonQualifié
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonObtenue
+  définition cas.engagement_de_langue égal à NonEngagé
+  assertion (cas.condition_de_langue = (IssueNonQualifiée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL5221_3AveugleVaeObtenueProjetInstallation:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AveugleVaeObtenueProjetInstallation:
+  # Cas d'essai synthétique (Article L5221-3) : VAE obtenue pour un projet d'entrée salariée et d'installation durable : condition remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisObtenue
+  définition cas.engagement_de_langue égal à NonEngagé
+  assertion (cas.condition_de_langue = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AveugleEngagementSansVae:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AveugleEngagementSansVae:
+  # Cas d'essai synthétique (Article L5221-3) : Pas de VAE mais engagement à acquérir la langue après installation : condition remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonObtenue
+  définition cas.engagement_de_langue égal à EngagéÀAcquérirAprèsInstallation
+  assertion (cas.condition_de_langue = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AveugleNiVaeNiEngagement:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AveugleNiVaeNiEngagement:
+  # Cas d'essai synthétique (Article L5221-3) : Ni VAE obtenue ni engagement : condition non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonObtenue
+  définition cas.engagement_de_langue égal à NonEngagé
+  assertion (cas.condition_de_langue = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AveugleAutreProjetHorsChamp:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AveugleAutreProjetHorsChamp:
+  # Cas d'essai synthétique (Article L5221-3) : Un autre projet que l'entrée salariée avec installation : hors champ, jamais non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à AutreProjet
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonObtenue
+  définition cas.engagement_de_langue égal à NonEngagé
+  assertion (cas.condition_de_langue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AveugleProjetNonQualifiePrime:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AveugleProjetNonQualifiePrime:
+  # Cas d'essai synthétique (Article L5221-3) : Projet non qualifié : l'issue est non qualifiée, même si la VAE est obtenue (étape 1 de la table).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à ProjetNonQualifié
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisObtenue
+  définition cas.engagement_de_langue égal à EngagéÀAcquérirAprèsInstallation
+  assertion (cas.condition_de_langue = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AveugleVaeObtenueEngagementInconnu:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AveugleVaeObtenueEngagementInconnu:
+  # Cas d'essai synthétique (Article L5221-3) : Une branche satisfaite l'emporte sur un engagement non qualifié : condition remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisObtenue
+  définition cas.engagement_de_langue égal à EngagementNonQualifié
+  assertion (cas.condition_de_langue = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AveugleVaeNonQualifieeNonEngage:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AveugleVaeNonQualifieeNonEngage:
+  # Cas d'essai synthétique (Article L5221-3) : VAE non qualifiée et pas d'engagement : aucune branche satisfaite, l'issue n'est pas qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonQualifiée
+  définition cas.engagement_de_langue égal à NonEngagé
+  assertion (cas.condition_de_langue = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5221_3AveugleVaeNonObtenueEngagementNonQualifie:
+  cas champ d'application TravailL5221_3
+
+champ d'application TestTravailL5221_3AveugleVaeNonObtenueEngagementNonQualifie:
+  # Cas d'essai synthétique (Article L5221-3) : VAE non obtenue et engagement non qualifié : rien ne tranche, l'issue n'est pas qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.projet_de_l_étranger égal à EntréePourProfessionSalariéeEtInstallationDurable
+  définition cas.validation_des_acquis_de_l_expérience égal à ValidationDesAcquisNonObtenue
+  définition cas.engagement_de_langue égal à EngagementNonQualifié
+  assertion (cas.condition_de_langue = (IssueNonQualifiée))
+
+```
