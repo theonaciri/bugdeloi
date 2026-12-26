@@ -1,0 +1,499 @@
+#### Article D312-30|LEGIARTI000006906335
+
+Les toilettes sont réparties à proximité des chambres, des salles à manger et des lieux de réunion : elles sont en nombre suffisant, y compris à l'extérieur. En outre, elles sont pourvues de portes susceptibles d'être ouvertes de l'extérieur en cas de nécessité.
+
+Interface `ToilettesD312_30@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+```catala
+déclaration énumération ToilettesD312_30Répartition:
+  -- ToilettesRépartitionRégulière
+  -- ToilettesRépartitionIrrégulière
+  -- ToilettesRépartitionÀQualifier
+
+déclaration énumération ToilettesD312_30Nombre:
+  -- ToilettesNombreRégulier
+  -- ToilettesNombreIrrégulier
+  -- ToilettesNombreÀQualifier
+
+déclaration énumération ToilettesD312_30Portes:
+  -- ToilettesPortesRégulières
+  -- ToilettesPortesIrrégulières
+  -- ToilettesPortesÀQualifier
+
+déclaration énumération ToilettesD312_30Conformité:
+  -- ToilettesConformes
+  -- ToilettesNonConformes
+  -- ToilettesÀQualifier
+
+déclaration champ d'application ToilettesD312_30:
+  entrée date_d_application contenu date
+  entrée toilettes_présentes_pour_les_chambres contenu booléen
+  entrée appréciation_toilettes_à_proximité_des_chambres contenu optionnel de booléen
+  entrée toilettes_présentes_pour_les_salles_à_manger contenu booléen
+  entrée appréciation_toilettes_à_proximité_des_salles_à_manger contenu optionnel de booléen
+  entrée toilettes_présentes_pour_les_lieux_de_réunion contenu booléen
+  entrée appréciation_toilettes_à_proximité_des_lieux_de_réunion contenu optionnel de booléen
+  entrée appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur contenu optionnel de booléen
+  entrée portes_des_toilettes_présentes contenu booléen
+  entrée appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité contenu optionnel de booléen
+  résultat régularité_de_la_répartition contenu ToilettesD312_30Répartition
+  résultat régularité_du_nombre contenu ToilettesD312_30Nombre
+  résultat régularité_des_portes contenu ToilettesD312_30Portes
+  résultat conformité_des_toilettes contenu ToilettesD312_30Conformité
+  interne répartition_irrégulière contenu booléen
+  interne proximité_manquante contenu booléen
+
+champ d'application ToilettesD312_30:
+  # Article D312-30, LEGIARTI000006906335 : début de validité de la version.
+  assertion date_d_application >= |2005-01-08|
+
+  # Article D312-30, A1.1 : Répartition irrégulière si un des trois lieux nommés n'a pas de toilettes ou si elles sont jugées non proches.
+  définition répartition_irrégulière égal à
+    (non toilettes_présentes_pour_les_chambres ou (selon appréciation_toilettes_à_proximité_des_chambres sous forme -- Présent contenu proche : non proche -- Absent : faux))
+    ou (non toilettes_présentes_pour_les_salles_à_manger ou (selon appréciation_toilettes_à_proximité_des_salles_à_manger sous forme -- Présent contenu proche : non proche -- Absent : faux))
+    ou (non toilettes_présentes_pour_les_lieux_de_réunion ou (selon appréciation_toilettes_à_proximité_des_lieux_de_réunion sous forme -- Présent contenu proche : non proche -- Absent : faux))
+
+  # Article D312-30, A1.1 : Au moins une appréciation de proximité non reçue.
+  définition proximité_manquante égal à
+    (selon appréciation_toilettes_à_proximité_des_chambres sous forme -- Présent contenu proche : faux -- Absent : vrai)
+    ou (selon appréciation_toilettes_à_proximité_des_salles_à_manger sous forme -- Présent contenu proche : faux -- Absent : vrai)
+    ou (selon appréciation_toilettes_à_proximité_des_lieux_de_réunion sous forme -- Présent contenu proche : faux -- Absent : vrai)
+
+  # Article D312-30, A1.1 : Régularité de la répartition à proximité des chambres, des salles à manger et des lieux de réunion.
+  définition régularité_de_la_répartition égal à
+    si répartition_irrégulière alors ToilettesRépartitionIrrégulière
+    sinon si proximité_manquante alors ToilettesRépartitionÀQualifier
+    sinon ToilettesRépartitionRégulière
+
+  # Article D312-30, A1.1 : Nombre suffisant y compris à l'extérieur, appréciation reçue.
+  définition régularité_du_nombre égal à
+    selon appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur sous forme
+    -- Présent contenu suffisant : si suffisant alors ToilettesNombreRégulier sinon ToilettesNombreIrrégulier
+    -- Absent : ToilettesNombreÀQualifier
+
+  # Article D312-30, A1.2 : Portes présentes et susceptibles d'être ouvertes de l'extérieur en cas de nécessité.
+  définition régularité_des_portes égal à
+    si non portes_des_toilettes_présentes alors ToilettesPortesIrrégulières
+    sinon (selon appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité sous forme
+      -- Présent contenu ouvrables : si ouvrables alors ToilettesPortesRégulières sinon ToilettesPortesIrrégulières
+      -- Absent : ToilettesPortesÀQualifier)
+
+  # Article D312-30, A1.1, A1.2 : Conformité globale : non conformes si une régularité est irrégulière, conformes si les trois sont régulières, à qualifier sinon.
+  définition conformité_des_toilettes égal à
+    si régularité_de_la_répartition = ToilettesRépartitionIrrégulière
+      ou régularité_du_nombre = ToilettesNombreIrrégulier
+      ou régularité_des_portes = ToilettesPortesIrrégulières
+    alors ToilettesNonConformes
+    sinon si régularité_de_la_répartition = ToilettesRépartitionRégulière
+      et régularité_du_nombre = ToilettesNombreRégulier
+      et régularité_des_portes = ToilettesPortesRégulières
+    alors ToilettesConformes
+    sinon ToilettesÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestToilettesD312_30ToutRégulier:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30ToutRégulier:
+  # Cas d'essai synthétique (Article D312-30) : Trois lieux desservis à proximité, nombre suffisant, portes ouvrables : conformes.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesConformes))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30LieuSansToilettes:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30LieuSansToilettes:
+  # Cas d'essai synthétique (Article D312-30) : Pas de toilettes pour les lieux de réunion : répartition irrégulière.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à faux
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Absent
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionIrrégulière))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30LieuNonProche:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30LieuNonProche:
+  # Cas d'essai synthétique (Article D312-30) : Toilettes des salles à manger jugées non proches : irrégulière.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu faux
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionIrrégulière))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30ProximitéNonQualifiée:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30ProximitéNonQualifiée:
+  # Cas d'essai synthétique (Article D312-30) : Proximité des chambres non qualifiée, reste régulier : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Absent
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesÀQualifier))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionÀQualifier))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30ManquementEtInconnue:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30ManquementEtInconnue:
+  # Cas d'essai synthétique (Article D312-30) : Un lieu sans toilettes et une proximité inconnue : l'irrégularité établie l'emporte.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Absent
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à faux
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Absent
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionIrrégulière))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30NombreInsuffisant:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30NombreInsuffisant:
+  # Cas d'essai synthétique (Article D312-30) : Nombre jugé insuffisant y compris à l'extérieur : irrégulier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu faux
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_du_nombre = (ToilettesNombreIrrégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30NombreÀQualifier:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30NombreÀQualifier:
+  # Cas d'essai synthétique (Article D312-30) : Appréciation du nombre absente : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Absent
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_du_nombre = (ToilettesNombreÀQualifier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesÀQualifier))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30SansPortes:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30SansPortes:
+  # Cas d'essai synthétique (Article D312-30) : Toilettes sans portes : portes irrégulières même sans appréciation d'ouverture.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à faux
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Absent
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesIrrégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30PortesNonOuvrables:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30PortesNonOuvrables:
+  # Cas d'essai synthétique (Article D312-30) : Portes présentes mais non ouvrables de l'extérieur : irrégulières.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu faux
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesIrrégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30OuvertureÀQualifier:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30OuvertureÀQualifier:
+  # Cas d'essai synthétique (Article D312-30) : Portes présentes, ouverture non qualifiée : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Absent
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesÀQualifier))
+  assertion (cas.conformité_des_toilettes = (ToilettesÀQualifier))
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestToilettesD312_30AveugleConformiteTotale:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveugleConformiteTotale:
+  # Cas d'essai synthétique (Article D312-30) : Toilettes présentes pour les trois lieux, proches de chacun, en nombre suffisant, portes présentes et ouvrables de l'extérieur : tout est régulier, conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesConformes))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30AveugleSallesSansToilettesManquementLEmporte:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveugleSallesSansToilettesManquementLEmporte:
+  # Cas d'essai synthétique (Article D312-30) : Pas de toilettes desservant les salles à manger, proximité des salles non jugée (Absent) : le manquement établi l'emporte, répartition irrégulière.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à faux
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Absent
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionIrrégulière))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30AveugleProximiteNonRecueSansManquement:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveugleProximiteNonRecueSansManquement:
+  # Cas d'essai synthétique (Article D312-30) : Toutes les toilettes présentes, une proximité (salles) non reçue : pas de manquement établi, répartition à qualifier, donc conformité à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Absent
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionÀQualifier))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesÀQualifier))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30AveugleNombreNonRecu:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveugleNombreNonRecu:
+  # Cas d'essai synthétique (Article D312-30) : Tout le reste conforme, appréciation du nombre non reçue : nombre à qualifier, conformité à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Absent
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreÀQualifier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesÀQualifier))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30AveugleNombreInsuffisantYComprisExterieur:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveugleNombreInsuffisantYComprisExterieur:
+  # Cas d'essai synthétique (Article D312-30) : Nombre jugé insuffisant, extérieur compris : nombre irrégulier, conformité non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu faux
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu vrai
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreIrrégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesRégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30AveuglePortesAbsentesManquement:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveuglePortesAbsentesManquement:
+  # Cas d'essai synthétique (Article D312-30) : Pas de portes : manquement établi, portes irrégulières, quel que soit le reste ; l'appréciation d'ouverture non reçue n'y change rien.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à faux
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Absent
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesIrrégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30AveuglePortesOuvrabiliteNonRecue:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveuglePortesOuvrabiliteNonRecue:
+  # Cas d'essai synthétique (Article D312-30) : Portes présentes, capacité d'ouverture de l'extérieur non reçue : portes à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Absent
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesÀQualifier))
+  assertion (cas.conformité_des_toilettes = (ToilettesÀQualifier))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30AveugleOuvertureExterieureImpossible:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveugleOuvertureExterieureImpossible:
+  # Cas d'essai synthétique (Article D312-30) : Portes présentes mais ouverture de l'extérieur jugée impossible : portes irrégulières, non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Présent contenu vrai
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Présent contenu vrai
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Présent contenu vrai
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Présent contenu faux
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionRégulière))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreRégulier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesIrrégulières))
+  assertion (cas.conformité_des_toilettes = (ToilettesNonConformes))
+
+#[test]
+déclaration champ d'application TestToilettesD312_30AveugleRienRecu:
+  cas champ d'application ToilettesD312_30
+
+champ d'application TestToilettesD312_30AveugleRienRecu:
+  # Cas d'essai synthétique (Article D312-30) : Présences connues, aucune appréciation reçue : les trois régularités sont à qualifier, donc la conformité aussi.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.toilettes_présentes_pour_les_chambres égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_chambres égal à Absent
+  définition cas.toilettes_présentes_pour_les_salles_à_manger égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_salles_à_manger égal à Absent
+  définition cas.toilettes_présentes_pour_les_lieux_de_réunion égal à vrai
+  définition cas.appréciation_toilettes_à_proximité_des_lieux_de_réunion égal à Absent
+  définition cas.appréciation_nombre_de_toilettes_suffisant_y_compris_à_l_extérieur égal à Absent
+  définition cas.portes_des_toilettes_présentes égal à vrai
+  définition cas.appréciation_portes_des_toilettes_ouvrables_de_l_extérieur_en_cas_de_nécessité égal à Absent
+  assertion (cas.régularité_de_la_répartition = (ToilettesRépartitionÀQualifier))
+  assertion (cas.régularité_du_nombre = (ToilettesNombreÀQualifier))
+  assertion (cas.régularité_des_portes = (ToilettesPortesÀQualifier))
+  assertion (cas.conformité_des_toilettes = (ToilettesÀQualifier))
+
+```
