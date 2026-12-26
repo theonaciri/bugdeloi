@@ -395,6 +395,41 @@ describe.skipIf(!joignable)('statistiques des modèles sur Postgres', () => {
     }
   })
 
+  test('un arbitrage limité aux assertions change le programme, une liste vide conserve son empreinte', async () => {
+    for (const ajout of [false, true]) {
+      const tache = `assertions-${ajout}`
+      const auteur = `essai-auteur-${ajout}`
+      const arbitre = `essai-arbitre-${ajout}`
+      const assertions = ajout ? [{ condition: 'a >= 0', citation: 'a est positif ou nul.' }] : []
+      try {
+        await db
+          .insert(workSubmission)
+          .values(
+            traduction(tache, auteur, arbitre, 'v1').map((r) =>
+              r.step === 'arbitrage' ? { ...r, form: { ...programme('v1').form, assertions } } : r,
+            ),
+          )
+        const s = await computeWorkStats(db)
+        for (const lignes of [s.rows, s.performance]) {
+          expect(lignes.find((r) => r.model === auteur && r.group === 'traduction')).toMatchObject({
+            judged: 1,
+            kept: ajout ? 0 : 1,
+          })
+          expect(
+            lignes.find(
+              (r) => r.model === arbitre && r.group === (lignes === s.rows ? 'traduction' : 'arbitrage'),
+            ),
+          ).toMatchObject({
+            judged: ajout ? 1 : 0,
+            kept: ajout ? 1 : 0,
+          })
+        }
+      } finally {
+        await db.delete(workSubmission).where(eq(workSubmission.taskId, `${PREFIXE}-${tache}`))
+      }
+    }
+  })
+
   test('une traduction est suivie par son programme, pas par ses tests', async () => {
     const s = await computeWorkStats(db)
     const de = (model: string) => s.rows.filter((r) => r.model === model && r.group !== 'all')
