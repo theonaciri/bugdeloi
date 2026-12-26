@@ -1,0 +1,797 @@
+#### Article L7212-1|LEGIARTI000006904678
+
+Le salarié dont le contrat de travail est rompu à l'initiative de l'employeur ne peut être obligé à quitter son logement avant un délai minimum déterminé par décret en Conseil d'Etat ou sans le paiement d'une indemnité. Le montant de cette indemnité est égal au prix de la location trimestrielle d'un logement équivalent à celui que le salarié occupe et des avantages en nature qu'il perçoit.
+
+Interface `DépartDuLogementL7212_1@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération OrigineDeLaRuptureL7212_1:
+  -- RuptureÀLInitiativeDeLEmployeur
+  -- RuptureÀLInitiativeDuSalarié
+  -- AutreOrigineDeLaRupture
+
+déclaration énumération PaiementDeLIndemnitéL7212_1:
+  -- IndemnitéPayée
+  -- IndemnitéNonPayée
+  -- PaiementDeLIndemnitéInconnu
+
+déclaration énumération LectureDuOuL7212_1:
+  -- DélaiEtIndemnitéCumulés
+  -- DélaiOuIndemnité
+
+déclaration énumération ÉtatDeLaDateLimiteL7212_1:
+  -- DateLimiteHorsChamp
+  -- DateLimiteConnue contenu date
+  -- DateLimiteInconnue
+
+déclaration énumération ÉtatDuMontantDeLIndemnitéL7212_1:
+  -- MontantHorsChamp
+  -- MontantConnu contenu argent
+  -- MontantInconnu
+
+déclaration énumération IssueDuDépartDuLogementL7212_1:
+  -- DépartHorsChamp
+  -- DépartExigible
+  -- DépartNonExigibleAvantDélai
+  -- DépartNonExigibleSansIndemnité
+  -- DépartNonExigibleAvantDélaiEtSansIndemnité
+  -- DépartLectureÀQualifier
+  -- DépartÀQualifier
+
+déclaration champ d'application DépartDuLogementL7212_1:
+  entrée date_d_application contenu date
+  entrée origine_de_la_rupture contenu OrigineDeLaRuptureL7212_1
+  entrée date_de_début_du_délai contenu optionnel de date
+  entrée délai_minimum_du_décret contenu optionnel de durée
+  entrée date_de_départ_demandée contenu date
+  entrée paiement_de_l_indemnité contenu PaiementDeLIndemnitéL7212_1
+  entrée loyer_trimestriel_du_logement_équivalent contenu optionnel de argent
+  entrée avantages_en_nature_perçus contenu optionnel de argent
+  entrée appréciation_lecture_du_ou contenu optionnel de LectureDuOuL7212_1
+  résultat date_limite_de_départ contenu ÉtatDeLaDateLimiteL7212_1
+  résultat montant_de_l_indemnité contenu ÉtatDuMontantDeLIndemnitéL7212_1
+  résultat issue_du_départ contenu IssueDuDépartDuLogementL7212_1
+  interne dans_champ contenu booléen
+  interne date_limite contenu optionnel de date
+  interne délai_écoulé contenu booléen
+  interne délai_non_écoulé contenu booléen
+  interne indemnité_payée contenu booléen
+  interne indemnité_non_payée contenu booléen
+  interne issue_cumulée contenu IssueDuDépartDuLogementL7212_1
+  interne issue_alternative contenu IssueDuDépartDuLogementL7212_1
+
+champ d'application DépartDuLogementL7212_1:
+  # Article L7212-1, LEGIARTI000006904678 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7212-1, A1 : Le texte ne vise que la rupture à l'initiative de l'employeur ; initiative du salarié ou autre origine : hors de cette protection.
+  définition dans_champ égal à
+    selon origine_de_la_rupture sous forme
+    -- RuptureÀLInitiativeDeLEmployeur : vrai
+    -- n'importe quel : faux
+
+  # Article L7212-1, A1 : Date limite : début du délai plus durée du décret, quantième absent ramené au dernier jour du mois ; l'un des deux manquant, date inconnue, jamais inventée.
+  définition date_limite égal à
+    selon date_de_début_du_délai sous forme
+    -- Présent contenu début : (selon délai_minimum_du_décret sous forme
+       -- Présent contenu durée_décret : Présent contenu (Date.ajout_arrondi_inférieur de début, durée_décret)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article L7212-1, A1 : Délai écoulé le jour même de la date limite : « avant un délai » n'exclut que les dates strictement antérieures.
+  définition délai_écoulé égal à
+    selon date_limite sous forme
+    -- Présent contenu limite : date_de_départ_demandée >= limite
+    -- Absent : faux
+
+  # Article L7212-1, A1 : Délai non écoulé seulement si la date limite est connue et postérieure à la demande.
+  définition délai_non_écoulé égal à
+    selon date_limite sous forme
+    -- Présent contenu limite : date_de_départ_demandée < limite
+    -- Absent : faux
+
+  # Article L7212-1, A1 : Paiement de l'indemnité établi.
+  définition indemnité_payée égal à
+    selon paiement_de_l_indemnité sous forme
+    -- IndemnitéPayée : vrai
+    -- n'importe quel : faux
+
+  # Article L7212-1, A1 : Non-paiement de l'indemnité établi ; inconnu n'est pas non payé.
+  définition indemnité_non_payée égal à
+    selon paiement_de_l_indemnité sous forme
+    -- IndemnitéNonPayée : vrai
+    -- n'importe quel : faux
+
+  # Article L7212-1, A1 : Lecture cumulée : départ exigible seulement délai écoulé ET indemnité payée ; un manquement certain bloque même si l'autre condition est inconnue ; sinon à qualifier.
+  définition issue_cumulée égal à
+    si indemnité_non_payée et délai_non_écoulé alors DépartNonExigibleAvantDélaiEtSansIndemnité
+    sinon si indemnité_non_payée alors DépartNonExigibleSansIndemnité
+    sinon si délai_non_écoulé alors DépartNonExigibleAvantDélai
+    sinon si indemnité_payée et délai_écoulé alors DépartExigible
+    sinon DépartÀQualifier
+
+  # Article L7212-1, A1 : Lecture alternative : délai écoulé OU indemnité payée suffit ; bloqué seulement si les deux manquent de façon établie ; sinon à qualifier.
+  définition issue_alternative égal à
+    si délai_écoulé ou indemnité_payée alors DépartExigible
+    sinon si indemnité_non_payée et délai_non_écoulé alors DépartNonExigibleAvantDélaiEtSansIndemnité
+    sinon DépartÀQualifier
+
+  # Article L7212-1, A1 : Date limite hors champ, inconnue ou connue selon l'origine et les données du décret.
+  définition date_limite_de_départ égal à
+    si non dans_champ alors DateLimiteHorsChamp
+    sinon selon date_limite sous forme
+    -- Présent contenu limite : DateLimiteConnue contenu limite
+    -- Absent : DateLimiteInconnue
+
+  # Article L7212-1, A2 : Montant égal au prix de la location trimestrielle d'un logement équivalent plus les avantages en nature perçus ; un composant absent donne montant inconnu, zéro est une valeur connue.
+  définition montant_de_l_indemnité égal à
+    si non dans_champ alors MontantHorsChamp
+    sinon selon loyer_trimestriel_du_logement_équivalent sous forme
+    -- Présent contenu loyer : (selon avantages_en_nature_perçus sous forme
+       -- Présent contenu avantages : MontantConnu contenu (loyer + avantages)
+       -- Absent : MontantInconnu)
+    -- Absent : MontantInconnu
+
+  # Article L7212-1, A1 : Issue selon la lecture retenue ; sans lecture retenue, issue commune si les deux lectures concordent, sinon lecture à qualifier, sans choix par défaut.
+  définition issue_du_départ égal à
+    si non dans_champ alors DépartHorsChamp
+    sinon selon appréciation_lecture_du_ou sous forme
+    -- Présent contenu lecture : (selon lecture sous forme
+       -- DélaiEtIndemnitéCumulés : issue_cumulée
+       -- DélaiOuIndemnité : issue_alternative)
+    -- Absent : si issue_cumulée = issue_alternative alors issue_cumulée sinon DépartLectureÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1JourLimitePayéeExigible:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1JourLimitePayéeExigible:
+  # Cas d'essai synthétique (Article L7212-1) : Début 15 janv + 3 mois = 15 avril ; demande ce jour, indemnité payée : exigible, montant 1800+200.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartExigible))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1VeilleLimiteNonPayée:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1VeilleLimiteNonPayée:
+  # Cas d'essai synthétique (Article L7212-1) : Veille de la limite et non payée : bloqué des deux chefs dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-14|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéNonPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartNonExigibleAvantDélaiEtSansIndemnité))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1DélaiÉcouléNonPayéeLecturesDivergentes:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1DélaiÉcouléNonPayéeLecturesDivergentes:
+  # Cas d'essai synthétique (Article L7212-1) : Délai écoulé, non payée, sans lecture : cumulée bloque, alternative libère, lecture à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéNonPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartLectureÀQualifier))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1DélaiÉcouléNonPayéeLectureCumulée:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1DélaiÉcouléNonPayéeLectureCumulée:
+  # Cas d'essai synthétique (Article L7212-1) : Lecture cumulée retenue : sans indemnité, non exigible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéNonPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.issue_du_départ = (DépartNonExigibleSansIndemnité))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AvantDélaiPayéeLectureAlternative:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AvantDélaiPayéeLectureAlternative:
+  # Cas d'essai synthétique (Article L7212-1) : Lecture alternative : indemnité payée suffit avant le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-14|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiOuIndemnité
+  assertion (cas.issue_du_départ = (DépartExigible))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AvantDélaiPayéeSansLecture:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AvantDélaiPayéeSansLecture:
+  # Cas d'essai synthétique (Article L7212-1) : Avant délai, payée, sans lecture : cumulée bloque avant délai, alternative libère.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-14|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartLectureÀQualifier))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1InitiativeSalariéHorsChamp:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1InitiativeSalariéHorsChamp:
+  # Cas d'essai synthétique (Article L7212-1) : Rupture à l'initiative du salarié : hors champ, date et montant hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDuSalarié
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartHorsChamp))
+  assertion (cas.date_limite_de_départ = (DateLimiteHorsChamp))
+  assertion (cas.montant_de_l_indemnité = (MontantHorsChamp))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AutreOrigineHorsChamp:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AutreOrigineHorsChamp:
+  # Cas d'essai synthétique (Article L7212-1) : Autre origine : hors champ aussi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à AutreOrigineDeLaRupture
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartHorsChamp))
+  assertion (cas.date_limite_de_départ = (DateLimiteHorsChamp))
+  assertion (cas.montant_de_l_indemnité = (MontantHorsChamp))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1DuréeDécretInconnuePayée:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1DuréeDécretInconnuePayée:
+  # Cas d'essai synthétique (Article L7212-1) : Date limite inconnue mais indemnité payée : alternative exigible, cumulée à qualifier, sans lecture lecture à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Absent
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartLectureÀQualifier))
+  assertion (cas.date_limite_de_départ = (DateLimiteInconnue))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1DuréeInconnueNonPayéeCumulée:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1DuréeInconnueNonPayéeCumulée:
+  # Cas d'essai synthétique (Article L7212-1) : Non-paiement certain bloque en lecture cumulée malgré délai inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Absent
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéNonPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.issue_du_départ = (DépartNonExigibleSansIndemnité))
+  assertion (cas.date_limite_de_départ = (DateLimiteInconnue))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1PaiementInconnuDélaiÉcouléCumulée:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1PaiementInconnuDélaiÉcouléCumulée:
+  # Cas d'essai synthétique (Article L7212-1) : Délai écoulé, paiement inconnu, cumulée : à qualifier, jamais exigible par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à PaiementDeLIndemnitéInconnu
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.issue_du_départ = (DépartÀQualifier))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1PaiementInconnuDélaiÉcouléAlternative:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1PaiementInconnuDélaiÉcouléAlternative:
+  # Cas d'essai synthétique (Article L7212-1) : Délai écoulé suffit en alternative malgré paiement inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à PaiementDeLIndemnitéInconnu
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiOuIndemnité
+  assertion (cas.issue_du_départ = (DépartExigible))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AvantagesAbsentsMontantInconnu:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AvantagesAbsentsMontantInconnu:
+  # Cas d'essai synthétique (Article L7212-1) : Avantages absents : montant inconnu, pas zéro ; issue inchangée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Absent
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartExigible))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantInconnu))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AvantagesZéroMontantConnu:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AvantagesZéroMontantConnu:
+  # Cas d'essai synthétique (Article L7212-1) : Avantages 0 € connus : montant = loyer seul.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartExigible))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 800 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1QuantièmeAbsentFévrier:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1QuantièmeAbsentFévrier:
+  # Cas d'essai synthétique (Article L7212-1) : 31 janv + 1 mois = 28 févr 2026 ; demande ce jour payée exigible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-31|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 1 mois
+  définition cas.date_de_départ_demandée égal à |2026-02-28|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartExigible))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-02-28|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1N29FévrierPlusUnAn:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1N29FévrierPlusUnAn:
+  # Cas d'essai synthétique (Article L7212-1) : 29 févr 2024 + 1 an = 28 févr 2025.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2024-02-29|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 1 an
+  définition cas.date_de_départ_demandée égal à |2025-02-27|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéNonPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 800 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 200 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.issue_du_départ = (DépartNonExigibleAvantDélaiEtSansIndemnité))
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2025-02-28|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 2 000 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleCumuleExigibleApresLimite:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleCumuleExigibleApresLimite:
+  # Cas d'essai synthétique (Article L7212-1) : Rupture à l'initiative de l'employeur, délai de 3 mois depuis le 15 janvier : limite le 15 avril. Demande le 20 avril, indemnité payée, lecture cumulative : départ exigible. Montant : 1 200 € + 150 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-20|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartExigible))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleCumuleJourLimite:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleCumuleJourLimite:
+  # Cas d'essai synthétique (Article L7212-1) : Demande le jour même de la limite : le délai est écoulé ; indemnité payée, lecture cumulative : exigible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartExigible))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleCumuleVeilleLimite:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleCumuleVeilleLimite:
+  # Cas d'essai synthétique (Article L7212-1) : Demande la veille de la limite : délai non écoulé, indemnité payée, lecture cumulative : ne peut être exigé avant le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-14|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartNonExigibleAvantDélai))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleVeilleLimiteSansLecture:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleVeilleLimiteSansLecture:
+  # Cas d'essai synthétique (Article L7212-1) : Même cas sans lecture choisie : cumulative bloque, alternative exige (indemnité payée) : lecture à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-14|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartLectureÀQualifier))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleAlternativeVeillePayee:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleAlternativeVeillePayee:
+  # Cas d'essai synthétique (Article L7212-1) : Lecture alternative, veille de la limite, indemnité payée : une seule condition suffit, exigible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-14|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiOuIndemnité
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartExigible))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleCumuleLimiteNonPayee:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleCumuleLimiteNonPayee:
+  # Cas d'essai synthétique (Article L7212-1) : Jour de la limite, indemnité non payée, lecture cumulative : le délai est écoulé mais l'indemnité manque : non exigible sans indemnité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéNonPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartNonExigibleSansIndemnité))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleAlternativeLimiteNonPayee:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleAlternativeLimiteNonPayee:
+  # Cas d'essai synthétique (Article L7212-1) : Même cas en lecture alternative : le délai écoulé suffit, exigible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-15|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéNonPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiOuIndemnité
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartExigible))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleAvantDelaiNonPayeeSansLecture:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleAvantDelaiNonPayeeSansLecture:
+  # Cas d'essai synthétique (Article L7212-1) : Demande avant le délai, indemnité non payée : les deux lectures donnent la même issue, sans lecture choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-02-01|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéNonPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartNonExigibleAvantDélaiEtSansIndemnité))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveuglePaiementInconnuDelaiEcoule:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveuglePaiementInconnuDelaiEcoule:
+  # Cas d'essai synthétique (Article L7212-1) : Délai écoulé, paiement de l'indemnité inconnu, lecture cumulative : la condition manquante empêche de conclure, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-20|
+  définition cas.paiement_de_l_indemnité égal à PaiementDeLIndemnitéInconnu
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartÀQualifier))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleDelaiInconnuPayeeCumule:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleDelaiInconnuPayeeCumule:
+  # Cas d'essai synthétique (Article L7212-1) : Point de départ du délai inconnu, indemnité payée, lecture cumulative : le délai ne peut être tenu pour écoulé, à qualifier, jamais exigible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Absent
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-20|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteInconnue))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartÀQualifier))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleDelaiInconnuPayeeAlternative:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleDelaiInconnuPayeeAlternative:
+  # Cas d'essai synthétique (Article L7212-1) : Point de départ inconnu, indemnité payée, lecture alternative : une seule condition suffit, exigible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Absent
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-02-01|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiOuIndemnité
+  assertion (cas.date_limite_de_départ = (DateLimiteInconnue))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartExigible))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleDureeInconnueCumule:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleDureeInconnueCumule:
+  # Cas d'essai synthétique (Article L7212-1) : Durée du décret inconnue, indemnité payée, lecture cumulative : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Absent
+  définition cas.date_de_départ_demandée égal à |2026-04-20|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteInconnue))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartÀQualifier))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleHorsChampInitiativeSalarie:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleHorsChampInitiativeSalarie:
+  # Cas d'essai synthétique (Article L7212-1) : Rupture à l'initiative du salarié : hors champ pour la date limite, le montant et le départ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDuSalarié
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-20|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteHorsChamp))
+  assertion (cas.montant_de_l_indemnité = (MontantHorsChamp))
+  assertion (cas.issue_du_départ = (DépartHorsChamp))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleHorsChampAutreOrigine:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleHorsChampAutreOrigine:
+  # Cas d'essai synthétique (Article L7212-1) : Rupture d'un commun accord ou fin d'un CDD : hors champ, même cas que ci-dessus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à AutreOrigineDeLaRupture
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-20|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Absent
+  assertion (cas.date_limite_de_départ = (DateLimiteHorsChamp))
+  assertion (cas.montant_de_l_indemnité = (MontantHorsChamp))
+  assertion (cas.issue_du_départ = (DépartHorsChamp))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleAvantagesNuls:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleAvantagesNuls:
+  # Cas d'essai synthétique (Article L7212-1) : Avantages en nature à zéro : valeur connue, pas un manque. Montant = loyer seul.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-20|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 0 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 200 €))
+  assertion (cas.issue_du_départ = (DépartExigible))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleLoyerInconnu:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleLoyerInconnu:
+  # Cas d'essai synthétique (Article L7212-1) : Loyer du logement équivalent inconnu : montant inconnu, et le départ reste déterminé par le délai et le paiement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-15|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 3 mois
+  définition cas.date_de_départ_demandée égal à |2026-04-20|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Absent
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-04-15|))
+  assertion (cas.montant_de_l_indemnité = (MontantInconnu))
+  assertion (cas.issue_du_départ = (DépartExigible))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleFinDeMoisBissextile:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleFinDeMoisBissextile:
+  # Cas d'essai synthétique (Article L7212-1) : Début le 29 février 2024, durée 1 an : le terme tombe le 28 février 2025 (quantième absent ramené au dernier jour). Demande le 1er mars : exigible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2024-02-29|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 1 an
+  définition cas.date_de_départ_demandée égal à |2025-03-01|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2025-02-28|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartExigible))
+
+#[test]
+déclaration champ d'application TestDépartDuLogementL7212_1AveugleFinDeMoisVeille:
+  cas champ d'application DépartDuLogementL7212_1
+
+champ d'application TestDépartDuLogementL7212_1AveugleFinDeMoisVeille:
+  # Cas d'essai synthétique (Article L7212-1) : Début le 31 janvier 2026, durée 1 mois : terme le 28 février 2026. Demande le 27 février, indemnité payée, lecture cumulative : délai non écoulé, avant délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.origine_de_la_rupture égal à RuptureÀLInitiativeDeLEmployeur
+  définition cas.date_de_début_du_délai égal à Présent contenu |2026-01-31|
+  définition cas.délai_minimum_du_décret égal à Présent contenu 1 mois
+  définition cas.date_de_départ_demandée égal à |2026-02-27|
+  définition cas.paiement_de_l_indemnité égal à IndemnitéPayée
+  définition cas.loyer_trimestriel_du_logement_équivalent égal à Présent contenu 1 200 €
+  définition cas.avantages_en_nature_perçus égal à Présent contenu 150 €
+  définition cas.appréciation_lecture_du_ou égal à Présent contenu DélaiEtIndemnitéCumulés
+  assertion (cas.date_limite_de_départ = (DateLimiteConnue contenu |2026-02-28|))
+  assertion (cas.montant_de_l_indemnité = (MontantConnu contenu 1 350 €))
+  assertion (cas.issue_du_départ = (DépartNonExigibleAvantDélai))
+
+```
