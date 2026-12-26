@@ -1,0 +1,524 @@
+#### Article R227-15|LEGIARTI000006905565
+
+Sous réserve des dispositions de l'article R. 227-16, l'effectif minimum des personnes exerçant des fonctions d'animation en séjours de vacances et en accueils de loisirs est fixé comme suit : 1° Un animateur pour huit mineurs âgés de moins de six ans ; 2° Un animateur pour douze mineurs âgés de six ans ou plus.
+
+Interface `EffectifAnimationR227_15@v2`. Version applicable à compter du 2006-09-01, sans date de fin connue.
+
+```catala
+déclaration énumération EffectifAnimationR227_15TypeAccueil:
+  -- SéjourDeVacances
+  -- AccueilDeLoisirs
+  -- AutreTypeDAccueil
+
+déclaration énumération EffectifAnimationR227_15Lecture:
+  -- LectureSommeDesCatégories
+  -- LectureProrataDesCatégories
+
+déclaration énumération EffectifAnimationR227_15DispositionsR227_16:
+  -- R227_16SansIncidences
+  -- R227_16FixeUnEffectif contenu entier
+  -- R227_16EffetInconnu
+
+déclaration énumération EffectifAnimationR227_15EffectifMinimum:
+  -- MinimumSomme contenu entier
+  -- MinimumProrata contenu entier
+  -- MinimumCommun contenu entier
+  -- MinimumFixéParR227_16 contenu entier
+  -- MinimumÀQualifier
+  -- MinimumHorsChamp
+
+déclaration champ d'application EffectifAnimationR227_15:
+  entrée date_d_application contenu date
+  entrée type_d_accueil contenu EffectifAnimationR227_15TypeAccueil
+  entrée nombre_de_mineurs_moins_de_six_ans contenu entier
+  entrée nombre_de_mineurs_six_ans_ou_plus contenu entier
+  entrée appréciation_lecture_de_l_effectif contenu optionnel de EffectifAnimationR227_15Lecture
+  entrée dispositions_r227_16 contenu EffectifAnimationR227_15DispositionsR227_16
+  résultat animateurs_pour_moins_de_six_ans contenu optionnel de entier
+  résultat animateurs_pour_six_ans_ou_plus contenu optionnel de entier
+  résultat effectif_minimum contenu EffectifAnimationR227_15EffectifMinimum
+  interne dans_le_champ contenu booléen
+  interne calcul_moins_de_six_ans contenu entier
+  interne calcul_six_ans_ou_plus contenu entier
+  interne calcul_somme contenu entier
+  interne calcul_prorata contenu entier
+  interne effectif_r227_16 contenu optionnel de entier
+
+champ d'application EffectifAnimationR227_15:
+  # Article R227-15, LEGIARTI000006905565 : début de validité de la version.
+  assertion date_d_application >= |2006-09-01|
+
+  # Article R227-15, A1 : Séjours de vacances et accueils de loisirs seulement.
+  définition dans_le_champ égal à type_d_accueil = SéjourDeVacances ou type_d_accueil = AccueilDeLoisirs
+
+  # Article R227-15, A2 : Un animateur pour huit mineurs de moins de six ans, arrondi au supérieur.
+  définition calcul_moins_de_six_ans égal à entier de ((nombre_de_mineurs_moins_de_six_ans + 7) / 8)
+
+  # Article R227-15, A3 : Un animateur pour douze mineurs de six ans ou plus, arrondi au supérieur.
+  définition calcul_six_ans_ou_plus égal à entier de ((nombre_de_mineurs_six_ans_ou_plus + 11) / 12)
+
+  # Article R227-15, A2, A3 : Lecture somme des catégories.
+  définition calcul_somme égal à calcul_moins_de_six_ans + calcul_six_ans_ou_plus
+
+  # Article R227-15, A2, A3 : Lecture prorata : arrondi au supérieur de la somme des fractions.
+  définition calcul_prorata égal à entier de ((3 * nombre_de_mineurs_moins_de_six_ans + 2 * nombre_de_mineurs_six_ans_ou_plus + 23) / 24)
+
+  # Article R227-15, A2 : Animateurs moins de six ans, absent hors champ.
+  définition animateurs_pour_moins_de_six_ans égal à si dans_le_champ alors Présent contenu calcul_moins_de_six_ans sinon Absent
+
+  # Article R227-15, A3 : Animateurs six ans ou plus, absent hors champ.
+  définition animateurs_pour_six_ans_ou_plus égal à si dans_le_champ alors Présent contenu calcul_six_ans_ou_plus sinon Absent
+
+  # Article R227-15, A1 : Effectif fixé par R. 227-16, s'il l'est.
+  définition effectif_r227_16 égal à
+    selon dispositions_r227_16 sous forme
+    -- R227_16FixeUnEffectif contenu x : Présent contenu x
+    -- n'importe quel : Absent
+
+  # Article R227-15, A1, A2, A3 : Ordre : hors champ, R. 227-16 fixe, effet inconnu, puis lecture de combinaison.
+  définition effectif_minimum égal à si non dans_le_champ alors MinimumHorsChamp sinon (selon effectif_r227_16 sous forme
+    -- Présent contenu x : MinimumFixéParR227_16 contenu x
+    -- Absent : si dispositions_r227_16 = R227_16EffetInconnu alors MinimumÀQualifier sinon (selon appréciation_lecture_de_l_effectif sous forme
+      -- Présent contenu l : si l = LectureSommeDesCatégories alors MinimumSomme contenu calcul_somme sinon MinimumProrata contenu calcul_prorata
+      -- Absent : si calcul_somme = calcul_prorata alors MinimumCommun contenu calcul_somme sinon MinimumÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AucunMineur:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AucunMineur:
+  # Cas d'essai synthétique (Article R227-15) : Zéro mineur : zéro animateur par catégorie, minimum commun zéro.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 0
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 0
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 0))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 0))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15HuitMoinsDeSixAns:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15HuitMoinsDeSixAns:
+  # Cas d'essai synthétique (Article R227-15) : Un animateur pour huit : borne exacte.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 8
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 0
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 0))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15NeufMoinsDeSixAns:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15NeufMoinsDeSixAns:
+  # Cas d'essai synthétique (Article R227-15) : Neuf mineurs : fraction de groupe, deuxième animateur.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 9
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 0
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 2))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 0))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15DouzeSixAnsOuPlus:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15DouzeSixAnsOuPlus:
+  # Cas d'essai synthétique (Article R227-15) : Un animateur pour douze : borne exacte.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 0
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 12
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15TreizeSixAnsOuPlus:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15TreizeSixAnsOuPlus:
+  # Cas d'essai synthétique (Article R227-15) : Treize mineurs : deuxième animateur.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 0
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 13
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 2))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 2))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15UnMineurDeChaque:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15UnMineurDeChaque:
+  # Cas d'essai synthétique (Article R227-15) : Un mineur par catégorie : un animateur par catégorie en somme, prorata un aussi? 3/24+2/12 arrondi supérieur = 1, divergence.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 1
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 1
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumÀQualifier))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15DivergenceSansLecture:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15DivergenceSansLecture:
+  # Cas d'essai synthétique (Article R227-15) : 4 et 6 : somme 2, prorata 1, à qualifier.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumÀQualifier))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15DivergenceLectureSomme:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15DivergenceLectureSomme:
+  # Cas d'essai synthétique (Article R227-15) : Lecture somme choisie : 1 + 1 = 2.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureSommeDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumSomme contenu 2))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15DivergenceLectureProrata:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15DivergenceLectureProrata:
+  # Cas d'essai synthétique (Article R227-15) : Lecture prorata : arrondi supérieur de 0,5 + 0,5 = 1.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureProrataDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumProrata contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15ConvergenceGroupesPleins:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15ConvergenceGroupesPleins:
+  # Cas d'essai synthétique (Article R227-15) : 8 et 12 : somme 2, prorata 2, minimum commun.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 8
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 12
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 2))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AccueilDeLoisirs:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AccueilDeLoisirs:
+  # Cas d'essai synthétique (Article R227-15) : Accueil de loisirs dans le champ comme le séjour de vacances.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AccueilDeLoisirs
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 8
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 12
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 2))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AutreAccueilHorsChamp:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AutreAccueilHorsChamp:
+  # Cas d'essai synthétique (Article R227-15) : Type non visé : sorties absentes et hors champ, même si R. 227-16 fixe un effectif.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AutreTypeDAccueil
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 8
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 12
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16FixeUnEffectif contenu 5
+  assertion (cas.effectif_minimum = (MinimumHorsChamp))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Absent))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Absent))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15R22716Prime:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15R22716Prime:
+  # Cas d'essai synthétique (Article R227-15) : Sous réserve de R. 227-16 : son effectif prime sur le calcul.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureSommeDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16FixeUnEffectif contenu 5
+  assertion (cas.effectif_minimum = (MinimumFixéParR227_16 contenu 5))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15R22716EffetInconnu:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15R22716EffetInconnu:
+  # Cas d'essai synthétique (Article R227-15) : Effet de R. 227-16 inconnu : à qualifier même lecture choisie.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 8
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 12
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureSommeDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16EffetInconnu
+  assertion (cas.effectif_minimum = (MinimumÀQualifier))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15GrandsEffectifsSomme:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15GrandsEffectifsSomme:
+  # Cas d'essai synthétique (Article R227-15) : 25 moins de six ans (4 animateurs) et 25 six ans ou plus (3) : somme 7.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 25
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 25
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureSommeDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumSomme contenu 7))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 3))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 4))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15GrandsEffectifsProrata:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15GrandsEffectifsProrata:
+  # Cas d'essai synthétique (Article R227-15) : 25 et 25 au prorata : arrondi supérieur de 25/8 + 25/12 = 6.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 25
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 25
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureProrataDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.effectif_minimum = (MinimumProrata contenu 6))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 3))
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 4))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleGroupeCompletConcordant:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleGroupeCompletConcordant:
+  # Cas d'essai synthétique (Article R227-15) : 8 mineurs de moins de six ans et 12 de six ans ou plus : un animateur par catégorie, et les deux lectures donnent 2 : la sortie est ferme sans choix de lecture.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 8
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 12
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 2))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleNeufMineursDeMoinsDeSixAns:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleNeufMineursDeMoinsDeSixAns:
+  # Cas d'essai synthétique (Article R227-15) : Juste au-dessus de la borne de huit : 9 mineurs de moins de six ans exigent 2 animateurs (arrondi au supérieur), et les deux lectures concordent sans autre catégorie.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AccueilDeLoisirs
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 9
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 0
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 2))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 0))
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 2))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleHuitMineursDeMoinsDeSixAns:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleHuitMineursDeMoinsDeSixAns:
+  # Cas d'essai synthétique (Article R227-15) : Juste en dessous de la borne : 7 mineurs de moins de six ans exigent 1 animateur, à la borne de huit mineurs la sortie reste 1, et les deux lectures concordent.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AccueilDeLoisirs
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 8
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 0
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 0))
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleTreizeMineursDeSixAnsOuPlus:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleTreizeMineursDeSixAnsOuPlus:
+  # Cas d'essai synthétique (Article R227-15) : Juste au-dessus de la borne de douze : 13 mineurs de six ans ou plus exigent 2 animateurs ; les deux lectures donnent 2 sans mineur de moins de six ans.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 0
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 13
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 0))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 2))
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 2))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleGroupeMixteSansLectureChoisie:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleGroupeMixteSansLectureChoisie:
+  # Cas d'essai synthétique (Article R227-15) : 4 mineurs de moins de six ans et 6 de six ans ou plus : la lecture somme donne 2 et la lecture prorata 1. Sans choix, l'effectif n'est pas fixé.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.effectif_minimum = (MinimumÀQualifier))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleGroupeMixteLectureSomme:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleGroupeMixteLectureSomme:
+  # Cas d'essai synthétique (Article R227-15) : Même groupe mixte, lecture somme choisie : chaque catégorie a son animateur, soit 2.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AccueilDeLoisirs
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureSommeDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.effectif_minimum = (MinimumSomme contenu 2))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleGroupeMixteLectureProrata:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleGroupeMixteLectureProrata:
+  # Cas d'essai synthétique (Article R227-15) : Même groupe mixte, lecture prorata choisie : l'arrondi porte sur le total, soit 1.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AccueilDeLoisirs
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureProrataDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.effectif_minimum = (MinimumProrata contenu 1))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleHorsChampPrimeSurRenvoi:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleHorsChampPrimeSurRenvoi:
+  # Cas d'essai synthétique (Article R227-15) : Un type d'accueil non visé : les sorties par catégorie sont absentes, et l'effectif est hors champ, même si R. 227-16 fixe un effectif.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AutreTypeDAccueil
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16FixeUnEffectif contenu 5
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Absent))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Absent))
+  assertion (cas.effectif_minimum = (MinimumHorsChamp))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleRenvoiR22716FixeLEffectif:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleRenvoiR22716FixeLEffectif:
+  # Cas d'essai synthétique (Article R227-15) : R. 227-16 fixe 5 : il prime sur le calcul du présent article, même si la lecture somme est choisie (2 par le calcul).
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AccueilDeLoisirs
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureSommeDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16FixeUnEffectif contenu 5
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.effectif_minimum = (MinimumFixéParR227_16 contenu 5))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleRenvoiR22716EffetInconnu:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleRenvoiR22716EffetInconnu:
+  # Cas d'essai synthétique (Article R227-15) : R. 227-16 n'est pas connu de l'appelant : l'effectif reste à qualifier même si une lecture est choisie.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à AccueilDeLoisirs
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 4
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 6
+  définition cas.appréciation_lecture_de_l_effectif égal à Présent contenu LectureSommeDesCatégories
+  définition cas.dispositions_r227_16 égal à R227_16EffetInconnu
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 1))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 1))
+  assertion (cas.effectif_minimum = (MinimumÀQualifier))
+
+#[test]
+déclaration champ d'application TestEffectifAnimationR227_15AveugleAucunMineur:
+  cas champ d'application EffectifAnimationR227_15
+
+champ d'application TestEffectifAnimationR227_15AveugleAucunMineur:
+  # Cas d'essai synthétique (Article R227-15) : Accueil sans mineur : zéro animateur par catégorie, zéro est une valeur présente et non une absence.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.type_d_accueil égal à SéjourDeVacances
+  définition cas.nombre_de_mineurs_moins_de_six_ans égal à 0
+  définition cas.nombre_de_mineurs_six_ans_ou_plus égal à 0
+  définition cas.appréciation_lecture_de_l_effectif égal à Absent
+  définition cas.dispositions_r227_16 égal à R227_16SansIncidences
+  assertion (cas.animateurs_pour_moins_de_six_ans = (Présent contenu 0))
+  assertion (cas.animateurs_pour_six_ans_ou_plus = (Présent contenu 0))
+  assertion (cas.effectif_minimum = (MinimumCommun contenu 0))
+
+```

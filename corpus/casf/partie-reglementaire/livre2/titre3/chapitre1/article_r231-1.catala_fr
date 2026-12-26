@@ -1,0 +1,500 @@
+#### Article R231-1|LEGIARTI000006905598
+
+Le montant de l'allocation simple à domicile attribuée aux personnes âgées en application de l'article L. 231-1 est fixé au niveau du montant de l'allocation de solidarité aux personnes âgées prévu à l'article L. 815-4 du code de la sécurité sociale. L'allocation simple à domicile ne peut se cumuler avec un avantage vieillesse et est cumulable avec les ressources personnelles dont peuvent disposer les requérants dans la limite du même plafond de ressources que pour l'allocation de solidarité aux personnes âgées.
+
+Interface `AllocationSimpleDomicileR231_1@v1`. Version applicable à compter du 2006-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération AllocationSimpleR231_1LectureDuPlafond:
+  -- LecturePlafondSurRessourcesSeulesR231_1
+  -- LecturePlafondSurTotalR231_1
+
+déclaration énumération AllocationSimpleR231_1Sort:
+  -- AllouableR231_1
+  -- NonCumulableAvantageVieillesseR231_1
+  -- RessourcesAuDelaDuPlafondR231_1
+  -- PlafondAtteintR231_1
+  -- AQualifierLecturePlafondR231_1
+  -- DonnéeInconnueR231_1
+
+déclaration champ d'application AllocationSimpleDomicileR231_1:
+  entrée date_d_application contenu date
+  entrée montant_allocation_solidarite_personnes_agees contenu argent
+  entrée plafond_ressources_allocation_solidarite contenu argent
+  entrée ressources_personnelles_du_requerant contenu optionnel de argent
+  entrée bénéficiaire_avantage_vieillesse contenu optionnel de booléen
+  entrée appréciation_lecture_du_plafond_de_ressources contenu optionnel de AllocationSimpleR231_1LectureDuPlafond
+  résultat sort_allocation_simple contenu AllocationSimpleR231_1Sort
+  résultat montant_allocation_simple contenu optionnel de argent
+  interne non_cumulable contenu booléen
+  interne donnée_inconnue contenu booléen
+  interne ressources_au_dela contenu booléen
+  interne concordant_allouable contenu booléen
+  interne zone_divergente contenu booléen
+  interne ressources_au_plafond contenu booléen
+  interne lecture_ressources_seules contenu booléen
+  interne lecture_sur_total contenu booléen
+
+champ d'application AllocationSimpleDomicileR231_1:
+  # Article R231-1, LEGIARTI000006905598 : début de validité de la version.
+  assertion date_d_application >= |2006-01-01|
+
+  # Article R231-1, A2 : Bénéficiaire d'un avantage vieillesse établi.
+  définition non_cumulable égal à
+    selon bénéficiaire_avantage_vieillesse sous forme
+    -- Présent contenu avantage : avantage
+    -- Absent : faux
+
+  # Article R231-1, A2 : Donnée inconnue : avantage vieillesse inconnu, ou avantage absent et ressources personnelles inconnues.
+  définition donnée_inconnue égal à
+    selon bénéficiaire_avantage_vieillesse sous forme
+    -- Présent contenu avantage :
+      si avantage alors faux
+      sinon (selon ressources_personnelles_du_requerant sous forme
+        -- Présent contenu ressources : faux
+        -- Absent : vrai)
+    -- Absent : vrai
+
+  # Article R231-1, A2 : Sans avantage vieillesse, ressources personnelles strictement au-delà du plafond.
+  définition ressources_au_dela égal à
+    selon bénéficiaire_avantage_vieillesse sous forme
+    -- Présent contenu avantage :
+      si avantage alors faux
+      sinon (selon ressources_personnelles_du_requerant sous forme
+        -- Présent contenu ressources : ressources > plafond_ressources_allocation_solidarite
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article R231-1, A1, A2 : Sans avantage, ressources sous le plafond et total ressources plus allocation au plus égal au plafond : les deux lectures concordent.
+  définition concordant_allouable égal à
+    selon bénéficiaire_avantage_vieillesse sous forme
+    -- Présent contenu avantage :
+      si avantage alors faux
+      sinon (selon ressources_personnelles_du_requerant sous forme
+        -- Présent contenu ressources :
+          ressources < plafond_ressources_allocation_solidarite
+          et ressources + montant_allocation_solidarite_personnes_agees <= plafond_ressources_allocation_solidarite
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article R231-1, A2 : Sans avantage, ressources au plus égales au plafond mais hors du cas concordant : les lectures du plafond divergent.
+  définition zone_divergente égal à
+    selon bénéficiaire_avantage_vieillesse sous forme
+    -- Présent contenu avantage :
+      si avantage alors faux
+      sinon (selon ressources_personnelles_du_requerant sous forme
+        -- Présent contenu ressources :
+          ressources <= plafond_ressources_allocation_solidarite
+          et non concordant_allouable
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article R231-1, A2 : Ressources personnelles exactement au plafond.
+  définition ressources_au_plafond égal à
+    selon ressources_personnelles_du_requerant sous forme
+    -- Présent contenu ressources : ressources = plafond_ressources_allocation_solidarite
+    -- Absent : faux
+
+  # Article R231-1, A2 : Lecture du plafond sur les seules ressources retenue.
+  définition lecture_ressources_seules égal à
+    selon appréciation_lecture_du_plafond_de_ressources sous forme
+    -- Présent contenu lecture : lecture = LecturePlafondSurRessourcesSeulesR231_1
+    -- Absent : faux
+
+  # Article R231-1, A2 : Lecture du plafond sur le total retenue.
+  définition lecture_sur_total égal à
+    selon appréciation_lecture_du_plafond_de_ressources sous forme
+    -- Présent contenu lecture : lecture = LecturePlafondSurTotalR231_1
+    -- Absent : faux
+
+  # Article R231-1, A1, A2 : Sort : non cumulable avec un avantage vieillesse ; donnée inconnue ; ressources au-delà du plafond ; allouable dans le cas concordant ; en zone divergente, selon la lecture du plafond, plafond atteint à ressources égales au plafond en lecture sur le …
+  définition sort_allocation_simple égal à
+    si non_cumulable alors NonCumulableAvantageVieillesseR231_1
+    sinon si donnée_inconnue alors DonnéeInconnueR231_1
+    # Article R231-1, A1, A2 : Sort : non cumulable avec un avantage vieillesse ; donnée inconnue ; ressources au-delà du plafond ; allouable dans le cas concordant ; en zone divergente, selon la lecture du plafond, plafond atteint à ressources égales au plafond en lecture sur le …
+    sinon si ressources_au_dela alors RessourcesAuDelaDuPlafondR231_1
+    sinon si concordant_allouable alors AllouableR231_1
+    sinon si lecture_ressources_seules alors AllouableR231_1
+    sinon si lecture_sur_total alors
+      # Article R231-1, A1, A2 : Sort : non cumulable avec un avantage vieillesse ; donnée inconnue ; ressources au-delà du plafond ; allouable dans le cas concordant ; en zone divergente, selon la lecture du plafond, plafond atteint à ressources égales au plafond en lecture sur le …
+      si ressources_au_plafond alors PlafondAtteintR231_1 sinon AllouableR231_1
+    sinon AQualifierLecturePlafondR231_1
+
+  # Article R231-1, A1, A2 : Montant : celui de l'allocation de solidarité dans le cas concordant et en lecture sur les seules ressources ; plafond moins ressources en lecture sur le total en zone divergente ; absent sinon.
+  définition montant_allocation_simple égal à
+    si concordant_allouable alors Présent contenu montant_allocation_solidarite_personnes_agees
+    sinon si zone_divergente et lecture_ressources_seules alors Présent contenu montant_allocation_solidarite_personnes_agees
+    sinon si zone_divergente et lecture_sur_total alors
+      (selon ressources_personnelles_du_requerant sous forme
+        -- Présent contenu ressources : Présent contenu (plafond_ressources_allocation_solidarite - ressources)
+        -- Absent : Absent)
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AvantageVieillesse:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AvantageVieillesse:
+  # Cas d'essai synthétique (Article R231-1) : Bénéficiaire d'un avantage vieillesse : non cumulable, prime sur les ressources inconnues.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Absent
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (NonCumulableAvantageVieillesseR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AvantageInconnu:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AvantageInconnu:
+  # Cas d'essai synthétique (Article R231-1) : Avantage vieillesse inconnu : donnée inconnue, jamais allouable.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 500 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Absent
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (DonnéeInconnueR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1RessourcesInconnues:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1RessourcesInconnues:
+  # Cas d'essai synthétique (Article R231-1) : Sans avantage mais ressources inconnues : donnée inconnue.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Absent
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (DonnéeInconnueR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1RessourcesAuDelà:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1RessourcesAuDelà:
+  # Cas d'essai synthétique (Article R231-1) : Ressources 1 201 € au-delà du plafond 1 200 € : au-delà, sous les deux lectures.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 1 201 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (RessourcesAuDelaDuPlafondR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1TotalExactementAuPlafond:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1TotalExactementAuPlafond:
+  # Cas d'essai synthétique (Article R231-1) : Ressources 200 € + allocation 1 000 € = plafond : allouable 1 000 € sans trancher la lecture.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 200 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1TotalSousLePlafond:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1TotalSousLePlafond:
+  # Cas d'essai synthétique (Article R231-1) : Ressources 199 € : allouable 1 000 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 199 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1ZoneDivergenteSansLecture:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1ZoneDivergenteSansLecture:
+  # Cas d'essai synthétique (Article R231-1) : Ressources 201 € : les lectures divergent, à qualifier sans lecture fournie.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 201 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (AQualifierLecturePlafondR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1LectureRessourcesSeules:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1LectureRessourcesSeules:
+  # Cas d'essai synthétique (Article R231-1) : Ressources 500 € sous le plafond, lecture sur les seules ressources : 1 000 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 500 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurRessourcesSeulesR231_1
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1LectureSurLeTotal:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1LectureSurLeTotal:
+  # Cas d'essai synthétique (Article R231-1) : Ressources 500 €, lecture sur le total : plafond 1 200 - 500 = 700 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 500 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurTotalR231_1
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 700 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1RessourcesAuPlafondLectureSeules:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1RessourcesAuPlafondLectureSeules:
+  # Cas d'essai synthétique (Article R231-1) : Ressources exactement au plafond, lecture sur les seules ressources : 1 000 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 1 200 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurRessourcesSeulesR231_1
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1RessourcesAuPlafondLectureTotal:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1RessourcesAuPlafondLectureTotal:
+  # Cas d'essai synthétique (Article R231-1) : Ressources exactement au plafond, lecture sur le total : plafond atteint, 0 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 1 200 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurTotalR231_1
+  assertion (cas.sort_allocation_simple = (PlafondAtteintR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1RessourcesAuPlafondSansLecture:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1RessourcesAuPlafondSansLecture:
+  # Cas d'essai synthétique (Article R231-1) : Ressources au plafond sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 1 200 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (AQualifierLecturePlafondR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AucuneRessourceLectureTotal:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AucuneRessourceLectureTotal:
+  # Cas d'essai synthétique (Article R231-1) : Ressources nulles : total 1 000 € sous le plafond, allouable 1 000 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1 000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1 200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 0 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurTotalR231_1
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1 000 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleAllouableSousPlafond:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleAllouableSousPlafond:
+  # Cas d'essai synthétique (Article R231-1) : Ni avantage vieillesse, ressources bien sous le plafond (R+M = 1100 ≤ P = 1200) : allouable pour le montant M, quelle que soit la lecture.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 100 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1000 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleNonCumulableAvantageVieillesse:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleNonCumulableAvantageVieillesse:
+  # Cas d'essai synthétique (Article R231-1) : Avantage vieillesse reconnu : l'allocation ne se cumule pas, montant absent, quelles que soient les ressources.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 100 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (NonCumulableAvantageVieillesseR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleAvantageInconnu:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleAvantageInconnu:
+  # Cas d'essai synthétique (Article R231-1) : Avantage vieillesse non reçu : donnée inconnue, même si les ressources sont renseignées.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 100 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Absent
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (DonnéeInconnueR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleAvantageAbsentRessourcesInconnues:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleAvantageAbsentRessourcesInconnues:
+  # Cas d'essai synthétique (Article R231-1) : Avantage absent et ressources personnelles inconnues : donnée inconnue.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Absent
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (DonnéeInconnueR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleRessourcesAuDelaDuPlafond:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleRessourcesAuDelaDuPlafond:
+  # Cas d'essai synthétique (Article R231-1) : Ressources personnelles 1300 € au-dessus du plafond 1200 €, sans lecture fournie : ressources au-delà du plafond, quelle que soit la lecture.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 1300 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (RessourcesAuDelaDuPlafondR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleBorneEgaliteSommeEtPlafond:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleBorneEgaliteSommeEtPlafond:
+  # Cas d'essai synthétique (Article R231-1) : R + M = P exactement (200 + 1000 = 1200) : la limite est atteinte sans la dépasser, donc allouable à M sans lecture fournie.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 200 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1000 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleBorneJusteAuDessusSomme:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleBorneJusteAuDessusSomme:
+  # Cas d'essai synthétique (Article R231-1) : R + M = 1201 > P, R < P, sans lecture fournie : à qualifier, montant absent.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 201 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Absent
+  assertion (cas.sort_allocation_simple = (AQualifierLecturePlafondR231_1))
+  assertion (cas.montant_allocation_simple = (Absent))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleEgaliteRessourcesPlafondLectureRessources:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleEgaliteRessourcesPlafondLectureRessources:
+  # Cas d'essai synthétique (Article R231-1) : R = P = 1200 avec lecture sur les seules ressources : R n'est pas au-delà du plafond, donc allouable à M.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 1200 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurRessourcesSeulesR231_1
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1000 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleEgaliteRessourcesPlafondLectureTotal:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleEgaliteRessourcesPlafondLectureTotal:
+  # Cas d'essai synthétique (Article R231-1) : R = P = 1200 avec lecture sur le total : le plafond est atteint, le montant est min(1000, 0) = 0 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 1200 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurTotalR231_1
+  assertion (cas.sort_allocation_simple = (PlafondAtteintR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleLectureTotalReduitLeMontant:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleLectureTotalReduitLeMontant:
+  # Cas d'essai synthétique (Article R231-1) : R = 500, R + M = 1500 > P = 1200, lecture sur le total : montant réduit à P - R = 700 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 500 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurTotalR231_1
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 700 €))
+
+#[test]
+déclaration champ d'application TestAllocationSimpleDomicileR231_1AveugleLectureRessourcesSeulesDepasseSomme:
+  cas champ d'application AllocationSimpleDomicileR231_1
+
+champ d'application TestAllocationSimpleDomicileR231_1AveugleLectureRessourcesSeulesDepasseSomme:
+  # Cas d'essai synthétique (Article R231-1) : R = 500, R + M > P, lecture sur les seules ressources : montant plein M = 1000 €.
+  définition cas.date_d_application égal à |2006-01-01|
+  définition cas.montant_allocation_solidarite_personnes_agees égal à 1000 €
+  définition cas.plafond_ressources_allocation_solidarite égal à 1200 €
+  définition cas.ressources_personnelles_du_requerant égal à Présent contenu 500 €
+  définition cas.bénéficiaire_avantage_vieillesse égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_plafond_de_ressources égal à Présent contenu LecturePlafondSurRessourcesSeulesR231_1
+  assertion (cas.sort_allocation_simple = (AllouableR231_1))
+  assertion (cas.montant_allocation_simple = (Présent contenu 1000 €))
+
+```
