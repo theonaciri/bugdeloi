@@ -1,0 +1,443 @@
+#### Article R7123-41|LEGIARTI000018521540
+
+Lorsqu'un organisme de sécurité sociale poursuit à l'encontre de l'utilisateur, substitué à une agence de mannequins en raison de l'insuffisance de la caution, le remboursement de prestations sociales pour défaut de versement des cotisations dues, la somme réclamée ne peut être supérieure au montant des cotisations dues pour les salariés mis à la disposition provisoire de l'utilisateur par cette agence.
+
+Interface `PlafondR7123_41@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PlafondR7123_41Resultat:
+  -- PlafondR7123_41Montant contenu argent
+  -- PlafondR7123_41HorsChamp
+  -- PlafondR7123_41DonneeInconnue
+
+déclaration énumération ExcedentR7123_41Resultat:
+  -- ExcedentR7123_41Montant contenu argent
+  -- ExcedentR7123_41HorsChamp
+  -- ExcedentR7123_41DonneeInconnue
+
+déclaration champ d'application PlafondR7123_41:
+  entrée date_d_application contenu date
+  entrée poursuite_par_organisme_securite_sociale contenu optionnel de booléen
+  entrée utilisateur_substitue_a_agence_mannequins contenu optionnel de booléen
+  entrée substitution_fondee_sur_insuffisance_caution contenu optionnel de booléen
+  entrée poursuite_vise_remboursement_prestations_sociales contenu optionnel de booléen
+  entrée poursuite_fondee_sur_defaut_versement_cotisations contenu optionnel de booléen
+  entrée somme_reclamee contenu optionnel de argent
+  entrée cotisations_dues_salaries_mis_a_disposition contenu optionnel de argent
+  résultat plafond_de_la_somme_reclamee contenu PlafondR7123_41Resultat
+  résultat excedent_non_reclamable contenu ExcedentR7123_41Resultat
+  interne un_fait_faux contenu booléen
+  interne un_fait_absent contenu booléen
+
+champ d'application PlafondR7123_41:
+  # Article R7123-41, LEGIARTI000018521540 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7123-41, A1 : Hors champ dès qu'une condition du « lorsqu' » est établie contraire.
+  définition un_fait_faux égal à (selon poursuite_par_organisme_securite_sociale sous forme -- Présent contenu v : non v -- Absent : faux) ou (selon utilisateur_substitue_a_agence_mannequins sous forme -- Présent contenu v : non v -- Absent : faux) ou (selon substitution_fondee_sur_insuffisance_caution sous forme -- Présent contenu v : non v -- Absent : faux) ou (selon poursuite_vise_remboursement_prestations_sociales sous forme -- Présent contenu v : non v -- Absent : faux) ou (selon poursuite_fondee_sur_defaut_versement_cotisations sous forme -- Présent contenu v : non v -- Absent : faux)
+
+  # Article R7123-41, A1 : Condition du « lorsqu' » non reçue : donnée manquante, jamais assimilée à fausse.
+  définition un_fait_absent égal à (selon poursuite_par_organisme_securite_sociale sous forme -- Présent contenu v : faux -- Absent : vrai) ou (selon utilisateur_substitue_a_agence_mannequins sous forme -- Présent contenu v : faux -- Absent : vrai) ou (selon substitution_fondee_sur_insuffisance_caution sous forme -- Présent contenu v : faux -- Absent : vrai) ou (selon poursuite_vise_remboursement_prestations_sociales sous forme -- Présent contenu v : faux -- Absent : vrai) ou (selon poursuite_fondee_sur_defaut_versement_cotisations sous forme -- Présent contenu v : faux -- Absent : vrai)
+
+  # Article R7123-41, A1 : La somme réclamée ne peut être supérieure aux cotisations dues pour les salariés mis à disposition provisoire : plafond égal à ce montant, inclusif ; hors champ si une condition est fausse, inconnu si une donnée nécessaire manque.
+  définition plafond_de_la_somme_reclamee égal à
+    si un_fait_faux alors PlafondR7123_41HorsChamp
+    sinon si un_fait_absent alors PlafondR7123_41DonneeInconnue
+    sinon (selon cotisations_dues_salaries_mis_a_disposition sous forme
+      # Article R7123-41, A1 : La somme réclamée ne peut être supérieure aux cotisations dues pour les salariés mis à disposition provisoire : plafond égal à ce montant, inclusif ; hors champ si une condition est fausse, inconnu si une donnée nécessaire manque.
+      -- Présent contenu c : PlafondR7123_41Montant contenu c
+      -- Absent : PlafondR7123_41DonneeInconnue)
+
+  # Article R7123-41, A1 : Excédent non réclamable : part de la somme réclamée au-delà des cotisations dues, jamais négative ; mêmes priorités hors champ puis inconnu.
+  définition excedent_non_reclamable égal à
+    si un_fait_faux alors ExcedentR7123_41HorsChamp
+    sinon si un_fait_absent alors ExcedentR7123_41DonneeInconnue
+    sinon (selon somme_reclamee sous forme
+      -- Présent contenu s : (selon cotisations_dues_salaries_mis_a_disposition sous forme
+         # Article R7123-41, A1 : Excédent non réclamable : part de la somme réclamée au-delà des cotisations dues, jamais négative ; mêmes priorités hors champ puis inconnu.
+         -- Présent contenu c : ExcedentR7123_41Montant contenu (Argent.positif de (s - c))
+         -- Absent : ExcedentR7123_41DonneeInconnue)
+      -- Absent : ExcedentR7123_41DonneeInconnue)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPlafondR7123_41SommeAuDessusDuPlafond:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41SommeAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R7123-41) : Conditions remplies, réclamé 12 000 pour 10 000 de cotisations dues : plafond 10 000, excédent 2 000 non réclamable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 12 000 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 10 000 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 2 000 €))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 10 000 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41SommeÉgaleAuPlafond:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41SommeÉgaleAuPlafond:
+  # Cas d'essai synthétique (Article R7123-41) : Plafond inclusif : réclamé égal aux cotisations dues, excédent zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 10 000 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 10 000 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 0 €))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 10 000 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41SommeSousLePlafond:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41SommeSousLePlafond:
+  # Cas d'essai synthétique (Article R7123-41) : Réclamé inférieur : excédent zéro, jamais négatif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 9 999,99 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 10 000 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 0 €))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 10 000 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41UnCentimeAuDessus:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41UnCentimeAuDessus:
+  # Cas d'essai synthétique (Article R7123-41) : Borne au centime : 10 000,01 réclamés, excédent 0,01 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 10 000,01 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 10 000 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 0,01 €))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 10 000 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41PasDeSubstitution:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41PasDeSubstitution:
+  # Cas d'essai synthétique (Article R7123-41) : Utilisateur non substitué : hors champ, l'article ne fixe pas de plafond.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu faux
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 12 000 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 10 000 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41HorsChamp))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41HorsChamp))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41SubstitutionAutreCause:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41SubstitutionAutreCause:
+  # Cas d'essai synthétique (Article R7123-41) : Substitution non fondée sur l'insuffisance de la caution : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu faux
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 12 000 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 10 000 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41HorsChamp))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41HorsChamp))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41HorsChampPrioritaire:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41HorsChampPrioritaire:
+  # Cas d'essai synthétique (Article R7123-41) : Un fait faux et montants absents : hors champ décide avant l'inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu faux
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Absent
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Absent
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41HorsChamp))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41HorsChamp))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41UnFaitInconnu:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41UnFaitInconnu:
+  # Cas d'essai synthétique (Article R7123-41) : Défaut de versement inconnu : donnée inconnue, jamais hors champ par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Absent
+  définition cas.somme_reclamee égal à Présent contenu 12 000 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 10 000 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41DonneeInconnue))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41DonneeInconnue))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41CotisationsInconnues:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41CotisationsInconnues:
+  # Cas d'essai synthétique (Article R7123-41) : Montant des cotisations dues non reçu : plafond et excédent inconnus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 12 000 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Absent
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41DonneeInconnue))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41DonneeInconnue))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41SommeInconnue:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41SommeInconnue:
+  # Cas d'essai synthétique (Article R7123-41) : Somme réclamée non reçue : plafond connu, excédent inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Absent
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 10 000 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41DonneeInconnue))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 10 000 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41CotisationsNulles:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41CotisationsNulles:
+  # Cas d'essai synthétique (Article R7123-41) : Aucune cotisation due pour ces salariés : plafond zéro, tout l'excédent écarté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 500 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 0 €
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 500 €))
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 0 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleSommeInférieureAuPlafond:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleSommeInférieureAuPlafond:
+  # Cas d'essai synthétique (Article R7123-41) : Somme réclamée 800 €, cotisations dues 1 000 € : le plafond est 1 000 € et rien n'excède.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 800 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 1 000 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 1 000 €))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleSommeÉgaleAuPlafond:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleSommeÉgaleAuPlafond:
+  # Cas d'essai synthétique (Article R7123-41) : Borne d'égalité : le plafond est inclusif (« ne peut être supérieure »), une somme égale aux cotisations est conforme, l'excédent vaut 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 1 000 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 1 000 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 1 000 €))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleCentimeAuDessusDuPlafond:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleCentimeAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R7123-41) : Borne juste au-dessus : 1 000,01 € réclamés pour 1 000 € de cotisations, l'excédent non réclamable vaut 0,01 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 1 000,01 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 1 000 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 1 000 €))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 0,01 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleExcédentDe500Euros:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleExcédentDe500Euros:
+  # Cas d'essai synthétique (Article R7123-41) : Somme réclamée 1 500 € pour 1 000 € de cotisations : 500 € ne sont pas réclamables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 1 500 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 1 000 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 1 000 €))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 500 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleCotisationsNullesPlafondZéro:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleCotisationsNullesPlafondZéro:
+  # Cas d'essai synthétique (Article R7123-41) : Cotisations dues de 0 € : le plafond est 0 € (montant connu, pas hors champ), la totalité de 300 € est excédentaire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 300 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 0 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 0 €))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41Montant contenu 300 €))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleFaitContraireHorsChamp:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleFaitContraireHorsChamp:
+  # Cas d'essai synthétique (Article R7123-41) : La substitution n'est pas fondée sur l'insuffisance de la caution : l'article ne fixe pas ce plafond, hors champ pour les deux sorties.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu faux
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 1 500 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 1 000 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41HorsChamp))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41HorsChamp))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleHorsChampPrimeSurInconnu:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleHorsChampPrimeSurInconnu:
+  # Cas d'essai synthétique (Article R7123-41) : Un fait contraire et une somme inconnue : le hors-champ l'emporte sur la donnée inconnue dans les deux sorties.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu faux
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Absent
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Absent
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41HorsChamp))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41HorsChamp))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleSommeRéclaméeInconnue:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleSommeRéclaméeInconnue:
+  # Cas d'essai synthétique (Article R7123-41) : Somme réclamée inconnue : le plafond reste calculable (1 000 €), l'excédent ne peut pas être établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Absent
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 1 000 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41Montant contenu 1 000 €))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41DonneeInconnue))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleCotisationsInconnues:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleCotisationsInconnues:
+  # Cas d'essai synthétique (Article R7123-41) : Cotisations dues inconnues : ni plafond ni excédent ne peuvent être établis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Présent contenu vrai
+  définition cas.somme_reclamee égal à Présent contenu 800 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Absent
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41DonneeInconnue))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41DonneeInconnue))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleFaitNonReçuDonnéeInconnue:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleFaitNonReçuDonnéeInconnue:
+  # Cas d'essai synthétique (Article R7123-41) : Le fait sur le défaut de versement n'est pas reçu : aucune conclusion, donnée inconnue dans les deux sorties, sans hors-champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu vrai
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Absent
+  définition cas.somme_reclamee égal à Présent contenu 800 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 1 000 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41DonneeInconnue))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41DonneeInconnue))
+
+#[test]
+déclaration champ d'application TestPlafondR7123_41AveugleFaitContraireLEmporteSurFaitNonReçu:
+  cas champ d'application PlafondR7123_41
+
+champ d'application TestPlafondR7123_41AveugleFaitContraireLEmporteSurFaitNonReçu:
+  # Cas d'essai synthétique (Article R7123-41) : Un fait non reçu et un fait contraire : le hors-champ l'emporte, le plafond n'est pas fixé par l'article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.poursuite_par_organisme_securite_sociale égal à Présent contenu vrai
+  définition cas.utilisateur_substitue_a_agence_mannequins égal à Présent contenu faux
+  définition cas.substitution_fondee_sur_insuffisance_caution égal à Présent contenu vrai
+  définition cas.poursuite_vise_remboursement_prestations_sociales égal à Présent contenu vrai
+  définition cas.poursuite_fondee_sur_defaut_versement_cotisations égal à Absent
+  définition cas.somme_reclamee égal à Présent contenu 800 €
+  définition cas.cotisations_dues_salaries_mis_a_disposition égal à Présent contenu 1 000 €
+  assertion (cas.plafond_de_la_somme_reclamee = (PlafondR7123_41HorsChamp))
+  assertion (cas.excedent_non_reclamable = (ExcedentR7123_41HorsChamp))
+
+```
