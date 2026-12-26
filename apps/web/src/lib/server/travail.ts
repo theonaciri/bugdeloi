@@ -318,6 +318,12 @@ const EXEMPLE = `{
   "ambiguites": [], "confirmations": []
 }`
 
+/** Seulement les mots de la peine : « amende » seule sert aussi aux sanctions administratives, déjà nommées par le texte. */
+const PENAL =
+  /(?<![\p{L}])(?:emprisonnement|réclusion|délits?|contraventions?|est puni|sont punis?|est punie|sont punies|peines? d'amende)(?![\p{L}])/iu
+const CONSIGNE_PENALE =
+  '- PÉNAL : ce texte punit un comportement. Il en décrit souvent les seuls faits matériels ; l’intention et les causes d’irresponsabilité relèvent d’autres textes. Nomme les résultats par ce que l’article établit (« faits_décrits_réunis », « peine_prévue_par_le_texte »), jamais « infraction constituée » ni la peine d’une personne. Si le texte pose lui-même l’intention (« sciemment »), reçois-la comme entrée ; sinon ne l’ajoute pas, et dis dans « sens » que le résultat n’en dit rien.'
+
 export function texteTache(
   source: ArticleSource,
   consignes: Consigne[],
@@ -374,6 +380,7 @@ export function texteTache(
     ...TEMOINS.map((t) => `  - ${t}`),
     '  Écris donc une seule règle de hors champ par motif, sans la répéter ailleurs. Une entrée absente veut dire « inconnue », jamais « sans objet » : pour « sans objet », crée une variante.',
     '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, même une habilitation nue, c’est une seconde lecture voulue : relis-le, puis ajoute son identifiant ici.',
+    ...(PENAL.test(segments.map((s) => s.texte).join(' ')) ? [CONSIGNE_PENALE] : []),
     '',
     'RÈGLES : appuie-toi sur ce texte et, s’ils sont fournis, sur les articles liés, jamais sur ta mémoire. N’ajoute aucune condition absente du texte. Une donnée inconnue ne vaut jamais « non ».',
     '',

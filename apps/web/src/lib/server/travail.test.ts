@@ -97,6 +97,35 @@ test('tri et rédaction distinguent le renvoi conditionnel (L7233-5) du calcul',
   }
 })
 
+test('un article pénal rappelle que ses faits matériels ne font pas une culpabilité (#1463)', () => {
+  const consigne = (text: string) =>
+    texteTache(
+      {
+        legiarti: 'LEGIARTI000006904632',
+        num: 'L7123-32',
+        textId: CODES.CT.id,
+        text,
+        html: `<p>${text}</p>`,
+        dateDebut: '2008-05-01',
+        dateFin: null,
+        sha256: sha256Hex(text),
+        sections: [],
+        nota: null,
+      },
+      [],
+    ).includes('- PÉNAL :')
+  for (const t of [
+    'Le fait de fabriquer une carte est puni de six mois d’emprisonnement.',
+    'Est puni de l’amende prévue pour les contraventions de la cinquième classe le fait de ne pas remettre l’attestation.',
+  ])
+    expect(consigne(t)).toBe(true)
+  for (const t of [
+    'L’employeur verse une prime de 100 euros.',
+    'Une amende administrative peut être prononcée.',
+  ])
+    expect(consigne(t)).toBe(false)
+})
+
 test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   const id = lireIdentite({ modele: 'gpt-6-luna', pseudo: 'a b', famille: 'inventée' })
   expect(id).toMatchObject({ pseudo: 'anonymous', famille: 'openai', modele: 'gpt-6-luna' })

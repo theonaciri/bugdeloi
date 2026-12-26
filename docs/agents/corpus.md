@@ -75,6 +75,11 @@ aller-retour de revue. Vérifie ces points **avant** `submit` :
 5. **Périmètre fidèle au texte.** N'élargis pas une définition (« toutes les sommes » au lieu de celles que vise le
    texte). N'ajoute pas de plafond ou de condition que le texte ne prévoit pas. Nomme la catégorie exacte que vise
    chaque 1°, 2°… Conserve les totaux que le texte fixe.
+   - **Pénal : ce que l'article décrit, pas une culpabilité.** Un texte qui punit un comportement en donne souvent les seuls faits
+     matériels ; l'intention et les causes d'irresponsabilité relèvent du droit pénal général (code pénal, art. 121-3). La sortie
+     dit ce qu'elle établit (`FaitsDécritsRéunis`, `PeinePrévueParLeTexte`), jamais `InfractionConstituée` ni « peine encourue par
+     cette personne ». Si le texte pose lui-même une intention (« sciemment », « en connaissance de cause »), c'est une entrée.
+     N'ajoute pas cette condition quand il ne la pose pas : écris dans la fiche que la sortie n'en dit rien (issue #1463).
 6. **Version applicable.** Cite et décris la version LEGI applicable à `date_d_application`, ainsi que celle des
    articles auxquels l'article renvoie, et non la version en vigueur aujourd'hui. Un renvoi vers un article abrogé
    ou renuméroté se décrit comme candidat `REF_MORTE` ou `NUMEROTATION`.
