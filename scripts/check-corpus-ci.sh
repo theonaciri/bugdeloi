@@ -103,7 +103,12 @@ case "$GITHUB_EVENT_NAME" in
   pull_request)
     BASE_SHA=$(bash scripts/check-pr-base.sh "$PR_HEAD_SHA" 2> "$log") || finish FAULT 'base de la PR' "$?"
     ;;
-  push) BASE_SHA=$(git rev-parse --verify HEAD^1 2> "$log") || finish FAULT 'premier parent de main' "$?" ;;
+  # Base calculée une fois pour toutes les machines. Se rabattre ici sur une autre base laisserait un fichier sans contrôle.
+  push)
+    [[ ${BASE_MAIN:-} =~ ^[0-9a-f]{40}$ ]] || finish FAULT 'base de main absente' 2
+    BASE_SHA=$BASE_MAIN
+    git cat-file -e "$BASE_SHA^{commit}" 2> /dev/null || git fetch --quiet --depth=1 origin "$BASE_SHA" 2> "$log" || finish FAULT 'base de main introuvable' 2
+    ;;
   *) BASE_SHA=$(git rev-parse --verify HEAD 2> "$log") || finish FAULT 'instantané de corpus' "$?" ;;
 esac
 

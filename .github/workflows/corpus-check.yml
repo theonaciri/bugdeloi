@@ -29,9 +29,10 @@ permissions:
   pull-requests: write
 
 concurrency:
-  # Sur main, chaque fusion est comparée à celle qui la précède : aucune ne peut remplacer une autre dans la file.
-  group: corpus-check-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  # Un nouvel envoi remplace le contrôle de la même PR. Sur main, un contrôle à la fois : le plus récent en attente remplace les
+  # précédents et se compare au dernier contrôle réussi, donc aucune fusion n'échappe. Le contrôle complet a sa propre file.
+  group: corpus-check-${{ github.event.pull_request.number || github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGE: ghcr.io/theonaciri/bugdeloi-catala@sha256:5f3f6572d073596f3f2b4b3b3ac6205f3743a7bf9cf81720c4d46744f7e48328
@@ -41,8 +42,30 @@ env:
 # Trois sortes de parties tournent en même temps, puis `corpus-check`, seul contrôle exigé, réunit leurs verdicts. Le détail
 # est dans scripts/check-corpus-ci.sh. Changer le nombre de machines : la matrice, et la liste passée à « verdict ».
 jobs:
+  # Une seule base pour toutes les machines, relances comprises : avec deux bases, un fichier pourrait n'échoir à aucune.
+  base:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.base.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: base
+        # Sans dernier contrôle réussi connu, main est contrôlée en entier.
+        run: echo "sha=$(bash scripts/check-main-base.sh || git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   integrite:
     name: Fiches, textes et noyau
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -59,6 +82,8 @@ jobs:
           bun-version: "1.4.5"
       - name: Contrôler
         run: scripts/check-corpus-ci.sh integrite
+        env:
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -71,6 +96,8 @@ jobs:
 
   traductions:
     name: Traductions ${{ matrix.rang }}
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -91,6 +118,8 @@ jobs:
           bun-version: "1.4.5"
       - name: Contrôler
         run: scripts/check-corpus-ci.sh traductions ${{ matrix.rang }} ${{ strategy.job-total }}
+        env:
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -103,6 +132,8 @@ jobs:
 
   oracles:
     name: Oracles ${{ matrix.rang }}
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -123,6 +154,8 @@ jobs:
           bun-version: "1.4.5"
       - name: Contrôler
         run: scripts/check-corpus-ci.sh oracles ${{ matrix.rang }} ${{ strategy.job-total }}
+        env:
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
