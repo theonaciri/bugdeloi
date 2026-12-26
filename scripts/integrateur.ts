@@ -4,6 +4,7 @@
  *
  *   bun scripts/integrateur.ts             # un passage (minuterie bugdeloi-integrateur)
  *   bun scripts/integrateur.ts --dry-run   # montre les décisions, n'écrit rien
+ *   bun scripts/integrateur.ts --retirer   # rend au guichet les fiches mises en cause ; ne fusionne, n'ouvre et ne ferme rien d'autre
  *
  * Chaque fiche a son propre fichier : deux trains ne peuvent pas entrer en conflit. La base dit quelles fiches
  * appartiennent à quel train, et elle est écrite avant tout envoi à GitHub : un passage interrompu se reprend seul.
@@ -224,6 +225,7 @@ export function messageCommit(
 const RACINE = process.env.BUGDELOI_INTEGRATEUR_DIR ?? join(homedir(), '.local/share/bugdeloi/integrateur')
 export const DEPOT = join(RACINE, 'depot')
 const dryRun = process.argv.includes('--dry-run')
+const retraitsSeuls = process.argv.includes('--retirer')
 const log = (message: string) => console.log(`[intégrateur] ${message}`)
 
 function commande(
@@ -1962,6 +1964,23 @@ async function receptions() {
   }
 }
 
+/** Pendant une pause : les remarques sont traitées, rien n'avance. */
+async function retraits() {
+  preparerDepot()
+  const branches = await db
+    .selectDistinct({ train: workSubmission.train })
+    .from(workSubmission)
+    .where(eq(workSubmission.status, 'en_pr'))
+  for (const { train: branche } of branches) {
+    const pr = branche ? lirePr(branche) : undefined
+    if (!branche || pr?.state !== 'OPEN') continue
+    const train = await etatDuTrain(branche, pr)
+    const decision = decider(train)
+    log(`train #${train.number} (${train.fichiers.length} fiches) : ${decision.action}`)
+    if (decision.action === 'retirer' && !dryRun) await retirer(train, decision.paths)
+  }
+}
+
 async function passage() {
   preparerDepot()
   const externes = dryRun ? 0 : await rappelerTraductionsExternes()
@@ -2045,7 +2064,7 @@ async function passage() {
 
 if (import.meta.main) {
   try {
-    await passage()
+    await (retraitsSeuls ? retraits() : passage())
   } finally {
     await client.end({ timeout: 5 })
   }
