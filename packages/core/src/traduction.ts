@@ -14,7 +14,7 @@ import {
   type Segment,
   valeurChiffree,
 } from './fiche.ts'
-import { sha256Hex } from './legi.ts'
+import { LEGI_OPEN_END, sha256Hex } from './legi.ts'
 
 export interface Declaration {
   /** Bloc de déclaration figé par la fiche, sans son champ d'application. */
@@ -181,16 +181,95 @@ const INTERDIT: [RegExp, string][] = [
 const DEBUT = /^\s*(?:#.*\n\s*)*(?:étiquette\s+\S+\s+)?(?:exception\s+(?:\S+\s+)?)?(?:définition|règle)\s/
 const VALEUR_INTERDITE = /```|#|https?:|^\s*$/
 
+/** Nombre de situations possible pour les types finis que l’on sait lire sans interpréter du code.
+ * Les autres types gardent le seuil normal ; les dates d’application ne sont pas des faits d’observation.
+ */
+function domaineFini(type: string, d: Declaration): string[] | null {
+  if (type === 'booléen') return ['vrai', 'faux']
+  if (type.startsWith('optionnel de ')) {
+    const valeurs = domaineFini(type.slice('optionnel de '.length), d)
+    return valeurs ? ['Absent', ...valeurs.map((v) => `Présent contenu ${v}`)] : null
+  }
+  for (const bloc of d.types.split(/\n(?=déclaration )/)) {
+    const lignes = bloc.trim().split('\n')
+    if (lignes[0] !== `déclaration énumération ${type}:`) continue
+    const variantes = lignes.slice(1).map((l) => /^\s*--\s+([\p{L}\p{N}_']+)\s*$/u.exec(l)?.[1])
+    if (variantes.length && variantes.every((v) => v !== undefined)) return variantes as string[]
+  }
+  return null
+}
+
+/** Le minimum ne baisse que si les types prouvent un domaine plus petit (produit cartésien des entrées). */
+export function minimumTests(d: Declaration, aveugle: boolean): number {
+  const plafond = aveugle ? 4 : 3
+  let cardinal = 1
+  for (const e of d.entrees.filter((e) => e.nom !== 'date_d_application')) {
+    const valeurs = domaineFini(e.type, d)
+    if (!valeurs) return plafond
+    cardinal *= valeurs.length
+    if (cardinal >= plafond) return plafond
+  }
+  return cardinal
+}
+
+type VersionTest = Pick<Assemblage, 'dateDebut' | 'dateFin'>
+
+/** Catala accepte des expressions, mais un cas d’essai fini doit donner une valeur littérale. */
+function valeurFinie(v: string, type: string, d: Declaration): string | null {
+  const domaine = domaineFini(type, d)
+  if (!domaine) return v.replace(/\s+/g, ' ').trim()
+  if (type.startsWith('optionnel de ')) {
+    if (v === 'Absent' || v === 'optionnel.Absent') return 'Absent'
+    const m = /^(?:optionnel\.)?Présent contenu (.+)$/u.exec(v)
+    const interne = m?.[1] ? valeurFinie(m[1], type.slice('optionnel de '.length), d) : null
+    return interne !== null ? `Présent contenu ${interne}` : null
+  }
+  const prefixe = `${type}.`
+  const nom = v.startsWith(prefixe) ? v.slice(prefixe.length) : v
+  return domaine.includes(nom) ? nom : null
+}
+
+function dateDansVersion(valeur: string, version: VersionTest): boolean {
+  const date = /^\|(\d{4}-\d{2}-\d{2})\|$/.exec(valeur)?.[1]
+  if (!date) return false
+  const time = Date.parse(date)
+  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== date) return false
+  return (
+    date >= version.dateDebut &&
+    (!version.dateFin || version.dateFin === LEGI_OPEN_END || date < version.dateFin)
+  )
+}
+
+const LITTERAL_INFRAJOUR =
+  /(?<![\p{L}\p{N}_])\d+(?:[,.]\d+)?\s+(?:heures?|minutes?|secondes?)(?![\p{L}\p{N}_])/iu
+
+/** Même situation indépendamment du nom, des résultats attendus ou de l'ordre des champs. */
+function signatureSituation(t: TestForm, d: Declaration): string | null {
+  const champs = d.entrees.filter((e) => e.nom !== 'date_d_application')
+  const toutFini = champs.every((e) => domaineFini(e.type, d))
+  const valeurs = champs.map((e) => {
+    const v = t.entrees[e.nom] ?? (e.type.startsWith('optionnel') ? 'Absent' : '')
+    if (!v) return null
+    const canon = valeurFinie(v, e.type, d)
+    return canon ?? (toutFini ? null : v.replace(/\s+/g, ' ').trim())
+  })
+  return valeurs.every((v) => v !== null) ? JSON.stringify(valeurs) : null
+}
+
 function controlerTests(
   tests: TestForm[],
   d: Declaration,
   minimum: number,
+  version: VersionTest | undefined,
   refuse: (code: string, message: string) => void,
 ) {
-  if (tests.length < minimum) refuse('TESTS_INSUFFISANTS', `Donne au moins ${minimum} tests différents.`)
   const entrees = new Map(d.entrees.map((e) => [e.nom, e]))
   const resultats = new Set(d.resultats.map((r) => r.nom))
   const noms = new Set<string>()
+  const situations = new Set<string>()
+  const toutFini = d.entrees
+    .filter((e) => e.nom !== 'date_d_application')
+    .every((e) => domaineFini(e.type, d))
   for (const [i, t] of tests.entries()) {
     const ou = `Test ${i + 1} « ${t.nom || 'sans nom'} »`
     const nom = nomType(t.nom)
@@ -211,6 +290,19 @@ function controlerTests(
     for (const e of d.entrees)
       if (e.nom !== 'date_d_application' && !(e.nom in t.entrees) && !e.type.startsWith('optionnel'))
         refuse('ENTREE_MANQUANTE', `${ou} : donne une valeur à « ${e.nom} » (${e.type}).`)
+    const date = t.entrees.date_d_application
+    if (version && date !== undefined && !dateDansVersion(date, version))
+      refuse(
+        'DATE_TEST_HORS_VERSION',
+        `${ou} : date_d_application doit être une date littérale de la version, du ${version.dateDebut}${version.dateFin && version.dateFin !== LEGI_OPEN_END ? ` au ${version.dateFin} exclu` : ' sans fin connue'}. Si elle est omise, le serveur met |${version.dateDebut}|. Une date d’observation est une autre entrée.`,
+      )
+    const situation = signatureSituation(t, d)
+    if (situation !== null) situations.add(situation)
+    else if (toutFini)
+      refuse(
+        'VALEUR_INVALIDE',
+        `${ou} : écris les valeurs finies littéralement (vrai, faux, Absent, Présent contenu … ou variante), sans expression.`,
+      )
     if (Object.keys(t.resultats).length === 0)
       refuse('TEST_SANS_RESULTAT', `${ou} : donne au moins un résultat attendu.`)
     for (const [k, v] of Object.entries(t.resultats)) {
@@ -223,6 +315,11 @@ function controlerTests(
         refuse('VALEUR_INVALIDE', `${ou} : valeur attendue de « ${k} » vide ou interdite.`)
     }
   }
+  if (situations.size < minimum)
+    refuse(
+      'TESTS_INSUFFISANTS',
+      `Donne au moins ${minimum} situations d’entrée différentes (hors date_d_application). ${situations.size} reconnue(s). Renommer un test ou omettre une entrée optionnelle au lieu d’écrire Absent ne crée pas une situation.`,
+    )
   for (const r of resultats)
     if (!tests.some((t) => r in t.resultats)) refuse('RESULTAT_NON_TESTE', `Aucun test ne contrôle « ${r} ».`)
 }
@@ -234,11 +331,28 @@ export function controlerTraduction(
   segments: Segment[],
   mesures: Mesure[],
   aveugle = false,
+  version?: VersionTest,
 ): Erreur[] {
   const erreurs: Erreur[] = []
   const refuse = (c: string, message: string) => erreurs.push({ code: c, message })
-  controlerTests(form.tests, d, aveugle ? 4 : 3, refuse)
-  if (aveugle) return erreurs
+  controlerTests(form.tests, d, minimumTests(d, aveugle), version, refuse)
+  const expressions = [
+    ...form.regles.map((r) => r.code.replace(/#.*/g, '')),
+    ...form.tests.flatMap((t) => [...Object.values(t.entrees), ...Object.values(t.resultats)]),
+  ]
+  if (expressions.some((v) => LITTERAL_INFRAJOUR.test(v)))
+    refuse(
+      'DUREE_INFRAJOUR',
+      'Catala ne représente pas les heures, minutes ni secondes avec le type durée. Pour une quantité infrajournalière, utilise une valeur entière (ou décimale exacte si nécessaire), dans une unité fixée par la fiche. Ne remplace pas 24 heures par un jour civil. Si l’interface date/durée ne permet pas de distinguer deux instants légaux, dépose alerte_fiche avec le contre-exemple.',
+    )
+  if (aveugle) {
+    if (form.regles.length || form.internes.length)
+      refuse(
+        'TEST_PROGRAMME_INTERDIT',
+        'Cette tâche est un test aveugle. Le serveur conserve le programme du traducteur ; ne dépose ni règles ni variables internes. Si la fiche est insuffisante, dépose seulement alerte_fiche.',
+      )
+    return erreurs
+  }
 
   const connus = new Set(segments.map((s) => s.id))
   const internes = new Set<string>()
@@ -293,7 +407,16 @@ export function controlerTraduction(
   for (const m of mesures) {
     if (!m.borne || !cites.has(m.segment)) continue
     const essais = form.tests.filter((t) => t.mesures.includes(m.id))
-    if (essais.length < 2) {
+    const casBorne = essais.flatMap((t) => {
+      const faits = signatureSituation(t, d)
+      if (faits === null) return []
+      // Une borne légale peut varier selon une date explicite au sein d'une même version.
+      const date = d.entrees.some((e) => e.nom === 'date_d_application')
+        ? (t.entrees.date_d_application ?? (version ? `|${version.dateDebut}|` : 'date par défaut'))
+        : ''
+      return [JSON.stringify([faits, date])]
+    })
+    if (new Set(casBorne).size < 2) {
       refuse(
         'BORNE_SANS_TEST',
         `${m.id} « ${m.texte} » : il faut au moins deux tests avec mesures ["${m.id}"], l'un exactement à cette borne, l'autre juste à côté.`,
@@ -478,7 +601,7 @@ export function assembler(
 ): string {
   const article = `Article ${a.num}`
   const datee = d.entrees.some((e) => e.nom === 'date_d_application')
-  const fin = a.dateFin && !a.dateFin.startsWith('2999') ? a.dateFin : null
+  const fin = a.dateFin && a.dateFin !== LEGI_OPEN_END ? a.dateFin : null
   const champ = [
     ...d.champ,
     ...form.internes.map(

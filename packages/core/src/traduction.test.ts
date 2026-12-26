@@ -8,6 +8,7 @@ import {
   lireAlerte,
   lireDeclaration,
   lireTraduction,
+  minimumTests,
   sansHomonymes,
 } from './traduction.ts'
 
@@ -123,7 +124,10 @@ test('refuse un résultat non défini, une borne non testée et du code hors de 
         regles: [...juste.regles, { segments: ['A1'], sens: 'Une règle quelconque.', code }],
       }),
     ).toContain('CODE_INTERDIT')
-  const loin = juste.tests.map((t) => ({ ...t, entrees: { ...t.entrees, revenu: 'Présent contenu 25 €' } }))
+  const loin = juste.tests.map((t, i) => ({
+    ...t,
+    entrees: { ...t.entrees, revenu: `Présent contenu ${25 + i} €` },
+  }))
   expect(codes({ ...juste, tests: loin })).toContain('BORNE_INEXACTE')
   const sans = juste.tests.map((t) => ({ ...t, entrees: {} }))
   expect(codes({ ...juste, tests: sans })).toContain('ENTREE_MANQUANTE')
@@ -149,8 +153,18 @@ test('rend aux tests les noms exacts de l’interface', () => {
 })
 
 test('le second agent ne rend que des tests', () => {
-  const tests = [...juste.tests, { ...juste.tests[0], nom: 'autre cas' }]
+  const tests = [
+    ...juste.tests,
+    {
+      ...juste.tests[0],
+      nom: 'autre cas',
+      entrees: { ...juste.tests[0]?.entrees, revenu: 'Présent contenu 1 501 €' },
+    },
+  ]
   expect(codes({ tests }, true)).toEqual([])
+  expect(codes({ tests, regles: juste.regles }, true)).toContain('TEST_PROGRAMME_INTERDIT')
+  expect(codes({ tests, internes: juste.internes }, true)).toContain('TEST_PROGRAMME_INTERDIT')
+  expect(codes({ tests, regles: [], internes: [] }, true)).toEqual([])
   const fichier = assembler(article, d, lireTraduction(juste), lireTraduction({ tests }).tests)
   expect(fichier).toContain('TestCgiA1AveugleAutreCas')
 })
@@ -177,4 +191,120 @@ test('une alerte sur la fiche est gardée telle quelle, comparaisons comprises',
   expect(lireAlerte(null)).toBeNull()
   expect(lire('x'.repeat(5_000))).toHaveLength(2_000)
   expect(lire('ok\u202Eedutitni\u200B fin')).toBe('ok edutitni fin')
+})
+
+test('Le minimum s’adapte au domaine fini et ne compte pas des renommages', () => {
+  const d = lireDeclaration(`déclaration champ d'application UnCas:
+  entrée date_d_application contenu date
+  entrée accepte contenu optionnel de booléen
+  résultat sortie contenu booléen`)
+  if (!d) throw new Error('Interface')
+  const version = { dateDebut: '2008-05-01', dateFin: '2009-01-01' }
+  const cas = (nom: string, valeur?: string, date?: string) => ({
+    nom,
+    sens: 'Cas de la situation légale',
+    entrees: { ...(valeur ? { accepte: valeur } : {}), ...(date ? { date_d_application: date } : {}) },
+    resultats: { sortie: 'vrai' },
+  })
+  const controle = (tests: unknown[]) =>
+    controlerTraduction(lireTraduction({ tests }), d, [], [], true, version).map((e) => e.code)
+  expect(minimumTests(d, true)).toBe(3)
+  const testes = [cas('absent'), cas('vrai', 'Présent contenu vrai'), cas('faux', 'Présent contenu faux')]
+  expect(controle(testes)).toEqual([])
+  expect(
+    controle([
+      cas('un'),
+      cas('deux', 'Absent'),
+      cas('trois', 'Absent', '|2008-06-01|'),
+      cas('quatre', 'Présent contenu vrai'),
+    ]),
+  ).toContain('TESTS_INSUFFISANTS')
+  expect(
+    controle([cas('un'), cas('deux', 'Présent contenu vrai'), cas('trois', 'Présent contenu 1 = 1')]),
+  ).toContain('VALEUR_INVALIDE')
+  expect(controle([cas('un', 'Absent', '|2009-01-01|'), ...testes.slice(1)])).toContain(
+    'DATE_TEST_HORS_VERSION',
+  )
+  expect(controle([cas('un', 'Absent', '|2008-02-31|'), ...testes.slice(1)])).toContain(
+    'DATE_TEST_HORS_VERSION',
+  )
+  expect(controle([cas('un', 'Absent', '|2008-12-31|'), ...testes.slice(1)])).toEqual([])
+  const fichier = assembler({ ...article, ...version }, d, lireTraduction({ tests: testes }))
+  expect(fichier).toContain('définition cas.date_d_application égal à |2008-05-01|')
+})
+
+test('Un produit fini et un domaine ouvert ne sont pas abaissés à tort', () => {
+  const d = lireDeclaration(`déclaration énumération Choix:
+  -- Oui
+  -- Non
+
+déclaration champ d'application Cas:
+  entrée date_d_application contenu date
+  entrée cas contenu optionnel de Choix
+  résultat sortie contenu booléen`)
+  if (!d) throw new Error('Interface')
+  expect(minimumTests(d, true)).toBe(3)
+  expect(minimumTests({ ...d, entrees: [...d.entrees, { nom: 'autre', type: 'booléen' }] }, true)).toBe(4)
+  expect(minimumTests({ ...d, entrees: [{ nom: 'n', type: 'entier' }] }, true)).toBe(4)
+  expect(minimumTests({ ...d, entrees: [{ nom: 'n', type: 'booléen' }] }, true)).toBe(2)
+})
+
+test('Les littéraux infrajournaliers sont refusés sans transformer les heures en jours', () => {
+  expect(
+    codes({
+      ...juste,
+      regles: [{ ...juste.regles[0], code: 'définition sous_plafond égal à 24 heures' }, juste.regles[1]],
+    }),
+  ).toContain('DUREE_INFRAJOUR')
+  expect(
+    codes({
+      ...juste,
+      tests: juste.tests.map((t, i) =>
+        i === 0 ? { ...t, entrees: { ...t.entrees, revenu: 'Présent contenu 30 minutes' } } : t,
+      ),
+    }),
+  ).toContain('DUREE_INFRAJOUR')
+  expect(
+    codes({
+      ...juste,
+      regles: [
+        { ...juste.regles[0], code: `${juste.regles[0]?.code}\n  # Délai du texte : 24 heures` },
+        juste.regles[1],
+      ],
+    }),
+  ).not.toContain('DUREE_INFRAJOUR')
+})
+
+test('Une borne datée peut varier selon la date d’application dans la version', () => {
+  const d = lireDeclaration(`déclaration champ d'application SeuilDate:
+  entrée date_d_application contenu date
+  résultat sortie contenu booléen`)
+  if (!d) throw new Error('Interface')
+  const segments = decouper('<p>À compter du 1er janvier 2020, le droit est ouvert.</p>')
+  const mesures = [{ id: 'M1', segment: 'A1', texte: '1er janvier 2020', borne: true }]
+  const code = lireTraduction({
+    regles: [
+      {
+        segments: ['A1'],
+        sens: 'La date décide de l’ouverture du droit.',
+        code: 'définition sortie égal à date_d_application >= |2020-01-01|',
+      },
+    ],
+    tests: ['|2019-12-31|', '|2020-01-01|'].map((date, i) => ({
+      nom: `cas${i}`,
+      sens: 'Cas limite de la date.',
+      mesures: ['M1'],
+      entrees: { date_d_application: date },
+      resultats: { sortie: i === 1 },
+    })),
+  })
+  const version = { dateDebut: '2019-01-01', dateFin: '2021-01-01' }
+  expect(controlerTraduction(code, d, segments, mesures, false, version)).toEqual([])
+  const doublons = {
+    ...code,
+    tests: code.tests.map((t) => ({ ...t, entrees: { date_d_application: '|2020-01-01|' } })),
+  }
+  expect(controlerTraduction(doublons, d, segments, mesures, false, version).map((e) => e.code)).toContain(
+    'BORNE_SANS_TEST',
+  )
 })

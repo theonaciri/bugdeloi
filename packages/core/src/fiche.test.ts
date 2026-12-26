@@ -749,6 +749,20 @@ test('un renvoi conditionnel et une assimilation restent dans la fiche, sans int
   expect(rendre({ ...os, dateDebut: '2021-01-01' }, form, { ...options, cibles }).content).toContain(
     'R243-59 = LEGIARTI000000000001',
   )
+  // Un lien vers une ancienne version ne résout pas le numéro en son homonyme courant.
+  const premiere = cibles[0]
+  if (!premiere) throw new Error('Cible absente')
+  const historiques = [
+    { ...premiere, dateDebut: '1980-01-01', horsProjection: true, dateProjection: '2020-01-01' },
+    ...cibles.slice(1),
+  ]
+  expect(rendre(s, form, { ...options, cibles: historiques }).content).toContain(
+    'R243-59 : renvoi non résolu (lien LEGI vers LEGIARTI000000000001, version du 1980-01-01, non en vigueur à la projection)',
+  )
+  // Même une lignée commune ne permet pas de résoudre un alinéa déplacé : conserve le diagnostic #1274.
+  expect(rendre(os, form, { ...options, cibles: historiques }).content).toContain(
+    'R243-59 : renvoi non résolu (identité temporelle de subdivision à vérifier)',
+  )
   // Une raison qui nie une appréciation ne doit pas ouvrir de traduction.
   const nie = {
     ...form,
@@ -802,4 +816,39 @@ test('« il a 5 ans » et « article 1er » ne demandent aucune citation impossi
     ],
   })
   expect(controler(form, parts, []).map((e) => e.code)).toEqual([])
+})
+
+test('Un champ qui prétend représenter des heures ne peut pas être une durée ou une simple date', () => {
+  for (const c of [
+    { nom: 'délai_heures', type: 'durée', sens: 'Le délai en heures' },
+    { nom: 'délai', type: 'durée', sens: 'Nombre d’heures entre les deux événements.' },
+    { nom: 'instant', type: 'fait_date', sens: 'Date et heure de la notification.' },
+  ])
+    expect(codes({ ...juste, entrees: [...juste.entrees, c] })).toContain('DUREE_INFRAJOUR')
+  expect(
+    codes({
+      ...juste,
+      entrees: [
+        ...juste.entrees,
+        { nom: 'délai_heures', type: 'entier', sens: 'Nombre d’heures entre les deux événements.' },
+      ],
+    }),
+  ).not.toContain('DUREE_INFRAJOUR')
+})
+
+test('Une date civile et une heure séparée restent possibles dans le même formulaire', () => {
+  const entrees = [
+    ...juste.entrees,
+    {
+      nom: 'date_notification',
+      type: 'date',
+      sens: 'Jour civil de la notification ; la date et heure complètes viennent des deux entrées.',
+    },
+    {
+      nom: 'heure_notification',
+      type: 'entier',
+      sens: 'Heure exacte de notification en minutes depuis minuit.',
+    },
+  ]
+  expect(codes({ ...juste, entrees })).not.toContain('DUREE_INFRAJOUR')
 })

@@ -5,8 +5,10 @@ import {
   type FicheForm,
   GENRES,
   relever,
+  type Segment,
   USAGES,
 } from '@bugdeloi/core/fiche'
+import { citationsLitterales } from '@bugdeloi/core/renvois'
 
 // Même frontière pour le tri et la rédaction : la présence d'une condition ne transforme pas un effet en calcul.
 export const CLASSE_CALCULABLE =
@@ -16,8 +18,22 @@ export const CLASSE_CALCULABLE =
 export const CLASSES_SANS_CALCUL = [
   '  effet = change le droit sans rien calculer : obligation, interdiction, assimilation, affectation d’une charge, séparation imposée, sanction, ou renvoi qui rend d’autres dispositions applicables à des personnes ou à une situation. Un passage qui fixe un montant, un taux, un seuil ou un délai est calculable, pas effet.',
   '  hors_perimetre = aucun effet : annonce, habilitation nue (« un décret fixe les modalités »), présentation. Un renvoi conditionnel n’est jamais hors_perimetre. En cas de doute, ce n’est pas hors_perimetre.',
-  `- effets : un élément ou plus par segment « effet » : {"segment":"A2","genre":"extension","personnes":"qui est visé","condition":"quand, ou vide si le texte n’en pose aucune","effet":"ce que cela impose ou change","articles":["R. 331-5"]}. genre : ${GENRES.join(' | ')}. articles : les dispositions visées, recopiées mot pour mot du segment, ou []. Chaque article que le segment nomme doit y figurer. Pour le genre « extension », la liste n’est jamais vide : sans numéro d’article, recopie les mots qui désignent les dispositions étendues (« la section 4 du chapitre 2 du présent titre », « les mêmes dispositions »). Les numéros nus comptent aussi, chacun séparément, quand le texte cite les articles d’un règlement européen, d’une loi ou d’un décret (« 2 », « 1er »).`,
+  `- effets : un élément ou plus par segment « effet » : {"segment":"A2","genre":"extension","personnes":"qui est visé","condition":"quand, ou vide si le texte n’en pose aucune","effet":"ce que cela impose ou change","articles":["R. 331-5"]}. genre : ${GENRES.join(' | ')}. articles : les dispositions visées, recopiées mot pour mot du segment, ou []. Chaque référence que le segment nomme doit être couverte ; une formule groupée recopiée d’un bloc (par ex. « 4, 5 et 6 » ou « L. 1 à L. 3 ») suffit. Pour une plage, ne développe pas les articles intermédiaires. Réutilise les formulations littérales proposées ci-dessous, ou recopie une expression littérale plus complète qui conserve la condition ou la subdivision. Pour le genre « extension », la liste n’est jamais vide : sans numéro d’article, recopie les mots qui désignent les dispositions étendues (« la section 4 du chapitre 2 du présent titre », « les mêmes dispositions »). Un numéro ou préfixe absent du texte ne doit jamais être ajouté : « L. 1, 2 et 3 » peut rester en une seule chaîne. Ne résous pas toi-même un numéro en LEGIARTI.`,
 ]
+
+/** Affiche les citations reconnues, telles que le validateur les lit. Le texte officiel reste la source. */
+export function formulationsEffets(segments: Segment[]): string[] {
+  const lues = segments.flatMap((s) => {
+    const cites = citationsLitterales(s.texte)
+    return cites.length ? [`  [${s.id}] articles : ${JSON.stringify(cites)}`] : []
+  })
+  return lues.length
+    ? [
+        '  Formulations reconnues (si ce segment est classé effet ; complète si le texte désigne d’autres dispositions) :',
+        ...lues,
+      ]
+    : []
+}
 
 /**
  * Classement initial, seul travail confié aux petits modèles (décision du mainteneur du 22/12/2026). Ils lisent le texte et
@@ -44,6 +60,7 @@ export function texteTri(source: ArticleSource): string {
       ? `- mesures : [{id, usage, explication}], une par mesure : ${mesures.map((m) => `${m.id} = « ${m.texte} » (${m.segment})`).join(' ; ')}. usage : ${USAGES.join(' | ')}.`
       : '- mesures : [], le texte n’en contient aucune.',
     ...CLASSES_SANS_CALCUL,
+    ...formulationsEffets(segments),
     '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, même une habilitation nue, c’est une seconde lecture voulue : relis-le, puis ajoute son identifiant.',
     '',
     'Appuie-toi sur ce texte seul, jamais sur ta mémoire.',

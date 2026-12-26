@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { nomType } from '@bugdeloi/core/fiche'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import { resoudre } from '@bugdeloi/core/renvois'
 import { DEBUT_AVEUGLES, empreinteFichier, testsEffaces, testsPublies } from '@bugdeloi/core/traduction'
 import {
   articleStatus,
@@ -21,6 +22,7 @@ import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
 import { rappelerSansCritique, rappelerTraductionsExternes } from '../../../../../scripts/integrateur.ts'
+import { articlesLies, ciblesDe, texteLies } from './articles-lies.ts'
 import { claimTask, nouvelleTraductionRelue } from './desk.ts'
 import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
@@ -89,6 +91,7 @@ test('tri et rédaction distinguent le renvoi conditionnel (L7233-5) du calcul',
   for (const prompt of [texteTri(source), texteTache(source, [])]) {
     expect(prompt).toContain(CLASSE_CALCULABLE)
     expect(prompt).toContain('même conditionnelle')
+    expect(prompt).toContain('[A1] articles : ["L. 7233-4"]')
     expect(prompt).toContain('CT L7233-5 étend L7233-4')
     expect(prompt).not.toContain('calculable = fixe une condition')
   }
@@ -627,7 +630,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     }
   })
 
-  test('l’agent reçoit en vigueur les articles cités et ceux de sa section qui le citent', async () => {
+  test('l’agent reçoit la version liée exacte, une projection distincte et les voisins', async () => {
     const article = (suffixe: string, num: string, texte: string, change: object = {}) => ({
       id: `LEGIARTI9991000009${suffixe}`,
       textId: CODES.CT.id,
@@ -681,17 +684,110 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       const { t, bail } = await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
       const code = CODES.CT.title
       expect(t).toContain(
-        `- L1-2, ${code} (${cite}, version du 2021-01-01), cité par l’article ; le lien officiel vise une autre version, ${vieux} : CITÉ.`,
+        `- L1-2, ${code} (${vieux}, version du 2019-01-01 au 2021-01-01 exclu), CIBLE EXACTE du lien LEGI, non en vigueur à la projection`,
       )
-      expect(t).toContain(`- L1-3, ${code} (${voisin}, version du 2021-01-01), renvoie à l’article : VOISIN`)
+      expect(t).toContain(`https://www.legifrance.gouv.fr/codes/article_lc/${vieux}`)
+      expect(t).toContain(`SHA-256 du texte normalisé complet : ${sha256Hex('ANCIENNE VERSION.')}`)
+      expect(t).toContain('Extrait : ANCIENNE VERSION.')
+      expect(t).toContain(
+        `- L1-2, ${code} (${cite}, version du 2021-01-01), AUTRE TEXTE EN VIGUEUR, non visé par le lien LEGI (${vieux}) : même numéro, identité de lignée non établie`,
+      )
+      expect(t).toContain(`- L1-3, ${code} (${voisin}, version du 2021-01-01), renvoie à l’article`)
       expect(t).toContain('mot […]')
       expect(t.split('CITÉ.')).toHaveLength(2)
-      for (const absent of ['ANCIENNE VERSION', 'LOINTAIN', 'MODIFICATEUR']) expect(t).not.toContain(absent)
+      for (const absent of ['LOINTAIN', 'MODIFICATEUR']) expect(t).not.toContain(absent)
+      const src = {
+        legiarti: id,
+        num: 'L1-1',
+        textId: CODES.CT.id,
+        dateDebut: '2020-01-01',
+        dateFin: null,
+        html,
+        text,
+        sha256: sha256Hex(text),
+        sections: [],
+        nota: null,
+      }
+      const exactes = await ecrire((tx) => ciblesDe(tx, src))
+      expect(exactes).toHaveLength(1)
+      expect(exactes[0]).toMatchObject({ legiarti: vieux, horsProjection: true, dateDebut: '2019-01-01' })
+      expect(exactes[0]?.dateProjection).toBeUndefined()
+      await ecrire(async (tx) => {
+        for (const articleId of [vieux, cite])
+          await tx
+            .update(legalArticle)
+            .set({ versionIds: [vieux, cite] })
+            .where(eq(legalArticle.id, articleId))
+      })
+      const memeLignee = await ecrire((tx) => ciblesDe(tx, src))
+      expect(memeLignee[0]).toMatchObject({
+        legiarti: vieux,
+        horsProjection: true,
+        dateProjection: '2021-01-01',
+      })
+      await ecrire((tx) =>
+        tx.update(legalArticle).set({ contentText: 'TEXTE ERRONÉ.' }).where(eq(legalArticle.id, vieux)),
+      )
+      const incoherent = await ecrire((tx) => ciblesDe(tx, src))
+      expect(incoherent[0]).toMatchObject({ legiarti: vieux, integriteIncertaine: true })
+      const extraits = await ecrire((tx) => articlesLies(tx, src))
+      expect(extraits.find((a) => a.legiarti === vieux)).toMatchObject({
+        integriteIncertaine: true,
+        texte: 'NON FOURNI : contenu absent ou empreinte incohérente',
+      })
+      await ecrire((tx) =>
+        tx.update(legalArticle).set({ contentText: 'ANCIENNE VERSION.' }).where(eq(legalArticle.id, vieux)),
+      )
+
+      // Un lien officiel absent ne disparaît pas du contexte et ne rend pas une autre cible artificiellement unique.
+      const absent = 'LEGIARTI999100000999'
+      const lire = (cibles: Awaited<ReturnType<typeof ciblesDe>>) =>
+        resoudre('L1-2', "l'article L. 1-2", src.textId, cibles)
+      await ecrire(async (tx) => {
+        // Cible courante unique avant insertion du lien manquant : elle serait effectivement résolue.
+        await tx
+          .update(legalLink)
+          .set({ targetId: cite })
+          .where(and(eq(legalLink.articleId, id), eq(legalLink.targetId, vieux)))
+      })
+      try {
+        expect(lire(await ecrire((tx) => ciblesDe(tx, src)))?.legiarti).toBe(cite)
+        await ecrire((tx) => tx.insert(legalLink).values({ ...lien(id, absent), targetNum: 'L1-2' }))
+        const incomplètes = await ecrire((tx) => ciblesDe(tx, src))
+        expect(incomplètes.find((a) => a.legiarti === absent)).toMatchObject({
+          cibleNonChargee: true,
+          num: 'L1-2',
+        })
+        expect(lire(incomplètes)).toBeNull()
+        const contexte = texteLies(await ecrire((tx) => articlesLies(tx, src)))
+        expect(contexte).toContain(`CIBLE EXACTE NON CHARGÉE : ${absent}, numéro déclaré par le lien : L1-2`)
+        expect(contexte).toContain('date, texte et empreinte inconnus')
+        await ecrire((tx) =>
+          tx.update(legalLink).set({ targetNum: null }).where(eq(legalLink.targetId, absent)),
+        )
+        expect(lire(await ecrire((tx) => ciblesDe(tx, src)))).toBeNull()
+        await ecrire((tx) =>
+          tx.update(legalLink).set({ targetNum: 'L9-99' }).where(eq(legalLink.targetId, absent)),
+        )
+        expect(lire(await ecrire((tx) => ciblesDe(tx, src)))?.legiarti).toBe(cite)
+      } finally {
+        await ecrire(async (tx) => {
+          await tx.delete(legalLink).where(eq(legalLink.targetId, absent))
+          await tx
+            .update(legalLink)
+            .set({ targetId: vieux })
+            .where(and(eq(legalLink.articleId, id), eq(legalLink.targetId, cite)))
+        })
+      }
+
       // Le voisin change après la rédaction : le critique juge sur les mêmes extraits que l'auteur.
       const suite = await appeler('deposer_travail', { bail, formulaire: form() })
       expect(suite.t).toContain('ACCEPTÉ')
       await ecrire((tx) =>
-        tx.update(legalArticle).set({ contentText: 'VOISIN MODIFIÉ.' }).where(eq(legalArticle.id, voisin)),
+        tx
+          .update(legalArticle)
+          .set({ contentText: 'VOISIN MODIFIÉ.', textSha256: sha256Hex('VOISIN MODIFIÉ.') })
+          .where(eq(legalArticle.id, voisin)),
       )
       const deux = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
       expect(deux.t).toContain('VOISIN : le délai')
@@ -710,7 +806,10 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       const corrigee = await appeler('deposer_travail', { bail: trois.bail, formulaire: form() })
       expect(corrigee.t).toContain('ACCEPTÉ')
       await ecrire((tx) =>
-        tx.update(legalArticle).set({ contentText: 'VOISIN ENCORE.' }).where(eq(legalArticle.id, voisin)),
+        tx
+          .update(legalArticle)
+          .set({ contentText: 'VOISIN ENCORE.', textSha256: sha256Hex('VOISIN ENCORE.') })
+          .where(eq(legalArticle.id, voisin)),
       )
       const critique = await appeler('prendre_travail', {
         modele: 'gpt-6.3-astra',
@@ -722,6 +821,18 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     } finally {
       // Un agent qui rend ou dépose reçoit aussitôt une autre tâche, parfois l'un de ces articles.
       await ecrire((tx) => tx.delete(deskTask).where(like(deskTask.id, 'analyst-LEGIARTI9991000009%')))
+      // Les liens sortants n'ont pas de FK sur targetId : retirer les liens fictifs avant leurs cibles.
+      await ecrire((tx) =>
+        tx.delete(legalLink).where(
+          and(
+            eq(legalLink.articleId, id),
+            inArray(
+              legalLink.targetId,
+              autres.map((a) => a.id),
+            ),
+          ),
+        ),
+      )
       await ecrire((tx) =>
         tx.delete(legalArticle).where(
           inArray(
@@ -1828,7 +1939,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       return (
         c &&
         c.declaration.resultats.length === 1 &&
-        c.declaration.entrees.some((e) => e.nom !== 'date_d_application') &&
+        c.declaration.entrees.filter((e) => e.nom !== 'date_d_application').length === 1 &&
+        c.declaration.entrees.some((e) => e.type === 'optionnel de booléen') &&
         c.declaration.entrees.reduce((total, e) => total + e.nom.length + 36, 0) <= 260 &&
         !nomDejaPris(c.declaration) &&
         c.declaration.entrees.every((e) => e.type.startsWith('optionnel') || e.nom === 'date_d_application')
@@ -1849,10 +1961,11 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     const tache = `translate-${spec.legiarti}-v1`
     const texteLoi = 'Le droit est ouvert.'
     const resultat = contrat.declaration.resultats[0]?.nom ?? ''
-    const tests = ['un', 'deux', 'trois', 'quatre'].map((nom) => ({
-      nom,
+    const entree = contrat.declaration.entrees.find((e) => e.nom !== 'date_d_application')?.nom ?? ''
+    const tests = ['Absent', 'Présent contenu vrai', 'Présent contenu faux'].map((valeur, i) => ({
+      nom: ['un', 'deux', 'trois'][i] ?? '',
       sens: 'Cas calculé depuis le texte.',
-      entrees: {},
+      entrees: { [entree]: valeur },
       resultats: { [resultat]: 'Absent' },
     }))
     const code = {
@@ -1947,6 +2060,7 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       const role = 'traduire'
       const un = await appeler('prendre_travail', { modele: 'muse', role })
       expect(un.t).toContain('INTERFACE FIGÉE')
+      expect(un.t).toContain('le serveur ajoute |2020-01-01|')
       echec = 'article.catala_fr:12.4-59 Assertion failed: Absent ≠ Présent contenu vrai\n 2 / 3 tests passed'
       const refus = await appeler('deposer_travail', { bail: un.bail, formulaire: code })
       expect(refus.t).toContain('Absent ≠ Présent contenu vrai')
@@ -1959,7 +2073,18 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       )
       const deux = await appeler('prendre_travail', { modele: 'claude-duet', role })
       expect(deux.t).toContain('tu ne le vois pas')
+      expect(deux.t).toContain('au moins 3 situations')
+      expect(deux.t).toContain('le serveur ajoute |2020-01-01|')
       expect(deux.t).not.toContain(`définition ${resultat} égal à Absent`)
+      const refusProgramme = await appeler('deposer_travail', { bail: deux.bail, formulaire: code })
+      expect(refusProgramme.t).toContain('Cette tâche est un test aveugle')
+      const refusDate = await appeler('deposer_travail', {
+        bail: deux.bail,
+        formulaire: {
+          tests: tests.map((t) => ({ ...t, entrees: { ...t.entrees, date_d_application: '|2008-01-01|' } })),
+        },
+      })
+      expect(refusDate.t).toContain('date_d_application doit être une date littérale de la version')
       echec = 'Assertion failed: désaccord'
       await appeler('deposer_travail', {
         bail: deux.bail,
