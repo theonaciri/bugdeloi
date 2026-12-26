@@ -1,0 +1,344 @@
+#### Article R123-17|LEGIARTI000006905000
+
+Le conseil d'administration ne peut valablement délibérer que lorsque la majorité des membres en exercice assiste à la séance. Si ce nombre n'est pas atteint, une nouvelle convocation est adressée aux membres du conseil dans les conditions prévues à l'article R. 123-16. Le conseil peut alors délibérer quel que soit le nombre des membres présents.
+
+Interface `ConseilAdministrationR123_17@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération ConvocationR123_17:
+  -- ConvocationInitialeR123_17
+  -- NouvelleConvocationAprèsDéfautDeQuorumR123_17
+
+déclaration énumération DélibérationR123_17:
+  -- DélibérationValableR123_17
+  -- DélibérationNonValableR123_17
+  -- DonnéeInconnueR123_17
+
+déclaration champ d'application ConseilAdministrationR123_17:
+  entrée date_d_application contenu date
+  entrée nombre_de_membres_en_exercice contenu optionnel de entier
+  entrée nombre_de_membres_présents contenu optionnel de entier
+  entrée convocation contenu optionnel de ConvocationR123_17
+  résultat nombre_minimal_de_membres_présents_pour_la_majorité contenu optionnel de entier
+  résultat délibération contenu DélibérationR123_17
+  interne quorum_atteint contenu booléen
+  interne effectifs_connus contenu booléen
+
+champ d'application ConseilAdministrationR123_17:
+  # Article R123-17, LEGIARTI000006905000 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R123-17, A1 : La majorité des membres en exercice exige plus de la moitié : partie entière de l'effectif divisé par deux, plus un ; effectif inconnu, seuil absent.
+  définition nombre_minimal_de_membres_présents_pour_la_majorité égal à
+    selon nombre_de_membres_en_exercice sous forme
+    -- Présent contenu n : Présent contenu (entier de (décimal de n / 2,0) + 1)
+    -- Absent : Absent
+
+  # Article R123-17, A1 : Le quorum est atteint quand les présents connus dépassent strictement la moitié des membres en exercice connus.
+  définition quorum_atteint égal à
+    selon nombre_de_membres_en_exercice sous forme
+    -- Présent contenu n : (selon nombre_de_membres_présents sous forme -- Présent contenu p : 2 * p > n -- Absent : faux)
+    -- Absent : faux
+
+  # Article R123-17, A1 : Les deux effectifs sont connus quand ni l'effectif en exercice ni le nombre de présents ne sont absents.
+  définition effectifs_connus égal à nombre_de_membres_en_exercice != Absent et nombre_de_membres_présents != Absent
+
+  # Article R123-17, A1, A2.1, A2.2 : Sur nouvelle convocation après défaut de quorum, délibération valable quel que soit le nombre de présents ; sinon valable si le quorum est atteint, non valable sur convocation initiale sans quorum à effectifs connus, indéterminée sinon.
+  définition délibération égal à
+    si convocation = Présent contenu NouvelleConvocationAprèsDéfautDeQuorumR123_17 alors DélibérationValableR123_17
+    sinon si quorum_atteint alors DélibérationValableR123_17
+    # Article R123-17, A1, A2.1, A2.2 : Sur nouvelle convocation après défaut de quorum, délibération valable quel que soit le nombre de présents ; sinon valable si le quorum est atteint, non valable sur convocation initiale sans quorum à effectifs connus, indéterminée sinon.
+    sinon si convocation = Présent contenu ConvocationInitialeR123_17 et effectifs_connus alors DélibérationNonValableR123_17
+    sinon DonnéeInconnueR123_17
+```
+
+```catala
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17MoitiéExactePaire:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17MoitiéExactePaire:
+  # Cas d'essai synthétique (Article R123-17) : 10 en exercice, 5 présents : la moitié n'est pas la majorité, seuil 6.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 5
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DélibérationNonValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17SeuilPairAtteint:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17SeuilPairAtteint:
+  # Cas d'essai synthétique (Article R123-17) : 10 en exercice, 6 présents : majorité atteinte.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 6
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DélibérationValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17SeuilImpairAtteint:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17SeuilImpairAtteint:
+  # Cas d'essai synthétique (Article R123-17) : 9 en exercice, 5 présents : seuil 5 atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 9
+  définition cas.nombre_de_membres_présents égal à Présent contenu 5
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DélibérationValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 5))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17SousSeuilImpair:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17SousSeuilImpair:
+  # Cas d'essai synthétique (Article R123-17) : 9 en exercice, 4 présents : sous la majorité.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 9
+  définition cas.nombre_de_membres_présents égal à Présent contenu 4
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DélibérationNonValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 5))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17TousPrésents:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17TousPrésents:
+  # Cas d'essai synthétique (Article R123-17) : 10 présents sur 10 : valable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 10
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DélibérationValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17NouvelleConvocationZéroPrésent:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17NouvelleConvocationZéroPrésent:
+  # Cas d'essai synthétique (Article R123-17) : Après défaut de quorum, délibération quel que soit le nombre, même zéro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 0
+  définition cas.convocation égal à Présent contenu NouvelleConvocationAprèsDéfautDeQuorumR123_17
+  assertion (cas.délibération = (DélibérationValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17NouvelleConvocationPrésentsInconnus:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17NouvelleConvocationPrésentsInconnus:
+  # Cas d'essai synthétique (Article R123-17) : Après défaut de quorum, le nombre de présents est indifférent.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Absent
+  définition cas.convocation égal à Présent contenu NouvelleConvocationAprèsDéfautDeQuorumR123_17
+  assertion (cas.délibération = (DélibérationValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17ConvocationInconnueQuorumAtteint:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17ConvocationInconnueQuorumAtteint:
+  # Cas d'essai synthétique (Article R123-17) : Quorum atteint : valable dans les deux branches.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 6
+  définition cas.convocation égal à Absent
+  assertion (cas.délibération = (DélibérationValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17ConvocationInconnueQuorumNonAtteint:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17ConvocationInconnueQuorumNonAtteint:
+  # Cas d'essai synthétique (Article R123-17) : Sans quorum, tout dépend de la convocation inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 5
+  définition cas.convocation égal à Absent
+  assertion (cas.délibération = (DonnéeInconnueR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17EffectifInconnuInitiale:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17EffectifInconnuInitiale:
+  # Cas d'essai synthétique (Article R123-17) : Effectif inconnu : seuil et délibération indéterminés.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Absent
+  définition cas.nombre_de_membres_présents égal à Présent contenu 5
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DonnéeInconnueR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Absent))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17PrésentsInconnusInitiale:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17PrésentsInconnusInitiale:
+  # Cas d'essai synthétique (Article R123-17) : Présents inconnus sur convocation initiale : indéterminé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Absent
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DonnéeInconnueR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17EffectifNulInitiale:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17EffectifNulInitiale:
+  # Cas d'essai synthétique (Article R123-17) : Aucun membre en exercice : seuil 1 inatteignable, non valable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 0
+  définition cas.nombre_de_membres_présents égal à Présent contenu 0
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DélibérationNonValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17EffectifNulNouvelle:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17EffectifNulNouvelle:
+  # Cas d'essai synthétique (Article R123-17) : Effectif nul mais nouvelle convocation : valable sans nombre minimal.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 0
+  définition cas.nombre_de_membres_présents égal à Présent contenu 0
+  définition cas.convocation égal à Présent contenu NouvelleConvocationAprèsDéfautDeQuorumR123_17
+  assertion (cas.délibération = (DélibérationValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17UnMembrePrésent:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17UnMembrePrésent:
+  # Cas d'essai synthétique (Article R123-17) : 1 en exercice, 1 présent : majorité.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 1
+  définition cas.nombre_de_membres_présents égal à Présent contenu 1
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DélibérationValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17UnMembreAbsent:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17UnMembreAbsent:
+  # Cas d'essai synthétique (Article R123-17) : 1 en exercice, 0 présent : pas de majorité.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 1
+  définition cas.nombre_de_membres_présents égal à Présent contenu 0
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DélibérationNonValableR123_17))
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 1))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17AveugleDixMembresSixPresentsValable:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17AveugleDixMembresSixPresentsValable:
+  # Cas d'essai synthétique (Article R123-17) : Dix membres en exercice : la majorité stricte exige 6 présents ; avec 6 présents sur convocation initiale, la délibération est valable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 6
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+  assertion (cas.délibération = (DélibérationValableR123_17))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17AveugleDixMembresCinqPresentsNonValable:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17AveugleDixMembresCinqPresentsNonValable:
+  # Cas d'essai synthétique (Article R123-17) : Dix membres en exercice, 5 présents : la moitié ne suffit pas, la majorité n'est pas atteinte sur convocation initiale, la délibération n'est pas valable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 5
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+  assertion (cas.délibération = (DélibérationNonValableR123_17))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17AveugleNeufMembresCinqPresentsValable:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17AveugleNeufMembresCinqPresentsValable:
+  # Cas d'essai synthétique (Article R123-17) : Neuf membres en exercice : la majorité est de 5 ; avec 5 présents sur convocation initiale, la délibération est valable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 9
+  définition cas.nombre_de_membres_présents égal à Présent contenu 5
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 5))
+  assertion (cas.délibération = (DélibérationValableR123_17))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17AveugleNouvelleConvocationZeroPresentValable:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17AveugleNouvelleConvocationZeroPresentValable:
+  # Cas d'essai synthétique (Article R123-17) : Sur nouvelle convocation après défaut de quorum, le conseil délibère quel que soit le nombre de présents : même zéro présent, la délibération est valable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 0
+  définition cas.convocation égal à Présent contenu NouvelleConvocationAprèsDéfautDeQuorumR123_17
+  assertion (cas.nombre_minimal_de_membres_présents_pour_la_majorité = (Présent contenu 6))
+  assertion (cas.délibération = (DélibérationValableR123_17))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17AveugleEffectifInconnuDonneeInconnue:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17AveugleEffectifInconnuDonneeInconnue:
+  # Cas d'essai synthétique (Article R123-17) : Effectif en exercice inconnu sur convocation initiale : le seuil est inconnu et la délibération ne peut pas être tranchée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Absent
+  définition cas.nombre_de_membres_présents égal à Présent contenu 6
+  définition cas.convocation égal à Présent contenu ConvocationInitialeR123_17
+  assertion (cas.délibération = (DonnéeInconnueR123_17))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17AveugleConvocationInconnuePresentsAtteintsValable:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17AveugleConvocationInconnuePresentsAtteintsValable:
+  # Cas d'essai synthétique (Article R123-17) : Caractère de la convocation inconnu, mais 6 présents sur 10 atteignent le seuil : les deux branches conduisent à la validité.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 6
+  définition cas.convocation égal à Absent
+  assertion (cas.délibération = (DélibérationValableR123_17))
+
+#[test]
+déclaration champ d'application TestConseilAdministrationR123_17AveugleConvocationInconnuePresentsInsuffisantsDonneeInconnue:
+  cas champ d'application ConseilAdministrationR123_17
+
+champ d'application TestConseilAdministrationR123_17AveugleConvocationInconnuePresentsInsuffisantsDonneeInconnue:
+  # Cas d'essai synthétique (Article R123-17) : Caractère de la convocation inconnu, 5 présents sur 10 : la branche initiale donne non valable, la branche nouvelle convocation donne valable ; le résultat est inconnu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_membres_en_exercice égal à Présent contenu 10
+  définition cas.nombre_de_membres_présents égal à Présent contenu 5
+  définition cas.convocation égal à Absent
+  assertion (cas.délibération = (DonnéeInconnueR123_17))
+
+```

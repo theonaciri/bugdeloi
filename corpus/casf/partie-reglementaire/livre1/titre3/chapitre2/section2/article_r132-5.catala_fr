@@ -1,0 +1,312 @@
+#### Article R132-5|LEGIARTI000006905076
+
+En cas d'autorisation de la perception des revenus par l'établissement, la personne concernée doit remettre au responsable de l'établissement les informations nécessaires à la perception de l'ensemble de ses revenus, y compris l'allocation de logement à caractère social, et lui donner les pouvoirs nécessaires à l'encaissement desdits revenus, sous réserve de la restitution de la part non affectée au remboursement des frais de séjour. Sur demande de versement accompagnée, en cas d'autorisation expresse, d'une copie de celle-ci, l'organisme débiteur effectue le paiement direct au comptable de l'établissement public ou au responsable de l'établissement privé, dans le mois qui suit la réception de cette demande.
+
+Interface `PaiementDirectÉtablissement@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération DemandeDeVersement:
+  -- AucuneDemande
+  -- DemandeReçueLe contenu date
+  -- DemandeDateInconnue
+
+déclaration énumération LectureAjoutUnMois:
+  -- DernierJourDuMoisCible
+  -- PremierJourDuMoisSuivant
+  -- LectureNonChoisie
+
+déclaration énumération DateLimitePaiementDirect:
+  -- PaiementSansObjet
+  -- DateLimiteConnue contenu date
+  -- DateLimiteÀQualifier
+
+déclaration champ d'application PaiementDirectÉtablissement:
+  entrée date_d_application contenu date
+  entrée demande_de_versement contenu DemandeDeVersement
+  entrée appréciation_lecture_de_l_ajout_d_un_mois contenu LectureAjoutUnMois
+  résultat date_limite_du_paiement_direct contenu DateLimitePaiementDirect
+  interne réception contenu optionnel de date
+  interne échéance_arrondie_inférieure contenu optionnel de date
+  interne retour_un_mois_avant contenu optionnel de date
+  interne premier_jour_du_mois_suivant contenu optionnel de date
+  interne quantième_absent contenu booléen
+
+champ d'application PaiementDirectÉtablissement:
+  # Article R132-5, LEGIARTI000006905076 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R132-5, A2 : Date de réception de la demande, si elle est connue.
+  définition réception égal à
+    selon demande_de_versement sous forme
+    -- DemandeReçueLe contenu d : Présent contenu d
+    -- n'importe quel : Absent
+
+  # Article R132-5, A2 : Un mois calendaire après la réception, arrondi inférieur (dernier jour du mois cible si le quantième n'existe pas).
+  définition échéance_arrondie_inférieure égal à
+    selon réception sous forme
+    -- Présent contenu d : Présent contenu (Date.ajout_arrondi_inférieur de d, 1 mois)
+    -- Absent : Absent
+
+  # Article R132-5, A2 : Retour d'un mois depuis l'échéance arrondie : égal à la réception si le quantième existait, différent s'il était absent.
+  définition retour_un_mois_avant égal à
+    selon échéance_arrondie_inférieure sous forme
+    -- Présent contenu e : Présent contenu (Date.soustraction_arrondi_inférieur de e, 1 mois)
+    -- Absent : Absent
+
+  # Article R132-5, A2 : Premier jour du mois suivant le mois cible.
+  définition premier_jour_du_mois_suivant égal à
+    selon échéance_arrondie_inférieure sous forme
+    -- Présent contenu e : Présent contenu (Date.ajout_arrondi_inférieur de (Date.dernier_jour_du_mois de e), 1 jour)
+    -- Absent : Absent
+
+  # Article R132-5, A2 : Le quantième de la réception n'existe pas un mois plus tard.
+  définition quantième_absent égal à
+    selon réception sous forme
+    -- Présent contenu d : (selon retour_un_mois_avant sous forme
+      -- Présent contenu r : r != d
+      -- Absent : faux)
+    -- Absent : faux
+
+  # Article R132-5, A2 : Paiement direct dans le mois qui suit la réception : sans demande sans objet, date inconnue à qualifier, quantième existant échéance de même quantième, quantième absent selon la lecture choisie ou à qualifier.
+  définition date_limite_du_paiement_direct égal à
+    selon demande_de_versement sous forme
+    -- AucuneDemande : PaiementSansObjet
+    -- DemandeDateInconnue : DateLimiteÀQualifier
+    -- DemandeReçueLe contenu d : (selon échéance_arrondie_inférieure sous forme
+      -- Présent contenu e : (si non quantième_absent alors DateLimiteConnue contenu e
+        sinon selon appréciation_lecture_de_l_ajout_d_un_mois sous forme
+        -- DernierJourDuMoisCible : DateLimiteConnue contenu e
+        -- PremierJourDuMoisSuivant : (selon premier_jour_du_mois_suivant sous forme
+          -- Présent contenu p : DateLimiteConnue contenu p
+          -- Absent : DateLimiteÀQualifier)
+        -- LectureNonChoisie : DateLimiteÀQualifier)
+      -- Absent : DateLimiteÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAucuneDemande:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAucuneDemande:
+  # Cas d'essai synthétique (Article R132-5) : Sans demande, aucun délai : sans objet, même lecture non choisie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à AucuneDemande
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (PaiementSansObjet))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementDateDeRéceptionInconnue:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementDateDeRéceptionInconnue:
+  # Cas d'essai synthétique (Article R132-5) : La date de réception manque : à qualifier, jamais une date inventée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeDateInconnue
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteÀQualifier))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementQuantièmeExistantLectureNonChoisie:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementQuantièmeExistantLectureNonChoisie:
+  # Cas d'essai synthétique (Article R132-5) : 15 janvier 2026 + 1 mois = 15 février 2026 dans les deux lectures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-02-15|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN31JanvierDernierJourDuMoisCible:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN31JanvierDernierJourDuMoisCible:
+  # Cas d'essai synthétique (Article R132-5) : 31 janvier 2026, quantième absent en février : lecture dernier jour, 28 février 2026.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-02-28|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN31JanvierPremierJourDuMoisSuivant:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN31JanvierPremierJourDuMoisSuivant:
+  # Cas d'essai synthétique (Article R132-5) : Même cas, lecture premier jour du mois suivant : 1er mars 2026.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN31JanvierLectureNonChoisie:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN31JanvierLectureNonChoisie:
+  # Cas d'essai synthétique (Article R132-5) : Les deux lectures divergent : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteÀQualifier))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN28JanvierQuantièmeExistant:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN28JanvierQuantièmeExistant:
+  # Cas d'essai synthétique (Article R132-5) : 28 janvier 2026 + 1 mois = 28 février 2026, quantième existant bien que dernier jour : certain même sans lecture.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-28|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-02-28|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN29JanvierBissextile:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN29JanvierBissextile:
+  # Cas d'essai synthétique (Article R132-5) : 29 janvier 2024 + 1 mois = 29 février 2024, quantième existant l'année bissextile.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2024-01-29|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2024-02-29|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN31JanvierBissextileDernierJour:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN31JanvierBissextileDernierJour:
+  # Cas d'essai synthétique (Article R132-5) : 31 janvier 2024, lecture dernier jour : 29 février 2024.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2024-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2024-02-29|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN31MarsDernierJour:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN31MarsDernierJour:
+  # Cas d'essai synthétique (Article R132-5) : 31 mars 2026 + 1 mois, quantième absent en avril, lecture dernier jour : 30 avril 2026.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-03-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-04-30|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN31MarsPremierJourSuivant:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN31MarsPremierJourSuivant:
+  # Cas d'essai synthétique (Article R132-5) : Même cas, lecture premier jour du mois suivant : 1er mai 2026.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-03-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-05-01|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementN31DécembreChangementDAnnée:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementN31DécembreChangementDAnnée:
+  # Cas d'essai synthétique (Article R132-5) : 31 décembre 2026 + 1 mois = 31 janvier 2027, quantième existant.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-12-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2027-01-31|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAveugleDemandeQuantiemeExistant:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAveugleDemandeQuantiemeExistant:
+  # Cas d'essai synthétique (Article R132-5) : Demande reçue le 15 janvier 2026 : le 15 février existe, la date limite est le 15 février 2026 quelle que soit la lecture.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-02-15|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAveugleQuantieme28Janvier:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAveugleQuantieme28Janvier:
+  # Cas d'essai synthétique (Article R132-5) : Borne basse du cas courant : demande reçue le 28 janvier 2026, le 28 février existe encore, l'échéance est le 28 février.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-28|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-02-28|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAveugleAucuneDemande:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAveugleAucuneDemande:
+  # Cas d'essai synthétique (Article R132-5) : Pas de demande accompagnée de la copie de l'autorisation expresse : aucun délai de paiement direct.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à AucuneDemande
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (PaiementSansObjet))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAveugleDateDeDemandeInconnue:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAveugleDateDeDemandeInconnue:
+  # Cas d'essai synthétique (Article R132-5) : Demande sans date connue : la date limite ne peut être fixée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeDateInconnue
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteÀQualifier))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAveugleFinDeMoisDernierJour:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAveugleFinDeMoisDernierJour:
+  # Cas d'essai synthétique (Article R132-5) : Réception le 31 janvier 2026, lecture du dernier jour du mois cible : 28 février 2026, non bissextile.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-02-28|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAveugleFinDeMoisPremierJourSuivant:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAveugleFinDeMoisPremierJourSuivant:
+  # Cas d'essai synthétique (Article R132-5) : Même réception, lecture du premier jour du mois suivant : 1er mars 2026.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAveugleFinDeMoisLectureAbsente:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAveugleFinDeMoisLectureAbsente:
+  # Cas d'essai synthétique (Article R132-5) : Même réception, lecture non choisie : les deux dates divergent, l'échéance reste à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2026-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteÀQualifier))
+
+#[test]
+déclaration champ d'application TestPaiementDirectÉtablissementAveugleFinDeMoisAnneeBissextile:
+  cas champ d'application PaiementDirectÉtablissement
+
+champ d'application TestPaiementDirectÉtablissementAveugleFinDeMoisAnneeBissextile:
+  # Cas d'essai synthétique (Article R132-5) : Réception le 31 janvier 2028, lecture du dernier jour : 29 février 2028, année bissextile.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_de_versement égal à DemandeReçueLe contenu |2028-01-31|
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_du_paiement_direct = (DateLimiteConnue contenu |2028-02-29|))
+
+```

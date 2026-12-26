@@ -1,0 +1,240 @@
+#### Article R132-14|LEGIARTI000006905088
+
+L'inscription de l'hypothèque ne peut être prise que si l'allocataire possède des biens immobiliers d'une valeur égale ou supérieure à 1 500 Euros. Cette valeur est appréciée à la date de l'inscription. Dans le cas où l'allocataire est propriétaire de plusieurs immeubles, l'inscription peut n'être prise que sur l'un ou certains d'entre eux, même si la valeur de chacun est inférieure à 1 500 Euros.
+
+Interface `HypothèqueLégaleR132_14@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration structure BienImmobilierR132_14:
+  donnée valeur_à_la_date_de_l_inscription contenu optionnel de argent
+
+déclaration énumération ConditionDeValeurR132_14:
+  -- ConditionDeValeurR132_14Remplie
+  -- ConditionDeValeurR132_14NonRemplie
+  -- ConditionDeValeurR132_14ValeurNonReçue
+
+déclaration champ d'application HypothèqueLégaleR132_14:
+  entrée date_d_application contenu date
+  entrée biens_immobiliers_de_l_allocataire contenu liste de BienImmobilierR132_14
+  résultat valeur_totale_des_biens contenu optionnel de argent
+  résultat condition_de_valeur_pour_l_inscription contenu ConditionDeValeurR132_14
+  interne une_valeur_manquante contenu booléen
+  interne somme_valeurs_connues contenu argent
+
+champ d'application HypothèqueLégaleR132_14:
+  # Article R132-14, LEGIARTI000006905088 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R132-14, A2.1 : Une valeur appréciée à la date d'inscription n'est pas reçue.
+  définition une_valeur_manquante égal à existe b parmi biens_immobiliers_de_l_allocataire tel que b.valeur_à_la_date_de_l_inscription = Absent
+
+  # Article R132-14, A1, A2.2 : Somme des valeurs reçues, seuil sur le total des biens possédés.
+  définition somme_valeurs_connues égal à Argent.somme de (transforme chaque b parmi biens_immobiliers_de_l_allocataire en (selon b.valeur_à_la_date_de_l_inscription sous forme
+    -- Présent contenu v : v
+    -- Absent : 0 €))
+
+  # Article R132-14, A1, A2.1 : Total absent dès qu'une valeur manque ; liste vide, zéro.
+  définition valeur_totale_des_biens égal à si une_valeur_manquante alors Absent sinon Présent contenu somme_valeurs_connues
+
+  # Article R132-14, A1 : Condition remplie si total au moins 1 500 euros, seuil inclusif.
+  définition condition_de_valeur_pour_l_inscription égal à
+    selon valeur_totale_des_biens sous forme
+    -- Présent contenu v : si v >= 1 500 € alors ConditionDeValeurR132_14Remplie sinon ConditionDeValeurR132_14NonRemplie
+    # Article R132-14, A1 : Condition remplie si total au moins 1 500 euros, seuil inclusif.
+    -- Absent : ConditionDeValeurR132_14ValeurNonReçue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AucunBien:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AucunBien:
+  # Cas d'essai synthétique (Article R132-14) : Liste vide : total zéro, seuil non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à []
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 0 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14NonRemplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14JusteSousLeSeuil:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14JusteSousLeSeuil:
+  # Cas d'essai synthétique (Article R132-14) : 1 499,99 € est inférieur à 1 500 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 1 499,99 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 499,99 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14NonRemplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14SeuilExact:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14SeuilExact:
+  # Cas d'essai synthétique (Article R132-14) : « Égale ou supérieure » : 1 500 € exactement remplit.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 1 500 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 500 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14Remplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14JusteAuDessus:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14JusteAuDessus:
+  # Cas d'essai synthétique (Article R132-14) : 1 500,01 € dépasse le seuil.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 1 500,01 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 500,01 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14Remplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14DeuxBiensSousLeSeuilChacun:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14DeuxBiensSousLeSeuilChacun:
+  # Cas d'essai synthétique (Article R132-14) : 800 + 700 = 1 500 : seuil sur le total, pas par immeuble.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 800 € }; BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 700 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 500 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14Remplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14DeuxBiensTotalInsuffisant:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14DeuxBiensTotalInsuffisant:
+  # Cas d'essai synthétique (Article R132-14) : 800 + 699,99 = 1 499,99 : non remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 800 € }; BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 699,99 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 499,99 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14NonRemplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14ValeurNonReçue:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14ValeurNonReçue:
+  # Cas d'essai synthétique (Article R132-14) : Valeur absente : total absent, jamais zéro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Absent }]
+  assertion (cas.valeur_totale_des_biens = (Absent))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14ValeurNonReçue))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14ValeurConnueEtInconnue:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14ValeurConnueEtInconnue:
+  # Cas d'essai synthétique (Article R132-14) : 2 000 € plus une valeur non reçue : total absent selon la fiche, inconnu non traité comme zéro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 2 000 € }; BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Absent }]
+  assertion (cas.valeur_totale_des_biens = (Absent))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14ValeurNonReçue))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14BienDeValeurNulle:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14BienDeValeurNulle:
+  # Cas d'essai synthétique (Article R132-14) : Un bien à 0 € : total zéro, non remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 0 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 0 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14NonRemplie))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AveugleUnBienSeuilExact:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AveugleUnBienSeuilExact:
+  # Cas d'essai synthétique (Article R132-14) : Un seul immeuble valant exactement 1 500 € : seuil inclus, condition remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 1 500 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 500 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14Remplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AveugleUnBienJusteEnDessous:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AveugleUnBienJusteEnDessous:
+  # Cas d'essai synthétique (Article R132-14) : Un seul immeuble valant 1 499 € : juste sous le seuil, condition non remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 1 499 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 499 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14NonRemplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AveugleUnBienJusteAuDessus:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AveugleUnBienJusteAuDessus:
+  # Cas d'essai synthétique (Article R132-14) : Un seul immeuble valant 1 501 € : juste au-dessus du seuil, condition remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 1 501 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 501 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14Remplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AveuglePlusieursBiensTotalRemplie:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AveuglePlusieursBiensTotalRemplie:
+  # Cas d'essai synthétique (Article R132-14) : Deux immeubles de 1 000 € et 600 €, chacun sous le seuil : le total (1 600 €) remplit la condition (A2.2 : inscription possible sur l'un d'eux).
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 1 000 € }; BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 600 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 600 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14Remplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AveuglePlusieursBiensTotalJusteSous:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AveuglePlusieursBiensTotalJusteSous:
+  # Cas d'essai synthétique (Article R132-14) : Deux immeubles 1 000 € et 499 € : total 1 499 €, juste sous le seuil, non remplie malgré deux biens.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 1 000 € }; BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 499 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 1 499 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14NonRemplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AveugleListeVide:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AveugleListeVide:
+  # Cas d'essai synthétique (Article R132-14) : Aucun immeuble : total 0 € (valeur connue), condition non remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à []
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 0 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14NonRemplie))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AveugleValeurNonRecue:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AveugleValeurNonRecue:
+  # Cas d'essai synthétique (Article R132-14) : Un immeuble sans valeur reçue : le total n'est pas calculé, valeur non reçue ; on ne le traite pas comme zéro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Absent }]
+  assertion (cas.valeur_totale_des_biens = (Absent))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14ValeurNonReçue))
+
+#[test]
+déclaration champ d'application TestHypothèqueLégaleR132_14AveugleBienValeurNulle:
+  cas champ d'application HypothèqueLégaleR132_14
+
+champ d'application TestHypothèqueLégaleR132_14AveugleBienValeurNulle:
+  # Cas d'essai synthétique (Article R132-14) : Un immeuble valant 0 € : valeur connue, total 0 €, non remplie (distinct d'une valeur non reçue).
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens_immobiliers_de_l_allocataire égal à [BienImmobilierR132_14 { -- valeur_à_la_date_de_l_inscription: Présent contenu 0 € }]
+  assertion (cas.valeur_totale_des_biens = (Présent contenu 0 €))
+  assertion (cas.condition_de_valeur_pour_l_inscription = (ConditionDeValeurR132_14NonRemplie))
+
+```

@@ -1,0 +1,325 @@
+#### Article R132-1|LEGIARTI000006905072
+
+Pour l'appréciation des ressources des postulants prévue à l'article L. 132-1, les biens non productifs de revenu, à l'exclusion de ceux constituant l'habitation principale du demandeur, sont considérés comme procurant un revenu annuel égal à 50 % de leur valeur locative s'il s'agit d'immeubles bâtis, à 80 % de cette valeur s'il s'agit de terrains non bâtis et à 3 % du montant des capitaux.
+
+Interface `ActionSocialeR132_1@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération ActionSocialeR132_1NatureDuBien:
+  -- ImmeubleBâti
+  -- TerrainNonBâti
+  -- Capitaux
+  -- BienProductifDeRevenu
+  -- HabitationPrincipale
+  -- NatureNonQualifiée
+
+déclaration structure ActionSocialeR132_1Bien:
+  donnée nature contenu ActionSocialeR132_1NatureDuBien
+  donnée valeur contenu optionnel de argent
+
+déclaration énumération ActionSocialeR132_1RevenuImputé:
+  -- RevenuImputé contenu argent
+  -- RevenuImputéÀQualifier
+
+déclaration champ d'application ActionSocialeR132_1:
+  entrée date_d_application contenu date
+  entrée biens contenu liste de ActionSocialeR132_1Bien
+  résultat revenu_annuel_imputé contenu ActionSocialeR132_1RevenuImputé
+  interne existe_bien_à_qualifier contenu booléen
+  interne total_imputé contenu argent
+
+champ d'application ActionSocialeR132_1:
+  # Article R132-1, LEGIARTI000006905072 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R132-1, A1 : Un bien empêche le calcul si sa nature taxable a une valeur inconnue, ou si sa nature est non qualifiée avec une valeur positive ou inconnue ; valeur nulle certaine.
+  définition existe_bien_à_qualifier égal à
+    existe x parmi biens tel que
+      ((x.nature = ImmeubleBâti ou x.nature = TerrainNonBâti ou x.nature = Capitaux) et (selon x.valeur sous forme
+        -- Présent contenu v : faux
+        -- Absent : vrai))
+      ou (x.nature = NatureNonQualifiée et (selon x.valeur sous forme
+        # Article R132-1, A1 : Un bien empêche le calcul si sa nature taxable a une valeur inconnue, ou si sa nature est non qualifiée avec une valeur positive ou inconnue ; valeur nulle certaine.
+        -- Présent contenu v : v > 0 €
+        -- Absent : vrai))
+
+  # Article R132-1, A1 : Somme par bien : 50 % bâti, 80 % terrain, 3 % capitaux, 0 pour habitation principale et bien productif.
+  définition total_imputé égal à
+    Argent.somme de (transforme chaque x parmi biens en
+      (selon x.nature sous forme
+        -- ImmeubleBâti : (selon x.valeur sous forme
+            # Article R132-1, A1 : Somme par bien : 50 % bâti, 80 % terrain, 3 % capitaux, 0 pour habitation principale et bien productif.
+            -- Présent contenu v : Argent.positif de v * 50%
+            -- Absent : 0 €)
+        -- TerrainNonBâti : (selon x.valeur sous forme
+            # Article R132-1, A1 : Somme par bien : 50 % bâti, 80 % terrain, 3 % capitaux, 0 pour habitation principale et bien productif.
+            -- Présent contenu v : Argent.positif de v * 80%
+            -- Absent : 0 €)
+        -- Capitaux : (selon x.valeur sous forme
+            # Article R132-1, A1 : Somme par bien : 50 % bâti, 80 % terrain, 3 % capitaux, 0 pour habitation principale et bien productif.
+            -- Présent contenu v : Argent.positif de v * 3%
+            -- Absent : 0 €)
+        -- n'importe quel : 0 €))
+
+  # Article R132-1, A1 : Total à qualifier si un bien empêche le calcul, sinon somme imputée.
+  définition revenu_annuel_imputé égal à
+    si existe_bien_à_qualifier alors RevenuImputéÀQualifier sinon RevenuImputé contenu total_imputé
+```
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeR132_1ImmeubleBâti50PourCent:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1ImmeubleBâti50PourCent:
+  # Cas d'essai synthétique (Article R132-1) : 50 % de 10 000 € de valeur locative.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: ImmeubleBâti -- valeur: Présent contenu 10 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 5 000 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1TerrainNonBâti80PourCent:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1TerrainNonBâti80PourCent:
+  # Cas d'essai synthétique (Article R132-1) : 80 % de 10 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: TerrainNonBâti -- valeur: Présent contenu 10 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 8 000 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1Capitaux3PourCent:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1Capitaux3PourCent:
+  # Cas d'essai synthétique (Article R132-1) : 3 % de 100 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: Capitaux -- valeur: Présent contenu 100 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 3 000 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1MixteExclusionsValeursAbsentes:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1MixteExclusionsValeursAbsentes:
+  # Cas d'essai synthétique (Article R132-1) : 5000+8000+3000, habitation principale et bien productif exclus même valeur inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: ImmeubleBâti -- valeur: Présent contenu 10 000 € }; ActionSocialeR132_1Bien { -- nature: TerrainNonBâti -- valeur: Présent contenu 10 000 € }; ActionSocialeR132_1Bien { -- nature: Capitaux -- valeur: Présent contenu 100 000 € }; ActionSocialeR132_1Bien { -- nature: HabitationPrincipale -- valeur: Absent }; ActionSocialeR132_1Bien { -- nature: BienProductifDeRevenu -- valeur: Absent }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 16 000 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1ListeVide:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1ListeVide:
+  # Cas d'essai synthétique (Article R132-1) : Aucun bien : total nul.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à []
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1ValeurTaxableAbsente:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1ValeurTaxableAbsente:
+  # Cas d'essai synthétique (Article R132-1) : Valeur locative inconnue : total à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: ImmeubleBâti -- valeur: Absent }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputéÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1CapitauxMontantAbsent:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1CapitauxMontantAbsent:
+  # Cas d'essai synthétique (Article R132-1) : Montant inconnu : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: Capitaux -- valeur: Absent }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputéÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1NatureNonQualifiéeValeurPositive:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1NatureNonQualifiéeValeurPositive:
+  # Cas d'essai synthétique (Article R132-1) : Le taux dépend de la nature inconnue : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: NatureNonQualifiée -- valeur: Présent contenu 1 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputéÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1NatureNonQualifiéeValeurNulle:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1NatureNonQualifiéeValeurNulle:
+  # Cas d'essai synthétique (Article R132-1) : Valeur nulle : 0 quelle que soit la nature, certain.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: NatureNonQualifiée -- valeur: Présent contenu 0 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1NatureNonQualifiéeValeurAbsente:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1NatureNonQualifiéeValeurAbsente:
+  # Cas d'essai synthétique (Article R132-1) : Nature et valeur inconnues : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: NatureNonQualifiée -- valeur: Absent }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputéÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1UnBienÀQualifierContamineLeTotal:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1UnBienÀQualifierContamineLeTotal:
+  # Cas d'essai synthétique (Article R132-1) : Un bien connu et un inconnu : total à qualifier, pas somme partielle.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: Capitaux -- valeur: Présent contenu 100 000 € }; ActionSocialeR132_1Bien { -- nature: TerrainNonBâti -- valeur: Absent }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputéÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1ArrondiCentimeCapitaux:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1ArrondiCentimeCapitaux:
+  # Cas d'essai synthétique (Article R132-1) : 3 % de 333 € = 9,99 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: Capitaux -- valeur: Présent contenu 333 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 9,99 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleImmeubleBati:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleImmeubleBati:
+  # Cas d'essai synthétique (Article R132-1) : Immeuble bâti non habitation principale : 50 % de la valeur locative, 500 € sur 1 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: ImmeubleBâti -- valeur: Présent contenu 1 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 500 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleTerrainNonBati:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleTerrainNonBati:
+  # Cas d'essai synthétique (Article R132-1) : Terrain non bâti : 80 % de la valeur, 800 € sur 1 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: TerrainNonBâti -- valeur: Présent contenu 1 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 800 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleCapitaux:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleCapitaux:
+  # Cas d'essai synthétique (Article R132-1) : Capitaux : 3 % du montant, 30 € sur 1 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: Capitaux -- valeur: Présent contenu 1 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 30 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleCapitauxPetitMontant:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleCapitauxPetitMontant:
+  # Cas d'essai synthétique (Article R132-1) : Capitaux de 100 € : 3 € d'imputation.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: Capitaux -- valeur: Présent contenu 100 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 3 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleHabitationPrincipaleExclue:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleHabitationPrincipaleExclue:
+  # Cas d'essai synthétique (Article R132-1) : Habitation principale exclue par le texte : aucune imputation, 0 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: HabitationPrincipale -- valeur: Présent contenu 1 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleBienProductifHorsArticle:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleBienProductifHorsArticle:
+  # Cas d'essai synthétique (Article R132-1) : Bien productif de revenu : le texte ne vise que les biens non productifs, aucune imputation au titre de cet article.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: BienProductifDeRevenu -- valeur: Présent contenu 1 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleTotalMixte:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleTotalMixte:
+  # Cas d'essai synthétique (Article R132-1) : Immeuble 1 000 € (500 €), terrain 500 € (400 €), capitaux 2 000 € (60 €) : total 960 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: ImmeubleBâti -- valeur: Présent contenu 1 000 € }; ActionSocialeR132_1Bien { -- nature: TerrainNonBâti -- valeur: Présent contenu 500 € }; ActionSocialeR132_1Bien { -- nature: Capitaux -- valeur: Présent contenu 2 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 960 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleListeVide:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleListeVide:
+  # Cas d'essai synthétique (Article R132-1) : Aucun bien : aucune imputation, 0 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à []
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleValeurNulleImmeuble:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleValeurNulleImmeuble:
+  # Cas d'essai synthétique (Article R132-1) : Valeur locative nulle : 0 €, borne basse.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: ImmeubleBâti -- valeur: Présent contenu 0 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleValeurInconnueImmeuble:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleValeurInconnueImmeuble:
+  # Cas d'essai synthétique (Article R132-1) : Valeur locative inconnue d'un immeuble bâti : le calcul est impossible, à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: ImmeubleBâti -- valeur: Absent }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputéÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleValeurInconnueHabitation:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleValeurInconnueHabitation:
+  # Cas d'essai synthétique (Article R132-1) : Valeur inconnue d'une habitation principale : exclue quelle que soit sa valeur, 0 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: HabitationPrincipale -- valeur: Absent }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputé contenu 0 €))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleNatureNonQualifiee:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleNatureNonQualifiee:
+  # Cas d'essai synthétique (Article R132-1) : Nature du bien non qualifiée : le texte ne tranche pas, à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: NatureNonQualifiée -- valeur: Présent contenu 1 000 € }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputéÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeR132_1AveugleUnBienInconnuRendLeTotalAQualifier:
+  cas champ d'application ActionSocialeR132_1
+
+champ d'application TestActionSocialeR132_1AveugleUnBienInconnuRendLeTotalAQualifier:
+  # Cas d'essai synthétique (Article R132-1) : Un bien dont la valeur est inconnue suffit à rendre le total à qualifier, même si l'autre bien est calculable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.biens égal à [ActionSocialeR132_1Bien { -- nature: ImmeubleBâti -- valeur: Présent contenu 1 000 € }; ActionSocialeR132_1Bien { -- nature: TerrainNonBâti -- valeur: Absent }]
+  assertion (cas.revenu_annuel_imputé = (RevenuImputéÀQualifier))
+
+```
