@@ -1,0 +1,41 @@
+# Ce que l'unification des formats doit conserver
+
+Référence du 26/12/2026 : [`conservation.json`](conservation.json), recalculée par `bun replications/noyau/conservation.ts --verifier` (1 min).
+
+| Élément                                | Nombre |
+| -------------------------------------- | -----: |
+| Certificats                            |    138 |
+| dont transcriptions d'une valeur       |    132 |
+| dont règles prouvées                   |      6 |
+| Obligations de preuve                  |    167 |
+| Altérations d'une règle essayées       |    243 |
+| refusées, avec l'obligation qui échoue |    188 |
+| prouvées sans effet                    |     55 |
+| manquées                               |      0 |
+
+La référence ne recopie rien : chaque certificat est recalculé depuis son texte de loi épinglé, ses empreintes sont refaites, et les 167
+obligations sont prouvées de nouveau, avec l'empreinte de la question posée. Une constante modifiée, même avec des empreintes réécrites,
+ou une obligation qui ne tient plus arrête le contrôle (`conservation.test.ts`).
+
+Retrouver les mêmes réponses ne suffit pas : 132 certificats n'ont aucune règle à prouver. Un nouveau format est accepté s'il redonne les
+mêmes représentations, dépendances et périmètres, tient les 167 obligations avec le même sens, et refuse les 188 altérations.
+Un article sur lequel le noyau s'abstient aujourd'hui ne devient certifié que par une forme nouvelle, ajoutée et relue à part.
+
+## Preuves vérifiées sans le noyau
+
+Z3 répond « impossible » sans justification contrôlée. Deux autres programmes le confirment, à partir des seules questions :
+
+- [cvc5 1.5.0](https://github.com/cvc5/cvc5/releases/tag/cvc5-1.5.0) donne la même réponse aux 167 questions et écrit une preuve des 97 « impossible » ;
+- [Ethos 0.3.0](https://github.com/cvc5/ethos/releases/tag/ethos-0.3.0) vérifie chaque preuve contre la question d'origine : **97 sur 97**.
+
+Aucune preuve ne contient d'étape admise. Le premier format essayé, Alethe, en contenait 7 237 : il a été écarté. Sur une preuve, 52
+falsifications (étape retirée, conclusion changée) ont toutes été refusées.
+
+```bash
+bun replications/noyau/conservation.ts --smt questions
+bun replications/noyau/preuves-independantes.ts questions <cvc5> <ethos> <cvc5-1.5.0>/proofs/eo/cpc/Cpc.eo preuves
+```
+
+**Limites.** Cette vérification dit que la réponse à la question est juste. Elle ne dit pas que la question traduit bien la loi, ni que le
+programme Catala engendré suit la règle. Les règles de calcul d'Ethos viennent du projet cvc5 : le contrôleur est distinct, pas le projet.
+Pour les 70 réponses « possible », cvc5 confirme, sans témoin conservé pour l'instant.
