@@ -788,6 +788,40 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
           tx.update(legalLink).set({ targetNum: 'L9-99' }).where(eq(legalLink.targetId, absent)),
         )
         expect(lire(await ecrire((tx) => ciblesDe(tx, src)))?.legiarti).toBe(cite)
+
+        // Issue #1509 : le lien donne le code et le numéro ; la seule version en vigueur couvre toute la version lue.
+        const viser = (targetNum: string, targetCid: string | null) =>
+          ecrire((tx) =>
+            tx.update(legalLink).set({ targetNum, targetCid }).where(eq(legalLink.targetId, absent)),
+          )
+        await ecrire((tx) =>
+          tx
+            .update(legalLink)
+            .set({ targetId: 'LEGITEXT000000000001', targetNum: null })
+            .where(and(eq(legalLink.articleId, id), eq(legalLink.targetId, cite))),
+        )
+        await viser('L1-2', src.textId)
+        const recent = { ...src, dateDebut: '2022-01-01' }
+        const retrouvees = await ecrire((tx) => ciblesDe(tx, recent))
+        expect(retrouvees.map((c) => [c.legiarti, c.cibleNonChargee])).toEqual([[cite, undefined]])
+        expect(lire(retrouvees)?.legiarti).toBe(cite)
+        const montre = texteLies(await ecrire((tx) => articlesLies(tx, recent)))
+        expect(montre).toContain(`identifié par le code et le numéro du lien LEGI (${absent}, non chargé)`)
+        expect(montre).not.toContain('CIBLE EXACTE NON CHARGÉE')
+        // Version en vigueur plus récente que le texte lu, même numéro dans un autre code, code absent : rien n'est deviné.
+        expect(lire(await ecrire((tx) => ciblesDe(tx, src)))).toBeNull()
+        for (const cid of ['LEGITEXT000000000002', null]) {
+          await viser('L1-2', cid)
+          const cibles = await ecrire((tx) => ciblesDe(tx, recent))
+          expect(cibles[0]).toMatchObject({ legiarti: absent, cibleNonChargee: true })
+          expect(lire(cibles)).toBeNull()
+        }
+        await ecrire((tx) =>
+          tx
+            .update(legalLink)
+            .set({ targetId: cite, targetNum: 'L1-2' })
+            .where(and(eq(legalLink.articleId, id), eq(legalLink.targetId, 'LEGITEXT000000000001'))),
+        )
       } finally {
         await ecrire(async (tx) => {
           await tx.delete(legalLink).where(eq(legalLink.targetId, absent))
