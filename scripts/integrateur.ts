@@ -31,7 +31,7 @@ import {
   sql,
 } from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
-import { avisEnVigueur, CLES, lireVerdict } from './lib/verdict.ts'
+import { avisEnVigueur, CLES } from './lib/verdict.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
 const BRANCHE = 'train/'
@@ -398,11 +398,8 @@ export function lireTrain(
     ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(r.authorAssociation),
   )
   const famille = relecteurAttendu(auteurs)
-  // Un refus authentique compte même s'il a été déposé depuis un compte étranger au dépôt : la signature suffit pour bloquer.
-  const avecRefus = pr.reviews.nodes.filter(
-    (r) => duDepot.includes(r) || lireVerdict(r.body, cles)?.avis === 'defavorable',
-  )
-  const avisSigne = famille && avisEnVigueur(avecRefus, { depot: REPO, pr: pr.number, famille }, cles)
+  // Seuls les comptes du dépôt déposent des avis : hors d'eux, un refus effacé ensuite serait indiscernable d'un commentaire quelconque.
+  const avisSigne = famille && avisEnVigueur(duDepot, { depot: REPO, pr: pr.number, famille }, cles)
   // Zéro défaut, sur la tête exacte. Un avis qui en compte ne dit pas lesquels, et clore un fil n'est pas corriger : après un retrait, la
   // PR restante est relue et signée de nouveau.
   const autorisee =

@@ -26,6 +26,7 @@ Colle le bloc obtenu tel quel **à la fin** du corps de la revue. Publie la revu
 - `defavorable` bloque la PR entière. Pour lever ce blocage, signe un avis favorable **plus de deux minutes après** : c'est l'écart admis entre
   ton horloge et celle de GitHub. Dans le doute sur l'ordre, le train attend.
 - Un bloc cité, modifié ou répété n'autorise rien et bloque de la même façon. Une revue sans date de dépôt lisible aussi.
+- Publie depuis un compte du dépôt. Un avis relayé par un autre compte est ignoré, refus compris.
 - Le corps ne contient ni bloc de code, ni balise HTML : il serait refusé.
 - **Ne modifie jamais une revue déposée.** Elle perdrait toute valeur et suspendrait l'avis précédent. Dépose une nouvelle revue signée.
 

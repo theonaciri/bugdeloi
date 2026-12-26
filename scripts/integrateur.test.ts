@@ -653,13 +653,19 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
     body: avis({ avis: 'defavorable', date: '2026-12-26T21:00:00Z' }),
     submittedAt: '2026-12-26T21:01:00Z',
   }
-  for (const ou of [{}, { commit: 'b'.repeat(40) }, { commit: null }, { authorAssociation: 'NONE' }])
+  for (const ou of [{}, { commit: 'b'.repeat(40) }, { commit: null }])
     expect(action(['meta'], { body: avis() }, { ...refus, ...ou })).toBe('attendre')
   // Un avis favorable mal ancré ne permet pas non plus de s'appuyer sur un plus ancien.
   expect(
     action(['meta'], { body: avis() }, { body: avis({ date: '2026-12-26T20:30:00Z' }), commit: null }),
   ).toBe('attendre')
-  // Un inconnu sans clé ne bloque rien.
+  // Modifié ensuite, il bloque encore, quel que soit son ancrage.
+  for (const commit of [SHA, 'b'.repeat(40), null])
+    expect(
+      action(['meta'], { body: avis() }, { body: avis(), commit, lastEditedAt: '2026-12-26T21:30:00Z' }),
+    ).toBe('attendre')
+  // Un compte étranger au dépôt n'autorise ni ne bloque rien, même avec un pied authentique : il pourrait l'effacer ensuite.
+  expect(action(['meta'], { body: avis() }, { ...refus, authorAssociation: 'NONE' })).toBe('fusionner')
   expect(
     action(['meta'], { body: avis() }, { body: 'BugDeLoi-Local-Review: openai', authorAssociation: 'NONE' }),
   ).toBe('fusionner')
