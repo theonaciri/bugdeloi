@@ -1,0 +1,243 @@
+#### Article R161-97|LEGIARTI000006747481
+
+La liste des pièces justificatives de recettes et de dépenses est préparée par l'agent comptable et proposée par le président du collège à l'agrément du ministre chargé du budget. En cas de perte, destruction ou vol des justifications remises à l'agent comptable, le ministre chargé du budget peut autoriser ce dernier à pourvoir à leur remplacement. Les pièces justificatives sont conservées dans les archives de l'agent comptable pendant dix ans au moins à partir de la date de clôture de l'exercice auquel elles se rapportent.
+
+Interface `DureeConservationPiecesJustificativesHAS@v1`. Version applicable à compter du 2005-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération RègleDeFinDeMoisR161_97:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération ÉtatDeLaDuréeDeConservationR161_97:
+  -- ConservationDueJusquAu contenu date
+  -- ClôtureInconnue
+  -- FinDeMoisÀQualifier
+
+déclaration champ d'application DureeConservationPiecesJustificativesHAS:
+  entrée date_d_application contenu date
+  entrée date_de_clôture_de_l_exercice contenu optionnel de date
+  entrée appréciation_règle_de_fin_de_mois contenu optionnel de RègleDeFinDeMoisR161_97
+  résultat fin_de_la_durée_minimale_de_conservation contenu ÉtatDeLaDuréeDeConservationR161_97
+  interne limite_basse contenu optionnel de date
+  interne quantième_manquant contenu booléen
+  interne lecture_premier_jour contenu optionnel de booléen
+
+champ d'application DureeConservationPiecesJustificativesHAS:
+  # Article R161-97, LEGIARTI000006747481 : début de validité de la version.
+  assertion date_d_application >= |2005-01-01|
+
+  # Article R161-97, A1.3 : Dix ans à partir de la clôture, arrondi inférieur : le 29 février donne le 28 février dix ans plus tard.
+  définition limite_basse égal à
+    selon date_de_clôture_de_l_exercice sous forme
+    -- Présent contenu c : Présent contenu (Date.ajout_arrondi_inférieur de c, 10 an)
+    -- Absent : Absent
+
+  # Article R161-97, A1.3 : Le quantième manque dix ans plus tard seulement si l'aller-retour de dix ans ne redonne pas la date de clôture, cas du 29 février.
+  définition quantième_manquant égal à
+    selon date_de_clôture_de_l_exercice sous forme
+    -- Présent contenu c : (Date.soustraction_arrondi_inférieur de (Date.ajout_arrondi_inférieur de c, 10 an), 10 an) != c
+    -- Absent : faux
+
+  # Article R161-97, A1.3 : Appréciation reçue traduite : vrai pour premier jour du mois suivant, faux pour dernier jour du mois, absent si non reçue.
+  définition lecture_premier_jour égal à
+    selon appréciation_règle_de_fin_de_mois sous forme
+    -- Présent contenu r : (selon r sous forme
+      -- DernierJourDuMois : Présent contenu faux
+      -- PremierJourDuMoisSuivant : Présent contenu vrai)
+    -- Absent : Absent
+
+  # Article R161-97, A1.3 : Clôture inconnue : clôture inconnue. Quantième présent dix ans plus tard : conservation due jusqu'à l'anniversaire, sans appréciation. Quantième manquant : dernier jour du mois ou premier jour du mois suivant selon l'appréciation reçue, à qualifier si …
+  définition fin_de_la_durée_minimale_de_conservation égal à
+    selon limite_basse sous forme
+    -- Présent contenu l : (si non quantième_manquant alors ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu l
+      sinon (selon lecture_premier_jour sous forme
+        # Article R161-97, A1.3 : Clôture inconnue : clôture inconnue. Quantième présent dix ans plus tard : conservation due jusqu'à l'anniversaire, sans appréciation. Quantième manquant : dernier jour du mois ou premier jour du mois suivant selon l'appréciation reçue, à qualifier si …
+        -- Présent contenu p : (si p alors ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu (Date.ajout_arrondi_inférieur de l, 1 jour) sinon ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu l)
+        -- Absent : ÉtatDeLaDuréeDeConservationR161_97.FinDeMoisÀQualifier))
+    -- Absent : ÉtatDeLaDuréeDeConservationR161_97.ClôtureInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASClôtureFinDAnnée:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASClôtureFinDAnnée:
+  # Cas d'essai synthétique (Article R161-97) : Clôture 31 déc. 2025, sans appréciation : conservation due jusqu'au 31 déc. 2035.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2035-12-31|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASClôtureInconnue:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASClôtureInconnue:
+  # Cas d'essai synthétique (Article R161-97) : Date de clôture non reçue : clôture inconnue.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ClôtureInconnue))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASClôtureInconnueAvecAppréciation:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASClôtureInconnueAvecAppréciation:
+  # Cas d'essai synthétique (Article R161-97) : Une appréciation de fin de mois ne supplée pas la clôture inconnue.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu RègleDeFinDeMoisR161_97.DernierJourDuMois
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ClôtureInconnue))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASVingtNeufFévrierSansAppréciation:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASVingtNeufFévrierSansAppréciation:
+  # Cas d'essai synthétique (Article R161-97) : Clôture 29 févr. 2024, règle de fin de mois non reçue : à qualifier, 28 févr. ou 1er mars 2034.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.FinDeMoisÀQualifier))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASVingtNeufFévrierDernierJour:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASVingtNeufFévrierDernierJour:
+  # Cas d'essai synthétique (Article R161-97) : Lecture dernier jour du mois : 28 févr. 2034.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu RègleDeFinDeMoisR161_97.DernierJourDuMois
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2034-02-28|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASVingtNeufFévrierPremierJourSuivant:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASVingtNeufFévrierPremierJourSuivant:
+  # Cas d'essai synthétique (Article R161-97) : Lecture premier jour du mois suivant : 1er mars 2034.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu RègleDeFinDeMoisR161_97.PremierJourDuMoisSuivant
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2034-03-01|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASVingtHuitFévrierSansAmbiguïté:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASVingtHuitFévrierSansAmbiguïté:
+  # Cas d'essai synthétique (Article R161-97) : Clôture 28 févr. 2024 : le quantième existe dix ans plus tard, aucune appréciation requise.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-02-28|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2034-02-28|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASTrenteEtUnJanvierAppréciationIndifférente:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASTrenteEtUnJanvierAppréciationIndifférente:
+  # Cas d'essai synthétique (Article R161-97) : Clôture 31 janv. 2025 avec lecture premier jour du mois suivant : les lectures coïncident, 31 janv. 2035.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2025-01-31|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu RègleDeFinDeMoisR161_97.PremierJourDuMoisSuivant
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2035-01-31|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASAutreVingtNeufFévrier:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASAutreVingtNeufFévrier:
+  # Cas d'essai synthétique (Article R161-97) : Clôture 29 févr. 2020, lecture dernier jour : 28 févr. 2030.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2020-02-29|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu RègleDeFinDeMoisR161_97.DernierJourDuMois
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2030-02-28|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASAveugleClôtureOrdinaire:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASAveugleClôtureOrdinaire:
+  # Cas d'essai synthétique (Article R161-97) : Dix ans à compter de la clôture du 31 décembre 2025 fixent le terme minimal au 31 décembre 2035.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2025-12-31|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2035-12-31|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASAveugleVeilleDu29Février:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASAveugleVeilleDu29Février:
+  # Cas d'essai synthétique (Article R161-97) : Dix ans après le 28 février 2024 donnent le 28 février 2034, sans quantième manquant.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-02-28|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2034-02-28|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASAveugleClôture29FévrierSansChoix:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASAveugleClôture29FévrierSansChoix:
+  # Cas d'essai synthétique (Article R161-97) : Dix ans après le 29 février 2024 ne définissent pas un quantième en février 2034 ; sans règle de fin de mois l'issue reste à qualifier.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.FinDeMoisÀQualifier))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASAveugleN29FévrierFinDeMois:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASAveugleN29FévrierFinDeMois:
+  # Cas d'essai synthétique (Article R161-97) : Avec la lecture dernier jour du mois, le terme minimal est le 28 février 2034.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu RègleDeFinDeMoisR161_97.DernierJourDuMois
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2034-02-28|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASAveugleN29FévrierPremierSuivant:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASAveugleN29FévrierPremierSuivant:
+  # Cas d'essai synthétique (Article R161-97) : Avec la lecture premier jour du mois suivant, le terme minimal est le 1er mars 2034.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-02-29|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu RègleDeFinDeMoisR161_97.PremierJourDuMoisSuivant
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2034-03-01|))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASAveugleClôtureInconnue:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASAveugleClôtureInconnue:
+  # Cas d'essai synthétique (Article R161-97) : Sans date de clôture reçue, il est impossible de fixer le point de départ et le terme.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ClôtureInconnue))
+
+#[test]
+déclaration champ d'application TestDureeConservationPiecesJustificativesHASAveugleJourAprèsFévrier:
+  cas champ d'application DureeConservationPiecesJustificativesHAS
+
+champ d'application TestDureeConservationPiecesJustificativesHASAveugleJourAprèsFévrier:
+  # Cas d'essai synthétique (Article R161-97) : Le 1er mars 2024 conserve son quantième dix ans après ; le résultat est le 1er mars 2034.
+  définition cas.date_d_application égal à |2005-01-01|
+  définition cas.date_de_clôture_de_l_exercice égal à Présent contenu |2024-03-01|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  assertion (cas.fin_de_la_durée_minimale_de_conservation = (ÉtatDeLaDuréeDeConservationR161_97.ConservationDueJusquAu contenu |2034-03-01|))
+
+```
