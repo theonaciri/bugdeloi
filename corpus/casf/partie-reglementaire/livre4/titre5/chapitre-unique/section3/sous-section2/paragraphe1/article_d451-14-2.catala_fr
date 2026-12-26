@@ -1,0 +1,309 @@
+#### Article D451-14-2|LEGIARTI000006907686
+
+Les titulaires du certificat d'aptitude aux fonctions de directeur d'établissement social délivré avant le 31 décembre 2005 par l'Ecole nationale de la santé publique sont titulaires de droit du certificat d'aptitude aux fonctions de directeur d'établissement ou de service d'intervention sociale.
+
+Interface `CasfD451_14_2@v1`. Version applicable à compter du 2007-04-21, sans date de fin connue.
+
+```catala
+déclaration énumération CasfD451_14_2DateDeDélivrance:
+  -- DélivranceDuCertificatAncienÀUneDate contenu date
+  -- DélivranceDuCertificatAncienDateInconnue
+
+déclaration énumération CasfD451_14_2OrganismeDélivrant:
+  -- DélivréParÉcoleNationaleDeLaSantéPublique
+  -- DélivréParUnAutreOrganisme
+  -- OrganismeDélivrantDuCertificatAncienInconnu
+
+déclaration structure CasfD451_14_2DélivranceDuCertificatAncien:
+  donnée date_de_délivrance_du_certificat_ancien contenu CasfD451_14_2DateDeDélivrance
+  donnée organisme_délivrant_du_certificat_ancien contenu CasfD451_14_2OrganismeDélivrant
+
+déclaration énumération CasfD451_14_2CertificatAncien:
+  -- AucunCertificatAncienDélivré
+  -- CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien
+  -- ExistenceDuCertificatAncienInconnue
+
+déclaration énumération CasfD451_14_2Issue:
+  -- HorsChamp
+  -- TitulaireDeDroitParCetArticle
+  -- ÉquivalenceNonAcquiseParCetArticle
+  -- DonnéeInconnue
+
+déclaration champ d'application CasfD451_14_2:
+  entrée date_d_application contenu date
+  entrée certificat_ancien contenu CasfD451_14_2CertificatAncien
+  résultat issue contenu CasfD451_14_2Issue
+  interne aucun_certificat contenu booléen
+  interne existence_inconnue contenu booléen
+  interne organisme_autre contenu booléen
+  interne organisme_ensp contenu booléen
+  interne date_délivrance contenu optionnel de date
+
+champ d'application CasfD451_14_2:
+  # Article D451-14-2, LEGIARTI000006907686 : début de validité de la version.
+  assertion date_d_application >= |2007-04-21|
+
+  # Article D451-14-2, A1 : Aucun certificat ancien délivré.
+  définition aucun_certificat égal à
+    selon certificat_ancien sous forme
+    -- AucunCertificatAncienDélivré : vrai
+    -- n'importe quel : faux
+
+  # Article D451-14-2, A1 : Existence du certificat ancien inconnue.
+  définition existence_inconnue égal à
+    selon certificat_ancien sous forme
+    -- ExistenceDuCertificatAncienInconnue : vrai
+    -- n'importe quel : faux
+
+  # Article D451-14-2, A1 : Certificat ancien délivré par un autre organisme que l'ENSP.
+  définition organisme_autre égal à
+    selon certificat_ancien sous forme
+    -- CertificatAncienDélivré contenu délivrance :
+      (selon délivrance.organisme_délivrant_du_certificat_ancien sous forme
+      -- DélivréParUnAutreOrganisme : vrai
+      -- n'importe quel : faux
+      )
+    -- n'importe quel : faux
+
+  # Article D451-14-2, A1 : Certificat ancien délivré par l'Ecole nationale de la santé publique.
+  définition organisme_ensp égal à
+    selon certificat_ancien sous forme
+    -- CertificatAncienDélivré contenu délivrance :
+      (selon délivrance.organisme_délivrant_du_certificat_ancien sous forme
+      -- DélivréParÉcoleNationaleDeLaSantéPublique : vrai
+      -- n'importe quel : faux
+      )
+    -- n'importe quel : faux
+
+  # Article D451-14-2, A1 : Date de délivrance du certificat ancien quand elle est connue.
+  définition date_délivrance égal à
+    selon certificat_ancien sous forme
+    -- CertificatAncienDélivré contenu délivrance :
+      (selon délivrance.date_de_délivrance_du_certificat_ancien sous forme
+      -- DélivranceDuCertificatAncienÀUneDate contenu jour_délivrance : Présent contenu jour_délivrance
+      -- DélivranceDuCertificatAncienDateInconnue : Absent
+      )
+    -- n'importe quel : Absent
+
+  # Article D451-14-2, A1 : Titulaire de droit seulement si délivrance strictement avant le 31 décembre 2005 par l'ENSP ; une condition connue comme non remplie exclut même si l'autre donnée manque ; sinon donnée inconnue.
+  définition issue égal à
+    si aucun_certificat alors HorsChamp
+    sinon si existence_inconnue alors DonnéeInconnue
+    sinon si organisme_autre alors ÉquivalenceNonAcquiseParCetArticle
+    sinon
+      selon date_délivrance sous forme
+      -- Absent : DonnéeInconnue
+      -- Présent contenu jour_délivrance :
+        # Article D451-14-2, A1 : Titulaire de droit seulement si délivrance strictement avant le 31 décembre 2005 par l'ENSP ; une condition connue comme non remplie exclut même si l'autre donnée manque ; sinon donnée inconnue.
+        si jour_délivrance >= |2005-12-31| alors ÉquivalenceNonAcquiseParCetArticle
+        sinon si organisme_ensp alors TitulaireDeDroitParCetArticle
+        sinon DonnéeInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCasfD451_14_2DélivréLe30Décembre2005ParLENSP:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2DélivréLe30Décembre2005ParLENSP:
+  # Cas d'essai synthétique (Article D451-14-2) : Avant le 31 décembre 2005 et par l'Ecole nationale de la santé publique : titulaire de droit.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2005-12-30| -- organisme_délivrant_du_certificat_ancien: DélivréParÉcoleNationaleDeLaSantéPublique }
+  assertion (cas.issue = (TitulaireDeDroitParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2DélivréLe31Décembre2005:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2DélivréLe31Décembre2005:
+  # Cas d'essai synthétique (Article D451-14-2) : « Avant le 31 décembre 2005 » est strict : le 31 est exclu.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2005-12-31| -- organisme_délivrant_du_certificat_ancien: DélivréParÉcoleNationaleDeLaSantéPublique }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2DélivréLe1erJanvier2006:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2DélivréLe1erJanvier2006:
+  # Cas d'essai synthétique (Article D451-14-2) : Après la borne : pas d'équivalence par cet article.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2006-01-01| -- organisme_délivrant_du_certificat_ancien: DélivréParÉcoleNationaleDeLaSantéPublique }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2DélivréAvantLaBorneParUnAutreOrganisme:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2DélivréAvantLaBorneParUnAutreOrganisme:
+  # Cas d'essai synthétique (Article D451-14-2) : La délivrance par l'Ecole nationale de la santé publique est exigée.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2004-06-15| -- organisme_délivrant_du_certificat_ancien: DélivréParUnAutreOrganisme }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AutreOrganismeDateInconnue:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AutreOrganismeDateInconnue:
+  # Cas d'essai synthétique (Article D451-14-2) : L'organisme autre établi suffit à exclure, même sans la date.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienDateInconnue -- organisme_délivrant_du_certificat_ancien: DélivréParUnAutreOrganisme }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2DateAprèsLaBorneOrganismeInconnu:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2DateAprèsLaBorneOrganismeInconnu:
+  # Cas d'essai synthétique (Article D451-14-2) : La date établie après la borne suffit à exclure, même sans l'organisme.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2007-01-01| -- organisme_délivrant_du_certificat_ancien: OrganismeDélivrantDuCertificatAncienInconnu }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2DateInconnueENSP:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2DateInconnueENSP:
+  # Cas d'essai synthétique (Article D451-14-2) : Sans la date, impossible de vérifier la borne.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienDateInconnue -- organisme_délivrant_du_certificat_ancien: DélivréParÉcoleNationaleDeLaSantéPublique }
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2DateAvantLaBorneOrganismeInconnu:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2DateAvantLaBorneOrganismeInconnu:
+  # Cas d'essai synthétique (Article D451-14-2) : Sans l'organisme, impossible de vérifier la délivrance par l'ENSP.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2005-12-30| -- organisme_délivrant_du_certificat_ancien: OrganismeDélivrantDuCertificatAncienInconnu }
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2DateEtOrganismeInconnus:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2DateEtOrganismeInconnus:
+  # Cas d'essai synthétique (Article D451-14-2) : Deux données manquantes : donnée inconnue, pas hors champ.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienDateInconnue -- organisme_délivrant_du_certificat_ancien: OrganismeDélivrantDuCertificatAncienInconnu }
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AucunCertificatAncien:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AucunCertificatAncien:
+  # Cas d'essai synthétique (Article D451-14-2) : L'article ne parle que des titulaires du certificat ancien : hors champ.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à AucunCertificatAncienDélivré
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2ExistenceInconnue:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2ExistenceInconnue:
+  # Cas d'essai synthétique (Article D451-14-2) : On ne sait pas si le certificat ancien a été délivré : donnée inconnue, pas hors champ.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à ExistenceDuCertificatAncienInconnue
+  assertion (cas.issue = (DonnéeInconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleDélivréLaVeilleDeLaBorne:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleDélivréLaVeilleDeLaBorne:
+  # Cas d'essai synthétique (Article D451-14-2) : Certificat ancien délivré le 30 décembre 2005 par l'École nationale de la santé publique : avant le 31 décembre 2005, titularité de droit.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2005-12-30| -- organisme_délivrant_du_certificat_ancien: DélivréParÉcoleNationaleDeLaSantéPublique }
+  assertion (cas.issue = (TitulaireDeDroitParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleDélivréLeJourDeLaBorne:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleDélivréLeJourDeLaBorne:
+  # Cas d'essai synthétique (Article D451-14-2) : Certificat ancien délivré le 31 décembre 2005 : le mot « avant » exclut cette date, l'équivalence n'est pas acquise par cet article.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2005-12-31| -- organisme_délivrant_du_certificat_ancien: DélivréParÉcoleNationaleDeLaSantéPublique }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleDélivréLeLendemainDeLaBorne:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleDélivréLeLendemainDeLaBorne:
+  # Cas d'essai synthétique (Article D451-14-2) : Certificat ancien délivré le 1er janvier 2006, par l'École nationale de la santé publique : après la date, pas de titularité de droit.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2006-01-01| -- organisme_délivrant_du_certificat_ancien: DélivréParÉcoleNationaleDeLaSantéPublique }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleAutreOrganismeDateAncienne:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleAutreOrganismeDateAncienne:
+  # Cas d'essai synthétique (Article D451-14-2) : Certificat délivré en 2005 par un autre organisme : l'organisme n'est pas celui de l'article, l'équivalence n'est pas acquise.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2005-06-01| -- organisme_délivrant_du_certificat_ancien: DélivréParUnAutreOrganisme }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleDateDeDélivranceInconnue:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleDateDeDélivranceInconnue:
+  # Cas d'essai synthétique (Article D451-14-2) : Certificat délivré par l'École nationale de la santé publique mais à une date inconnue : la donnée manque, l'issue n'est pas tranchée.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienDateInconnue -- organisme_délivrant_du_certificat_ancien: DélivréParÉcoleNationaleDeLaSantéPublique }
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleOrganismeInconnuDateAncienne:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleOrganismeInconnuDateAncienne:
+  # Cas d'essai synthétique (Article D451-14-2) : Certificat délivré avant 2005-12-31 mais organisme inconnu : la donnée manque, l'issue n'est pas tranchée.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienÀUneDate contenu |2005-12-30| -- organisme_délivrant_du_certificat_ancien: OrganismeDélivrantDuCertificatAncienInconnu }
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleDateInconnueEtAutreOrganisme:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleDateInconnueEtAutreOrganisme:
+  # Cas d'essai synthétique (Article D451-14-2) : Date inconnue mais autre organisme connu : la condition d'organisme, connue non remplie, l'emporte sur la donnée inconnue.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à CertificatAncienDélivré contenu CasfD451_14_2DélivranceDuCertificatAncien { -- date_de_délivrance_du_certificat_ancien: DélivranceDuCertificatAncienDateInconnue -- organisme_délivrant_du_certificat_ancien: DélivréParUnAutreOrganisme }
+  assertion (cas.issue = (ÉquivalenceNonAcquiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleExistenceDuCertificatInconnue:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleExistenceDuCertificatInconnue:
+  # Cas d'essai synthétique (Article D451-14-2) : On ne sait pas si un certificat ancien a été délivré : donnée inconnue, distincte d'une absence de délivrance.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à ExistenceDuCertificatAncienInconnue
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestCasfD451_14_2AveugleAucunCertificatAncien:
+  cas champ d'application CasfD451_14_2
+
+champ d'application TestCasfD451_14_2AveugleAucunCertificatAncien:
+  # Cas d'essai synthétique (Article D451-14-2) : Aucun certificat ancien délivré : l'article ne parle pas de cette personne, le cas est hors champ.
+  définition cas.date_d_application égal à |2007-04-21|
+  définition cas.certificat_ancien égal à AucunCertificatAncienDélivré
+  assertion (cas.issue = (HorsChamp))
+
+```
