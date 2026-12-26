@@ -54,6 +54,8 @@ plus un défaut de cette PR : l'intégrateur clôt le fil, et la remarque suit l
 2. **Décision.** Il commente la PR avec sa décision, son motif et le SHA de tête autorisé.
 3. **Fusion.** Il fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Si
    GitHub refuse, il le note en réponse au commentaire de décision.
+   Jamais avant la fin des contrôles exigés, ni avec `--admin`, ni en levant la protection de `main` : l'urgence est réservée
+   au mainteneur humain ([procédure](../notes/review-gate.md#fusion--aucun-passe-droit-et-une-procédure-durgence)).
 4. **Journal.** Il inscrit le numéro de la PR et le SHA fusionné dans le journal de
    [`docs/STATUS.md`](../STATUS.md), dans la PR suivante qu'il ouvre ou dans une PR de consignation qui ne
    modifie que ce journal. Une PR de consignation n'est consignée que par son commentaire de décision : le
