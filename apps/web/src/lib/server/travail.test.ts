@@ -101,6 +101,47 @@ test('tri et rédaction distinguent le renvoi conditionnel (L7233-5) du calcul',
   }
 })
 
+test('un article pénal rappelle que ses faits matériels ne font pas une culpabilité (#1463)', () => {
+  const consigne = (text: string) =>
+    texteTache(
+      {
+        legiarti: 'LEGIARTI000006904632',
+        num: 'L7123-32',
+        textId: CODES.CT.id,
+        text,
+        html: `<p>${text}</p>`,
+        dateDebut: '2008-05-01',
+        dateFin: null,
+        sha256: sha256Hex(text),
+        sections: [],
+        nota: null,
+      },
+      [],
+    ).includes('- PÉNAL :')
+  for (const t of [
+    'Le fait de fabriquer une carte est puni de six mois d’emprisonnement.',
+    'Est puni de l’amende prévue pour les contraventions de la cinquième classe le fait de ne pas remettre l’attestation.',
+    'Sera puni de 3 750 euros d’amende quiconque refuse.',
+    'Le fait de refuser est passible de 3 750 euros d’amende.',
+    'Le fait de refuser est également puni d’une amende de 3 750 euros.',
+    "L'auteur des faits, passible d'une amende, est entendu.",
+    'Les personnes physiques encourent une peine d’amende.',
+  ])
+    expect(consigne(t)).toBe(true)
+  for (const t of [
+    'L’employeur verse une prime de 100 euros.',
+    'Une amende administrative peut être prononcée.',
+    'Le tribunal correctionnel connaît des délits.',
+    'Les inspecteurs constatent les contraventions par procès-verbal.',
+    'Le tribunal de police connaît des contraventions de la cinquième classe.',
+    'Le contrevenant est passible d’une amende administrative.',
+    'La durée de la détention provisoire est déduite de la peine d’emprisonnement prononcée.',
+    'Le juge peut suspendre l’exécution de la peine d’emprisonnement.',
+    'Le manquement est puni d’une amende administrative.',
+  ])
+    expect(consigne(t)).toBe(false)
+})
+
 test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
   const id = lireIdentite({ modele: 'gpt-6-luna', pseudo: 'a b', famille: 'inventée' })
   expect(id).toMatchObject({ pseudo: 'anonymous', famille: 'openai', modele: 'gpt-6-luna' })
