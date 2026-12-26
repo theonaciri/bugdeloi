@@ -337,8 +337,17 @@ export async function interroger(questions: Question[], liste: Fait[]): Promise<
 /** Même passage de la loi. Les mêmes mots à un autre alinéa (« une amende fiscale ») désignent souvent une autre grandeur. */
 const memes = (a: Regle, b: Regle) =>
   a.effet.s === b.effet.s &&
-  a.effet.t.toLowerCase() === b.effet.t.toLowerCase() &&
+  essentiel(a.effet.t) === essentiel(b.effet.t) &&
   (a.effet.n ?? 1) === (b.effet.n ?? 1)
+/**
+ * « Le conseil comporte 33 membres » et « conseil comporte 33 membres » parlent du même effet. Seul l'article défini s'efface :
+ * « son indemnité » et « leur indemnité » visent deux personnes.
+ */
+const essentiel = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/^(?:(?:le|la|les)\s+|l')/u, '')
+    .replace(/[\s.,;:]+$/u, '')
 const OPPOSES: [string, string][] = [
   ['obligation', 'interdiction'],
   ['interdiction', 'faculte'],

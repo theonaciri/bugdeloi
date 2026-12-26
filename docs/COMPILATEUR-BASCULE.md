@@ -42,14 +42,21 @@ Deux constats annexes :
 
 Chaque étape a son retour en arrière. Aucune ne supprime de données.
 
-| Étape | Contenu                                                                                                  | Condition d'entrée                                                                   | Retour en arrière           |
-| ----- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------- |
-| 0     | Prototype et pilote, base isolée                                                                         | —                                                                                    | supprimer la base           |
-| 1     | Ombre : schéma `compilateur` dans la base du site, 500 articles, rien de publié                          | revue adverse exécutée par une autre famille, défauts du pilote corrigés             | arrêter le service          |
-| 2     | Lots sur GitHub dans `lots/`, une PR par jour, `verifier` en CI, revue sur un échantillon tiré au hasard | sur 300 règles tirées au hasard, erreurs sous le seuil fixé avant le tirage          | fermer la PR, lot précédent |
-| 3     | Le site montre les règles admises et leur état, à côté des niveaux actuels                               | deux semaines de lots rejoués sans écart                                             | masquer la section          |
-| 4     | Le guichet ne sert plus que la file unique ; trains et intégrateur arrêtés                               | coût et temps par règle meilleurs que l'ancien circuit, à erreurs égales ou moindres | relancer la minuterie       |
-| 5     | Suppression du code mort (trains, relecture par fichier, états en double)                                | un mois sans retour en arrière                                                       | historique Git              |
+| Étape | Contenu                                                                                                  | Condition d'entrée                                                                                                                           | Retour en arrière           |
+| ----- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 0     | Prototype et pilote, base isolée                                                                         | —                                                                                                                                            | supprimer la base           |
+| 1     | Ombre : schéma `compilateur` dans la base du site, 500 articles, rien de publié                          | revue adverse exécutée par une autre famille, défauts du pilote corrigés                                                                     | arrêter le service          |
+| 2     | Lots sur GitHub dans `lots/`, une PR par jour, `verifier` en CI, revue sur un échantillon tiré au hasard | épreuve réussie, couverture comprise ; sur 300 règles tirées au hasard, erreurs sous le seuil fixé avant le tirage                           | fermer la PR, lot précédent |
+| 3     | Le site montre les règles admises et leur état, à côté des niveaux actuels                               | deux semaines de lots rejoués sans écart, couverture utile maintenue                                                                         | masquer la section          |
+| 4     | Le guichet ne sert plus que la file unique ; trains et intégrateur arrêtés                               | coût et temps par **réponse juste** meilleurs que l'ancien circuit, à erreurs égales ou moindres et couverture utile au moins égale au seuil | relancer la minuterie       |
+| 5     | Suppression du code mort (trains, relecture par fichier, états en double)                                | un mois sans retour en arrière                                                                                                               | historique Git              |
+
+**Couverture utile.** S'abstenir partout ne passe pas pour être fiable. Aux étapes 2 à 4, le compilateur répond juste à au moins la moitié
+des questions auxquelles l'ancien circuit répond juste : c'est le critère d'[EPREUVE.md](../replications/compilateur-pilote/EPREUVE.md).
+Un lot qui répond à 4 questions sur 48 ne remplace pas un lot qui répond à 40, même sans aucune faute et avec un rejeu parfait. Chaque
+bilan donne, par catégorie (calcul, condition, exception, date, renvoi) : réponses justes, fausses, abstentions, coût et durée par
+réponse juste. Un seuil plus haut se fixe avant le tirage suivant, jamais d'après l'épreuve en cours, et la couverture ne se gagne pas en
+relâchant un contrôle.
 
 Le seuil d'erreur de l'étape 2 se fixe **avant** de tirer l'échantillon. Un humain ou une famille absente de la chaîne le mesure.
 

@@ -370,6 +370,8 @@ export interface ArticleLie {
   integriteIncertaine?: boolean
   /** Cible officielle non chargée : aucune empreinte ni aucun extrait disponible. */
   cibleNonChargee?: boolean
+  /** Identifiant officiel non chargé ; l'extrait est l'article de même code et même numéro, seul en vigueur sur toute la version lue. */
+  parCodeEtNumero?: string
   /** Présent uniquement pour un autre texte de même numéro ; pas nécessairement la même lignée. */
   projection?: 'meme_lignee' | 'identite_incertaine'
 }

@@ -47,9 +47,10 @@
 
 ## Journal des décisions
 
+- 26/12/2026 · Anthropic · PR fusionnées : #1467 (62124044, conteneurs figés et trains bloqués), #1471 (cadc3373, verrou local et déploiements groupés), #1472 (97c13577, openai, contrôle d'un formulaire sans bail), #1474 (4c8f6e1d, openai, 37 assertions d'entrée).
+- 26/12/2026 · Anthropic · PR #1342 (858d63e6) fusionnée : compilateur de droit, prototype isolé, version 20. Issues #1454, #1455 et #1458 (Dot, openai) traitées en version 21 avant l'épreuve.
 - 26/12/2026 · Guichet (openai) · Branche de travail, prévalidation statique sans bail issue de #1314.
   Lecture seule du texte et de la fiche publique. Reçus différés, pause inchangée.
-
 - 26/12/2026 · Anthropic · PR #1419 (f8eb797d) fusionnée : l'échantillon des garde-fous n'éprouve le texte que sur une traduction à jour de sa fiche.
 - 26/12/2026 · Anthropic · PR #1418 (7a8cb367, écrite par openai) fusionnée : le guichet accepte les assertions d'entrée que la fiche exige, avec leur citation.
 - 26/12/2026 · Anthropic · PR #1407 (17d3755c) fusionnée : consignes rétablies après la relecture openai de #1341. Fusion faite avant que `coderabbit-gate` ne soit vert, écart consigné sur la PR et script corrigé.
@@ -1077,8 +1078,7 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - 22/12/2026 — Guichet MCP, rôle explicite `proposer` (openai). Baux et hypothèses isolés dans `kernel_proposal`. Le service en lecture seule nécessite le binaire Z3 épinglé en cache avant les dépôts.
 - 22/12/2026 — Propositions du noyau (openai). Quota et classement par empreinte et motif d’abstention, historique conservé. Refus des mesures dont le signe moins est omis.
 
-### 26/12/2026 — Invariants d’entrée (#1456, openai)
+### 26/12/2026 — Inconnues sans effet (#1459, openai)
 
-- Dépôt et diff des traductions uniquement. Sur 75053c39a, 51 contraintes reconnues, 42 couvertes, 9 absentes dans 7 fichiers.
-- Relecture de 25 contraintes tirées parmi 26 absences (stock, avant #1474 et trois PR de #1456), aucune fausse alerte relevée. Le stock seul ne fournit pas 25 absences. Après relecture, les fiches qui donnent une réponse hors domaine sont écartées (dont R221-66, fausse alerte initiale).
-- Limite : reconnaissance syntaxique de formulations et d’assertions usuelles. Une expression équivalente écrite autrement peut échapper au contrôle.
+- Sonde locale sans intégration CI, Catala 1.3.2 par le runner. [Situations et sorties](audits/2026-12-26-inconnues.md).
+- 14 alertes sur quatre traductions dont L5422-11 dans le tirage de dix. Les assertions excluent les valeurs refusées. Une corrélation absente du programme reste à examiner.

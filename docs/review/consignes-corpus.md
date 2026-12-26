@@ -141,6 +141,8 @@ Applique ensuite la méthode d'analyse de `corpus/README.md` :
 6. **Objectif zéro ping-pong** : regroupe toutes tes remarques en un seul tour ; ne répète pas les contrôles déjà garantis par `corpus-check` et `check-sheets` (empreinte SHA-256, présence du bloc `catala`, absence de mots réservés, variantes d'énumération ou entrées `appréciation_…` citées dans le classement).
 7. **Liste de contrôle du premier tour (AGENTS.md §7 bis, points 1 à 7)** : dès la première revue, passe chaque fiche au crible de ces points et signale tout ce qui manque en une fois :
    - ambiguïté tranchée sans `### Candidat AMBIGUITE` illustré par un cas par lecture ;
+   - article pénal dont la sortie affirme une infraction constituée ou une peine encourue, alors qu'il ne décrit que des faits
+     matériels ; ne demande pas pour autant d'ajouter une intention que le texte ne pose pas ;
    - les trois états non applicable, à qualifier et inconnu confondus ;
    - cas réel non représentable (date, montant ou taux inconnu non optionnel) ;
    - sortie non définie dans une branche ;

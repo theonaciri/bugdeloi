@@ -836,6 +836,39 @@ test('Un champ qui prétend représenter des heures ne peut pas être une durée
   ).not.toContain('DUREE_INFRAJOUR')
 })
 
+// Issue #1479 : « 90 jour <= 3 mois » arrête Catala 1.3.2 (« ambiguous comparison between durations in different units »).
+test('Une durée reçue dit si elle se compte en jours ou en mois', () => {
+  const lire = (sens: string, type = 'durée') =>
+    codes({ ...juste, entrees: [...juste.entrees, { nom: 'durée_de_l_essai', type, sens }] }).includes(
+      'DUREE_SANS_UNITE',
+    )
+  for (const sens of [
+    'Durée de l’essai prévue au contrat.',
+    'Durée de l’essai, en jours ou en mois.',
+    // Relecture openai : ni un point de départ ni un âge ne disent l'unité.
+    'Durée du contrat au jour de la demande.',
+    'Durée du contrat (jour de la demande compris).',
+    'Durée du travail du salarié de moins de 18 ans.',
+  ])
+    expect(lire(sens)).toBe(true)
+  for (const sens of [
+    'Durée de l’essai, en mois ou en années.',
+    'Durée de l’essai comptée en jours.',
+    'Durée en mois à compter du jour de la notification.',
+    'Durée exprimée en semaines, à la date du 31 mars.',
+    'Durée du bail, en années (salarié de moins de 26 ans compris).',
+    'Nombre de jours calendaires de l’arrêt.',
+    'Durée du préavis (unité : mois).',
+    'Durée du préavis (mois).',
+    'Durée de présence (jours calendaires).',
+    'Ancienneté du salarié (années complètes).',
+    'Durée du contrat exprimée en nombre entier de mois.',
+  ])
+    expect(lire(sens)).toBe(false)
+  expect(lire('Durée des essais.', 'liste durée')).toBe(true)
+  expect(lire('Nombre de jours et de mois.', 'entier')).toBe(false)
+})
+
 test('Une date civile et une heure séparée restent possibles dans le même formulaire', () => {
   const entrees = [
     ...juste.entrees,
