@@ -1076,3 +1076,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 
 - 22/12/2026 — Guichet MCP, rôle explicite `proposer` (openai). Baux et hypothèses isolés dans `kernel_proposal`. Le service en lecture seule nécessite le binaire Z3 épinglé en cache avant les dépôts.
 - 22/12/2026 — Propositions du noyau (openai). Quota et classement par empreinte et motif d’abstention, historique conservé. Refus des mesures dont le signe moins est omis.
+
+### 26/12/2026 — Invariants d’entrée (#1456, openai)
+
+- Dépôt et diff des traductions uniquement. Sur 75053c39a, 52 contraintes reconnues, 42 couvertes, 10 absentes dans 8 fichiers.
+- Relecture de 25 contraintes tirées parmi 27 absences (stock, avant #1474 et trois PR de #1456), aucune fausse alerte relevée. Le stock seul ne fournit pas 25 absences.
+- Limite : reconnaissance syntaxique de formulations et d’assertions usuelles. Une expression équivalente écrite autrement peut échapper au contrôle.

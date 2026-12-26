@@ -14,6 +14,7 @@ import {
   type Segment,
   valeurChiffree,
 } from './fiche.ts'
+import { extraireInvariants, invariantsManquants, messageInvariant } from './invariants.ts'
 import { LEGI_OPEN_END, sha256Hex } from './legi.ts'
 
 export interface Declaration {
@@ -373,7 +374,9 @@ export function controlerTraduction(
 
   const assertions = form.assertions ?? []
   if (assertions.length > 12) refuse('ASSERTIONS_LIMITE', 'Dépose au plus 12 assertions.')
+  const invariants = extraireInvariants(analyse, d)
   if (
+    !invariants.length &&
     !assertions.some(
       (a) => !/^\s*\(*\s*date_d_application\s*(?:>=|<)\s*\|[\d-]+\|\s*\)*\s*$/.test(a.condition),
     )
@@ -416,6 +419,11 @@ export function controlerTraduction(
         `${ou} : utilise seulement les entrées déclarées (${d.entrees.map((e) => e.nom).join(', ')}), sans résultat ni variable interne.`,
       )
   }
+  for (const i of invariantsManquants(
+    invariants,
+    assertions.map((a) => a.condition),
+  ))
+    refuse('ASSERTION_ENTREE_MANQUANTE', messageInvariant(i))
   const connus = new Set(segments.map((s) => s.id))
   const internes = new Set<string>()
   for (const v of form.internes) {
