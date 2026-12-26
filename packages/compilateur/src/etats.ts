@@ -1,0 +1,92 @@
+/** Une seule machine d'états, par règle. Toute règle a exactement un état, et l'état dit pourquoi. */
+import type { Diagnostic, Proposition, Regle } from './contrat.ts'
+import { bloquants, segmentsDe } from './controle.ts'
+import { essaisDeRegle, type Resultat } from './essais.ts'
+import type { Analyse } from './logique.ts'
+
+export const ETATS = [
+  /** Un contrôle sans modèle la refuse. */
+  'refusee',
+  /** Le texte admet deux lectures qui changent la réponse. */
+  'ambigue',
+  /** Un renvoi ne mène à aucune version lue de LEGI. */
+  'dependance',
+  /** Un essai indépendant la contredit. */
+  'contestee',
+  /** Rien ne la contredit, mais aucun essai ne la confirme dans les deux sens. */
+  'a_eprouver',
+  /** Tous les critères d'admission sont réunis. Ce n'est pas une preuve de fidélité à la loi. */
+  'admise',
+  /** Admise autrefois, mais sa source, une dépendance ou un contrôle a changé. */
+  'perimee',
+] as const
+export type Etat = (typeof ETATS)[number]
+
+export interface Jugement {
+  cle: string
+  etat: Etat
+  motifs: string[]
+}
+
+export interface Pieces {
+  proposition: Proposition
+  diagnostics: Diagnostic[]
+  analyse: Analyse
+  resultats: Resultat[]
+  /** Règles dont les essais engendrés passent dans Catala ; `null` : pas encore exécutés. */
+  catala: Set<string> | null
+  /** Essais montrés à l'auteur pour une reprise : ils peuvent encore contredire, ils ne comptent plus comme accord. */
+  reveles?: number[]
+}
+
+export function juger(r: Regle, x: Pieces): Jugement {
+  const rendre = (etat: Etat, motifs: string[]): Jugement => ({ cle: r.cle, etat, motifs })
+  const defauts = bloquants(r, x.proposition, x.diagnostics)
+  const lire = (codes: string[], dedans: boolean) =>
+    defauts.filter((d) => codes.includes(d.code) === dedans).map((d) => `${d.code} : ${d.message}`)
+  const refus = lire(['AMBIGU', 'RENVOI'], false)
+  if (x.analyse.mortes.includes(r.cle)) refus.push('MORTE : aucune situation ne la déclenche')
+  if (x.analyse.sans_frein.includes(r.cle)) refus.push('SANS_FREIN : sa condition est toujours vraie')
+  if (x.analyse.indecises.includes(r.cle)) refus.push('INDECISE : le solveur n’a pas conclu')
+  if (x.catala && !x.catala.has(r.cle))
+    refus.push('CATALA : le programme engendré ne donne pas les mêmes réponses')
+  if (refus.length) return rendre('refusee', refus)
+  const ambigu = lire(['AMBIGU'], true)
+  if (ambigu.length) return rendre('ambigue', ambigu)
+  const conflits = x.analyse.anomalies.filter((a) => a.type === 'CONFLIT' && a.regles.includes(r.cle))
+  if (conflits.length)
+    return rendre(
+      'contestee',
+      conflits.map((a) => `CONFLIT avec ${a.regles.filter((c) => c !== r.cle)}`),
+    )
+  const essais = essaisDeRegle(r, x.resultats)
+  const contre = essais.filter((e) => e.verdict === 'contraire' || e.verdict === 'condition_absente')
+  // Un effet que l'essai trouve dans un segment de la règle, et que personne ne reprend, met tout le segment en doute.
+  const segments = segmentsDe(r, x.proposition)
+  const oublis = x.resultats.filter(
+    (e) => e.verdict === 'regle_absente' && segments.some((s) => e.detail.includes(`(${s})`)),
+  )
+  if (contre.length)
+    return rendre(
+      'contestee',
+      contre.map((e) => `essai ${e.essai} : ${e.verdict}, ${e.detail}`),
+    )
+  const renvois = lire(['RENVOI'], true)
+  if (renvois.length) return rendre('dependance', renvois)
+  if (!x.catala) return rendre('a_eprouver', ['Catala non exécuté'])
+  const sens = new Set(
+    essais.filter((e) => e.verdict === 'accord' && !x.reveles?.includes(e.essai)).map((e) => e.sens),
+  )
+  const manque = [
+    ...(sens.has('applicable') ? [] : ['aucun essai indépendant ne la voit s’appliquer']),
+    ...((r.si || r.sauf.length) && !sens.has('non_applicable')
+      ? ['aucun essai indépendant ne la voit écartée']
+      : []),
+  ]
+  return manque.length
+    ? rendre('a_eprouver', manque)
+    : rendre(
+        'admise',
+        oublis.map((e) => `à relire : ${e.detail}`),
+      )
+}

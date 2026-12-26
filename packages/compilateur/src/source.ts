@@ -1,0 +1,181 @@
+/** Texte source : article épinglé, segments exacts, constantes et mots qui posent une condition. Aucune interprétation. */
+import { decouper, relever } from '@bugdeloi/core/fiche'
+import { normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import { citationsLitterales } from '@bugdeloi/core/renvois'
+import { lireMesure } from '../../noyau/src/nombres.ts'
+import type { Citation } from './contrat.ts'
+
+export interface Renvoi {
+  segment: string
+  texte: string
+  /** Versions de LEGI que le renvoi vise. Vide : non résolu, et la règle ne peut pas être admise. */
+  cibles: { legiarti: string; sha256: string }[]
+}
+export interface Source {
+  legiarti: string
+  num: string
+  code: string
+  date_debut: string
+  date_fin: string | null
+  html: string
+  sha256: string
+  note: boolean
+  renvois: Renvoi[]
+}
+export interface Segment {
+  id: string
+  texte: string
+  sha256: string
+}
+
+/** Partition du texte : la réunion des segments redonne le texte normalisé, sinon l'article est refusé. */
+export function segmenter(source: Pick<Source, 'html' | 'sha256' | 'legiarti'>): Segment[] {
+  const texte = normalizeLegalText(source.html)
+  if (sha256Hex(texte) !== source.sha256)
+    throw new Error(`${source.legiarti} : texte différent de son empreinte LEGI`)
+  const segments = decouper(source.html).map((s) => ({ ...s, sha256: sha256Hex(s.texte) }))
+  // Seuls l'espace et le séparateur de cellules de tableau peuvent différer.
+  const nu = (t: string) => t.replace(/[\s|]+/g, '')
+  if (nu(segments.map((s) => s.texte).join('')) !== nu(texte))
+    throw new Error(`${source.legiarti} : le découpage perd une partie du texte`)
+  return segments
+}
+
+export interface Zone {
+  debut: number
+  fin: number
+}
+/** Place d'une citation dans son segment, ou pourquoi elle n'en a pas. */
+export function situer(c: Citation, segments: Segment[]): Zone | string {
+  const s = segments.find((x) => x.id === c.s)
+  if (!s) return `segment ${c.s} inconnu`
+  const places: number[] = []
+  for (let i = s.texte.indexOf(c.t); i >= 0; i = s.texte.indexOf(c.t, i + 1)) places.push(i)
+  if (!places.length) return `« ${c.t} » ne figure pas dans ${c.s}`
+  if (places.length > 1 && !c.n) return `« ${c.t} » figure ${places.length} fois dans ${c.s} : ajoute « n »`
+  const debut = places[(c.n ?? 1) - 1]
+  if (debut === undefined) return `« ${c.t} » : rang ${c.n} absent de ${c.s}`
+  const fin = debut + c.t.length
+  const lettre = /[\p{L}\p{N}]/u
+  if (
+    (lettre.test(s.texte[debut - 1] ?? '') && lettre.test(c.t[0] ?? '')) ||
+    (lettre.test(s.texte[fin] ?? '') && lettre.test(c.t.at(-1) ?? ''))
+  )
+    return `« ${c.t} » coupe un mot de ${c.s}`
+  return { debut, fin }
+}
+export const chevauchement = (a: Zone, b: Zone) =>
+  Math.max(0, Math.min(a.fin, b.fin) - Math.max(a.debut, b.debut))
+
+// ─── Constantes ─────────────────────────────────────────────────────────────────────────────────
+
+export type Unite = 'centime' | 'part' | 'jour' | 'mois' | 'heure' | 'nombre' | 'date'
+/** Valeur exacte `n / d`. Une année vaut douze mois, une semaine sept jours ; une date est un nombre de jours. */
+export interface Constante {
+  unite: Unite
+  n: bigint
+  d: bigint
+}
+const MOIS = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+]
+const FRACTIONS: Record<string, [bigint, bigint]> = {
+  'la moitié': [1n, 2n],
+  'un tiers': [1n, 3n],
+  'deux tiers': [2n, 3n],
+  'un quart': [1n, 4n],
+  'trois quarts': [3n, 4n],
+  'un cinquième': [1n, 5n],
+  'un dixième': [1n, 10n],
+  'le double': [2n, 1n],
+  'le triple': [3n, 1n],
+}
+export const jourDe = (iso: string): number | null => {
+  const t = /^\d{4}-\d\d-\d\d$/.test(iso) ? Date.parse(`${iso}T00:00:00Z`) : Number.NaN
+  return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== iso ? null : t / 86_400_000
+}
+export const isoDe = (j: number) => new Date(j * 86_400_000).toISOString().slice(0, 10)
+
+export function lireConstante(texte: string): Constante | null {
+  const t = texte.toLowerCase()
+  const f = FRACTIONS[t]
+  if (f) return { unite: 'part', n: f[0], d: f[1] }
+  const date = /^(1er|\d{1,2}) (\p{L}+) (\d{4})$/u.exec(t)
+  if (date) {
+    const m = MOIS.indexOf(date[2] ?? '') + 1
+    const j = jourDe(
+      `${date[3]}-${String(m).padStart(2, '0')}-${String(Number.parseInt(date[1] ?? '', 10)).padStart(2, '0')}`,
+    )
+    return j === null ? null : { unite: 'date', n: BigInt(j), d: 1n }
+  }
+  // Le lecteur du noyau connaît jours, mois, ans, heures, euros et taux : les autres unités s'y ramènent.
+  const autre = /^(.+) (semaines?|trimestres?|semestres?|années?)$/u.exec(t)
+  if (autre) {
+    const n = lireMesure(autre[1] ?? '', 0)
+    if (n?.unite !== 'unité') return null
+    const [unite, k] = autre[2]?.startsWith('sema')
+      ? (['jour', 7] as const)
+      : autre[2]?.startsWith('tri')
+        ? (['mois', 3] as const)
+        : autre[2]?.startsWith('seme')
+          ? (['mois', 6] as const)
+          : (['mois', 12] as const)
+    return { unite, n: BigInt(n.valeur * k), d: 1n }
+  }
+  const m = lireMesure(t, 0)
+  if (!m) return null
+  const n = BigInt(m.valeur)
+  if (m.unite === 'centime') return { unite: 'centime', n, d: 1n }
+  if (m.unite === 'millionième') return { unite: 'part', n, d: 1_000_000n }
+  if (m.unite === 'an') return { unite: 'mois', n: n * 12n, d: 1n }
+  if (m.unite === 'jour' || m.unite === 'mois' || m.unite === 'heure') return { unite: m.unite, n, d: 1n }
+  return m.unite === 'unité' ? { unite: 'nombre', n, d: 1n } : null
+}
+
+// ─── Ce que toute proposition doit expliquer ────────────────────────────────────────────────────
+
+/** Mots qui ouvrent une condition ou une exception : un fait utilisé par une règle doit suivre chacun. */
+const OUVERTURE =
+  /(?<![\p{L}])(?:lorsqu[e']|si|s'il|s'ils|en cas d[e']|sous (?:la |les )?réserves?|dans la limite|sans préjudice|à défaut|à (?:la )?condition|dès lors qu[e']|pour autant qu[e']|dans la mesure où)(?![\p{L}])/giu
+const EXCEPTION =
+  /(?<![\p{L}])(?:sauf|toutefois|à moins qu[e']|à l'exception d[eu']|à l'exclusion d[eu']|hormis|par dérogation|nonobstant)(?![\p{L}])/giu
+
+export const ouvertures = (t: string): (Zone & { mot: string; exception: boolean })[] =>
+  [
+    ...[...t.matchAll(OUVERTURE)].map((m) => ({
+      mot: m[0],
+      debut: m.index,
+      fin: m.index + m[0].length,
+      exception: false,
+    })),
+    ...[...t.matchAll(EXCEPTION)].map((m) => ({
+      mot: m[0],
+      debut: m.index,
+      fin: m.index + m[0].length,
+      exception: true,
+    })),
+  ].sort((a, b) => a.debut - b.debut)
+
+export function constantesDuTexte(s: Segment): (Zone & { texte: string })[] {
+  const vues: (Zone & { texte: string })[] = []
+  let depuis = 0
+  for (const m of relever([s])) {
+    const debut = s.texte.indexOf(m.texte, depuis)
+    if (debut < 0) continue
+    depuis = debut + m.texte.length
+    vues.push({ debut, fin: depuis, texte: m.texte })
+  }
+  return vues
+}
+export const renvoisDuTexte = (s: Segment): string[] => citationsLitterales(s.texte)

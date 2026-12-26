@@ -1,0 +1,240 @@
+/**
+ * Essais écrits depuis le seul texte de LEGI, par une autre famille de modèles, sans connaître la proposition. Le texte
+ * sert de repère commun : un essai et une règle se rejoignent par les mots qu'ils citent, jamais par des noms.
+ */
+import {
+  type Citation,
+  essayer,
+  type Fait,
+  faitsDe,
+  type Lu,
+  lireCitation,
+  mesuresDe,
+  type Proposition,
+  type Regle,
+} from './contrat.ts'
+import {
+  appliquer,
+  compare,
+  type Donnee,
+  type Donnees,
+  lireDonnee,
+  monde,
+  typer,
+  type Valeur,
+} from './logique.ts'
+import { chevauchement, jourDe, type Segment, situer } from './source.ts'
+
+export interface Essai {
+  effet: Citation
+  situation: { cite: Citation; valeur: Donnee }[]
+  attendu: 'applicable' | 'non_applicable'
+  /** Montant, taux, durée ou date que le texte donne dans ce cas. */
+  resultat: string | null
+  pourquoi: string
+}
+
+export const lireEssais = (x: unknown): Lu<Essai[]> =>
+  essayer(() => {
+    const l = (x as { essais?: unknown })?.essais
+    // Un essai illisible est écarté et compté, il ne vaut jamais accord.
+    if (!Array.isArray(l) || l.length > 80) return []
+    return l.flatMap((e) => {
+      const u = e as Record<string, unknown>
+      const lu = essayer(() => ({
+        effet: lireCitation(u.effet, 'effet'),
+        situation: (Array.isArray(u.situation) ? u.situation : []).map((d) => {
+          const o = d as Record<string, unknown>
+          const v = o.valeur
+          return {
+            cite: lireCitation(o.cite, 'cite'),
+            valeur:
+              typeof v === 'number' ? String(v) : typeof v === 'boolean' || typeof v === 'string' ? v : null,
+          }
+        }),
+      }))
+      if (!lu.ok || (u.attendu !== 'applicable' && u.attendu !== 'non_applicable')) return []
+      const r = u.resultat
+      return [
+        {
+          ...lu.valeur,
+          attendu: u.attendu,
+          resultat: typeof r === 'string' || typeof r === 'number' ? String(r) : null,
+          pourquoi: typeof u.pourquoi === 'string' ? u.pourquoi.slice(0, 400) : '',
+        },
+      ]
+    })
+  })
+
+export type Verdict =
+  /** Les deux lectures donnent la même réponse. */
+  | 'accord'
+  /** Réponses fermes et contraires : un contre-exemple, dont l'une des deux lectures est la cause. */
+  | 'contraire'
+  /** L'essai fait dépendre la réponse de mots qu'aucune condition de la règle ne reprend. */
+  | 'condition_absente'
+  /** La règle demande une donnée dont l'essai ne parle pas, ou les deux ne parlent pas de la même façon des mêmes mots. */
+  | 'non_concluant'
+  /** Aucun effet de la proposition ne reprend les mots que l'essai tient pour une règle. */
+  | 'regle_absente'
+  /** L'essai cite des mots qui ne sont pas dans le texte. */
+  | 'invalide'
+
+export interface Resultat {
+  essai: number
+  sens: Essai['attendu']
+  verdict: Verdict
+  regles: string[]
+  detail: string
+  donnees: Donnees
+}
+
+const NEGATION = /(?<![\p{L}])(?:ne|n'|non|pas|sans|aucune?|ni|absence|défaut)(?![\p{L}])/iu
+const compatible = (f: Fait, v: Donnee) =>
+  v === null ||
+  (typeof v === 'boolean'
+    ? f.nature === 'oui_non'
+    : f.nature === 'date'
+      ? jourDe(v) !== null
+      : f.nature !== 'oui_non' && lireDonnee(f, v) !== null)
+
+export function confronter(p: Proposition, essais: Essai[], segments: Segment[]): Resultat[] {
+  const place = (c: Citation) => {
+    const z = situer(c, segments)
+    if (typeof z !== 'string') return { ...z, s: c.s }
+    // Un mot répété sans rang : la première occurrence suffit à situer un essai, elle ne prouve rien.
+    const premier = situer({ ...c, n: 1 }, segments)
+    return typeof premier === 'string' ? null : { ...premier, s: c.s }
+  }
+  const score = (a: Citation, b: Citation) => {
+    const [x, y] = [place(a), place(b)]
+    if (!x || !y || x.s !== y.s) return 0
+    return chevauchement(x, y) / Math.min(x.fin - x.debut, y.fin - y.debut)
+  }
+  const largeur = (a: Citation, b: Citation) => {
+    const [x, y] = [place(a), place(b)]
+    return x && y ? chevauchement(x, y) / Math.max(x.fin - x.debut, y.fin - y.debut) : 0
+  }
+  return essais.map((e, i) => {
+    const rendre = (verdict: Verdict, regles: string[], detail: string, donnees: Donnees = {}): Resultat => ({
+      essai: i,
+      sens: e.attendu,
+      verdict,
+      regles,
+      detail,
+      donnees,
+    })
+    if (!place(e.effet)) return rendre('invalide', [], `« ${e.effet.t} » n'est pas dans ${e.effet.s}`)
+    const faux = e.situation.find((d) => !place(d.cite))
+    if (faux) return rendre('invalide', [], `« ${faux.cite.t} » n'est pas dans ${faux.cite.s}`)
+    const proches = p.regles
+      .map((r) => ({ r, n: score(r.effet, e.effet), l: largeur(r.effet, e.effet) }))
+      .filter((x) => x.n >= 0.3)
+    const mieux = Math.max(...proches.map((x) => x.l))
+    // Plusieurs règles peuvent poser le même effet : l'essai demande si l'une d'elles s'applique.
+    const regles = proches.filter((x) => x.l >= mieux - 0.05).map((x) => x.r)
+    if (!regles.length)
+      return rendre('regle_absente', [], `« ${e.effet.t} » (${e.effet.s}) n'est l'effet d'aucune règle`)
+    const cles = regles.map((r) => r.cle)
+    const utiles = p.faits.filter((f) => regles.some((r) => faitsDe(r).includes(f.id)))
+    const donnees: Donnees = {}
+    const orphelins: { cite: Citation; valeur: Donnee }[] = []
+    const discordants: string[] = []
+    for (const d of e.situation) {
+      const l = utiles
+        .map((f) => ({ f, n: score(f.cite, d.cite), l: largeur(f.cite, d.cite) }))
+        .filter((x) => x.n >= 0.5 && (!(x.f.id in donnees) || typeof donnees[x.f.id] === 'boolean'))
+        .sort((a, b) => Number(compatible(b.f, d.valeur)) - Number(compatible(a.f, d.valeur)) || b.l - a.l)
+      const f = l[0]?.f
+      if (!f) orphelins.push(d)
+      // Un événement daté a eu lieu : daté par l'essai, il est vrai pour une règle qui demande seulement s'il a eu lieu.
+      else if (
+        f.nature === 'oui_non' &&
+        typeof d.valeur === 'string' &&
+        jourDe(d.valeur) !== null &&
+        !NEGATION.test(f.cite.t)
+      )
+        donnees[f.id] ??= true
+      // Deux passages de l'essai pour un seul fait : ses mots ne sont exacts que si les deux le sont.
+      else if (typeof d.valeur === 'boolean' && typeof donnees[f.id] === 'boolean')
+        donnees[f.id] = donnees[f.id] === true && d.valeur
+      else if (!compatible(f, d.valeur)) discordants.push(d.cite.t)
+      else if (typeof d.valeur === 'boolean' && NEGATION.test(f.cite.t) !== NEGATION.test(d.cite.t))
+        discordants.push(d.cite.t)
+      else donnees[f.id] = d.valeur
+    }
+    const m = monde(p.faits, donnees)
+    const rendus = regles.map((r) => ({ r, ...appliquer(r, m) }))
+    const issue = rendus.some((x) => x.issue === 'applicable')
+      ? 'applicable'
+      : rendus.every((x) => x.issue === 'non_applicable')
+        ? 'non_applicable'
+        : null
+    if (discordants.length)
+      return rendre('non_concluant', cles, `lus autrement : ${discordants.join(' ; ')}`, donnees)
+    if (issue === e.attendu) {
+      const x = rendus.find((y) => y.issue === 'applicable' && y.r.calcul)
+      if (e.attendu === 'applicable' && x?.r.calcul && e.resultat !== null) {
+        const type = typer(x.r.calcul, new Map(p.faits.map((f) => [f.id, f])))
+        const v = lireResultat(e.resultat, type, mesuresDe(x.r)[0]?.t)
+        if (!v || !x.valeur)
+          return rendre('non_concluant', cles, `résultat « ${e.resultat} » non comparable`, donnees)
+        if (compare(v, x.valeur) !== 0)
+          return rendre('contraire', cles, `valeur attendue ${e.resultat}`, donnees)
+      }
+      return rendre('accord', cles, '', donnees)
+    }
+    if (issue === null)
+      return rendre('non_concluant', cles, 'une donnée que la règle demande manque à l’essai', donnees)
+    // L'essai repose sur un fait que la règle ne connaît pas : c'est lui qui explique l'écart.
+    if (e.attendu === 'non_applicable' && orphelins.length) {
+      // Nier la personne visée, ou un mot de l'effet, ne dit rien d'une condition oubliée. Mais une règle annoncée sans
+      // condition ne cache pas la sienne dans les mots de son effet.
+      const portes = regles.flatMap((r) => [
+        ...(r.si || r.sauf.length ? [r.effet] : []),
+        ...(r.destinataire ? [r.destinataire] : []),
+      ])
+      // Un fait que porte aussi, avec la même valeur, un essai où l'effet s'applique n'est pas ce qui l'écarte.
+      const freres = essais.filter((x) => x.attendu === 'applicable' && score(x.effet, e.effet) >= 0.5)
+      const banal = (o: (typeof orphelins)[number]) =>
+        freres.some((x) => x.situation.some((d) => d.valeur === o.valeur && score(d.cite, o.cite) >= 0.8))
+      const vus = orphelins.filter((o) => !banal(o) && !portes.some((c) => score(c, o.cite) >= 0.5))
+      if (!vus.length)
+        return rendre('non_concluant', cles, 'l’essai ne change que la personne visée ou l’effet', donnees)
+      return rendre('condition_absente', cles, vus.map((o) => o.cite.t).join(' ; '), donnees)
+    }
+    return rendre('contraire', cles, `attendu ${e.attendu}, obtenu ${issue}`, donnees)
+  })
+}
+
+/** Sans unité, le nombre est dans celle du texte : « 2 » pour « deux ans » vaut vingt-quatre mois. */
+function lireResultat(t: string, type: Valeur['unite'], modele = ''): Valeur | null {
+  const f = (nature: Fait['nature'], unite?: string): Fait => ({
+    id: 'r',
+    cite: { s: '', t: '' },
+    nature,
+    unite,
+  })
+  const UNITE = /(ans?|années?|mois|jours?|semaines?|heures?)\s*$/i
+  const u = (UNITE.exec(t) ?? UNITE.exec(modele))?.[1]
+  const nu = t.replace(/\s*(?:€|euros?|%|ans?|années?|mois|jours?|semaines?|heures?)\s*$/i, '')
+  const v =
+    type === 'centime'
+      ? lireDonnee(f('montant'), nu)
+      : type === 'part'
+        ? lireDonnee(f('taux'), nu)
+        : type === 'date'
+          ? lireDonnee(f('date'), t)
+          : lireDonnee(
+              f(
+                'nombre',
+                u ??
+                  ({ jour: 'jour', mois: 'mois', heure: 'heure' } as Record<string, string>)[type] ??
+                  'unité',
+              ),
+              nu,
+            )
+  return v && typeof v === 'object' && v.unite === type ? v : null
+}
+
+export const essaisDeRegle = (r: Regle, l: Resultat[]) => l.filter((x) => x.regles.includes(r.cle))
