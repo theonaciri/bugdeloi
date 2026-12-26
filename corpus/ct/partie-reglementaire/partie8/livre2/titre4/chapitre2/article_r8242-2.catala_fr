@@ -1,0 +1,339 @@
+#### Article R8242-2|LEGIARTI000018520650
+
+Passé le délai de quinze jours prévu au 4° de l'article R. 8242-1, l'acceptation du salarié est considérée comme tacitement acquise.
+
+Interface `TravailR8242_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailR8242_2DépartDuDélai:
+  -- DépartDuDélaiNonIntervenu
+  -- DépartDuDélaiIntervenu contenu date
+  -- DépartDuDélaiInconnu
+
+déclaration énumération TravailR8242_2DécompteDuJourDeDépart:
+  -- DécompteJourDeDépartExclu
+  -- DécompteJourDeDépartCompté
+
+déclaration structure TravailR8242_2ÉchéancesDuDélai:
+  donnée dernier_jour_avec_jour_de_départ_exclu contenu date
+  donnée dernier_jour_avec_jour_de_départ_compté contenu date
+
+déclaration énumération TravailR8242_2ÉchéanceDuDélai:
+  -- ÉchéanceDuDélaiNonOuverte
+  -- ÉchéanceDuDélaiConnue contenu date
+  -- ÉchéanceDuDélaiÀQualifier contenu TravailR8242_2ÉchéancesDuDélai
+  -- ÉchéanceDuDélaiInconnue
+
+déclaration énumération TravailR8242_2Acceptation:
+  -- AcceptationTacitementAcquise
+  -- AcceptationNonAcquise
+  -- AcceptationÀQualifier
+  -- AcceptationInconnue
+
+déclaration champ d'application TravailR8242_2:
+  entrée date_d_application contenu date
+  entrée départ_du_délai contenu TravailR8242_2DépartDuDélai
+  entrée date_d_observation contenu date
+  entrée appréciation_décompte_du_jour_de_départ contenu optionnel de TravailR8242_2DécompteDuJourDeDépart
+  résultat échéance_du_délai contenu TravailR8242_2ÉchéanceDuDélai
+  résultat acceptation_du_salarié contenu TravailR8242_2Acceptation
+
+champ d'application TravailR8242_2:
+  # Article R8242-2, LEGIARTI000018520650 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R8242-2, A1 : Le délai de quinze jours court depuis le départ fixé par le 4° de R. 8242-1 ; son dernier jour dépend du décompte du jour de départ, non tranché par le texte fourni.
+  définition échéance_du_délai égal à
+    selon départ_du_délai sous forme
+    -- DépartDuDélaiNonIntervenu : ÉchéanceDuDélaiNonOuverte
+    -- DépartDuDélaiInconnu : ÉchéanceDuDélaiInconnue
+    -- DépartDuDélaiIntervenu contenu départ :
+      (selon appréciation_décompte_du_jour_de_départ sous forme
+       -- Présent contenu décompte :
+         (selon décompte sous forme
+          -- DécompteJourDeDépartExclu :
+            # Article R8242-2, A1 : Le délai de quinze jours court depuis le départ fixé par le 4° de R. 8242-1 ; son dernier jour dépend du décompte du jour de départ, non tranché par le texte fourni.
+            ÉchéanceDuDélaiConnue contenu (Date.ajout_arrondi_inférieur de départ, 15 jour)
+          -- DécompteJourDeDépartCompté :
+            ÉchéanceDuDélaiConnue contenu (Date.ajout_arrondi_inférieur de départ, 14 jour))
+       -- Absent :
+         # Article R8242-2, A1 : Le délai de quinze jours court depuis le départ fixé par le 4° de R. 8242-1 ; son dernier jour dépend du décompte du jour de départ, non tranché par le texte fourni.
+         ÉchéanceDuDélaiÀQualifier contenu TravailR8242_2ÉchéancesDuDélai {
+           -- dernier_jour_avec_jour_de_départ_exclu: Date.ajout_arrondi_inférieur de départ, 15 jour
+           -- dernier_jour_avec_jour_de_départ_compté: Date.ajout_arrondi_inférieur de départ, 14 jour
+         })
+
+  # Article R8242-2, A1 : Passé le délai de quinze jours, l'acceptation du salarié est considérée comme tacitement acquise ; elle ne l'est qu'à partir du lendemain du dernier jour du délai.
+  définition acceptation_du_salarié égal à
+    selon départ_du_délai sous forme
+    -- DépartDuDélaiNonIntervenu : AcceptationNonAcquise
+    -- DépartDuDélaiInconnu : AcceptationInconnue
+    -- DépartDuDélaiIntervenu contenu départ :
+      # Article R8242-2, A1 : Passé le délai de quinze jours, l'acceptation du salarié est considérée comme tacitement acquise ; elle ne l'est qu'à partir du lendemain du dernier jour du délai.
+      (si date_d_observation > Date.ajout_arrondi_inférieur de départ, 15 jour alors
+         AcceptationTacitementAcquise
+       sinon si date_d_observation <= Date.ajout_arrondi_inférieur de départ, 14 jour alors
+         AcceptationNonAcquise
+       sinon
+         (selon appréciation_décompte_du_jour_de_départ sous forme
+          -- Présent contenu décompte :
+            (selon décompte sous forme
+             -- DécompteJourDeDépartExclu : AcceptationNonAcquise
+             -- DécompteJourDeDépartCompté : AcceptationTacitementAcquise)
+          -- Absent : AcceptationÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailR8242_2DépartNonIntervenu:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2DépartNonIntervenu:
+  # Cas d'essai synthétique (Article R8242-2) : Sans départ du délai, aucune échéance n'est ouverte et l'acceptation n'est pas acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiNonIntervenu
+  définition cas.date_d_observation égal à |2026-04-01|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiNonOuverte))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2DépartInconnu:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2DépartInconnu:
+  # Cas d'essai synthétique (Article R8242-2) : Départ inconnu : échéance et acceptation inconnues, jamais non.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiInconnu
+  définition cas.date_d_observation égal à |2026-04-01|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiInconnue))
+  assertion (cas.acceptation_du_salarié = (AcceptationInconnue))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2JourExcluDernierJour:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2JourExcluDernierJour:
+  # Cas d'essai synthétique (Article R8242-2) : Départ le 1er mars, jour exclu : dernier jour le 16 mars, acceptation pas encore acquise ce jour-là.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2026-03-01|
+  définition cas.date_d_observation égal à |2026-03-16|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartExclu
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2026-03-16|))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2JourExcluLendemain:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2JourExcluLendemain:
+  # Cas d'essai synthétique (Article R8242-2) : Le 17 mars, le délai de quinze jours est passé : acceptation tacitement acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2026-03-01|
+  définition cas.date_d_observation égal à |2026-03-17|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartExclu
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2026-03-16|))
+  assertion (cas.acceptation_du_salarié = (AcceptationTacitementAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2JourComptéDernierJour:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2JourComptéDernierJour:
+  # Cas d'essai synthétique (Article R8242-2) : Départ le 1er mars compté : dernier jour le 15 mars, acceptation pas encore acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2026-03-01|
+  définition cas.date_d_observation égal à |2026-03-15|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartCompté
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2026-03-15|))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2JourComptéLendemain:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2JourComptéLendemain:
+  # Cas d'essai synthétique (Article R8242-2) : Le 16 mars, délai passé dans la lecture jour compté : acceptation acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2026-03-01|
+  définition cas.date_d_observation égal à |2026-03-16|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartCompté
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2026-03-15|))
+  assertion (cas.acceptation_du_salarié = (AcceptationTacitementAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2DécompteNonChoisiAvantDivergence:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2DécompteNonChoisiAvantDivergence:
+  # Cas d'essai synthétique (Article R8242-2) : Le 15 mars, les deux lectures disent délai non passé : non acquise, échéance à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2026-03-01|
+  définition cas.date_d_observation égal à |2026-03-15|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiÀQualifier contenu TravailR8242_2ÉchéancesDuDélai { -- dernier_jour_avec_jour_de_départ_exclu: |2026-03-16| -- dernier_jour_avec_jour_de_départ_compté: |2026-03-15| }))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2DécompteNonChoisiJourDivergent:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2DécompteNonChoisiJourDivergent:
+  # Cas d'essai synthétique (Article R8242-2) : Le 16 mars, une lecture dit délai passé et l'autre non : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2026-03-01|
+  définition cas.date_d_observation égal à |2026-03-16|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiÀQualifier contenu TravailR8242_2ÉchéancesDuDélai { -- dernier_jour_avec_jour_de_départ_exclu: |2026-03-16| -- dernier_jour_avec_jour_de_départ_compté: |2026-03-15| }))
+  assertion (cas.acceptation_du_salarié = (AcceptationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2DécompteNonChoisiAprèsDivergence:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2DécompteNonChoisiAprèsDivergence:
+  # Cas d'essai synthétique (Article R8242-2) : Le 17 mars, les deux lectures disent délai passé : acceptation acquise malgré l'échéance à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2026-03-01|
+  définition cas.date_d_observation égal à |2026-03-17|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiÀQualifier contenu TravailR8242_2ÉchéancesDuDélai { -- dernier_jour_avec_jour_de_départ_exclu: |2026-03-16| -- dernier_jour_avec_jour_de_départ_compté: |2026-03-15| }))
+  assertion (cas.acceptation_du_salarié = (AcceptationTacitementAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2ObservationAvantDépart:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2ObservationAvantDépart:
+  # Cas d'essai synthétique (Article R8242-2) : Observation antérieure au départ : délai non passé, acceptation non acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2026-03-01|
+  définition cas.date_d_observation égal à |2026-02-20|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartExclu
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2026-03-16|))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleDepartNonIntervenu:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleDepartNonIntervenu:
+  # Cas d'essai synthétique (Article R8242-2) : Sans départ du délai, aucune échéance n'est ouverte et l'acceptation n'est pas acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiNonIntervenu
+  définition cas.date_d_observation égal à |2008-06-01|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiNonOuverte))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleDepartInconnu:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleDepartInconnu:
+  # Cas d'essai synthétique (Article R8242-2) : Un départ inconnu rend l'échéance et l'acceptation inconnues, sans conclure à leur place.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiInconnu
+  définition cas.date_d_observation égal à |2008-06-01|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiInconnue))
+  assertion (cas.acceptation_du_salarié = (AcceptationInconnue))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleDecompteExcluDernierJourNonDepasse:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleDecompteExcluDernierJourNonDepasse:
+  # Cas d'essai synthétique (Article R8242-2) : Jour de départ exclu : le dernier jour est le 16 mai ; observé ce jour-là, l'acceptation n'est pas encore acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2008-05-01|
+  définition cas.date_d_observation égal à |2008-05-16|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartExclu
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2008-05-16|))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleDecompteExcluLendemainDuDernierJour:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleDecompteExcluLendemainDuDernierJour:
+  # Cas d'essai synthétique (Article R8242-2) : Jour de départ exclu : le 17 mai, l'acceptation est acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2008-05-01|
+  définition cas.date_d_observation égal à |2008-05-17|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartExclu
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2008-05-16|))
+  assertion (cas.acceptation_du_salarié = (AcceptationTacitementAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleDecompteCompteDernierJourNonDepasse:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleDecompteCompteDernierJourNonDepasse:
+  # Cas d'essai synthétique (Article R8242-2) : Jour de départ compté : le dernier jour est le 15 mai ; observé ce jour-là, pas encore acquis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2008-05-01|
+  définition cas.date_d_observation égal à |2008-05-15|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartCompté
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2008-05-15|))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleDecompteCompteLendemainDuDernierJour:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleDecompteCompteLendemainDuDernierJour:
+  # Cas d'essai synthétique (Article R8242-2) : Jour de départ compté : le 16 mai, l'acceptation est acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2008-05-01|
+  définition cas.date_d_observation égal à |2008-05-16|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartCompté
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2008-05-15|))
+  assertion (cas.acceptation_du_salarié = (AcceptationTacitementAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleDecompteNonChoisiObservationAuQuinziemeJour:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleDecompteNonChoisiObservationAuQuinziemeJour:
+  # Cas d'essai synthétique (Article R8242-2) : Décompte non choisi, observation le 16 mai : les deux lectures divergent, l'acceptation est à qualifier et l'échéance porte les deux dates candidates.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2008-05-01|
+  définition cas.date_d_observation égal à |2008-05-16|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiÀQualifier contenu TravailR8242_2ÉchéancesDuDélai { -- dernier_jour_avec_jour_de_départ_exclu: |2008-05-16| -- dernier_jour_avec_jour_de_départ_compté: |2008-05-15| }))
+  assertion (cas.acceptation_du_salarié = (AcceptationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleDecompteNonChoisiObservationAuDernierJourCompte:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleDecompteNonChoisiObservationAuDernierJourCompte:
+  # Cas d'essai synthétique (Article R8242-2) : Décompte non choisi, observation le 15 mai : la date n'est pas postérieure au dernier jour dans aucune lecture, donc non acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2008-05-01|
+  définition cas.date_d_observation égal à |2008-05-15|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Absent
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiÀQualifier contenu TravailR8242_2ÉchéancesDuDélai { -- dernier_jour_avec_jour_de_départ_exclu: |2008-05-16| -- dernier_jour_avec_jour_de_départ_compté: |2008-05-15| }))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+#[test]
+déclaration champ d'application TestTravailR8242_2AveugleObservationAvantLeDepart:
+  cas champ d'application TravailR8242_2
+
+champ d'application TestTravailR8242_2AveugleObservationAvantLeDepart:
+  # Cas d'essai synthétique (Article R8242-2) : Observation antérieure au départ, décompte exclu : pas acquis, et le dernier jour reste calculé depuis le départ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.départ_du_délai égal à DépartDuDélaiIntervenu contenu |2008-05-01|
+  définition cas.date_d_observation égal à |2008-04-30|
+  définition cas.appréciation_décompte_du_jour_de_départ égal à Présent contenu DécompteJourDeDépartExclu
+  assertion (cas.échéance_du_délai = (ÉchéanceDuDélaiConnue contenu |2008-05-16|))
+  assertion (cas.acceptation_du_salarié = (AcceptationNonAcquise))
+
+```

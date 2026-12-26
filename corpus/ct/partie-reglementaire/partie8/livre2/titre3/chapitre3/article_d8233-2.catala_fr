@@ -1,0 +1,492 @@
+#### Article D8233-2|LEGIARTI000018520666
+
+Passé le délai de quinze jours prévu au 4° de l'article D. 8233-1, l'acceptation du salarié est considérée comme tacitement acquise.
+
+Interface `AcceptationTaciteSalariéD8233_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatFaitD8233_2:
+  -- FaitNonSurvenu
+  -- FaitSurvenu
+  -- FaitInconnu
+
+déclaration structure FaitDatéD8233_2:
+  donnée nature contenu ÉtatFaitD8233_2
+  donnée date_du_fait contenu optionnel de date
+
+déclaration énumération LectureComptageDélaiD8233_2:
+  -- JourDeRéceptionNonCompté
+  -- JourDeRéceptionCompté
+
+déclaration énumération ÉtatAcceptationD8233_2:
+  -- DélaiNonCommencé
+  -- DélaiEnCours
+  -- OppositionDansLeDélai
+  -- TacitementAcquise
+  -- ÀQualifier
+  -- DonnéeInconnue
+
+déclaration champ d'application AcceptationTaciteSalariéD8233_2:
+  entrée date_d_application contenu date
+  entrée réception_information contenu FaitDatéD8233_2
+  entrée opposition_salarié contenu FaitDatéD8233_2
+  entrée date_de_la_situation contenu date
+  entrée appréciation_comptage_du_délai contenu optionnel de LectureComptageDélaiD8233_2
+  résultat état_acceptation contenu ÉtatAcceptationD8233_2
+  résultat date_limite_opposition_au_plus_tôt contenu optionnel de date
+  résultat date_limite_opposition_au_plus_tard contenu optionnel de date
+  interne réception_survenue contenu booléen
+  interne réception_non_survenue contenu booléen
+  interne date_réception contenu date
+  interne limite_tôt contenu date
+  interne limite_tard contenu date
+  interne opposition_survenue contenu booléen
+  interne opposition_non_survenue contenu booléen
+  interne date_opposition contenu date
+  interne lecture_non_compté contenu booléen
+  interne lecture_compté contenu booléen
+
+champ d'application AcceptationTaciteSalariéD8233_2:
+  # Article D8233-2, LEGIARTI000018520666 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D8233-2, A1 : Réception de l'information établie, point de départ du délai de quinze jours.
+  définition réception_survenue égal à
+    réception_information.nature = FaitSurvenu
+
+  # Article D8233-2, A1 : Réception non survenue : délai non commencé.
+  définition réception_non_survenue égal à
+    réception_information.nature = FaitNonSurvenu
+
+  # Article D8233-2, A1 : Date de réception reçue.
+  définition date_réception égal à
+    (selon réception_information.date_du_fait sous forme
+    -- Présent contenu v : v
+    -- Absent : date_de_la_situation)
+
+  # Article D8233-2, A1 : Lecture comptant le jour de réception : quinzième jour à réception plus quatorze jours.
+  définition limite_tôt égal à
+    Date.ajout_arrondi_inférieur de date_réception, 14 jour
+
+  # Article D8233-2, A1 : Lecture ne comptant pas le jour de réception : quinzième jour à réception plus quinze jours.
+  définition limite_tard égal à
+    Date.ajout_arrondi_inférieur de date_réception, 15 jour
+
+  # Article D8233-2, A1 : Opposition du salarié établie.
+  définition opposition_survenue égal à
+    opposition_salarié.nature = FaitSurvenu
+
+  # Article D8233-2, A1 : Aucune opposition établie.
+  définition opposition_non_survenue égal à
+    opposition_salarié.nature = FaitNonSurvenu
+
+  # Article D8233-2, A1 : Date d'opposition reçue.
+  définition date_opposition égal à
+    (selon opposition_salarié.date_du_fait sous forme
+    -- Présent contenu v : v
+    -- Absent : date_de_la_situation)
+
+  # Article D8233-2, A1 : Lecture ne comptant pas le jour de réception choisie.
+  définition lecture_non_compté égal à
+    (selon appréciation_comptage_du_délai sous forme
+    -- Présent contenu v : v = JourDeRéceptionNonCompté
+    -- Absent : faux)
+
+  # Article D8233-2, A1 : Lecture comptant le jour de réception choisie.
+  définition lecture_compté égal à
+    (selon appréciation_comptage_du_délai sous forme
+    -- Présent contenu v : v = JourDeRéceptionCompté
+    -- Absent : faux)
+
+  # Article D8233-2, A1 : Date limite la plus tôt, absente si réception non établie survenue.
+  définition date_limite_opposition_au_plus_tôt égal à
+    si réception_survenue alors Présent contenu limite_tôt sinon Absent
+
+  # Article D8233-2, A1 : Date limite la plus tard, absente si réception non établie survenue.
+  définition date_limite_opposition_au_plus_tard égal à
+    si réception_survenue alors Présent contenu limite_tard sinon Absent
+
+  # Article D8233-2, A1 : Passé le délai de quinze jours, l'acceptation est tacitement acquise ; le jour où les deux comptages divergent est à qualifier sans lecture choisie, et une opposition inconnue rend l'état inconnu.
+  définition état_acceptation égal à
+    si réception_non_survenue alors DélaiNonCommencé
+    sinon si non réception_survenue alors DonnéeInconnue
+    sinon si opposition_survenue et date_opposition <= limite_tôt alors OppositionDansLeDélai
+    sinon si opposition_survenue et date_opposition > limite_tard alors TacitementAcquise
+    sinon si opposition_survenue et lecture_non_compté alors OppositionDansLeDélai
+    sinon si opposition_survenue et lecture_compté alors TacitementAcquise
+    sinon si opposition_survenue alors ÀQualifier
+    sinon si non opposition_non_survenue alors DonnéeInconnue
+    sinon si date_de_la_situation <= limite_tôt alors DélaiEnCours
+    sinon si date_de_la_situation > limite_tard alors TacitementAcquise
+    sinon si lecture_non_compté alors DélaiEnCours
+    sinon si lecture_compté alors TacitementAcquise
+    sinon ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2RéceptionNonSurvenue:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2RéceptionNonSurvenue:
+  # Cas d'essai synthétique (Article D8233-2) : Délai non commencé, limites absentes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-10|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DélaiNonCommencé))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Absent))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Absent))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2RéceptionInconnue:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2RéceptionInconnue:
+  # Cas d'essai synthétique (Article D8233-2) : Point de départ inconnu : donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitInconnu -- date_du_fait: Absent }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-10|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DonnéeInconnue))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Absent))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Absent))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2OppositionAuPlusTôtLimite:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2OppositionAuPlusTôtLimite:
+  # Cas d'essai synthétique (Article D8233-2) : Opposition le 15 janvier, dans le délai des deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-15| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (OppositionDansLeDélai))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2OppositionJourDivergent:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2OppositionJourDivergent:
+  # Cas d'essai synthétique (Article D8233-2) : Opposition le 16 janvier sans lecture choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-16| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (ÀQualifier))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2OppositionJourDivergentLectureA:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2OppositionJourDivergentLectureA:
+  # Cas d'essai synthétique (Article D8233-2) : Jour de réception non compté : 16 janvier encore dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-16| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.appréciation_comptage_du_délai égal à Présent contenu JourDeRéceptionNonCompté
+  assertion (cas.état_acceptation = (OppositionDansLeDélai))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2OppositionJourDivergentLectureB:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2OppositionJourDivergentLectureB:
+  # Cas d'essai synthétique (Article D8233-2) : Jour de réception compté : 16 janvier tardif, acceptation acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-16| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.appréciation_comptage_du_délai égal à Présent contenu JourDeRéceptionCompté
+  assertion (cas.état_acceptation = (TacitementAcquise))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2OppositionTardive:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2OppositionTardive:
+  # Cas d'essai synthétique (Article D8233-2) : Opposition le 17 janvier, après les deux limites : tacitement acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-17| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (TacitementAcquise))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionDernierJourCommun:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionDernierJourCommun:
+  # Cas d'essai synthétique (Article D8233-2) : Situation le 15 janvier sans opposition : délai en cours dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-15|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DélaiEnCours))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionJourDivergent:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionJourDivergent:
+  # Cas d'essai synthétique (Article D8233-2) : Situation le 16 janvier sans opposition ni lecture : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-16|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (ÀQualifier))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionJourDivergentA:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionJourDivergentA:
+  # Cas d'essai synthétique (Article D8233-2) : Lecture A : 16 janvier dernier jour, en cours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-16|
+  définition cas.appréciation_comptage_du_délai égal à Présent contenu JourDeRéceptionNonCompté
+  assertion (cas.état_acceptation = (DélaiEnCours))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionJourDivergentB:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionJourDivergentB:
+  # Cas d'essai synthétique (Article D8233-2) : Lecture B : délai passé le 16 janvier, acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-16|
+  définition cas.appréciation_comptage_du_délai égal à Présent contenu JourDeRéceptionCompté
+  assertion (cas.état_acceptation = (TacitementAcquise))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionAprèsDélai:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2SansOppositionAprèsDélai:
+  # Cas d'essai synthétique (Article D8233-2) : Situation le 17 janvier : passé le délai, tacitement acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-17|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (TacitementAcquise))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2OppositionInconnueAvantLimite:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2OppositionInconnueAvantLimite:
+  # Cas d'essai synthétique (Article D8233-2) : Opposition inconnue dès le 10 janvier : elle a pu être faite, état inconnu et non en cours certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitInconnu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-10|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DonnéeInconnue))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2OppositionInconnueAprèsDélai:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2OppositionInconnueAprèsDélai:
+  # Cas d'essai synthétique (Article D8233-2) : Opposition inconnue après le délai : inconnue, jamais acquise certaine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitInconnu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DonnéeInconnue))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleTaciteApresLesDeuxLimites:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleTaciteApresLesDeuxLimites:
+  # Cas d'essai synthétique (Article D8233-2) : Réception le 1er janvier 2026, aucune opposition, situation le 20 janvier : les deux limites (15 et 16 janvier) sont passées, acceptation tacitement acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (TacitementAcquise))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleDelaiEnCoursAuPlusTot:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleDelaiEnCoursAuPlusTot:
+  # Cas d'essai synthétique (Article D8233-2) : Situation le 15 janvier, première limite (lecture comptant le jour de réception) : le délai court encore, aucune opposition connue. Lecture non choisie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-15|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DélaiEnCours))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleAQualifierJourDeDivergence:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleAQualifierJourDeDivergence:
+  # Cas d'essai synthétique (Article D8233-2) : Situation le 16 janvier, jour où les deux lectures divergent, sans lecture choisie : à qualifier, les deux dates restent indiquées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-16|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (ÀQualifier))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleDernierJourLectureNonComptee:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleDernierJourLectureNonComptee:
+  # Cas d'essai synthétique (Article D8233-2) : Situation le 16 janvier avec la lecture où le jour de réception n'est pas compté : 16 janvier est le dernier jour du délai, encore en cours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-16|
+  définition cas.appréciation_comptage_du_délai égal à Présent contenu JourDeRéceptionNonCompté
+  assertion (cas.état_acceptation = (DélaiEnCours))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleLectureCompteePasseeAu16:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleLectureCompteePasseeAu16:
+  # Cas d'essai synthétique (Article D8233-2) : Situation le 16 janvier avec la lecture où le jour de réception est compté : le délai est passé depuis le 15, acceptation acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-16|
+  définition cas.appréciation_comptage_du_délai égal à Présent contenu JourDeRéceptionCompté
+  assertion (cas.état_acceptation = (TacitementAcquise))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleOppositionDansLeDelai:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleOppositionDansLeDelai:
+  # Cas d'essai synthétique (Article D8233-2) : Opposition le 10 janvier, avant les deux limites, situation le 1er février : l'opposition est faite à temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-10| }
+  définition cas.date_de_la_situation égal à |2026-02-01|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (OppositionDansLeDélai))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleOppositionTardiveNonRetroactive:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleOppositionTardiveNonRetroactive:
+  # Cas d'essai synthétique (Article D8233-2) : Opposition le 20 janvier, après les deux limites, situation le 1er février : l'opposition tardive ne rétroagit pas, acceptation acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-20| }
+  définition cas.date_de_la_situation égal à |2026-02-01|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (TacitementAcquise))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleReceptionNonSurvenue:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleReceptionNonSurvenue:
+  # Cas d'essai synthétique (Article D8233-2) : L'information n'a pas été reçue : le délai n'a pas commencé, aucune date limite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-03-01|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DélaiNonCommencé))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Absent))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Absent))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleReceptionInconnue:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleReceptionInconnue:
+  # Cas d'essai synthétique (Article D8233-2) : Date de réception inconnue : la donnée manque, sans conclure à l'acceptation tacite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitInconnu -- date_du_fait: Absent }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-03-01|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DonnéeInconnue))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Absent))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Absent))
+
+#[test]
+déclaration champ d'application TestAcceptationTaciteSalariéD8233_2AveugleOppositionInconnueDelaiEcoule:
+  cas champ d'application AcceptationTaciteSalariéD8233_2
+
+champ d'application TestAcceptationTaciteSalariéD8233_2AveugleOppositionInconnueDelaiEcoule:
+  # Cas d'essai synthétique (Article D8233-2) : Réception le 1er janvier, opposition inconnue, situation le 1er février : le délai est écoulé mais l'opposition n'est pas connue, donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_information égal à FaitDatéD8233_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.opposition_salarié égal à FaitDatéD8233_2 { -- nature: FaitInconnu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-02-01|
+  définition cas.appréciation_comptage_du_délai égal à Absent
+  assertion (cas.état_acceptation = (DonnéeInconnue))
+  assertion (cas.date_limite_opposition_au_plus_tôt = (Présent contenu |2026-01-15|))
+  assertion (cas.date_limite_opposition_au_plus_tard = (Présent contenu |2026-01-16|))
+
+```
