@@ -795,10 +795,22 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
   return erreurs
 }
 
-/** Une durée reçue se compte en jours (ou semaines) ou en mois (ou années) : Catala n'ordonne pas les uns par rapport aux autres. */
+/**
+ * Une durée reçue se compte en jours (ou semaines) ou en mois (ou années) : Catala n'ordonne pas les uns par rapport aux autres.
+ * Seule compte l'unité annoncée comme telle, « en mois », « en mois ou en années », « nombre de jours ». « À compter du jour de la
+ * notification » ou « moins de 18 ans » n'en sont pas une.
+ */
 export function uniteDeDuree(sens: string): 'jours' | 'mois' | null {
-  const jours = /(?<![\p{L}])(?:jours?|semaines?)(?![\p{L}])/iu.test(sens)
-  const mois = /(?<![\p{L}])(?:mois|trimestres?|semestres?|ans?|années?)(?![\p{L}])/iu.test(sens)
+  const UNITE = '(?:jours?|semaines?|mois|trimestres?|semestres?|ans?|années?)'
+  const annonces = sens.matchAll(
+    new RegExp(
+      `(?<![\\p{L}])(?:en|nombre (?:de|d['’]))\\s*(${UNITE}(?:\\s*(?:,|ou|et|/)\\s*(?:en |de |d['’])?${UNITE})*)(?![\\p{L}])`,
+      'giu',
+    ),
+  )
+  const unites = [...annonces].map((m) => m[1] ?? '').join(' ')
+  const jours = /jour|semaine/iu.test(unites)
+  const mois = /mois|trimestre|semestre|(?<![\p{L}])an/iu.test(unites)
   return jours === mois ? null : jours ? 'jours' : 'mois'
 }
 
