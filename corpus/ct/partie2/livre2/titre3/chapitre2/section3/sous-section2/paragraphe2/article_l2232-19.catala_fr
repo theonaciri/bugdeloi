@@ -1,0 +1,476 @@
+#### Article L2232-19|LEGIARTI000006901706
+
+Lorsqu'une entreprise emploie soit dans ses locaux, soit dans un chantier dont elle assume la direction en tant qu'entreprise générale, des travailleurs appartenant à une ou plusieurs entreprises extérieures, les délégués syndicaux des organisations représentatives dans ces entreprises sont, à leur demande, entendus lors des négociations.
+
+Interface `AuditionL2232_19@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L2232_19LieuDEmploi:
+  -- DansLesLocauxDeLEntreprise
+  -- SurUnChantierDirigéEnTantQuEntrepriseGénérale
+  -- HorsDeCesLieux
+
+déclaration énumération L2232_19PortéeDesNégociations:
+  -- ToutesLesNégociations
+  -- SeulementCellesQuiConcernentLesTravailleursDesEntreprisesExtérieures
+
+déclaration énumération L2232_19Audition:
+  -- AuditionDue
+  -- AuditionNonDueCarArticleNonApplicable
+  -- AuditionNonDueCarDéléguéNonReprésentatif
+  -- AuditionNonDueCarAucuneDemande
+  -- AuditionNonDueCarNégociationNonConcernée
+  -- AuditionÀQualifier
+  -- AuditionDonnéesManquantes
+
+déclaration champ d'application AuditionL2232_19:
+  entrée date_d_application contenu date
+  entrée entreprise_emploie_des_travailleurs_d_entreprises_extérieures contenu booléen
+  entrée lieu_d_emploi_des_travailleurs contenu optionnel de L2232_19LieuDEmploi
+  entrée délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure contenu optionnel de booléen
+  entrée demande_d_audition contenu booléen
+  entrée négociation_concerne_les_travailleurs_des_entreprises_extérieures contenu booléen
+  entrée appréciation_portée_des_négociations contenu optionnel de L2232_19PortéeDesNégociations
+  résultat audition_due contenu L2232_19Audition
+  interne lieu_hors contenu booléen
+  interne lieu_absent contenu booléen
+  interne délégué_faux contenu booléen
+  interne délégué_absent contenu booléen
+  interne portée_seulement contenu booléen
+  interne portée_toutes contenu booléen
+
+champ d'application AuditionL2232_19:
+  # Article L2232-19, LEGIARTI000006901706 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2232-19, A1 : Le texte vise les travailleurs employés dans les locaux de l'entreprise ou sur un chantier qu'elle dirige en tant qu'entreprise générale; hors de ces lieux, il ne s'applique pas.
+  définition lieu_hors égal à selon lieu_d_emploi_des_travailleurs sous forme
+    -- Présent contenu v : v = HorsDeCesLieux
+    -- Absent : faux
+
+  # Article L2232-19, A1 : Quand le lieu d'emploi n'est pas reçu, l'application du texte aux deux lieux qu'il énumère ne peut pas être établie.
+  définition lieu_absent égal à selon lieu_d_emploi_des_travailleurs sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai
+
+  # Article L2232-19, A1 : Le texte ne bénéficie qu'aux délégués syndicaux des organisations représentatives dans les entreprises extérieures; un délégué qui n'en relève pas n'a pas droit à l'audition.
+  définition délégué_faux égal à selon délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux
+
+  # Article L2232-19, A1 : Quand la représentativité de l'organisation du délégué dans l'entreprise extérieure n'est pas reçue, le droit à l'audition ne peut pas être établi.
+  définition délégué_absent égal à selon délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai
+
+  # Article L2232-19, A1 : Lecture finaliste de « lors des négociations »: seules les négociations qui concernent les travailleurs des entreprises extérieures ouvrent le droit d'être entendu.
+  définition portée_seulement égal à selon appréciation_portée_des_négociations sous forme
+    -- Présent contenu v : v = SeulementCellesQuiConcernentLesTravailleursDesEntreprisesExtérieures
+    -- Absent : faux
+
+  # Article L2232-19, A1 : Lecture littérale de « lors des négociations »: le texte ne restreint pas les négociations, l'audition est due lors de chacune d'elles.
+  définition portée_toutes égal à selon appréciation_portée_des_négociations sous forme
+    -- Présent contenu v : v = ToutesLesNégociations
+    -- Absent : faux
+
+  # Article L2232-19, A1 : Les délégués des organisations représentatives dans les entreprises extérieures sont, à leur demande, entendus lors des négociations quand l'entreprise emploie leurs travailleurs dans ses locaux ou sur son chantier.
+  définition audition_due égal à si non entreprise_emploie_des_travailleurs_d_entreprises_extérieures ou lieu_hors alors AuditionNonDueCarArticleNonApplicable sinon si non demande_d_audition alors AuditionNonDueCarAucuneDemande sinon si délégué_faux alors AuditionNonDueCarDéléguéNonReprésentatif sinon si non négociation_concerne_les_travailleurs_des_entreprises_extérieures et portée_seulement alors AuditionNonDueCarNégociationNonConcernée sinon si lieu_absent ou délégué_absent alors AuditionDonnéesManquantes sinon si négociation_concerne_les_travailleurs_des_entreprises_extérieures ou portée_toutes alors AuditionDue sinon AuditionÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAuditionL2232_19CasCompletLocaux:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19CasCompletLocaux:
+  # Cas d'essai synthétique (Article L2232-19) : Toutes conditions, négociation concernée: due
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDue))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19ChantierEntrepriseGénérale:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19ChantierEntrepriseGénérale:
+  # Cas d'essai synthétique (Article L2232-19) : Second lieu alternatif suffit
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu SurUnChantierDirigéEnTantQuEntrepriseGénérale
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDue))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19PasDeTravailleursExtérieurs:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19PasDeTravailleursExtérieurs:
+  # Cas d'essai synthétique (Article L2232-19) : Article non applicable
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à faux
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarArticleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19HorsDeCesLieux:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19HorsDeCesLieux:
+  # Cas d'essai synthétique (Article L2232-19) : Ni locaux ni chantier dirigé: non applicable
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu HorsDeCesLieux
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarArticleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AucuneDemande:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AucuneDemande:
+  # Cas d'essai synthétique (Article L2232-19) : À leur demande: sans demande, non due
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à faux
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarAucuneDemande))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19DéléguéNonReprésentatif:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19DéléguéNonReprésentatif:
+  # Cas d'essai synthétique (Article L2232-19) : Organisation non représentative dans l'entreprise extérieure
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu faux
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarDéléguéNonReprésentatif))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19NégociationNonConcernéeLectureSeulement:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19NégociationNonConcernéeLectureSeulement:
+  # Cas d'essai synthétique (Article L2232-19) : Lecture finaliste: non due
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à faux
+  définition cas.appréciation_portée_des_négociations égal à Présent contenu SeulementCellesQuiConcernentLesTravailleursDesEntreprisesExtérieures
+  assertion (cas.audition_due = (AuditionNonDueCarNégociationNonConcernée))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19NégociationNonConcernéeLectureToutes:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19NégociationNonConcernéeLectureToutes:
+  # Cas d'essai synthétique (Article L2232-19) : Lecture littérale: due
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à faux
+  définition cas.appréciation_portée_des_négociations égal à Présent contenu ToutesLesNégociations
+  assertion (cas.audition_due = (AuditionDue))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19NégociationNonConcernéeSansLecture:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19NégociationNonConcernéeSansLecture:
+  # Cas d'essai synthétique (Article L2232-19) : Exemple ambiguïté: à qualifier
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à faux
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionÀQualifier))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19LieuInconnu:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19LieuInconnu:
+  # Cas d'essai synthétique (Article L2232-19) : Lieu absent: données manquantes, pas non applicable
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Absent
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19ReprésentativitéInconnue:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19ReprésentativitéInconnue:
+  # Cas d'essai synthétique (Article L2232-19) : Statut absent: données manquantes, jamais faux
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Absent
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19NonApplicableMalgréInconnues:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19NonApplicableMalgréInconnues:
+  # Cas d'essai synthétique (Article L2232-19) : Motif certain l'emporte sur données inconnues
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à faux
+  définition cas.lieu_d_emploi_des_travailleurs égal à Absent
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Absent
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à faux
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarArticleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AucuneDemandeMalgréLieuInconnu:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AucuneDemandeMalgréLieuInconnu:
+  # Cas d'essai synthétique (Article L2232-19) : Absence de demande établie décide
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Absent
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à faux
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarAucuneDemande))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19InconnueAvantÀQualifier:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19InconnueAvantÀQualifier:
+  # Cas d'essai synthétique (Article L2232-19) : Donnée inconnue l'emporte sur lecture non tranchée
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Absent
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à faux
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDonnéesManquantes))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleLocauxConcernés:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleLocauxConcernés:
+  # Cas d'essai synthétique (Article L2232-19) : Travailleurs extérieurs dans les locaux, délégué représentatif demandeur, négociation concernée : audition due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDue))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleChantierDirigé:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleChantierDirigé:
+  # Cas d'essai synthétique (Article L2232-19) : Les travailleurs sont sur un chantier dirigé par l'entreprise générale.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu SurUnChantierDirigéEnTantQuEntrepriseGénérale
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDue))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleHorsLieux:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleHorsLieux:
+  # Cas d'essai synthétique (Article L2232-19) : L'emploi est hors des deux lieux visés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu HorsDeCesLieux
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarArticleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleSansTravailleurs:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleSansTravailleurs:
+  # Cas d'essai synthétique (Article L2232-19) : L'entreprise n'emploie pas les travailleurs visés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à faux
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarArticleNonApplicable))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleSansDemande:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleSansDemande:
+  # Cas d'essai synthétique (Article L2232-19) : L'audition du délégué est due à sa demande.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à faux
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarAucuneDemande))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleNonReprésentatif:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleNonReprésentatif:
+  # Cas d'essai synthétique (Article L2232-19) : Le délégué n'appartient pas à une organisation représentative dans l'entreprise extérieure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu faux
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarDéléguéNonReprésentatif))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleLieuInconnu:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleLieuInconnu:
+  # Cas d'essai synthétique (Article L2232-19) : On ne sait pas si les conditions de lieu sont réunies.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Absent
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleReprésentativitéInconnue:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleReprésentativitéInconnue:
+  # Cas d'essai synthétique (Article L2232-19) : La qualification de l'organisation est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Absent
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleLectureLarge:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleLectureLarge:
+  # Cas d'essai synthétique (Article L2232-19) : La lecture large comprend aussi une négociation ne concernant pas les travailleurs extérieurs.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à faux
+  définition cas.appréciation_portée_des_négociations égal à Présent contenu ToutesLesNégociations
+  assertion (cas.audition_due = (AuditionDue))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleLectureLimitée:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleLectureLimitée:
+  # Cas d'essai synthétique (Article L2232-19) : La lecture limitée exclut cette négociation non concernée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à faux
+  définition cas.appréciation_portée_des_négociations égal à Présent contenu SeulementCellesQuiConcernentLesTravailleursDesEntreprisesExtérieures
+  assertion (cas.audition_due = (AuditionNonDueCarNégociationNonConcernée))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveuglePortéeÀQualifier:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveuglePortéeÀQualifier:
+  # Cas d'essai synthétique (Article L2232-19) : Les lectures divergent quand la négociation ne concerne pas les travailleurs extérieurs.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Présent contenu DansLesLocauxDeLEntreprise
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à vrai
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à faux
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionÀQualifier))
+
+#[test]
+déclaration champ d'application TestAuditionL2232_19AveugleSansDemandeLieuInconnu:
+  cas champ d'application AuditionL2232_19
+
+champ d'application TestAuditionL2232_19AveugleSansDemandeLieuInconnu:
+  # Cas d'essai synthétique (Article L2232-19) : L'absence de demande suffit à écarter l'audition due selon la fiche.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprise_emploie_des_travailleurs_d_entreprises_extérieures égal à vrai
+  définition cas.lieu_d_emploi_des_travailleurs égal à Absent
+  définition cas.délégué_d_une_organisation_représentative_dans_l_entreprise_extérieure égal à Présent contenu vrai
+  définition cas.demande_d_audition égal à faux
+  définition cas.négociation_concerne_les_travailleurs_des_entreprises_extérieures égal à vrai
+  définition cas.appréciation_portée_des_négociations égal à Absent
+  assertion (cas.audition_due = (AuditionNonDueCarAucuneDemande))
+
+```

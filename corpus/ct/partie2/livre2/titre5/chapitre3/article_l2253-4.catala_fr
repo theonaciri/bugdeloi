@@ -1,0 +1,330 @@
+#### Article L2253-4|LEGIARTI000006901777
+
+Sans préjudice des dispositions de l'article L. 2253-3, les clauses salariales d'une convention ou d'un accord d'entreprise ou d'établissement peuvent prévoir des modalités particulières d'application des majorations de salaires décidées par les conventions de branche ou les accords professionnels ou interprofessionnels applicables dans l'entreprise. Toutefois, d'une part, l'augmentation de la masse salariale totale doit être au moins égale à l'augmentation qui résulterait de l'application des majorations accordées par les conventions ou accords précités pour les salariés concernés, d'autre part, les salaires minima hiérarchiques doivent être respectés.
+
+Interface `ClausesSalarialesAccordEntreprise@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ClausesSalarialesAccordEntrepriseÉtatDesMinima:
+  -- MinimaHiérarchiquesRespectés
+  -- MinimaHiérarchiquesNonRespectés
+  -- MinimaHiérarchiquesInconnus
+
+déclaration énumération ClausesSalarialesAccordEntrepriseSuffisance:
+  -- AugmentationSuffisante
+  -- AugmentationInsuffisante
+  -- AugmentationInconnue
+
+déclaration énumération ClausesSalarialesAccordEntrepriseÉtat:
+  -- ConditionsRéunies
+  -- ConditionsNonRéunies
+  -- ConditionsIndéterminées
+
+déclaration champ d'application ClausesSalarialesAccordEntreprise:
+  entrée date_d_application contenu date
+  entrée masse_salariale_totale_avant contenu optionnel de argent
+  entrée masse_salariale_totale_après contenu optionnel de argent
+  entrée augmentation_résultant_des_majorations_de_branche contenu optionnel de argent
+  entrée état_des_minima_hiérarchiques contenu ClausesSalarialesAccordEntrepriseÉtatDesMinima
+  résultat augmentation_de_la_masse_salariale_totale contenu optionnel de argent
+  résultat suffisance_de_l_augmentation contenu ClausesSalarialesAccordEntrepriseSuffisance
+  résultat état_des_conditions contenu ClausesSalarialesAccordEntrepriseÉtat
+  interne augmentation_opt contenu optionnel de argent
+  interne suffisante contenu booléen
+  interne insuffisante contenu booléen
+  interne minima_respectes contenu booléen
+  interne minima_non_respectes contenu booléen
+
+champ d'application ClausesSalarialesAccordEntreprise:
+  # Article L2253-4, LEGIARTI000006901777 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2253-4, A2 : Augmentation de la masse salariale totale entre avant et après la clause d'entreprise.
+  définition augmentation_opt égal à
+    (selon masse_salariale_totale_avant sous forme
+      -- Présent contenu a : (selon masse_salariale_totale_après sous forme -- Présent contenu p : Présent contenu (p - a) -- Absent : Absent)
+      -- Absent : Absent)
+
+  # Article L2253-4, A2 : L'augmentation totale est-elle au moins égale à celle des majorations de branche ?
+  définition suffisante égal à
+    (selon augmentation_opt sous forme
+      -- Présent contenu aug : (selon augmentation_résultant_des_majorations_de_branche sous forme -- Présent contenu b : aug >= b -- Absent : faux)
+      -- Absent : faux)
+
+  # Article L2253-4, A2 : L'augmentation totale est-elle strictement inférieure à celle des majorations de branche ?
+  définition insuffisante égal à
+    (selon augmentation_opt sous forme
+      -- Présent contenu aug : (selon augmentation_résultant_des_majorations_de_branche sous forme -- Présent contenu b : aug < b -- Absent : faux)
+      -- Absent : faux)
+
+  # Article L2253-4, A2 : Les salaires minima hiérarchiques sont-ils établis comme respectés par la clause ?
+  définition minima_respectes égal à
+    (selon état_des_minima_hiérarchiques sous forme -- MinimaHiérarchiquesRespectés : vrai -- n'importe quel : faux)
+
+  # Article L2253-4, A2 : Les salaires minima hiérarchiques sont-ils établis comme non respectés par la clause ?
+  définition minima_non_respectes égal à
+    (selon état_des_minima_hiérarchiques sous forme -- MinimaHiérarchiquesNonRespectés : vrai -- n'importe quel : faux)
+
+  # Article L2253-4, A2 : Augmentation constatée de la masse salariale totale, absente si une masse manque.
+  définition augmentation_de_la_masse_salariale_totale égal à
+    augmentation_opt
+
+  # Article L2253-4, A2 : Suffisance de l'augmentation face aux majorations de branche, égalité incluse.
+  définition suffisance_de_l_augmentation égal à
+    si suffisante alors AugmentationSuffisante sinon si insuffisante alors AugmentationInsuffisante sinon AugmentationInconnue
+
+  # Article L2253-4, A2 : Deux conditions cumulatives : augmentation suffisante et minima hiérarchiques respectés.
+  définition état_des_conditions égal à
+    si minima_non_respectes ou insuffisante alors ConditionsNonRéunies sinon si minima_respectes et suffisante alors ConditionsRéunies sinon ConditionsIndéterminées
+```
+
+```catala
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseÉgalitéExacteSuffisante:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseÉgalitéExacteSuffisante:
+  # Cas d'essai synthétique (Article L2253-4) : Augmentation 5000 égale à la branche, minima respectés : conditions réunies.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 105000 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 5000 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.état_des_conditions = (ConditionsRéunies))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationSuffisante))
+  assertion (cas.augmentation_de_la_masse_salariale_totale = (Présent contenu 5000 €))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseJusteEnDessousAuCentime:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseJusteEnDessousAuCentime:
+  # Cas d'essai synthétique (Article L2253-4) : 4999,99 < 5000 : insuffisante malgré minima respectés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 104999,99 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 5000 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.état_des_conditions = (ConditionsNonRéunies))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationInsuffisante))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAuDessusDeLaBranche:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAuDessusDeLaBranche:
+  # Cas d'essai synthétique (Article L2253-4) : 6000 > 5000 : suffisante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 106000 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 5000 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.état_des_conditions = (ConditionsRéunies))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationSuffisante))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseMinimaNonRespectésDécident:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseMinimaNonRespectésDécident:
+  # Cas d'essai synthétique (Article L2253-4) : Augmentation suffisante mais minima violés : conditions non réunies.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 105000 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 5000 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesNonRespectés
+  assertion (cas.état_des_conditions = (ConditionsNonRéunies))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseMinimaInconnusAugmentationSuffisante:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseMinimaInconnusAugmentationSuffisante:
+  # Cas d'essai synthétique (Article L2253-4) : Aucun échec ferme, un manque : indéterminées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 105000 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 5000 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesInconnus
+  assertion (cas.état_des_conditions = (ConditionsIndéterminées))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseMinimaInconnusAugmentationInsuffisante:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseMinimaInconnusAugmentationInsuffisante:
+  # Cas d'essai synthétique (Article L2253-4) : L'échec ferme décide malgré minima inconnus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 104000 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 5000 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesInconnus
+  assertion (cas.état_des_conditions = (ConditionsNonRéunies))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseMasseAprèsInconnue:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseMasseAprèsInconnue:
+  # Cas d'essai synthétique (Article L2253-4) : Augmentation absente, suffisance inconnue, conditions indéterminées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Absent
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 5000 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.état_des_conditions = (ConditionsIndéterminées))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationInconnue))
+  assertion (cas.augmentation_de_la_masse_salariale_totale = (Absent))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseBrancheInconnueMinimaViolés:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseBrancheInconnueMinimaViolés:
+  # Cas d'essai synthétique (Article L2253-4) : Minima non respectés décident malgré branche inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 105000 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Absent
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesNonRespectés
+  assertion (cas.état_des_conditions = (ConditionsNonRéunies))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationInconnue))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAugmentationNégative:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAugmentationNégative:
+  # Cas d'essai synthétique (Article L2253-4) : Masse en baisse face à branche positive : insuffisante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 99000 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 5000 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.état_des_conditions = (ConditionsNonRéunies))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationInsuffisante))
+  assertion (cas.augmentation_de_la_masse_salariale_totale = (Présent contenu (0 € - 1000 €)))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseBrancheNulleAugmentationNulle:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseBrancheNulleAugmentationNulle:
+  # Cas d'essai synthétique (Article L2253-4) : 0 au moins égal à 0 : suffisante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 100000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 100000 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 0 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.état_des_conditions = (ConditionsRéunies))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationSuffisante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAveugleÉgalitéMinimaRespectés:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAveugleÉgalitéMinimaRespectés:
+  # Cas d'essai synthétique (Article L2253-4) : Une hausse totale de 100 € égale la hausse de branche de 100 € et des minima respectés réunit les deux conditions.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 10000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 10100 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 100 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.augmentation_de_la_masse_salariale_totale = (Présent contenu 100 €))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationSuffisante))
+  assertion (cas.état_des_conditions = (ConditionsRéunies))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAveugleUnEuroSousMinimum:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAveugleUnEuroSousMinimum:
+  # Cas d'essai synthétique (Article L2253-4) : Une hausse de 99 € est inférieure d’un euro aux majorations de branche de 100 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 10000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 10099 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 100 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.augmentation_de_la_masse_salariale_totale = (Présent contenu 99 €))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationInsuffisante))
+  assertion (cas.état_des_conditions = (ConditionsNonRéunies))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAveugleUnEuroAuDessus:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAveugleUnEuroAuDessus:
+  # Cas d'essai synthétique (Article L2253-4) : Une hausse de 101 € dépasse le montant de référence de branche et satisfait la comparaison.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 10000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 10101 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 100 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.augmentation_de_la_masse_salariale_totale = (Présent contenu 101 €))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationSuffisante))
+  assertion (cas.état_des_conditions = (ConditionsRéunies))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAveugleMinimaNonRespectés:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAveugleMinimaNonRespectés:
+  # Cas d'essai synthétique (Article L2253-4) : Le non-respect des minima hiérarchiques suffit à faire échouer les conditions, même si la hausse totale suffit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 10000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 10100 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 100 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesNonRespectés
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationSuffisante))
+  assertion (cas.état_des_conditions = (ConditionsNonRéunies))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAveugleMontantDeBrancheInconnu:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAveugleMontantDeBrancheInconnu:
+  # Cas d'essai synthétique (Article L2253-4) : Avec minima respectés mais hausse de branche inconnue, la réunion des conditions ne peut pas être déterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 10000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 10100 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Absent
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.augmentation_de_la_masse_salariale_totale = (Présent contenu 100 €))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationInconnue))
+  assertion (cas.état_des_conditions = (ConditionsIndéterminées))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAveugleÉchecMalgréMinimaInconnus:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAveugleÉchecMalgréMinimaInconnus:
+  # Cas d'essai synthétique (Article L2253-4) : Une hausse insuffisante établit l’échec même si le respect des minima est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 10000 €
+  définition cas.masse_salariale_totale_après égal à Présent contenu 10099 €
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 100 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesInconnus
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationInsuffisante))
+  assertion (cas.état_des_conditions = (ConditionsNonRéunies))
+
+#[test]
+déclaration champ d'application TestClausesSalarialesAccordEntrepriseAveugleMontantDeMasseInconnu:
+  cas champ d'application ClausesSalarialesAccordEntreprise
+
+champ d'application TestClausesSalarialesAccordEntrepriseAveugleMontantDeMasseInconnu:
+  # Cas d'essai synthétique (Article L2253-4) : Sans masse avant ou après, l’augmentation calculée et sa suffisance restent inconnues.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.masse_salariale_totale_avant égal à Présent contenu 10000 €
+  définition cas.masse_salariale_totale_après égal à Absent
+  définition cas.augmentation_résultant_des_majorations_de_branche égal à Présent contenu 100 €
+  définition cas.état_des_minima_hiérarchiques égal à MinimaHiérarchiquesRespectés
+  assertion (cas.augmentation_de_la_masse_salariale_totale = (Absent))
+  assertion (cas.suffisance_de_l_augmentation = (AugmentationInconnue))
+  assertion (cas.état_des_conditions = (ConditionsIndéterminées))
+
+```
