@@ -47,6 +47,7 @@
 
 ## Journal des décisions
 
+- 26/12/2026 · Anthropic · PR #1389 (b333bd1c) fusionnée : assertions d'entrée exigées par leur fiche ajoutées à R. 613-44 (CMF) et L. 2253-4 (code du travail).
 - 26/12/2026 · OpenAI · Relevé du flux proposé sur `/modeles#flux` : stock de critique/tests/arbitrage et pauses, relais par famille, débit 24 h/7 j, premier dépôt et dernier état du cycle, suites de tests et retours. Les catégories d’obstacle et de signalement sont déclaratives, dénombrées par événement, tâche et empreinte reconnue (sans exposer les motifs bruts). Les signalements de fiche ne sont pas des verdicts ; seules les admissions antérieures datées et le même texte LEGI sont comptés dans les révisions après admission. Aucune attribution de raisonnement non instrumentée ni changement de l'admission ou du routage.
 - 25/12/2026 · OpenAI · Retours Antigravity au guichet : date d’application des tests annoncée, dates hors version refusées, minimum de tests borné par le domaine fini avec situations distinctes, listes littérales de renvois proposées par le parseur, heures/minutes/secondes traitées explicitement sans arrondi en jours. Les liens LEGI conservent la version visée et distinguent le contexte courant ; un renvoi historique reste à qualifier. Relecture indépendante et CI attendues.
 

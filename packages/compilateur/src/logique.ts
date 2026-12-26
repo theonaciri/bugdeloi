@@ -210,7 +210,9 @@ export const ecrireValeur = (v: Valeur): string => {
 // ─── Solveur ────────────────────────────────────────────────────────────────────────────────────
 
 const smtQ = (a: Q) => (a.n < 0n ? `(- (/ ${-a.n}.0 ${a.d}.0))` : `(/ ${a.n}.0 ${a.d}.0)`)
-/** Une date décalée de mois devient une date quelconque de l'intervalle possible : `unsat` reste vrai, `sat` se rejoue. */
+const smtEntier = (n: number) => (n < 0 ? `(- ${-n})` : String(n))
+/** Un produit en euros est arrondi au centime, et une date décalée de mois varie : l'un et l'autre deviennent
+ * une valeur quelconque de l'intervalle possible. `unsat` reste vrai, `sat` se rejoue. */
 class Ecriture {
   libres: string[] = []
   terme(t: Terme, faits: Map<string, Fait>): string {
@@ -235,6 +237,13 @@ class Ecriture {
     const [op, [x, y]] = Object.entries(t)[0] as [string, [Terme, Terme]]
     const [a, b] = [this.terme(x, faits), this.terme(y, faits)]
     if (op === 'min' || op === 'max') return `(ite (${op === 'min' ? '<=' : '>='} ${a} ${b}) ${a} ${b})`
+    if (op === 'fois' && typer(t, faits) === 'centime') {
+      const v = `|arrondi ${this.libres.length}|`
+      this.libres.push(
+        `(declare-const ${v} Real)\n(assert (is_int ${v}))\n(assert (<= (- 0.5) (- ${v} (* ${a} ${b})) 0.5))`,
+      )
+      return v
+    }
     return `(${{ plus: '+', moins: '-', fois: '*' }[op]} ${a} ${b})`
   }
   formule(f: Formule, faits: Map<string, Fait>): string {
@@ -255,6 +264,12 @@ export interface Question {
 export type Reponse = { etat: 'sat'; donnees: Donnees } | { etat: 'unsat' | 'unknown' }
 
 const EFFORT = 5_000_000
+/**
+ * Étendue des recherches. Trop étroite, elle fait passer pour impossible une règle qui s'applique : « avant 2015 »,
+ * « plus de 43 millions d'euros ». Dates de 1800 à 2200 ; montants jusqu'à mille milliards d'euros, en centimes.
+ */
+const JOURS = [jourDe('1800-01-01'), jourDe('2200-01-01')].map((j) => smtEntier(j as number))
+const MAXIMUM = 10n ** 14n
 /** Pose toutes les questions dans un seul processus, chacune sur un état vierge. */
 export async function interroger(questions: Question[], liste: Fait[]): Promise<Map<string, Reponse>> {
   const sortie = new Map<string, Reponse>()
@@ -267,10 +282,10 @@ export async function interroger(questions: Question[], liste: Fait[]): Promise<
       const f = faits.get(id) as Fait
       const v = `|${id}|`
       if (f.nature === 'oui_non') return `(declare-const ${v} Bool)`
-      if (f.nature === 'date') return `(declare-const ${v} Int)\n(assert (<= 18262 ${v} 25567))`
+      if (f.nature === 'date') return `(declare-const ${v} Int)\n(assert (<= ${JOURS[0]} ${v} ${JOURS[1]}))`
       // Un compte est entier ; un montant est en centimes entiers ; un taux est libre.
       const entier = f.nature === 'taux' ? '' : `\n(assert (is_int ${v}))`
-      return `(declare-const ${v} Real)\n(assert (<= 0.0 ${v} 1000000000.0))${entier}`
+      return `(declare-const ${v} Real)\n(assert (<= 0.0 ${v} ${MAXIMUM}.0))${entier}`
     })
     const lire = x.faits.length ? `(get-value (${x.faits.map((f) => `|${f}|`).join(' ')}))` : ''
     return `(reset)\n(set-option :rlimit ${EFFORT})\n${vars.join('\n')}\n${e.libres.join('\n')}\n(assert ${but})\n(check-sat)\n${lire}\n(echo "@@")`
@@ -421,8 +436,8 @@ export async function analyser(p: Proposition): Promise<Analyse> {
 const pas = (f: Fait): Q =>
   f.nature === 'montant' ? q(1n) : f.nature === 'taux' ? q(1n, 10_000n) : q(unite(f).k)
 function redire(f: Fait, v: Q): string | null {
-  if (v.n < 0n) return null
   if (f.nature === 'date') return v.d === 1n ? isoDe(Number(v.n)) : null
+  if (v.n < 0n) return null
   const x = Number(v.n) / Number(v.d)
   if (f.nature === 'montant') return v.d === 1n ? (x / 100).toFixed(2) : null
   const s = f.nature === 'taux' ? Number((x * 100).toFixed(6)) : x / Number(unite(f).k)
