@@ -1,0 +1,254 @@
+#### Article L2512-1|LEGIARTI000006902373
+
+Les dispositions du présent chapitre s'appliquent : 1° Aux personnels de l'Etat, des régions, des départements et des communes comptant plus de 10 000 habitants ; 2° Aux personnels des entreprises, des organismes et des établissements publics ou privés lorsque ces entreprises, organismes et établissements sont chargés de la gestion d'un service public.
+
+Interface `ChampApplicationL2512_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération EmployeurL2512_1:
+  -- État
+  -- Région
+  -- Département
+  -- Commune contenu entier
+  -- EntrepriseOrganismeOuÉtablissement
+  -- AutreEmployeur
+
+déclaration champ d'application ChampApplicationL2512_1:
+  entrée date_d_application contenu date
+  entrée employeur contenu EmployeurL2512_1
+  entrée appréciation_gestion_d_un_service_public contenu booléen
+  résultat applicable_au_1 contenu booléen
+  résultat applicable_au_2 contenu booléen
+
+champ d'application ChampApplicationL2512_1:
+  # Article L2512-1, LEGIARTI000006902373 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2512-1, A2 : 1° : État, régions et départements sans seuil ; communes seulement si population strictement supérieure à 10 000 habitants.
+  définition applicable_au_1 égal à
+    selon employeur sous forme
+    -- État : vrai
+    -- Région : vrai
+    -- Département : vrai
+    # Article L2512-1, A2 : 1° : État, régions et départements sans seuil ; communes seulement si population strictement supérieure à 10 000 habitants.
+    -- Commune contenu population : population > 10000
+    -- n'importe quel : faux
+
+  # Article L2512-1, A3 : 2° : personnels des entreprises, organismes et établissements publics ou privés chargés de la gestion d'un service public.
+  définition applicable_au_2 égal à
+    selon employeur sous forme
+    -- EntrepriseOrganismeOuÉtablissement : appréciation_gestion_d_un_service_public
+    -- n'importe quel : faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1État:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1État:
+  # Cas d'essai synthétique (Article L2512-1) : Personnels de l'État : 1° sans seuil de population ; le 2° ne vise pas l'État en tant que tel.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à État
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (vrai))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1Région:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1Région:
+  # Cas d'essai synthétique (Article L2512-1) : Personnels d'une région : 1° applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Région
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (vrai))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1DépartementAppréciationVraie:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1DépartementAppréciationVraie:
+  # Cas d'essai synthétique (Article L2512-1) : Personnels d'un département : 1° applicable ; l'appréciation de service public ne crée pas le 2° pour un département.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Département
+  définition cas.appréciation_gestion_d_un_service_public égal à vrai
+  assertion (cas.applicable_au_1 = (vrai))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1Commune9999:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1Commune9999:
+  # Cas d'essai synthétique (Article L2512-1) : « Plus de 10 000 » : 9 999 habitants est sous la borne, 1° non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Commune contenu 9999
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1Commune10000Exactement:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1Commune10000Exactement:
+  # Cas d'essai synthétique (Article L2512-1) : Borne exacte : 10 000 n'est pas « plus de 10 000 », 1° non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Commune contenu 10000
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1Commune10001:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1Commune10001:
+  # Cas d'essai synthétique (Article L2512-1) : Juste au-dessus de la borne : 10 001 habitants, 1° applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Commune contenu 10001
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (vrai))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1PetiteCommuneAppréciationVraie:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1PetiteCommuneAppréciationVraie:
+  # Cas d'essai synthétique (Article L2512-1) : Une commune de 5 000 habitants ne relève pas du 1°, et l'appréciation ne la fait pas entrer dans le 2° réservé aux entreprises, organismes et établissements.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Commune contenu 5000
+  définition cas.appréciation_gestion_d_un_service_public égal à vrai
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1EntrepriseServicePublic:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1EntrepriseServicePublic:
+  # Cas d'essai synthétique (Article L2512-1) : Entreprise chargée de la gestion d'un service public : 2° applicable, pas le 1°.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à EntrepriseOrganismeOuÉtablissement
+  définition cas.appréciation_gestion_d_un_service_public égal à vrai
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (vrai))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1EntrepriseSansServicePublic:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1EntrepriseSansServicePublic:
+  # Cas d'essai synthétique (Article L2512-1) : Sans charge de gestion d'un service public, le 2° ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à EntrepriseOrganismeOuÉtablissement
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1AutreEmployeur:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1AutreEmployeur:
+  # Cas d'essai synthétique (Article L2512-1) : Employeur hors des deux énumérations : ni 1° ni 2°, même avec appréciation vraie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à AutreEmployeur
+  définition cas.appréciation_gestion_d_un_service_public égal à vrai
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1AveugleCommuneJusteSousSeuil:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1AveugleCommuneJusteSousSeuil:
+  # Cas d'essai synthétique (Article L2512-1) : Une commune de 9 999 habitants n'atteint pas le seuil strict de plus de 10 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Commune contenu 9999
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1AveugleCommuneExactementSeuil:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1AveugleCommuneExactementSeuil:
+  # Cas d'essai synthétique (Article L2512-1) : À 10 000 habitants, la commune ne compte pas plus de 10 000 habitants.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Commune contenu 10000
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1AveugleCommuneJusteAuDessusSeuil:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1AveugleCommuneJusteAuDessusSeuil:
+  # Cas d'essai synthétique (Article L2512-1) : À 10 001 habitants, la population est strictement supérieure à 10 000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à Commune contenu 10001
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (vrai))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1AveugleCollectiviteSansSeuilDePopulation:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1AveugleCollectiviteSansSeuilDePopulation:
+  # Cas d'essai synthétique (Article L2512-1) : Le 1° vise les personnels de l'État, des régions et des départements sans condition de population.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à État
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (vrai))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1AveugleOrganismeChargeServicePublic:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1AveugleOrganismeChargeServicePublic:
+  # Cas d'essai synthétique (Article L2512-1) : Le personnel d'un organisme relève du 2° lorsque l'organisme est chargé de gérer un service public.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à EntrepriseOrganismeOuÉtablissement
+  définition cas.appréciation_gestion_d_un_service_public égal à vrai
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (vrai))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1AveugleOrganismeSansServicePublic:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1AveugleOrganismeSansServicePublic:
+  # Cas d'essai synthétique (Article L2512-1) : Un organisme qui n'est pas chargé de la gestion d'un service public ne remplit pas la condition du 2°.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur égal à EntrepriseOrganismeOuÉtablissement
+  définition cas.appréciation_gestion_d_un_service_public égal à faux
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+#[test]
+déclaration champ d'application TestChampApplicationL2512_1AveugleAutreEmployeur:
+  cas champ d'application ChampApplicationL2512_1
+
+champ d'application TestChampApplicationL2512_1AveugleAutreEmployeur:
+  # Cas d'essai synthétique (Article L2512-1) : Un employeur hors des catégories énumérées ne relève ni du 1° ni du 2°.
+  définition cas.date_d_application égal à |2008-05-02|
+  définition cas.employeur égal à AutreEmployeur
+  définition cas.appréciation_gestion_d_un_service_public égal à vrai
+  assertion (cas.applicable_au_1 = (faux))
+  assertion (cas.applicable_au_2 = (faux))
+
+```

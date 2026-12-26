@@ -1,0 +1,365 @@
+#### Article L2411-11|LEGIARTI000006902304
+
+Le licenciement d'un membre du groupe spécial de négociation ou d'un membre du comité d'entreprise européen ne peut intervenir qu'après autorisation de l'inspecteur du travail.
+
+Interface `TravailL2411_11@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL2411_11StatutDuSalarié:
+  -- MembreDuGroupeSpécialDeNégociation
+  -- MembreDuComitéDEntrepriseEuropéen
+  -- SalariéNonVisé
+  -- StatutNonQualifié
+
+déclaration énumération TravailL2411_11AutorisationInspecteur:
+  -- Accordée
+  -- Refusée
+  -- NonConnue
+
+déclaration énumération TravailL2411_11SituationDuLicenciement:
+  -- Aucun
+  -- ÀUneDate contenu date
+  -- SansDateConnue
+
+déclaration énumération TravailL2411_11LectureDuJourMême:
+  -- AprèsStrictement
+  -- JourMêmeAdmis
+  -- NonChoisie
+
+déclaration énumération TravailL2411_11Issue:
+  -- HorsChamp
+  -- ConditionRemplie
+  -- LicenciementPrématuré
+  -- ConditionNonRemplie
+  -- IssueNonQualifiée
+
+déclaration champ d'application TravailL2411_11:
+  entrée date_d_application contenu date
+  entrée statut_du_salarié contenu TravailL2411_11StatutDuSalarié
+  entrée autorisation_de_l_inspecteur_du_travail contenu TravailL2411_11AutorisationInspecteur
+  entrée date_de_l_autorisation contenu optionnel de date
+  entrée situation_du_licenciement contenu TravailL2411_11SituationDuLicenciement
+  entrée appréciation_lecture_du_jour_même contenu TravailL2411_11LectureDuJourMême
+  résultat issue_au_regard_de_l_article contenu TravailL2411_11Issue
+
+champ d'application TravailL2411_11:
+  # Article L2411-11, LEGIARTI000006902304 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2411-11, A1 : Statut d'abord : non visé hors champ, non qualifié non qualifiée. Puis autorisation : refusée condition non remplie, non connue non qualifiée. Accordée : aucun licenciement condition remplie ; dates comparées, égalité selon la lecture du jour même ; date …
+  définition issue_au_regard_de_l_article égal à
+    selon statut_du_salarié sous forme
+    -- SalariéNonVisé : HorsChamp
+    -- StatutNonQualifié : IssueNonQualifiée
+    -- n'importe quel : (selon autorisation_de_l_inspecteur_du_travail sous forme
+      -- Refusée : ConditionNonRemplie
+      -- NonConnue : IssueNonQualifiée
+      -- Accordée : (selon situation_du_licenciement sous forme
+        -- Aucun : ConditionRemplie
+        -- SansDateConnue : IssueNonQualifiée
+        -- ÀUneDate contenu d : (selon date_de_l_autorisation sous forme
+          -- Absent : IssueNonQualifiée
+          -- Présent contenu a : (si d > a alors ConditionRemplie sinon si d < a alors LicenciementPrématuré sinon selon appréciation_lecture_du_jour_même sous forme -- AprèsStrictement : LicenciementPrématuré -- JourMêmeAdmis : ConditionRemplie -- NonChoisie : IssueNonQualifiée))))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2411_11NonViseHorsChamp:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11NonViseHorsChamp:
+  # Cas d'essai synthétique (Article L2411-11) : Salarié non visé : hors champ même sans autorisation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à SalariéNonVisé
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Refusée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-01|
+  définition cas.appréciation_lecture_du_jour_même égal à NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11StatutNonQualifie:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11StatutNonQualifie:
+  # Cas d'essai synthétique (Article L2411-11) : Qualité non établie : issue non qualifiée quel que soit le reste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à StatutNonQualifié
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-11|
+  définition cas.appréciation_lecture_du_jour_même égal à JourMêmeAdmis
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AutorisationRefusee:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AutorisationRefusee:
+  # Cas d'essai synthétique (Article L2411-11) : Membre visé, autorisation refusée : condition non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Refusée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à Aucun
+  définition cas.appréciation_lecture_du_jour_même égal à NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AutorisationNonConnue:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AutorisationNonConnue:
+  # Cas d'essai synthétique (Article L2411-11) : Autorisation non connue : non qualifiée, jamais un refus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuComitéDEntrepriseEuropéen
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à NonConnue
+  définition cas.date_de_l_autorisation égal à Absent
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-11|
+  définition cas.appréciation_lecture_du_jour_même égal à NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AccordeeAucunLicenciement:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AccordeeAucunLicenciement:
+  # Cas d'essai synthétique (Article L2411-11) : Autorisation accordée, aucun licenciement : condition remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à Aucun
+  définition cas.appréciation_lecture_du_jour_même égal à NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11LicenciementApres:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11LicenciementApres:
+  # Cas d'essai synthétique (Article L2411-11) : Licenciement le lendemain de l'autorisation : condition remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuComitéDEntrepriseEuropéen
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-11|
+  définition cas.appréciation_lecture_du_jour_même égal à AprèsStrictement
+  assertion (cas.issue_au_regard_de_l_article = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11LicenciementAvant:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11LicenciementAvant:
+  # Cas d'essai synthétique (Article L2411-11) : Licenciement la veille de l'autorisation : prématuré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-09|
+  définition cas.appréciation_lecture_du_jour_même égal à JourMêmeAdmis
+  assertion (cas.issue_au_regard_de_l_article = (LicenciementPrématuré))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11JourMemeStrict:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11JourMemeStrict:
+  # Cas d'essai synthétique (Article L2411-11) : Même jour, lecture après strictement : prématuré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_jour_même égal à AprèsStrictement
+  assertion (cas.issue_au_regard_de_l_article = (LicenciementPrématuré))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11JourMemeAdmis:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11JourMemeAdmis:
+  # Cas d'essai synthétique (Article L2411-11) : Même jour, lecture jour même admis : condition remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuComitéDEntrepriseEuropéen
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_jour_même égal à JourMêmeAdmis
+  assertion (cas.issue_au_regard_de_l_article = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11JourMemeNonChoisi:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11JourMemeNonChoisi:
+  # Cas d'essai synthétique (Article L2411-11) : Même jour sans lecture : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_jour_même égal à NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11DateAutorisationAbsente:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11DateAutorisationAbsente:
+  # Cas d'essai synthétique (Article L2411-11) : Licenciement daté mais date d'autorisation inconnue : comparaison impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Absent
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-03-11|
+  définition cas.appréciation_lecture_du_jour_même égal à JourMêmeAdmis
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11LicenciementSansDate:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11LicenciementSansDate:
+  # Cas d'essai synthétique (Article L2411-11) : Licenciement existant sans date connue : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuComitéDEntrepriseEuropéen
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à SansDateConnue
+  définition cas.appréciation_lecture_du_jour_même égal à JourMêmeAdmis
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11RefuseeLicenciementApres:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11RefuseeLicenciementApres:
+  # Cas d'essai synthétique (Article L2411-11) : Autorisation refusée : condition non remplie même si licenciement daté après le refus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à Refusée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à ÀUneDate contenu |2026-04-01|
+  définition cas.appréciation_lecture_du_jour_même égal à JourMêmeAdmis
+  assertion (cas.issue_au_regard_de_l_article = (ConditionNonRemplie))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2411_11AveugleMembreAutoriséAvantLicenciement:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AveugleMembreAutoriséAvantLicenciement:
+  # Cas d'essai synthétique (Article L2411-11) : Le licenciement intervient après l'autorisation accordée à un membre protégé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à TravailL2411_11StatutDuSalarié.MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à TravailL2411_11AutorisationInspecteur.Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à TravailL2411_11SituationDuLicenciement.ÀUneDate contenu |2026-03-11|
+  définition cas.appréciation_lecture_du_jour_même égal à TravailL2411_11LectureDuJourMême.NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (TravailL2411_11Issue.ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AveugleLicenciementAvantAutorisation:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AveugleLicenciementAvantAutorisation:
+  # Cas d'essai synthétique (Article L2411-11) : Une autorisation accordée le 10 mars ne permet pas que le licenciement ait lieu la veille.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à TravailL2411_11StatutDuSalarié.MembreDuComitéDEntrepriseEuropéen
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à TravailL2411_11AutorisationInspecteur.Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à TravailL2411_11SituationDuLicenciement.ÀUneDate contenu |2026-03-09|
+  définition cas.appréciation_lecture_du_jour_même égal à TravailL2411_11LectureDuJourMême.NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (TravailL2411_11Issue.LicenciementPrématuré))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AveugleJourMêmeStrictementAprès:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AveugleJourMêmeStrictementAprès:
+  # Cas d'essai synthétique (Article L2411-11) : Avec la lecture stricte du mot après, un licenciement daté le même jour que l'autorisation est prématuré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à TravailL2411_11StatutDuSalarié.MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à TravailL2411_11AutorisationInspecteur.Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à TravailL2411_11SituationDuLicenciement.ÀUneDate contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_jour_même égal à TravailL2411_11LectureDuJourMême.AprèsStrictement
+  assertion (cas.issue_au_regard_de_l_article = (TravailL2411_11Issue.LicenciementPrématuré))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AveugleJourMêmeAdmis:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AveugleJourMêmeAdmis:
+  # Cas d'essai synthétique (Article L2411-11) : Selon la lecture qui admet le jour même, les deux actes datés du 10 mars satisfont la condition.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à TravailL2411_11StatutDuSalarié.MembreDuComitéDEntrepriseEuropéen
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à TravailL2411_11AutorisationInspecteur.Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à TravailL2411_11SituationDuLicenciement.ÀUneDate contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_jour_même égal à TravailL2411_11LectureDuJourMême.JourMêmeAdmis
+  assertion (cas.issue_au_regard_de_l_article = (TravailL2411_11Issue.ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AveugleJourMêmeSansLecture:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AveugleJourMêmeSansLecture:
+  # Cas d'essai synthétique (Article L2411-11) : Les actes datés du même jour divergent selon l'interprétation de « après » ; sans lecture, l'issue n'est pas qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à TravailL2411_11StatutDuSalarié.MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à TravailL2411_11AutorisationInspecteur.Accordée
+  définition cas.date_de_l_autorisation égal à Présent contenu |2026-03-10|
+  définition cas.situation_du_licenciement égal à TravailL2411_11SituationDuLicenciement.ÀUneDate contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_jour_même égal à TravailL2411_11LectureDuJourMême.NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (TravailL2411_11Issue.IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AveugleSalariéNonVisé:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AveugleSalariéNonVisé:
+  # Cas d'essai synthétique (Article L2411-11) : L'article vise seulement les membres du groupe spécial de négociation et du comité d'entreprise européen.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à TravailL2411_11StatutDuSalarié.SalariéNonVisé
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à TravailL2411_11AutorisationInspecteur.Refusée
+  définition cas.date_de_l_autorisation égal à Absent
+  définition cas.situation_du_licenciement égal à TravailL2411_11SituationDuLicenciement.ÀUneDate contenu |2026-03-09|
+  définition cas.appréciation_lecture_du_jour_même égal à TravailL2411_11LectureDuJourMême.NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (TravailL2411_11Issue.HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AveugleAutorisationRefusée:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AveugleAutorisationRefusée:
+  # Cas d'essai synthétique (Article L2411-11) : Pour un membre visé, une autorisation refusée ne remplit pas la condition d'autorisation préalable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à TravailL2411_11StatutDuSalarié.MembreDuGroupeSpécialDeNégociation
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à TravailL2411_11AutorisationInspecteur.Refusée
+  définition cas.date_de_l_autorisation égal à Absent
+  définition cas.situation_du_licenciement égal à TravailL2411_11SituationDuLicenciement.Aucun
+  définition cas.appréciation_lecture_du_jour_même égal à TravailL2411_11LectureDuJourMême.NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (TravailL2411_11Issue.ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestTravailL2411_11AveugleDateAutorisationManquante:
+  cas champ d'application TravailL2411_11
+
+champ d'application TestTravailL2411_11AveugleDateAutorisationManquante:
+  # Cas d'essai synthétique (Article L2411-11) : Une autorisation accordée sans date ne permet pas de comparer le moment du licenciement avec elle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_du_salarié égal à TravailL2411_11StatutDuSalarié.MembreDuComitéDEntrepriseEuropéen
+  définition cas.autorisation_de_l_inspecteur_du_travail égal à TravailL2411_11AutorisationInspecteur.Accordée
+  définition cas.date_de_l_autorisation égal à Absent
+  définition cas.situation_du_licenciement égal à TravailL2411_11SituationDuLicenciement.ÀUneDate contenu |2026-03-11|
+  définition cas.appréciation_lecture_du_jour_même égal à TravailL2411_11LectureDuJourMême.NonChoisie
+  assertion (cas.issue_au_regard_de_l_article = (TravailL2411_11Issue.IssueNonQualifiée))
+
+```
