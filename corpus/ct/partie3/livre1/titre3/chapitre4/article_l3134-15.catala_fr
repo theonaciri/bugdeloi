@@ -1,0 +1,332 @@
+#### Article L3134-15|LEGIARTI000006902637
+
+L'inspecteur du travail peut, nonobstant toutes poursuites pénales, saisir en référé le juge judiciaire pour voir ordonner toutes mesures propres à faire cesser dans les établissements de vente au détail et de prestations de services au consommateur l'emploi illicite de salariés en infraction aux articles L. 3134-10 à L. 3134-12. Le juge judiciaire peut notamment ordonner la fermeture le dimanche du ou des établissements concernés. Il peut assortir sa décision d'une astreinte liquidée au profit du Trésor.
+
+Interface `TravailL3134_15@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL3134_15Activité:
+  -- Exercée
+  -- NonExercée
+  -- NonQualifiée
+
+déclaration énumération TravailL3134_15LectureDeLaConjonction:
+  -- LUneOuLAutreSuffit
+  -- LesDeuxRequises
+  -- LectureNonChoisie
+
+déclaration énumération TravailL3134_15Périmètre:
+  -- ÉtablissementVisé
+  -- ÉtablissementNonVisé
+  -- PérimètreNonQualifié
+
+déclaration énumération TravailL3134_15EmploiIllicite:
+  -- EmploiConstaté
+  -- EmploiNonConstaté
+  -- EmploiNonQualifié
+
+déclaration énumération TravailL3134_15Saisine:
+  -- SaisinePossible
+  -- SaisineImpossible
+  -- SaisineNonQualifiée
+
+déclaration champ d'application TravailL3134_15:
+  entrée date_d_application contenu date
+  entrée vente_au_détail contenu TravailL3134_15Activité
+  entrée prestations_de_services_au_consommateur contenu TravailL3134_15Activité
+  entrée appréciation_lecture_de_la_conjonction contenu TravailL3134_15LectureDeLaConjonction
+  entrée emploi_illicite_de_salariés contenu TravailL3134_15EmploiIllicite
+  résultat périmètre_de_l_établissement contenu TravailL3134_15Périmètre
+  résultat saisine_en_référé_possible contenu TravailL3134_15Saisine
+
+champ d'application TravailL3134_15:
+  # Article L3134-15, LEGIARTI000006902637 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3134-15, A1 : Périmètre selon lecture de la conjonction ; sans lecture, ferme seulement si les lectures concordent.
+  définition périmètre_de_l_établissement égal à
+    selon appréciation_lecture_de_la_conjonction sous forme
+    -- LUneOuLAutreSuffit : (si vente_au_détail = Exercée ou prestations_de_services_au_consommateur = Exercée alors ÉtablissementVisé sinon si vente_au_détail = NonExercée et prestations_de_services_au_consommateur = NonExercée alors ÉtablissementNonVisé sinon PérimètreNonQualifié)
+    -- LesDeuxRequises : (si vente_au_détail = NonExercée ou prestations_de_services_au_consommateur = NonExercée alors ÉtablissementNonVisé sinon si vente_au_détail = Exercée et prestations_de_services_au_consommateur = Exercée alors ÉtablissementVisé sinon PérimètreNonQualifié)
+    -- LectureNonChoisie : (si vente_au_détail = Exercée et prestations_de_services_au_consommateur = Exercée alors ÉtablissementVisé sinon si vente_au_détail = NonExercée et prestations_de_services_au_consommateur = NonExercée alors ÉtablissementNonVisé sinon PérimètreNonQualifié)
+
+  # Article L3134-15, A1 : Saisine impossible si non visé ou emploi non constaté ; possible si visé et emploi constaté ; sinon non qualifiée.
+  définition saisine_en_référé_possible égal à
+    si périmètre_de_l_établissement = ÉtablissementNonVisé ou emploi_illicite_de_salariés = EmploiNonConstaté alors SaisineImpossible
+    sinon si périmètre_de_l_établissement = ÉtablissementVisé et emploi_illicite_de_salariés = EmploiConstaté alors SaisinePossible
+    sinon SaisineNonQualifiée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL3134_15DeuxActivitesEmploiConstate:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15DeuxActivitesEmploiConstate:
+  # Cas d'essai synthétique (Article L3134-15) : Deux activités, emploi illicite constaté : visé, saisine possible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à Exercée
+  définition cas.prestations_de_services_au_consommateur égal à Exercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à EmploiConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisinePossible))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15AucuneActivite:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15AucuneActivite:
+  # Cas d'essai synthétique (Article L3134-15) : Deux activités absentes : non visé, saisine impossible même si emploi constaté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à NonExercée
+  définition cas.prestations_de_services_au_consommateur égal à NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à EmploiConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisineImpossible))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementNonVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15VenteSeuleLectureOu:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15VenteSeuleLectureOu:
+  # Cas d'essai synthétique (Article L3134-15) : Vente seule, lecture l'une ou l'autre : visé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à Exercée
+  définition cas.prestations_de_services_au_consommateur égal à NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LUneOuLAutreSuffit
+  définition cas.emploi_illicite_de_salariés égal à EmploiConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisinePossible))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15VenteSeuleLectureDeuxRequises:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15VenteSeuleLectureDeuxRequises:
+  # Cas d'essai synthétique (Article L3134-15) : Vente seule, deux requises : non visé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à Exercée
+  définition cas.prestations_de_services_au_consommateur égal à NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LesDeuxRequises
+  définition cas.emploi_illicite_de_salariés égal à EmploiConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisineImpossible))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementNonVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15VenteSeuleLectureNonChoisie:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15VenteSeuleLectureNonChoisie:
+  # Cas d'essai synthétique (Article L3134-15) : Vente seule sans lecture : lectures divergent, non qualifié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à Exercée
+  définition cas.prestations_de_services_au_consommateur égal à NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à EmploiConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisineNonQualifiée))
+  assertion (cas.périmètre_de_l_établissement = (PérimètreNonQualifié))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15UneExerceeAutreNonQualifieeLectureOu:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15UneExerceeAutreNonQualifieeLectureOu:
+  # Cas d'essai synthétique (Article L3134-15) : Lecture ou : une exercée suffit malgré l'autre non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à Exercée
+  définition cas.prestations_de_services_au_consommateur égal à NonQualifiée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LUneOuLAutreSuffit
+  définition cas.emploi_illicite_de_salariés égal à EmploiConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisinePossible))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15UneNonExerceeAutreNonQualifieeDeuxRequises:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15UneNonExerceeAutreNonQualifieeDeuxRequises:
+  # Cas d'essai synthétique (Article L3134-15) : Deux requises : une absente décide non visé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à NonExercée
+  définition cas.prestations_de_services_au_consommateur égal à NonQualifiée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LesDeuxRequises
+  définition cas.emploi_illicite_de_salariés égal à EmploiConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisineImpossible))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementNonVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15EmploiNonConstate:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15EmploiNonConstate:
+  # Cas d'essai synthétique (Article L3134-15) : Établissement visé mais emploi non constaté : saisine impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à Exercée
+  définition cas.prestations_de_services_au_consommateur égal à Exercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LUneOuLAutreSuffit
+  définition cas.emploi_illicite_de_salariés égal à EmploiNonConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisineImpossible))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15EmploiNonQualifie:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15EmploiNonQualifie:
+  # Cas d'essai synthétique (Article L3134-15) : Visé, emploi non qualifié : saisine non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à Exercée
+  définition cas.prestations_de_services_au_consommateur égal à Exercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LesDeuxRequises
+  définition cas.emploi_illicite_de_salariés égal à EmploiNonQualifié
+  assertion (cas.saisine_en_référé_possible = (SaisineNonQualifiée))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15NonViseEmploiNonQualifie:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15NonViseEmploiNonQualifie:
+  # Cas d'essai synthétique (Article L3134-15) : Non visé décisif malgré emploi non qualifié : impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à NonExercée
+  définition cas.prestations_de_services_au_consommateur égal à NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LUneOuLAutreSuffit
+  définition cas.emploi_illicite_de_salariés égal à EmploiNonQualifié
+  assertion (cas.saisine_en_référé_possible = (SaisineImpossible))
+  assertion (cas.périmètre_de_l_établissement = (ÉtablissementNonVisé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15PerimetreNonQualifieEmploiNonConstate:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15PerimetreNonQualifieEmploiNonConstate:
+  # Cas d'essai synthétique (Article L3134-15) : Emploi non constaté décisif malgré périmètre non qualifié : impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à Exercée
+  définition cas.prestations_de_services_au_consommateur égal à NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à EmploiNonConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisineImpossible))
+  assertion (cas.périmètre_de_l_établissement = (PérimètreNonQualifié))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15DeuxNonQualifiees:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15DeuxNonQualifiees:
+  # Cas d'essai synthétique (Article L3134-15) : Activités non qualifiées : périmètre et saisine non qualifiés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à NonQualifiée
+  définition cas.prestations_de_services_au_consommateur égal à NonQualifiée
+  définition cas.appréciation_lecture_de_la_conjonction égal à LUneOuLAutreSuffit
+  définition cas.emploi_illicite_de_salariés égal à EmploiConstaté
+  assertion (cas.saisine_en_référé_possible = (SaisineNonQualifiée))
+  assertion (cas.périmètre_de_l_établissement = (PérimètreNonQualifié))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL3134_15AveugleVenteSeuleLectureUneOuLAutre:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15AveugleVenteSeuleLectureUneOuLAutre:
+  # Cas d'essai synthétique (Article L3134-15) : Lecture ? une ou l'autre suffit ? : une seule activité exercée rend l'établissement visé ; emploi constaté : saisine possible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à TravailL3134_15Activité.Exercée
+  définition cas.prestations_de_services_au_consommateur égal à TravailL3134_15Activité.NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à TravailL3134_15LectureDeLaConjonction.LUneOuLAutreSuffit
+  définition cas.emploi_illicite_de_salariés égal à TravailL3134_15EmploiIllicite.EmploiConstaté
+  assertion (cas.périmètre_de_l_établissement = (TravailL3134_15Périmètre.ÉtablissementVisé))
+  assertion (cas.saisine_en_référé_possible = (TravailL3134_15Saisine.SaisinePossible))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15AveugleVenteSeuleLectureLesDeuxRequises:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15AveugleVenteSeuleLectureLesDeuxRequises:
+  # Cas d'essai synthétique (Article L3134-15) : Lecture ? les deux requises ? : une activité non exercée suffit à exclure l'établissement ; la saisine est impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à TravailL3134_15Activité.Exercée
+  définition cas.prestations_de_services_au_consommateur égal à TravailL3134_15Activité.NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à TravailL3134_15LectureDeLaConjonction.LesDeuxRequises
+  définition cas.emploi_illicite_de_salariés égal à TravailL3134_15EmploiIllicite.EmploiConstaté
+  assertion (cas.périmètre_de_l_établissement = (TravailL3134_15Périmètre.ÉtablissementNonVisé))
+  assertion (cas.saisine_en_référé_possible = (TravailL3134_15Saisine.SaisineImpossible))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15AveugleDeuxActivitesExerceesLecturesConcordent:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15AveugleDeuxActivitesExerceesLecturesConcordent:
+  # Cas d'essai synthétique (Article L3134-15) : Les deux activités exercées : les lectures concordent, l'établissement est visé et l'emploi constaté ouvre la saisine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à TravailL3134_15Activité.Exercée
+  définition cas.prestations_de_services_au_consommateur égal à TravailL3134_15Activité.Exercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à TravailL3134_15LectureDeLaConjonction.LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à TravailL3134_15EmploiIllicite.EmploiConstaté
+  assertion (cas.périmètre_de_l_établissement = (TravailL3134_15Périmètre.ÉtablissementVisé))
+  assertion (cas.saisine_en_référé_possible = (TravailL3134_15Saisine.SaisinePossible))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15AveugleEmploiNonConstateFaitNegatifDecisif:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15AveugleEmploiNonConstateFaitNegatifDecisif:
+  # Cas d'essai synthétique (Article L3134-15) : Établissement visé mais emploi non constaté : le fait négatif est décisif, la saisine est impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à TravailL3134_15Activité.Exercée
+  définition cas.prestations_de_services_au_consommateur égal à TravailL3134_15Activité.Exercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à TravailL3134_15LectureDeLaConjonction.LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à TravailL3134_15EmploiIllicite.EmploiNonConstaté
+  assertion (cas.périmètre_de_l_établissement = (TravailL3134_15Périmètre.ÉtablissementVisé))
+  assertion (cas.saisine_en_référé_possible = (TravailL3134_15Saisine.SaisineImpossible))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15AveugleEmploiNonQualifieEtablissementVise:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15AveugleEmploiNonQualifieEtablissementVise:
+  # Cas d'essai synthétique (Article L3134-15) : Établissement visé mais emploi non qualifié : ni fait négatif ni fait positif, la saisine reste non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à TravailL3134_15Activité.Exercée
+  définition cas.prestations_de_services_au_consommateur égal à TravailL3134_15Activité.Exercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à TravailL3134_15LectureDeLaConjonction.LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à TravailL3134_15EmploiIllicite.EmploiNonQualifié
+  assertion (cas.périmètre_de_l_établissement = (TravailL3134_15Périmètre.ÉtablissementVisé))
+  assertion (cas.saisine_en_référé_possible = (TravailL3134_15Saisine.SaisineNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15AveugleVenteExerceePrestationsNonQualifiees:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15AveugleVenteExerceePrestationsNonQualifiees:
+  # Cas d'essai synthétique (Article L3134-15) : Une activité exercée et une non qualifiée, lectures non choisies : les lectures divergent, périmètre non qualifié ; emploi constaté : saisine non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à TravailL3134_15Activité.Exercée
+  définition cas.prestations_de_services_au_consommateur égal à TravailL3134_15Activité.NonQualifiée
+  définition cas.appréciation_lecture_de_la_conjonction égal à TravailL3134_15LectureDeLaConjonction.LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à TravailL3134_15EmploiIllicite.EmploiConstaté
+  assertion (cas.périmètre_de_l_établissement = (TravailL3134_15Périmètre.PérimètreNonQualifié))
+  assertion (cas.saisine_en_référé_possible = (TravailL3134_15Saisine.SaisineNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL3134_15AveugleVenteExerceePrestationsNonExerceesEmploiNonConstate:
+  cas champ d'application TravailL3134_15
+
+champ d'application TestTravailL3134_15AveugleVenteExerceePrestationsNonExerceesEmploiNonConstate:
+  # Cas d'essai synthétique (Article L3134-15) : Lectures non choisies et activités divergentes : périmètre non qualifié ; le fait négatif « emploi non constaté » rend la saisine impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.vente_au_détail égal à TravailL3134_15Activité.Exercée
+  définition cas.prestations_de_services_au_consommateur égal à TravailL3134_15Activité.NonExercée
+  définition cas.appréciation_lecture_de_la_conjonction égal à TravailL3134_15LectureDeLaConjonction.LectureNonChoisie
+  définition cas.emploi_illicite_de_salariés égal à TravailL3134_15EmploiIllicite.EmploiNonConstaté
+  assertion (cas.périmètre_de_l_établissement = (TravailL3134_15Périmètre.PérimètreNonQualifié))
+  assertion (cas.saisine_en_référé_possible = (TravailL3134_15Saisine.SaisineImpossible))
+
+```

@@ -1,0 +1,322 @@
+#### Article L3111-2|LEGIARTI000006902439
+
+Les cadres dirigeants ne sont pas soumis aux dispositions des titres II et III. Sont considérés comme ayant la qualité de cadre dirigeant les cadres auxquels sont confiées des responsabilités dont l'importance implique une grande indépendance dans l'organisation de leur emploi du temps, qui sont habilités à prendre des décisions de façon largement autonome et qui perçoivent une rémunération se situant dans les niveaux les plus élevés des systèmes de rémunération pratiqués dans leur entreprise ou établissement.
+
+Interface `TravailL3111_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL3111_2Appréciation:
+  -- Remplie
+  -- NonRemplie
+  -- NonQualifiée
+
+déclaration énumération TravailL3111_2StatutDeCadre:
+  -- Cadre
+  -- NonCadre
+  -- StatutNonQualifié
+
+déclaration énumération TravailL3111_2QualitéDeCadreDirigeant:
+  -- CadreDirigeant
+  -- PasCadreDirigeant
+  -- QualitéNonÉtablie
+
+déclaration énumération TravailL3111_2Exclusion:
+  -- ExclusionAppliquée
+  -- AucuneExclusion
+  -- ExclusionNonQualifiée
+
+déclaration champ d'application TravailL3111_2:
+  entrée date_d_application contenu date
+  entrée statut_de_cadre contenu TravailL3111_2StatutDeCadre
+  entrée appréciation_responsabilités_impliquant_grande_indépendance contenu TravailL3111_2Appréciation
+  entrée appréciation_décisions_largement_autonomes contenu TravailL3111_2Appréciation
+  entrée appréciation_rémunération_parmi_les_plus_élevées contenu TravailL3111_2Appréciation
+  résultat qualité_de_cadre_dirigeant contenu TravailL3111_2QualitéDeCadreDirigeant
+  résultat exclusion_des_titres_II_et_III contenu TravailL3111_2Exclusion
+  interne une_condition_non_remplie contenu booléen
+  interne toutes_conditions_remplies contenu booléen
+
+champ d'application TravailL3111_2:
+  # Article L3111-2, LEGIARTI000006902439 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3111-2, A2 : Une seule des trois conditions cumulatives non remplie suffit à écarter la qualité, même si le reste n'est pas qualifié.
+  définition une_condition_non_remplie égal à
+    (appréciation_responsabilités_impliquant_grande_indépendance = TravailL3111_2Appréciation.NonRemplie ou appréciation_décisions_largement_autonomes = TravailL3111_2Appréciation.NonRemplie ou appréciation_rémunération_parmi_les_plus_élevées = TravailL3111_2Appréciation.NonRemplie)
+
+  # Article L3111-2, A2 : Les trois conditions sont cumulatives : toutes doivent être remplies.
+  définition toutes_conditions_remplies égal à
+    (appréciation_responsabilités_impliquant_grande_indépendance = TravailL3111_2Appréciation.Remplie et appréciation_décisions_largement_autonomes = TravailL3111_2Appréciation.Remplie et appréciation_rémunération_parmi_les_plus_élevées = TravailL3111_2Appréciation.Remplie)
+
+  # Article L3111-2, A2 : Pas cadre dirigeant si une condition manque ou si le salarié n'est pas cadre ; cadre dirigeant si cadre et trois conditions remplies ; sinon qualité non établie, l'inconnu ne vaut jamais non.
+  définition qualité_de_cadre_dirigeant égal à
+    si une_condition_non_remplie alors TravailL3111_2QualitéDeCadreDirigeant.PasCadreDirigeant sinon si statut_de_cadre = TravailL3111_2StatutDeCadre.NonCadre alors TravailL3111_2QualitéDeCadreDirigeant.PasCadreDirigeant sinon si (statut_de_cadre = TravailL3111_2StatutDeCadre.Cadre et toutes_conditions_remplies) alors TravailL3111_2QualitéDeCadreDirigeant.CadreDirigeant sinon TravailL3111_2QualitéDeCadreDirigeant.QualitéNonÉtablie
+
+  # Article L3111-2, A1 : Les cadres dirigeants ne sont pas soumis aux titres II et III ; pas cadre dirigeant : cet article ne l'en écarte pas, sans dire qu'il y est soumis ; qualité non établie : exclusion non qualifiée.
+  définition exclusion_des_titres_II_et_III égal à
+    selon qualité_de_cadre_dirigeant sous forme
+    -- CadreDirigeant : TravailL3111_2Exclusion.ExclusionAppliquée
+    # Article L3111-2, A1 : Les cadres dirigeants ne sont pas soumis aux titres II et III ; pas cadre dirigeant : cet article ne l'en écarte pas, sans dire qu'il y est soumis ; qualité non établie : exclusion non qualifiée.
+    -- PasCadreDirigeant : TravailL3111_2Exclusion.AucuneExclusion
+    -- QualitéNonÉtablie : TravailL3111_2Exclusion.ExclusionNonQualifiée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL3111_2CadreDirigeant:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2CadreDirigeant:
+  # Cas d'essai synthétique (Article L3111-2) : Cadre et trois conditions remplies : qualité établie, exclusion des titres II et III.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.CadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.ExclusionAppliquée))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2ResponsabilitésNonRemplies:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2ResponsabilitésNonRemplies:
+  # Cas d'essai synthétique (Article L3111-2) : Première condition manquante : pas cadre dirigeant malgré les deux autres.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.NonRemplie
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2AutonomieNonRemplie:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AutonomieNonRemplie:
+  # Cas d'essai synthétique (Article L3111-2) : Deuxième condition manquante : pas cadre dirigeant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.NonRemplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2RémunérationNonRemplie:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2RémunérationNonRemplie:
+  # Cas d'essai synthétique (Article L3111-2) : Troisième condition manquante : pas cadre dirigeant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.NonRemplie
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2NonCadre:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2NonCadre:
+  # Cas d'essai synthétique (Article L3111-2) : Trois conditions remplies mais pas cadre : la qualité exige d'être cadre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.NonCadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2NonCadreConditionInconnue:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2NonCadreConditionInconnue:
+  # Cas d'essai synthétique (Article L3111-2) : Non cadre décide même si une condition n'est pas qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.NonCadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.NonQualifiée
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2ConditionNonQualifiée:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2ConditionNonQualifiée:
+  # Cas d'essai synthétique (Article L3111-2) : Cadre, deux conditions remplies, une non qualifiée : qualité non établie, jamais fausse.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.NonQualifiée
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.QualitéNonÉtablie))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.ExclusionNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2StatutNonQualifié:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2StatutNonQualifié:
+  # Cas d'essai synthétique (Article L3111-2) : Trois conditions remplies mais statut de cadre non qualifié : qualité non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.StatutNonQualifié
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.QualitéNonÉtablie))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.ExclusionNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2StatutInconnuConditionManquante:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2StatutInconnuConditionManquante:
+  # Cas d'essai synthétique (Article L3111-2) : Une condition non remplie décide même si le statut n'est pas qualifié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.StatutNonQualifié
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.NonRemplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.NonQualifiée
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2ToutNonQualifié:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2ToutNonQualifié:
+  # Cas d'essai synthétique (Article L3111-2) : Rien n'est qualifié : qualité non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à TravailL3111_2StatutDeCadre.Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à TravailL3111_2Appréciation.NonQualifiée
+  définition cas.appréciation_décisions_largement_autonomes égal à TravailL3111_2Appréciation.NonQualifiée
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à TravailL3111_2Appréciation.NonQualifiée
+  assertion (cas.qualité_de_cadre_dirigeant = (TravailL3111_2QualitéDeCadreDirigeant.QualitéNonÉtablie))
+  assertion (cas.exclusion_des_titres_II_et_III = (TravailL3111_2Exclusion.ExclusionNonQualifiée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL3111_2AveugleCadreDirigeantComplet:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AveugleCadreDirigeantComplet:
+  # Cas d'essai synthétique (Article L3111-2) : Cadre et les trois appréciations remplies : qualité de cadre dirigeant, exclusion appliquée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (CadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (ExclusionAppliquée))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2AveugleNonCadre:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AveugleNonCadre:
+  # Cas d'essai synthétique (Article L3111-2) : Non cadre : pas cadre dirigeant, l'article ne retire pas le salarié des titres II et III.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à NonCadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2AveugleUneConditionNonRemplie:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AveugleUneConditionNonRemplie:
+  # Cas d'essai synthétique (Article L3111-2) : Une seule condition non remplie suffit pour exclure la qualité de cadre dirigeant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à NonRemplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2AveugleConditionNonQualifiee:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AveugleConditionNonQualifiee:
+  # Cas d'essai synthétique (Article L3111-2) : Cadre, une appréciation indéterminée et aucune non remplie : qualité non établie, exclusion non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à NonQualifiée
+  définition cas.appréciation_décisions_largement_autonomes égal à Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (QualitéNonÉtablie))
+  assertion (cas.exclusion_des_titres_II_et_III = (ExclusionNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2AveugleNonRemplieLEmporteSurStatutNonQualifie:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AveugleNonRemplieLEmporteSurStatutNonQualifie:
+  # Cas d'essai synthétique (Article L3111-2) : Un statut non qualifié n'empêche pas une condition non remplie de donner PasCadreDirigeant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à StatutNonQualifié
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à NonRemplie
+  définition cas.appréciation_décisions_largement_autonomes égal à Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2AveugleStatutNonQualifieSeul:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AveugleStatutNonQualifieSeul:
+  # Cas d'essai synthétique (Article L3111-2) : Statut indéterminé et appréciations remplies : qualité non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à StatutNonQualifié
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à Remplie
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (QualitéNonÉtablie))
+  assertion (cas.exclusion_des_titres_II_et_III = (ExclusionNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2AveugleNonCadreLEmporteSurNonQualifiee:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AveugleNonCadreLEmporteSurNonQualifiee:
+  # Cas d'essai synthétique (Article L3111-2) : Un statut NonCadre l'emporte sur une appréciation non qualifiée : PasCadreDirigeant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à NonCadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à Remplie
+  définition cas.appréciation_décisions_largement_autonomes égal à NonQualifiée
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (AucuneExclusion))
+
+#[test]
+déclaration champ d'application TestTravailL3111_2AveugleNonRemplieEtNonQualifieeEnsemble:
+  cas champ d'application TravailL3111_2
+
+champ d'application TestTravailL3111_2AveugleNonRemplieEtNonQualifieeEnsemble:
+  # Cas d'essai synthétique (Article L3111-2) : Une condition NonRemplie et une NonQualifiée dans un cadre : PasCadreDirigeant, la condition non remplie suffit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_de_cadre égal à Cadre
+  définition cas.appréciation_responsabilités_impliquant_grande_indépendance égal à NonRemplie
+  définition cas.appréciation_décisions_largement_autonomes égal à NonQualifiée
+  définition cas.appréciation_rémunération_parmi_les_plus_élevées égal à Remplie
+  assertion (cas.qualité_de_cadre_dirigeant = (PasCadreDirigeant))
+  assertion (cas.exclusion_des_titres_II_et_III = (AucuneExclusion))
+
+```
