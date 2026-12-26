@@ -16,6 +16,12 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  assertionsPrincipales,
+  extraireInvariants,
+  invariantsManquants,
+  messageInvariant,
+} from '../packages/core/src/invariants.ts'
 import { normalizeLegalText } from '../packages/core/src/legi.ts'
 import {
   extractModuleTypes,
@@ -28,6 +34,7 @@ import {
   type ScopeSchema,
   validateOracleCases,
 } from '../packages/core/src/oracles.ts'
+import { lireDeclaration } from '../packages/core/src/traduction.ts'
 import { testsWithoutAssertion } from './catala-test-assertions.ts'
 import { cached, corpusSnapshot, remember } from './check-corpus-cache.ts'
 import { runN4Checks } from './check-n4.ts'
@@ -389,6 +396,16 @@ for (const file of files) {
       report(
         `[N2 ECHEC] ${file} : aucune fiche d'analyse corpus/analyses/${legiarti}.md. Une traduction suit une fiche fusionnée.`,
       )
+    }
+    if (sheet && !translationUnchanged) {
+      const fiche = readCorpusText(sheet)
+      const d = lireDeclaration(interfaceBlock(fiche) ?? '')
+      if (d)
+        for (const i of invariantsManquants(
+          extraireInvariants(fiche, d),
+          assertionsPrincipales(codeBlocks, d.scope),
+        ))
+          report(`[N2 ECHEC] ${file} : ${messageInvariant(i)}`)
     }
     const frozen = sheet ? frozenAnalysis(sheet) : null
     if (sheet && !frozen) {
