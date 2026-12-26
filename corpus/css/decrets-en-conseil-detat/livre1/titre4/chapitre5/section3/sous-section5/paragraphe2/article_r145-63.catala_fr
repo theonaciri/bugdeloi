@@ -1,0 +1,676 @@
+#### Article R145-63|LEGIARTI000027628810
+
+La notification de la décision de la section des assurances sociales du conseil national ou de l'ordonnance de son président indique qu'un recours en cassation peut être formé devant le Conseil d'Etat par le ministère d'un avocat au Conseil d'Etat et à la Cour de cassation dans le délai de deux mois à compter de la réception de ladite notification. Dans le cas où le pourvoi a pour effet de suspendre l'exécution de la décision, la notification le précise. Dans le cas contraire, la notification indique que le pourvoi n'a pas d'effet suspensif et rappelle que le sursis à exécution peut être demandé au Conseil d'Etat dans les conditions définies aux articles R. 821-5 et R. 821-5-1 du code de justice administrative.
+
+Interface `CssR145_63@v2`. Version applicable à compter du 2013-09-01, sans date de fin connue.
+
+```catala
+déclaration énumération CssR145_63FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CssR145_63IssueNotificationRégulière:
+  -- NotificationRégulièreDéterminé contenu booléen
+  -- NotificationRégulièreHorsChamp
+  -- NotificationRégulièreDonnéeManquante
+  -- NotificationRégulièreÀQualifier
+
+déclaration champ d'application CssR145_63:
+  entrée date_d_application contenu date
+  entrée notification_de_la_décision contenu CssR145_63FaitDaté
+  entrée mention_du_recours_en_cassation_et_de_l_avocat contenu optionnel de booléen
+  entrée mention_du_délai_de_deux_mois contenu optionnel de booléen
+  entrée effet_suspensif_du_pourvoi contenu optionnel de booléen
+  entrée mention_de_l_effet_du_pourvoi contenu optionnel de booléen
+  entrée rappel_du_sursis_à_exécution contenu optionnel de booléen
+  résultat notification_régulière contenu CssR145_63IssueNotificationRégulière
+  interne hors_champ contenu booléen
+  interne notification_inconnue contenu booléen
+  interne mention_requise_fausse contenu booléen
+  interne mentions_requises_vraies contenu booléen
+  interne rappel_manquant_sans_suspensif contenu booléen
+  interne rappel_ou_suspensif contenu booléen
+
+champ d'application CssR145_63:
+  # Article R145-63, LEGIARTI000027628810 : début de validité de la version.
+  assertion date_d_application >= |2013-09-01|
+
+  # Article R145-63, A1 : Hors champ : notification non accomplie, postérieure à la date d'application, ou antérieure à la version du 2013-09-01.
+  définition hors_champ égal à
+    selon notification_de_la_décision sous forme
+    -- FaitLe contenu d : d > date_d_application ou d < |2013-09-01|
+    -- FaitNonAccompli : vrai
+    -- n'importe quel : faux
+
+  # Article R145-63, A1 : Existence ou date de la notification inconnue : elle peut être hors champ ou dans le champ.
+  définition notification_inconnue égal à
+    selon notification_de_la_décision sous forme
+    -- FaitÀDateInconnue : vrai
+    -- FaitNonRenseigné : vrai
+    -- n'importe quel : faux
+
+  # Article R145-63, A1, A2, A3 : Une mention toujours requise fausse : recours et avocat, délai de deux mois, ou effet réel du pourvoi.
+  définition mention_requise_fausse égal à (selon mention_du_recours_en_cassation_et_de_l_avocat sous forme -- Présent contenu v : v = faux -- Absent : faux) ou (selon mention_du_délai_de_deux_mois sous forme -- Présent contenu v : v = faux -- Absent : faux) ou (selon mention_de_l_effet_du_pourvoi sous forme -- Présent contenu v : v = faux -- Absent : faux)
+
+  # Article R145-63, A1, A2, A3 : Les trois mentions toujours requises sont vraies.
+  définition mentions_requises_vraies égal à (selon mention_du_recours_en_cassation_et_de_l_avocat sous forme -- Présent contenu v : v = vrai -- Absent : faux) et (selon mention_du_délai_de_deux_mois sous forme -- Présent contenu v : v = vrai -- Absent : faux) et (selon mention_de_l_effet_du_pourvoi sous forme -- Présent contenu v : v = vrai -- Absent : faux)
+
+  # Article R145-63, A3 : Pourvoi non suspensif et rappel du sursis faux : mention requise dans le cas contraire manquante.
+  définition rappel_manquant_sans_suspensif égal à (selon effet_suspensif_du_pourvoi sous forme -- Présent contenu v : v = faux -- Absent : faux) et (selon rappel_du_sursis_à_exécution sous forme -- Présent contenu v : v = faux -- Absent : faux)
+
+  # Article R145-63, A2, A3 : Rappel présent, jamais fautif, ou pourvoi suspensif rendant le rappel non requis.
+  définition rappel_ou_suspensif égal à (selon rappel_du_sursis_à_exécution sous forme -- Présent contenu v : v = vrai -- Absent : faux) ou (selon effet_suspensif_du_pourvoi sous forme -- Présent contenu v : v = vrai -- Absent : faux)
+
+  # Article R145-63, A1, A2, A3 : Notification régulière si mentions requises vraies et, selon l'effet du pourvoi, rappel du sursis présent ou non requis ; fausse si une mention requise manque ; hors champ et inconnues selon leur priorité, réponse certaine seulement si elle vaut pour …
+  définition notification_régulière égal à
+    si hors_champ alors NotificationRégulièreHorsChamp
+    sinon si notification_inconnue alors NotificationRégulièreDonnéeManquante
+    sinon si mention_requise_fausse ou rappel_manquant_sans_suspensif alors NotificationRégulièreDéterminé contenu faux
+    sinon si mentions_requises_vraies et rappel_ou_suspensif alors NotificationRégulièreDéterminé contenu vrai
+    sinon NotificationRégulièreDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR145_63SuspensifSansRappel:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63SuspensifSansRappel:
+  # Cas d'essai synthétique (Article R145-63) : Pourvoi suspensif, mentions vraies, rappel absent : régulière, rappel non requis.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63NonSuspensifAvecRappel:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63NonSuspensifAvecRappel:
+  # Cas d'essai synthétique (Article R145-63) : Pourvoi non suspensif et rappel présent : régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63NonSuspensifSansRappel:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63NonSuspensifSansRappel:
+  # Cas d'essai synthétique (Article R145-63) : Pourvoi non suspensif, rappel faux : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu faux
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63DélaiFaux:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63DélaiFaux:
+  # Cas d'essai synthétique (Article R145-63) : Mention du délai de deux mois fausse : irrégulière même si le reste est vrai.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu faux
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63RecoursFaux:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63RecoursFaux:
+  # Cas d'essai synthétique (Article R145-63) : Mention du recours et de l'avocat fausse : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu faux
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63EffetMentionContraire:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63EffetMentionContraire:
+  # Cas d'essai synthétique (Article R145-63) : Mention d'effet contraire à l'effet réel : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu faux
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63EffetInconnuRappelPrésent:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63EffetInconnuRappelPrésent:
+  # Cas d'essai synthétique (Article R145-63) : Effet inconnu mais rappel présent et mentions vraies : régulière dans les deux cas.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Absent
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63EffetInconnuRappelFaux:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63EffetInconnuRappelFaux:
+  # Cas d'essai synthétique (Article R145-63) : Effet inconnu, rappel faux : régulière si suspensif, irrégulière sinon, donnée manquante.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Absent
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu faux
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63EffetEtRappelInconnus:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63EffetEtRappelInconnus:
+  # Cas d'essai synthétique (Article R145-63) : Effet et rappel inconnus : donnée manquante.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Absent
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63MentionInconnue:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63MentionInconnue:
+  # Cas d'essai synthétique (Article R145-63) : Mention du délai inconnue, reste favorable : donnée manquante, jamais régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Absent
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63FauxCertainMalgréInconnu:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63FauxCertainMalgréInconnu:
+  # Cas d'essai synthétique (Article R145-63) : Rappel manquant sans suspensif : irrégulière même si une mention commune est inconnue.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Absent
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu faux
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63NotificationNonAccomplie:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63NotificationNonAccomplie:
+  # Cas d'essai synthétique (Article R145-63) : Aucune notification à contrôler : hors champ, même mentions fausses.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitNonAccompli
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu faux
+  définition cas.mention_du_délai_de_deux_mois égal à Absent
+  définition cas.effet_suspensif_du_pourvoi égal à Absent
+  définition cas.mention_de_l_effet_du_pourvoi égal à Absent
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR145_63ExistenceInconnue:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63ExistenceInconnue:
+  # Cas d'essai synthétique (Article R145-63) : On ignore si la notification a eu lieu : donnée manquante même mentions fausses, car hors champ possible.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitNonRenseigné
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu faux
+  définition cas.mention_du_délai_de_deux_mois égal à Absent
+  définition cas.effet_suspensif_du_pourvoi égal à Absent
+  définition cas.mention_de_l_effet_du_pourvoi égal à Absent
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63DateInconnue:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63DateInconnue:
+  # Cas d'essai synthétique (Article R145-63) : Notification à date inconnue : peut être antérieure à la version, donnée manquante.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitÀDateInconnue
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63VeilleVersion:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63VeilleVersion:
+  # Cas d'essai synthétique (Article R145-63) : Notification le 2013-08-31, avant la version du 2013-09-01 : hors champ.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-08-31|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR145_63JourVersion:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63JourVersion:
+  # Cas d'essai synthétique (Article R145-63) : Notification le 2013-09-01, premier jour de la version : dans le champ et régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-09-01|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63NotificationFuture:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63NotificationFuture:
+  # Cas d'essai synthétique (Article R145-63) : Notification postérieure à la date d'application : hors champ.
+  définition cas.date_d_application égal à |2026-10-01|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2026-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR145_63JourApplication:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63JourApplication:
+  # Cas d'essai synthétique (Article R145-63) : Notification le jour même de l'application : dans le champ.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-15|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63PourvoiSuspensifRégulier:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63PourvoiSuspensifRégulier:
+  # Cas d'essai synthétique (Article R145-63) : Pourvoi suspensif précisé, rappel non requis : régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63PourvoiNonSuspensifAvecRappel:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63PourvoiNonSuspensifAvecRappel:
+  # Cas d'essai synthétique (Article R145-63) : Sans effet suspensif, mention d'effet et rappel : régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63RappelManquantSansEffetSuspensif:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63RappelManquantSansEffetSuspensif:
+  # Cas d'essai synthétique (Article R145-63) : Sans effet suspensif et sans rappel : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu faux
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63MentionDuRecoursManquante:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63MentionDuRecoursManquante:
+  # Cas d'essai synthétique (Article R145-63) : Mention du recours et de l'avocat toujours requise : irrégulière si fausse.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu faux
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63MentionDuDélaiManquante:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63MentionDuDélaiManquante:
+  # Cas d'essai synthétique (Article R145-63) : Mention exacte du délai de deux mois toujours requise : irrégulière si fausse.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu faux
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63MentionDEffetContraire:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63MentionDEffetContraire:
+  # Cas d'essai synthétique (Article R145-63) : Mention d'effet contraire à l'effet réel : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu faux
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63EffetInconnuAvecRappel:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63EffetInconnuAvecRappel:
+  # Cas d'essai synthétique (Article R145-63) : Effet inconnu, rappel présent jamais fautif : régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Absent
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63EffetInconnuSansRappel:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63EffetInconnuSansRappel:
+  # Cas d'essai synthétique (Article R145-63) : Sans rappel, effet inconnu : donnée manquante.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Absent
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu faux
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63NotificationAvantLaVersion:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63NotificationAvantLaVersion:
+  # Cas d'essai synthétique (Article R145-63) : Notification du 31 août 2013 avant la version du 1er septembre : hors champ.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-08-31|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR145_63NotificationLePremierJourDeLaVersion:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63NotificationLePremierJourDeLaVersion:
+  # Cas d'essai synthétique (Article R145-63) : Notification du 1er septembre 2013 : dans le champ, régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-09-01|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63NotificationÀDateInconnue:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63NotificationÀDateInconnue:
+  # Cas d'essai synthétique (Article R145-63) : Date inconnue pouvant être hors champ : donnée manquante.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitÀDateInconnue
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63ExistenceDeLaNotificationInconnue:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63ExistenceDeLaNotificationInconnue:
+  # Cas d'essai synthétique (Article R145-63) : Existence inconnue : donnée manquante.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitNonRenseigné
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63SuspensifConforme:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63SuspensifConforme:
+  # Cas d'essai synthétique (Article R145-63) : Mentions présentes, rappel non exigé si suspensif : régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu faux
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63DébutVersion:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63DébutVersion:
+  # Cas d'essai synthétique (Article R145-63) : Premier jour de la version, mentions présentes : régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-09-01|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63LendemainVersion:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63LendemainVersion:
+  # Cas d'essai synthétique (Article R145-63) : Lendemain du début de la version, mentions présentes : régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-09-02|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63NonSuspensifConforme:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63NonSuspensifConforme:
+  # Cas d'essai synthétique (Article R145-63) : Rappel accompagnant l'absence d'effet suspensif : régulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssR145_63SursisAbsent:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63SursisAbsent:
+  # Cas d'essai synthétique (Article R145-63) : Absence d'effet suspensif, rappel requis et faux : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu faux
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63DélaiManquant:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63DélaiManquant:
+  # Cas d'essai synthétique (Article R145-63) : Délai de deux mois non mentionné : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu faux
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63RecoursManquant:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63RecoursManquant:
+  # Cas d'essai synthétique (Article R145-63) : Recours et avocat non indiqués : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu faux
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu faux
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu vrai
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63EffetMalIndiqué:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63EffetMalIndiqué:
+  # Cas d'essai synthétique (Article R145-63) : Effet réel mal indiqué : irrégulière.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu faux
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssR145_63EffetInconnu:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63EffetInconnu:
+  # Cas d'essai synthétique (Article R145-63) : Effet inconnu et rappel faux : donnée manquante.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitLe contenu |2013-10-10|
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Absent
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Présent contenu faux
+  assertion (cas.notification_régulière = (NotificationRégulièreDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR145_63AveugleNotificationNonAccomplie:
+  cas champ d'application CssR145_63
+
+champ d'application TestCssR145_63AveugleNotificationNonAccomplie:
+  # Cas d'essai synthétique (Article R145-63) : Pas de notification à contrôler : hors champ.
+  définition cas.date_d_application égal à |2013-10-15|
+  définition cas.notification_de_la_décision égal à FaitNonAccompli
+  définition cas.mention_du_recours_en_cassation_et_de_l_avocat égal à Présent contenu vrai
+  définition cas.mention_du_délai_de_deux_mois égal à Présent contenu vrai
+  définition cas.effet_suspensif_du_pourvoi égal à Présent contenu vrai
+  définition cas.mention_de_l_effet_du_pourvoi égal à Présent contenu vrai
+  définition cas.rappel_du_sursis_à_exécution égal à Absent
+  assertion (cas.notification_régulière = (NotificationRégulièreHorsChamp))
+
+```
