@@ -421,7 +421,11 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       for (const o of orphelins) {
         const mots = new Set(pleins(o.cite.t))
         const l = utiles
-          .filter((f) => compatible(f, o.valeur))
+          .filter(
+            (f) =>
+              compatible(f, o.valeur) &&
+              (typeof o.valeur !== 'boolean' || NEGATION.test(f.cite.t) === NEGATION.test(o.cite.t)),
+          )
           .map((f) => {
             const siens = new Set(pleins(f.cite.t))
             const communs = [...mots].filter((m) => siens.has(m)).length
@@ -456,7 +460,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
         x.situation.some((d) => d.valeur === o.valeur && score(d.cite, o.cite) >= 0.8)
       const nePorteQueLaPersonne = orphelins.every(
         (o) =>
-          o.valeur !== true &&
+          o.valeur === false &&
           regles.some(
             (r) => r.destinataire && !restreint(r.destinataire.t) && score(r.destinataire, o.cite) >= 0.5,
           ),

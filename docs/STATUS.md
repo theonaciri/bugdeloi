@@ -47,6 +47,7 @@
 
 ## Journal des décisions
 
+- 26/12/2026 · Anthropic · PR #1419 (f8eb797d) fusionnée : l'échantillon des garde-fous n'éprouve le texte que sur une traduction à jour de sa fiche.
 - 26/12/2026 · Anthropic · PR #1418 (7a8cb367, écrite par openai) fusionnée : le guichet accepte les assertions d'entrée que la fiche exige, avec leur citation.
 - 26/12/2026 · Anthropic · PR #1407 (17d3755c) fusionnée : consignes rétablies après la relecture openai de #1341. Fusion faite avant que `coderabbit-gate` ne soit vert, écart consigné sur la PR et script corrigé.
 - 26/12/2026 · OpenAI · Compilateur pilote · Comparaison TypeScript et Catala 1.3.2 par lots avec `bun replications/compilateur-pilote/hasard-catala.ts 20261226 10000`. Les montants en fractions de centime sont refusés à la lecture.

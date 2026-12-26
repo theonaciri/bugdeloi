@@ -880,6 +880,64 @@ describe('essais à l’aveugle et états', () => {
         expect(await etatDe(p('b', 'a'), l, t)).not.toBe('admise')
       }
     })
+    // Relecture google de 842740d47.
+    test('seule la négation de la personne est tolérée, et une négation ne se concilie pas', () => {
+      const t = source('Le salarié perçoit une indemnité de 100 euros en cas de licenciement.')
+      const p: Proposition = {
+        ...base,
+        faits: [fait('f', 'licenciement', 'oui_non')],
+        regles: [
+          {
+            ...prime,
+            effet: c('perçoit une indemnité de 100 euros'),
+            destinataire: c('Le salarié'),
+            si: { vrai: 'f' },
+            sauf: [],
+          },
+        ],
+      }
+      const doute = (valeur: Essai['situation'][number]['valeur']) =>
+        confronter(
+          p,
+          [
+            {
+              ...essai(null, null, 'non_applicable'),
+              effet: c('perçoit une indemnité'),
+              personne: c('Le salarié'),
+              situation: [
+                { cite: c('licenciement'), valeur: true },
+                { cite: c('Le salarié'), valeur },
+              ],
+            },
+          ],
+          segmenter(t),
+        )[0]?.doute
+      expect(doute(false)).toEqual([])
+      for (const v of [true, null, '0', '100']) expect(doute(v)).toEqual(['prime'])
+      const u = source(
+        "En cas de retard, une pénalité de 100 euros est due ; en cas d'absence de retard, elle est écartée.",
+      )
+      const q: Proposition = {
+        ...base,
+        faits: [{ ...fait('f', 'retard', 'oui_non'), cite: c('retard', 1) }],
+        regles: [
+          {
+            ...prime,
+            effet: c('une pénalité de 100 euros est due'),
+            destinataire: null,
+            si: { non: { vrai: 'f' } },
+            sauf: [],
+          },
+        ],
+      }
+      const e: Essai = {
+        ...essai(null, null, 'non_applicable'),
+        effet: c('une pénalité de 100 euros est due'),
+        personne: null,
+        situation: [{ cite: c('absence de retard'), valeur: true }],
+      }
+      expect(confronter(q, [e], segmenter(u))[0]?.doute).toEqual(['prime'])
+    })
     test('genre seulement voisin', async () => {
       expect(
         await admise('Le maire doit agir.', { ...maire, genre: 'statut', effet: c('doit agir') }, agir),
@@ -1355,6 +1413,7 @@ describe('lot', () => {
       rmSync(dossier, { recursive: true, force: true })
     }
   })
+})
 
 test('un millième d’euro ne devient pas un centime dans les entrées Catala', () => {
   const f: Fait = { id: 'a', nature: 'montant', cite: { s: 'A1', t: 'a' } }
