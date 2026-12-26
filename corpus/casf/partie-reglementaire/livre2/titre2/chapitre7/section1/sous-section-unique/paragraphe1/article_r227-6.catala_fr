@@ -1,0 +1,533 @@
+#### Article R227-6|LEGIARTI000006905548
+
+Les accueils avec hébergement mentionnés à l'article R. 227-1 doivent être organisés de façon à permettre aux filles et aux garçons âgés de plus de six ans de dormir dans des lieux séparés. Chaque mineur hébergé doit disposer d'un moyen de couchage individuel. L'hébergement des personnes qui assurent la direction ou l'animation de ces accueils doit permettre les meilleures conditions de sécurité des mineurs. Ces accueils doivent disposer d'un lieu permettant d'isoler les malades.
+
+Interface `HébergementDesMineursR227_6@v2`. Version applicable à compter du 2006-09-01, sans date de fin connue.
+
+```catala
+déclaration énumération SexeR227_6:
+  -- Fille
+  -- Garçon
+
+déclaration structure MineurHébergéR227_6:
+  donnée sexe contenu SexeR227_6
+  donnée date_de_naissance contenu date
+  donnée lieu_de_couchage contenu entier
+  donnée moyen_de_couchage_individuel contenu booléen
+
+déclaration énumération LecturePlusDeSixAnsR227_6:
+  -- PlusDeSixAnsDèsLeLendemainDuSixièmeAnniversaire
+  -- PlusDeSixAnsÀPartirDuSeptièmeAnniversaire
+
+déclaration énumération ÉtatDeLaSéparationR227_6:
+  -- SéparationAssurée
+  -- SéparationNonAssurée
+  -- SéparationÀQualifier
+
+déclaration énumération ÉtatDeLaSécuritéR227_6:
+  -- SécuritéSansObjet
+  -- SécuritéAssurée
+  -- SécuritéNonAssurée
+  -- SécuritéÀQualifier
+
+déclaration champ d'application HébergementDesMineursR227_6:
+  entrée date_d_application contenu date
+  entrée date_de_la_nuit contenu date
+  entrée mineurs_hébergés contenu liste de MineurHébergéR227_6
+  entrée encadrants_hébergés contenu booléen
+  entrée lieu_d_isolement_des_malades contenu booléen
+  entrée appréciation_meilleures_conditions_de_sécurité contenu optionnel de booléen
+  entrée appréciation_lecture_de_plus_de_six_ans contenu optionnel de LecturePlusDeSixAnsR227_6
+  résultat séparation_des_lieux_de_couchage contenu ÉtatDeLaSéparationR227_6
+  résultat couchage_individuel_assuré contenu booléen
+  résultat sécurité_de_l_hébergement_des_encadrants contenu ÉtatDeLaSécuritéR227_6
+  résultat lieu_d_isolement_présent contenu booléen
+  interne violation_lecture_lendemain contenu booléen
+  interne violation_lecture_septième contenu booléen
+
+champ d'application HébergementDesMineursR227_6:
+  # Article R227-6, LEGIARTI000006905548 : début de validité de la version.
+  assertion date_d_application >= |2006-09-01|
+
+  # Article R227-6, A1.1 : Lecture lendemain du sixième anniversaire : un lieu réunit une fille et un garçon tous deux âgés de plus de six ans, le jour du sixième anniversaire exclu.
+  définition violation_lecture_lendemain égal à
+    existe f parmi mineurs_hébergés tel que
+      existe g parmi mineurs_hébergés tel que
+        f.sexe = Fille et g.sexe = Garçon et f.lieu_de_couchage = g.lieu_de_couchage
+        # Article R227-6, A1.1 : Lecture lendemain du sixième anniversaire : un lieu réunit une fille et un garçon tous deux âgés de plus de six ans, le jour du sixième anniversaire exclu.
+        et Date.ajout_arrondi_inférieur de f.date_de_naissance, 6 an < date_de_la_nuit et Date.ajout_arrondi_inférieur de g.date_de_naissance, 6 an < date_de_la_nuit
+
+  # Article R227-6, A1.1 : Lecture à partir du septième anniversaire : un lieu réunit une fille et un garçon ayant atteint sept ans.
+  définition violation_lecture_septième égal à
+    existe f parmi mineurs_hébergés tel que
+      existe g parmi mineurs_hébergés tel que
+        f.sexe = Fille et g.sexe = Garçon et f.lieu_de_couchage = g.lieu_de_couchage
+        # Article R227-6, A1.1 : Lecture à partir du septième anniversaire : un lieu réunit une fille et un garçon ayant atteint sept ans.
+        et Date.ajout_arrondi_inférieur de f.date_de_naissance, 7 an <= date_de_la_nuit et Date.ajout_arrondi_inférieur de g.date_de_naissance, 7 an <= date_de_la_nuit
+
+  # Article R227-6, A1.1 : Séparation selon la lecture choisie ; sans lecture, issue commune si les lectures concordent, à qualifier sinon. Liste vide : assurée.
+  définition séparation_des_lieux_de_couchage égal à
+    selon appréciation_lecture_de_plus_de_six_ans sous forme
+    -- Présent contenu lecture : (si lecture = PlusDeSixAnsDèsLeLendemainDuSixièmeAnniversaire alors (si violation_lecture_lendemain alors SéparationNonAssurée sinon SéparationAssurée) sinon (si violation_lecture_septième alors SéparationNonAssurée sinon SéparationAssurée))
+    -- Absent : (si violation_lecture_lendemain = violation_lecture_septième alors (si violation_lecture_lendemain alors SéparationNonAssurée sinon SéparationAssurée) sinon SéparationÀQualifier)
+
+  # Article R227-6, A1.2 : Chaque mineur hébergé dispose d'un moyen de couchage individuel ; liste vide : vrai.
+  définition couchage_individuel_assuré égal à pour tout m parmi mineurs_hébergés on a m.moyen_de_couchage_individuel
+
+  # Article R227-6, A2 : Sécurité de l'hébergement des encadrants : sans objet si aucun encadrant hébergé, à qualifier si l'appréciation manque, assurée ou non selon l'appréciation reçue.
+  définition sécurité_de_l_hébergement_des_encadrants égal à
+    si non encadrants_hébergés alors SécuritéSansObjet
+    sinon selon appréciation_meilleures_conditions_de_sécurité sous forme
+    -- Présent contenu appréciation : (si appréciation alors SécuritéAssurée sinon SécuritéNonAssurée)
+    -- Absent : SécuritéÀQualifier
+
+  # Article R227-6, A3 : L'accueil dispose d'un lieu permettant d'isoler les malades, fait reçu.
+  définition lieu_d_isolement_présent égal à lieu_d_isolement_des_malades
+```
+
+```catala
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6MêmeLieuPlusDeSeptAnsSansLecture:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6MêmeLieuPlusDeSeptAnsSansLecture:
+  # Cas d'essai synthétique (Article R227-6) : Fille et garçon de huit ans dans le même lieu : violation dans les deux lectures, séparation non assurée même sans lecture choisie.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.lieu_d_isolement_présent = (vrai))
+  assertion (cas.couchage_individuel_assuré = (vrai))
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationNonAssurée))
+  assertion (cas.sécurité_de_l_hébergement_des_encadrants = (SécuritéAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6LieuxSéparés:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6LieuxSéparés:
+  # Cas d'essai synthétique (Article R227-6) : Mêmes âges, lieux distincts : séparation assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 2 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6GarçonDeQuatreAnsMêmeLieu:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6GarçonDeQuatreAnsMêmeLieu:
+  # Cas d'essai synthétique (Article R227-6) : Le garçon n'a pas plus de six ans : la séparation exigée ne les concerne pas.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2022-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6JourDuSixièmeAnniversaire:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6JourDuSixièmeAnniversaire:
+  # Cas d'essai synthétique (Article R227-6) : Nés le 5 mars 2020, nuit du 5 mars 2026 : six ans exactement, pas plus de six ans, lecture lendemain assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-03-05|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsDèsLeLendemainDuSixièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6LendemainDuSixièmeAnniversaire:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6LendemainDuSixièmeAnniversaire:
+  # Cas d'essai synthétique (Article R227-6) : Nuit du 6 mars 2026, lecture lendemain : plus de six ans, même lieu, non assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-03-06|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsDèsLeLendemainDuSixièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationNonAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6MêmeNuitLectureSeptièmeAnniversaire:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6MêmeNuitLectureSeptièmeAnniversaire:
+  # Cas d'essai synthétique (Article R227-6) : Même nuit, lecture à partir du septième anniversaire : pas encore concernés, assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-03-06|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsÀPartirDuSeptièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6MêmeNuitSansLecture:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6MêmeNuitSansLecture:
+  # Cas d'essai synthétique (Article R227-6) : Les lectures divergent cette nuit-là : à qualifier.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-03-06|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationÀQualifier))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6VeilleDuSeptièmeAnniversaire:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6VeilleDuSeptièmeAnniversaire:
+  # Cas d'essai synthétique (Article R227-6) : Nés le 5 mars 2020, nuit du 4 mars 2027, lecture septième anniversaire : assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2027-03-04|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsÀPartirDuSeptièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6JourDuSeptièmeAnniversaire:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6JourDuSeptièmeAnniversaire:
+  # Cas d'essai synthétique (Article R227-6) : Nuit du 5 mars 2027, lecture septième anniversaire : concernés, même lieu, non assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2027-03-05|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2020-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsÀPartirDuSeptièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationNonAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AucunMineurHébergé:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AucunMineurHébergé:
+  # Cas d'essai synthétique (Article R227-6) : Liste vide : aucune violation possible, couchage individuel vrai.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à []
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.couchage_individuel_assuré = (vrai))
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6UnMineurSansCouchageIndividuel:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6UnMineurSansCouchageIndividuel:
+  # Cas d'essai synthétique (Article R227-6) : Un mineur sans moyen de couchage individuel : couchage non assuré.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: faux } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.couchage_individuel_assuré = (faux))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AucunEncadrantHébergé:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AucunEncadrantHébergé:
+  # Cas d'essai synthétique (Article R227-6) : Sans encadrant hébergé, la sécurité de leur hébergement est sans objet, appréciation absente comprise.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.sécurité_de_l_hébergement_des_encadrants = (SécuritéSansObjet))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AppréciationDeSécuritéManquante:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AppréciationDeSécuritéManquante:
+  # Cas d'essai synthétique (Article R227-6) : Encadrants hébergés, appréciation absente : à qualifier, ni conforme ni non conforme.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.sécurité_de_l_hébergement_des_encadrants = (SécuritéÀQualifier))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6SécuritéJugéeInsuffisante:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6SécuritéJugéeInsuffisante:
+  # Cas d'essai synthétique (Article R227-6) : Appréciation présente et fausse : sécurité non assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.sécurité_de_l_hébergement_des_encadrants = (SécuritéNonAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6PasDeLieuDIsolement:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6PasDeLieuDIsolement:
+  # Cas d'essai synthétique (Article R227-6) : Aucun lieu d'isolement des malades : sortie fausse.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2026-06-01|
+  définition cas.mineurs_hébergés égal à [ MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2018-01-01| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai } ]
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à faux
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.lieu_d_isolement_présent = (faux))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleLecture1NuitAnniversaire:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleLecture1NuitAnniversaire:
+  # Cas d'essai synthétique (Article R227-6) : Lecture 1 : né le 2010-03-05, le mineur a encore six ans la nuit du 2016-03-05 (échéance non strictement antérieure) : séparation assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-05|
+  définition cas.mineurs_hébergés égal à [MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsDèsLeLendemainDuSixièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleLecture1LendemainAnniversaire:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleLecture1LendemainAnniversaire:
+  # Cas d'essai synthétique (Article R227-6) : Lecture 1 : la nuit du 2016-03-06, fille et garçon ont plus de six ans, dans le même lieu : séparation non assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à [MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsDèsLeLendemainDuSixièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationNonAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleLecture2NuitAvantSeptieme:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleLecture2NuitAvantSeptieme:
+  # Cas d'essai synthétique (Article R227-6) : Lecture 2 (à partir du septième anniversaire) : la nuit du 2017-03-04, le mineur né le 2010-03-05 n'a pas encore sept ans révolus : séparation assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2017-03-04|
+  définition cas.mineurs_hébergés égal à [MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsÀPartirDuSeptièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleLecture2SeptiemeAnniversaire:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleLecture2SeptiemeAnniversaire:
+  # Cas d'essai synthétique (Article R227-6) : Lecture 2 : la nuit du 2017-03-05 (septième anniversaire), fille et garçon dans le même lieu : séparation non assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2017-03-05|
+  définition cas.mineurs_hébergés égal à [MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsÀPartirDuSeptièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationNonAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleLectureNonChoisieDivergente:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleLectureNonChoisieDivergente:
+  # Cas d'essai synthétique (Article R227-6) : Lecture non choisie : la nuit du 2016-03-06, la lecture 1 donne non assurée et la lecture 2 assurée : à qualifier.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à [MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationÀQualifier))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleLectureNonChoisieConcordante:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleLectureNonChoisieConcordante:
+  # Cas d'essai synthétique (Article R227-6) : Lecture non choisie : la nuit du 2016-03-05, les deux lectures donnent séparation assurée : l'issue commune est retenue.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-05|
+  définition cas.mineurs_hébergés égal à [MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleLieuxDistincts:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleLieuxDistincts:
+  # Cas d'essai synthétique (Article R227-6) : Fille et garçon dans deux lieux distincts, la nuit du 2016-03-06 (lecture 1) : séparation assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à [MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: vrai }; MineurHébergéR227_6 { -- sexe: Garçon -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 2 -- moyen_de_couchage_individuel: vrai }]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Présent contenu PlusDeSixAnsDèsLeLendemainDuSixièmeAnniversaire
+  assertion (cas.séparation_des_lieux_de_couchage = (SéparationAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleCouchageIndividuelAbsent:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleCouchageIndividuelAbsent:
+  # Cas d'essai synthétique (Article R227-6) : Un mineur sans moyen de couchage individuel : le couchage individuel n'est pas assuré.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à [MineurHébergéR227_6 { -- sexe: Fille -- date_de_naissance: |2010-03-05| -- lieu_de_couchage: 1 -- moyen_de_couchage_individuel: faux }]
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.couchage_individuel_assuré = (faux))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleCouchageListeVide:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleCouchageListeVide:
+  # Cas d'essai synthétique (Article R227-6) : Aucun mineur hébergé : le couchage individuel est assuré (pas de mineur sans moyen).
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à []
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.couchage_individuel_assuré = (vrai))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleSecuriteAppreciationAbsente:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleSecuriteAppreciationAbsente:
+  # Cas d'essai synthétique (Article R227-6) : Encadrants hébergés, appréciation de sécurité non qualifiée : à qualifier, ni assurée ni non assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à []
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.sécurité_de_l_hébergement_des_encadrants = (SécuritéÀQualifier))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleSecuriteSansObjet:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleSecuriteSansObjet:
+  # Cas d'essai synthétique (Article R227-6) : Aucun encadrant hébergé : la sécurité de leur hébergement est sans objet, quelle que soit l'appréciation.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à []
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.sécurité_de_l_hébergement_des_encadrants = (SécuritéSansObjet))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleSecuriteAssuree:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleSecuriteAssuree:
+  # Cas d'essai synthétique (Article R227-6) : Encadrants hébergés, appréciation satisfaisante : sécurité assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à []
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu vrai
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.sécurité_de_l_hébergement_des_encadrants = (SécuritéAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleSecuriteNonAssuree:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleSecuriteNonAssuree:
+  # Cas d'essai synthétique (Article R227-6) : Encadrants hébergés, appréciation insuffisante : sécurité non assurée.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à []
+  définition cas.encadrants_hébergés égal à vrai
+  définition cas.lieu_d_isolement_des_malades égal à vrai
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Présent contenu faux
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.sécurité_de_l_hébergement_des_encadrants = (SécuritéNonAssurée))
+
+#[test]
+déclaration champ d'application TestHébergementDesMineursR227_6AveugleIsolementAbsent:
+  cas champ d'application HébergementDesMineursR227_6
+
+champ d'application TestHébergementDesMineursR227_6AveugleIsolementAbsent:
+  # Cas d'essai synthétique (Article R227-6) : Pas de lieu d'isolement des malades : le lieu n'est pas présent.
+  définition cas.date_d_application égal à |2006-09-01|
+  définition cas.date_de_la_nuit égal à |2016-03-06|
+  définition cas.mineurs_hébergés égal à []
+  définition cas.encadrants_hébergés égal à faux
+  définition cas.lieu_d_isolement_des_malades égal à faux
+  définition cas.appréciation_meilleures_conditions_de_sécurité égal à Absent
+  définition cas.appréciation_lecture_de_plus_de_six_ans égal à Absent
+  assertion (cas.lieu_d_isolement_présent = (faux))
+
+```
