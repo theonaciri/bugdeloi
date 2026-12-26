@@ -1,0 +1,436 @@
+#### Article L2261-11|LEGIARTI000006901789
+
+Lorsque la dénonciation est le fait d'une partie seulement des signataires employeurs ou des signataires salariés, elle ne fait pas obstacle au maintien en vigueur de la convention ou de l'accord entre les autres parties signataires. Dans ce cas, les dispositions de la convention ou de l'accord continuent de produire effet à l'égard des auteurs de la dénonciation jusqu'à l'entrée en vigueur de la convention ou de l'accord qui lui est substitué ou, à défaut, pendant une durée d'un an à compter de l'expiration du délai de préavis, sauf clause prévoyant une durée déterminée supérieure.
+
+Interface `DénonciationPartielleL2261_11@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération QualitéDénonciationL2261_11:
+  -- DénonciationPartielle
+  -- DénonciationTotale
+  -- DénonciationQualitéInconnue
+
+déclaration énumération ÉtatSubstitutL2261_11:
+  -- AucunSubstitut
+  -- SubstitutEnVigueurLe contenu date
+  -- SubstitutDateInconnue
+
+déclaration énumération ÉchéancePréavisL2261_11:
+  -- PréavisExpiréLe contenu date
+  -- PréavisNonExpiré
+  -- PréavisDateInconnue
+
+déclaration énumération MaintienL2261_11:
+  -- MaintienAssuré
+  -- MaintienNonApplicable
+  -- MaintienÀQualifier
+
+déclaration énumération FinDesEffetsL2261_11:
+  -- FinNonApplicable
+  -- FinFixéeAu contenu date
+  -- FinÀQualifier
+  -- FinDateInconnue
+
+déclaration champ d'application DénonciationPartielleL2261_11:
+  entrée date_d_application contenu date
+  entrée qualité_de_la_dénonciation contenu QualitéDénonciationL2261_11
+  entrée échéance_du_préavis contenu ÉchéancePréavisL2261_11
+  entrée état_du_substitut contenu ÉtatSubstitutL2261_11
+  entrée durée_supérieure_prévue_par_clause contenu optionnel de durée
+  entrée appréciation_substitut_tardif_prolonge_les_effets contenu optionnel de booléen
+  résultat maintien_entre_autres_signataires contenu MaintienL2261_11
+  résultat fin_des_effets_pour_auteurs contenu FinDesEffetsL2261_11
+  interne partielle contenu booléen
+  interne totale contenu booléen
+  interne preavis_date_connue contenu booléen
+  interne preavis_date contenu date
+  interne substitut_date_connue contenu booléen
+  interne substitut_date contenu date
+  interne aucun_substitut contenu booléen
+  interne duree_retenue contenu durée
+  interne fin_periode contenu date
+  interne prolonge_vrai contenu booléen
+  interne prolonge_faux contenu booléen
+
+champ d'application DénonciationPartielleL2261_11:
+  # Article L2261-11, LEGIARTI000006901789 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2261-11, A1 : La dénonciation est-elle le fait d'une partie seulement des signataires ?
+  définition partielle égal à
+    (selon qualité_de_la_dénonciation sous forme -- DénonciationPartielle : vrai -- n'importe quel : faux)
+
+  # Article L2261-11, A1 : La dénonciation émane-t-elle de tous les signataires, hors du cas de l'article ?
+  définition totale égal à
+    (selon qualité_de_la_dénonciation sous forme -- DénonciationTotale : vrai -- n'importe quel : faux)
+
+  # Article L2261-11, A2 : La date d'expiration du délai de préavis est-elle connue dans ce cas ?
+  définition preavis_date_connue égal à
+    (selon échéance_du_préavis sous forme -- PréavisExpiréLe contenu d : vrai -- n'importe quel : faux)
+
+  # Article L2261-11, A2 : Date d'expiration du délai de préavis de la dénonciation partielle.
+  définition preavis_date égal à
+    (selon échéance_du_préavis sous forme -- PréavisExpiréLe contenu d : d -- n'importe quel : |2000-01-01|)
+
+  # Article L2261-11, A2 : La date d'entrée en vigueur de l'accord substitué est-elle connue ?
+  définition substitut_date_connue égal à
+    (selon état_du_substitut sous forme -- SubstitutEnVigueurLe contenu d : vrai -- n'importe quel : faux)
+
+  # Article L2261-11, A2 : Date d'entrée en vigueur de la convention ou de l'accord substitué.
+  définition substitut_date égal à
+    (selon état_du_substitut sous forme -- SubstitutEnVigueurLe contenu d : d -- n'importe quel : |2000-01-01|)
+
+  # Article L2261-11, A2 : Aucune convention ou aucun accord ne s'est-il substitué au texte dénoncé ?
+  définition aucun_substitut égal à
+    (selon état_du_substitut sous forme -- AucunSubstitut : vrai -- n'importe quel : faux)
+
+  # Article L2261-11, A2 : Durée retenue : un an, ou la durée supérieure prévue par clause, jamais moins.
+  définition duree_retenue égal à
+    (selon durée_supérieure_prévue_par_clause sous forme
+      -- Présent contenu d : si d > 1 an alors d sinon 1 an
+      # Article L2261-11, A2 : Durée retenue : un an, ou la durée supérieure prévue par clause, jamais moins.
+      -- Absent : 1 an)
+
+  # Article L2261-11, A2 : Fin de la période d'un an ou de la clause à compter de l'expiration du préavis.
+  définition fin_periode égal à
+    Date.ajout_arrondi_inférieur de preavis_date, duree_retenue
+
+  # Article L2261-11, A2 : La lecture où un substitut tardif prolonge les effets est-elle choisie ?
+  définition prolonge_vrai égal à
+    (selon appréciation_substitut_tardif_prolonge_les_effets sous forme -- Présent contenu b : b -- Absent : faux)
+
+  # Article L2261-11, A2 : La lecture où les effets cessent au plus tard à la fin de la période est-elle choisie ?
+  définition prolonge_faux égal à
+    (selon appréciation_substitut_tardif_prolonge_les_effets sous forme -- Présent contenu b : non b -- Absent : faux)
+
+  # Article L2261-11, A1 : Maintien en vigueur entre les autres signataires en cas de dénonciation partielle.
+  définition maintien_entre_autres_signataires égal à
+    si partielle alors MaintienAssuré sinon si totale alors MaintienNonApplicable sinon MaintienÀQualifier
+
+  # Article L2261-11, A2 : Fin des effets pour les auteurs : substitut, ou un an après le préavis sauf clause plus longue.
+  définition fin_des_effets_pour_auteurs égal à
+    si totale alors FinNonApplicable sinon si non partielle alors FinÀQualifier sinon si substitut_date_connue et preavis_date_connue et substitut_date <= fin_periode alors FinFixéeAu contenu substitut_date sinon si substitut_date_connue et preavis_date_connue et prolonge_vrai alors FinFixéeAu contenu substitut_date sinon si substitut_date_connue et preavis_date_connue et prolonge_faux alors FinFixéeAu contenu fin_periode sinon si substitut_date_connue et preavis_date_connue alors FinÀQualifier sinon si substitut_date_connue et prolonge_vrai alors FinFixéeAu contenu substitut_date sinon si aucun_substitut et preavis_date_connue alors FinFixéeAu contenu fin_periode sinon FinDateInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11UnAnSansSubstitut:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11UnAnSansSubstitut:
+  # Cas d'essai synthétique (Article L2261-11) : Préavis expiré le 2020-01-01, effets jusqu'au 2021-01-01, maintien assuré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2021-01-01|))
+  assertion (cas.maintien_entre_autres_signataires = (MaintienAssuré))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11ClauseDeDeuxAns:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11ClauseDeDeuxAns:
+  # Cas d'essai synthétique (Article L2261-11) : Clause supérieure : fin au 2022-01-01.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Présent contenu 2 an
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2022-01-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11ClauseInférieureSansEffet:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11ClauseInférieureSansEffet:
+  # Cas d'essai synthétique (Article L2261-11) : Clause de six mois ne raccourcit pas l'année légale.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Présent contenu 6 mois
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2021-01-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11SubstitutAvantLaFin:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11SubstitutAvantLaFin:
+  # Cas d'essai synthétique (Article L2261-11) : Substitut en vigueur le 2020-06-01 : fin à cette date.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2020-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2020-06-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11SubstitutExactementÀLaFin:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11SubstitutExactementÀLaFin:
+  # Cas d'essai synthétique (Article L2261-11) : Substitut le 2021-01-01, borne incluse : fin ce jour, sans appréciation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2021-01-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2021-01-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11SubstitutTardifLectureProlonge:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11SubstitutTardifLectureProlonge:
+  # Cas d'essai synthétique (Article L2261-11) : Lecture A : fin à l'entrée en vigueur du substitut tardif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2022-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Présent contenu vrai
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2022-06-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11SubstitutTardifLecturePlafond:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11SubstitutTardifLecturePlafond:
+  # Cas d'essai synthétique (Article L2261-11) : Lecture B : fin au bout d'un an malgré le substitut tardif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2022-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Présent contenu faux
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2021-01-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11SubstitutTardifSansLecture:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11SubstitutTardifSansLecture:
+  # Cas d'essai synthétique (Article L2261-11) : Lectures divergentes : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2022-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11PréavisNonExpiré:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11PréavisNonExpiré:
+  # Cas d'essai synthétique (Article L2261-11) : Sans expiration du préavis ni substitut : date inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisNonExpiré
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinDateInconnue))
+  assertion (cas.maintien_entre_autres_signataires = (MaintienAssuré))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11SubstitutDateInconnue:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11SubstitutDateInconnue:
+  # Cas d'essai synthétique (Article L2261-11) : État du substitut inconnu : date inconnue, pas un an certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutDateInconnue
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinDateInconnue))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11DénonciationTotale:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11DénonciationTotale:
+  # Cas d'essai synthétique (Article L2261-11) : Article non applicable aux deux résultats.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationTotale
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinNonApplicable))
+  assertion (cas.maintien_entre_autres_signataires = (MaintienNonApplicable))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11QualitéInconnue:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11QualitéInconnue:
+  # Cas d'essai synthétique (Article L2261-11) : Qualité non connue : à qualifier des deux côtés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationQualitéInconnue
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinÀQualifier))
+  assertion (cas.maintien_entre_autres_signataires = (MaintienÀQualifier))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11SubstitutConnuPréavisInconnuProlonge:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11SubstitutConnuPréavisInconnuProlonge:
+  # Cas d'essai synthétique (Article L2261-11) : Lecture A : la date du substitut fixe la fin malgré le préavis inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisDateInconnue
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2022-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Présent contenu vrai
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2022-06-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11SubstitutConnuPréavisInconnuSansLecture:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11SubstitutConnuPréavisInconnuSansLecture:
+  # Cas d'essai synthétique (Article L2261-11) : Comparaison impossible : date inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisDateInconnue
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2022-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinDateInconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11AveugleMaintienAutresSignataires:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11AveugleMaintienAutresSignataires:
+  # Cas d'essai synthétique (Article L2261-11) : Une dénonciation partielle ne fait pas obstacle au maintien de l'accord entre les autres signataires.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.maintien_entre_autres_signataires = (MaintienAssuré))
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2021-01-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11AveugleFinAprèsUnAn:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11AveugleFinAprèsUnAn:
+  # Cas d'essai synthétique (Article L2261-11) : Sans substitut ni clause supérieure, les effets envers les auteurs cessent au terme d'un an après l'expiration du préavis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2021-01-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11AveugleClauseDeuxAns:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11AveugleClauseDeuxAns:
+  # Cas d'essai synthétique (Article L2261-11) : Une clause prévoyant une durée déterminée supérieure à un an allonge la durée par défaut à deux ans après l'expiration du préavis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Présent contenu 2 an
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2022-01-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11AveugleSubstitutAvantLimite:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11AveugleSubstitutAvantLimite:
+  # Cas d'essai synthétique (Article L2261-11) : Quand le substitut entre en vigueur avant la fin de la période par défaut, les effets pour les auteurs prennent fin à son entrée en vigueur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2020-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2020-06-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11AveugleSubstitutTardifLecture:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11AveugleSubstitutTardifLecture:
+  # Cas d'essai synthétique (Article L2261-11) : Un substitut en vigueur après la période d'un an donne deux résultats selon la lecture de « à défaut »; sans choix, la fin est à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2022-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.fin_des_effets_pour_auteurs = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11AveugleSubstitutTardifProlonge:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11AveugleSubstitutTardifProlonge:
+  # Cas d'essai synthétique (Article L2261-11) : Selon la lecture où tout substitut met fin aux effets à sa date d'entrée en vigueur, le substitut tardif fixe cette date.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à SubstitutEnVigueurLe contenu |2022-06-01|
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Présent contenu vrai
+  assertion (cas.fin_des_effets_pour_auteurs = (FinFixéeAu contenu |2022-06-01|))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11AveugleDénonciationTotale:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11AveugleDénonciationTotale:
+  # Cas d'essai synthétique (Article L2261-11) : L'article porte sur une dénonciation partielle; il ne règle pas le maintien entre autres signataires ni la fin des effets pour les auteurs en cas de dénonciation totale.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationTotale
+  définition cas.échéance_du_préavis égal à PréavisExpiréLe contenu |2020-01-01|
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.maintien_entre_autres_signataires = (MaintienNonApplicable))
+  assertion (cas.fin_des_effets_pour_auteurs = (FinNonApplicable))
+
+#[test]
+déclaration champ d'application TestDénonciationPartielleL2261_11AveuglePréavisNonExpiré:
+  cas champ d'application DénonciationPartielleL2261_11
+
+champ d'application TestDénonciationPartielleL2261_11AveuglePréavisNonExpiré:
+  # Cas d'essai synthétique (Article L2261-11) : Avant l'expiration du préavis, le délai d'un an à compter de cette expiration ne peut pas encore être fixé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_de_la_dénonciation égal à DénonciationPartielle
+  définition cas.échéance_du_préavis égal à PréavisNonExpiré
+  définition cas.état_du_substitut égal à AucunSubstitut
+  définition cas.durée_supérieure_prévue_par_clause égal à Absent
+  définition cas.appréciation_substitut_tardif_prolonge_les_effets égal à Absent
+  assertion (cas.maintien_entre_autres_signataires = (MaintienAssuré))
+  assertion (cas.fin_des_effets_pour_auteurs = (FinDateInconnue))
+
+```

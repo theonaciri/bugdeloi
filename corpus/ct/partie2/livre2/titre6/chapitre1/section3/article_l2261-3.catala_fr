@@ -1,0 +1,375 @@
+#### Article L2261-3|LEGIARTI000006901781
+
+Peuvent adhérer à une convention ou à un accord toute organisation syndicale représentative de salariés ainsi que toute organisation syndicale ou association d'employeurs ou des employeurs pris individuellement. Toutefois, si l'activité qu'ils exercent ou qu'exercent leurs adhérents n'entre pas dans le champ d'application de la convention ou de l'accord, leur adhésion est soumise aux dispositions des articles L. 2261-5 ou L. 2261-6, selon le cas. L'adhésion est notifiée aux signataires de la convention ou de l'accord et fait l'objet d'un dépôt dans des conditions prévues par voie réglementaire, à la diligence de son ou de ses auteurs.
+
+Interface `AdhésionL2261_3@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L2261_3Adhérent:
+  -- SyndicatDeSalariés
+  -- SyndicatDEmployeurs
+  -- AssociationDEmployeurs
+  -- EmployeurIndividuel
+
+déclaration énumération L2261_3Capacité:
+  -- CapacitéOuverte
+  -- CapacitéNonOuverteParLaCatégorie
+  -- CapacitéNonOuverteCarNonReprésentative
+  -- CapacitéÀQualifierReprésentativité
+
+déclaration énumération L2261_3Régime:
+  -- RégimeDeDroitCommun
+  -- RégimeDesArticlesL2261_5OuL2261_6
+  -- RégimeÀQualifier
+
+déclaration énumération L2261_3FormalitéManquante:
+  -- NotificationAuxSignatairesManquante
+  -- DépôtManquant
+
+déclaration champ d'application AdhésionL2261_3:
+  entrée date_d_application contenu date
+  entrée nature_de_l_adhérent contenu L2261_3Adhérent
+  entrée appréciation_organisation_syndicale_représentative contenu optionnel de booléen
+  entrée appréciation_activité_hors_du_champ_application contenu optionnel de booléen
+  entrée notification_aux_signataires_faite contenu booléen
+  entrée dépôt_effectué contenu booléen
+  résultat capacité_d_adhérer contenu L2261_3Capacité
+  résultat régime_de_l_adhésion contenu L2261_3Régime
+  résultat formalités_manquantes contenu liste de L2261_3FormalitéManquante
+
+champ d'application AdhésionL2261_3:
+  # Article L2261-3, LEGIARTI000006901781 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2261-3, A1 : Syndicat de salariés : capacité ouverte seulement s'il est représentatif, non ouverte s'il ne l'est pas, à qualifier si la représentativité n'est pas qualifiée. Syndicat ou association d'employeurs, employeur individuel : capacité ouverte sans cette …
+  définition capacité_d_adhérer égal à
+    selon nature_de_l_adhérent sous forme
+    -- L2261_3Adhérent.SyndicatDeSalariés : (selon appréciation_organisation_syndicale_représentative sous forme
+      # Article L2261-3, A1 : Syndicat de salariés : capacité ouverte seulement s'il est représentatif, non ouverte s'il ne l'est pas, à qualifier si la représentativité n'est pas qualifiée. Syndicat ou association d'employeurs, employeur individuel : capacité ouverte sans cette …
+      -- Présent contenu p : (si p alors L2261_3Capacité.CapacitéOuverte sinon L2261_3Capacité.CapacitéNonOuverteCarNonReprésentative)
+      -- Absent : L2261_3Capacité.CapacitéÀQualifierReprésentativité)
+    -- n'importe quel : L2261_3Capacité.CapacitéOuverte
+
+  # Article L2261-3, A2 : Activité dans le champ : régime de droit commun. Activité hors du champ : régime des articles L. 2261-5 ou L. 2261-6 selon le cas. Qualification manquante : régime à qualifier.
+  définition régime_de_l_adhésion égal à
+    selon appréciation_activité_hors_du_champ_application sous forme
+    -- Présent contenu p : (si p alors L2261_3Régime.RégimeDesArticlesL2261_5OuL2261_6 sinon L2261_3Régime.RégimeDeDroitCommun)
+    # Article L2261-3, A2 : Activité dans le champ : régime de droit commun. Activité hors du champ : régime des articles L. 2261-5 ou L. 2261-6 selon le cas. Qualification manquante : régime à qualifier.
+    -- Absent : L2261_3Régime.RégimeÀQualifier
+
+  # Article L2261-3, A3 : Formalités manquantes dans l'ordre du texte : notification aux signataires, puis dépôt ; liste vide si les deux sont faites.
+  définition formalités_manquantes égal à
+    si non notification_aux_signataires_faite et non dépôt_effectué alors [L2261_3FormalitéManquante.NotificationAuxSignatairesManquante; L2261_3FormalitéManquante.DépôtManquant]
+    sinon si non notification_aux_signataires_faite alors [L2261_3FormalitéManquante.NotificationAuxSignatairesManquante]
+    # Article L2261-3, A3 : Formalités manquantes dans l'ordre du texte : notification aux signataires, puis dépôt ; liste vide si les deux sont faites.
+    sinon si non dépôt_effectué alors [L2261_3FormalitéManquante.DépôtManquant]
+    sinon []
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAdhésionL2261_3SyndicatReprésentatifDansLeChamp:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3SyndicatReprésentatifDansLeChamp:
+  # Cas d'essai synthétique (Article L2261-3) : Syndicat de salariés représentatif, activité dans le champ, formalités faites : capacité ouverte, droit commun, aucune formalité manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (L2261_3Capacité.CapacitéOuverte))
+  assertion (cas.formalités_manquantes = ([]))
+  assertion (cas.régime_de_l_adhésion = (L2261_3Régime.RégimeDeDroitCommun))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3SyndicatNonReprésentatif:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3SyndicatNonReprésentatif:
+  # Cas d'essai synthétique (Article L2261-3) : Syndicat de salariés non représentatif : capacité non ouverte pour ce motif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu faux
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (L2261_3Capacité.CapacitéNonOuverteCarNonReprésentative))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3ReprésentativitéNonQualifiée:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3ReprésentativitéNonQualifiée:
+  # Cas d'essai synthétique (Article L2261-3) : Représentativité non qualifiée : capacité à qualifier, jamais ouverte ni fermée par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Absent
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (L2261_3Capacité.CapacitéÀQualifierReprésentativité))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3SyndicatEmployeursSansAppréciation:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3SyndicatEmployeursSansAppréciation:
+  # Cas d'essai synthétique (Article L2261-3) : Syndicat d'employeurs sans appréciation de représentativité : capacité ouverte, le texte ne l'exige pas de lui.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDEmployeurs
+  définition cas.appréciation_organisation_syndicale_représentative égal à Absent
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (L2261_3Capacité.CapacitéOuverte))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AssociationEmployeursNonReprésentative:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AssociationEmployeursNonReprésentative:
+  # Cas d'essai synthétique (Article L2261-3) : Association d'employeurs même qualifiée non représentative : capacité ouverte, condition réservée au syndicat de salariés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.AssociationDEmployeurs
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu faux
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (L2261_3Capacité.CapacitéOuverte))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3EmployeurIndividuel:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3EmployeurIndividuel:
+  # Cas d'essai synthétique (Article L2261-3) : Employeur pris individuellement : capacité ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.EmployeurIndividuel
+  définition cas.appréciation_organisation_syndicale_représentative égal à Absent
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (L2261_3Capacité.CapacitéOuverte))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3ActivitéHorsChamp:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3ActivitéHorsChamp:
+  # Cas d'essai synthétique (Article L2261-3) : Activité hors du champ d'application : régime des articles L. 2261-5 ou L. 2261-6.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu vrai
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.régime_de_l_adhésion = (L2261_3Régime.RégimeDesArticlesL2261_5OuL2261_6))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3ActivitéNonQualifiée:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3ActivitéNonQualifiée:
+  # Cas d'essai synthétique (Article L2261-3) : Appartenance au champ non qualifiée : régime à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Absent
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.régime_de_l_adhésion = (L2261_3Régime.RégimeÀQualifier))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3NotificationManquante:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3NotificationManquante:
+  # Cas d'essai synthétique (Article L2261-3) : Notification aux signataires non faite, dépôt fait : seule la notification manque.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à faux
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.formalités_manquantes = ([L2261_3FormalitéManquante.NotificationAuxSignatairesManquante]))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3DépôtManquant:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3DépôtManquant:
+  # Cas d'essai synthétique (Article L2261-3) : Notification faite, dépôt non effectué : seul le dépôt manque.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à faux
+  assertion (cas.formalités_manquantes = ([L2261_3FormalitéManquante.DépôtManquant]))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3DeuxFormalitésManquantes:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3DeuxFormalitésManquantes:
+  # Cas d'essai synthétique (Article L2261-3) : Ni notification ni dépôt : les deux manquent, dans l'ordre du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à faux
+  définition cas.dépôt_effectué égal à faux
+  assertion (cas.formalités_manquantes = ([L2261_3FormalitéManquante.NotificationAuxSignatairesManquante; L2261_3FormalitéManquante.DépôtManquant]))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3InconnusIndépendants:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3InconnusIndépendants:
+  # Cas d'essai synthétique (Article L2261-3) : Représentativité et champ non qualifiés : chaque sortie à qualifier indépendamment, formalités faites.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à L2261_3Adhérent.SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Absent
+  définition cas.appréciation_activité_hors_du_champ_application égal à Absent
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (L2261_3Capacité.CapacitéÀQualifierReprésentativité))
+  assertion (cas.formalités_manquantes = ([]))
+  assertion (cas.régime_de_l_adhésion = (L2261_3Régime.RégimeÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleSyndicatReprésentatif:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleSyndicatReprésentatif:
+  # Cas d'essai synthétique (Article L2261-3) : Un syndicat de salariés représentatif peut adhérer ; l'activité entre dans le champ et les formalités sont faites.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (CapacitéOuverte))
+  assertion (cas.régime_de_l_adhésion = (RégimeDeDroitCommun))
+  assertion (cas.formalités_manquantes = ([]))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleSyndicatNonReprésentatif:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleSyndicatNonReprésentatif:
+  # Cas d'essai synthétique (Article L2261-3) : La condition de représentativité du syndicat de salariés fait défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu faux
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (CapacitéNonOuverteCarNonReprésentative))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleReprésentativitéInconnue:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleReprésentativitéInconnue:
+  # Cas d'essai synthétique (Article L2261-3) : La capacité ne peut être déterminée sans appréciation de représentativité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Absent
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (CapacitéÀQualifierReprésentativité))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleAdhérentEmployeur1:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleAdhérentEmployeur1:
+  # Cas d'essai synthétique (Article L2261-3) : L'article ouvre la capacité à cette catégorie sans condition de représentativité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à SyndicatDEmployeurs
+  définition cas.appréciation_organisation_syndicale_représentative égal à Absent
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (CapacitéOuverte))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleAdhérentEmployeur2:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleAdhérentEmployeur2:
+  # Cas d'essai synthétique (Article L2261-3) : L'article ouvre la capacité à cette catégorie sans condition de représentativité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à AssociationDEmployeurs
+  définition cas.appréciation_organisation_syndicale_représentative égal à Absent
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (CapacitéOuverte))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleAdhérentEmployeur3:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleAdhérentEmployeur3:
+  # Cas d'essai synthétique (Article L2261-3) : L'article ouvre la capacité à cette catégorie sans condition de représentativité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à EmployeurIndividuel
+  définition cas.appréciation_organisation_syndicale_représentative égal à Absent
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.capacité_d_adhérer = (CapacitéOuverte))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleActivitéHorsChamp:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleActivitéHorsChamp:
+  # Cas d'essai synthétique (Article L2261-3) : Une activité hors du champ renvoie aux articles indiqués.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu vrai
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.régime_de_l_adhésion = (RégimeDesArticlesL2261_5OuL2261_6))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleActivitéInconnue:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleActivitéInconnue:
+  # Cas d'essai synthétique (Article L2261-3) : Sans qualification de l'activité, le régime n'est pas déterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Absent
+  définition cas.notification_aux_signataires_faite égal à vrai
+  définition cas.dépôt_effectué égal à vrai
+  assertion (cas.régime_de_l_adhésion = (RégimeÀQualifier))
+
+#[test]
+déclaration champ d'application TestAdhésionL2261_3AveugleFormalitésAbsentes:
+  cas champ d'application AdhésionL2261_3
+
+champ d'application TestAdhésionL2261_3AveugleFormalitésAbsentes:
+  # Cas d'essai synthétique (Article L2261-3) : Notification et dépôt manquent tous deux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nature_de_l_adhérent égal à SyndicatDeSalariés
+  définition cas.appréciation_organisation_syndicale_représentative égal à Présent contenu vrai
+  définition cas.appréciation_activité_hors_du_champ_application égal à Présent contenu faux
+  définition cas.notification_aux_signataires_faite égal à faux
+  définition cas.dépôt_effectué égal à faux
+  assertion (cas.formalités_manquantes = ([NotificationAuxSignatairesManquante; DépôtManquant]))
+
+```
