@@ -31,7 +31,7 @@ type Ligne = {
   sha: string
   nota: string | null
 }
-const charger = (ids: string[]) =>
+export const charger = (ids: string[]) =>
   sql<
     Ligne[]
   >`select a.id, a.num, a.text_id, a.date_debut::text as debut, a.date_fin::text as fin, a.content_html as html, a.text_sha256 as sha, a.nota_html as nota from legal_article a where a.id in ${sql(ids)}`
@@ -52,7 +52,7 @@ function autour(texte: string, cle: string): string {
   return places.length === 1 && i !== undefined ? texte.slice(Math.max(0, i - 12), i + 220) : texte
 }
 
-async function epingler(l: Ligne): Promise<Source> {
+export async function epingler(l: Ligne): Promise<Source> {
   const base = {
     legiarti: l.id,
     num: l.num,
@@ -83,7 +83,7 @@ async function epingler(l: Ligne): Promise<Source> {
   return { ...base, renvois }
 }
 
-if (process.argv[2] !== '--tirer') {
+if (import.meta.main && process.argv[2] !== '--tirer') {
   // Le vivier change avec chaque fusion : la liste tirée le 26/12/2026 est figée, seuls ses renvois et ses notes sont relus.
   for (const f of ['sources', 'calibrage', 'calibrage-long']) {
     const u = new URL(`${f}.json`, import.meta.url)
@@ -114,75 +114,79 @@ if (process.argv[2] !== '--tirer') {
   process.exit()
 }
 
-const ordre = (id: string) => sha256Hex(`pilote-1 ${id}`)
-const choisis = new Map<string, { strate: string; source: Source }>()
-const connus = await charger(audit.cases.map((c) => c.legi))
-for (const l of connus) choisis.set(l.id, { strate: 'erreur_echappee', source: await epingler(l) })
+if (import.meta.main) {
+  const ordre = (id: string) => sha256Hex(`pilote-1 ${id}`)
+  const choisis = new Map<string, { strate: string; source: Source }>()
+  const connus = await charger(audit.cases.map((c) => c.legi))
+  for (const l of connus) choisis.set(l.id, { strate: 'erreur_echappee', source: await epingler(l) })
 
-// Vivier : articles que l'ancien guichet a menés jusqu'à une PR, avec leur histoire complète.
-const vivier = await sql<{ id: string; exclu: boolean; anomalie: string | null }[]>`
+  // Vivier : articles que l'ancien guichet a menés jusqu'à une PR, avec leur histoire complète.
+  const vivier = await sql<{ id: string; exclu: boolean; anomalie: string | null }[]>`
   with v as (select node, bool_and(content !~ '^- \\*\\*A[0-9.]+, (calculable|entrée|règle)') as exclu from work_submission where role = 'analyst' and status in ('integree', 'refusee') and pr_number is not null group by node)
   select a.id, v.exclu, (select min(f.type) from finding f where f.legal_units::text like '%' || a.id || '%' and f.status not in ('rejected', 'withdrawn')) as anomalie
   from v join legal_article a on a.id = v.node where ${enVigueur} and length(a.content_text) between 60 and ${LONGUEUR}`
-const quotas: Record<string, number> = {
-  anomalie: 4,
-  sans_regle: 4,
-  calcul: 8,
-  delai_ou_seuil: 6,
-  exception: 5,
-  condition: 3,
-  renvoi: 3,
-}
-const reste = 50 - choisis.size - Object.values(quotas).reduce((a, b) => a + b, 0)
-if (reste) quotas.delai_ou_seuil = (quotas.delai_ou_seuil ?? 0) + reste
-const lignes = new Map((await charger(vivier.map((v) => v.id))).map((l) => [l.id, l]))
-for (const v of [...vivier].sort((a, b) => (ordre(a.id) < ordre(b.id) ? -1 : 1))) {
-  const l = lignes.get(v.id)
-  if (!l || choisis.has(v.id)) continue
-  const source = await epingler(l)
-  const strate = [v.anomalie ? 'anomalie' : '', v.exclu ? 'sans_regle' : '', categoriser(source)].find(
-    (s) => (quotas[s] ?? 0) > 0,
+  const quotas: Record<string, number> = {
+    anomalie: 4,
+    sans_regle: 4,
+    calcul: 8,
+    delai_ou_seuil: 6,
+    exception: 5,
+    condition: 3,
+    renvoi: 3,
+  }
+  const reste = 50 - choisis.size - Object.values(quotas).reduce((a, b) => a + b, 0)
+  if (reste) quotas.delai_ou_seuil = (quotas.delai_ou_seuil ?? 0) + reste
+  const lignes = new Map((await charger(vivier.map((v) => v.id))).map((l) => [l.id, l]))
+  for (const v of [...vivier].sort((a, b) => (ordre(a.id) < ordre(b.id) ? -1 : 1))) {
+    const l = lignes.get(v.id)
+    if (!l || choisis.has(v.id)) continue
+    const source = await epingler(l)
+    const strate = [v.anomalie ? 'anomalie' : '', v.exclu ? 'sans_regle' : '', categoriser(source)].find(
+      (s) => (quotas[s] ?? 0) > 0,
+    )
+    if (!strate) continue
+    quotas[strate] = (quotas[strate] ?? 0) - 1
+    choisis.set(v.id, { strate, source })
+  }
+  const liste = [...choisis.values()]
+  // Lot de réglage, tiré après les 50 et sans aucun article commun : le code est réglé sur lui, jamais sur le pilote.
+  const calibrage: typeof liste = []
+  for (const v of [...vivier].sort((a, b) => (ordre(a.id) < ordre(b.id) ? -1 : 1))) {
+    const l = lignes.get(v.id)
+    if (!l || choisis.has(v.id) || calibrage.length >= 14) continue
+    const source = await epingler(l)
+    if (calibrage.filter((c) => c.strate === categoriser(source)).length < 3)
+      calibrage.push({ strate: categoriser(source), source })
+  }
+  // Second lot de réglage : les plus longs articles restants, plus proches des cas difficiles.
+  const longs: typeof liste = []
+  const dehors = [...lignes.values()].filter(
+    (l) => !choisis.has(l.id) && !calibrage.some((c) => c.source.legiarti === l.id),
   )
-  if (!strate) continue
-  quotas[strate] = (quotas[strate] ?? 0) - 1
-  choisis.set(v.id, { strate, source })
+  for (const l of dehors
+    .sort((a, b) => b.html.length - a.html.length || (a.id < b.id ? -1 : 1))
+    .slice(0, 14)) {
+    const source = await epingler(l)
+    longs.push({ strate: categoriser(source), source })
+  }
+  await Bun.write(new URL('calibrage-long.json', import.meta.url), `${JSON.stringify(longs, null, 1)}\n`)
+  await sql.end()
+  await Bun.write(new URL('calibrage.json', import.meta.url), `${JSON.stringify(calibrage, null, 1)}\n`)
+  await Bun.write(new URL('sources.json', import.meta.url), `${JSON.stringify(liste, null, 1)}\n`)
+  console.log('vivier', vivier.length, 'choisis', liste.length, 'quotas restants', quotas)
+  console.log(
+    Object.entries(Object.groupBy(liste, (x) => x.strate))
+      .map(([k, v]) => `${k} ${v?.length}`)
+      .join(', '),
+  )
+  console.log(
+    'segments',
+    liste.reduce((n, x) => n + segmenter(x.source).length, 0),
+    'renvois',
+    liste.flatMap((x) => x.source.renvois).length,
+    'non résolus',
+    liste.flatMap((x) => x.source.renvois).filter((r) => !r.cibles.length).length,
+    'notes',
+    liste.filter((x) => x.source.note).length,
+  )
 }
-const liste = [...choisis.values()]
-// Lot de réglage, tiré après les 50 et sans aucun article commun : le code est réglé sur lui, jamais sur le pilote.
-const calibrage: typeof liste = []
-for (const v of [...vivier].sort((a, b) => (ordre(a.id) < ordre(b.id) ? -1 : 1))) {
-  const l = lignes.get(v.id)
-  if (!l || choisis.has(v.id) || calibrage.length >= 14) continue
-  const source = await epingler(l)
-  if (calibrage.filter((c) => c.strate === categoriser(source)).length < 3)
-    calibrage.push({ strate: categoriser(source), source })
-}
-// Second lot de réglage : les plus longs articles restants, plus proches des cas difficiles.
-const longs: typeof liste = []
-const dehors = [...lignes.values()].filter(
-  (l) => !choisis.has(l.id) && !calibrage.some((c) => c.source.legiarti === l.id),
-)
-for (const l of dehors.sort((a, b) => b.html.length - a.html.length || (a.id < b.id ? -1 : 1)).slice(0, 14)) {
-  const source = await epingler(l)
-  longs.push({ strate: categoriser(source), source })
-}
-await Bun.write(new URL('calibrage-long.json', import.meta.url), `${JSON.stringify(longs, null, 1)}\n`)
-await sql.end()
-await Bun.write(new URL('calibrage.json', import.meta.url), `${JSON.stringify(calibrage, null, 1)}\n`)
-await Bun.write(new URL('sources.json', import.meta.url), `${JSON.stringify(liste, null, 1)}\n`)
-console.log('vivier', vivier.length, 'choisis', liste.length, 'quotas restants', quotas)
-console.log(
-  Object.entries(Object.groupBy(liste, (x) => x.strate))
-    .map(([k, v]) => `${k} ${v?.length}`)
-    .join(', '),
-)
-console.log(
-  'segments',
-  liste.reduce((n, x) => n + segmenter(x.source).length, 0),
-  'renvois',
-  liste.flatMap((x) => x.source.renvois).length,
-  'non résolus',
-  liste.flatMap((x) => x.source.renvois).filter((r) => !r.cibles.length).length,
-  'notes',
-  liste.filter((x) => x.source.note).length,
-)
