@@ -314,7 +314,7 @@ const texteDeclaration = (d: Declaration) => [d.types, d.champ.join('\n')].filte
 const REGLES_TESTS = [
   '- tests : nom (court et unique), sens (pourquoi ce résultat), mesures (bornes essayées), entrees et resultats, avec des valeurs écrites en Catala entre guillemets.',
   '  Une entrée optionnelle omise vaut Absent. Renommer les tests ou changer seulement la date_d_application ne crée pas une autre situation. Pour un domaine fini, écris les valeurs littérales (vrai, faux, Absent, Présent contenu …, variante).',
-  '  Couvre : le cas courant, chaque borne (juste avant, exactement, juste après), une donnée inconnue, un cas hors champ et chaque exception.',
+  '  Couvre, lorsque le texte et l’interface le permettent : le cas courant, chaque borne (juste avant, exactement, juste après), une donnée inconnue, un cas hors champ et chaque exception. N’invente pas de cas impossible.',
   '  Calcule le résultat attendu à la main depuis le texte, avant de regarder une règle.',
 ]
 
