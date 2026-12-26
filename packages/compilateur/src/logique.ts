@@ -71,8 +71,6 @@ export function lireDonnee(f: Fait, x: Donnee): boolean | Valeur | null {
   return { unite: u, ...q(n * k, ech * (f.nature === 'taux' ? 100n : 1n)) }
 }
 
-const temps = (u: Unite) => u === 'jour' || u === 'mois' || u === 'heure'
-
 /** Type d'un terme, ou `Incompatible` : aucune conversion n'est supposée. */
 export function typer(t: Terme, faits: Map<string, Fait>): Unite {
   if ('fait' in t) {

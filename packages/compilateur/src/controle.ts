@@ -100,6 +100,7 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
       dire('TYPE', e.message, ou)
     }
     for (const i of r.incertitudes) dire('AMBIGU', `« ${i.cite.t} » : ${i.lectures.join(' / ')}`, ou)
+    if (source.note) dire('RENVOI', 'LEGI joint à cette version une note qui n’est pas lue', ou)
     for (const v of renvoisDe(r, p, source))
       if (!v.cibles.length) dire('RENVOI', `« ${v.texte} » ne mène à aucune version de LEGI lue`, ou)
   }

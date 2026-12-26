@@ -133,6 +133,12 @@ export function lireConstante(texte: string): Constante | null {
           : (['mois', 12] as const)
     return { unite, n: BigInt(n.valeur * k), d: 1n }
   }
+  const gros = /^(.+?) (millions?|milliards?) d'euros?$/u.exec(t)
+  if (gros) {
+    const n = lireMesure(`${gros[1]} €`, 0)
+    const k = gros[2]?.startsWith('million') ? 1_000_000n : 1_000_000_000n
+    return n?.unite === 'centime' ? { unite: 'centime', n: BigInt(n.valeur) * k, d: 1n } : null
+  }
   const m = lireMesure(t, 0)
   if (!m) return null
   const n = BigInt(m.valeur)

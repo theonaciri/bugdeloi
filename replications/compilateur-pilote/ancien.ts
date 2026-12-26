@@ -20,7 +20,7 @@ import sources from './sources.json'
 const url = process.env.DATABASE_URL ?? ''
 if (!url || /\/bugdeloi(?:\?|$)/.test(url)) throw new Error('DATABASE_URL doit viser une base isolée.')
 const { db, sql } = createDb(url)
-const journal = new URL('ancien-appels.jsonl', import.meta.url)
+const journal = new URL(process.env.APPELS ?? 'ancien-appels.jsonl', import.meta.url)
 
 if (process.argv[2] === 'charger') {
   const prod = createSql(DEFAULT_DATABASE_URL, {
@@ -58,6 +58,8 @@ if (process.argv[2] === 'charger') {
     'legal_link',
     await prod`select to_jsonb(x)::text as j from legal_link x where article_id in ${prod(ids)}`,
   )
+  // Les articles liés servent d'extraits, comme en production : déjà traités, ils ne sont pas distribués.
+  await sql`insert into article_status (article_id, level) select id, 'N4' from legal_article where not id in ${sql(ids)} on conflict do nothing`
   for (const a of await prod`select a.*, t.title from legal_article a join legal_text t on t.id = a.text_id where a.id in ${prod(ids)}`) {
     await sql`insert into article_status (article_id, level) values (${a.id}, 'N0') on conflict do nothing`
     const jour = (d: Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : null)
@@ -99,7 +101,7 @@ const noter = (x: { mesure: Mesure } & Record<string, unknown>) => {
 }
 const FIN = Date.now() + Number(process.env.BUDGET_MS ?? 900_000)
 
-async function agent(p: (typeof PROFILS)['sonnet'] | (typeof PROFILS)['neon'], n: number) {
+async function agent(p: (typeof PROFILS)[keyof typeof PROFILS], n: number) {
   const args = {
     modele: p.modele,
     famille: p.famille,
@@ -143,8 +145,10 @@ async function agent(p: (typeof PROFILS)['sonnet'] | (typeof PROFILS)['neon'], n
     }
   }
 }
+const profil = (nom: string) => PROFILS[nom as keyof typeof PROFILS]
+const [A, B] = [profil(process.env.AUTEUR ?? 'astra'), profil(process.env.ESSAYEUR ?? 'helium')]
 const debut = performance.now()
-await Promise.all([1, 2, 3, 4].flatMap((n) => [agent(PROFILS.sonnet, n), agent(PROFILS.neon, n)]))
+await Promise.all([1, 2, 3, 4].flatMap((n) => [agent(A, n), agent(B, n)]))
 await verrou
 console.log('durée', Math.round((performance.now() - debut) / 1000), 's')
 console.table(

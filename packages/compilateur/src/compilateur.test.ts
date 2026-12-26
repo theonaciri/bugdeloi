@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { sha256Hex } from '@bugdeloi/core/legi'
 import { programme } from './catala.ts'
-import { dependants, transposer } from './chaine.ts'
+import { dependants, rejeter, transposer } from './chaine.ts'
 import { type Fait, lireProposition, type Proposition, type Regle } from './contrat.ts'
 import { controler } from './controle.ts'
 import { confronter, type Essai } from './essais.ts'
@@ -69,12 +69,13 @@ const etat = async (p: Proposition, essais: Essai[]) =>
     analyse: await analyser(p),
     resultats: confronter(p, essais, seg),
     catala: new Set(p.regles.map((r) => r.cle)),
+    rejete: rejeter(p, essais, seg, []),
   }).etat
 
 describe('contrôles', () => {
   test('une proposition complète passe', () => expect(codes(base)).toEqual([]))
   test('un texte différent de son empreinte est refusé', () =>
-    expect(() => segmenter({ ...src, html: `${TEXTE} ` + 'ajout' })).toThrow('empreinte'))
+    expect(() => segmenter({ ...src, html: `${TEXTE} ajout` })).toThrow('empreinte'))
   test('une citation inventée est refusée', () =>
     expect(
       codes({ ...base, regles: [{ ...prime, effet: { s: 'A1', t: 'verse une indemnité' } }] }),
@@ -161,6 +162,8 @@ describe('contrôles', () => {
       p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés après agrément', null),
     ).toEqual([])
   })
+  test('une note de LEGI non lue bloque', () =>
+    expect(codes(base, source(TEXTE, { note: true }))).toEqual(['RENVOI']))
   test('un champ inconnu est refusé', () =>
     expect(lireProposition({ ...base, statut: 'certifié' }).ok).toBe(false))
 })
@@ -184,6 +187,7 @@ describe('sens', () => {
     expect(lireConstante('dix-huit mois')).toEqual({ unite: 'mois', n: 18n, d: 1n })
     expect(lireConstante('trois semaines')).toEqual({ unite: 'jour', n: 21n, d: 1n })
     expect(lireConstante('200 heures au minimum')).toBeNull()
+    expect(lireConstante("500 millions d'euros")?.n).toBe(50_000_000_000n)
     expect(lireConstante('1er janvier 2019')?.unite).toBe('date')
     const j = (s: string) => Date.parse(s) / 86_400_000
     expect(decaler(j('2025-01-31'), 1)).toBe(j('2025-02-28'))
@@ -369,19 +373,22 @@ describe('essais à l’aveugle et états', () => {
     }
     expect(verdicts(base, [e])).toEqual(['non_concluant'])
   })
-  test('admise seulement avec un accord dans chaque sens', async () => {
+  test('admise seulement si chaque élément est mis en jeu', async () => {
     expect(await etat(base, [])).toBe('a_eprouver')
     expect(await etat(base, [essai('200', false, 'applicable')])).toBe('a_eprouver')
-    expect(await etat(base, [essai('200', false, 'applicable'), essai('199', false, 'non_applicable')])).toBe(
-      'admise',
-    )
+    const paire = [essai('200', false, 'applicable'), essai('199', false, 'non_applicable')]
+    // Rien n'a encore montré que la faute grave écarte la prime.
+    expect(await etat(base, paire)).toBe('a_eprouver')
+    const complet = [...paire, essai('200', true, 'non_applicable')]
+    expect(await etat(base, complet)).toBe('admise')
+    // Sans la valeur exacte du seuil, « au moins » et « plus de » se confondent.
     expect(
       await etat(base, [
-        essai('200', false, 'applicable'),
-        essai('199', false, 'non_applicable'),
-        essai('199', false, 'applicable'),
+        essai('300', false, 'applicable'),
+        ...complet.slice(1).map((e, i) => (i ? essai('300', true, 'non_applicable') : e)),
       ]),
-    ).toBe('contestee')
+    ).toBe('a_eprouver')
+    expect(await etat(base, [...complet, essai('199', false, 'applicable')])).toBe('contestee')
   })
   test('une incertitude déclarée interdit l’admission', async () => {
     const p = {

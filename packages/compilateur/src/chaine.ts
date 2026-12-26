@@ -15,7 +15,6 @@ import {
 } from './consignes.ts'
 import {
   type Citation,
-  citationsDe,
   type Diagnostic,
   faitsDe,
   lireProposition,
@@ -28,7 +27,7 @@ import { confronter, type Essai, lireEssais, type Resultat } from './essais.ts'
 import { type Jugement, juger, type Pieces } from './etats.ts'
 import { type Analyse, analyser, type Donnees, situations } from './logique.ts'
 import { canonique, empreinte, type Magasin, type Travail } from './magasin.ts'
-import { constantesDuTexte, ouvertures, type Source, segmenter } from './source.ts'
+import { constantesDuTexte, ouvertures, type Segment, type Source, segmenter } from './source.ts'
 
 export const REPRISES = 2
 
@@ -126,6 +125,20 @@ export interface Rapport {
 }
 
 /** `connus` : diagnostics d'une représentation plus large, dont `p` est la partie admise (lots publiés). */
+export const rejeter =
+  (p: Proposition, essais: Essai[], segments: Segment[], reveles: number[]) =>
+  (voisine: Regle): boolean =>
+    confronter(
+      { ...p, regles: p.regles.map((r) => (r.cle === voisine.cle ? voisine : r)) },
+      essais,
+      segments,
+    ).some(
+      (x) =>
+        x.regles.includes(voisine.cle) &&
+        !reveles.includes(x.essai) &&
+        (x.verdict === 'contraire' || x.verdict === 'condition_absente'),
+    )
+
 export async function verifier(
   source: Source,
   p: Proposition,
@@ -143,7 +156,15 @@ export async function verifier(
     s.regles.map((r) => r.cle),
   )
   const resultats = confronter(s, essais, segments)
-  const pieces: Pieces = { proposition: p, diagnostics, analyse, resultats, catala, reveles }
+  const pieces: Pieces = {
+    proposition: p,
+    diagnostics,
+    analyse,
+    resultats,
+    catala,
+    reveles,
+    rejete: rejeter(s, essais, segments, reveles),
+  }
   const jugements = p.regles.map((r) =>
     s.regles.includes(r)
       ? juger(r, pieces)

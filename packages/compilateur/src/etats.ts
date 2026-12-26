@@ -3,6 +3,7 @@ import type { Diagnostic, Proposition, Regle } from './contrat.ts'
 import { bloquants, segmentsDe } from './controle.ts'
 import { essaisDeRegle, type Resultat } from './essais.ts'
 import type { Analyse } from './logique.ts'
+import { mutants } from './mutants.ts'
 
 export const ETATS = [
   /** Un contrôle sans modèle la refuse. */
@@ -35,6 +36,8 @@ export interface Pieces {
   resultats: Resultat[]
   /** Règles dont les essais engendrés passent dans Catala ; `null` : pas encore exécutés. */
   catala: Set<string> | null
+  /** Essais d'une règle voisine : dit si l'un d'eux la rejette. Permet de vérifier que chaque élément est mis en jeu. */
+  rejete: (voisine: Regle) => boolean
   /** Essais montrés à l'auteur pour une reprise : ils peuvent encore contredire, ils ne comptent plus comme accord. */
   reveles?: number[]
 }
@@ -83,6 +86,9 @@ export function juger(r: Regle, x: Pieces): Jugement {
       ? ['aucun essai indépendant ne la voit écartée']
       : []),
   ]
+  if (!manque.length)
+    for (const v of mutants(r, x.proposition.faits))
+      if (!x.rejete(v.regle)) manque.push(`aucun essai indépendant ne met en jeu ${v.quoi}`)
   return manque.length
     ? rendre('a_eprouver', manque)
     : rendre(

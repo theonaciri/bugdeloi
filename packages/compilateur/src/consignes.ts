@@ -41,7 +41,7 @@ Réponds par un seul objet JSON, sans autre mot :
 {"essais":[{"effet":citation,"situation":[{"cite":citation,"valeur":…}],"attendu":"applicable"|"non_applicable","resultat":…,"pourquoi":"…"}]}
 
 - Relève d'abord chaque effet que le texte pose : obligation, interdiction, faculté, droit, statut, sanction, montant, taux, durée ou date fixée. "effet" cite le verbe et son objet, ou la grandeur fixée.
-- Pour chaque effet : deux essais où il s'applique et, si le texte pose une condition ou une exception, au moins deux où il ne s'applique pas, chacun pour une raison différente. Au plus 40 essais au total.
+- Pour chaque effet : deux essais où il s'applique et, si le texte pose une condition ou une exception, au moins deux où il ne s'applique pas, chacun pour une raison différente. Chaque condition et chaque exception du texte doit être, au moins une fois, la seule chose qui change et qui écarte l'effet ; pour des conditions reliées par « ou », donne aussi un cas où une seule est remplie. Au plus 60 essais au total.
 - "situation" donne tous les éléments dont le texte fait dépendre cet effet, chacun cité par ses mots, et rien d'autre. Un effet sans condition a une situation vide et aucun essai « non_applicable ».
 - valeur : true ou false pour un fait (true = « les mots cités, tels qu'écrits, sont exacts ») ; un nombre pour une quantité, dans l'unité du texte (un taux en pour cent, un montant en euros) ; "AAAA-MM-JJ" pour une date.
 - Pour un seuil, cite la quantité et donne un nombre : la valeur exacte du seuil, puis juste à côté. Pour un délai entre deux événements, cite chaque événement et donne deux dates : le dernier jour, puis le lendemain.
@@ -51,7 +51,7 @@ Réponds par un seul objet JSON, sans autre mot :
 
 /** Complément : seuls des mots de la loi désignent les effets à essayer. Ni condition, ni réponse, ni proposition. */
 export const questionComplement = (num: string, l: Segment[], effets: Citation[]) =>
-  `${questionArticle(num, l)}\nN'écris cette fois que les essais des effets suivants, avec exactement ces citations comme "effet" : deux où l'effet s'applique, et, si le texte pose une condition ou une exception, deux où il ne s'applique pas.\n${JSON.stringify(effets)}`
+  `${questionArticle(num, l)}\nN'écris cette fois que les essais des effets suivants, avec exactement ces citations comme "effet" : deux où l'effet s'applique, et, si le texte pose des conditions ou des exceptions, un cas écarté par chacune, seule changée. Pour un seuil ou un délai, la valeur exacte et ses voisines.\n${JSON.stringify(effets)}`
 
 const texte = (l: Segment[]) => l.map((s) => `[${s.id}] ${s.texte}`).join('\n')
 export const questionArticle = (num: string, l: Segment[]) => `Article ${num}\n<texte>\n${texte(l)}\n</texte>`
