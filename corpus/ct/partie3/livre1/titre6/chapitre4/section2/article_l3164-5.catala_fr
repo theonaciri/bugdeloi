@@ -1,0 +1,286 @@
+#### Article L3164-5|LEGIARTI000006902797
+
+L'interdiction de travail le dimanche prévue à l'article L. 3132-3 n'est pas applicable aux apprentis âgés de moins de dix-huit ans employés dans les secteurs pour lesquels les caractéristiques particulières de l'activité le justifient et dont la liste est déterminée par décret en Conseil d'Etat.
+
+Interface `InterdictionDimancheApprentis@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération InterdictionDimancheApprentisSecteur:
+  -- InscritAuDécret
+  -- NonInscritAuDécret
+  -- StatutInconnu
+
+déclaration énumération InterdictionDimancheApprentisEffet:
+  -- Écartée
+  -- NonÉcartée
+  -- HorsChamp
+  -- DonnéeInconnue
+
+déclaration champ d'application InterdictionDimancheApprentis:
+  entrée date_d_application contenu date
+  entrée est_apprenti_employé contenu booléen
+  entrée âge_révolu_au_jour_du_travail contenu optionnel de entier
+  entrée appréciation_statut_du_secteur_au_décret contenu InterdictionDimancheApprentisSecteur
+  résultat moins_de_dix_huit_ans contenu optionnel de booléen
+  résultat effet_sur_l_interdiction_du_dimanche contenu InterdictionDimancheApprentisEffet
+  interne âge_moins_de_dix_huit contenu booléen
+  interne âge_au_moins_dix_huit contenu booléen
+
+champ d'application InterdictionDimancheApprentis:
+  # Article L3164-5, LEGIARTI000006902797 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3164-5, A1 : Âge connu strictement inférieur à dix-huit ans.
+  définition âge_moins_de_dix_huit égal à
+    selon âge_révolu_au_jour_du_travail sous forme
+    -- Présent contenu âge : âge < 18
+    -- Absent : faux
+
+  # Article L3164-5, A1 : Âge connu d'au moins dix-huit ans révolus.
+  définition âge_au_moins_dix_huit égal à
+    selon âge_révolu_au_jour_du_travail sous forme
+    -- Présent contenu âge : âge >= 18
+    -- Absent : faux
+
+  # Article L3164-5, A1 : Moins de dix-huit ans : vrai si l'âge connu est strictement inférieur à 18, faux s'il est au moins 18, absent si l'âge est inconnu.
+  définition moins_de_dix_huit_ans égal à
+    selon âge_révolu_au_jour_du_travail sous forme
+    -- Présent contenu âge : Présent contenu (âge < 18)
+    -- Absent : Absent
+
+  # Article L3164-5, A1 : Interdiction du dimanche écartée pour l'apprenti employé de moins de dix-huit ans dans un secteur inscrit au décret ; hors champ si non apprenti employé ; non écartée si l'âge atteint dix-huit ans ou si le secteur n'est pas inscrit, la condition connue …
+  définition effet_sur_l_interdiction_du_dimanche égal à
+    si non est_apprenti_employé alors HorsChamp
+    sinon si (âge_au_moins_dix_huit ou appréciation_statut_du_secteur_au_décret = NonInscritAuDécret) alors NonÉcartée
+    sinon si (âge_moins_de_dix_huit et appréciation_statut_du_secteur_au_décret = InscritAuDécret) alors Écartée
+    sinon DonnéeInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisDixSeptAnsSecteurInscrit:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisDixSeptAnsSecteurInscrit:
+  # Cas d'essai synthétique (Article L3164-5) : Apprenti de 17 ans dans un secteur inscrit au décret : interdiction écartée.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 17
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu vrai))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (Écartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisDixHuitAnsExacts:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisDixHuitAnsExacts:
+  # Cas d'essai synthétique (Article L3164-5) : À 18 ans révolus, « moins de dix-huit ans » est faux : interdiction non écartée.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 18
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu faux))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (NonÉcartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisSecteurNonInscrit:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisSecteurNonInscrit:
+  # Cas d'essai synthétique (Article L3164-5) : Apprenti de 16 ans hors liste du décret : interdiction non écartée.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 16
+  définition cas.appréciation_statut_du_secteur_au_décret égal à NonInscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu vrai))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (NonÉcartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisNonApprentiHorsChamp:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisNonApprentiHorsChamp:
+  # Cas d'essai synthétique (Article L3164-5) : Personne non apprentie employée : hors du champ de l'article, même mineure et secteur inscrit.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à faux
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 16
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu vrai))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisÂgeInconnu:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisÂgeInconnu:
+  # Cas d'essai synthétique (Article L3164-5) : Âge inconnu, secteur inscrit : donnée inconnue, jamais condition remplie par défaut.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Absent
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Absent))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisSecteurInconnu:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisSecteurInconnu:
+  # Cas d'essai synthétique (Article L3164-5) : Statut du secteur inconnu, apprenti de 17 ans : donnée inconnue.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 17
+  définition cas.appréciation_statut_du_secteur_au_décret égal à StatutInconnu
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu vrai))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisMajeurSecteurInconnu:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisMajeurSecteurInconnu:
+  # Cas d'essai synthétique (Article L3164-5) : Âge de 19 ans connu et secteur inconnu : la condition d'âge non remplie décide, non écartée.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 19
+  définition cas.appréciation_statut_du_secteur_au_décret égal à StatutInconnu
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu faux))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (NonÉcartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisÂgeInconnuSecteurNonInscrit:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisÂgeInconnuSecteurNonInscrit:
+  # Cas d'essai synthétique (Article L3164-5) : Secteur non inscrit connu et âge inconnu : non écartée malgré l'inconnu.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Absent
+  définition cas.appréciation_statut_du_secteur_au_décret égal à NonInscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Absent))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (NonÉcartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisHorsChampÂgeInconnu:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisHorsChampÂgeInconnu:
+  # Cas d'essai synthétique (Article L3164-5) : Non apprenti et âge inconnu : hors champ décide avant l'inconnu.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.est_apprenti_employé égal à faux
+  définition cas.âge_révolu_au_jour_du_travail égal à Absent
+  définition cas.appréciation_statut_du_secteur_au_décret égal à StatutInconnu
+  assertion (cas.moins_de_dix_huit_ans = (Absent))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (HorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisAveugleApprenti17SecteurInscrit:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisAveugleApprenti17SecteurInscrit:
+  # Cas d'essai synthétique (Article L3164-5) : Apprenti employé de 17 ans dans un secteur inscrit au décret : moins de 18 ans, la dérogation s'applique, l'interdiction du dimanche est écartée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 17
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu vrai))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (Écartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisAveugleBorne18Exact:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisAveugleBorne18Exact:
+  # Cas d'essai synthétique (Article L3164-5) : Exactement 18 ans révolus : le texte dit « moins de dix-huit ans », donc la dérogation ne s'applique plus, même dans un secteur inscrit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 18
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu faux))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (NonÉcartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisAveugleBorne19AuDessus:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisAveugleBorne19AuDessus:
+  # Cas d'essai synthétique (Article L3164-5) : 19 ans révolus, au-dessus de la borne : la dérogation ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 19
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu faux))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (NonÉcartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisAveugleSecteurNonInscritMineur:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisAveugleSecteurNonInscritMineur:
+  # Cas d'essai synthétique (Article L3164-5) : Apprenti de 16 ans dans un secteur non inscrit au décret : le texte n'exclut pas l'interdiction, donc non écartée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 16
+  définition cas.appréciation_statut_du_secteur_au_décret égal à NonInscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu vrai))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (NonÉcartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisAveugleAgeInconnuSecteurInscrit:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisAveugleAgeInconnuSecteurInscrit:
+  # Cas d'essai synthétique (Article L3164-5) : Âge non reçu : la sortie ne peut pas conclure, elle vaut donnée inconnue, et l'âge reste absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Absent
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Absent))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisAveugleHorsChampNonApprenti:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisAveugleHorsChampNonApprenti:
+  # Cas d'essai synthétique (Article L3164-5) : Salarié de 16 ans qui n'est pas apprenti : l'article ne le vise pas, la sortie est hors champ, même si le secteur est inscrit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti_employé égal à faux
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 16
+  définition cas.appréciation_statut_du_secteur_au_décret égal à InscritAuDécret
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu vrai))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisAveugleSecteurInconnuAge18:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisAveugleSecteurInconnuAge18:
+  # Cas d'essai synthétique (Article L3164-5) : Condition connue non remplie (âge 18 ans) l'emporte sur le secteur inconnu : non écartée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 18
+  définition cas.appréciation_statut_du_secteur_au_décret égal à StatutInconnu
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu faux))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (NonÉcartée))
+
+#[test]
+déclaration champ d'application TestInterdictionDimancheApprentisAveugleSecteurInconnuMineur:
+  cas champ d'application InterdictionDimancheApprentis
+
+champ d'application TestInterdictionDimancheApprentisAveugleSecteurInconnuMineur:
+  # Cas d'essai synthétique (Article L3164-5) : Apprenti de 17 ans, secteur inconnu : aucune condition n'est fausse, la sortie est donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_apprenti_employé égal à vrai
+  définition cas.âge_révolu_au_jour_du_travail égal à Présent contenu 17
+  définition cas.appréciation_statut_du_secteur_au_décret égal à StatutInconnu
+  assertion (cas.moins_de_dix_huit_ans = (Présent contenu vrai))
+  assertion (cas.effet_sur_l_interdiction_du_dimanche = (DonnéeInconnue))
+
+```
