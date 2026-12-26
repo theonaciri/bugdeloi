@@ -43,7 +43,7 @@ champ d'application TestCas:
         fichier,
         source.replace('  définition réponse', '  assertion x != Présent contenu faux\n  définition réponse'),
       )
-      expect(await verifier(fichier)).toContain('1 rejets, 1 alertes')
+      expect(await verifier(fichier)).toContain('1 rejets, 0 à relire, 1 alertes')
       // La réponse commune est elle-même une abstention, au pluriel : rien n'est caché.
       await Bun.write(
         fichier,
@@ -54,6 +54,21 @@ champ d'application TestCas:
           .replace('assertion cas.réponse = Oui', 'assertion cas.réponse = DonnéesManquantes'),
       )
       expect(await verifier(fichier)).toContain('0 alertes')
+      // L'issue est certaine, le montant ne l'est pas : la réponse entière reste inconnue, l'abstention est juste.
+      await Bun.write(
+        fichier,
+        source
+          .replace(
+            'résultat réponse contenu Issue',
+            'résultat réponse contenu Issue\n  résultat montant contenu entier',
+          )
+          .replace(
+            '  définition réponse',
+            '  définition montant égal à selon x sous forme -- Présent contenu b : (si b alors 1 sinon 2) -- Absent : 0\n\n  définition réponse',
+          )
+          .replace('sinon NonApplicable', 'sinon Oui'),
+      )
+      expect(await verifier(fichier)).toContain('1 à relire, 0 alertes')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

@@ -65,16 +65,20 @@ async function controler(t: (typeof traductions)[number]) {
     .map((e) => e.nom)
   const contraintes = d && fiche ? extraireInvariants(fiche.texte, d) : []
   const manquantes = d ? invariantsManquants(contraintes, assertionsPrincipales(blocs, d.scope)) : []
-  let inconnues: { alertes: number; situations: number; exemple?: string } | { erreur: string } | null = null
+  let inconnues:
+    | { alertes: number; a_relire: number; situations: number; exemple?: string }
+    | { erreur: string }
+    | null = null
   if (/optionnel de/.test(blocs[0] ?? '') || /Inconnu/i.test(blocs[0] ?? '')) {
     const f = join(dossier, `${t.id}.catala_fr`)
     writeFileSync(f, texte)
     try {
       const r = (await verifier(f)).trim().split('\n')
-      const bilan = /^(\d+) situations.* (\d+) alertes$/.exec(r.at(-1) ?? '')
+      const bilan = /^(\d+) situations.* (\d+) à relire, (\d+) alertes$/.exec(r.at(-1) ?? '')
       inconnues = {
         situations: Number(bilan?.[1]),
-        alertes: Number(bilan?.[2]),
+        a_relire: Number(bilan?.[2]),
+        alertes: Number(bilan?.[3]),
         ...(r.length > 1 ? { exemple: r[0]?.slice(0, 900) } : {}),
       }
     } catch (e) {

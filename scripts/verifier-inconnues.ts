@@ -47,6 +47,7 @@ for f in fonctions:
         f(entree(f)())
 if not captures: raise RuntimeError("aucun appel capturé dans les essais")
 vus=set()
+relire=set()
 rejets=essais=0
 for f,x in captures:
     for champ,t in typing.get_type_hints(type(x)).items():
@@ -62,6 +63,8 @@ for f,x in captures:
                 return y,None
         valides=[r for _,r in map(calcul,connus) if r is not None]
         if not valides: continue
+        # Un état de synthèse peut être certain quand la valeur qu'il accompagne ne l'est pas : s'abstenir est alors juste.
+        partiel=any(len({getattr(a,k).to_json() for a in valides})>1 for k in valides[0].fields)
         for v in inconnus:
             y,r=calcul(v)
             if r is None: continue
@@ -73,9 +76,12 @@ for f,x in captures:
                 if actuel==valeurs[0]: continue
                 situation={k.removesuffix('_in'):v for k,v in json.loads(y.to_json()).items()}
                 ligne=json.dumps([x.fields[champ].removesuffix('_in'),nom,json.loads(actuel),json.loads(valeurs[0]),situation],ensure_ascii=False)
+                if partiel:
+                    relire.add(ligne)
+                    continue
                 if ligne not in vus: print(ligne)
                 vus.add(ligne)
-print(len(captures),"situations,",essais,"exécutions,",rejets,"rejets,",len(vus),"alertes")
+print(len(captures),"situations,",essais,"exécutions,",rejets,"rejets,",len(relire),"à relire,",len(vus),"alertes")
 `
 
 export async function verifier(fichier: string) {

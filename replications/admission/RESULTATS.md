@@ -6,23 +6,24 @@ Protocole : [PROTOCOLE.md](PROTOCOLE.md), figé le 26/12/2026 à 17:52 UTC. Les 
 
 571 traductions, 1 115 résultats. Relevé du 26/12/2026 ([détail](controles.json)).
 
-| Contrôle                                                        | Concernées |               Signalées |
-| --------------------------------------------------------------- | ---------: | ----------------------: |
-| Durée reçue sans unité annoncée par la fiche                    |         23 |                      22 |
-| Contrainte d'entrée annoncée par la fiche, absente du programme |          4 |                       4 |
-| Donnée inconnue qui cache une réponse certaine                  |        500 |                      27 |
-| **Au moins un signal**                                          |            |  **51 (133 résultats)** |
-| **Aucun signal**                                                |            | **520 (982 résultats)** |
+| Contrôle                                                        | Concernées |                Signalées |
+| --------------------------------------------------------------- | ---------: | -----------------------: |
+| Durée reçue sans unité annoncée par la fiche                    |         23 |                       22 |
+| Contrainte d'entrée annoncée par la fiche, absente du programme |          4 |                        4 |
+| Donnée inconnue qui cache une réponse certaine                  |        500 |                       16 |
+| **Au moins un signal**                                          |            |    **40 (87 résultats)** |
+| **Aucun signal**                                                |            | **531 (1028 résultats)** |
 
 - « Aucun signal » ne veut pas dire juste : ces contrôles ne comparent pas le programme au texte de loi.
 - Un signal sur une durée est un risque : Catala s'arrête s'il compare des jours à des mois. Il n'est pas toujours atteint.
-- Une donnée inconnue cachée est une abstention de trop, pas une réponse fausse. L'alerte porte sur une sortie à la fois : un état peut
-  être certain quand la valeur qui l'accompagne ne l'est pas. Chaque cas est donc relu avant correction.
+- Une donnée inconnue cachée est une abstention de trop, pas une réponse fausse. Seule compte la réponse entière : si un montant varie,
+  « à qualifier » reste juste, même quand l'état global est certain. Onze traductions sont dans ce cas et ne sont pas signalées.
 - Trois traductions n'ont pas pu être essayées : Catala engendre un programme Python invalide pour un nom avec apostrophe.
 
 **Correction de l'instrument, après un premier relevé.** Le premier passage signalait 39 traductions pour les données inconnues. La relecture
 a montré de fausses alertes : la réponse commune était elle-même « DonnéesManquantes », au pluriel. `scripts/verifier-inconnues.ts` et son
-essai ont été corrigés, puis les 39 ont été rejouées : 27 restent. Cinq échecs techniques, dus à une machine surchargée, ont aussi été
+essai ont été corrigés, puis les 39 ont été rejouées : 27 restaient. Une seconde relecture a montré que 11 de ces 27 s'abstenaient à raison,
+parce qu'une valeur associée variait. L'outil sépare maintenant les deux cas : 16 restent. Cinq échecs techniques, dus à une machine surchargée, ont aussi été
 rejoués.
 
 ## B. Étape 2 : relecture, premier relevé
