@@ -98,7 +98,8 @@ export interface Pr {
   closed_at: string | null
   merged_at: string | null
   merge_commit_sha: string | null
-  head: { sha: string; ref: string }
+  /** `repo` est vide quand le dépôt d'origine a été supprimé. */
+  head: { sha: string; ref: string; repo: { full_name: string } | null }
 }
 
 /**
@@ -106,17 +107,25 @@ export interface Pr {
  * servir à plusieurs PR. `deLaBranche` les donne toutes, ouvertes ou fermées ; celle qui vivait à la création de l'exécution compte.
  */
 export function viseLaPr(
-  run: { pull_requests: { number: number }[]; head_branch: string | null; created_at: string },
+  run: Pick<Run, 'pull_requests' | 'head_branch' | 'head_repository' | 'created_at'>,
   pr: Pr,
   deLaBranche: readonly Pr[],
 ): boolean | null {
   if (run.pull_requests.length) return run.pull_requests.some((p) => p.number === pr.number)
+  // Une branche est identifiée par son dépôt et son nom : un fork peut porter le même nom et le même commit.
+  const depot = pr.head.repo?.full_name
+  if (!depot || run.head_repository?.full_name !== depot) return null
   if (run.head_branch !== pr.head.ref || !deLaBranche.some((p) => p.number === pr.number)) return null
   const t = Date.parse(run.created_at)
+  const lisible = (p: Pr) => {
+    const [debut, fin] = [Date.parse(p.created_at), p.closed_at === null ? null : Date.parse(p.closed_at)]
+    return !Number.isNaN(debut) && (fin === null || fin >= debut)
+  }
+  if (Number.isNaN(t) || !deLaBranche.every(lisible)) return null
   const vivantes = deLaBranche.filter(
     (p) => !(Date.parse(p.created_at) > t || (p.closed_at !== null && Date.parse(p.closed_at) < t)),
   )
-  if (Number.isNaN(t) || vivantes.length !== 1) return null
+  if (vivantes.length !== 1) return null
   return vivantes[0]?.number === pr.number
 }
 
@@ -164,10 +173,13 @@ interface Run {
   created_at: string
   run_started_at: string
   head_branch: string | null
+  head_repository: { full_name: string } | null
   pull_requests: { number: number }[]
 }
 
 async function relire(p: Pr): Promise<string[]> {
+  const proprietaire = p.head.repo?.full_name.split('/')[0]
+  if (!proprietaire) return ['dépôt d’origine de la PR inconnu']
   const fusion = p.merged_at ?? ''
   const sha = p.head.sha
   const [runs, controles, statuts, deLaBranche] = await Promise.all([
@@ -179,7 +191,7 @@ async function relire(p: Pr): Promise<string[]> {
     toutes<{ context: string; state: string; created_at: string; creator: { login: string } }>(
       `commits/${sha}/statuses`,
     ),
-    toutes<Pr>(`pulls?state=all&head=${REPO.split('/')[0]}:${encodeURIComponent(p.head.ref)}`),
+    toutes<Pr>(`pulls?state=all&head=${proprietaire}:${encodeURIComponent(p.head.ref)}`),
   ])
   const suites = new Set(runs.map((r) => r.check_suite_id))
   const orphelins = controles

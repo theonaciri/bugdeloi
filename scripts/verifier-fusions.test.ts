@@ -89,17 +89,19 @@ test('troisième relecture de #1594 : une relance partie après la fusion a pu �
 })
 
 test('une exécution est rattachée à la PR qui vivait à sa création, ou déclarée douteuse', () => {
+  const repo = { full_name: 'theonaciri/bugdeloi' }
   const pr = (number: number, created_at: string, closed_at: string | null): Pr => ({
     number,
     created_at,
     closed_at,
     merged_at: closed_at,
     merge_commit_sha: `m${number}`,
-    head: { sha: 'A', ref: 'x' },
+    head: { sha: 'A', ref: 'x', repo },
   })
   const p7 = pr(7, '2026-12-26T17:00:00Z', '2026-12-26T17:36:46Z')
   const run = {
     pull_requests: [] as { number: number }[],
+    head_repository: repo as { full_name: string } | null,
     head_branch: 'x',
     created_at: '2026-12-26T17:25:00Z',
   }
@@ -107,7 +109,7 @@ test('une exécution est rattachée à la PR qui vivait à sa création, ou déc
   expect(viseLaPr({ ...run, pull_requests: [{ number: 8 }] }, p7, [p7])).toBe(false)
   expect(viseLaPr(run, p7, [p7])).toBe(true)
   // Relevé par OpenAI : une autre PR a porté la même branche. Sa tête actuelle ne dit rien.
-  const p8 = { ...pr(8, '2026-12-26T17:10:00Z', null), head: { sha: 'B', ref: 'x' } }
+  const p8 = { ...pr(8, '2026-12-26T17:10:00Z', null), head: { sha: 'B', ref: 'x', repo } }
   expect(viseLaPr(run, p7, [p7, p8])).toBeNull()
   // Fermée avant l'exécution, ou ouverte après : elle n'a pas pu la lancer.
   expect(viseLaPr(run, p7, [p7, pr(6, '2026-12-25T00:00:00Z', '2026-12-25T10:00:00Z')])).toBe(true)
@@ -115,6 +117,17 @@ test('une exécution est rattachée à la PR qui vivait à sa création, ou déc
   expect(viseLaPr({ ...run, head_branch: 'y' }, p7, [p7])).toBeNull()
   expect(viseLaPr(run, p7, [])).toBeNull()
   expect(viseLaPr({ ...run, created_at: 'invalid' }, p7, [p7])).toBeNull()
+  // Relevés par OpenAI : même commit et même nom de branche dans un fork, dates de PR illisibles ou inversées.
+  expect(viseLaPr({ ...run, head_repository: { full_name: 'other/fork' } }, p7, [p7])).toBeNull()
+  expect(viseLaPr({ ...run, head_repository: null }, p7, [p7])).toBeNull()
+  const orpheline = { ...p7, head: { ...p7.head, repo: null } }
+  expect(viseLaPr(run, orpheline, [orpheline])).toBeNull()
+  for (const faux of [
+    { created_at: 'invalid' },
+    { closed_at: 'invalid' },
+    { closed_at: '2026-12-25T00:00:00Z' },
+  ])
+    expect(viseLaPr(run, p7, [{ ...p7, ...faux }])).toBeNull()
 })
 
 test('un commit de main se rattache à la PR dont il est la fusion', () => {
