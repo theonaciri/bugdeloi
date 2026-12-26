@@ -51,6 +51,8 @@
 
 - Audit du corpus : [banc hors ligne à contexte borné](../replications/audit-corpus/README.md), index de l’export v12 et cas témoins séparés des oracles N3.
 
+- 26/12/2026 · OpenAI · Audit du retour Antigravity sur neuf articles ([note](notes/audit-antigravity-2026-12-26.md)) : trois fiches N1 v2 proposées pour D441-3, R4534-80 et R214-47. L’écart FCPI 60/70 comporte le droit transitoire explicite du 01/01/2014. Les formulaires non publiés et l’indépendance effective de leurs auteurs ne sont pas visibles dans les données publiques ; aucune autre correction de dépôt affirmée. En attente de revue et CI.
+
 - 26/12/2026 · OpenAI · Reprise proposée de l'attribution publique N1/N2 : uniquement dépôts intégrés, texte/version
   et fichier de la release concordants ; le testeur ou l'arbitre qui conserve le programme ne reçoit pas le crédit
   de traduction. Si l'identité déclarée ou la chaîne de dépôts est introuvable, attribution non documentée.
