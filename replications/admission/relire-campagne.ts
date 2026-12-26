@@ -41,9 +41,11 @@ Réponds par un seul objet JSON : {"lu":true,"defauts":[{"motif":"…","origine"
 const sql = createSql(undefined, { max: 2, connection: { default_transaction_read_only: true } })
 const appeler = clients(mkdtempSync(join(tmpdir(), 'bdl-campagne-')))
 const fiches = readdirSync('corpus/analyses')
-const reste = traductions
-  .filter((t) => t.famille !== profil.famille && !existsSync(join(sortie, nom, `${t.id}.json`)))
+// Ordre tiré par empreinte : arrêter après N lectures donne un échantillon au hasard des 571.
+const reste = [...traductions]
+  .sort((x, y) => h(`campagne-2026-12-26|${x.id}`).localeCompare(h(`campagne-2026-12-26|${y.id}`)))
   .slice(0, Number(maximum))
+  .filter((t) => t.famille !== profil.famille && !existsSync(join(sortie, nom, `${t.id}.json`)))
 await Promise.all(
   Array.from({ length: Number(paralleles) }, async () => {
     for (let t = reste.shift(); t; t = reste.shift()) {
