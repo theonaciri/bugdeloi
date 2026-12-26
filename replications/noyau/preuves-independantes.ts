@@ -1,13 +1,16 @@
 #!/usr/bin/env bun
 /**
  * Fait vérifier les réponses « impossible » du noyau par deux programmes qu'il n'utilise pas : cvc5 écrit une preuve, Ethos la contrôle
- * contre la question d'origine. Les réponses « possible » sont confirmées par cvc5.
+ * contre la question d'origine. Les réponses « possible » sont confirmées par cvc5. Les questions reçues doivent être, une à une, celles
+ * de la référence : sans ce contrôle, une question remplacée par une autre serait « vérifiée » à sa place.
  *   bun replications/noyau/conservation.ts --smt <questions>
  *   bun replications/noyau/preuves-independantes.ts <questions> <cvc5> <ethos> <proofs/eo/cpc/Cpc.eo> [dossier des preuves]
  */
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { sha256Hex } from '../../packages/core/src/legi.ts'
+import { controlerQuestions, type Manifeste } from './controles-conservation.ts'
 
 const [questions, cvc5, ethos, regles, garde] = process.argv.slice(2)
 if (!questions || !cvc5 || !ethos || !regles)
@@ -33,10 +36,21 @@ const lancer = (commande: string[], entree?: string) => {
 const compte = { impossibles: 0, preuves_verifiees: 0, possibles: 0, possibles_confirmees: 0 }
 const ecarts: string[] = []
 if (import.meta.main) {
-  for (const f of readdirSync(questions)
-    .filter((x) => x.endsWith('.smt2'))
-    .sort()) {
-    const source = readFileSync(join(questions, f), 'utf8')
+  const manifeste = readFileSync(join(import.meta.dir, 'conservation.json'), 'utf8')
+  const fichiers = new Map(
+    readdirSync(questions)
+      .sort()
+      .map((f) => [f, readFileSync(join(questions, f), 'utf8')]),
+  )
+  const refuses = controlerQuestions(JSON.parse(manifeste) as Manifeste, fichiers)
+  if (refuses.length) {
+    console.error(
+      `Questions différentes de la référence, rien n'est vérifié :\n${refuses.slice(0, 20).join('\n')}`,
+    )
+    process.exit(1)
+  }
+  for (const [f, lu] of fichiers) {
+    const source = lu
       .split('\n')
       .filter((l) => !l.startsWith(';'))
       .join('\n')
@@ -72,6 +86,6 @@ if (import.meta.main) {
     if (v?.code === 0 && v.texte.trim() === 'correct') compte.preuves_verifiees++
     else ecarts.push(nom)
   }
-  console.log(JSON.stringify({ ...compte, ecarts }))
+  console.log(JSON.stringify({ reference_sha256: sha256Hex(manifeste), ...compte, ecarts }))
   process.exit(ecarts.length ? 1 : 0)
 }
