@@ -1,0 +1,199 @@
+#### Article L2364-2|LEGIARTI000018050369
+
+Quatre ans après l'institution du comité de la société coopérative européenne, celui-ci examine s'il convient d'engager des négociations en vue de conclure l'accord dans les conditions définies au chapitre II du présent titre. Pour mener ces négociations, le comité de la société coopérative européenne fait office de groupe spécial de négociation tel que prévu aux articles L. 2362-1 et L. 2362-2. Le comité de la société coopérative européenne demeure en fonction tant qu'il n'a pas été renouvelé ou remplacé.
+
+Interface `ComitéSceL2364_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L2364_2Examen:
+  -- ExamenNonÉchu
+  -- ExamenÉchu
+  -- ExamenÀQualifier
+
+déclaration champ d'application ComitéSceL2364_2:
+  entrée date_d_application contenu date
+  entrée date_d_institution_du_comité contenu optionnel de date
+  entrée date_d_évaluation contenu date
+  résultat date_d_examen contenu optionnel de date
+  résultat examen_échu contenu L2364_2Examen
+
+champ d'application ComitéSceL2364_2:
+  # Article L2364-2, LEGIARTI000018050369 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2364-2, A1 : Examen quatre ans après l'institution du comité ; absent si cette date est inconnue.
+  définition date_d_examen égal à
+    selon date_d_institution_du_comité sous forme
+    -- Présent contenu d : Présent contenu (Date.ajout_arrondi_inférieur de d, 4 an)
+    -- Absent : Absent
+
+  # Article L2364-2, A1 : Échu dès le quatrième anniversaire, non échu avant, à qualifier si la date d'institution est inconnue.
+  définition examen_échu égal à
+    selon date_d_examen sous forme
+    -- Présent contenu échéance : (si date_d_évaluation >= échéance alors ExamenÉchu sinon ExamenNonÉchu)
+    -- Absent : ExamenÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestComitéSceL2364_2VeilleDuQuatrièmeAnniversaire:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2VeilleDuQuatrièmeAnniversaire:
+  # Cas d'essai synthétique (Article L2364-2) : Institué le 1er mars 2022, évalué le 28 février 2026 : pas encore échu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2022-03-01|
+  définition cas.date_d_évaluation égal à |2026-02-28|
+  assertion (cas.examen_échu = (ExamenNonÉchu))
+  assertion (cas.date_d_examen = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2JourDuQuatrièmeAnniversaire:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2JourDuQuatrièmeAnniversaire:
+  # Cas d'essai synthétique (Article L2364-2) : Quatre ans après : échu le jour même.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2022-03-01|
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  assertion (cas.examen_échu = (ExamenÉchu))
+  assertion (cas.date_d_examen = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2Lendemain:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2Lendemain:
+  # Cas d'essai synthétique (Article L2364-2) : Après l'échéance : échu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2022-03-01|
+  définition cas.date_d_évaluation égal à |2026-03-02|
+  assertion (cas.examen_échu = (ExamenÉchu))
+  assertion (cas.date_d_examen = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2InstitutionInconnue:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2InstitutionInconnue:
+  # Cas d'essai synthétique (Article L2364-2) : Date d'institution absente : examen à qualifier, jamais non échu d'office.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Absent
+  définition cas.date_d_évaluation égal à |2026-03-01|
+  assertion (cas.examen_échu = (ExamenÀQualifier))
+  assertion (cas.date_d_examen = (Absent))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2ÉvaluationAvantInstitution:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2ÉvaluationAvantInstitution:
+  # Cas d'essai synthétique (Article L2364-2) : Évaluation antérieure à l'institution : échéance future, non échu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2026-03-01|
+  définition cas.date_d_évaluation égal à |2025-01-01|
+  assertion (cas.examen_échu = (ExamenNonÉchu))
+  assertion (cas.date_d_examen = (Présent contenu |2030-03-01|))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2InstitutionUn29Février:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2InstitutionUn29Février:
+  # Cas d'essai synthétique (Article L2364-2) : 29 février 2024 plus quatre ans : 29 février 2028.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2028-02-28|
+  assertion (cas.examen_échu = (ExamenNonÉchu))
+  assertion (cas.date_d_examen = (Présent contenu |2028-02-29|))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2ÉchéanceBissextileAtteinte:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2ÉchéanceBissextileAtteinte:
+  # Cas d'essai synthétique (Article L2364-2) : Le 29 février 2028 : échu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2028-02-29|
+  assertion (cas.examen_échu = (ExamenÉchu))
+  assertion (cas.date_d_examen = (Présent contenu |2028-02-29|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestComitéSceL2364_2AveugleVeilleDeLEcheance:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2AveugleVeilleDeLEcheance:
+  # Cas d'essai synthétique (Article L2364-2) : Institution le 2020-06-15 : l'examen tombe le 2024-06-15 ; évaluation la veille, le 2024-06-14 : examen non échu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2020-06-15|
+  définition cas.date_d_évaluation égal à |2024-06-14|
+  assertion (cas.date_d_examen = (Présent contenu |2024-06-15|))
+  assertion (cas.examen_échu = (ExamenNonÉchu))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2AveugleJourDeLEcheance:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2AveugleJourDeLEcheance:
+  # Cas d'essai synthétique (Article L2364-2) : Même institution, évaluation le jour exact des quatre ans : examen échu (borne incluse, selon le calcul de la fiche).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2020-06-15|
+  définition cas.date_d_évaluation égal à |2024-06-15|
+  assertion (cas.date_d_examen = (Présent contenu |2024-06-15|))
+  assertion (cas.examen_échu = (ExamenÉchu))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2AveugleLendemainDeLEcheance:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2AveugleLendemainDeLEcheance:
+  # Cas d'essai synthétique (Article L2364-2) : Même institution, évaluation le lendemain, le 2024-06-16 : examen échu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2020-06-15|
+  définition cas.date_d_évaluation égal à |2024-06-16|
+  assertion (cas.date_d_examen = (Présent contenu |2024-06-15|))
+  assertion (cas.examen_échu = (ExamenÉchu))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2AveugleFinFevrierJourDeLEcheance:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2AveugleFinFevrierJourDeLEcheance:
+  # Cas d'essai synthétique (Article L2364-2) : Cas d'essai synthétique : institution le 2019-02-28, examen le 2023-02-28 ; évaluation le jour : échu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2019-02-28|
+  définition cas.date_d_évaluation égal à |2023-02-28|
+  assertion (cas.date_d_examen = (Présent contenu |2023-02-28|))
+  assertion (cas.examen_échu = (ExamenÉchu))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2AveugleFinFevrierVeille:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2AveugleFinFevrierVeille:
+  # Cas d'essai synthétique (Article L2364-2) : Cas d'essai synthétique : même institution, évaluation la veille, le 2023-02-27 : non échu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Présent contenu |2019-02-28|
+  définition cas.date_d_évaluation égal à |2023-02-27|
+  assertion (cas.date_d_examen = (Présent contenu |2023-02-28|))
+  assertion (cas.examen_échu = (ExamenNonÉchu))
+
+#[test]
+déclaration champ d'application TestComitéSceL2364_2AveugleInstitutionInconnueAQualifier:
+  cas champ d'application ComitéSceL2364_2
+
+champ d'application TestComitéSceL2364_2AveugleInstitutionInconnueAQualifier:
+  # Cas d'essai synthétique (Article L2364-2) : Date d'institution non reçue : la date d'examen ne peut pas être calculée, donc à qualifier, même si l'évaluation est très postérieure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_d_institution_du_comité égal à Absent
+  définition cas.date_d_évaluation égal à |2030-01-01|
+  assertion (cas.date_d_examen = (Absent))
+  assertion (cas.examen_échu = (ExamenÀQualifier))
+
+```
