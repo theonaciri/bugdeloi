@@ -1,0 +1,440 @@
+#### Article R211-4|LEGIARTI000006905363
+
+Les associations familiales font connaître avant le 31 janvier de chaque année au conseil d'administration de l'union départementale et éventuellement à celui de l'union locale à laquelle elles adhèrent la totalité des voix dont elles doivent bénéficier par application de l'article L. 211-9. Elles fournissent au conseil d'administration de l'union toute justification à cet égard. Avant le 1er mars de chaque année, les unions départementales communiquent les mêmes renseignements au conseil d'administration de l'union nationale.
+
+Interface `AssociationsFamilialesR211_4@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération R211_4Communication:
+  -- CommunicationFaite contenu date
+  -- CommunicationAbsente
+  -- DateDeCommunicationInconnue
+
+déclaration énumération R211_4ÉtatCommunication:
+  -- CommunicationDansLeDélai
+  -- CommunicationHorsDélai
+  -- CommunicationNonFaite
+  -- CommunicationÀQualifier
+
+déclaration énumération R211_4TotalitéDesVoix:
+  -- TotalitéCommuniquée
+  -- TotalitéNonCommuniquée
+  -- TotalitéÀQualifier
+
+déclaration champ d'application AssociationsFamilialesR211_4:
+  entrée date_d_application contenu date
+  entrée date_limite_du_31_janvier contenu date
+  entrée date_limite_du_1er_mars contenu date
+  entrée communication_à_l_union_départementale contenu R211_4Communication
+  entrée communication_à_l_union_nationale contenu R211_4Communication
+  entrée voix_dont_l_association_doit_bénéficier contenu optionnel de entier
+  entrée voix_communiquées contenu optionnel de entier
+  entrée appréciation_inclusion_du_jour_limite contenu optionnel de booléen
+  résultat état_de_la_communication_à_l_union_départementale contenu R211_4ÉtatCommunication
+  résultat état_de_la_communication_à_l_union_nationale contenu R211_4ÉtatCommunication
+  résultat totalité_des_voix_communiquée contenu R211_4TotalitéDesVoix
+
+champ d'application AssociationsFamilialesR211_4:
+  # Article R211-4, LEGIARTI000006905363 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R211-4, A1.1 : L'association fait connaître ses voix à l'union départementale avant le 31 janvier ; le jour limite dépend de la lecture retenue de « avant ».
+  définition état_de_la_communication_à_l_union_départementale égal à
+    selon communication_à_l_union_départementale sous forme
+    -- CommunicationAbsente : CommunicationNonFaite
+    -- DateDeCommunicationInconnue : CommunicationÀQualifier
+    -- CommunicationFaite contenu d :
+      # Article R211-4, A1.1 : L'association fait connaître ses voix à l'union départementale avant le 31 janvier ; le jour limite dépend de la lecture retenue de « avant ».
+      (si d < date_limite_du_31_janvier alors CommunicationDansLeDélai
+       sinon si d > date_limite_du_31_janvier alors CommunicationHorsDélai
+       sinon si appréciation_inclusion_du_jour_limite = Présent contenu vrai alors CommunicationDansLeDélai
+       sinon si appréciation_inclusion_du_jour_limite = Présent contenu faux alors CommunicationHorsDélai
+       sinon CommunicationÀQualifier)
+
+  # Article R211-4, A1.3 : L'union départementale communique les mêmes renseignements à l'union nationale avant le 1er mars ; le jour limite dépend de la même lecture.
+  définition état_de_la_communication_à_l_union_nationale égal à
+    selon communication_à_l_union_nationale sous forme
+    -- CommunicationAbsente : CommunicationNonFaite
+    -- DateDeCommunicationInconnue : CommunicationÀQualifier
+    -- CommunicationFaite contenu d :
+      # Article R211-4, A1.3 : L'union départementale communique les mêmes renseignements à l'union nationale avant le 1er mars ; le jour limite dépend de la même lecture.
+      (si d < date_limite_du_1er_mars alors CommunicationDansLeDélai
+       sinon si d > date_limite_du_1er_mars alors CommunicationHorsDélai
+       sinon si appréciation_inclusion_du_jour_limite = Présent contenu vrai alors CommunicationDansLeDélai
+       sinon si appréciation_inclusion_du_jour_limite = Présent contenu faux alors CommunicationHorsDélai
+       sinon CommunicationÀQualifier)
+
+  # Article R211-4, A1.1 : La totalité des voix est communiquée quand les voix communiquées connues égalent les voix dues connues ; différentes, non ; inconnues, à qualifier.
+  définition totalité_des_voix_communiquée égal à
+    selon voix_dont_l_association_doit_bénéficier sous forme
+    -- Présent contenu dues : (selon voix_communiquées sous forme -- Présent contenu communiquées : (si communiquées = dues alors TotalitéCommuniquée sinon TotalitéNonCommuniquée) -- Absent : TotalitéÀQualifier)
+    -- Absent : TotalitéÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4DansLesDélais:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4DansLesDélais:
+  # Cas d'essai synthétique (Article R211-4) : Communications avant les deux limites, voix égales.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-15|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4VeilleDu31Janvier:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4VeilleDu31Janvier:
+  # Cas d'essai synthétique (Article R211-4) : Le 30 janvier est avant le 31 dans les deux lectures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-30|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4N31JanvierNonTranché:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4N31JanvierNonTranché:
+  # Cas d'essai synthétique (Article R211-4) : Le jour limite dépend de la lecture de « avant ».
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-31|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4N31JanvierInclus:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4N31JanvierInclus:
+  # Cas d'essai synthétique (Article R211-4) : Lecture inclusive : dans le délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-31|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Présent contenu vrai
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4N31JanvierExclu:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4N31JanvierExclu:
+  # Cas d'essai synthétique (Article R211-4) : Lecture stricte : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-31|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Présent contenu faux
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationHorsDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4N1erFévrierDépartementale:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4N1erFévrierDépartementale:
+  # Cas d'essai synthétique (Article R211-4) : Après le 31 janvier : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-02-01|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationHorsDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4N1erMarsNonTranché:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4N1erMarsNonTranché:
+  # Cas d'essai synthétique (Article R211-4) : Jour limite national non tranché.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-15|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-03-01|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationÀQualifier))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4N2MarsNationale:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4N2MarsNationale:
+  # Cas d'essai synthétique (Article R211-4) : Après le 1er mars : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-15|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-03-02|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationHorsDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4CommunicationAbsente:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4CommunicationAbsente:
+  # Cas d'essai synthétique (Article R211-4) : Pas de communication départementale : non faite.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationAbsente
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationNonFaite))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4DateInconnue:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4DateInconnue:
+  # Cas d'essai synthétique (Article R211-4) : Date de communication nationale inconnue : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-15|
+  définition cas.communication_à_l_union_nationale égal à DateDeCommunicationInconnue
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationÀQualifier))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4VoixPartielles:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4VoixPartielles:
+  # Cas d'essai synthétique (Article R211-4) : 11 voix communiquées pour 12 dues : totalité non communiquée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-15|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 11
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéNonCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4VoixEnTrop:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4VoixEnTrop:
+  # Cas d'essai synthétique (Article R211-4) : 13 pour 12 dues : différentes, totalité non communiquée au sens de l'égalité.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-15|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Présent contenu 13
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéNonCommuniquée))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4VoixDuesInconnues:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4VoixDuesInconnues:
+  # Cas d'essai synthétique (Article R211-4) : Voix dues inconnues : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-15|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Absent
+  définition cas.voix_communiquées égal à Présent contenu 12
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéÀQualifier))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4VoixCommuniquéesInconnues:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4VoixCommuniquéesInconnues:
+  # Cas d'essai synthétique (Article R211-4) : Voix communiquées inconnues : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2026-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2026-03-01|
+  définition cas.communication_à_l_union_départementale égal à CommunicationFaite contenu |2026-01-15|
+  définition cas.communication_à_l_union_nationale égal à CommunicationFaite contenu |2026-02-15|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 12
+  définition cas.voix_communiquées égal à Absent
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.totalité_des_voix_communiquée = (TotalitéÀQualifier))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (CommunicationDansLeDélai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4AveugleCommunicationsDansLeDelai:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4AveugleCommunicationsDansLeDelai:
+  # Cas d'essai synthétique (Article R211-4) : Communication départementale le 15 janvier et nationale le 20 février, avant les deux limites ; totalité des voix communiquée (10 sur 10).
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2005-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2005-03-01|
+  définition cas.communication_à_l_union_départementale égal à R211_4Communication.CommunicationFaite contenu |2005-01-15|
+  définition cas.communication_à_l_union_nationale égal à R211_4Communication.CommunicationFaite contenu |2005-02-20|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 10
+  définition cas.voix_communiquées égal à Présent contenu 10
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (R211_4ÉtatCommunication.CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (R211_4ÉtatCommunication.CommunicationDansLeDélai))
+  assertion (cas.totalité_des_voix_communiquée = (R211_4TotalitéDesVoix.TotalitéCommuniquée))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4AveugleCommunicationsHorsDelaiEtAbsente:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4AveugleCommunicationsHorsDelaiEtAbsente:
+  # Cas d'essai synthétique (Article R211-4) : Communication départementale le 1er février, après la limite ; union nationale jamais saisie ; voix 8 communiquées sur 10 dues.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2005-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2005-03-01|
+  définition cas.communication_à_l_union_départementale égal à R211_4Communication.CommunicationFaite contenu |2005-02-01|
+  définition cas.communication_à_l_union_nationale égal à R211_4Communication.CommunicationAbsente
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 10
+  définition cas.voix_communiquées égal à Présent contenu 8
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (R211_4ÉtatCommunication.CommunicationHorsDélai))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (R211_4ÉtatCommunication.CommunicationNonFaite))
+  assertion (cas.totalité_des_voix_communiquée = (R211_4TotalitéDesVoix.TotalitéNonCommuniquée))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4AveugleJourLimiteInclusVrai:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4AveugleJourLimiteInclusVrai:
+  # Cas d'essai synthétique (Article R211-4) : Communication le jour même de la limite (31 janvier) : dans le délai si l'appréciation retient la lecture inclusive ; même lecture pour le 1er mars.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2005-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2005-03-01|
+  définition cas.communication_à_l_union_départementale égal à R211_4Communication.CommunicationFaite contenu |2005-01-31|
+  définition cas.communication_à_l_union_nationale égal à R211_4Communication.CommunicationFaite contenu |2005-03-01|
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 10
+  définition cas.voix_communiquées égal à Présent contenu 10
+  définition cas.appréciation_inclusion_du_jour_limite égal à Présent contenu vrai
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (R211_4ÉtatCommunication.CommunicationDansLeDélai))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (R211_4ÉtatCommunication.CommunicationDansLeDélai))
+  assertion (cas.totalité_des_voix_communiquée = (R211_4TotalitéDesVoix.TotalitéCommuniquée))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4AveugleJourLimiteStrictFaux:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4AveugleJourLimiteStrictFaux:
+  # Cas d'essai synthétique (Article R211-4) : Même communication le 31 janvier, lecture stricte (appréciation faux) : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2005-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2005-03-01|
+  définition cas.communication_à_l_union_départementale égal à R211_4Communication.CommunicationFaite contenu |2005-01-31|
+  définition cas.communication_à_l_union_nationale égal à R211_4Communication.CommunicationAbsente
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 10
+  définition cas.voix_communiquées égal à Présent contenu 10
+  définition cas.appréciation_inclusion_du_jour_limite égal à Présent contenu faux
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (R211_4ÉtatCommunication.CommunicationHorsDélai))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (R211_4ÉtatCommunication.CommunicationNonFaite))
+  assertion (cas.totalité_des_voix_communiquée = (R211_4TotalitéDesVoix.TotalitéCommuniquée))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4AveugleJourLimiteSansChoix:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4AveugleJourLimiteSansChoix:
+  # Cas d'essai synthétique (Article R211-4) : Même communication le 31 janvier sans lecture choisie : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2005-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2005-03-01|
+  définition cas.communication_à_l_union_départementale égal à R211_4Communication.CommunicationFaite contenu |2005-01-31|
+  définition cas.communication_à_l_union_nationale égal à R211_4Communication.CommunicationAbsente
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Présent contenu 10
+  définition cas.voix_communiquées égal à Présent contenu 10
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (R211_4ÉtatCommunication.CommunicationÀQualifier))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (R211_4ÉtatCommunication.CommunicationNonFaite))
+  assertion (cas.totalité_des_voix_communiquée = (R211_4TotalitéDesVoix.TotalitéCommuniquée))
+
+#[test]
+déclaration champ d'application TestAssociationsFamilialesR211_4AveugleDateInconnueEtVoixInconnues:
+  cas champ d'application AssociationsFamilialesR211_4
+
+champ d'application TestAssociationsFamilialesR211_4AveugleDateInconnueEtVoixInconnues:
+  # Cas d'essai synthétique (Article R211-4) : Date de communication inconnue et nombre de voix dues inconnu : la communication et la totalité restent à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_limite_du_31_janvier égal à |2005-01-31|
+  définition cas.date_limite_du_1er_mars égal à |2005-03-01|
+  définition cas.communication_à_l_union_départementale égal à R211_4Communication.DateDeCommunicationInconnue
+  définition cas.communication_à_l_union_nationale égal à R211_4Communication.CommunicationAbsente
+  définition cas.voix_dont_l_association_doit_bénéficier égal à Absent
+  définition cas.voix_communiquées égal à Présent contenu 10
+  définition cas.appréciation_inclusion_du_jour_limite égal à Absent
+  assertion (cas.état_de_la_communication_à_l_union_départementale = (R211_4ÉtatCommunication.CommunicationÀQualifier))
+  assertion (cas.état_de_la_communication_à_l_union_nationale = (R211_4ÉtatCommunication.CommunicationNonFaite))
+  assertion (cas.totalité_des_voix_communiquée = (R211_4TotalitéDesVoix.TotalitéÀQualifier))
+
+```
