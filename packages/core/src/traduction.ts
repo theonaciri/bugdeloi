@@ -34,6 +34,7 @@ export interface TestForm {
   resultats: Record<string, string>
 }
 export interface TraductionForm {
+  assertions?: { condition: string; citation: string }[]
   internes: { nom: string; type: string }[]
   regles: { segments: string[]; sens: string; code: string }[]
   tests: TestForm[]
@@ -135,7 +136,20 @@ export function lireTraduction(input: unknown): TraductionForm {
     }
   }
   const o = objet(raw)
+  // Conserver un élément excédentaire pour refuser, sans tronquer silencieusement le dépôt.
+  const assertions = Array.isArray(o.assertions) ? o.assertions.slice(0, 13) : [null]
   return {
+    ...(o.assertions === undefined
+      ? {}
+      : {
+          assertions: assertions.map((v) => {
+            const { condition, citation } = objet(v)
+            return {
+              condition: typeof condition === 'string' ? condition : '',
+              citation: typeof citation === 'string' ? citation : '',
+            }
+          }),
+        }),
     internes: liste(o.internes).map((v) => ({ nom: mot(objet(v).nom), type: mot(objet(v).type) })),
     regles: liste(o.regles).map((v) => {
       const r = objet(v)
@@ -332,11 +346,14 @@ export function controlerTraduction(
   mesures: Mesure[],
   aveugle = false,
   version?: VersionTest,
+  analyse = '',
+  texte = '',
 ): Erreur[] {
   const erreurs: Erreur[] = []
   const refuse = (c: string, message: string) => erreurs.push({ code: c, message })
   controlerTests(form.tests, d, minimumTests(d, aveugle), version, refuse)
   const expressions = [
+    ...(form.assertions ?? []).map((a) => a.condition),
     ...form.regles.map((r) => r.code.replace(/#.*/g, '')),
     ...form.tests.flatMap((t) => [...Object.values(t.entrees), ...Object.values(t.resultats)]),
   ]
@@ -346,14 +363,59 @@ export function controlerTraduction(
       'Catala ne représente pas les heures, minutes ni secondes avec le type durée. Pour une quantité infrajournalière, utilise une valeur entière (ou décimale exacte si nécessaire), dans une unité fixée par la fiche. Ne remplace pas 24 heures par un jour civil. Si l’interface date/durée ne permet pas de distinguer deux instants légaux, dépose alerte_fiche avec le contre-exemple.',
     )
   if (aveugle) {
-    if (form.regles.length || form.internes.length)
+    if (form.regles.length || form.internes.length || form.assertions?.length)
       refuse(
         'TEST_PROGRAMME_INTERDIT',
-        'Cette tâche est un test aveugle. Le serveur conserve le programme du traducteur ; ne dépose ni règles ni variables internes. Si la fiche est insuffisante, dépose seulement alerte_fiche.',
+        'Cette tâche est un test aveugle. Le serveur conserve le programme du traducteur ; ne dépose ni règles, ni assertions, ni variables internes. Si la fiche est insuffisante, dépose seulement alerte_fiche.',
       )
     return erreurs
   }
 
+  const assertions = form.assertions ?? []
+  if (assertions.length > 12) refuse('ASSERTIONS_LIMITE', 'Dépose au plus 12 assertions.')
+  if (
+    !assertions.some(
+      (a) => !/^\s*\(*\s*date_d_application\s*(?:>=|<)\s*\|[\d-]+\|\s*\)*\s*$/.test(a.condition),
+    )
+  ) {
+    const point = assertionEntreeManquante(analyse)
+    if (point) erreurs.push(point)
+  }
+  for (const [i, { condition, citation }] of assertions.entries()) {
+    const ou = `Assertion ${i + 1}`
+    if (
+      citation.trim().length < 8 ||
+      citation.length > 1200 ||
+      /[\r\n#\u2028\u2029]|```/.test(citation) ||
+      !(
+        analyse.includes(citation) ||
+        texte.includes(citation) ||
+        segments.some((s) => s.texte.includes(citation))
+      )
+    )
+      refuse(
+        'ASSERTION_CITATION',
+        `${ou} : recopie une phrase exacte de la fiche ou du texte (8 à 1 200 caractères, une ligne).`,
+      )
+    if (
+      !condition.trim() ||
+      condition.length > 1000 ||
+      /[\r\n#`\u2028\u2029]/.test(condition) ||
+      INTERDIT.some(([re]) => re.test(condition)) ||
+      /(?:^|[^\p{L}\p{N}_'])(?:assertion|définition|déclaration|règle|champ|exception|étiquette)(?![\p{L}\p{N}_'])/iu.test(
+        condition,
+      )
+    )
+      refuse(
+        'CODE_INTERDIT',
+        `${ou} : donne seulement une expression booléenne Catala sur une ligne (1 000 caractères maximum), sans mot-clé assertion, déclaration ni règle.`,
+      )
+    else if (!conditionSurEntrees(condition, d, form))
+      refuse(
+        'ASSERTION_ENTREE',
+        `${ou} : utilise seulement les entrées déclarées (${d.entrees.map((e) => e.nom).join(', ')}), sans résultat ni variable interne.`,
+      )
+  }
   const connus = new Set(segments.map((s) => s.id))
   const internes = new Set<string>()
   for (const v of form.internes) {
@@ -596,7 +658,7 @@ export interface Assemblage {
 export function assembler(
   a: Assemblage,
   d: Declaration,
-  form: Pick<TraductionForm, 'internes' | 'regles' | 'tests'>,
+  form: Pick<TraductionForm, 'internes' | 'regles' | 'tests' | 'assertions'>,
   aveugles: TestForm[] = [],
 ): string {
   const article = `Article ${a.num}`
@@ -640,6 +702,10 @@ export function assembler(
           `  assertion date_d_application < |${fin}|`,
         ]
       : []),
+    ...(form.assertions ?? []).flatMap(({ condition, citation }) => [
+      `  # ${article}, ${a.legiarti} : ${citation}`,
+      `  assertion (${condition})`,
+    ]),
     ...regles,
     '```',
     '',
@@ -660,15 +726,37 @@ export function assembler(
   ].join('\n')
 }
 
-/** Ne retenir que les demandes explicites de la fiche. Les tests et les champs auxiliaires
- * ne garantissent rien sur les entrées du champ principal. */
-export function assertionEntreeManquante(analyse: string, fichier: string, scope: string): Erreur | null {
+/** Le compilateur tranche la syntaxe et les types. Les seules variables locales admises
+ * sont celles liées par un motif, sans homonyme parmi les internes et résultats. */
+function conditionSurEntrees(condition: string, d: Declaration, form: TraductionForm): boolean {
+  const entrees = new Set(d.entrees.map((e) => e.nom))
+  const interdits = new Set([...d.resultats, ...form.internes].map((e) => e.nom))
+  const permis = new Set(
+    'selon sous forme contenu Présent Absent si alors sinon vrai faux et ou non de jour jours mois an ans'.split(
+      ' ',
+    ),
+  )
+  for (const m of d.types.matchAll(/--\s+([\p{L}\p{N}_']+)/gu)) if (m[1]) permis.add(m[1])
+  for (const m of condition.matchAll(/--\s+[\p{L}\p{N}_']+\s+contenu\s+([\p{L}\p{N}_']+)\s*:/gu))
+    if (m[1]) permis.add(m[1])
+  const noms = condition.match(/[\p{L}_][\p{L}\p{N}_']*/gu) ?? []
+  return (
+    noms.some((n) => entrees.has(n)) &&
+    noms.every((n) => !interdits.has(n) && (entrees.has(n) || permis.has(n)))
+  )
+}
+
+/** Les bornes de version et tests sont ajoutés séparément par le serveur. */
+export function assertionEntreeManquante(analyse: string): Erreur | null {
   const demande =
     /assertions? (?:à écrire dans la traduction|de concordance|de cohérence|de la traduction)|rejetées? par assertion de traduction|entrée invalide \(assertion\)/i
   const phrase = analyse
     .split(/\n|(?<=[.!?])\s+/)
     .find(
       (p) =>
+        p.length <= 1200 &&
+        !p.includes('#') &&
+        !p.includes('```') &&
         demande.test(p) &&
         !/aucune|seule assertion|pas d['’]assertion|facultativ|optionnell/i.test(p) &&
         /[<>≤≥]|antérieur|postérieur|négati|positi|entrée invalide/i.test(
@@ -677,22 +765,8 @@ export function assertionEntreeManquante(analyse: string, fichier: string, scope
     )
   if (!phrase) return null
 
-  let principal = false
-  let trouve = false
-  for (const ligne of fichier.split('\n')) {
-    if (ligne.startsWith('```') || ligne.startsWith('#[test]')) principal = false
-    const code = ligne.replace(/#.*/, '').trim()
-    const champ = /^(déclaration )?champ d'application (\S+)\s*:$/.exec(code)
-    if (champ) principal = !champ[1] && champ[2] === scope
-    if (!principal) continue
-    trouve = true
-    if (/^assertion\b/.test(code) && !/^assertion\s+date_d_application\s*(?:>=|<)\s*\|[\d-]+\|$/.test(code))
-      return null
+  return {
+    code: 'ASSERTION_ENTREE_MANQUANTE',
+    message: `La fiche demande « ${phrase.trim()} » Ajoute au formulaire "assertions": [{"condition":"<expression booléenne sur les entrées>", "citation":${JSON.stringify(phrase.trim())}}]. Si la fiche contredit le texte, utilise alerte_fiche.`,
   }
-  return trouve
-    ? {
-        code: 'ASSERTION_ENTREE_MANQUANTE',
-        message: `Le champ ${scope} ne contient aucune assertion d’entrée en dehors des bornes de version. La fiche demande « ${phrase.trim()} »`,
-      }
-    : null
 }

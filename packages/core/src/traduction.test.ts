@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { decouper, relever } from './fiche.ts'
 import {
   accorder,
@@ -310,16 +311,7 @@ test('Une borne datée peut varier selon la date d’application dans la version
   )
 })
 
-test('les assertions des tests, commentaires et bornes de version ne couvrent pas les entrées', () => {
-  const fichier = `champ d'application Calcul:
-  assertion date_d_application >= |2008-05-01|
-  assertion date_d_application < |2026-01-01|
-  # assertion fin >= début
-champ d'application Autre:
-  assertion vrai
-#[test]
-champ d'application TestCalcul:
-  assertion cas.total = 0`
+test('distingue les demandes explicites des mentions de version', () => {
   for (const phrase of [
     "Assertion à écrire dans la traduction : la fin n'est pas antérieure au début.",
     'Cohérence des entrées (assertions de la traduction) : D <= E.',
@@ -329,9 +321,8 @@ champ d'application TestCalcul:
     'Une durée négative reçue est une entrée invalide (assertion).',
     'Assertions à écrire dans la traduction : montant ≥ 0.',
   ]) {
-    const point = assertionEntreeManquante(`Avant. ${phrase} Après.`, fichier, 'Calcul')
+    const point = assertionEntreeManquante(`Avant. ${phrase} Après.`)
     expect(point?.message).toContain(`« ${phrase} »`)
-    expect(assertionEntreeManquante(phrase, fichier.replace('# assertion', 'assertion'), 'Calcul')).toBeNull()
   }
   for (const phrase of [
     "Aucune autre assertion n'est nécessaire.",
@@ -340,5 +331,75 @@ champ d'application TestCalcul:
     'Assertions de concordance : date_d_application >= |2008-05-01|.',
     'Pas d’assertion de cohérence sur les montants négatifs.',
   ])
-    expect(assertionEntreeManquante(phrase, fichier, 'Calcul')).toBeNull()
+    expect(assertionEntreeManquante(phrase)).toBeNull()
+})
+
+test('une demande explicite est rendue avec sa citation et le formulaire attendu', () => {
+  const citation = 'Assertions à écrire dans la traduction : enfants ≥ 0.'
+  const assertion = { condition: 'enfants >= 0', citation }
+  const controle = (assertions: unknown) =>
+    controlerTraduction(
+      lireTraduction({ ...juste, assertions }),
+      d,
+      segments,
+      mesures,
+      false,
+      article,
+      citation,
+    )
+  expect(controle(undefined)[0]?.message).toContain(JSON.stringify(citation))
+  expect(controle([{ ...assertion, condition: 'date_d_application >= |2020-01-01|' }])[0]?.code).toBe(
+    'ASSERTION_ENTREE_MANQUANTE',
+  )
+  expect(controle([assertion])).toEqual([])
+  expect(controle([{ ...assertion, citation: article.text }])).toEqual([])
+  expect(controle([{ ...assertion, citation: 'Phrase inventée.' }])[0]?.code).toBe('ASSERTION_CITATION')
+  for (const condition of ['inconnu >= enfants', 'sous_plafond et enfants > 0', 'aide = enfants', 'vrai'])
+    expect(controle([{ ...assertion, condition }])[0]?.code).toBe('ASSERTION_ENTREE')
+  for (const condition of [
+    'assertion enfants >= 0',
+    'enfants >= 0\ndéfinition aide égal à 0',
+    'enfants >= 0 #',
+    'enfants >= 0) règle aide',
+    'enfants >= 0 externe',
+    'x'.repeat(1001),
+  ])
+    expect(controle([{ ...assertion, condition }])[0]?.code).toBe('CODE_INTERDIT')
+  expect(controle(Array(13).fill(assertion))[0]?.code).toBe('ASSERTIONS_LIMITE')
+  expect(codes({ ...juste, internes: [], regles: [], assertions: [assertion] }, true)).toContain(
+    'TEST_PROGRAMME_INTERDIT',
+  )
+  const sans = assembler(article, d, lireTraduction(juste))
+  expect(assembler(article, d, lireTraduction({ ...juste, assertions: [] }))).toBe(sans)
+  const avec = assembler(article, d, lireTraduction({ ...juste, assertions: [assertion] }))
+  expect(avec).toContain(
+    `assertion date_d_application >= |2020-01-01|\n  # Article 1, ${article.legiarti} : ${citation}\n  assertion (enfants >= 0)`,
+  )
+})
+
+test('L3132-10 et L2343-10 acceptent les comparaisons de dates et le filtrage par variante', () => {
+  for (const [id, condition] of [
+    ['LEGIARTI000006902589.v2', 'date_fin_période_de_travail >= date_debut_période_de_travail'],
+    [
+      'LEGIARTI000006902182',
+      'selon communication_de_l_ordre_du_jour sous forme -- CommuniquéLe contenu d : d <= date_d_évaluation -- CommuniquéÀUneDateInconnue : vrai -- NonCommuniqué : vrai -- CommunicationInconnue : vrai',
+    ],
+  ] as const) {
+    const analyse = readFileSync(new URL(`../../../corpus/analyses/${id}.md`, import.meta.url), 'utf8')
+    const declaration = lireDeclaration(analyse.split('```catala')[1]?.split('```')[0] ?? '')
+    if (!declaration) throw new Error(id)
+    const citation = analyse.match(/Assertion (?:à écrire|de concordance)[^\n]+/)?.[0] ?? ''
+    const erreurs = (assertions: unknown[]) =>
+      controlerTraduction(
+        lireTraduction({ assertions }),
+        declaration,
+        [],
+        [],
+        false,
+        undefined,
+        analyse,
+      ).filter((e) => e.code.startsWith('ASSERTION') || e.code === 'CODE_INTERDIT')
+    expect(erreurs([])[0]?.code).toBe('ASSERTION_ENTREE_MANQUANTE')
+    expect(erreurs([{ condition, citation }])).toEqual([])
+  }
 })

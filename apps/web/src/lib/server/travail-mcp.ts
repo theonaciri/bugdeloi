@@ -74,6 +74,27 @@ const tools = [
             enumerations: LISTE,
             structures: LISTE,
             regles: LISTE,
+            assertions: {
+              type: 'array',
+              maxItems: 12,
+              items: {
+                type: 'object',
+                required: ['condition', 'citation'],
+                properties: {
+                  condition: {
+                    type: 'string',
+                    maxLength: 1000,
+                    description: 'Expression booléenne Catala sur les entrées, sans le mot assertion.',
+                  },
+                  citation: {
+                    type: 'string',
+                    minLength: 8,
+                    maxLength: 1200,
+                    description: 'Phrase exacte de la fiche ou de l’article.',
+                  },
+                },
+              },
+            },
             exemples: LISTE,
             ambiguites: LISTE,
             confirmations: { type: 'array', items: { type: 'string' } },
@@ -220,9 +241,7 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
       if (verdict.identite.role !== 'proposer') apres()
       const accuse =
         verdict.etat === 'accepte'
-          ? verdict.avertissement
-            ? `ACCEPTÉ. Point à relire : ${verdict.avertissement.message}\n`
-            : 'ACCEPTÉ.'
+          ? 'ACCEPTÉ.'
           : verdict.etat === 'deja_accepte'
             ? 'DÉJÀ ACCEPTÉ : ce dépôt était enregistré.'
             : verdict.etat === 'texte_change'

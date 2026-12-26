@@ -42,7 +42,6 @@ import {
 import { CODES, legifranceArticleUrl, sha256Hex } from '@bugdeloi/core/legi'
 import {
   accorder,
-  assertionEntreeManquante,
   contenuDuTest,
   controlerTraduction,
   empreinteFichier,
@@ -1310,7 +1309,6 @@ async function remettre(
 export type Verdict =
   | {
       etat: 'accepte'
-      avertissement?: Erreur
       suite: 'hypothese' | 'retenue' | 'redaction' | 'seconde_lecture' | 'arbitrage' | 'critique'
       identite: Identite
     }
@@ -2031,7 +2029,16 @@ async function controlerEtDeposer(
         ? []
         : publies
   const erreurs = [
-    ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle, source),
+    ...controlerTraduction(
+      form,
+      contrat.declaration,
+      segments,
+      relever(segments),
+      aveugle,
+      source,
+      contrat.analyse,
+      source.text,
+    ),
     ...testsPerdus(form, attendus),
   ]
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
@@ -2079,9 +2086,7 @@ async function controlerEtDeposer(
   const content = fichier(source, contrat, form)
   const resultat = await compiler(content)
   if (!resultat.ok) return ecrire((tx, frais) => refuser(tx, frais, identite, [erreurDe(resultat)]))
-  // CODE_INTERDIT empêche l’agent d’ajouter une assertion. Ne pas lui imposer un refus insoluble.
-  const avertissement = assertionEntreeManquante(contrat.analyse, content, contrat.declaration.scope)
-  const verdict = await ecrire(async (tx, frais) => {
+  return ecrire(async (tx, frais) => {
     if (correction || (code && tests))
       return retenir(
         tx,
@@ -2092,7 +2097,6 @@ async function controlerEtDeposer(
     await attendre(tx, contenu('traduction', form, content), PRIORITE.seconde)
     return { etat: 'accepte', suite: 'seconde_lecture', identite }
   })
-  return verdict.etat === 'accepte' && avertissement ? { ...verdict, avertissement } : verdict
 }
 
 // ─── Dépôt sans compte GitHub (/api/traductions) ────────────────────────────────────────────────
@@ -2122,7 +2126,7 @@ export type DepotExterne =
   | { etat: 'indisponible' }
   | { etat: 'contrat_change' }
   | { etat: 'refuse'; erreurs: Erreur[] }
-  | { etat: 'accepte'; suite: string; tache: string; avertissement?: Erreur }
+  | { etat: 'accepte'; suite: string; tache: string }
 
 /** Ce qu'il faut pour écrire la traduction d'un article, et les empreintes à renvoyer ; `null` sans interface. */
 export async function consignesExternes(database: Db, legiarti: string) {
@@ -2151,7 +2155,7 @@ type DemandeExterne = {
   legiarti: string
   auteur: string
   version: { fiche: string; texte: string }
-  traduction: { internes?: unknown[]; regles?: unknown[]; tests?: unknown[] }
+  traduction: { assertions?: unknown[]; internes?: unknown[]; regles?: unknown[]; tests?: unknown[] }
 }
 
 async function prendreEtDeposer(database: Db, demande: DemandeExterne): Promise<DepotExterne> {
@@ -2199,7 +2203,7 @@ async function prendreEtDeposer(database: Db, demande: DemandeExterne): Promise<
     const verdict = await deposerTravail(database, prise.bail, demande.traduction)
     if (verdict.etat === 'refuse') return { etat: 'refuse', erreurs: verdict.erreurs }
     if (verdict.etat !== 'accepte') return { etat: 'indisponible' }
-    return { etat: 'accepte', suite: verdict.suite, tache: prise.tache, avertissement: verdict.avertissement }
+    return { etat: 'accepte', suite: verdict.suite, tache: prise.tache }
   } finally {
     // Sans effet après un dépôt accepté, qui a déjà rendu le bail.
     await database.transaction(
