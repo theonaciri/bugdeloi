@@ -1,0 +1,177 @@
+#### Article R314-4|LEGIARTI000006906769
+
+L'exercice budgétaire et comptable couvre la période du 1er janvier au 31 décembre d'une même année, sauf dans le cas d'une première mise en exploitation d'un nouvel établissement ou d'une cessation définitive d'activité.
+
+Interface `ExerciceBudgétaireEtComptableR314_4@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération NatureDeLExerciceR314_4:
+  -- ExerciceOrdinaire
+  -- PremièreMiseEnExploitation
+  -- CessationDéfinitiveDActivité
+
+déclaration structure ExerciceBudgétaireR314_4:
+  donnée début contenu date
+  donnée fin contenu date
+
+déclaration énumération PériodeDeLExerciceR314_4:
+  -- ExerciceSurLAnnéeCivile contenu ExerciceBudgétaireR314_4
+  -- ExerciceHorsAnnéeCivile
+
+déclaration champ d'application ExerciceBudgétaireEtComptableR314_4:
+  entrée date_d_application contenu date
+  entrée année_de_l_exercice contenu entier
+  entrée nature_de_l_exercice contenu NatureDeLExerciceR314_4
+  résultat période_de_l_exercice contenu PériodeDeLExerciceR314_4
+  interne écart_années contenu entier
+  interne date_dans_l_année_visée contenu date
+  interne écart_mois contenu entier
+  interne date_en_décembre contenu date
+  interne fin_exercice contenu date
+  interne début_exercice contenu date
+
+champ d'application ExerciceBudgétaireEtComptableR314_4:
+  # Article R314-4, LEGIARTI000006906769 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R314-4, A1 : Écart entre l'année de l'exercice et l'année d'application.
+  définition écart_années égal à
+    année_de_l_exercice - Date.accès_année de date_d_application
+
+  # Article R314-4, A1 : Même jour reporté dans l'année de l'exercice.
+  définition date_dans_l_année_visée égal à
+    Date.ajout_arrondi_inférieur de date_d_application, (écart_années * 1 an)
+
+  # Article R314-4, A1 : Écart de mois pour atteindre décembre.
+  définition écart_mois égal à
+    12 - Date.accès_mois de date_dans_l_année_visée
+
+  # Article R314-4, A1 : Un jour de décembre de l'année de l'exercice.
+  définition date_en_décembre égal à
+    Date.ajout_arrondi_inférieur de date_dans_l_année_visée, (écart_mois * 1 mois)
+
+  # Article R314-4, A1 : Fin de l'exercice ordinaire : 31 décembre.
+  définition fin_exercice égal à
+    Date.dernier_jour_du_mois de date_en_décembre
+
+  # Article R314-4, A1 : Début de l'exercice ordinaire : 1er janvier, lendemain du 31 décembre précédent.
+  définition début_exercice égal à
+    Date.ajout_arrondi_inférieur de (Date.soustraction_arrondi_inférieur de fin_exercice, 1 an), 1 jour
+
+  # Article R314-4, A1 : Exercice ordinaire sur l'année civile ; première mise en exploitation ou cessation définitive, exception hors année civile sans dates fixées par le texte.
+  définition période_de_l_exercice égal à
+    selon nature_de_l_exercice sous forme
+    -- ExerciceOrdinaire : ExerciceSurLAnnéeCivile contenu ExerciceBudgétaireR314_4 {
+        -- début: début_exercice
+        -- fin: fin_exercice
+      }
+    -- PremièreMiseEnExploitation : ExerciceHorsAnnéeCivile
+    -- CessationDéfinitiveDActivité : ExerciceHorsAnnéeCivile
+```
+
+```catala
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4ExerciceOrdinaire2026:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4ExerciceOrdinaire2026:
+  # Cas d'essai synthétique (Article R314-4) : Du 1er janvier au 31 décembre 2026.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2026
+  définition cas.nature_de_l_exercice égal à ExerciceOrdinaire
+  assertion (cas.période_de_l_exercice = (ExerciceSurLAnnéeCivile contenu ExerciceBudgétaireR314_4 { -- début: |2026-01-01| -- fin: |2026-12-31| }))
+
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4ExerciceOrdinaireBissextile:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4ExerciceOrdinaireBissextile:
+  # Cas d'essai synthétique (Article R314-4) : Année bissextile 2024 : mêmes bornes civiles.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2024
+  définition cas.nature_de_l_exercice égal à ExerciceOrdinaire
+  assertion (cas.période_de_l_exercice = (ExerciceSurLAnnéeCivile contenu ExerciceBudgétaireR314_4 { -- début: |2024-01-01| -- fin: |2024-12-31| }))
+
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4PremièreMiseEnExploitation:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4PremièreMiseEnExploitation:
+  # Cas d'essai synthétique (Article R314-4) : Exception du texte : période hors année civile, dates non fixées par l'article.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2026
+  définition cas.nature_de_l_exercice égal à PremièreMiseEnExploitation
+  assertion (cas.période_de_l_exercice = (ExerciceHorsAnnéeCivile))
+
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4CessationDéfinitive:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4CessationDéfinitive:
+  # Cas d'essai synthétique (Article R314-4) : Exception du texte : période hors année civile.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2026
+  définition cas.nature_de_l_exercice égal à CessationDéfinitiveDActivité
+  assertion (cas.période_de_l_exercice = (ExerciceHorsAnnéeCivile))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4AveugleExerciceOrdinaire2026:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4AveugleExerciceOrdinaire2026:
+  # Cas d'essai synthétique (Article R314-4) : Exercice ordinaire de 2026 : la période est l'année civile, du 1er janvier au 31 décembre.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2026
+  définition cas.nature_de_l_exercice égal à ExerciceOrdinaire
+  assertion (cas.période_de_l_exercice = (ExerciceSurLAnnéeCivile contenu ExerciceBudgétaireR314_4 { -- début: |2026-01-01| -- fin: |2026-12-31| }))
+
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4AveugleExerciceOrdinaireAnneeBissextile:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4AveugleExerciceOrdinaireAnneeBissextile:
+  # Cas d'essai synthétique (Article R314-4) : Année bissextile 2028 : le 31 décembre reste la fin, le 29 février n'entre pas dans les bornes.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2028
+  définition cas.nature_de_l_exercice égal à ExerciceOrdinaire
+  assertion (cas.période_de_l_exercice = (ExerciceSurLAnnéeCivile contenu ExerciceBudgétaireR314_4 { -- début: |2028-01-01| -- fin: |2028-12-31| }))
+
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4AveugleExerciceOrdinaire2004:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4AveugleExerciceOrdinaire2004:
+  # Cas d'essai synthétique (Article R314-4) : Première année couverte par la version (2004) : même calcul, bornes incluses.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2004
+  définition cas.nature_de_l_exercice égal à ExerciceOrdinaire
+  assertion (cas.période_de_l_exercice = (ExerciceSurLAnnéeCivile contenu ExerciceBudgétaireR314_4 { -- début: |2004-01-01| -- fin: |2004-12-31| }))
+
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4AveuglePremiereMiseEnExploitationHorsAnneeCivile:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4AveuglePremiereMiseEnExploitationHorsAnneeCivile:
+  # Cas d'essai synthétique (Article R314-4) : Première mise en exploitation : l'exercice n'est pas l'année civile, aucune date n'est inventée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2026
+  définition cas.nature_de_l_exercice égal à PremièreMiseEnExploitation
+  assertion (cas.période_de_l_exercice = (ExerciceHorsAnnéeCivile))
+
+#[test]
+déclaration champ d'application TestExerciceBudgétaireEtComptableR314_4AveugleCessationHorsAnneeCivile:
+  cas champ d'application ExerciceBudgétaireEtComptableR314_4
+
+champ d'application TestExerciceBudgétaireEtComptableR314_4AveugleCessationHorsAnneeCivile:
+  # Cas d'essai synthétique (Article R314-4) : Cessation définitive d'activité : l'exercice n'est pas l'année civile, même année que le cas courant.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.année_de_l_exercice égal à 2026
+  définition cas.nature_de_l_exercice égal à CessationDéfinitiveDActivité
+  assertion (cas.période_de_l_exercice = (ExerciceHorsAnnéeCivile))
+
+```

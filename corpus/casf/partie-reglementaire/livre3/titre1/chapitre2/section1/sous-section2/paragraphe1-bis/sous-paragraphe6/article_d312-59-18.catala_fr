@@ -1,0 +1,587 @@
+#### Article D312-59-18|LEGIARTI000006906418
+
+Les instituts de rééducation et les établissements visés à l'article D. 312-11 qui accueillent le public visé à l'article D. 312-59-1 doivent se mettre en conformité avec les dispositions du présent paragraphe avant le 1er septembre 2008.
+
+Interface `MiseEnConformiteD312_59_18@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+```catala
+déclaration énumération MiseEnConformiteD312_59_18Etat:
+  -- PasEncoreMiseEnConformite
+  -- MiseEnConformiteEffectuee
+  -- EtatMiseEnConformiteInconnu
+
+déclaration énumération MiseEnConformiteD312_59_18LectureRelative:
+  -- RelativeLimiteeAuxEtablissementsD312_11
+  -- RelativeEtendueAuxInstitutsDeReeducation
+
+déclaration énumération MiseEnConformiteD312_59_18Sort:
+  -- HorsChamp
+  -- MiseEnConformiteDansLeDelai
+  -- MiseEnConformiteHorsDelai
+  -- NonConformeDelaiNonExpire
+  -- NonConformeDelaiExpire
+  -- ApplicationAQualifier
+  -- DonneeManquante
+
+déclaration champ d'application MiseEnConformiteD312_59_18:
+  entrée date_d_application contenu date
+  entrée date_d_evaluation contenu date
+  entrée institut_de_reeducation contenu booléen
+  entrée etablissement_vise_a_d312_11 contenu booléen
+  entrée accueille_public_vise_d312_59_1 contenu booléen
+  entrée etat_mise_en_conformite contenu MiseEnConformiteD312_59_18Etat
+  entrée date_mise_en_conformite contenu optionnel de date
+  entrée appréciation_portée_de_la_relative contenu optionnel de MiseEnConformiteD312_59_18LectureRelative
+  entrée appréciation_dernier_jour_inclus contenu optionnel de booléen
+  résultat application_mise_en_conformite contenu MiseEnConformiteD312_59_18Sort
+  interne en_champ_lecture_limitée contenu booléen
+  interne en_champ_lecture_étendue contenu booléen
+  interne hors_champ_certain contenu booléen
+  interne divergence_de_la_relative contenu booléen
+  interne borne_atteinte contenu booléen
+  interne dernier_jour_non_choisi contenu booléen
+
+champ d'application MiseEnConformiteD312_59_18:
+  # Article D312-59-18, LEGIARTI000006906418 : début de validité de la version.
+  assertion date_d_application >= |2005-01-08|
+
+  # Article D312-59-18, A1 : Lecture limitée de la relative : en champ si institut de rééducation, ou établissement visé à D. 312-11 accueillant le public visé.
+  définition en_champ_lecture_limitée égal à institut_de_reeducation ou (etablissement_vise_a_d312_11 et accueille_public_vise_d312_59_1)
+
+  # Article D312-59-18, A1 : Lecture étendue de la relative : en champ si institut de rééducation ou établissement visé, et accueillant le public visé.
+  définition en_champ_lecture_étendue égal à (institut_de_reeducation ou etablissement_vise_a_d312_11) et accueille_public_vise_d312_59_1
+
+  # Article D312-59-18, A1 : Hors champ certain selon la lecture fournie, ou selon les deux lectures si elle est absente.
+  définition hors_champ_certain égal à
+    selon appréciation_portée_de_la_relative sous forme
+    -- Présent contenu lecture : (si lecture = RelativeLimiteeAuxEtablissementsD312_11 alors non en_champ_lecture_limitée sinon non en_champ_lecture_étendue)
+    -- Absent : non en_champ_lecture_limitée et non en_champ_lecture_étendue
+
+  # Article D312-59-18, A1 : Lecture de la relative non choisie et lectures divergentes.
+  définition divergence_de_la_relative égal à
+    selon appréciation_portée_de_la_relative sous forme
+    -- Absent : en_champ_lecture_limitée != en_champ_lecture_étendue
+    -- Présent contenu lecture : faux
+
+  # Article D312-59-18, A1 : Borne du 1er septembre 2008 atteinte au cas pertinent : mise effectuée ce jour-là, ou évaluation ce jour-là sans mise encore effectuée.
+  définition borne_atteinte égal à (etat_mise_en_conformite = MiseEnConformiteEffectuee et date_mise_en_conformite = Présent contenu |2008-09-01|) ou (etat_mise_en_conformite = PasEncoreMiseEnConformite et date_d_evaluation = |2008-09-01|)
+
+  # Article D312-59-18, A1 : Lecture du dernier jour non choisie.
+  définition dernier_jour_non_choisi égal à
+    selon appréciation_dernier_jour_inclus sous forme
+    -- Absent : vrai
+    -- Présent contenu inclus : faux
+
+  # Article D312-59-18, A1 : Sort de l'obligation : hors champ certain d'abord, état inconnu donnée manquante, divergences de lecture à qualifier, puis mise effectuée dans ou hors délai et non-conformité avant ou après expiration, selon l'inclusion du 1er septembre 2008.
+  définition application_mise_en_conformite égal à
+    si hors_champ_certain alors HorsChamp
+    sinon si etat_mise_en_conformite = EtatMiseEnConformiteInconnu alors DonneeManquante
+    sinon si divergence_de_la_relative ou (dernier_jour_non_choisi et borne_atteinte) alors ApplicationAQualifier
+    sinon si etat_mise_en_conformite = MiseEnConformiteEffectuee alors (selon date_mise_en_conformite sous forme
+      # Article D312-59-18, A1 : Sort de l'obligation : hors champ certain d'abord, état inconnu donnée manquante, divergences de lecture à qualifier, puis mise effectuée dans ou hors délai et non-conformité avant ou après expiration, selon l'inclusion du 1er septembre 2008.
+      -- Présent contenu jour_conformité : (si jour_conformité < |2008-09-01| ou (jour_conformité = |2008-09-01| et appréciation_dernier_jour_inclus = Présent contenu vrai) alors MiseEnConformiteDansLeDelai sinon MiseEnConformiteHorsDelai)
+      -- Absent : DonneeManquante)
+    sinon si date_d_evaluation < |2008-09-01| ou (date_d_evaluation = |2008-09-01| et appréciation_dernier_jour_inclus = Présent contenu vrai) alors NonConformeDelaiNonExpire
+    sinon NonConformeDelaiExpire
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18ÉvaluationAvantLaBornePasEncoreConforme:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18ÉvaluationAvantLaBornePasEncoreConforme:
+  # Cas d'essai synthétique (Article D312-59-18) : 31 août 2008, pas encore mise en conformité : délai non expiré dans les deux lectures du dernier jour.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-08-31|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (NonConformeDelaiNonExpire))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18ÉvaluationLeJourDeLaBorneSansLecture:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18ÉvaluationLeJourDeLaBorneSansLecture:
+  # Cas d'essai synthétique (Article D312-59-18) : 1er septembre 2008 sans mise effectuée, lecture du dernier jour absente : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-01|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (ApplicationAQualifier))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18ÉvaluationLeJourDeLaBorneInclus:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18ÉvaluationLeJourDeLaBorneInclus:
+  # Cas d'essai synthétique (Article D312-59-18) : Dernier jour inclus : délai non expiré le 1er septembre 2008.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-01|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu vrai
+  assertion (cas.application_mise_en_conformite = (NonConformeDelaiNonExpire))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18ÉvaluationLeJourDeLaBorneExclu:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18ÉvaluationLeJourDeLaBorneExclu:
+  # Cas d'essai synthétique (Article D312-59-18) : Lecture stricte : délai expiré dès le 1er septembre 2008.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-01|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu faux
+  assertion (cas.application_mise_en_conformite = (NonConformeDelaiExpire))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18ÉvaluationAprèsLaBorne:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18ÉvaluationAprèsLaBorne:
+  # Cas d'essai synthétique (Article D312-59-18) : 2 septembre 2008 sans mise effectuée : délai expiré.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-02|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (NonConformeDelaiExpire))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeAvantLaBorne:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeAvantLaBorne:
+  # Cas d'essai synthétique (Article D312-59-18) : Mise effectuée le 31 août 2008 : dans le délai.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-15|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-08-31|
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteDansLeDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeLeJourDeLaBorneInclus:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeLeJourDeLaBorneInclus:
+  # Cas d'essai synthétique (Article D312-59-18) : Mise le 1er septembre 2008, dernier jour inclus : dans le délai.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-15|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-09-01|
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu vrai
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteDansLeDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeLeJourDeLaBorneExclu:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeLeJourDeLaBorneExclu:
+  # Cas d'essai synthétique (Article D312-59-18) : Mise le 1er septembre 2008, lecture stricte « avant le » : hors délai.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-15|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-09-01|
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu faux
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteHorsDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeLeJourDeLaBorneSansLecture:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeLeJourDeLaBorneSansLecture:
+  # Cas d'essai synthétique (Article D312-59-18) : Sans lecture du dernier jour : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-15|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-09-01|
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (ApplicationAQualifier))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeAprèsLaBorne:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18MiseEffectuéeAprèsLaBorne:
+  # Cas d'essai synthétique (Article D312-59-18) : Mise le 2 septembre 2008 : hors délai.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-15|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-09-02|
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteHorsDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18HorsChampÉtatInconnu:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18HorsChampÉtatInconnu:
+  # Cas d'essai synthétique (Article D312-59-18) : Établissement visé n'accueillant pas le public, état inconnu : hors champ l'emporte sur la donnée manquante.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-08-31|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à faux
+  définition cas.etat_mise_en_conformite égal à EtatMiseEnConformiteInconnu
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18NiInstitutNiÉtablissementVisé:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18NiInstitutNiÉtablissementVisé:
+  # Cas d'essai synthétique (Article D312-59-18) : Public accueilli mais aucune des deux catégories : hors champ.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-08-31|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18InstitutSansPublicLectureLimitée:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18InstitutSansPublicLectureLimitée:
+  # Cas d'essai synthétique (Article D312-59-18) : Institut de rééducation n'accueillant pas le public, lecture limitée : en champ, mise dans le délai.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à faux
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2006-01-15|
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteDansLeDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18InstitutSansPublicLectureÉtendue:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18InstitutSansPublicLectureÉtendue:
+  # Cas d'essai synthétique (Article D312-59-18) : Même cas, lecture étendue : hors champ.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à faux
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2006-01-15|
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeEtendueAuxInstitutsDeReeducation
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18InstitutSansPublicSansLecture:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18InstitutSansPublicSansLecture:
+  # Cas d'essai synthétique (Article D312-59-18) : Lectures divergentes sans choix : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à faux
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2006-01-15|
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (ApplicationAQualifier))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18InstitutSansPublicÉtatInconnuSansLecture:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18InstitutSansPublicÉtatInconnuSansLecture:
+  # Cas d'essai synthétique (Article D312-59-18) : État inconnu : donnée manquante l'emporte sur l'à qualifier de la relative.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-08-31|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à faux
+  définition cas.etat_mise_en_conformite égal à EtatMiseEnConformiteInconnu
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (DonneeManquante))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18InstitutAccueillantLePublicEnChamp:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18InstitutAccueillantLePublicEnChamp:
+  # Cas d'essai synthétique (Article D312-59-18) : Institut accueillant le public : en champ dans les deux lectures, délai non expiré en 2007.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2007-01-01|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (NonConformeDelaiNonExpire))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleCourantEffectueeDansLeDelai:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleCourantEffectueeDansLeDelai:
+  # Cas d'essai synthétique (Article D312-59-18) : Institut visé accueillant le public, mise en conformité le 15 janvier 2006, évalué le 1er juin 2006 : dans le délai.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2006-01-15|
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu faux
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteDansLeDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleHorsChampSousLesDeuxLectures:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleHorsChampSousLesDeuxLectures:
+  # Cas d'essai synthétique (Article D312-59-18) : Ni institut, ni visé D. 312-11 : hors champ sous les deux lectures de la relative, même sans lecture choisie.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleHorsChampLectureLimitee:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleHorsChampLectureLimitee:
+  # Cas d'essai synthétique (Article D312-59-18) : Visé D. 312-11 mais n'accueillant pas le public visé : hors champ sous la lecture limitée.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à faux
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à faux
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleEtatInconnuDonneeManquante:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleEtatInconnuDonneeManquante:
+  # Cas d'essai synthétique (Article D312-59-18) : État de mise en conformité inconnu : donnée manquante, quelle que soit la lecture.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à vrai
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à EtatMiseEnConformiteInconnu
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu faux
+  assertion (cas.application_mise_en_conformite = (DonneeManquante))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleNonEffectueeDelaiNonExpire:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleNonEffectueeDelaiNonExpire:
+  # Cas d'essai synthétique (Article D312-59-18) : Institut en champ, pas encore conforme, évalué le 31 décembre 2007 : délai non expiré.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2007-12-31|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu faux
+  assertion (cas.application_mise_en_conformite = (NonConformeDelaiNonExpire))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleNonEffectueeDelaiExpire:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleNonEffectueeDelaiExpire:
+  # Cas d'essai synthétique (Article D312-59-18) : Même établissement évalué le 2 septembre 2008, pas encore conforme : délai expiré.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-02|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à PasEncoreMiseEnConformite
+  définition cas.date_mise_en_conformite égal à Absent
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu faux
+  assertion (cas.application_mise_en_conformite = (NonConformeDelaiExpire))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleEffectueeVeilleDu1erSeptembre:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleEffectueeVeilleDu1erSeptembre:
+  # Cas d'essai synthétique (Article D312-59-18) : Mise en conformité le 31 août 2008, évalué le 2 septembre 2008 : dans le délai sous la lecture stricte.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-02|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-08-31|
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu faux
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteDansLeDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleEffectueeLe1erSeptembreLectureStricte:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleEffectueeLe1erSeptembreLectureStricte:
+  # Cas d'essai synthétique (Article D312-59-18) : Mise en conformité le 1er septembre 2008, lecture stricte (jour exclu) : hors délai.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-02|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-09-01|
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu faux
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteHorsDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleEffectueeLe1erSeptembreLectureInclusive:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleEffectueeLe1erSeptembreLectureInclusive:
+  # Cas d'essai synthétique (Article D312-59-18) : Mise en conformité le 1er septembre 2008, lecture inclusive (jour admis) : dans le délai.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-02|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-09-01|
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Présent contenu vrai
+  assertion (cas.application_mise_en_conformite = (MiseEnConformiteDansLeDelai))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveugleEffectueeLe1erSeptembreLectureAbsente:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveugleEffectueeLe1erSeptembreLectureAbsente:
+  # Cas d'essai synthétique (Article D312-59-18) : Mise en conformité le 1er septembre 2008 sans lecture du jour choisie : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2008-09-02|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à vrai
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2008-09-01|
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeLimiteeAuxEtablissementsD312_11
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (ApplicationAQualifier))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveuglePorteeNonChoisieDivergente:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveuglePorteeNonChoisieDivergente:
+  # Cas d'essai synthétique (Article D312-59-18) : Institut non visé D. 312-11 et public non accueilli : les deux lectures divergent, lecture non choisie : à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à faux
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2006-01-15|
+  définition cas.appréciation_portée_de_la_relative égal à Absent
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (ApplicationAQualifier))
+
+#[test]
+déclaration champ d'application TestMiseEnConformiteD312_59_18AveuglePorteeEtendueHorsChamp:
+  cas champ d'application MiseEnConformiteD312_59_18
+
+champ d'application TestMiseEnConformiteD312_59_18AveuglePorteeEtendueHorsChamp:
+  # Cas d'essai synthétique (Article D312-59-18) : Institut non accueillant le public visé : hors champ sous la lecture étendue, en champ sous la lecture limitée ; ici lecture étendue.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.date_d_evaluation égal à |2006-06-01|
+  définition cas.institut_de_reeducation égal à vrai
+  définition cas.etablissement_vise_a_d312_11 égal à faux
+  définition cas.accueille_public_vise_d312_59_1 égal à faux
+  définition cas.etat_mise_en_conformite égal à MiseEnConformiteEffectuee
+  définition cas.date_mise_en_conformite égal à Présent contenu |2006-01-15|
+  définition cas.appréciation_portée_de_la_relative égal à Présent contenu RelativeEtendueAuxInstitutsDeReeducation
+  définition cas.appréciation_dernier_jour_inclus égal à Absent
+  assertion (cas.application_mise_en_conformite = (HorsChamp))
+
+```
