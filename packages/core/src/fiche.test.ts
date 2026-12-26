@@ -737,6 +737,18 @@ test('un renvoi conditionnel et une assimilation restent dans la fiche, sans int
     const autre = h.replace(', le débiteur', `${fin}, le débiteur`)
     expect(rendre({ ...s, html: autre }, form, { ...options, cibles }).content).not.toContain('= LEGIARTI')
   }
+  // Même article résolu par numéro, mais le passage ordinal dans une rédaction plus récente
+  // n'est pas une identité vérifiée. L'ancien numéro n'est ni remplacé ni déclaré résolu.
+  const ordinal = h.replace('R. 243-59 et R. 244-3', 'R. 243-59 (2e, 3e et 7e alinéa) et R. 244-3')
+  const otext = normalizeLegalText(ordinal)
+  const os = { ...s, dateDebut: '1988-07-01', html: ordinal, text: otext, sha256: sha256Hex(otext) }
+  expect(rendre(os, form, { ...options, cibles }).content).toContain(
+    'R243-59 : renvoi non résolu (identité temporelle de subdivision à vérifier)',
+  )
+  expect(rendre(os, form, { ...options, cibles }).content).not.toContain('R243-59 = LEGIARTI')
+  expect(rendre({ ...os, dateDebut: '2021-01-01' }, form, { ...options, cibles }).content).toContain(
+    'R243-59 = LEGIARTI000000000001',
+  )
   // Une raison qui nie une appréciation ne doit pas ouvrir de traduction.
   const nie = {
     ...form,

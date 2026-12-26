@@ -98,7 +98,7 @@ Le guichet distingue donc quatre états, visibles sur [`/travail`](https://bugde
 
 Une règle non chiffrée garde les personnes visées, la condition, l'effet et les dispositions nommées, recopiées du texte.
 Quand LEGI relie sans doute possible une disposition citée à un article en vigueur, la fiche écrit son identifiant et sa date de version.
-Au moindre doute (deux codes possibles, version passée), elle écrit « renvoi non résolu ».
+Au moindre doute (deux codes possibles, version passée), elle écrit « renvoi non résolu ». Une mention d’alinéa attachée à ce renvoi, dont la version cible est postérieure à la source (ou de date inconnue), garde le marqueur « identité temporelle de subdivision à vérifier » : le numéro courant ne garantit pas le même passage. Voir [le balayage des renvois temporels](notes/sweep.md#renvoi-temporel).
 
 Si des critiques se contredisent six fois de suite sur une telle fiche, elle est mise en pause (`priority` -4) : ni publiée, ni
 exclue. L'orchestrateur tranche en relisant les critiques, gardées dans `work_error`.

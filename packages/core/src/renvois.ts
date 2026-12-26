@@ -101,3 +101,34 @@ export function resoudre(cle: string, texte: string, textId: string, cibles: Cib
   })
   return mentions.length > 0 && sures ? cible : null
 }
+
+const SUBDIVISION_AVANT =
+  /(?:\balinéas?(?:\s+(?:du|de la|de l')\s*(?:[IVX]+|\d+°|[a-z])){0,5}\s+(?:de l'article|des articles)\s*)$/iu
+const SUBDIVISION_APRES =
+  /^\s*\([^()]{0,256}\balinéas?\b[^()]{0,256}\)|^,?\s*alinéas?\s+(?:\d|premier|second|dernier)/iu
+
+/** Le guichet ne lit pas encore l'historique des subdivisions au dépôt. Une mention d'alinéa
+ * attachée à cette référence et une version cible postérieure (ou sans date) ne permettent
+ * donc pas d'affirmer que l'identité du passage est restée la même. Une autre référence du
+ * segment, sans subdivision, conserve sa résolution par article.
+ */
+export function subdivisionTemporelleALire(
+  cle: string,
+  texte: string,
+  dateSource: string | null,
+  dateCible: string | null,
+): boolean {
+  if (dateSource && dateCible && dateSource >= dateCible) return false
+  const t = propre(texte)
+  for (const m of t.matchAll(UNE)) {
+    if (cles(m[0])[0] !== cle) continue
+    if (SUBDIVISION_AVANT.test(t.slice(0, m.index)) || SUBDIVISION_APRES.test(t.slice(m.index + m[0].length)))
+      return true
+    // Un préfixe commun à une énumération peut qualifier chaque article qui y figure.
+    for (const group of t.matchAll(LISTE)) {
+      if (m.index < group.index || m.index >= group.index + group[0].length) continue
+      if (SUBDIVISION_AVANT.test(t.slice(0, group.index) + 'articles ')) return true
+    }
+  }
+  return false
+}

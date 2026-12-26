@@ -42,6 +42,11 @@ export function dossierEntry(
     return ref ? [`[${markdown(unit)}](${ref.url})`] : []
   })
   const type = FINDING_TYPES.find((type) => type === row.type)
+  const question =
+    row.certificate.subtype === 'subdivision_deplacee'
+      ? 'Le renvoi maintenu au rang littéral est-il voulu après l’acte modificatif, ou vise-t-il toujours le passage textuel antérieur ? Les dispositions transitoires changent-elles cette lecture ?'
+      : (type && questions[type]) ||
+        'Le constat du certificat justifie-t-il un verdict de défaut du texte ou de lacune ? Quel motif le justifie ?'
   const verdict =
     typeof reproduction.verdict === 'string' ? markdown(reproduction.verdict) : 'absent du certificat'
   return [
@@ -67,7 +72,7 @@ export function dossierEntry(
           '',
         ])
       : ['Aucun extrait dans le certificat.', '']),
-    `**Question à trancher** · ${(type && questions[type]) || 'Le constat du certificat justifie-t-il un verdict de défaut du texte ou de lacune ? Quel motif le justifie ?'}`,
+    `**Question à trancher** · ${question}`,
     '',
   ].join('\n')
 }

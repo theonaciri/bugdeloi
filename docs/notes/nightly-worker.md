@@ -6,7 +6,7 @@ Chaque nuit à 03:30 (Europe/Paris, +0–15 min aléatoires), `bugdeloi-nightly.
 
 1. `ingest legi --incremental --reproject` (incréments DILA, puis reprojection de l'arbre daté) ;
 2. `sweep run` (détecteurs déterministes par défaut), puis un passage par détecteur de texte à la demande
-   (`renvoi-subdivision`, `decret-attendu`). Un passage qui échoue n'empêche pas les suivants ; le service
+   (`renvoi-subdivision`, `decret-attendu`, `renvoi-temporel`). Un passage qui échoue n'empêche pas les suivants ; le service
    finit alors en échec. Un constat est compté et affiché dès sa détection, avec son étape et son indice
    (AGENTS.md §4.4, décision du 04/12/2026). Un constat `candidate` ou `reproduced` que le même détecteur, à
    la même version, ne produit plus sur une source couverte est retiré (`withdrawn`, motif `source_change`) :

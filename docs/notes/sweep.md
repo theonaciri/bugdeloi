@@ -142,6 +142,69 @@ Une borne échue peut encore régir des situations en cours, notamment des droit
 contentieux. Les statistiques distinguent les articles par sous-type et par indice. Un article
 porteur des deux sous-types peut être compté sous deux indices.
 
+<a name="renvoi-temporel"></a>
+
+## Renvois ordinaux déplacés entre versions (`renvoi-temporel@1.0.0`)
+
+```sh
+bun packages/sweep/src/cli.ts run --detectors renvoi-temporel --dry-run --json
+bun test packages/sweep/src/detectors/renvoi-temporel.test.ts
+```
+
+Un rang n'est pas un identifiant de passage. Le détecteur à la demande `renvoi-temporel`
+(séparé de `renvoi-subdivision`, exécuté aussi au balayage nocturne) cherche des alinéas absolus :
+préfixes « au septième alinéa de l'article … », listes « aux 2e et 7e alinéas … » et
+incises postfixées « articles R. … (2e, 7e alinéa), R. … (1er alinéa) ». Pour chaque cible :
+
+1. Résolution en code et numéro uniques, à la date de début de la version **citante**, puis à
+   la date de projection du code. Les versions de la lignée cible doivent rester contiguës et
+   porter le même numéro ; le texte source ne doit pas avoir été remanié.
+2. Le passage situé au rang cité à la première date est identifié par ses mots exacts
+   (normalisation LEGI, empreinte SHA-256), **pas** par son numéro ni une similarité LLM.
+   Ce contenu doit exister une fois et une seule dans chacune des versions intermédiaires.
+3. À la projection, le même passage unique doit se retrouver à un **autre rang**, et le rang
+   littéral doit encore exister mais porter un autre texte. Le candidat
+   `NUMEROTATION/subdivision_deplacee` conserve le texte et le rang de ces deux passages,
+   les identifiants, dates, empreintes du texte et du HTML de toute la chaîne, les liens
+   de provenance LEGI disponibles et la référence historique de la source. Le certificat
+   suit le protocole de rejeu standard du sweep.
+
+Le constat est un indice moyen de possible renvoi devenu inadéquat, **pas une correction
+juridique** : un renvoi peut volontairement être dynamique ; la date LEGI n'est pas une
+preuve autonome de l'intention de l'auteur, et les actes modificatifs et règles transitoires
+externes restent à examiner. Aucun article ou chemin n'est réécrit. Le système s'abstient
+(incomplet, pas une absence d'anomalie) si une version intermédiaire/empreinte manque, si
+un niveau est ambigu, si la source a changé, si les textes datés se chevauchent ou laissent
+un trou, si un ancien paragraphe disparaît ou se répète, si un numéro est réutilisé dans
+une autre lignée ou si un indice historique/transitoire est rencontré. Les tableaux, listes,
+coupures incertaines, plages, alinéas relatifs et sous-portées ne sont pas résolus par ce
+premier détecteur. Une modification au même rang sans correspondance unique n'est pas
+qualifiée de déplacement. Seuls les segments `p` ou les anciens doubles sauts LEGI `br`
+dont la lecture est non ambiguë sont retenus ; ce n'est pas une grammaire complète du droit.
+
+**Coût et fraîcheur.** Un premier passage ne lit que les textes citants en vigueur et les
+métadonnées de versions déjà dans le contexte. Les seules anciennes versions à charger
+sont celles des lignées qui intéressent ces renvois (une déduplication globale par
+LEGIARTI, lots de 400). Elles sont lues dans une transaction REPEATABLE READ, après vérification
+de tous les états `legi_state` (y compris `xmin`) et des métadonnées de chaque version lue par
+rapport à l'instantané de départ ; une ingestion concurrente fait échouer le détecteur plutôt
+que de mélanger deux lots. La segmentation est mémorisée par version pendant le scan.
+Aucun appel LLM, aucun accès aux anciennes versions étrangères aux références analysées.
+Le temps du balayage historique sur toute la base de production reste à mesurer.
+
+**Cas réel reproductible.** CSS R742-21-4 ([version LEGI du 01/07/1988](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006752540))
+cite les 2e, 3e, 4e, 5e et 7e alinéas de R742-6. Dans la lignée de ce dernier (1985,
+2011, 2017 puis 2019), le passage au rang 7 relatif au paiement préalable des cotisations
+reste textuellement identique et devient le rang 8, lorsque le décret n°2018-1255,
+[article 1, 16°](https://www.legifrance.gouv.fr/eli/decret/2018/12/27/2018-1255/jo/article_1),
+insère après le sixième alinéa un passage relatif aux apprentis en mobilité dans l'UE
+(entrée en vigueur 01/01/2019). Le test épingle les quatre versions LEGI réelles et le
+texte citant ; les autres articles cités ne sont pas inclus dans ce contexte de test.
+Le guichet ne déclare plus résolue une mention d'alinéa dont la cible n'a pas de date
+de version ou a une date postérieure à la rédaction source : il affiche
+« renvoi non résolu (identité temporelle de subdivision à vérifier) » sans présumer le
+résultat de ce balayage. La preuve juridique de la portée de ces passages reste distincte.
+
 <a name="renvois-vers-des-subdivisions"></a>
 
 ## Renvois vers des subdivisions (`renvoi-subdivision@1.0.9`)
