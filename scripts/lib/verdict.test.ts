@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { generateKeyPairSync } from 'node:crypto'
-import { avisEnVigueur, CLES, lireVerdict, signer, type Verdict } from './verdict.ts'
+import { avisEnVigueur, CLES, lireVerdict, type Revue, signer, type Verdict } from './verdict.ts'
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519')
 const privee = privateKey.export({ format: 'pem', type: 'pkcs8' }).toString()
@@ -50,23 +50,33 @@ test('un verdict cité, indenté, suivi de texte ou en double ne vaut rien', () 
 })
 
 test('l’avis le plus récemment signé est en vigueur, et une tentative illisible le suspend', () => {
-  const avis = (...corps: string[]) =>
+  // Chaque revue est déposée une heure après la précédente, à partir de 20 h.
+  const avis = (...corps: (string | Revue)[]) =>
     avisEnVigueur(
-      corps.map((body) => ({ body })),
+      corps.map((c, i) => ({
+        submittedAt: `2026-12-26T${20 + i}:00:30Z`,
+        ...(typeof c === 'string' ? { body: c } : c),
+      })),
       { depot: base.depot, pr: 7, famille: 'openai' },
       cles,
     )?.verdict.avis ?? null
+  const illisible = 'BugDeLoi-Local-Review: openai'
   const contre = pied({ avis: 'defavorable', date: '2026-12-26T21:00:00Z' })
   const ensuite = pied({ date: '2026-12-26T22:00:00Z' })
   expect(avis(pied(), 'Merci, je relis demain.')).toBe('favorable')
   expect(avis(pied(), contre)).toBe('defavorable')
   // Republier l'ancien avis favorable n'efface pas l'avis défavorable.
   expect(avis(pied(), contre, pied())).toBe('defavorable')
-  expect(avis(contre, ensuite)).toBe('favorable')
-  expect(avis(pied(), 'BugDeLoi-Local-Review: openai')).toBeNull()
-  expect(avis(pied(), 'BugDeLoi-Local-Review: openai', pied())).toBeNull()
-  expect(avis(pied(), 'BugDeLoi-Local-Review: openai', ensuite)).toBe('favorable')
+  expect(avis(pied(), contre, ensuite)).toBe('favorable')
   expect(avis(pied({ avis: 'defavorable' }), pied())).toBe('defavorable')
+  // Une tentative illisible borne tout ce qui a été signé avant elle, où que ce soit publié.
+  expect(avis(pied(), illisible)).toBeNull()
+  expect(avis(illisible, pied({ date: '2026-12-26T19:00:00Z' }))).toBeNull()
+  expect(avis(pied(), illisible, pied({ date: '2026-12-26T20:30:00Z' }))).toBeNull()
+  expect(avis(pied(), illisible, ensuite)).toBe('favorable')
+  // Une date manquante ou un avis daté du futur ne permet aucune conclusion.
+  expect(avis(pied(), { body: illisible, submittedAt: null }, ensuite)).toBeNull()
+  expect(avis({ body: pied(), submittedAt: '2026-12-26T19:00:00Z' })).toBeNull()
 })
 
 test('aucune clé publique ne sert à deux familles', () => {

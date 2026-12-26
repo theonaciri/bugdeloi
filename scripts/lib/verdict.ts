@@ -78,26 +78,45 @@ export function lireVerdict(
   }
 }
 
+export interface Revue {
+  body: string
+  commit?: { oid: string } | null
+  submittedAt?: string | null
+  /** Date de la dernière modification du corps ; vide s'il est d'origine. */
+  lastEditedAt?: string | null
+}
+/** Écart admis entre l'horloge du relecteur et celle de GitHub. */
+const HORLOGE_MS = 10 * 60_000
+
 /**
- * Avis en vigueur d'une famille sur une PR, tous commits confondus : l'appelant contrôle le commit retenu. Revues données dans l'ordre de publication. La date signée départage : republier un
- * ancien avis favorable n'efface pas l'avis défavorable qui l'a suivi. Une tentative illisible publiée après lui le suspend.
+ * Avis en vigueur d'une famille sur une PR, tous commits confondus : l'appelant contrôle le commit retenu. La date signée départage :
+ * republier un ancien avis favorable n'efface pas l'avis défavorable qui l'a suivi.
  *
- * Le compte partagé peut réécrire le corps d'une revue, mais GitHub garde la date de modification et n'efface pas une revue déposée. Une
- * revue modifiée ne vaut donc plus rien et suspend l'avis : elle a pu contenir une révocation.
+ * Une revue illisible ou modifiée a pu contenir une révocation. Sa date de modification, ou de dépôt, devient une borne : seul un avis
+ * signé strictement après elle compte, quel que soit l'ordre de publication. Sans date, rien ne compte. Le compte partagé peut réécrire
+ * le corps d'une revue, mais GitHub garde la date de modification et n'efface pas une revue déposée.
  */
-export function avisEnVigueur<
-  T extends { body: string; commit?: { oid: string } | null; lastEditedAt?: string | null },
->(
+export function avisEnVigueur<T extends Revue>(
   revues: readonly T[],
   cible: { depot: string; pr: number; famille: string },
   cles: Readonly<Record<string, readonly string[]>> = CLES,
 ): { verdict: Verdict; revue: T } | null {
   let retenu: { verdict: Verdict; revue: T } | null = null
-  let suspendu = false
+  let borne = Number.NEGATIVE_INFINITY
+  const instant = (d: string | null | undefined) => {
+    const t = Date.parse(d ?? '')
+    return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t
+  }
   for (const revue of revues) {
     const verdict = revue.lastEditedAt ? null : lireVerdict(revue.body, cles)
-    if (!verdict) {
-      if (revue.lastEditedAt || tenteUnVerdict(revue.body)) suspendu = true
+    // Un avis daté du futur l'emporterait sur toute révocation à venir.
+    if (!verdict || Date.parse(verdict.date) > instant(revue.submittedAt) + HORLOGE_MS) {
+      if (verdict || revue.lastEditedAt || tenteUnVerdict(revue.body))
+        borne = Math.max(
+          borne,
+          instant(revue.submittedAt),
+          revue.lastEditedAt ? instant(revue.lastEditedAt) : 0,
+        )
       continue
     }
     if (
@@ -111,9 +130,7 @@ export function avisEnVigueur<
     if (retenu && verdict.date < retenu.verdict.date) continue
     // À date égale, l'avis défavorable l'emporte.
     if (retenu && verdict.date === retenu.verdict.date && retenu.verdict.avis === 'defavorable') continue
-    // Seul un avis plus récent que le précédent lève la suspension.
-    if (!retenu || verdict.date > retenu.verdict.date) suspendu = false
     retenu = { verdict, revue }
   }
-  return suspendu ? null : retenu
+  return retenu && Date.parse(retenu.verdict.date) > borne ? retenu : null
 }

@@ -464,6 +464,7 @@ test('un train relu pendant le passage n’est pas fermé', () => {
             ...revue,
             state: 'COMMENTED',
             commit: { oid: SHA },
+            submittedAt: '2026-12-26T20:01:00Z',
             body: `${body}\n\n${pied({ commit: SHA })}`,
             comments: { totalCount: 0 },
           },
@@ -553,6 +554,7 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
     commit?: string
     authorAssociation?: string
     lastEditedAt?: string
+    submittedAt?: string
   }
   const pr = (...revues: Revue[]) =>
     ({
@@ -581,15 +583,25 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
       },
       files: page([{ path: a, changeType: 'ADDED' }]),
       reviews: page(
-        revues.map(({ body, n = 0, commit = SHA, authorAssociation = 'OWNER', lastEditedAt }) => ({
-          body,
-          lastEditedAt,
-          state: 'COMMENTED',
-          authorAssociation,
-          author: { login: 'theonaciri' },
-          commit: { oid: commit },
-          comments: { totalCount: n },
-        })),
+        revues.map(
+          ({
+            body,
+            n = 0,
+            commit = SHA,
+            authorAssociation = 'OWNER',
+            lastEditedAt,
+            submittedAt = '2026-12-26T21:00:00Z',
+          }) => ({
+            body,
+            lastEditedAt,
+            submittedAt,
+            state: 'COMMENTED',
+            authorAssociation,
+            author: { login: 'theonaciri' },
+            commit: { oid: commit },
+            comments: { totalCount: n },
+          }),
+        ),
       ),
       reviewThreads: page([]),
     }) as unknown as Parameters<typeof lireTrain>[0]
@@ -627,7 +639,14 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
   const reecrite = { body: 'Relecture à compléter.', lastEditedAt: '2026-12-26T21:30:00Z' }
   expect(action(['meta'], { body: avis() }, reecrite)).toBe('attendre')
   expect(action(['meta'], { body: avis(), lastEditedAt: '2026-12-26T21:30:00Z' })).toBe('attendre')
-  expect(action(['meta'], reecrite, { body: avis() })).toBe('fusionner')
+  // Relevé par Dot : un favorable signé avant la modification, mais publié après, la levait.
+  expect(action(['meta'], reecrite, { body: avis() })).toBe('attendre')
+  const contre = { body: 'Relecture à compléter.', lastEditedAt: '2026-12-26T21:30:00Z' }
+  expect(action(['meta'], { body: avis() }, contre, { body: avis({ date: '2026-12-26T20:30:00Z' }) })).toBe(
+    'attendre',
+  )
+  const apres = { body: avis({ date: '2026-12-26T21:31:00Z' }), submittedAt: '2026-12-26T21:32:00Z' }
+  expect(action(['meta'], { body: avis() }, contre, apres)).toBe('fusionner')
   // Sans clé enregistrée, personne n'autorise rien.
   expect(lireTrain(pr({ body: avis() }), [a], [], ['meta'], {}).relectures).toEqual([])
 })

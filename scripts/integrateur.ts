@@ -304,6 +304,7 @@ type NoeudPr = {
     comments?: { totalCount: number }
     /** Date de la dernière modification du corps ; vide s'il est d'origine. */
     lastEditedAt?: string | null
+    submittedAt?: string | null
   }>
   reviewThreads: Page<{
     id: string
@@ -317,7 +318,7 @@ const CHAMPS = `number state headRefOid mergedAt headRefName baseRefName isCross
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
     ... on CheckRun{name status conclusion checkSuite{workflowRun{databaseId}}} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path changeType}}
-  reviews(first:100){totalCount nodes{body lastEditedAt state authorAssociation author{login} commit{oid} comments{totalCount}}}
+  reviews(first:100){totalCount nodes{body submittedAt lastEditedAt state authorAssociation author{login} commit{oid} comments{totalCount}}}
   reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
 
 /** PR du dépôt, vers main, dont la branche est un train enregistré. Toute autre PR est ignorée. */
