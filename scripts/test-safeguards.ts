@@ -95,14 +95,38 @@ const NO_SHEET = [
   'css/decrets-simples/livre8/titre4/chapitre6/article_d846-1.catala_fr',
 ]
 
+/**
+ * Une traduction qui cite une fiche dépassée est refusée dès qu'elle change, avant que son texte soit comparé. L'altérer
+ * n'éprouve donc pas la comparaison du texte : l'échantillon l'écarte.
+ */
+export function suitSaFiche(raw: string, fiches: string[]): boolean {
+  const id = /\|(LEGIARTI\d+)\s*$/m.exec(raw)?.[1]
+  const cite = Number(/Interface `[^`]+@v(\d+)`/.exec(raw)?.[1] ?? 1)
+  const versions = fiches.flatMap((f) => {
+    const v = /^(LEGIARTI\d+)(?:\.v(\d+))?\.md$/.exec(f)
+    return v?.[1] === id ? [Number(v?.[2] ?? 1)] : []
+  })
+  return versions.every((v) => v <= cite)
+}
+
 function corpusMutants(corpus: string): Mutant[] {
+  const fiches = Array.from(new Bun.Glob('*.md').scanSync({ cwd: join(corpus, 'analyses') }))
+  const parArticle = new Map<string, string[]>()
+  for (const f of fiches) {
+    const id = f.split('.')[0] as string
+    parArticle.set(id, [...(parArticle.get(id) ?? []), f])
+  }
   const files = Array.from(new Bun.Glob('**/*.catala_fr').scanSync({ cwd: corpus }))
     .filter((f) => !f.startsWith('interfaces/'))
     .sort()
   const read = (f: string) => readFileSync(join(corpus, f), 'utf8')
   // Échantillon déterministe réparti sur le corpus, plus des fichiers nommés (avec et sans fiche).
   const sample = (count: number, mutate: (raw: string) => string | null) => {
-    const usable = files.filter((f) => mutate(read(f)) !== null)
+    const usable = files.filter((f) => {
+      const raw = read(f)
+      const id = /\|(LEGIARTI\d+)\s*$/m.exec(raw)?.[1] ?? ''
+      return mutate(raw) !== null && suitSaFiche(raw, parArticle.get(id) ?? [])
+    })
     return Array.from({ length: count }, (_, i) => usable[Math.floor((i * usable.length) / count)] as string)
   }
   const family = (
