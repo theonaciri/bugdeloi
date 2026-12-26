@@ -56,7 +56,10 @@ Un quota atteint reporte le travail sans lui coûter d'essai.
 3. Z3 : la règle peut s'appliquer, peut être écartée, et n'en contredit aucune autre de l'article.
 4. Catala et l'évaluateur, écrits séparément, donnent la même réponse sur chaque situation engendrée (seuils, voisins, inconnues).
 5. Des essais d'une **autre famille**, écrits depuis le seul texte, la voient s'appliquer et, si elle a une condition, être écartée.
-6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne inversée doit être rejetée.
+   Ils confirment aussi le genre de l'effet (interdire n'est pas obliger), la personne visée et, pour une valeur, le montant obtenu
+   et le sens de la limite.
+6. **Aucune règle voisine ne passe ces mêmes essais** : une condition ou une exception retirée, une borne décalée, une opération
+   échangée ou une date comptée dans l'autre sens doit être rejetée.
 7. Tous les renvois de ses segments sont résolus et aucune incertitude n'est déclarée.
 
 Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne compte plus comme accord.
@@ -70,6 +73,9 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
 - Une date limite tombant un jour férié, un événement qui n'a pas eu lieu (distinct d'une date inconnue), une liste de personnes, une
   somme sur plusieurs éléments ne sont pas représentés. La fin de mois suit `Date.ajout_arrondi_inférieur`.
 - Les contradictions sont cherchées entre règles d'un même article dont l'effet porte les mêmes mots. Entre articles, rien n'est cherché.
+- Une note de LEGI n'est écartée que si elle est vide ou redit la date d'effet déjà connue. Toute autre bloque les règles de l'article.
+- Une citation d'essai répétée dans le segment sans rang est ignorée : elle ne prouve ni n'infirme rien.
+- Un lot prouve qu'il se rejoue, pas qui l'a écrit : les familles et les essais montrés à l'auteur sont déclarés, non attestés.
 - Une anomalie trouvée vaut pour la représentation. C'est un candidat sur la loi, à confronter au texte.
 
 ## Invariants
