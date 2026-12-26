@@ -107,6 +107,8 @@ export interface Resultat {
   confirme: ('valeur' | 'genre' | 'personne' | 'borne')[]
   /** Faits dont l'essai fait dépendre sa réponse et que la règle ignore, même quand les deux réponses concordent. */
   ignores: string[]
+  /** Règles que cet essai contredit ou met en doute sans qu'on sache dire laquelle des deux lectures est en cause. */
+  doute: string[]
 }
 
 /**
@@ -237,9 +239,11 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
   return essais.map((e, i) => {
     const confirme: Resultat['confirme'] = []
     let ignores: string[] = []
+    let doute: string[] = []
     const rendre = (verdict: Verdict, regles: string[], detail: string, donnees: Donnees = {}): Resultat => ({
       confirme: verdict === 'accord' ? confirme : [],
       ignores,
+      doute,
       essai: i,
       sens: e.attendu,
       verdict,
@@ -258,8 +262,19 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     const mieux = Math.max(...proches.map((x) => x.l))
     // Plusieurs règles peuvent poser le même effet : l'essai demande si l'une d'elles s'applique.
     const regles = proches.filter((x) => x.l >= mieux - 0.05).map((x) => x.r)
-    if (!regles.length)
+    if (!regles.length) {
+      // L'essai vise un effet que rien ne reprend, mais avec les mots d'une règle : il parle peut-être d'elle.
+      const vise = place(e.effet)
+      doute = p.regles
+        .filter((r) =>
+          citationsDe(r, p.faits).some((c) => {
+            const z = place(c)
+            return z !== null && vise !== null && z.s === vise.s && chevauchement(z, vise) > 0
+          }),
+        )
+        .map((r) => r.cle)
       return rendre('regle_absente', [], `« ${e.effet.t} » (${e.effet.s}) n'est l'effet d'aucune règle`)
+    }
     const cles = regles.map((r) => r.cle)
     // Ces trois lectures ne dépendent d'aucune situation : elles se comparent d'abord.
     const genre = e.genre
@@ -399,6 +414,12 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       const freres = essais.filter((x) => x.attendu === 'applicable' && score(x.effet, e.effet) >= 0.5)
       const porte = (x: Essai, o: (typeof orphelins)[number]) =>
         x.situation.some((d) => d.valeur === o.valeur && score(d.cite, o.cite) >= 0.8)
+      const nePorteQueLaPersonne = orphelins.every((o) =>
+        regles.some(
+          (r) => r.destinataire && !restreint(r.destinataire.t) && score(r.destinataire, o.cite) >= 0.5,
+        ),
+      )
+      if (!nePorteQueLaPersonne) doute = cles
       // Tous ensemble, pas un par un : « ni âgé ni invalide » écarte l'effet même si chacun des deux, seul, ne l'écarte pas.
       if (!candidats.length || freres.some((x) => candidats.every((o) => porte(x, o))))
         return rendre('non_concluant', cles, 'l’essai ne change que la personne visée ou l’effet', donnees)

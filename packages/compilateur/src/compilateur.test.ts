@@ -73,6 +73,17 @@ const essai = (
 const src = source(TEXTE)
 const seg = segmenter(src)
 const codes = (p: Proposition, s = src) => controler(p, s, segmenter(s)).map((d) => d.code)
+const etatDe = async (p: Proposition, essais: Essai[], t: Source) => {
+  const g = segmenter(t)
+  return juger(p.regles[0] as Regle, {
+    proposition: p,
+    diagnostics: controler(p, t, g),
+    analyse: await analyser(p),
+    resultats: confronter(p, essais, g),
+    catala: new Set(p.regles.map((r) => r.cle)),
+    rejete: rejeter(p, essais, g, []),
+  }).etat
+}
 const etat = async (p: Proposition, essais: Essai[]) =>
   juger(p.regles[0] as Regle, {
     proposition: p,
@@ -678,6 +689,67 @@ describe('essais à l’aveugle et états', () => {
         expect(r.map((y) => y.verdict)).toEqual(['accord', 'accord', 'condition_absente'])
         expect(r[0]?.ignores).toContain(X)
       })
+    // Relecture openai de 2d620f768.
+    test('un essai qui nie une partie de son propre effet empêche l’admission', async () => {
+      const texte =
+        "L'employeur doit verser une prime au salarié ayant accompli le stage si la convention le prévoit."
+      const effet = c('doit verser une prime au salarié ayant accompli le stage')
+      const [F, X, employeur] = ['la convention le prévoit', 'ayant accompli le stage', c("L'employeur")]
+      const r: Regle = {
+        ...prime,
+        genre: 'obligation',
+        destinataire: employeur,
+        effet,
+        si: { vrai: 'f' },
+        sauf: [],
+        calcul: null,
+      }
+      const p: Proposition = { ...base, faits: [fait('f', F, 'oui_non')], regles: [r] }
+      const cas = (f: boolean, y: boolean): Essai => ({
+        ...essai(null, null, f && y ? 'applicable' : 'non_applicable'),
+        effet,
+        genre: 'obligation',
+        borne: null,
+        personne: employeur,
+        situation: [
+          { cite: c(F), valeur: f },
+          { cite: c(X), valeur: y },
+        ],
+      })
+      expect(await etatDe(p, [cas(true, true), cas(false, true), cas(true, false)], source(texte))).toBe(
+        'a_eprouver',
+      )
+    })
+    test('une formule contredite empêche l’admission, même citée comme un autre effet', async () => {
+      const texte = source('Le solde est égal au montant dû diminué du montant versé.')
+      const p = (x: string, y: string): Proposition => ({
+        ...base,
+        faits: [fait('a', 'montant dû', 'montant'), fait('b', 'montant versé', 'montant')],
+        regles: [
+          {
+            ...prime,
+            effet: c('Le solde'),
+            destinataire: null,
+            si: null,
+            sauf: [],
+            calcul: { moins: [{ fait: x }, { fait: y }] },
+          },
+        ],
+      })
+      const cas = (effet: string, a: string, b: string, resultat: string): Essai => ({
+        ...essai(null, null, 'applicable', resultat),
+        effet: c(effet),
+        personne: null,
+        situation: [
+          { cite: c('montant dû'), valeur: a },
+          { cite: c('montant versé'), valeur: b },
+        ],
+      })
+      const formule = 'est égal au montant dû diminué du montant versé'
+      const l = [cas('Le solde', '100', '100', '0'), cas(formule, '100', '20', '80')]
+      expect(await etatDe(p('b', 'a'), l, texte)).toBe('a_eprouver')
+      expect(await etatDe(p('a', 'b'), [cas('Le solde', '100', '20', '80')], texte)).toBe('admise')
+    })
     test('genre seulement voisin', async () => {
       expect(
         await admise('Le maire doit agir.', { ...maire, genre: 'statut', effet: c('doit agir') }, agir),

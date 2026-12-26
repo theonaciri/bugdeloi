@@ -57,7 +57,7 @@ const bouchon = (a: Dossier['attente'][number], i: number): Regle => ({
 /** États et motifs qu'une règle en attente peut déclarer. Ils sont annoncés, pas rejoués : leurs essais ne sont pas publiés. */
 const EN_ATTENTE = ETATS.filter((e) => e !== 'admise')
 const MOTIF = new RegExp(
-  `^(?:${[...CODES, 'MORTE', 'SANS_FREIN', 'INDECISE', 'CATALA'].join('|')}|CONFLIT avec [a-z0-9_,]+|essai \\d+|Catala non exécuté|aucun essai indépendant (?:ne|n') ?.{5,}|un essai fait dépendre sa réponse de mots que la règle ignore|à relire)$`,
+  `^(?:${[...CODES, 'MORTE', 'SANS_FREIN', 'INDECISE', 'CATALA'].join('|')}|CONFLIT avec [a-z0-9_,]+|essai \\d+|Catala non exécuté|aucun essai indépendant (?:ne|n') ?.{5,}|un essai fait dépendre sa réponse de mots que la règle ignore|un essai fait dépendre sa réponse d'une lecture que la règle n'a pas|à relire)$`,
   'u',
 )
 const attenteLisible = (l: Dossier['attente']) =>

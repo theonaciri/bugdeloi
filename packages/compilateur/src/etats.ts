@@ -95,6 +95,11 @@ export function juger(r: Regle, x: Pieces): Jugement {
       ? ['aucun essai indépendant ne confirme la personne visée']
       : []),
   ]
+  const doutes = x.resultats.filter((e) => e.doute.includes(r.cle))
+  if (doutes.length)
+    manque.push(
+      `un essai fait dépendre sa réponse d'une lecture que la règle n'a pas : ${doutes.map((e) => e.essai).join(', ')}`,
+    )
   const ignores = [...new Set(essais.flatMap((e) => (e.verdict === 'accord' ? e.ignores : [])))]
   if (ignores.length)
     manque.push(`un essai fait dépendre sa réponse de mots que la règle ignore : ${ignores.join(' ; ')}`)
