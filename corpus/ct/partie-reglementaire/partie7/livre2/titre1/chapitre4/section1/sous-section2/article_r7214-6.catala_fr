@@ -1,0 +1,618 @@
+#### Article R7214-6|LEGIARTI000018521366
+
+L'adhésion à un service de santé au travail interentreprises habilité est demandée dans le délai d'un mois à compter de l'engagement du premier salarié.
+
+Interface `AdhésionSantéTravailR7214_6@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération AdhésionSantéTravailR7214_6Engagement:
+  -- EngagementPremierSalariéAbsent
+  -- EngagementPremierSalariéDateInconnue
+  -- PremierSalariéEngagéLe contenu date
+
+déclaration énumération AdhésionSantéTravailR7214_6Demande:
+  -- AucuneDemande
+  -- DemandeSoumiseLe contenu date
+  -- DemandeInconnue
+
+déclaration énumération AdhésionSantéTravailR7214_6FinDeMois:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération AdhésionSantéTravailR7214_6Borne:
+  -- JourAnniversaireInclus
+  -- JourAnniversaireExclu
+
+déclaration énumération AdhésionSantéTravailR7214_6DateLimite:
+  -- DateLimiteDeDemande contenu date
+  -- DateLimiteDeDemandeÀQualifier
+  -- DateLimiteInconnue
+  -- AucuneDateLimite
+
+déclaration énumération AdhésionSantéTravailR7214_6Respect:
+  -- DemandeSoumiseÀTemps
+  -- DemandeSoumiseHorsDélai
+  -- DemandeSoumiseÀQualifier
+  -- DemandeDonnéeInconnue
+  -- AucuneDemandeSoumise
+  -- SansEngagementHorsChamp
+
+déclaration champ d'application AdhésionSantéTravailR7214_6:
+  entrée date_d_application contenu date
+  entrée engagement_du_premier_salarié contenu AdhésionSantéTravailR7214_6Engagement
+  entrée demande_d_adhésion contenu AdhésionSantéTravailR7214_6Demande
+  entrée appréciation_règle_de_fin_de_mois contenu optionnel de AdhésionSantéTravailR7214_6FinDeMois
+  entrée appréciation_borne_du_délai_de_demande contenu optionnel de AdhésionSantéTravailR7214_6Borne
+  résultat date_limite_de_la_demande contenu AdhésionSantéTravailR7214_6DateLimite
+  résultat respect_du_délai_par_la_demande contenu AdhésionSantéTravailR7214_6Respect
+  interne engagement_absent contenu booléen
+  interne engagement_inconnu contenu booléen
+  interne date_engagement contenu optionnel de date
+  interne demande_absente contenu booléen
+  interne demande_inconnue contenu booléen
+  interne date_demande contenu optionnel de date
+  interne limite_inf contenu optionnel de date
+  interne limite_sup contenu optionnel de date
+  interne debordement contenu booléen
+  interne fin_absente contenu booléen
+  interne fin_premier_possible contenu booléen
+  interne fin_dernier_possible contenu booléen
+  interne borne_inclus_possible contenu booléen
+  interne borne_exclu_possible contenu booléen
+  interne limite_choisie contenu optionnel de date
+  interne temps_inf_inclus contenu booléen
+  interne temps_inf_exclu contenu booléen
+  interne temps_sup_inclus contenu booléen
+  interne temps_sup_exclu contenu booléen
+  interne toutes_temps contenu booléen
+  interne toutes_hors contenu booléen
+
+champ d'application AdhésionSantéTravailR7214_6:
+  # Article R7214-6, LEGIARTI000018521366 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7214-6, A1 : Aucun engagement du premier salarié.
+  définition engagement_absent égal à
+    (selon engagement_du_premier_salarié sous forme
+    -- EngagementPremierSalariéAbsent : vrai
+    -- n'importe quel : faux)
+
+  # Article R7214-6, A1 : Engagement à date inconnue.
+  définition engagement_inconnu égal à
+    (selon engagement_du_premier_salarié sous forme
+    -- EngagementPremierSalariéDateInconnue : vrai
+    -- n'importe quel : faux)
+
+  # Article R7214-6, A1 : Date d'engagement quand elle est connue.
+  définition date_engagement égal à
+    (selon engagement_du_premier_salarié sous forme
+    -- PremierSalariéEngagéLe contenu d : Présent contenu d
+    -- n'importe quel : Absent)
+
+  # Article R7214-6, A1 : Aucune demande d'adhésion.
+  définition demande_absente égal à
+    (selon demande_d_adhésion sous forme
+    -- AucuneDemande : vrai
+    -- n'importe quel : faux)
+
+  # Article R7214-6, A1 : État de la demande inconnu.
+  définition demande_inconnue égal à
+    (selon demande_d_adhésion sous forme
+    -- DemandeInconnue : vrai
+    -- n'importe quel : faux)
+
+  # Article R7214-6, A1 : Date de la demande quand elle est connue.
+  définition date_demande égal à
+    (selon demande_d_adhésion sous forme
+    -- DemandeSoumiseLe contenu d : Présent contenu d
+    -- n'importe quel : Absent)
+
+  # Article R7214-6, A1 : Un mois après l'engagement, arrondi au dernier jour du mois suivant si le quantième n'y existe pas.
+  définition limite_inf égal à
+    (selon date_engagement sous forme
+    -- Présent contenu v : Présent contenu (Date.ajout_arrondi_inférieur de v, 1 mois)
+    -- Absent : Absent)
+
+  # Article R7214-6, A1 : Quantième absent du mois suivant : l'aller-retour d'un mois ne rend pas la date d'engagement.
+  définition debordement égal à
+    (selon date_engagement sous forme
+    -- Présent contenu v : (Date.soustraction_arrondi_inférieur de (Date.ajout_arrondi_inférieur de v, 1 mois), 1 mois) != v
+    -- Absent : faux)
+
+  # Article R7214-6, A1 : Lecture premier jour du mois suivant : lendemain du dernier jour en cas de débordement, même jour anniversaire sinon.
+  définition limite_sup égal à
+    (selon limite_inf sous forme
+    -- Présent contenu v : Présent contenu (si debordement alors Date.ajout_arrondi_inférieur de v, 1 jour sinon v)
+    -- Absent : Absent)
+
+  # Article R7214-6, A1 : Règle de fin de mois non choisie.
+  définition fin_absente égal à
+    (selon appréciation_règle_de_fin_de_mois sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+
+  # Article R7214-6, A1 : Lecture dernier jour possible si choisie ou non choisie.
+  définition fin_dernier_possible égal à
+    (selon appréciation_règle_de_fin_de_mois sous forme
+    -- Présent contenu v : v = DernierJourDuMois
+    -- Absent : vrai)
+
+  # Article R7214-6, A1 : Lecture premier jour possible si choisie ou non choisie.
+  définition fin_premier_possible égal à
+    (selon appréciation_règle_de_fin_de_mois sous forme
+    -- Présent contenu v : v = PremierJourDuMoisSuivant
+    -- Absent : vrai)
+
+  # Article R7214-6, A1 : Borne incluse possible si choisie ou non choisie.
+  définition borne_inclus_possible égal à
+    (selon appréciation_borne_du_délai_de_demande sous forme
+    -- Présent contenu v : v = JourAnniversaireInclus
+    -- Absent : vrai)
+
+  # Article R7214-6, A1 : Borne exclue possible si choisie ou non choisie.
+  définition borne_exclu_possible égal à
+    (selon appréciation_borne_du_délai_de_demande sous forme
+    -- Présent contenu v : v = JourAnniversaireExclu
+    -- Absent : vrai)
+
+  # Article R7214-6, A1 : Date limite déterminée quand la lecture de fin de mois la fixe ou qu'il n'y a pas de débordement.
+  définition limite_choisie égal à
+    si debordement et fin_absente alors Absent
+    sinon si fin_premier_possible et non fin_dernier_possible alors limite_sup
+    sinon limite_inf
+
+  # Article R7214-6, A1 : Date limite : aucune sans engagement, inconnue si engagement sans date, à qualifier si fin de mois divergente, sinon fixée.
+  définition date_limite_de_la_demande égal à
+    si engagement_absent alors AucuneDateLimite
+    sinon si engagement_inconnu alors DateLimiteInconnue
+    sinon (selon limite_choisie sous forme
+      -- Présent contenu d : DateLimiteDeDemande contenu d
+      -- Absent : DateLimiteDeDemandeÀQualifier)
+
+  # Article R7214-6, A1 : Demande à temps sous une combinaison de lectures : borne incluse au plus tard le jour anniversaire, borne exclue strictement avant.
+  définition temps_inf_inclus égal à
+    (selon date_demande sous forme
+      -- Présent contenu d : (selon limite_inf sous forme
+        -- Présent contenu l : d <= l
+        -- Absent : faux)
+      -- Absent : faux)
+
+  # Article R7214-6, A1 : Demande à temps sous une combinaison de lectures : borne incluse au plus tard le jour anniversaire, borne exclue strictement avant.
+  définition temps_inf_exclu égal à
+    (selon date_demande sous forme
+      -- Présent contenu d : (selon limite_inf sous forme
+        -- Présent contenu l : d < l
+        -- Absent : faux)
+      -- Absent : faux)
+
+  # Article R7214-6, A1 : Demande à temps sous une combinaison de lectures : borne incluse au plus tard le jour anniversaire, borne exclue strictement avant.
+  définition temps_sup_inclus égal à
+    (selon date_demande sous forme
+      -- Présent contenu d : (selon limite_sup sous forme
+        -- Présent contenu l : d <= l
+        -- Absent : faux)
+      -- Absent : faux)
+
+  # Article R7214-6, A1 : Demande à temps sous une combinaison de lectures : borne incluse au plus tard le jour anniversaire, borne exclue strictement avant.
+  définition temps_sup_exclu égal à
+    (selon date_demande sous forme
+      -- Présent contenu d : (selon limite_sup sous forme
+        -- Présent contenu l : d < l
+        -- Absent : faux)
+      -- Absent : faux)
+
+  # Article R7214-6, A1 : À temps sous toutes les combinaisons de lectures admises.
+  définition toutes_temps égal à
+    (non fin_dernier_possible ou ((non borne_inclus_possible ou temps_inf_inclus) et (non borne_exclu_possible ou temps_inf_exclu)))
+    et (non fin_premier_possible ou ((non borne_inclus_possible ou temps_sup_inclus) et (non borne_exclu_possible ou temps_sup_exclu)))
+
+  # Article R7214-6, A1 : Hors délai sous toutes les combinaisons : aucune combinaison ne donne à temps.
+  définition toutes_hors égal à
+    (non fin_dernier_possible ou ((non borne_inclus_possible ou non temps_inf_inclus) et (non borne_exclu_possible ou non temps_inf_exclu)))
+    et (non fin_premier_possible ou ((non borne_inclus_possible ou non temps_sup_inclus) et (non borne_exclu_possible ou non temps_sup_exclu)))
+
+  # Article R7214-6, A1 : Respect : hors champ sans engagement, aucune demande, donnée inconnue, sinon unanimité des lectures ou à qualifier.
+  définition respect_du_délai_par_la_demande égal à
+    si engagement_absent alors SansEngagementHorsChamp
+    sinon si demande_absente alors AucuneDemandeSoumise
+    sinon si engagement_inconnu ou demande_inconnue alors DemandeDonnéeInconnue
+    sinon si toutes_temps alors DemandeSoumiseÀTemps
+    sinon si toutes_hors alors DemandeSoumiseHorsDélai
+    sinon DemandeSoumiseÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6VeilleAnniversaire:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6VeilleAnniversaire:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement 15 mai, demande 14 juin : à temps dans les deux bornes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-14|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-06-15|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀTemps))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6JourAnniversaireInclus:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6JourAnniversaireInclus:
+  # Cas d'essai synthétique (Article R7214-6) : Demande le 15 juin, borne incluse : à temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-15|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Présent contenu JourAnniversaireInclus
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-06-15|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀTemps))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6JourAnniversaireExclu:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6JourAnniversaireExclu:
+  # Cas d'essai synthétique (Article R7214-6) : Demande le 15 juin, borne exclue : hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-15|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Présent contenu JourAnniversaireExclu
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-06-15|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseHorsDélai))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6JourAnniversaireNonChoisi:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6JourAnniversaireNonChoisi:
+  # Cas d'essai synthétique (Article R7214-6) : Demande le 15 juin sans borne choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-15|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-06-15|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀQualifier))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6LendemainAnniversaire:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6LendemainAnniversaire:
+  # Cas d'essai synthétique (Article R7214-6) : Demande le 16 juin : hors délai dans les deux bornes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-16|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-06-15|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseHorsDélai))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisDernierJour:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisDernierJour:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement 31 janvier, dernier jour : limite 28 février, demande ce jour-là borne incluse à temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-01-31|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-02-28|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu DernierJourDuMois
+  définition cas.appréciation_borne_du_délai_de_demande égal à Présent contenu JourAnniversaireInclus
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-02-28|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀTemps))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisPremierJour:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisPremierJour:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement 31 janvier, premier jour suivant : limite 1er mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-01-31|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-03-01|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  définition cas.appréciation_borne_du_délai_de_demande égal à Présent contenu JourAnniversaireInclus
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-03-01|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀTemps))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisNonChoisieLimite:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisNonChoisieLimite:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement 31 janvier sans lecture : limite à qualifier, demande 27 février à temps partout.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-01-31|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-02-27|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemandeÀQualifier))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀTemps))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisNonChoisieDivergence:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisNonChoisieDivergence:
+  # Cas d'essai synthétique (Article R7214-6) : Demande 1er mars sans lectures : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-01-31|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-03-01|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemandeÀQualifier))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀQualifier))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisNonChoisieTardive:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6FinDeMoisNonChoisieTardive:
+  # Cas d'essai synthétique (Article R7214-6) : Demande 2 mars : hors délai sous toutes les lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-01-31|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-03-02|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemandeÀQualifier))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseHorsDélai))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6SansEngagement:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6SansEngagement:
+  # Cas d'essai synthétique (Article R7214-6) : Aucun engagement : aucune limite, hors champ même avec demande.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à EngagementPremierSalariéAbsent
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-14|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (AucuneDateLimite))
+  assertion (cas.respect_du_délai_par_la_demande = (SansEngagementHorsChamp))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6EngagementDateInconnue:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6EngagementDateInconnue:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement sans date, demande datée : limite inconnue, donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à EngagementPremierSalariéDateInconnue
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-14|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteInconnue))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6EngagementInconnuSansDemande:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6EngagementInconnuSansDemande:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement sans date, aucune demande : aucune demande soumise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à EngagementPremierSalariéDateInconnue
+  définition cas.demande_d_adhésion égal à AucuneDemande
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteInconnue))
+  assertion (cas.respect_du_délai_par_la_demande = (AucuneDemandeSoumise))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AucuneDemande:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AucuneDemande:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement daté, aucune demande : limite fixée, aucune demande, jamais hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à AucuneDemande
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-06-15|))
+  assertion (cas.respect_du_délai_par_la_demande = (AucuneDemandeSoumise))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6DemandeInconnue:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6DemandeInconnue:
+  # Cas d'essai synthétique (Article R7214-6) : Demande inconnue : donnée inconnue, limite fixée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeInconnue
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-06-15|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6QuantièmeExistantFinSansEffet:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6QuantièmeExistantFinSansEffet:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement 10 mars : limite 10 avril dans les deux lectures de fin de mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-03-10|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-04-09|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-04-10|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀTemps))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleDemandeAvantLaLimite:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleDemandeAvantLaLimite:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement le 15 mai 2026 : délai d'un mois, limite le 15 juin 2026. Demande le 14 juin : à temps quelle que soit la lecture de la borne.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-14|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Présent contenu JourAnniversaireInclus
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-06-15|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀTemps))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleJourAnniversaireInclus:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleJourAnniversaireInclus:
+  # Cas d'essai synthétique (Article R7214-6) : Demande le jour anniversaire 15 juin 2026, borne incluse : encore dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-15|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Présent contenu JourAnniversaireInclus
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀTemps))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleJourAnniversaireExclu:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleJourAnniversaireExclu:
+  # Cas d'essai synthétique (Article R7214-6) : Même demande le 15 juin 2026, borne exclue : hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-15|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Présent contenu JourAnniversaireExclu
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseHorsDélai))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleJourAnniversaireSansLecture:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleJourAnniversaireSansLecture:
+  # Cas d'essai synthétique (Article R7214-6) : Même demande le 15 juin 2026 sans lecture de borne : à qualifier, jamais tranché par la fiche.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-15|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseÀQualifier))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleLendemainDeLaLimiteHorsDelai:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleLendemainDeLaLimiteHorsDelai:
+  # Cas d'essai synthétique (Article R7214-6) : Demande le 16 juin 2026, lendemain de la limite : hors délai dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-05-15|
+  définition cas.demande_d_adhésion égal à DemandeSoumiseLe contenu |2026-06-16|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Présent contenu JourAnniversaireInclus
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeSoumiseHorsDélai))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleAucunEngagementHorsChamp:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleAucunEngagementHorsChamp:
+  # Cas d'essai synthétique (Article R7214-6) : Pas d'engagement du premier salarié : l'article ne s'applique pas, aucune date limite fictive.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à EngagementPremierSalariéAbsent
+  définition cas.demande_d_adhésion égal à AucuneDemande
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (AucuneDateLimite))
+  assertion (cas.respect_du_délai_par_la_demande = (SansEngagementHorsChamp))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleEngagementDateInconnue:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleEngagementDateInconnue:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement eu lieu mais à date inconnue : limite inconnue, aucune demande soumise à juger.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à EngagementPremierSalariéDateInconnue
+  définition cas.demande_d_adhésion égal à AucuneDemande
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteInconnue))
+  assertion (cas.respect_du_délai_par_la_demande = (AucuneDemandeSoumise))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleFinDeMoisSansLecture:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleFinDeMoisSansLecture:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement le 31 janvier 2026 : février n'a pas de 31. Sans lecture de fin de mois, la limite est à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-01-31|
+  définition cas.demande_d_adhésion égal à AucuneDemande
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemandeÀQualifier))
+  assertion (cas.respect_du_délai_par_la_demande = (AucuneDemandeSoumise))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleFinDeMoisDernierJour:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleFinDeMoisDernierJour:
+  # Cas d'essai synthétique (Article R7214-6) : Lecture DernierJourDuMois : la limite est le 28 février 2026 (dernier jour de février, 2026 n'est pas bissextile).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-01-31|
+  définition cas.demande_d_adhésion égal à AucuneDemande
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu DernierJourDuMois
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-02-28|))
+  assertion (cas.respect_du_délai_par_la_demande = (AucuneDemandeSoumise))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleFinDeMoisPremierJourSuivant:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleFinDeMoisPremierJourSuivant:
+  # Cas d'essai synthétique (Article R7214-6) : Lecture PremierJourDuMoisSuivant : la limite est le 1er mars 2026.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-01-31|
+  définition cas.demande_d_adhésion égal à AucuneDemande
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-03-01|))
+  assertion (cas.respect_du_délai_par_la_demande = (AucuneDemandeSoumise))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleQuantiemeExistantSansLecture:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleQuantiemeExistantSansLecture:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement le 10 mars 2026 : le 10 avril existe, les deux lectures de fin de mois donnent la même limite, sans appréciation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-03-10|
+  définition cas.demande_d_adhésion égal à AucuneDemande
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-04-10|))
+  assertion (cas.respect_du_délai_par_la_demande = (AucuneDemandeSoumise))
+
+#[test]
+déclaration champ d'application TestAdhésionSantéTravailR7214_6AveugleDemandeInconnue:
+  cas champ d'application AdhésionSantéTravailR7214_6
+
+champ d'application TestAdhésionSantéTravailR7214_6AveugleDemandeInconnue:
+  # Cas d'essai synthétique (Article R7214-6) : Engagement le 10 mars 2026, demande dont l'état est inconnu : la limite est calculable, le respect ne l'est pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.engagement_du_premier_salarié égal à PremierSalariéEngagéLe contenu |2026-03-10|
+  définition cas.demande_d_adhésion égal à DemandeInconnue
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.appréciation_borne_du_délai_de_demande égal à Absent
+  assertion (cas.date_limite_de_la_demande = (DateLimiteDeDemande contenu |2026-04-10|))
+  assertion (cas.respect_du_délai_par_la_demande = (DemandeDonnéeInconnue))
+
+```
