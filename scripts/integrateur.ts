@@ -72,6 +72,8 @@ export interface Train {
   attendus: string[]
   /** Fichiers de ce train déjà rendus au guichet. */
   rendus?: string[]
+  /** Une tentative à ce SHA a pu atteindre GitHub sans verdict local. */
+  intentionFusion?: boolean
 }
 
 export type Decision =
@@ -128,6 +130,12 @@ export function decider(train: Train): Decision {
   // Une fiche attendue qui n'est plus dans la PR ne sera pas fusionnée : elle doit repartir.
   const absentes = train.attendus.filter((p) => !train.fichiers.includes(p))
   if (absentes.length > 0) return { action: 'detacher', paths: absentes }
+  if (train.intentionFusion)
+    return {
+      action: 'examiner',
+      raison:
+        'tentative de fusion au même SHA sans verdict certain : PR OPEN ; confirmer le sort de la demande GitHub avant toute relance, ou fermer/changer la tête en connaissance de cause',
+    }
   if (train.remarques.some((r) => !FICHE.test(r.path)))
     return { action: 'examiner', raison: 'une remarque ne vise aucune fiche du train' }
   // Seul CodeRabbit clôt ses propres fils (AGENTS.md §10).
@@ -200,8 +208,13 @@ export const DEPOT = join(RACINE, 'depot')
 const dryRun = process.argv.includes('--dry-run')
 const log = (message: string) => console.log(`[intégrateur] ${message}`)
 
-function commande(args: string[], cwd = DEPOT, tolere = false): { ok: boolean; sortie: string } {
-  const r = Bun.spawnSync(args, { cwd, stdout: 'pipe', stderr: 'pipe', timeout: 120_000 })
+function commande(
+  args: string[],
+  cwd = DEPOT,
+  tolere = false,
+  timeout = 120_000,
+): { ok: boolean; sortie: string } {
+  const r = Bun.spawnSync(args, { cwd, stdout: 'pipe', stderr: 'pipe', timeout })
   const sortie = `${r.stdout.toString()}${r.success ? '' : r.stderr.toString()}`.trim()
   if (!r.success && !tolere) throw new Error(`${args.slice(0, 3).join(' ')} : ${sortie.slice(-600)}`)
   return { ok: r.success, sortie }
@@ -209,12 +222,17 @@ function commande(args: string[], cwd = DEPOT, tolere = false): { ok: boolean; s
 /** Référence exacte de l'image Catala locale, la même que celle de l'éditeur en ligne. */
 const IMAGE = process.env.BDL_CATALA_IMAGE ?? 'localhost/bugdeloi-catala:1.3.2'
 const git = (...args: string[]) => commande(['git', ...args]).sortie
-function graphql<T>(query: string, variables: Record<string, string | number> = {}): T {
+function graphql<T>(query: string, variables: Record<string, string | number> = {}, timeout = 120_000): T {
   const champs = Object.entries(variables).flatMap(([k, v]) => [
     typeof v === 'number' ? '-F' : '-f',
     `${k}=${v}`,
   ])
-  const { sortie } = commande(['gh', 'api', 'graphql', '-f', `query=${query}`, ...champs], RACINE)
+  const { sortie } = commande(
+    ['gh', 'api', 'graphql', '-f', `query=${query}`, ...champs],
+    RACINE,
+    false,
+    timeout,
+  )
   return (JSON.parse(sortie) as { data: T }).data
 }
 
@@ -279,12 +297,13 @@ const CHAMPS = `number state headRefOid mergedAt headRefName baseRefName isCross
   reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
 
 /** PR du dépôt, vers main, dont la branche est un train enregistré. Toute autre PR est ignorée. */
-function lirePr(branche: string): NoeudPr | undefined {
+function lirePr(branche: string, timeout = 120_000): NoeudPr | undefined {
   const [owner, name] = REPO.split('/') as [string, string]
   const data = graphql<{ repository: { pullRequests: { nodes: NoeudPr[] } } }>(
     `query($owner:String!,$name:String!,$branche:String!){repository(owner:$owner,name:$name){
       pullRequests(headRefName:$branche,baseRefName:"main",first:10,orderBy:{field:CREATED_AT,direction:DESC}){nodes{${CHAMPS}}}}}`,
     { owner, name, branche },
+    timeout,
   )
   return data.repository.pullRequests.nodes.find((pr) => !pr.isCrossRepository && pr.headRefName === branche)
 }
@@ -659,7 +678,7 @@ export function memeContenu(depose: string, enPr: string): boolean {
 }
 
 /** État complet d'un train : PR relue sur GitHub, fiches attendues en base, relectures encore valables. */
-async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
+async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train & { depots: Depot[] }> {
   const depots = await depotsDuTrain(branche)
   const rendus = await db
     .select({ path: workSubmission.path })
@@ -683,72 +702,248 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train> {
   })
   return {
     ...train,
+    depots,
+    intentionFusion: depots.some((d) => intention(d.note) === train.head),
     relectures: relecturesValables(train),
     alteres: [...new Set([...train.alteres, ...changes.map((d) => d.path)])],
   }
 }
 
-/**
- * Fiches réellement fusionnées : intégrées, à la date de la fusion et non du constat. Les autres, absentes de la PR,
- * repartent en attente.
- */
-async function consignerFusion(branche: string, numero: number, fichiers: string[], fusion: Date) {
-  const depots = await depotsDuTrain(branche)
-  const [dedans, dehors] = [true, false].map((v) =>
-    depots.filter((d) => fichiers.includes(d.path) === v).map((d) => d.id),
-  ) as [number[], number[]]
-  await db.transaction(async (tx) => {
-    if (dedans.length)
-      await tx
-        .update(workSubmission)
-        .set({ status: 'integree', prNumber: numero, integratedAt: fusion })
-        .where(inArray(workSubmission.id, dedans))
-    if (dehors.length)
-      await tx
-        .update(workSubmission)
-        .set({ status: 'retenue', train: null, prNumber: null })
-        .where(inArray(workSubmission.id, dehors))
-  })
+/** Marqueur persistant d'une tentative : si le processus meurt après l'appel GitHub, ne pas retenter à l'aveugle. */
+const INTENTION_FUSION = /(?:^|\n)\[bdl-fusion-intent:([a-f0-9]{40})\](?=\n|$)/
+const intention = (t: string | null) => INTENTION_FUSION.exec(t ?? '')?.[1]
+const sansIntention = (t: string | null) => (t ?? '').replace(INTENTION_FUSION, '').trim() || null
+const avecIntention = (t: string | null, head: string) =>
+  [sansIntention(t), `[bdl-fusion-intent:${head}]`].filter(Boolean).join('\n')
+
+/** Empreintes exactes lues lors du contrôle Git lent. Ni une autre ligne du même article ni un texte réécrit ne convient. */
+function memeDepot(a: Depot, b: Depot): boolean {
+  return (
+    a.id === b.id &&
+    a.taskId === b.taskId &&
+    a.path === b.path &&
+    a.node === b.node &&
+    a.role === b.role &&
+    a.textSha256 === b.textSha256 &&
+    a.content === b.content &&
+    a.family === b.family &&
+    a.reviewerFamily === b.reviewerFamily &&
+    a.step === b.step &&
+    a.prNumber === b.prNumber &&
+    a.leaseDigest === b.leaseDigest &&
+    a.integratedAt === null &&
+    b.integratedAt === null
+  )
 }
 
-/** Fusionne si l'état relu à l'instant le permet encore. Rien ne s'intercale entre la lecture et la fusion. */
+/** Verrouille les seules tâches du train, puis ses dépôts, dans le même ordre que le guichet (task, submission).
+ * NOWAIT : aucune attente contre un bail en cours ou un autre intégrateur, aucune fusion en cas de doute.
+ */
+async function verrouillerTrain(tx: Tx, train: Train, attendus: Depot[]): Promise<Depot[] | null> {
+  const ids = attendus.map((d) => d.id)
+  const taches = [...new Set(attendus.map((d) => d.taskId))].sort()
+  if (
+    ids.length === 0 ||
+    new Set(ids).size !== ids.length ||
+    new Set(train.fichiers).size !== attendus.length ||
+    !attendus.every((d) => train.fichiers.includes(d.path)) ||
+    new Set(attendus.map((d) => d.path)).size !== ids.length
+  )
+    return null
+  const verrouillees = await tx
+    .select()
+    .from(deskTask)
+    .where(inArray(deskTask.id, taches))
+    .orderBy(asc(deskTask.id))
+    .for('update', { noWait: true })
+  if (
+    verrouillees.length !== taches.length ||
+    !attendus.every((d) => {
+      const t = verrouillees.find((v) => v.id === d.taskId)
+      return (
+        t &&
+        t.completedAt !== null &&
+        t.leaseDigest === null &&
+        t.payload.node === d.node &&
+        t.payload.legal_units.some((u) => u.legiarti === d.node && u.text_sha256 === d.textSha256)
+      )
+    })
+  )
+    return null
+  const frais = await tx
+    .select()
+    .from(workSubmission)
+    .where(and(eq(workSubmission.train, train.branch), eq(workSubmission.status, 'en_pr')))
+    .orderBy(asc(workSubmission.id))
+    .for('update', { noWait: true })
+  if (frais.length !== ids.length || !frais.every((d) => attendus.some((a) => memeDepot(a, d)))) return null
+  if (
+    frais.some(
+      (d) =>
+        (d.prNumber !== null && d.prNumber !== train.number) ||
+        (d.role === 'analyst' && (!d.reviewerFamily || d.reviewerFamily === d.family)),
+    )
+  )
+    return null
+  return frais
+}
+
+const verrouOccupe = (e: unknown) => {
+  // Drizzle peut encapsuler l'erreur Postgres dans cause.
+  for (let x = e, i = 0; x && typeof x === 'object' && i < 4; i++, x = (x as { cause?: unknown }).cause)
+    if ((x as { code?: string }).code === '55P03') return true
+  return false
+}
+
+type ResultatFusion = 'fusionnee' | 'invalidee' | 'incertaine'
+type ActionsFusion = {
+  /** Dernière lecture distante : mêmes fichiers, même SHA, contrôles et revue encore valables. */
+  relire: () => boolean | Promise<boolean>
+  /** Date de la fusion réellement constatée sur GitHub ; null si résultat externe incertain. */
+  fusionner: () => Date | null | Promise<Date | null>
+}
+
+/** Entrée transactionnelle du train. Deux étapes : intention durable, puis verrou + décision + fusion constatée.
+ * La fenêtre entre les deux ne donne aucun droit de fusion : relecture de toutes les lignes sous verrou.
+ */
+export async function fusionSousVerrou(
+  base: Pick<typeof db, 'transaction'>,
+  train: Train,
+  attendus: Depot[],
+  actions: ActionsFusion,
+): Promise<ResultatFusion> {
+  if (train.intentionFusion) return 'incertaine'
+  if (!/^[a-f0-9]{40}$/.test(train.head) || decider(train).action !== 'fusionner') return 'invalidee'
+  const txConfig = { accessMode: 'read write' } as const
+  let prepare: ResultatFusion | 'prepare'
+  try {
+    prepare = await base.transaction(async (tx) => {
+      const frais = await verrouillerTrain(tx, train, attendus)
+      if (!frais) return 'invalidee'
+      // Une tentative précédente au même SHA peut avoir atteint GitHub malgré la réponse perdue.
+      if (frais.some((d) => intention(d.note) === train.head)) return 'incertaine'
+      for (const d of frais)
+        await tx
+          .update(workSubmission)
+          .set({ note: avecIntention(d.note, train.head) })
+          .where(eq(workSubmission.id, d.id))
+      return 'prepare'
+    }, txConfig)
+  } catch (e) {
+    if (verrouOccupe(e)) return 'invalidee'
+    throw e
+  }
+  if (prepare !== 'prepare') return prepare
+  let appel = false
+  let resultat: ResultatFusion
+  try {
+    resultat = await base.transaction(async (tx) => {
+      const frais = await verrouillerTrain(tx, train, attendus)
+      if (!frais || frais.some((d) => intention(d.note) !== train.head) || !(await actions.relire()))
+        return 'invalidee'
+      appel = true
+      const fusion = await actions.fusionner()
+      if (!fusion || !Number.isFinite(fusion.getTime())) return 'incertaine'
+      for (const d of frais)
+        await tx
+          .update(workSubmission)
+          .set({
+            status: 'integree',
+            prNumber: train.number,
+            integratedAt: fusion,
+            note: sansIntention(d.note),
+          })
+          .where(eq(workSubmission.id, d.id))
+      return 'fusionnee'
+    }, txConfig)
+  } catch (e) {
+    if (appel) {
+      log(
+        `train #${train.number} : tentative de fusion sans verdict certain, à réconcilier (${String(e).slice(0, 300)})`,
+      )
+      return 'incertaine'
+    }
+    if (!verrouOccupe(e))
+      log(`train #${train.number} : contrôle avant appel interrompu (${String(e).slice(0, 300)})`)
+    resultat = 'invalidee'
+  }
+  if (resultat === 'invalidee') {
+    // Aucun appel de fusion n'a eu lieu. Nettoyer notre seule intention ; ne pas modifier les statuts changés.
+    await base.transaction(async (tx) => {
+      const lignes = await tx
+        .select()
+        .from(workSubmission)
+        .where(
+          inArray(
+            workSubmission.id,
+            attendus.map((d) => d.id),
+          ),
+        )
+        .orderBy(asc(workSubmission.id))
+        .for('update')
+      for (const d of lignes)
+        if (intention(d.note) === train.head && d.train === train.branch)
+          await tx
+            .update(workSubmission)
+            .set({ note: sansIntention(d.note) })
+            .where(eq(workSubmission.id, d.id))
+    }, txConfig)
+  }
+  return resultat
+}
+
+/** Fusionne seulement au SHA relu et sous le verrou transactionnel des dépôts exacts. */
 async function fusionner(branche: string) {
   const avant = lirePr(branche)
   if (avant?.state !== 'OPEN') return
-  // Contrôles lents d'abord (base, Git), puis une dernière lecture de GitHub juste avant la fusion. `gh` refuse en
-  // plus une PR que la protection de main bloque : fil ouvert ou contrôle manquant.
+  // Contrôles lents Git hors transaction ; seules les dernières requêtes GitHub bornées tiennent les lignes verrouillées.
   const train = await etatDuTrain(branche, avant)
-  const pr = lirePr(branche)
-  if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head) return
-  const frais = lireTrain(pr, train.attendus, train.rendus)
-  const decision = decider({
-    ...frais,
-    relectures: frais.relectures.filter((r) => train.relectures.includes(r)),
-    alteres: train.alteres,
+  if (decider(train).action !== 'fusionner') return
+  const resultat = await fusionSousVerrou(db, train, train.depots, {
+    relire: () => {
+      const pr = lirePr(branche, 15_000)
+      if (pr?.state !== 'OPEN' || pr.headRefOid !== train.head || pr.number !== train.number) return false
+      const frais = lireTrain(pr, train.attendus, train.rendus)
+      return (
+        decider({
+          ...frais,
+          relectures: frais.relectures.filter((r) => train.relectures.includes(r)),
+          alteres: train.alteres,
+        }).action === 'fusionner'
+      )
+    },
+    fusionner: () => {
+      commande(
+        [
+          'gh',
+          'pr',
+          'merge',
+          String(train.number),
+          '--repo',
+          REPO,
+          '--squash',
+          '--match-head-commit',
+          train.head,
+          '--subject',
+          `${train.fichiers.every((f) => f.endsWith('.md')) ? 'Analyser' : 'Traduire'} ${train.fichiers.length} article${train.fichiers.length > 1 ? 's' : ''} au guichet (#${train.number})`,
+          '--delete-branch',
+        ],
+        RACINE,
+        true,
+        30_000,
+      )
+      // Une erreur de transport ou une demande mise en file ne démontre pas une fusion. Relire même après une erreur.
+      const pr = lirePr(branche, 15_000)
+      return pr?.state === 'MERGED' &&
+        pr.number === train.number &&
+        pr.headRefOid === train.head &&
+        pr.mergedAt
+        ? new Date(pr.mergedAt)
+        : null
+    },
   })
-  if (decision.action !== 'fusionner')
-    return log(
-      `train #${train.number} : état changé avant la fusion (${decision.action}), revu au prochain passage`,
-    )
-  commande(
-    [
-      'gh',
-      'pr',
-      'merge',
-      String(train.number),
-      '--repo',
-      REPO,
-      '--squash',
-      '--match-head-commit',
-      train.head,
-      // Le train a pu perdre des fichiers depuis son ouverture : le titre dit ce qui est vraiment fusionné.
-      '--subject',
-      `${train.fichiers.every((f) => f.endsWith('.md')) ? 'Analyser' : 'Traduire'} ${train.fichiers.length} article${train.fichiers.length > 1 ? 's' : ''} au guichet (#${train.number})`,
-      '--delete-branch',
-    ],
-    RACINE,
-  )
-  await consignerFusion(branche, train.number, train.fichiers, new Date())
+  if (resultat !== 'fusionnee')
+    return log(`train #${train.number} : fusion ${resultat}, revue/réconciliation requise`)
   log(`train #${train.number} fusionné`)
   commande(
     [
@@ -963,21 +1158,217 @@ async function daterFusions() {
   log(`${numeros.length} date(s) de fusion relues sur GitHub`)
 }
 
+/** Reconcile an actual merged head, not a path-only assumption. An intent survives even if an alert changed status. */
+export async function reconcilierFusion(
+  base: Pick<typeof db, 'transaction'>,
+  branche: string,
+  numero: number,
+  head: string,
+  fichiers: Map<string, string>,
+  fusion: Date,
+): Promise<boolean> {
+  if (!Number.isFinite(fusion.getTime()) || !/^[a-f0-9]{40}$/.test(head)) return false
+  return base.transaction(
+    async (tx) => {
+      const candidats = await tx
+        .select()
+        .from(workSubmission)
+        .where(
+          and(
+            eq(workSubmission.train, branche),
+            isNull(workSubmission.integratedAt),
+            or(
+              eq(workSubmission.status, 'en_pr'),
+              like(workSubmission.note, `%[bdl-fusion-intent:${head}]%`),
+            ),
+          ),
+        )
+      if (!candidats.length) return true
+      const tachesIds = [...new Set(candidats.map((d) => d.taskId))].sort()
+      const nodesN1 = [...new Set(candidats.filter((d) => d.role === 'analyst').map((d) => d.node))]
+      const taches = await tx
+        .select()
+        .from(deskTask)
+        .where(
+          or(
+            inArray(deskTask.id, tachesIds),
+            nodesN1.length
+              ? and(
+                  eq(deskTask.role, 'translate'),
+                  inArray(sql<string>`${deskTask.payload}->>'node'`, nodesN1),
+                )
+              : undefined,
+          ),
+        )
+        // signalerFiche prend d'abord la traduction puis la révision N1. Aucun verrou sur des articles étrangers.
+        .orderBy(sql`${deskTask.role} = 'translate' desc`, asc(deskTask.id))
+        .for('update', { noWait: true })
+      const verrouilles = await tx
+        .select()
+        .from(workSubmission)
+        .where(
+          inArray(
+            workSubmission.id,
+            candidats.map((d) => d.id),
+          ),
+        )
+        .orderBy(asc(workSubmission.id))
+        .for('update', { noWait: true })
+      const frais = verrouilles.filter(
+        (d) =>
+          d.integratedAt === null &&
+          d.train === branche &&
+          (d.status === 'en_pr' || intention(d.note) === head),
+      )
+      // Aucun verdict sur le seul chemin : un unique dépôt doit correspondre au blob exact de la tête fusionnée.
+      const inclus = frais.filter((d) => fichiers.has(d.path))
+      if (
+        new Set(inclus.map((d) => d.path)).size !== inclus.length ||
+        inclus.some((d) => !memeContenu(d.content, fichiers.get(d.path) ?? ''))
+      )
+        return false
+      for (const d of frais) {
+        if (!fichiers.has(d.path)) {
+          await tx
+            .update(workSubmission)
+            .set({
+              ...(d.status === 'en_pr' ? { status: 'retenue' as const, train: null, prNumber: null } : {}),
+              note: sansIntention(d.note),
+            })
+            .where(eq(workSubmission.id, d.id))
+          continue
+        }
+        const tardif = d.status !== 'en_pr'
+        await tx
+          .update(workSubmission)
+          .set({ status: 'integree', prNumber: numero, integratedAt: fusion, note: sansIntention(d.note) })
+          .where(eq(workSubmission.id, d.id))
+        if (!tardif || d.role !== 'analyst') continue
+        // Une alerte a révoqué la candidature après une tentative dont la réponse a été perdue.
+        // La vN publiée est un fait, mais pas une résolution du constat : rouvrir vN+1.
+        const tache = taches.find((t) => t.id === d.taskId)
+        if (!tache) throw new Error(`Révision intégrée tardivement sans tâche : ${d.taskId}`)
+        const version = Number(/\.v(\d+)\.md$/.exec(d.path)?.[1] ?? 1) + 1
+        const motif =
+          tache.payload.revision?.motif ??
+          'Fusion distante constatée après invalidation de la candidature ; relire le texte.'
+        // La nouvelle version intermédiaire a pu être servie tandis que la réconciliation attendait.
+        // Révoquer dans la même transaction les seuls travaux N2 encore actifs/admissibles du même article,
+        // sans effacer une traduction déjà publiée ni perdre une éventuelle intention de fusion distante.
+        for (const t of taches.filter((t) => t.role === 'translate' && t.payload.node === d.node)) {
+          const suspens = await tx
+            .update(workSubmission)
+            .set({ status: 'ecartee' })
+            .where(
+              and(
+                eq(workSubmission.taskId, t.id),
+                inArray(workSubmission.status, ['lecture', 'retenue', 'en_pr']),
+              ),
+            )
+            .returning({ id: workSubmission.id })
+          if (t.completedAt !== null && !suspens.length) continue
+          await tx
+            .update(deskTask)
+            .set({
+              completedAt: null,
+              submittedLeaseDigest: null,
+              leaseDigest: null,
+              leaseExpiresAt: null,
+              leaseContext: null,
+              releaseReason: 'interface_too_weak',
+              priority: -2,
+              payload: { ...t.payload, revisionAttendue: Math.max(version, t.payload.revisionAttendue ?? 0) },
+            })
+            .where(eq(deskTask.id, t.id))
+        }
+        await tx
+          .update(workSubmission)
+          .set({
+            status: 'ecartee',
+            note: 'Version publiée par fusion distante ; le constat réclame la version suivante.',
+          })
+          .where(
+            and(
+              eq(workSubmission.taskId, d.taskId),
+              inArray(workSubmission.status, ['lecture', 'a_critiquer', 'retenue', 'en_pr']),
+            ),
+          )
+        await tx
+          .update(deskTask)
+          .set({
+            completedAt: fusion,
+            leaseDigest: null,
+            leaseExpiresAt: null,
+            leaseContext: null,
+            priority: 0,
+          })
+          .where(eq(deskTask.id, d.taskId))
+        // Même au-delà du plafond de signalements ordinaires : cette révision est explicitement due à la fusion constatée.
+        await tx
+          .insert(deskTask)
+          .values({
+            id: `analyst-${d.node}-v${version}`,
+            role: 'analyst',
+            priority: 15,
+            payload: {
+              ...tache.payload,
+              interface: null,
+              blind_to: [],
+              allowed_paths: [`analyses/${d.node}.v${version}.md`],
+              revision: {
+                version,
+                motif,
+                publie: 'fiche à relire après fusion distante et signalement non résolu.',
+              },
+              retraduction: undefined,
+            },
+          })
+          .onConflictDoNothing()
+      }
+      return true
+    },
+    { accessMode: 'read write' },
+  )
+}
+
 /** Remet la base d'accord avec GitHub après une fusion, une fermeture ou un passage interrompu. */
 async function reconcilier(branche: string, pr: NoeudPr | undefined) {
   if (pr?.state === 'OPEN') return
   if (pr?.state === 'MERGED') {
     if (pr.files.totalCount > pr.files.nodes.length) return log(`${branche} : fusion à examiner à la main`)
-    await consignerFusion(
-      branche,
-      pr.number,
-      pr.files.nodes.map((f) => f.path),
-      pr.mergedAt ? new Date(pr.mergedAt) : new Date(),
+    const fichiers = new Map<string, string>()
+    const fetch = commande(['git', 'fetch', '--quiet', 'origin', pr.headRefOid], DEPOT, true)
+    if (!fetch.ok) return log(`${branche} : tête fusionnée inaccessible, aucune intégration imputée`)
+    for (const f of pr.files.nodes) {
+      const lu = commande(['git', 'show', `${pr.headRefOid}:${f.path}`], DEPOT, true)
+      if (!lu.ok) return log(`${branche} : blob fusionné inaccessible, aucune intégration imputée`)
+      fichiers.set(f.path, lu.sortie)
+    }
+    if (
+      !pr.mergedAt ||
+      !(await reconcilierFusion(db, branche, pr.number, pr.headRefOid, fichiers, new Date(pr.mergedAt)))
     )
+      return log(`${branche} : fusion à examiner (contenu ou date non vérifiés)`)
     return log(`${branche} : fusion constatée`)
   }
-  const ou = and(eq(workSubmission.train, branche), eq(workSubmission.status, 'en_pr'))
-  await db.update(workSubmission).set({ status: 'retenue', train: null, prNumber: null }).where(ou)
+  const lignes = await db
+    .select()
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.train, branche),
+        or(eq(workSubmission.status, 'en_pr'), like(workSubmission.note, '%[bdl-fusion-intent:%')),
+      ),
+    )
+  // PR fermée ou jamais ouverte, constatée par lecture GitHub : aucun dépôt intégré.
+  for (const d of lignes)
+    await db
+      .update(workSubmission)
+      .set({
+        ...(d.status === 'en_pr' ? { status: 'retenue' as const, train: null, prNumber: null } : {}),
+        note: sansIntention(d.note),
+      })
+      .where(and(eq(workSubmission.id, d.id), eq(workSubmission.status, d.status)))
   log(`${branche} : ${pr ? 'PR fermée' : 'jamais ouverte'}, fiches remises en attente`)
 }
 
@@ -1517,7 +1908,7 @@ async function passage() {
   const branches = await db
     .selectDistinct({ train: workSubmission.train })
     .from(workSubmission)
-    .where(eq(workSubmission.status, 'en_pr'))
+    .where(or(eq(workSubmission.status, 'en_pr'), like(workSubmission.note, '%[bdl-fusion-intent:%')))
   // Un retrait interrompu peut laisser une PR ouverte dont plus aucune fiche n'est « en_pr ».
   const enBase = new Set(branches.map((b) => b.train))
   for (const branche of branchesOuvertes()) {

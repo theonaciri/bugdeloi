@@ -14,6 +14,7 @@ import {
   assembler,
   DEBUT_AVEUGLES,
   type Declaration,
+  formulaireTestPublie,
   lireDeclaration,
   minimumTests,
   type TestForm,
@@ -23,6 +24,7 @@ import {
 import { runViaSandboxService } from '@bugdeloi/runner/client'
 import { type AnalysisEntry, getAnalysesSummary } from './analyses.ts'
 import { frozenInterfaces, resolveCorpusRoot } from './interfaces.ts'
+import { recettesCatala } from './travail-recettes-catala.ts'
 
 export interface Contrat {
   /** `Nom@vN`. */
@@ -155,6 +157,7 @@ export type Compilation =
       diagnostic: string
       /** Toutes les lignes que Catala met en cause, lues dans la sortie complète : elles décident du destinataire. */
       lignes: number[]
+      diagnostics?: Erreur['diagnostics']
     }
 
 /** Le service refuse au-delà de 384 Kio : mieux vaut le dire à l'agent que l'inviter à renvoyer le même fichier. */
@@ -195,6 +198,48 @@ export function resumer(sortie: string, source: string): string {
   return [autres.join('\n').slice(0, 700), ...tries].filter(Boolean).join('\n').slice(0, 4400)
 }
 
+/** Ne suggère que des constructions Catala attestées ; jamais une modification du résultat attendu.
+ * Les messages sans ligne restent visibles dans le résumé, sans leur inventer une position.
+ */
+export function diagnosticsCatala(sortie: string): NonNullable<Erreur['diagnostics']> {
+  const vus = new Set<string>()
+  const resultat: NonNullable<Erreur['diagnostics']> = []
+  for (const ligne of sortie.split('\n')) {
+    const m = /^\s*article\.catala_fr:(\d+)(?:\.(\d+))?[\d.-]*\s+(.+)$/.exec(ligne)
+    if (!m?.[1] || !m[3]) continue
+    const message = m[3].slice(0, 400)
+    const index = `${m[1]}:${m[2] ?? ''}:${message}`
+    if (vus.has(index)) continue
+    vus.add(index)
+    const ambigu = /constructor name is ambiguous|constructeur.*ambigu/i.test(message)
+    const assertion = /assertion failed/i.test(message)
+    resultat.push({
+      code: ambigu ? 'CONSTRUCTEUR_AMBIGU' : assertion ? 'TEST_ECHOUE' : 'COMPILATION',
+      message,
+      ligne: Number(m[1]),
+      ...(m[2] ? { colonne: Number(m[2]) } : {}),
+      ...(ambigu
+        ? {
+            correction:
+              'Qualifie la variante par son type exact : NomEnumération.Variante, aussi dans tests.',
+          }
+        : {}),
+    })
+  }
+  return resultat.sort((a, b) => (a.ligne ?? 0) - (b.ligne ?? 0)).slice(0, 8)
+}
+
+/** Prévalidation publique : ne rejoint jamais la file des dépôts, n'occupe au plus qu'une place,
+ * et laisse une pause globale entre deux appels. Un bail en cours garde toujours une place.
+ */
+let prochainePrevalidation = 0
+export async function compilerPrevalidation(content: string): Promise<Compilation | null> {
+  const now = Date.now()
+  if (actifs >= 1 || file.length || now < prochainePrevalidation) return null
+  prochainePrevalidation = now + 5_000
+  return compiler(content)
+}
+
 /**
  * Faute de syntaxe ou de type commise dans les tests aveugles eux-mêmes : leur auteur la corrige. Le message ne
  * montre que ses propres lignes, jamais le programme. `null` : le programme est en cause, un arbitre tranchera.
@@ -211,6 +256,9 @@ export function fauteDuTesteur(c: Extract<Compilation, { ok: false }>, source: s
   const vues = [...new Set(lignes)].slice(0, 6).map((n) => `ligne ${n} : ${source_[n - 1]?.trim() ?? ''}`)
   return {
     code: 'COMPILATION',
+    ...(c.diagnostics?.length
+      ? { diagnostics: c.diagnostics.filter((d) => d.ligne !== undefined && d.ligne >= debut) }
+      : {}),
     message: `Catala refuse l'écriture d'un de tes tests :\n${[...messages, ...vues].join('\n').slice(0, 1800)}`,
   }
 }
@@ -237,6 +285,7 @@ export async function compiler(content: string): Promise<Compilation> {
     genre: execute && !/compilation failed/.test(sortie) ? 'TEST_ECHOUE' : 'COMPILATION',
     diagnostic: resumer(sortie, content),
     lignes: [...sortie.matchAll(REPERE)].map((m) => Number(m[1])),
+    diagnostics: diagnosticsCatala(sortie),
   }
 }
 
@@ -263,6 +312,7 @@ export function fichier(
 
 export const erreurDe = (c: Extract<Compilation, { ok: false }>): Erreur => ({
   code: c.genre,
+  ...(c.diagnostics?.length ? { diagnostics: c.diagnostics } : {}),
   message:
     c.genre === 'COMPILATION'
       ? `Catala refuse le programme :\n${c.diagnostic}`
@@ -278,6 +328,9 @@ const SYNTAXE = `CATALA EN BREF
   selon revenu sous forme
   -- Présent contenu r : r < 1 500 €
   -- Absent : faux
+- Un motif imbriqué (variante contenant une autre variante/structure) : sépare les lectures en deux « selon », parenthèse le second ; ne déstructure pas plusieurs niveaux dans la même branche.
+- Évite les mots réservés pour les variables, même de motif : utilise p. ex. jour_notifié, nombre_de_personnes, mois_calculé plutôt que jour, nombre, mois, exception.
+- Parenthèse les appels et les expressions « selon » utilisés comme argument ou opérande, en particulier après « Présent contenu ».
 - « Constructor name is ambiguous » : deux énumérations ont cette variante, écris NomDeLÉnumération.Variante, dans le code comme dans les tests.
 - Mets entre parenthèses un « selon » ou un « si » placé dans une autre expression. Un motif ne s'imbrique pas.
 - si … alors … sinon … ; et, ou, non ; = < > <= >= ; + - * /.
@@ -326,7 +379,7 @@ export function traductionPubliee(path: string): string {
 }
 
 const ALERTE =
-  '- Si l’analyse ou l’interface contredit le texte de loi, ou ne permet pas de séparer deux cas qu’il sépare, n’écris pas de programme ni de test : dépose seulement {"alerte_fiche": "…"}, avec le passage de la loi et un cas précis où la fiche se trompe. La fiche sera réécrite. Une tournure maladroite ou un choix discutable n’est pas une alerte. Ne garde pas le constat pour ton rapport : personne ne le lirait.'
+  '- Si l’analyse ou l’interface contredit le texte de loi, ou ne permet pas de séparer deux cas qu’il sépare, n’écris pas de programme ni de test : dépose seulement {"alerte_fiche":{"genre":"conclusion_contraire","segment":"A1","citation":"passage exact du segment","cas":"faits minimaux","fiche":"ce que conclut le contrat N1","texte":"ce qu’impose le texte"}}. Pour deux cas que la fiche confond, genre "cas_non_representable" ; pour deux lectures juridiques que la fiche ne distingue pas, "ambiguite_non_declaree". Ajoute alors "cas2" et "texte2" avec la conclusion différente. Chaque champ fait au plus 600 caractères. Précise facultativement le motif structuré parmi ceux du schéma MCP. Si tu peux proposer une réparation concrète, ajoute à alerte_fiche "amendement":[{"cible":"entree","action":"ajouter","nom":"heures_net","type":"décimal","sens":"Quantité exacte en heures","segment":"A1","citation":"passage exact","exemple":"49 heures : hors délai"}]. Cibles entree/resultat/type/branche, actions ajouter/remplacer/retirer ; type seulement pour ajout/remplacement de champ/type. Pour une branche, décris si/alors/sauf dans sens. Au plus 5 propositions, 300 caractères par champ, noms existants ou absents selon l’action. Ce n’est pas un patch appliqué. La révision sera relue indépendamment. Le constat vise la fiche, pas une déclaration de défaut juridique de la loi. Une tournure maladroite ou un choix discutable n’est pas une alerte. Ne garde pas le constat pour ton rapport : personne ne le lirait.'
 
 export function texteTraduction(
   source: ArticleSource,
@@ -369,6 +422,8 @@ export function texteTraduction(
     `ANALYSE DE L'ARTICLE :\n${contrat.analyse}`,
     '',
     SYNTAXE,
+    ...(etape.genre !== 'tester' ? [recettesCatala(contrat.declaration)].filter(Boolean) : []),
+    'Tu peux appeler prevalider_travail avec legiarti, role (traduire ou tester) et formulaire complet : contrôle sans bail ni essai ; compiler=true facultatif seulement pour traduire. Omettre formulaire pour le matériel public. Dépose ensuite normalement.',
     '',
   ]
   const demande =
@@ -403,7 +458,11 @@ export function texteTraduction(
     fin.push(
       '',
       `TESTS DÉJÀ PUBLIÉS : garde ces ${reprise.tests.length} cas, sous les noms ${reprise.tests.map((t) => `« ${t.nom} »`).join(', ')}, et ajoute un test qui montre le défaut. Si un résultat attendu est faux, corrige-le et dis pourquoi dans « sens ». Si l’interface a changé, écris le même cas avec les nouvelles entrées.`,
-      ...reprise.tests.map((t) => t.code),
+      ...reprise.tests.map((t) => {
+        const form = formulaireTestPublie(t)
+        return form ? JSON.stringify(form) : t.code
+      }),
+      'Les formulaires JSON repris n’encodent pas les mesures du fichier : rattache-les aux bornes exactes avant dépôt.',
     )
   if (etape.genre === 'arbitrer')
     fin.push(

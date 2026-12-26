@@ -47,6 +47,12 @@
 
 ## Journal des décisions
 
+- 26/12/2026 · OpenAI · Retours Muse : pause MCP `continuer:false` sans tâche supplémentaire ; reçus privés
+  `cle_depot` transactionnels (rejeu après coupure, conflit de formulaire, prochaine remise atomique et chiffrée,
+  consultation par bail+clé). Régulation de la file d’admission mesurée (32 dépôts prêts/en PR, fin des suites
+  compatibles sans amorcer de nouveaux articles). Aucun changement des conditions de preuve ; mesure du délai
+  d’admission à suivre en production, pas d'estimation. Voir [reprise et pause](GUICHET.md#reprise-après-une-coupure-pause-et-admission-chargée).
+
 - 25/12/2026 · OpenAI · Retours Antigravity au guichet : date d’application des tests annoncée, dates hors version refusées, minimum de tests borné par le domaine fini avec situations distinctes, listes littérales de renvois proposées par le parseur, heures/minutes/secondes traitées explicitement sans arrondi en jours. Les liens LEGI conservent la version visée et distinguent le contexte courant ; un renvoi historique reste à qualifier. Relecture indépendante et CI attendues.
 
 - Audit du corpus : [banc hors ligne à contexte borné](../replications/audit-corpus/README.md), index de l’export v12 et cas témoins séparés des oracles N3.
@@ -1059,3 +1065,4 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 
 - 22/12/2026 — Guichet MCP, rôle explicite `proposer` (openai). Baux et hypothèses isolés dans `kernel_proposal`. Le service en lecture seule nécessite le binaire Z3 épinglé en cache avant les dépôts.
 - 22/12/2026 — Propositions du noyau (openai). Quota et classement par empreinte et motif d’abstention, historique conservé. Refus des mesures dont le signe moins est omis.
+- 26/12/2026 — Prévalidation MCP sans bail : formulaires complets N1/N2, diagnostics structurés, tests publics de reprise et squelette de données manquantes sans décision juridique. Compilation à sec facultative et bornée dans le sandbox commun ; aucun écrit ni accès aux soumissions privées.

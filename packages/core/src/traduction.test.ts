@@ -5,6 +5,7 @@ import {
   assembler,
   contenuDuTest,
   controlerTraduction,
+  formulaireTestPublie,
   lireAlerte,
   lireDeclaration,
   lireTraduction,
@@ -307,4 +308,26 @@ test('Une borne datée peut varier selon la date d’application dans la version
   expect(controlerTraduction(doublons, d, segments, mesures, false, version).map((e) => e.code)).toContain(
     'BORNE_SANS_TEST',
   )
+})
+
+test('tests publiés : reconstitution JSON exacte ou abstention, jamais de fragment', () => {
+  const code = [
+    "déclaration champ d'application TestScopeExemple:",
+    "  cas champ d'application Scope",
+    '',
+    "champ d'application TestScopeExemple:",
+    '  # Cas d’essai synthétique',
+    '  définition cas.date_d_application égal à |2020-01-01|',
+    '  définition cas.entree égal à Présent contenu (20,0 + 1,0)',
+    '  assertion (cas.resultat = (Issue.Déterminé contenu (1 + 2)))',
+  ].join('\n')
+  const test = { nom: 'Exemple', brut: 'Exemple', sens: 'Un cas', code }
+  expect(formulaireTestPublie(test)).toEqual({
+    nom: 'Exemple',
+    sens: 'Un cas',
+    mesures: [],
+    entrees: { date_d_application: '|2020-01-01|', entree: 'Présent contenu (20,0 + 1,0)' },
+    resultats: { resultat: 'Issue.Déterminé contenu (1 + 2)' },
+  })
+  expect(formulaireTestPublie({ ...test, code: code + '\n  assertion faux' })).toBeNull()
 })

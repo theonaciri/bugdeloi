@@ -56,6 +56,14 @@ export function citationsLitterales(texte: string): string[] {
   ]
 }
 
+/** Une plage est gardée comme plage : ses bornes seules ne résolvent ni articles intercalaires ni versions. */
+export function plagesCitees(texte: string): string[][] {
+  const t = propre(texte)
+  const expressions = RIEN_QUE_DES_REFS.test(t) ? [t] : citationsLitterales(t)
+  const plage = new RegExp(`(${REF})\\s+(?:à|au)\\s+(${REF})`, 'gu')
+  return expressions.flatMap((e) => [...e.matchAll(plage)].map((m) => cles(m[0])))
+}
+
 const echapper = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** Même texte, aux espaces, points de préfixe, apostrophes et majuscules près. */
 const uniforme = (t: string) =>
@@ -137,7 +145,7 @@ export function resoudre(cle: string, texte: string, textId: string, cibles: Cib
 }
 
 const SUBDIVISION_AVANT =
-  /(?:\balinéas?(?:\s+(?:du|de la|de l')\s*(?:[IVX]+|\d+°|[a-z])){0,5}\s+(?:de l'article|des articles)\s*)$/iu
+  /(?:(?:\balinéas?(?:\s+(?:du|de la|de l')\s*(?:[IVX]+|\d+°|[a-z])){0,5}|\b\d+°)\s+(?:de l'article|des articles)\s*)$/iu
 const SUBDIVISION_APRES =
   /^\s*\([^()]{0,256}\balinéas?\b[^()]{0,256}\)|^,?\s*alinéas?\s+(?:\d|premier|second|dernier)/iu
 

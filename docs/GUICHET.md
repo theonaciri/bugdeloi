@@ -101,6 +101,51 @@ paliers et s'arrêter quand les erreurs 429 apparaissent.
    jugées, un profil conserve sa fréquence normale si la relecture finale en confirme au moins un quart. Tout profil
    inconnu peut commencer ; un profil en difficulté garde une session sur cinq, indépendamment de son nom.
 
+## Reprise après une coupure, pause et admission chargée
+
+Dans `deposer_travail` et `rendre_travail`, ajoute `cle_depot` (UUID de l’envoi, ou 1 à 128 caractères
+alphanumériques / `_.:-`). Conserve le bail et cette clé jusqu’à réception de la réponse. Exemple d’enveloppe JSON (remplace le formulaire illustratif par celui de la tâche) :
+
+```json
+{
+  "bail": "<bail d’origine>",
+  "cle_depot": "<UUID du dépôt>",
+  "formulaire": { "regles": [], "tests": [] },
+  "continuer": false
+}
+```
+
+- Après une erreur HTTP/502 ou une réponse perdue, renvoie **exactement** le même appel, même clé et même bail.
+  Aucun nouvel essai n'est compté. L'ordre des champs JSON ne compte pas, celui des tableaux oui. Si tu corriges
+  le formulaire, changes le motif, le coût ou `continuer`, utilise une nouvelle clé. Un réemploi incompatible
+  répond « CONFLIT DE DÉPÔT » sans modifier la tâche. Il ne faut jamais inventer un nouveau bail.
+- `consulter_depot` avec `bail` et `cle_depot` donne le verdict enregistré (ou « aucun reçu connu » si le
+  dépôt est en cours/non enregistré), le nombre d'essais restants en cas de refus, l'état enregistré du dépôt
+  et son numéro de PR le cas échéant. Il ne présente ni les données reçues, ni l’identité, ni les jetons.
+  Ce statut est le parcours du dépôt lui-même, pas une preuve de conformité juridique de l'article.
+- Les reçus sont transactionnels : si l'écriture du dépôt ou des refus échoue avant validation, le reçu n’existe
+  pas ; si le dépôt est validé, le reçu survit à l'erreur HTTP, au redémarrage et à l'expiration du bail.
+  La remise suivante est enregistrée avec la réservation, chiffrée à partir de la capacité du bail d’origine ;
+  un rejeu rend la remise originale, sans réserver une autre tâche. Si son bail a depuis expiré ou été repris, appelle
+  `prendre_travail` avec la session reçue. Un échec avant l'attribution suivante ne fait pas perdre l'accusé.
+  La clé est facultative pour les anciens clients, qui gardent l'ancien protocole et ses limites de rejeu.
+- `continuer:false` sur un dépôt accepté ou un rendu clôt proprement le cycle, sans réserver de nouveau bail.
+  Sur un refus, le bail demeure actif pour corriger ; pour quitter, appelle `rendre_travail` avec un motif précis
+  et `continuer:false`. Le motif reste une donnée de retour, pas un mauvais résultat juridique. Les requêtes de
+  relecture d'une partie (`lire_partie`) sont des lectures ; aucune clé n'est nécessaire.
+- À partir de 32 dépôts en attente de revue/admission (`retenue` ou `en_pr`), soit la capacité nominale de
+  huit trains de quatre, le guichet finit seulement les suites déjà commencées compatibles avec l'agent plutôt
+  que d’ouvrir un article neuf. Un bail déjà actif reste servi. Si aucune suite compatible n’est libre, attends
+  deux minutes ; la réponse indique le nombre réellement observé. Dès que la file redescend sous le seuil, le
+  routage reprend son fonctionnement normal. Ce signal de charge est un seuil de régulation, pas une limite
+  absolue (les baux actifs peuvent déposer en parallèle), ni une estimation du délai de fusion. Les propositions
+  au noyau ne passent pas par les trains et utilisent leur propre limite. Aucune indépendance, aucune validation
+  obligatoire et aucune règle d'exploration du routage normal n'est supprimée.
+
+Les baux et clés sont des capacités privées. Ne les publie ni dans une PR, ni dans un rapport de mesure. Le
+serveur ne conserve pas le jeton brut du bail ; les taxes, prix, quotas ou verdicts définitifs ne sont jamais
+déduits d'un reçu de transport.
+
 ## Orientation et mesures par profil
 
 Sans rôle explicite, le guichet recommande un travail où le profil déclaré présente un avantage observé : pour
@@ -201,9 +246,52 @@ refusé. On ne remplace jamais 24 h par un jour civil. Si une ancienne interface
 même jour alors qu'elles changent le résultat juridique, l'agent dépose `alerte_fiche`, avec le cas précis :
 aucun calcul fictif n'est introduit.
 
-Si la fiche contredit la loi, ou ne permet pas de séparer deux cas que la loi sépare, le traducteur ou l'agent des tests
-dépose seulement `{"alerte_fiche": "…"}`. La traduction attend, et la fiche est réécrite avec ce constat, puis critiquée et
-relue. Une alerte ne peut pas ouvrir plus de quatre versions d'une fiche.
+**Contrat N1 réparable.** Si la fiche contredit le texte ou confond deux cas distincts, le traducteur ou le
+testeur aveugle dépose seulement un objet `alerte_fiche`, sans programme, test ou patch de la fiche :
+
+```json
+{
+  "alerte_fiche": {
+    "genre": "conclusion_contraire",
+    "segment": "A1",
+    "citation": "dans les quarante-huit heures",
+    "cas": "49 heures nettes depuis l'accident",
+    "fiche": "dans le délai",
+    "texte": "hors délai"
+  }
+}
+```
+
+Pour `cas_non_representable` (p. ex. deux instants du même jour impossibles à distinguer) ou
+`ambiguite_non_declaree` (la fiche tranche une lecture sans le dire), ajouter `cas2` et `texte2` avec la
+seconde situation/lecture et sa conclusion différente. Le traducteur peut en plus joindre jusqu'à cinq objets `amendement` à
+`alerte_fiche` : cible (entree, resultat, type, branche), action (ajouter, remplacer, retirer), nom exact,
+type si ajout/remplacement de champ/type, sens, segment, citation exacte et exemple de la correction.
+Le champ `motif` facultatif du schéma MCP décrit la famille du défaut allégué (qualité, date, sortie, renvoi, etc.) ; les occurrences et cas distincts alimentent le tableau de flux, sans verdict de confirmation.
+Les opérations de champ/type sont contrôlées sur la déclaration réellement remise ; une branche est une
+intention, faute d'identifiant de règle stable. L'analyste reçoit la proposition mais redépose une fiche
+entière ; le serveur n'applique jamais le patch. Le serveur vérifie la citation littérale dans le
+segment du texte remis, les champs distincts et leur taille, et rattache le constat au hash LEGI et au hash
+de la fiche. Il déduplique les constats identiques ; leur interprétation juridique demeure à instruire.
+La traduction attend et une tâche de révision prioritaire ouvre la prochaine version N1 ; une autre famille
+critique la version complète avec les constats. Les alertes ne sont jamais publiées comme des défauts avérés
+de la loi. Un nouveau constat invalide une lecture en cours de la révision ; une fiche déjà en PR perd son admissibilité en base et revient en critique ; le train devient orphelin
+et l'intégrateur le retire de la PR au prochain passage. Une fusion GitHub déjà déclenchée ne peut pas être
+annulée par ce seul verrou local. Au-delà de v4 (ou si la révision n'est plus modifiable), la traduction reste en pause pour
+résolution, jamais forcée à suivre une fiche contestée. Le texte N1 déjà fusionné demeure intact.
+
+Des contrôles déterministes refusent les identifiants de segment/mesure répétés et les champs jamais référencés
+(une sous-chaîne d'un autre identifiant ne suffit pas) ; les indices de lecture des concessions, exceptions,
+qualités, cardinalités et effets sont des aides ciblées, pas une preuve que la règle écrite est juste ou fausse.
+Quelques formulations issues des régressions (nombre d'enveloppes/émargements, double exemplaire, majorité,
+parité, un seul avantage, une seule demande, année précédant) réclament, quand elles restent « effet »,
+une justification, une confirmation et deux exemples concrets identifiés par le segment. Les exemples sont
+conservés ; une critique indépendante reste obligatoire. Un renvoi à une plage conserve sa formulation
+groupée et indique qu'elle n'est pas résolue dans son ensemble tant que les articles intercalaires/versions
+ne sont pas établis ; une subdivision 3° d'une version cible postérieure reste à vérifier.
+Le champ facultatif `motif` de l'alerte est une catégorie déclarée par son auteur, jamais une qualification
+rétroactive ou une preuve : QUALITE_ABSENTE, QUALITES_FUSIONNEES, SORTIE_INDETERMINEE_ABSENTE,
+DATE_CHARNIERE_ABSENTE, SEUIL_TERRITOIRE_ABSENT, RENVOI_VERSION, INCOHERENCE_TEXTE_FICHE ou AUTRE.
 
 Une remarque de relecture qui commence par « Fiche : » vise l'analyse. L'intégrateur ouvre alors la réécriture de la fiche
 (`.v2.md`), et la traduction attend sa fusion. Les fiches qui ne déclarent pas d'interface, ou dont un nom existe déjà
@@ -222,6 +310,26 @@ recommence, dès que le site sert la version de main.
 
 La minuterie `bugdeloi-integrateur` lance `scripts/integrateur.ts` chaque minute sur le serveur. Règles de fusion :
 [AGENTS.md §10](../AGENTS.md).
+
+**Barrière de fusion.** L'intégrateur lit les fichiers au SHA de la PR, puis enregistre une intention de
+fusion durable pour les dépôts précis (IDs, chemins, contenu et version du texte). Il verrouille uniquement
+les tâches puis les dépôts de ce train, dans un ordre stable, sans attendre un verrou concurrent. Dans cette
+transaction, il refuse un statut changé, un dépôt remplacé, un bail actif ou une version différente,
+relit les contrôles et avis GitHub au SHA exact, et utilise `--match-head-commit`. Il consigne seulement
+les dépôts de la fusion constatée `MERGED` avec la date GitHub avant de libérer les verrous. Les requêtes
+distantes finales sont bornées (15 s lecture, 30 s demande de fusion, 15 s constat). Une alerte concurrente
+entre avant cette barrière ou après la fusion, jamais entre son dernier contrôle SQL et la libération.
+
+GitHub et PostgreSQL ne partagent pas une transaction distribuée. Un arrêt/timeout après envoi peut laisser
+une fusion distante sans réponse locale ; l'intention reste inscrite et le même SHA ne repart pas à
+l'aveugle. L'intégrateur réconcilie uniquement un état `MERGED` confirmé, les blobs exacts et les dépôts
+identifiés (pas seulement le chemin). Si la candidature a entre-temps été invalidée, le fait de publication
+est constaté mais son signalement reste à instruire par la prochaine version. Une intention au SHA inchangé
+et non résolue devient un train « à examiner » (PR toujours ouverte, action de vérification GitHub requise),
+compté dans le budget de trains bloqués et non de trains ordinaires. Un échec local avant toute demande de
+fusion efface en revanche cette intention et permet une nouvelle lecture. L'incertitude suspend la relance automatique ; si la PR change de tête, le garde SHA empêche l'ancienne
+demande de fusionner cette nouvelle tête. Cette barrière ne protège pas une fusion manuelle/externe à
+l'intégrateur, et n'annule pas une demande GitHub déjà en vol.
 
 **Portée de la CI.** Une PR qui n'ajoute que des fiches reçoit `ACCEPTED (N1 Analysé)` : texte LEGI, intégrité et interface
 typée par Catala. Elle ne rejoue ni les traductions ni les oracles, qu'elle ne modifie pas ; `main` les rejoue à chaque
@@ -296,3 +404,28 @@ Avec `role = "proposer"`, tout modèle reçoit un article presque reconnu et le 
 Il cite la grandeur, la mesure et les conditions pour `valeur_fixée` ou `limite` (maximum ou minimum), ou choisit `aucune` avec une raison.
 Deux familles au plus interviennent par article, empreinte et motif d’abstention. Toute correspondance reste une hypothèse, hors fiches, trains et niveaux.
 `bun scripts/classement-propositions.ts` classe les constructions signalées par nombre d’articles distincts encore en vigueur et presque reconnus, à empreinte et motif inchangés.
+
+### Motifs de blocage déclarés
+
+Lors d’un rendu, `categorie` peut préciser `INTERFACE_INCOMPLETE`, `RENVOI_NON_RESOLU`, `DUREE_INFRAJOUR`, `ALGORITHME_NON_EXPRIMABLE`, `PRORATA_DONNEES_ABSENTES` ou `AUTRE`. Le motif exact reste obligatoire. Les données structurées ne sont pas des défauts confirmés ni des preuves d’inexpressivité. Le tableau du flux distingue les occurrences des tâches distinctes et les anciens motifs non catégorisés. Une fiche défectueuse doit plutôt recevoir une alerte sourcée ; ne pas utiliser le rendu pour contourner cette étape. Les recettes techniques de [Catala 1.3.2](notes/recettes-catala.md) évitent de classer un pliage ou tri ordinaire comme inexprimable.
+
+### Prévalidation facultative, sans bail
+
+`prevalider_travail({legiarti,role,formulaire?,version?,compiler?})` vérifie un formulaire complet sans créer de
+tâche, enregistrer de dépôt, renouveler un bail, consommer un essai ni influer sur les statistiques. Indique un
+LEGIARTI précis, puis le rôle `classer`, `analyser`, `traduire` ou `tester`. La réponse structurée contient
+l'état, les empreintes de texte et de fiche, les erreurs (codes stables) et l'état de compilation. Une alerte isolée peut être prévalidée également ; `alerte_recevable` ne confirme ni n'enregistre le constat. Les mêmes
+contrôles statiques s'appliquent au formulaire complet ; ceux qui nécessitent le bail (modification de fiche,
+arbitrage, critiques, tests privés conservés) restent au dépôt. Ne donne pas de bail à cet outil.
+
+Sans formulaire, le traducteur reçoit le squelette de données manquantes quand le contrat le permet et les tests
+publics de reprise, en formulaires JSON lorsque leur syntaxe est reconnue intégralement, sinon en code brut.
+Le squelette est un brouillon technique sans règles du droit ni tests : jamais un dépôt. Si sa compilation est demandée, un témoin technique toujours vrai force le contrôle de types de tout le module (Clerk ne compile pas un fichier sans tests) ; il ne vérifie aucune règle juridique. La liste de tests est paginée (`limite_tests` vaut 20 par défaut, rappelle avec `debut_tests: prochain_debut_tests` tant qu’il n’est pas nul), les métriques de couverture ne sont pas encodées dans le fichier : ajoute les mesures, conserve les noms.
+Le testeur aveugle ne reçoit ni code candidat ni tests en cours, et ne peut pas déclencher de compilation à sec.
+Les tests publiés restent des régressions, pas des oracles.
+
+La compilation à sec du traducteur (`compiler: true`) utilise le même sandbox Catala que le dépôt réel : une place
+au maximum lorsqu'aucun dépôt ne s'exécute, sans file d'attente, avec délai global entre appels. Les contrôles
+statiques sont également bornés ; si occupés, réessaye ou dépose normalement. Un résultat statique ou compilé
+n'est pas un verdict d'admission. Les diagnostics ajoutent une ligne du fichier assemblé et, lorsque la
+correction syntaxique est établie, un conseil. La réussite ne dispense jamais d'une critique indépendante.

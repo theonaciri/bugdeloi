@@ -6,12 +6,14 @@
  * et confusion entre « faux », « inconnu », « hors champ » et « à qualifier » (AGENTS.md §7 bis, point 2). Une
  * erreur de compréhension reste possible : la seconde lecture et la relecture s'en chargent.
  */
+import { motifCalculNonChiffre } from './fiche-alerte.ts'
 import { CODES, legifranceArticleUrl, normalizeLegalText } from './legi.ts'
 import {
   articlesNommes,
   type Cible,
   citationsLitterales,
   estCitee,
+  plagesCitees,
   resoudre,
   subdivisionTemporelleALire,
 } from './renvois.ts'
@@ -107,6 +109,8 @@ export interface Erreur {
   /** Identifiant stable : c'est lui que le registre des erreurs compte. */
   code: string
   message: string
+  /** Facultatif, diagnostic de compilation structuré ; la ligne est celle du fichier assemblé. */
+  diagnostics?: { code: string; message: string; ligne?: number; colonne?: number; correction?: string }[]
 }
 
 // ─── Découpage du texte ─────────────────────────────────────────────────────────────────────────
@@ -691,6 +695,14 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
   const parId = new Map(form.segments.map((s) => [s.id, s]))
   const texteSegment = new Map(segments.map((s) => [s.id, s.texte]))
   const confirmes = new Set(form.confirmations)
+  // Une ligne par identifiant : deux classifications contradictoires ne doivent jamais se masquer dans un Map.
+  for (const liste of [form.segments, form.mesures]) {
+    const deja = new Set<string>()
+    for (const { id } of liste) {
+      if (deja.has(id)) refuse('ELEMENT_DOUBLE', `Garde une seule ligne pour ${id}.`)
+      deja.add(id)
+    }
+  }
 
   for (const { id } of segments)
     if (!parId.has(id)) refuse('SEGMENT_OUBLIE', `${id} n'est pas classé. Classe chaque segment du texte.`)
@@ -713,6 +725,20 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
       refuse(
         'REGLE_ECARTEE',
         `${s.id} contient une condition, une obligation ou un seuil (« ${(texteSegment.get(s.id) ?? '').slice(0, 140)} »). Donne-lui une entrée et une règle, ou classe-le « effet » s'il change le droit sans rien calculer. S'il ne décide vraiment rien, explique-le dans sa raison et ajoute "${s.id}" à confirmations.`,
+      )
+  }
+
+  // Test de lecture renforcé pour quelques motifs observés. Ce n'est pas un juge sémantique :
+  // l'agent peut garder un effet, mais doit justifier concrètement cette décision et une autre famille la relit.
+  for (const s of form.segments) {
+    if (s.classe !== 'effet' || !motifCalculNonChiffre.test(texteSegment.get(s.id) ?? '')) continue
+    const essais = form.exemples.filter(
+      (e) => e.donnees.startsWith(`[${s.id}]`) && e.donnees.length >= 15 && e.resultat.length >= 2,
+    )
+    if (!confirmes.has(s.id) || s.raison.length < 40 || new Set(essais.map((e) => e.donnees)).size < 2)
+      refuse(
+        'EFFET_CALCUL_A_INSTRUIRE',
+        `${s.id} contient une comparaison, cardinalité ou période potentiellement calculable. Ouvre une interface si elle permet de distinguer deux situations ; si tu maintiens « effet », explique en 40 caractères au moins pourquoi aucun calcul local ne serait licite, confirme ${s.id} et donne deux exemples distincts dont « donnees » commence par [${s.id}], avec leurs résultats. Un indice n'est pas une preuve de défaut.`,
       )
   }
 
@@ -785,6 +811,13 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
       const cites = new Set(
         effets.filter((e) => e.segment === s.id).flatMap((e) => e.articles.flatMap(articlesNommes)),
       )
+      const plages = effets.filter((e) => e.segment === s.id).flatMap((e) => e.articles.flatMap(plagesCitees))
+      for (const plage of plagesCitees(texteSegment.get(s.id) ?? ''))
+        if (!plages.some((p) => p.join('|') === plage.join('|')))
+          refuse(
+            'PLAGE_NON_CONSERVEE',
+            `${s.id} : conserve le renvoi groupé à la plage ${plage.join(' à ')} dans articles, tel que le texte le formule ; les bornes séparées ne couvrent pas les dispositions intercalaires.`,
+          )
       const oublies = articlesNommes(texteSegment.get(s.id) ?? '').filter((a) => !cites.has(a))
       if (oublies.length > 0)
         refuse(
@@ -936,15 +969,24 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   }
   const contient = (textes: string[], nom: string) => {
     const cible = nomVariable(nom)
-    return textes.some((t) => {
-      const plat = `_${nomVariable(t)}_`
-      return t.includes(nom) || plat.includes(`_${cible}_`)
-    })
+    if (!cible) return false
+    // Les champs sont des identifiants : « montant » n'est pas « autre_montant ».
+    // On accepte aussi la forme en mots séparés, notamment celle des anciennes fiches.
+    const identifiant = new RegExp(
+      `(?<![\\p{L}\\p{N}_])${cible.split('_').join('(?:_|[^\\p{L}\\p{N}_]+)')}(?![\\p{L}\\p{N}_])`,
+      'iu',
+    )
+    return textes.some((t) => identifiant.test(t.normalize('NFC')))
   }
   const regles = form.regles.flatMap((r) => [r.si, r.alors, r.sauf ?? ''])
   // Le serveur fournit la date d'application et la consigne dit de n'écrire aucune règle pour elle : la citer ne coûte rien.
   for (const c of form.entrees)
-    if (c.nom && nomVariable(c.nom) !== 'date_d_application' && !contient(regles, c.nom))
+    if (
+      c.nom &&
+      !nomReserve(c.nom) &&
+      nomVariable(c.nom) !== 'date_d_application' &&
+      !contient(regles, c.nom)
+    )
       refuse(
         'ENTREE_INUTILE',
         `L'entrée « ${c.nom} » n'apparaît dans aucune règle : écris la règle qui l'utilise, ou retire-la.`,
@@ -952,6 +994,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   for (const c of form.resultats)
     if (
       c.nom &&
+      !nomReserve(c.nom) &&
       !contient(
         form.regles.map((r) => r.alors),
         c.nom,
@@ -1351,12 +1394,21 @@ export function rendre(
             ? `${cible.num} = ${cible.legiarti}${cible.dateDebut ? `, version du ${cible.dateDebut}` : ''}`
             : `${n} : renvoi non résolu`
         })
-        return `« ${a} » (${cibles.length ? cibles.join(' ; ') : 'renvoi non résolu'})`
+        const plage = plagesCitees(a).length
+          ? ' ; plage non résolue dans son ensemble (articles intercalaires et versions à établir)'
+          : ''
+        return `« ${a} » (${cibles.length ? cibles.join(' ; ') : 'renvoi non résolu'}${plage})`
       })
       out.push(
         `- **${e.segment}, ${e.genre}.** Personnes : ${phrase(neutre(e.personnes))} Condition : ${phrase(neutre(e.condition) || 'aucune écrite dans ce passage')} Effet : ${phrase(neutre(e.effet))}${vises.length ? ` Dispositions visées : ${vises.join(', ')}.` : ''}`,
       )
     }
+    out.push('')
+  }
+
+  if (!actif && form.exemples.length) {
+    out.push('## Exemples de classement', '')
+    for (const e of form.exemples) out.push(`- ${e.cas} : ${neutre(e.donnees)} → ${neutre(e.resultat)}`)
     out.push('')
   }
 
@@ -1516,3 +1568,6 @@ export function declaration(scope: string, form: FicheForm): string[] {
   for (const r of resultats) out.push(`  résultat ${r.propre} contenu ${scope}Issue${r.court}`)
   return out
 }
+
+// Signalements structurés et indices de lecture : le diagnostic n'est jamais une preuve mécanique.
+export { GENRES_ALERTE, indicesContrat, lireAlerteContrat, MOTIFS_ALERTE } from './fiche-alerte.ts'
