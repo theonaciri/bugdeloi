@@ -1,12 +1,19 @@
 #!/usr/bin/env bun
 /**
  * Choisit les 50 articles du pilote et épingle leur texte. Lit la base LEGI en lecture seule, n'écrit que `sources.json`.
+ * `preparer.ts` relit les renvois et les notes des articles déjà tirés ; `--tirer` refait le tirage sur le vivier du jour.
  * Le tirage est l'ordre des empreintes : aucun article n'est choisi à la main, sauf les 17 cas déjà étiquetés de l'audit.
  */
 import { sha256Hex } from '@bugdeloi/core/legi'
 import { articlesNommes, type Cible, citationsLitterales, resoudre } from '@bugdeloi/core/renvois'
 import { categoriser } from '../../packages/compilateur/src/chaine.ts'
-import { type Renvoi, type Source, segmenter } from '../../packages/compilateur/src/source.ts'
+import {
+  memeCode,
+  noteALire,
+  type Renvoi,
+  type Source,
+  segmenter,
+} from '../../packages/compilateur/src/source.ts'
 import { createSql } from '../../packages/db/src/client.ts'
 import audit from '../audit-corpus/cases.json'
 
@@ -54,7 +61,7 @@ async function epingler(l: Ligne): Promise<Source> {
     date_fin: l.fin === '2999-01-01' ? null : l.fin,
     html: l.html,
     sha256: l.sha,
-    note: Boolean(l.nota?.trim()),
+    note: noteALire(l.nota, l.debut),
   }
   const segments = segmenter(base)
   const cles = [...new Set(segments.flatMap((s) => citationsLitterales(s.texte).flatMap(articlesNommes)))]
@@ -68,12 +75,43 @@ async function epingler(l: Ligne): Promise<Source> {
     : []
   const renvois: Renvoi[] = segments.flatMap((s) =>
     [...new Set(citationsLitterales(s.texte).flatMap(articlesNommes))].map((cle) => {
-      const c = resoudre(cle, autour(s.texte, cle), l.text_id, cibles)
+      const c = resoudre(cle, autour(memeCode(s.texte), cle), l.text_id, cibles)
       const sha = cibles.find((x) => x.legiarti === c?.legiarti)?.sha
       return { segment: s.id, texte: cle, cibles: c && sha ? [{ legiarti: c.legiarti, sha256: sha }] : [] }
     }),
   )
   return { ...base, renvois }
+}
+
+if (process.argv[2] !== '--tirer') {
+  // Le vivier change avec chaque fusion : la liste tirée le 26/12/2026 est figée, seuls ses renvois et ses notes sont relus.
+  for (const f of ['sources', 'calibrage', 'calibrage-long']) {
+    const u = new URL(`${f}.json`, import.meta.url)
+    const avant = (await Bun.file(u).json()) as { strate: string; source: Source }[]
+    const lignes = new Map((await charger(avant.map((x) => x.source.legiarti))).map((l) => [l.id, l]))
+    const apres = await Promise.all(
+      avant.map(async (x) => ({
+        strate: x.strate,
+        source: await epingler(lignes.get(x.source.legiarti) as Ligne),
+      })),
+    )
+    if (apres.some((x, i) => x.source.sha256 !== avant[i]?.source.sha256))
+      throw new Error(`${f} : un texte de LEGI a changé`)
+    await Bun.write(u, `${JSON.stringify(apres, null, 2)}\n`)
+    const r = apres.flatMap((x) => x.source.renvois)
+    console.log(
+      f,
+      apres.length,
+      'articles ; renvois',
+      r.length,
+      'non résolus',
+      r.filter((y) => !y.cibles.length).length,
+      '; notes à lire',
+      apres.filter((x) => x.source.note).length,
+    )
+  }
+  await sql.end()
+  process.exit()
 }
 
 const ordre = (id: string) => sha256Hex(`pilote-1 ${id}`)

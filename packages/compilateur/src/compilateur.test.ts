@@ -7,7 +7,7 @@ import { controler } from './controle.ts'
 import { confronter, type Essai } from './essais.ts'
 import { juger } from './etats.ts'
 import { analyser, appliquer, decaler, monde, situations } from './logique.ts'
-import { lireConstante, type Source, segmenter } from './source.ts'
+import { lireConstante, memeCode, noteALire, type Source, segmenter } from './source.ts'
 
 const source = (html: string, plus: Partial<Source> = {}): Source => ({
   legiarti: 'LEGIARTI000000000001',
@@ -164,6 +164,31 @@ describe('contrôles', () => {
   })
   test('une note de LEGI non lue bloque', () =>
     expect(codes(base, source(TEXTE, { note: true }))).toEqual(['RENVOI']))
+  test('seule une note vide, ou qui redit la date d’effet, est sans conséquence', () => {
+    const n = (t: string) => noteALire(t, '2023-01-01')
+    const tete = "Conformément à l'article 48 du décret n° 2021-300 du 18 mars 2021, ces dispositions"
+    expect([n(' <p><br/></p> '), n(`${tete} entrent en vigueur le 1er janvier 2023.`)]).toEqual([
+      false,
+      false,
+    ])
+    for (const t of [
+      `${tete} entrent en vigueur le 1er janvier 2024.`,
+      `${tete} s'appliquent aux contrats conclus à compter du 1er janvier 2023.`,
+      `${tete} entrent en vigueur le 1er janvier 2023 à Mayotte.`,
+      `${tete} entrent en vigueur le 1er janvier 2023. Les contrats en cours restent régis par l'ancien texte.`,
+      `${tete} entrent en vigueur au plus tard le 1er janvier 2023.`,
+    ])
+      expect(n(t)).toBe(true)
+  })
+  test('« du même code » reprend le seul code nommé avant, sinon rien', () => {
+    expect(memeCode('au I de l’article L. 1 du code du travail et à l’article L. 2 du même code.')).toContain(
+      'L. 2 du code du travail.',
+    )
+    const deux =
+      'l’article L. 1 du code du travail, l’article L. 3 du code civil et l’article L. 2 du même code.'
+    expect(memeCode(deux)).toBe(deux)
+    expect(memeCode('l’article L. 2 du même code.')).toBe('l’article L. 2 du même code.')
+  })
   test('un champ inconnu est refusé', () =>
     expect(lireProposition({ ...base, statut: 'certifié' }).ok).toBe(false))
 })

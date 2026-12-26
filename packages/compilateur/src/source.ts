@@ -149,6 +149,36 @@ export function lireConstante(texte: string): Constante | null {
   return m.unite === 'unité' ? { unite: 'nombre', n, d: 1n } : null
 }
 
+const DATE = String.raw`((?:1er|\d{1,2}) \p{L}+ \d{4})`
+/** La note entière, et rien d'autre : un texte qui fixe la date d'effet de tout l'article, sans personne ni situation à part. */
+const ENTREE_EN_VIGUEUR = new RegExp(
+  String.raw`^Conformément (?:à|au|aux) [^;]{3,160}?, (?:ces|les présentes) dispositions(?:, dans leur rédaction (?:résultant|issue) d[^,]{3,80},)? (?:entrent en vigueur (?:le|au|à compter du)|entrent en vigueur immédiatement, soit le|sont applicables à compter du) ${DATE}\.?$`,
+  'u',
+)
+/**
+ * Une note de LEGI reste à lire, sauf si elle est vide ou redit la date d'effet que LEGI donne déjà. Une date postérieure au
+ * début de la version, une exception ou une seconde phrase la laisse à lire.
+ */
+export function noteALire(html: string | null | undefined, date_debut: string): boolean {
+  const t = normalizeLegalText(html ?? '')
+  if (!t) return false
+  const d = lireConstante(ENTREE_EN_VIGUEUR.exec(t)?.[1] ?? '')
+  const debut = jourDe(date_debut)
+  return !(d?.unite === 'date' && debut !== null && d.n <= BigInt(debut))
+}
+
+const CODE =
+  /code (?:de|du|des|de la|de l'|général|monétaire|civil|pénal|rural|électoral)[^,;.()]*?(?= (?:et|ou|à|au|aux|est|sont|ne|qui|que|pour|dans|par|en)(?![\p{L}])|[,;.()]|$)/gu
+/** « Du même code » : remplacé par le nom du code cité avant, s'il n'y en a qu'un. Au moindre doute, le texte est rendu tel quel. */
+export function memeCode(t: string): string {
+  return t.replace(/du même code/g, (mots, i: number) => {
+    const noms = new Set(
+      [...t.slice(0, i).replaceAll('du même code', '').matchAll(CODE)].map((m) => m[0].trim()),
+    )
+    return noms.size === 1 ? `du ${[...noms][0]}` : mots
+  })
+}
+
 // ─── Ce que toute proposition doit expliquer ────────────────────────────────────────────────────
 
 /** Mots qui ouvrent une condition ou une exception : un fait utilisé par une règle doit suivre chacun. */

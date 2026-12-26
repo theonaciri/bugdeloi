@@ -16,7 +16,8 @@
 
 - **Tirage.** 17 articles de l'audit, dont des erreurs avaient échappé à la CI, et 33 tirés par empreinte parmi les 408 articles
   que l'ancien guichet a menés jusqu'à une PR : calcul 8, délai ou seuil 6, exception 5, anomalie connue 4, sans règle 4,
-  condition 3, renvoi 3. En tout 219 segments.
+  condition 3, renvoi 3. En tout 219 segments. La liste est figée dans `sources.json` : le vivier change à chaque fusion, un nouveau
+  tirage donnerait d'autres articles.
 - **Réglage séparé.** Le code a été réglé sur 28 autres articles. Les 50 ont servi trois fois : deux versions intermédiaires, dont
   seuls des comptes agrégés ont guidé la suite, puis la version finale ci-dessous.
 - **Modèles.** Auteur Claude Sonnet 5.6 (low), essayeur Gemini Neon (low). L'ancien guichet a été mesuré avec les mêmes, dans une
@@ -78,8 +79,10 @@ aucune anomalie réelle de la loi.**
 
 ## Ce qui bloque les règles, et la suite
 
-1. **Notes de LEGI non lues** : 42 règles. Premier levier. Une note fixe souvent une date d'effet, il faut la lire, pas l'ignorer.
-2. **Renvois vers un autre code**, surtout « du même code » : une quinzaine de règles.
+1. **Notes de LEGI non lues** : 42 règles. Sur 11 658 notes du droit en vigueur, 2 575 sont vides et 2 340 redisent la date d'effet
+   déjà connue : depuis la version 5, elles ne bloquent plus. Les 6 743 autres restent à lire.
+2. **Renvois vers un autre code**, surtout « du même code » : une quinzaine de règles. Lu depuis la version 5 quand un seul code
+   est nommé avant.
 3. **Essais manquants** : 32 règles que rien ne contredit.
 4. **Faits exclusifs** et **événement qui n'a pas eu lieu** : absents du contrat, ils créent de fausses anomalies.
 
