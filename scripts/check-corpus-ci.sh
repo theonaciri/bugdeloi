@@ -107,10 +107,10 @@ case "$GITHUB_EVENT_NAME" in
   *) BASE_SHA=$(git rev-parse --verify HEAD 2> "$log") || finish FAULT 'instantané de corpus' "$?" ;;
 esac
 
-# Une PR qui n'ajoute que des fiches ou des traductions autonomes ne change ni les autres traductions, ni les oracles, ni les
-# certificats : main les contrôle tous après chaque fusion.
+# Une PR ou une fusion qui n'ajoute que des fiches ou des traductions autonomes ne change ni les autres traductions, ni les
+# oracles, ni les certificats. Tout autre changement, et la minuterie de chaque heure sur main, contrôlent tout.
 ajouts=non
-if [[ $GITHUB_EVENT_NAME == pull_request ]] && bash scripts/check-additions.sh "$BASE_SHA" > "$travail/ajouts"; then
+if [[ $GITHUB_EVENT_NAME == pull_request || $GITHUB_EVENT_NAME == push ]] && bash scripts/check-additions.sh "$BASE_SHA" > "$travail/ajouts"; then
   ajouts=oui
 fi
 

@@ -9,9 +9,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Un nouvel envoi remplace le contrôle de la même PR. Sur main, chaque fusion garde le sien.
-  group: verify-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  # Un nouvel envoi remplace le contrôle de la même PR. Sur main, un contrôle à la fois : il finit, puis le plus récent en
+  # attente remplace les précédents. Une rafale de fusions occupait sinon toutes les machines et bloquait les PR.
+  group: verify-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Trois sortes de contrôles tournent en même temps, puis `verify`, seul contrôle exigé, réunit leurs résultats.
 # En local, `bun run verify` et `bun run impeccable:pages --build` font la même chose à la suite.
@@ -112,7 +113,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
-      # Des fiches et des traductions nouvelles ne changent aucune page de la base d'exemple. main contrôle tout.
+      # Des fiches et des traductions nouvelles ne changent aucune page de la base d'exemple. main contrôle toujours tout :
+      # son passage peut couvrir plusieurs fusions.
       - name: Portée
         id: portee
         env:

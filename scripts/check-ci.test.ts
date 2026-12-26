@@ -153,3 +153,21 @@ test('chaque machine de la matrice est attendue par le contrôle exigé', async 
   const attendus = /verdict verdicts ([\s\S]*?)\n\s*#/.exec(w)?.[1]?.replace(/\\\n/g, ' ').trim().split(/\s+/)
   expect(attendus).toEqual(['integrite-1', ...matrice('traductions'), ...matrice('oracles')])
 })
+
+test('le contrôle complet de main reste programmé, et n’est jamais réduit aux ajouts', async () => {
+  const lire = (f: string) => Bun.file(join(import.meta.dir, f)).text()
+  expect(await lire('../.github/workflows/corpus-check.yml')).toMatch(
+    /schedule:\n\s+- cron: "\d+ \* \* \* \*"/,
+  )
+  // Seules une PR et une fusion peuvent prendre le chemin court.
+  const portee =
+    /if (\[\[.*?\]\]) && bash scripts\/check-additions\.sh/.exec(await lire('check-corpus-ci.sh'))?.[1] ?? ''
+  const court = (evenement: string) =>
+    Bun.spawnSync(['bash', '-c', portee], { env: { ...process.env, GITHUB_EVENT_NAME: evenement } }).success
+  expect(['pull_request', 'push', 'schedule', 'workflow_dispatch'].map(court)).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ])
+})
