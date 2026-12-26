@@ -1054,7 +1054,12 @@ describe('règles en vigueur depuis le 14/12/2026', () => {
   const now = Date.parse('2026-11-30T12:00:00Z')
 
   test('CodeRabbit est en pause et le robot n’arme plus de fusion', () => {
-    expect(POLICY).toEqual({ coderabbit: false, corpusReview: false, autoMergeCorpus: false })
+    expect(POLICY).toEqual({
+      coderabbit: false,
+      corpusReview: false,
+      lowRiskReview: false,
+      autoMergeCorpus: false,
+    })
   })
 
   test('une PR du corpus seul passe la garde sans revue, vers main seulement', () => {
@@ -1296,5 +1301,57 @@ describe('liste complète des fichiers par les arbres Git', () => {
     expect(expectedCount(l(302, 0), 303)).toBe(303)
     expect(expectedCount(l(200, 2, 150), 350)).toBe(352)
     expect(expectedCount(l(200, 2, 150), 349)).toBe(349)
+  })
+})
+
+describe('documentation et mesures sans revue (décision du 26/12/2026)', () => {
+  const de = (...files: PullState['files']) =>
+    evaluateWith(pull({ files, changedFiles: files.length, reviews: [], localStatuses: [] }), POLICY)
+  const f = (path: string, over: Partial<PullState['files'][number]> = {}) => ({
+    path,
+    status: 'modified',
+    ...over,
+  })
+
+  test('passent avec la seule CI', () => {
+    for (const path of [
+      'docs/ARCHITECTURE.md',
+      'docs/notes/sweep.md',
+      'replications/admission/RESULTATS.md',
+      'replications/noyau/conservation.ts',
+    ])
+      expect(de(f(path)).state).toBe('success')
+  })
+
+  test('tout le reste attend une revue, même mélangé à de la documentation', () => {
+    for (const path of [
+      'AGENTS.md',
+      'docs/agents/preuves.md',
+      'docs/review/README.md',
+      'docs/notes/review-gate.md',
+      'docs/GUICHET.md',
+      'packages/noyau/src/preuves.ts',
+      'packages/sweep/src/detectors/caduc.ts',
+      'packages/compilateur/src/essais.ts',
+      'scripts/review-gate.ts',
+      '.github/workflows/verify.yml',
+      'replications/compilateur-pilote/EPREUVE.md',
+      'replications/n4/x.py',
+      'replications/c0.1/promote.ts',
+      'docs/../scripts/review-gate.ts',
+    ])
+      expect(de(f('docs/ARCHITECTURE.md'), f(path)).state).toBe('pending')
+  })
+
+  test('un fichier de contrôle déplacé vers la documentation attend une revue', () => {
+    const files = f('docs/ancien.md', { status: 'renamed', previousPath: 'scripts/review-gate.ts' })
+    expect(de(files).state).toBe('pending')
+  })
+
+  test('les refus et le retour en arrière restent', () => {
+    const doc = { files: [f('docs/ARCHITECTURE.md')], changedFiles: 1, reviews: [] }
+    expect(evaluateWith(pull({ ...doc, isDraft: true }), POLICY).state).toBe('pending')
+    expect(evaluateWith(pull({ ...doc, truncated: true }), POLICY).state).toBe('failure')
+    expect(evaluateWith(pull(doc), { ...POLICY, lowRiskReview: true }).state).toBe('pending')
   })
 })

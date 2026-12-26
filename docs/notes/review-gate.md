@@ -9,9 +9,12 @@ réactiver plus tard. Les règles actives sont la constante `POLICY` de [la gard
   réussit `coderabbit-gate` sans revue. L'agent orchestrateur la vérifie, la corrige si besoin, puis la
   fusionne lui-même après la CI verte, en imposant le SHA vérifié (`--match-head-commit`). Le robot
   n'arme plus de fusion automatique et retire celle qu'il trouve armée.
-- Toute PR hors corpus seul exige la relecture indépendante décrite plus bas, y compris les garde-fous et
+- Toute autre PR exige la relecture indépendante décrite plus bas, y compris les garde-fous et
   les contrôles (décision du 26/12/2026). Aucune revue administrateur séparée n'est exigée ; la phrase
   « garde-fous approuvés » ne vaut pas avis indépendant. L'exemption des certificats engendrés et signés reste inchangée.
+- Une PR qui ne touche que la documentation ou des mesures (`SANS_RISQUE` dans la garde) n'attend aucune revue
+  (décision du 26/12/2026) : seule la CI est exigée. En sont exclus les consignes des agents, les règles de relecture, le guichet et le
+  protocole de l'épreuve. Un seul fichier hors de cette liste rétablit la revue.
 - Les branches `reception/…` ne peuvent jamais être fusionnées : propositions publiques, même si le brouillon
   est marqué prêt. Seul le train distinct passe les contrôles d'intégration.
 - La garde ne demande plus aucune revue à CodeRabbit : la minuterie locale devient sans effet.
