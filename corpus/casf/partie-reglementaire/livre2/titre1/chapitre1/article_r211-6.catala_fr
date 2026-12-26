@@ -1,0 +1,252 @@
+#### Article R211-6|LEGIARTI000006905365
+
+Une association familiale peut, par délibération spéciale notifiée au conseil d'administration de l'union départementale, confier ses mandats aux délégués d'une autre association. Une même association ne peut être investie du droit d'exercer plus de cinq mandats en dehors du sien. Toutefois cette limitation n'est pas applicable si l'association exerce les mandats d'autres associations adhérant comme elle à une même fédération départementale membre de l'union départementale.
+
+Interface `LimitationDesMandatsR211_6@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération IssueDeLaLimitationR211_6:
+  -- LimitationRespectée
+  -- LimitationDépassée
+  -- LimitationNonApplicable
+  -- LimitationÀQualifier
+
+déclaration champ d'application LimitationDesMandatsR211_6:
+  entrée date_d_application contenu date
+  entrée nombre_de_mandats_exercés_en_dehors_du_sien contenu optionnel de entier
+  entrée appréciation_exception_fédération contenu optionnel de booléen
+  résultat issue_de_la_limitation contenu IssueDeLaLimitationR211_6
+
+champ d'application LimitationDesMandatsR211_6:
+  # Article R211-6, LEGIARTI000006905365 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R211-6, A1.2, A1.3 : Exception de fédération établie : limitation non applicable ; nombre inconnu ou supérieur à cinq sans exception qualifiée : à qualifier ; au plus cinq respectée ; plus de cinq sans exception dépassée.
+  définition issue_de_la_limitation égal à
+    selon appréciation_exception_fédération sous forme
+    -- Présent contenu e1 : si e1 alors LimitationNonApplicable sinon (selon nombre_de_mandats_exercés_en_dehors_du_sien sous forme
+        -- Absent : LimitationÀQualifier
+        # Article R211-6, A1.2, A1.3 : Exception de fédération établie : limitation non applicable ; nombre inconnu ou supérieur à cinq sans exception qualifiée : à qualifier ; au plus cinq respectée ; plus de cinq sans exception dépassée.
+        -- Présent contenu n1 : si n1 <= 5 alors LimitationRespectée sinon LimitationDépassée)
+    -- Absent : selon nombre_de_mandats_exercés_en_dehors_du_sien sous forme
+        -- Absent : LimitationÀQualifier
+        # Article R211-6, A1.2, A1.3 : Exception de fédération établie : limitation non applicable ; nombre inconnu ou supérieur à cinq sans exception qualifiée : à qualifier ; au plus cinq respectée ; plus de cinq sans exception dépassée.
+        -- Présent contenu n1 : si n1 <= 5 alors LimitationRespectée sinon LimitationÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6CinqMandatsPermis:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6CinqMandatsPermis:
+  # Cas d'essai synthétique (Article R211-6) : Plus de cinq est interdit, cinq est permis.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 5
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationRespectée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6SixMandatsDepasses:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6SixMandatsDepasses:
+  # Cas d'essai synthétique (Article R211-6) : Six mandats hors fédération : limitation dépassée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 6
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationDépassée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6ZeroMandat:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6ZeroMandat:
+  # Cas d'essai synthétique (Article R211-6) : Aucun mandat d'autrui : respectée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 0
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationRespectée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6SixMandatsExceptionFederation:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6SixMandatsExceptionFederation:
+  # Cas d'essai synthétique (Article R211-6) : Exception de fédération établie : limitation non applicable malgré six mandats.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 6
+  définition cas.appréciation_exception_fédération égal à Présent contenu vrai
+  assertion (cas.issue_de_la_limitation = (LimitationNonApplicable))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6ExceptionVraieNombreInconnu:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6ExceptionVraieNombreInconnu:
+  # Cas d'essai synthétique (Article R211-6) : Exception établie l'emporte même si le nombre est inconnu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Absent
+  définition cas.appréciation_exception_fédération égal à Présent contenu vrai
+  assertion (cas.issue_de_la_limitation = (LimitationNonApplicable))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6NombreInconnuSansException:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6NombreInconnuSansException:
+  # Cas d'essai synthétique (Article R211-6) : Nombre absent et exception fausse : à qualifier, jamais zéro par défaut.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Absent
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationÀQualifier))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6SixMandatsExceptionNonQualifiee:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6SixMandatsExceptionNonQualifiee:
+  # Cas d'essai synthétique (Article R211-6) : Six mandats, exception non qualifiée : elle pourrait s'appliquer, à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 6
+  définition cas.appréciation_exception_fédération égal à Absent
+  assertion (cas.issue_de_la_limitation = (LimitationÀQualifier))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6CinqMandatsExceptionNonQualifiee:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6CinqMandatsExceptionNonQualifiee:
+  # Cas d'essai synthétique (Article R211-6) : Cinq mandats respectent le plafond quelle que soit l'exception.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 5
+  définition cas.appréciation_exception_fédération égal à Absent
+  assertion (cas.issue_de_la_limitation = (LimitationRespectée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6ToutInconnu:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6ToutInconnu:
+  # Cas d'essai synthétique (Article R211-6) : Nombre et exception absents : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Absent
+  définition cas.appréciation_exception_fédération égal à Absent
+  assertion (cas.issue_de_la_limitation = (LimitationÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleTroisMandatsHorsFédération:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleTroisMandatsHorsFédération:
+  # Cas d'essai synthétique (Article R211-6) : Trois mandats pour d'autres associations, sans exception : sous le plafond de cinq, la limitation est respectée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 3
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationRespectée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleAucunMandat:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleAucunMandat:
+  # Cas d'essai synthétique (Article R211-6) : Zéro mandat hors du sien, exception non qualifiée : zéro n'est pas inconnu et reste sous le plafond.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 0
+  définition cas.appréciation_exception_fédération égal à Absent
+  assertion (cas.issue_de_la_limitation = (LimitationRespectée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleExactementCinqMandats:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleExactementCinqMandats:
+  # Cas d'essai synthétique (Article R211-6) : Borne exacte : « plus de cinq » exclut cinq, donc cinq mandats restent permis.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 5
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationRespectée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleSixMandatsSansException:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleSixMandatsSansException:
+  # Cas d'essai synthétique (Article R211-6) : Juste au-dessus de la borne, exception établie fausse : plus de cinq et pas d'exception, donc dépassement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 6
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationDépassée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleSixMandatsExceptionÉtablie:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleSixMandatsExceptionÉtablie:
+  # Cas d'essai synthétique (Article R211-6) : Plus de cinq mandats, mais l'exception de fédération est établie : la limitation n'est pas applicable.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 6
+  définition cas.appréciation_exception_fédération égal à Présent contenu vrai
+  assertion (cas.issue_de_la_limitation = (LimitationNonApplicable))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleSixMandatsExceptionNonQualifiée:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleSixMandatsExceptionNonQualifiée:
+  # Cas d'essai synthétique (Article R211-6) : Plus de cinq mandats sans qualification de l'exception : le texte ne tranche pas, donc à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 6
+  définition cas.appréciation_exception_fédération égal à Absent
+  assertion (cas.issue_de_la_limitation = (LimitationÀQualifier))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleNombreInconnu:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleNombreInconnu:
+  # Cas d'essai synthétique (Article R211-6) : Nombre de mandats non reçu, exception non établie : impossible de conclure, donc à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Absent
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationÀQualifier))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleNombreInconnuExceptionÉtablie:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleNombreInconnuExceptionÉtablie:
+  # Cas d'essai synthétique (Article R211-6) : Nombre inconnu mais exception établie : la limitation n'est pas applicable, quel que soit le nombre.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Absent
+  définition cas.appréciation_exception_fédération égal à Présent contenu vrai
+  assertion (cas.issue_de_la_limitation = (LimitationNonApplicable))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleCinqMandatsExceptionNonQualifiée:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleCinqMandatsExceptionNonQualifiée:
+  # Cas d'essai synthétique (Article R211-6) : Cinq mandats, exception non qualifiée : le nombre respecte le plafond, quelle que soit l'exception.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 5
+  définition cas.appréciation_exception_fédération égal à Absent
+  assertion (cas.issue_de_la_limitation = (LimitationRespectée))
+
+#[test]
+déclaration champ d'application TestLimitationDesMandatsR211_6AveugleDouzeMandatsSansException:
+  cas champ d'application LimitationDesMandatsR211_6
+
+champ d'application TestLimitationDesMandatsR211_6AveugleDouzeMandatsSansException:
+  # Cas d'essai synthétique (Article R211-6) : Nombre bien au-delà du plafond, exception établie fausse : dépassement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.nombre_de_mandats_exercés_en_dehors_du_sien égal à Présent contenu 12
+  définition cas.appréciation_exception_fédération égal à Présent contenu faux
+  assertion (cas.issue_de_la_limitation = (LimitationDépassée))
+
+```
