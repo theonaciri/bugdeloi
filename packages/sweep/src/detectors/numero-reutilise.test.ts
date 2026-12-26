@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import { buildContext } from '../context.ts'
 import { CODES_FIXTURE } from '../fixtures.ts'
+import { coveredSource } from '../run.ts'
 import type { Version } from '../types.ts'
 import { histoire, motsCommuns, planifier, scan } from './numero-reutilise.ts'
 
@@ -31,13 +32,21 @@ const base = [
   ligne('LEGIARTI000000000002', 'L423-6', 'VIGUEUR', '2011-05-19', '2999-01-01', actuel),
   ligne('LEGIARTI000000000003', 'R423-79', 'VIGUEUR', '1978-06-08', '2999-01-01', cite),
 ]
-function lire(lignes: Ligne[]) {
+function lire(
+  lignes: Ligne[],
+  citations: object[] = [],
+  brut: Partial<Ligne & { contentText: string }> = {},
+) {
   const ctx = buildContext({
     articles: lignes,
     codes: [CODE],
-    citations: [],
+    citations,
     endOfLife: [],
-    contents: lignes.map((l) => ({ ...l, contentText: normalizeLegalText(l.contentHtml) })),
+    contents: lignes.map((l) => ({
+      ...l,
+      contentText: normalizeLegalText(l.contentHtml),
+      ...(l.id === 'LEGIARTI000000000003' ? brut : {}),
+    })),
   } as unknown as Parameters<typeof buildContext>[0])
   const textes = new Map(lignes.map((l) => [l.id, normalizeLegalText(l.contentHtml)]))
   return scan(ctx, {}, { ...planifier(ctx), textes })
@@ -83,19 +92,24 @@ test('un texte ancien absent ou altéré ne donne aucun constat', () => {
 
 test('histoire : suit les versions contiguës et refuse les chevauchements', () => {
   const v = (id: string, dateDebut: string, dateFin: string, etat: string) =>
-    ({ id, num: 'L1', dateDebut, dateFin, etat, versionIds: [id] }) as unknown as Version
+    ({ id, textId: 'T', num: 'L1', dateDebut, dateFin, etat, versionIds: [id] }) as unknown as Version
   const suite = [
     v('a', '2000-01-01', '2005-01-01', 'MODIFIE'),
     v('b', '2005-01-01', '2010-01-01', 'ABROGE'),
     v('c', '2015-01-01', '2999-01-01', 'VIGUEUR'),
   ]
-  expect(histoire(suite, 'l1', '2001-01-01')).toMatchObject({
+  expect(histoire(suite, 'l1', '2001-01-01', 'T')).toMatchObject({
+    etat: 'reemploi',
     vise: { id: 'a' },
     fin: { id: 'b' },
     reprise: '2015-01-01',
   })
-  expect(histoire(suite, 'l1', '2012-01-01')).toBeNull()
-  expect(histoire([...suite, v('d', '2004-01-01', '2012-01-01', 'MODIFIE')], 'l1', '2001-01-01')).toBeNull()
+  expect(histoire(suite, 'l1', '2012-01-01', 'T')).toEqual({ etat: 'sans' })
+  expect(
+    histoire([...suite, v('d', '2004-01-01', '2012-01-01', 'MODIFIE')], 'l1', '2001-01-01', 'T'),
+  ).toEqual({ etat: 'incomplet' })
+  // Un numéro partagé avec un autre code ne se suit pas.
+  expect(histoire(suite, 'l1', '2001-01-01', 'U')).toEqual({ etat: 'incomplet' })
 })
 
 test('mots communs : un texte vide ne prouve aucune différence', () => {
@@ -125,7 +139,14 @@ test('relecture de #1647 : une histoire incomplète ou incohérente ne donne auc
       ],
     ],
   ]
-  for (const [nom, lignes] of cas) expect([nom, lire(lignes).candidates.length]).toEqual([nom, 0])
+  for (const [nom, lignes] of cas) {
+    const { candidates, incomplete } = lire(lignes)
+    expect([nom, candidates.length]).toEqual([nom, 0])
+    // Une histoire incomplète ne couvre pas la source : un constat antérieur ne serait pas retiré.
+    const attendu = nom === 'interruption après le réemploi' ? [] : ['LEGIARTI000000000003']
+    expect([nom, incomplete]).toEqual([nom, attendu])
+    expect(coveredSource('LEGIARTI000000000003', new Set(incomplete), undefined)).toBe(attendu.length === 0)
+  }
 })
 
 test('une version future déjà annoncée ne fait pas perdre le constat (L161-24 du code de la sécurité sociale)', () => {
@@ -134,4 +155,49 @@ test('une version future déjà annoncée ne fait pas perdre le constat (L161-24
     ligne('LEGIARTI000000000005', 'L423-6', 'VIGUEUR_DIFF', '2028-01-01', '2999-01-01', actuel),
   ]
   expect(lire(lignes).candidates).toHaveLength(1)
+})
+
+test('seconde relecture de #1647 : lignée à cheval sur deux codes, abrogation après le réemploi', () => {
+  const autre = { ...CODES_FIXTURE[1]!, asOf: CODE.asOf }
+  const deux = ['LEGIARTI000000000001', 'LEGIARTI000000000002']
+  const melange = lire(
+    base.map((l, i) =>
+      i === 0 ? { ...l, versionIds: deux } : i === 1 ? { ...l, versionIds: deux, textId: autre.textId } : l,
+    ),
+  )
+  expect(melange.candidates).toEqual([])
+  const intermediaire = ligne('LEGIARTI000000000004', 'L423-6', 'ABROGE', '2005-01-01', '2011-05-19', actuel)
+  expect(lire([...base, intermediaire]).candidates).toEqual([])
+})
+
+test('seconde relecture de #1647 : le texte citant altéré ne donne aucun constat et n’est pas couvert', () => {
+  const source = 'LEGIARTI000000000003'
+  for (const [lignes, brut] of [
+    [avec(2, { textSha256: 'f'.repeat(64) }), {}],
+    [base, { contentText: `${cite} Ajout.` }],
+    [base, { contentHtml: `<p>${cite}</p><p>Ajout absent du texte contrôlé.</p>` }],
+  ] as const)
+    expect(lire([...lignes], [], brut)).toMatchObject({ candidates: [], incomplete: [source] })
+})
+
+test('seconde relecture de #1647 : les liens CITATION de LEGI sont montrés, et un lien contraire abaisse le signal', () => {
+  const lien = (targetId: string | null) => ({
+    articleId: 'LEGIARTI000000000003',
+    typeLien: 'CITATION',
+    sens: 'source',
+    targetId,
+    targetCid: null,
+    targetNum: 'L423-6',
+    targetNature: null,
+    label: null,
+  })
+  const constat = (id: string | null) => lire(base, [lien(id)]).candidates[0]
+  const vide = { ancien: [], nouveau: [], autre: [], non_resolus: 0 }
+  for (const [id, signal, liens] of [
+    ['LEGIARTI000000000001', 'fort', { ...vide, ancien: ['LEGIARTI000000000001'] }],
+    ['LEGIARTI000000000002', 'faible', { ...vide, nouveau: ['LEGIARTI000000000002'] }],
+    [null, 'moyen', { ...vide, non_resolus: 1 }],
+    ['LEGIARTI000000000099', 'moyen', { ...vide, non_resolus: 1 }],
+  ] as const)
+    expect(constat(id)).toMatchObject({ signal, proof: { liens_citation_legi: liens } })
 })

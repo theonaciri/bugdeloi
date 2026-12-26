@@ -6,7 +6,7 @@
  * actuel, sous le même numéro, qui n'en reprend pas les mots. Le dernier est une mesure de mots communs, donc un indice, jamais une
  * preuve de sens : un texte proche est tenu pour une reprise, et le détecteur s'abstient.
  */
-import { NEVER_IN_FORCE_ETATS, sha256Hex } from '@bugdeloi/core/legi'
+import { NEVER_IN_FORCE_ETATS, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import { legalArticle } from '@bugdeloi/db'
 import { inArray } from 'drizzle-orm'
 import { hintsAround, legalUnit, versionRef } from '../certificate.ts'
@@ -18,7 +18,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { isConcordanceTable, targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'numero-reutilise'
-const VERSION = '1.0.0'
+const VERSION = '1.1.0'
 const NEVER = new Set<string>(NEVER_IN_FORCE_ETATS)
 const FINIE = new Set(['ABROGE', 'TRANSFERE', 'PERIME'])
 const TEMPORAL =
@@ -35,6 +35,7 @@ interface Plan {
   reprise: string
   actuel: Version
   date: string
+  liens: Liens
 }
 
 /** Part des mots de cinq lettres ou plus du texte le plus court qui figurent dans l'autre. */
@@ -45,21 +46,30 @@ export function motsCommuns(a: string, b: string): number {
   return petit === 0 ? 1 : [...x].filter((m) => y.has(m)).length / petit
 }
 
+type Histoire =
+  | { etat: 'incomplet' }
+  | { etat: 'sans' }
+  | { etat: 'reemploi'; vise: Version; fin: Version; reprise: string; suite: Version[] }
+
 /**
- * Histoire d'un numéro : version visée à `debut`, sa dernière suite sans interruption, et le premier jour de réemploi. `null` dès que
- * l'histoire est incomplète ou incohérente : une version manquante pourrait combler l'interruption.
+ * Histoire d'un numéro : version visée à `debut`, sa dernière suite sans interruption, et le premier jour de réemploi.
+ * « incomplet » : une donnée manque ou se contredit, on ne peut rien conclure, pas même l'absence de réemploi.
+ * « sans » : l'histoire est entière et ne montre pas de réemploi stable.
  */
 export function histoire(
   versions: readonly Version[],
   num: string,
   debut: string,
+  textId: string,
   connue: (id: string) => boolean = () => true,
-) {
+): Histoire {
+  const [incomplet, sans] = [{ etat: 'incomplet' }, { etat: 'sans' }] as const
   const reelles = versions.filter((v) => !NEVER.has(v.etat ?? ''))
-  // Une version liée mais non chargée, sans numéro, sans dates ou à l'envers laisse un trou dont on ignore le contenu.
+  // Une version liée mais non chargée, sans numéro, sans dates, à l'envers ou d'un autre code laisse un trou dont on ignore le contenu.
   if (
     reelles.some(
       (v) =>
+        v.textId !== textId ||
         !v.num ||
         !v.etat ||
         !v.dateDebut ||
@@ -68,25 +78,58 @@ export function histoire(
         !v.versionIds.every(connue),
     )
   )
-    return null
+    return incomplet
   const datees = reelles
     .filter((v) => normalizeNum(v.num ?? '') === num)
     .sort((a, b) => (a.dateDebut ?? '').localeCompare(b.dateDebut ?? ''))
   // Deux versions du même numéro ne coexistent jamais.
-  if (datees.some((v, i) => i > 0 && (v.dateDebut ?? '') < (datees[i - 1]?.dateFin ?? ''))) return null
+  if (datees.some((v, i) => i > 0 && (v.dateDebut ?? '') < (datees[i - 1]?.dateFin ?? ''))) return incomplet
   const rang = datees.findIndex((v) => (v.dateDebut ?? '') <= debut && debut < (v.dateFin ?? ''))
   const vise = datees[rang]
-  if (!vise) return null
+  if (!vise) return sans
   let k = rang
   while (datees[k + 1]?.dateDebut === datees[k]?.dateFin) k++
   const [derniere, apres] = [datees[k], datees[k + 1]]
+  if (!derniere || !apres?.dateDebut) return sans
   // Seule la dernière version de l'ancien article porte sa fin ; une version close au milieu de la suite contredit LEGI.
-  if (datees.slice(rang, k).some((v) => FINIE.has(v.etat ?? ''))) return null
-  if (!derniere || !apres?.dateDebut || !FINIE.has(derniere.etat ?? '')) return null
-  // Depuis le réemploi, le numéro ne doit plus s'interrompre : sinon le texte actuel n'est pas celui du réemploi.
+  if (datees.slice(rang, k).some((v) => FINIE.has(v.etat ?? ''))) return incomplet
+  if (!FINIE.has(derniere.etat ?? '')) return incomplet
+  // Depuis le réemploi, le numéro ne doit plus s'interrompre ni finir avant sa dernière version : sinon le texte actuel n'est pas celui
+  // du réemploi.
   const suite = datees.slice(k + 1)
-  if (suite.some((v, i) => i > 0 && v.dateDebut !== suite[i - 1]?.dateFin)) return null
-  return { vise, fin: derniere, reprise: apres.dateDebut, suite }
+  if (
+    suite.some((v, i) => i > 0 && v.dateDebut !== suite[i - 1]?.dateFin) ||
+    suite.slice(0, -1).some((v) => FINIE.has(v.etat ?? ''))
+  )
+    return sans
+  return { etat: 'reemploi', vise, fin: derniere, reprise: apres.dateDebut, suite }
+}
+
+/** Où mènent les liens CITATION que LEGI attache à ce numéro. Ils ne disent pas quel article le texte visait à l'origine. */
+export type Liens = { ancien: string[]; nouveau: string[]; autre: string[]; non_resolus: number }
+function liensDe(
+  ctx: SweepContext,
+  source: Version,
+  num: string,
+  h: { vise: Version; fin: Version; suite: Version[] },
+) {
+  const liens: Liens = { ancien: [], nouveau: [], autre: [], non_resolus: 0 }
+  const suite = new Set(h.suite.map((v) => v.id))
+  for (const l of ctx.citations.get(source.id) ?? []) {
+    if (l.targetNum === null || normalizeNum(l.targetNum) !== num) continue
+    const cible = l.targetId ? ctx.versions.get(l.targetId) : undefined
+    if (!l.targetId || !cible) liens.non_resolus++
+    else if (suite.has(cible.id)) liens.nouveau.push(cible.id)
+    else if (
+      cible.textId === h.vise.textId &&
+      normalizeNum(cible.num ?? '') === num &&
+      (cible.dateDebut ?? '') <= (h.fin.dateDebut ?? '')
+    )
+      liens.ancien.push(cible.id)
+    else liens.autre.push(cible.id)
+  }
+  const tri = (ids: string[]) => [...new Set(ids)].sort()
+  return { ...liens, ancien: tri(liens.ancien), nouveau: tri(liens.nouveau), autre: tri(liens.autre) }
 }
 
 export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
@@ -111,17 +154,21 @@ export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
         if (isQuoted(c.matchStart) || c.rangeRole) continue
         const textId = targetTextId(ctx, source, c)
         if (!textId || dates.get(textId) !== date) continue
-        const versions = [...new Set(lineagesWithNum(ctx, textId, c.num).flatMap((l) => l.versions))]
-        const actuels = versions.filter((v) => v.inForce && v.num && normalizeNum(v.num) === c.num)
-        const actuel = actuels[0]
-        if (!actuel || actuels.length !== 1 || actuel.id === source.id) continue
-        const h = histoire(versions, c.num, source.dateDebut, (id) => ctx.versions.has(id))
-        if (!h) continue
-        // Le texte en vigueur doit venir de ce réemploi. Une version future déjà annoncée ne change rien.
-        if (!h.suite.some((v) => v.id === actuel.id)) continue
         const citation = excerptAround(text, c.start, c.end)
         const autour = text.slice(Math.max(0, c.start - 160), c.end + 160)
         if (hintsAround(text, c.start, c.end).length || TEMPORAL.test(autour)) continue
+        const versions = [...new Set(lineagesWithNum(ctx, textId, c.num).flatMap((l) => l.versions))]
+        const actuels = versions.filter((v) => v.inForce && v.num && normalizeNum(v.num) === c.num)
+        const actuel = actuels[0]
+        if (!actuel || actuel.id === source.id) continue
+        const h = histoire(versions, c.num, source.dateDebut, textId, (id) => ctx.versions.has(id))
+        // Ne rien conclure : un constat enregistré auparavant ne doit pas être retiré sur une histoire incomplète.
+        if (h.etat === 'incomplet' || actuels.length > 1) {
+          incomplets.add(source.id)
+          continue
+        }
+        // Le texte en vigueur doit venir de ce réemploi. Une version future déjà annoncée ne change rien.
+        if (h.etat === 'sans' || !h.suite.some((v) => v.id === actuel.id)) continue
         const cle = `${source.id}|${h.vise.textId}|${c.num}`
         if (!plans.has(cle))
           plans.set(cle, {
@@ -133,6 +180,7 @@ export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
             reprise: h.reprise,
             actuel,
             date,
+            liens: liensDe(ctx, source, c.num, h),
           })
       }
     }
@@ -165,14 +213,17 @@ export function scan(_ctx: SweepContext, _options: ScanOptions = {}, pret?: unkn
   const candidates: Candidate[] = []
   const incomplets = new Set(p.incomplets)
   let reprises = 0
-  for (const { source, alinea, citation, vise, fin, reprise, actuel, date } of p.plans) {
+  for (const { source, alinea, citation, vise, fin, reprise, actuel, date, liens } of p.plans) {
     const ancien = p.textes.get(vise.id)
-    // Sans les deux textes intacts, aucune comparaison.
+    // Sans les trois textes intacts, aucune comparaison. La citation doit aussi se lire dans le HTML dont vient le texte normalisé.
     if (
       !ancien ||
       sha256Hex(ancien) !== vise.textSha256 ||
       sha256Hex(actuel.contentText) !== actuel.textSha256 ||
-      !source.contentText.includes(citation.cited)
+      sha256Hex(source.contentText) !== source.textSha256 ||
+      !source.contentText.includes(citation.cited) ||
+      // Les alinéas lus par le détecteur doivent être ceux du texte contrôlé.
+      normalizeLegalText(source.paragraphs.join(' ')) !== source.contentText
     ) {
       incomplets.add(source.id)
       continue
@@ -188,7 +239,13 @@ export function scan(_ctx: SweepContext, _options: ScanOptions = {}, pret?: unkn
       type: 'REF_MORTE',
       subtype: 'numero_reutilise',
       sourceId: source.id,
-      signal: fin.etat === 'ABROGE' && communs < 0.3 ? 'fort' : 'moyen',
+      // LEGI rattache le renvoi au nouvel article, ou à un autre : l'indice contraire est montré et le signal baisse.
+      signal:
+        liens.nouveau.length + liens.autre.length > 0
+          ? 'faible'
+          : fin.etat === 'ABROGE' && communs < 0.3 && liens.non_resolus === 0
+            ? 'fort'
+            : 'moyen',
       fingerprintParts: [source.id, vise.id],
       legalUnits: [legalUnit(source), legalUnit(vise), legalUnit(actuel)],
       claim: `Au ${date}, l’article ${source.num} du ${source.code} renvoie à l’article ${vise.num} du ${vise.code}. L’article visé à l’entrée en vigueur de ce texte (${source.dateDebut}) ${mort} le ${fin.dateFin}. Le même numéro désigne depuis le ${reprise} un autre texte.`,
@@ -203,9 +260,10 @@ export function scan(_ctx: SweepContext, _options: ScanOptions = {}, pret?: unkn
         texte_vise: debutDe(ancien),
         texte_actuel: debutDe(actuel.contentText),
         reemploi: reprise,
+        liens_citation_legi: liens,
         mots_communs: Math.round(communs * 100) / 100,
         reading:
-          'Le numéro a été interrompu puis réemployé. La différence de sujet est mesurée par les mots communs aux deux textes, sans lecture juridique. Une disposition de coordination, dans un texte que nous n’ingérons pas, peut dire à quel article le renvoi correspond désormais.',
+          'Le numéro a été interrompu puis réemployé. La différence de sujet est mesurée par les mots communs aux deux textes, sans lecture juridique. Les liens CITATION de LEGI suivent le numéro et non l’intention d’origine : ceux qui mènent au nouveau texte sont montrés et abaissent le signal. Une disposition de coordination, dans un texte que nous n’ingérons pas, peut dire à quel article le renvoi correspond désormais.',
       },
     })
   }
