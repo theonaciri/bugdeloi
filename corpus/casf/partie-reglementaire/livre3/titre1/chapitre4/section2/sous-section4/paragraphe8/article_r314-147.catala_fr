@@ -1,0 +1,410 @@
+#### Article R314-147|LEGIARTI000006906990
+
+Pour les établissements relevant du 7° du I de l'article L. 312-1 : I.-Les dispositions de l'article R. 314-122 sont applicables aux adultes. II.-Les dispositions de l'article R. 314-119 sont applicables, notamment pour les modes d'accueil suivants : 1° L'accueil de jour ; 2° L'accueil de nuit ; 3° L'accueil jour et nuit ; 4° L'accueil temporaire ; 5° L'accueil de week-end. III.-Les activités d'accompagnement médico-social en milieu ouvert, lorsqu'elles relèvent également du 7° du I de l'article L. 312-1, peuvent être directement assurées par un établissement relevant du présent article, dans la limite de 15 places et de 30 % de la capacité initiale de ce dernier. Les charges et les produits du service d'accompagnement sont retracés dans le budget de l'établissement de rattachement, et pris en compte pour le calcul de son résultat.
+
+Interface `CasfR314_147@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+```catala
+déclaration énumération CasfR314_147IssuePlafond:
+  -- HorsChamp
+  -- DonnéeManquante
+  -- PlafondRespecté
+  -- PlafondDépassé
+
+déclaration champ d'application CasfR314_147:
+  entrée date_d_application contenu date
+  # Chapeau : l'établissement relève du 7° du I de l'article L. 312-1.
+  entrée établissement_relève_du_7_I_L312_1 contenu booléen
+  # III : les activités relèvent également du 7° du I de l'article L. 312-1.
+  entrée activités_relèvent_du_7_I_L312_1 contenu booléen
+  # III : nombre de places des activités d'accompagnement médico-social en milieu ouvert.
+  entrée nombre_de_places_des_activités contenu optionnel de entier
+  # III : capacité initiale de l'établissement, en places.
+  entrée capacité_initiale_en_places contenu optionnel de entier
+  # III : plus grand nombre entier de places admis, min(15, 30 % de la capacité).
+  résultat plafond_de_places contenu optionnel de entier
+  # Issue du contrôle du plafond.
+  résultat issue_plafond contenu CasfR314_147IssuePlafond
+  interne dans_champ contenu booléen
+  interne capacité_présente contenu booléen
+  interne capacité contenu entier
+  interne places_présentes contenu booléen
+  interne places contenu entier
+  interne plafond_valeur contenu entier
+
+champ d'application CasfR314_147:
+  # Article R314-147, LEGIARTI000006906990 : début de validité de la version.
+  assertion date_d_application >= |2005-12-20|
+
+  # Article R314-147, A1, A9 : Champ : établissement relevant du 7° du I de L.312-1 et activités relevant également de ce 7°.
+  définition dans_champ égal à établissement_relève_du_7_I_L312_1 et activités_relèvent_du_7_I_L312_1
+
+  # Article R314-147, A9 : Capacité initiale connue.
+  définition capacité_présente égal à
+    selon capacité_initiale_en_places sous forme
+    -- Présent contenu a : vrai
+    -- Absent : faux
+
+  # Article R314-147, A9 : Capacité initiale en places (0 si inconnue).
+  définition capacité égal à
+    selon capacité_initiale_en_places sous forme
+    -- Présent contenu a : a
+    # Article R314-147, A9 : Capacité initiale en places (0 si inconnue).
+    -- Absent : 0
+
+  # Article R314-147, A9 : Nombre de places des activités connu.
+  définition places_présentes égal à
+    selon nombre_de_places_des_activités sous forme
+    -- Présent contenu a : vrai
+    -- Absent : faux
+
+  # Article R314-147, A9 : Nombre de places des activités (0 si inconnu).
+  définition places égal à
+    selon nombre_de_places_des_activités sous forme
+    -- Présent contenu a : a
+    # Article R314-147, A9 : Nombre de places des activités (0 si inconnu).
+    -- Absent : 0
+
+  # Article R314-147, A9 : Plafond : plus grand entier de places dans la limite de 15 places ET de 30 % de la capacité initiale, soit min(15, partie entière de 30 % de la capacité).
+  définition plafond_valeur égal à Entier.min de 15, entier de (décimal de (3 * capacité) / 10,0)
+
+  # Article R314-147, A9 : Plafond absent hors champ ou si la capacité manque ; calculé même si le nombre de places manque.
+  définition plafond_de_places égal à si dans_champ et capacité_présente alors Présent contenu plafond_valeur sinon Absent
+
+  # Article R314-147, A9 : Hors champ prioritaire ; donnée manquante si capacité ou places inconnues ; respecté si places au plus égales au plafond, dépassé au-delà.
+  définition issue_plafond égal à
+    si non dans_champ alors HorsChamp
+    sinon si non capacité_présente ou non places_présentes alors DonnéeManquante
+    sinon si places <= plafond_valeur alors PlafondRespecté
+    sinon PlafondDépassé
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCasfR314_147Capacité40Plafond12Respecté:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147Capacité40Plafond12Respecté:
+  # Cas d'essai synthétique (Article R314-147) : 30 % de 40 = 12 < 15 ; 12 places exactement, borne incluse.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 12
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.issue_plafond = (PlafondRespecté))
+  assertion (cas.plafond_de_places = (Présent contenu 12))
+
+#[test]
+déclaration champ d'application TestCasfR314_147Capacité40TreizePlacesDépassé:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147Capacité40TreizePlacesDépassé:
+  # Cas d'essai synthétique (Article R314-147) : 13 > 12 : dépassé.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 13
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.issue_plafond = (PlafondDépassé))
+  assertion (cas.plafond_de_places = (Présent contenu 12))
+
+#[test]
+déclaration champ d'application TestCasfR314_147Capacité50Plafond15:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147Capacité50Plafond15:
+  # Cas d'essai synthétique (Article R314-147) : 30 % de 50 = 15, les deux limites coïncident ; 15 places respectées.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 15
+  définition cas.capacité_initiale_en_places égal à Présent contenu 50
+  assertion (cas.issue_plafond = (PlafondRespecté))
+  assertion (cas.plafond_de_places = (Présent contenu 15))
+
+#[test]
+déclaration champ d'application TestCasfR314_147Capacité49Plafond14:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147Capacité49Plafond14:
+  # Cas d'essai synthétique (Article R314-147) : 30 % de 49 = 14,7, plus grand entier admissible 14 ; 15 places dépasseraient 30 %.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 15
+  définition cas.capacité_initiale_en_places égal à Présent contenu 49
+  assertion (cas.issue_plafond = (PlafondDépassé))
+  assertion (cas.plafond_de_places = (Présent contenu 14))
+
+#[test]
+déclaration champ d'application TestCasfR314_147Capacité60Limite15Places:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147Capacité60Limite15Places:
+  # Cas d'essai synthétique (Article R314-147) : 30 % de 60 = 18 mais limite de 15 places : 16 places dépassent.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 16
+  définition cas.capacité_initiale_en_places égal à Présent contenu 60
+  assertion (cas.issue_plafond = (PlafondDépassé))
+  assertion (cas.plafond_de_places = (Présent contenu 15))
+
+#[test]
+déclaration champ d'application TestCasfR314_147CapacitéZéroPlafondZéro:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147CapacitéZéroPlafondZéro:
+  # Cas d'essai synthétique (Article R314-147) : Capacité 0 : plafond 0, aucune place admise.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 1
+  définition cas.capacité_initiale_en_places égal à Présent contenu 0
+  assertion (cas.issue_plafond = (PlafondDépassé))
+  assertion (cas.plafond_de_places = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestCasfR314_147ZéroPlaceRespecté:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147ZéroPlaceRespecté:
+  # Cas d'essai synthétique (Article R314-147) : 0 place sous tout plafond.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 0
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.issue_plafond = (PlafondRespecté))
+  assertion (cas.plafond_de_places = (Présent contenu 12))
+
+#[test]
+déclaration champ d'application TestCasfR314_147ÉtablissementHorsChamp:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147ÉtablissementHorsChamp:
+  # Cas d'essai synthétique (Article R314-147) : Établissement ne relevant pas du 7° : hors champ, plafond absent même données connues.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à faux
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 5
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.issue_plafond = (HorsChamp))
+  assertion (cas.plafond_de_places = (Absent))
+
+#[test]
+déclaration champ d'application TestCasfR314_147ActivitésHorsChamp:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147ActivitésHorsChamp:
+  # Cas d'essai synthétique (Article R314-147) : Activités ne relevant pas du 7° : hors champ.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à faux
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 5
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.issue_plafond = (HorsChamp))
+  assertion (cas.plafond_de_places = (Absent))
+
+#[test]
+déclaration champ d'application TestCasfR314_147CapacitéInconnueDonnéeManquante:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147CapacitéInconnueDonnéeManquante:
+  # Cas d'essai synthétique (Article R314-147) : Capacité absente : plafond absent, issue donnée manquante, pas respecté par défaut.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 5
+  définition cas.capacité_initiale_en_places égal à Absent
+  assertion (cas.issue_plafond = (DonnéeManquante))
+  assertion (cas.plafond_de_places = (Absent))
+
+#[test]
+déclaration champ d'application TestCasfR314_147PlacesInconnuesPlafondCalculé:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147PlacesInconnuesPlafondCalculé:
+  # Cas d'essai synthétique (Article R314-147) : Places absentes mais capacité 40 : plafond 12 calculé, issue donnée manquante.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Absent
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.issue_plafond = (DonnéeManquante))
+  assertion (cas.plafond_de_places = (Présent contenu 12))
+
+#[test]
+déclaration champ d'application TestCasfR314_147HorsChampPrioritaireSurDonnéeManquante:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147HorsChampPrioritaireSurDonnéeManquante:
+  # Cas d'essai synthétique (Article R314-147) : Hors champ même si les nombres manquent.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à faux
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à faux
+  définition cas.nombre_de_places_des_activités égal à Absent
+  définition cas.capacité_initiale_en_places égal à Absent
+  assertion (cas.issue_plafond = (HorsChamp))
+  assertion (cas.plafond_de_places = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleCourantSousLePlafond:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleCourantSousLePlafond:
+  # Cas d'essai synthétique (Article R314-147) : Capacité 40 : 30 % font 12 places, plafond 12. 10 places : respecté.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 10
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.plafond_de_places = (Présent contenu 12))
+  assertion (cas.issue_plafond = (PlafondRespecté))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleBorne30PourcentExacte:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleBorne30PourcentExacte:
+  # Cas d'essai synthétique (Article R314-147) : Capacité 40 : plafond 12. 12 places, égal au plafond : respecté (borne incluse).
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 12
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.plafond_de_places = (Présent contenu 12))
+  assertion (cas.issue_plafond = (PlafondRespecté))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleJusteAuDessus30Pourcent:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleJusteAuDessus30Pourcent:
+  # Cas d'essai synthétique (Article R314-147) : Capacité 40 : plafond 12. 13 places dépassent le plafond.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 13
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.plafond_de_places = (Présent contenu 12))
+  assertion (cas.issue_plafond = (PlafondDépassé))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleCapacite49PartieEntiere:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleCapacite49PartieEntiere:
+  # Cas d'essai synthétique (Article R314-147) : Capacité 49 : 30 % font 14,7, plafond 14 (partie entière). 14 places respecté.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 14
+  définition cas.capacité_initiale_en_places égal à Présent contenu 49
+  assertion (cas.plafond_de_places = (Présent contenu 14))
+  assertion (cas.issue_plafond = (PlafondRespecté))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveuglePlafond15PlacesBorneExacte:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveuglePlafond15PlacesBorneExacte:
+  # Cas d'essai synthétique (Article R314-147) : Capacité 50 : 30 % font 15, égal au plafond de 15 places : plafond 15, 15 places respectées.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 15
+  définition cas.capacité_initiale_en_places égal à Présent contenu 50
+  assertion (cas.plafond_de_places = (Présent contenu 15))
+  assertion (cas.issue_plafond = (PlafondRespecté))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveuglePlafond15PlacesPlafonne:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveuglePlafond15PlacesPlafonne:
+  # Cas d'essai synthétique (Article R314-147) : Capacité 60 : 30 % font 18, mais le plafond absolu de 15 s'applique. 16 places dépassent.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 16
+  définition cas.capacité_initiale_en_places égal à Présent contenu 60
+  assertion (cas.plafond_de_places = (Présent contenu 15))
+  assertion (cas.issue_plafond = (PlafondDépassé))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleCapaciteNulleZeroPlace:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleCapaciteNulleZeroPlace:
+  # Cas d'essai synthétique (Article R314-147) : Capacité 0 : plafond 0 ; 0 place est admise.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 0
+  définition cas.capacité_initiale_en_places égal à Présent contenu 0
+  assertion (cas.plafond_de_places = (Présent contenu 0))
+  assertion (cas.issue_plafond = (PlafondRespecté))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleHorsChampEtablissement:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleHorsChampEtablissement:
+  # Cas d'essai synthétique (Article R314-147) : L'établissement ne relève pas du 7° du I : hors champ, aucun plafond.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à faux
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 10
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.plafond_de_places = (Absent))
+  assertion (cas.issue_plafond = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleHorsChampActivites:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleHorsChampActivites:
+  # Cas d'essai synthétique (Article R314-147) : Les activités ne relèvent pas du 7° du I : hors champ, même si le nombre de places dépasse le plafond.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à faux
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 20
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.plafond_de_places = (Absent))
+  assertion (cas.issue_plafond = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleDonneeManquanteCapacite:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleDonneeManquanteCapacite:
+  # Cas d'essai synthétique (Article R314-147) : Capacité inconnue : le plafond et l'issue sont inconnus, le nombre de places ne suffit pas à conclure.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Présent contenu 10
+  définition cas.capacité_initiale_en_places égal à Absent
+  assertion (cas.plafond_de_places = (Absent))
+  assertion (cas.issue_plafond = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCasfR314_147AveugleDonneeManquantePlacesPlafondCalcule:
+  cas champ d'application CasfR314_147
+
+champ d'application TestCasfR314_147AveugleDonneeManquantePlacesPlafondCalcule:
+  # Cas d'essai synthétique (Article R314-147) : Nombre de places inconnu : le plafond reste calculé (12 pour une capacité de 40), mais l'issue est inconnue.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.établissement_relève_du_7_I_L312_1 égal à vrai
+  définition cas.activités_relèvent_du_7_I_L312_1 égal à vrai
+  définition cas.nombre_de_places_des_activités égal à Absent
+  définition cas.capacité_initiale_en_places égal à Présent contenu 40
+  assertion (cas.plafond_de_places = (Présent contenu 12))
+  assertion (cas.issue_plafond = (DonnéeManquante))
+
+```

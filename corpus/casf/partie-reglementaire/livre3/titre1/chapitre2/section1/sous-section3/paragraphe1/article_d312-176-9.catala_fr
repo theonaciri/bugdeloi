@@ -1,0 +1,574 @@
+#### Article D312-176-9|LEGIARTI000006906580
+
+Les professionnels visés aux articles D. 312-176-6 et D. 312-176-7 peuvent être recrutés au niveau immédiatement inférieur, s'ils s'engagent à obtenir, dans un délai de trois ans à compter de leur recrutement, la certification de niveau supérieur requise. Dans le cas où l'établissement ou le service social ou médico-social atteint les seuils fixés au b de l'article D. 312-176-6, le professionnel déjà chargé des fonctions de direction, qui ne serait pas titulaire d'une certification de niveau I, dispose d'un délai de trois ans à compter de la clôture du troisième exercice comptable consécutif attestant le franchissement du deuxième des seuils, pour obtenir une certification de ce niveau.
+
+Interface `ActionSocialeD312_176_9@v2`. Version applicable à compter du 2007-02-21, sans date de fin connue.
+
+```catala
+déclaration énumération ActionSocialeD312_176_9Situation:
+  -- RecrutementAuNiveauImmédiatementInférieur contenu optionnel de date
+  -- DirectionAprèsFranchissementDesSeuils contenu optionnel de date
+  -- AutreProfessionnel
+  -- SituationNonQualifiée
+
+déclaration énumération ActionSocialeD312_176_9Certification:
+  -- ObtenueÀUneDate contenu date
+  -- NonObtenue
+  -- ObtentionNonQualifiée
+
+déclaration énumération ActionSocialeD312_176_9Lecture:
+  -- AjoutDernierJourDuMoisCible
+  -- AjoutPremierJourDuMoisSuivant
+
+déclaration énumération ActionSocialeD312_176_9Issue:
+  -- DansLeDélai
+  -- HorsDélai
+  -- DélaiEnCours
+  -- DélaiÀQualifier
+  -- HorsChamp
+  -- IssueNonQualifiée
+
+déclaration champ d'application ActionSocialeD312_176_9:
+  entrée date_d_application contenu date
+  entrée situation_du_professionnel contenu ActionSocialeD312_176_9Situation
+  entrée date_d_évaluation contenu date
+  entrée certification_de_niveau_supérieur contenu ActionSocialeD312_176_9Certification
+  entrée appréciation_lecture_de_l_ajout_de_trois_ans contenu optionnel de ActionSocialeD312_176_9Lecture
+  résultat issue_au_regard_de_l_article contenu ActionSocialeD312_176_9Issue
+  interne date_de_départ contenu optionnel de date
+  interne hors_champ contenu booléen
+  interne situation_non_qualifiée contenu booléen
+  interne échéance_dernier_jour contenu optionnel de date
+  interne échéance_premier_jour contenu optionnel de date
+  interne issue_dernier_jour contenu ActionSocialeD312_176_9Issue
+  interne issue_premier_jour contenu ActionSocialeD312_176_9Issue
+
+champ d'application ActionSocialeD312_176_9:
+  # Article D312-176-9, LEGIARTI000006906580 : début de validité de la version.
+  assertion date_d_application >= |2007-02-21|
+
+  # Article D312-176-9, A1, A2 : Point de départ du délai : recrutement au niveau immédiatement inférieur ou clôture du troisième exercice consécutif, date éventuellement inconnue.
+  définition date_de_départ égal à
+    selon situation_du_professionnel sous forme
+    -- RecrutementAuNiveauImmédiatementInférieur contenu d : d
+    -- DirectionAprèsFranchissementDesSeuils contenu d : d
+    -- n'importe quel : Absent
+
+  # Article D312-176-9, A1, A2 : Autre professionnel : aucun des deux délais ne court.
+  définition hors_champ égal à
+    selon situation_du_professionnel sous forme
+    -- AutreProfessionnel : vrai
+    -- n'importe quel : faux
+
+  # Article D312-176-9, A1, A2 : Situation non qualifiée.
+  définition situation_non_qualifiée égal à
+    selon situation_du_professionnel sous forme
+    -- SituationNonQualifiée : vrai
+    -- n'importe quel : faux
+
+  # Article D312-176-9, A1, A2 : Échéance trois ans après le départ, lecture dernier jour du mois cible quand le quantième n'existe pas (29 février).
+  définition échéance_dernier_jour égal à
+    selon date_de_départ sous forme
+    -- Présent contenu d : Présent contenu (Date.ajout_arrondi_inférieur de d, 3 an)
+    -- Absent : Absent
+
+  # Article D312-176-9, A1, A2 : Échéance lecture premier jour du mois suivant : si le retour de trois ans ne redonne pas le départ, le quantième a été tronqué et l'échéance est le lendemain du dernier jour.
+  définition échéance_premier_jour égal à
+    selon échéance_dernier_jour sous forme
+    -- Présent contenu e : (selon date_de_départ sous forme
+      # Article D312-176-9, A1, A2 : Échéance lecture premier jour du mois suivant : si le retour de trois ans ne redonne pas le départ, le quantième a été tronqué et l'échéance est le lendemain du dernier jour.
+      -- Présent contenu d : si Date.soustraction_arrondi_inférieur de e, 3 an = d alors Présent contenu e sinon Présent contenu (Date.ajout_arrondi_inférieur de e, 1 jour)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article D312-176-9, A1, A2 : Issue sous la lecture dernier jour : obtenue au plus tard à l'échéance dans le délai, après hors délai ; non obtenue, délai en cours jusqu'à l'échéance incluse ; obtention non qualifiée après l'échéance, issue non qualifiée.
+  définition issue_dernier_jour égal à
+    selon échéance_dernier_jour sous forme
+    -- Présent contenu e : (selon certification_de_niveau_supérieur sous forme
+      -- ObtenueÀUneDate contenu d : si d <= e alors DansLeDélai sinon HorsDélai
+      -- NonObtenue : si date_d_évaluation > e alors HorsDélai sinon DélaiEnCours
+      -- ObtentionNonQualifiée : si date_d_évaluation > e alors IssueNonQualifiée sinon DélaiEnCours)
+    -- Absent : IssueNonQualifiée
+
+  # Article D312-176-9, A1, A2 : Issue sous la lecture premier jour du mois suivant, mêmes règles.
+  définition issue_premier_jour égal à
+    selon échéance_premier_jour sous forme
+    -- Présent contenu e : (selon certification_de_niveau_supérieur sous forme
+      -- ObtenueÀUneDate contenu d : si d <= e alors DansLeDélai sinon HorsDélai
+      -- NonObtenue : si date_d_évaluation > e alors HorsDélai sinon DélaiEnCours
+      -- ObtentionNonQualifiée : si date_d_évaluation > e alors IssueNonQualifiée sinon DélaiEnCours)
+    -- Absent : IssueNonQualifiée
+
+  # Article D312-176-9, A1, A2 : Hors champ et situation non qualifiée d'abord ; lecture retenue si elle existe ; sinon issue commune des deux lectures, ou à qualifier si elles divergent.
+  définition issue_au_regard_de_l_article égal à
+    si hors_champ alors HorsChamp
+    sinon si situation_non_qualifiée alors IssueNonQualifiée
+    sinon (selon appréciation_lecture_de_l_ajout_de_trois_ans sous forme
+      -- Présent contenu lecture : (selon lecture sous forme
+        -- AjoutDernierJourDuMoisCible : issue_dernier_jour
+        -- AjoutPremierJourDuMoisSuivant : issue_premier_jour)
+      -- Absent : si issue_dernier_jour = issue_premier_jour alors issue_dernier_jour sinon DélaiÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9ObtenueLeJourDeLÉchéance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9ObtenueLeJourDeLÉchéance:
+  # Cas d'essai synthétique (Article D312-176-9) : Recrutement 15 janvier 2024, échéance 15 janvier 2027 incluse.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-15|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9ObtenueLeLendemain:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9ObtenueLeLendemain:
+  # Cas d'essai synthétique (Article D312-176-9) : 16 janvier 2027 : après les trois ans.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-01-16|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9NonObtenueLeJourDeLÉchéance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9NonObtenueLeJourDeLÉchéance:
+  # Cas d'essai synthétique (Article D312-176-9) : À l'échéance même, le délai court encore.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-15|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9NonObtenueAprèsLÉchéance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9NonObtenueAprèsLÉchéance:
+  # Cas d'essai synthétique (Article D312-176-9) : Le lendemain de l'échéance sans certification : hors délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9ObtentionInconnueAvantÉchéance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9ObtentionInconnueAvantÉchéance:
+  # Cas d'essai synthétique (Article D312-176-9) : Obtention non qualifiée mais délai non expiré : délai en cours.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.certification_de_niveau_supérieur égal à ObtentionNonQualifiée
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9ObtentionInconnueAprèsÉchéance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9ObtentionInconnueAprèsÉchéance:
+  # Cas d'essai synthétique (Article D312-176-9) : Après l'échéance, on ne sait pas si la certification a été obtenue à temps.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-02-01|
+  définition cas.certification_de_niveau_supérieur égal à ObtentionNonQualifiée
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9DirectionBorneExacte:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9DirectionBorneExacte:
+  # Cas d'essai synthétique (Article D312-176-9) : Clôture 31 décembre 2023, certification niveau I le 31 décembre 2026 : dans le délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à DirectionAprèsFranchissementDesSeuils contenu Présent contenu |2023-12-31|
+  définition cas.date_d_évaluation égal à |2026-12-31|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2026-12-31|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9DirectionHorsDélai:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9DirectionHorsDélai:
+  # Cas d'essai synthétique (Article D312-176-9) : Clôture 31 décembre 2023, non obtenue le 1er janvier 2027 : hors délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à DirectionAprèsFranchissementDesSeuils contenu Présent contenu |2023-12-31|
+  définition cas.date_d_évaluation égal à |2027-01-01|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AutreProfessionnel:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AutreProfessionnel:
+  # Cas d'essai synthétique (Article D312-176-9) : Aucun des deux délais ne s'applique.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à AutreProfessionnel
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9SituationNonQualifiée:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9SituationNonQualifiée:
+  # Cas d'essai synthétique (Article D312-176-9) : On ne sait pas quelle situation s'applique.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à SituationNonQualifiée
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9RecrutementDateInconnue:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9RecrutementDateInconnue:
+  # Cas d'essai synthétique (Article D312-176-9) : Date de recrutement inconnue : échéance incalculable.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Absent
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9ClôtureDateInconnue:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9ClôtureDateInconnue:
+  # Cas d'essai synthétique (Article D312-176-9) : Date de clôture inconnue : échéance incalculable.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à DirectionAprèsFranchissementDesSeuils contenu Absent
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9N29Février1erMarsSansLecture:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9N29Février1erMarsSansLecture:
+  # Cas d'essai synthétique (Article D312-176-9) : Recrutement 29 février 2024, obtenue 1er mars 2027 : lectures divergentes.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-01|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9N29FévrierLectureDernierJour:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9N29FévrierLectureDernierJour:
+  # Cas d'essai synthétique (Article D312-176-9) : Échéance 28 février 2027 : obtenue le 1er mars, hors délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-01|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Présent contenu AjoutDernierJourDuMoisCible
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9N29FévrierLecturePremierJour:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9N29FévrierLecturePremierJour:
+  # Cas d'essai synthétique (Article D312-176-9) : Échéance 1er mars 2027 : obtenue ce jour-là, dans le délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-01|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Présent contenu AjoutPremierJourDuMoisSuivant
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9N29FévrierObtenue28Février:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9N29FévrierObtenue28Février:
+  # Cas d'essai synthétique (Article D312-176-9) : 28 février 2027 est dans le délai dans les deux lectures.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-02-28|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9N29FévrierObtenue2Mars:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9N29FévrierObtenue2Mars:
+  # Cas d'essai synthétique (Article D312-176-9) : 2 mars 2027 est hors délai dans les deux lectures.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-02|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-03-02|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9N29FévrierNonObtenue1erMars:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9N29FévrierNonObtenue1erMars:
+  # Cas d'essai synthétique (Article D312-176-9) : Non obtenue le 1er mars 2027 : hors délai ou délai en cours selon la lecture.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-01|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9N29FévrierNonObtenue28Février:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9N29FévrierNonObtenue28Février:
+  # Cas d'essai synthétique (Article D312-176-9) : Non obtenue le 28 février 2027 : délai en cours dans les deux lectures.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-02-28|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleRecrutementCasCourantDansLeDelai:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleRecrutementCasCourantDansLeDelai:
+  # Cas d'essai synthétique (Article D312-176-9) : Recrutement le 15 janvier 2024 : échéance le 15 janvier 2027. Certification obtenue le 1er juin 2026 : dans le délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2026-06-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleObtentionLeJourDeLEcheance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleObtentionLeJourDeLEcheance:
+  # Cas d'essai synthétique (Article D312-176-9) : Certification obtenue le jour exact de l'échéance (15 janvier 2027) : encore dans le délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-20|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-01-15|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleObtentionLeLendemainDeLEcheance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleObtentionLeLendemainDeLEcheance:
+  # Cas d'essai synthétique (Article D312-176-9) : Certification obtenue le 16 janvier 2027, le lendemain de l'échéance : hors délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-20|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-01-16|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleNonObtenueEvaluationLeJourDeLEcheance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleNonObtenueEvaluationLeJourDeLEcheance:
+  # Cas d'essai synthétique (Article D312-176-9) : Non obtenue, évaluation le jour de l'échéance : le délai n'est pas encore passé, il est en cours.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-15|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleNonObtenueEvaluationLeLendemain:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleNonObtenueEvaluationLeLendemain:
+  # Cas d'essai synthétique (Article D312-176-9) : Non obtenue, évaluation le 16 janvier 2027 : le délai est passé, hors délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleAutreProfessionnelHorsChamp:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleAutreProfessionnelHorsChamp:
+  # Cas d'essai synthétique (Article D312-176-9) : Professionnel ni visé par le recrutement ni par le franchissement des seuils : aucun délai ne court, hors champ.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à AutreProfessionnel
+  définition cas.date_d_évaluation égal à |2027-01-20|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleSituationNonQualifiee:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleSituationNonQualifiee:
+  # Cas d'essai synthétique (Article D312-176-9) : Situation que la fiche ne sait pas qualifier : issue non qualifiée.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à SituationNonQualifiée
+  définition cas.date_d_évaluation égal à |2027-01-20|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleDateDeRecrutementInconnue:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleDateDeRecrutementInconnue:
+  # Cas d'essai synthétique (Article D312-176-9) : Date de recrutement non reçue : l'échéance ne peut être calculée, issue non qualifiée.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Absent
+  définition cas.date_d_évaluation égal à |2027-01-20|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleDirectionApresSeuilsDansLeDelai:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleDirectionApresSeuilsDansLeDelai:
+  # Cas d'essai synthétique (Article D312-176-9) : Clôture du troisième exercice le 15 janvier 2024 : échéance le 15 janvier 2027, certification obtenue le 1er juin 2026 : dans le délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à DirectionAprèsFranchissementDesSeuils contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2026-06-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleDirectionApresSeuilsDateDeClotureInconnue:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleDirectionApresSeuilsDateDeClotureInconnue:
+  # Cas d'essai synthétique (Article D312-176-9) : Clôture non reçue : échéance impossible à calculer, issue non qualifiée.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à DirectionAprèsFranchissementDesSeuils contenu Absent
+  définition cas.date_d_évaluation égal à |2027-01-20|
+  définition cas.certification_de_niveau_supérieur égal à NonObtenue
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleObtentionNonQualifieeAvantEcheance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleObtentionNonQualifieeAvantEcheance:
+  # Cas d'essai synthétique (Article D312-176-9) : Obtention non qualifiée, évaluation avant l'échéance : délai en cours.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.certification_de_niveau_supérieur égal à ObtentionNonQualifiée
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleObtentionNonQualifieeApresEcheance:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleObtentionNonQualifieeApresEcheance:
+  # Cas d'essai synthétique (Article D312-176-9) : Obtention non qualifiée, évaluation après l'échéance : issue non qualifiée.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-01-15|
+  définition cas.date_d_évaluation égal à |2027-01-16|
+  définition cas.certification_de_niveau_supérieur égal à ObtentionNonQualifiée
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleFinDeMois29FevrierLectureDernierJour:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleFinDeMois29FevrierLectureDernierJour:
+  # Cas d'essai synthétique (Article D312-176-9) : Départ le 29 février 2024, lecture dernier jour du mois cible : échéance le 28 février 2027. Obtenue le 1er mars 2027 : hors délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-02|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Présent contenu AjoutDernierJourDuMoisCible
+  assertion (cas.issue_au_regard_de_l_article = (HorsDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleFinDeMois29FevrierLecturePremierJourSuivant:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleFinDeMois29FevrierLecturePremierJourSuivant:
+  # Cas d'essai synthétique (Article D312-176-9) : Départ le 29 février 2024, lecture premier jour du mois suivant : échéance le 1er mars 2027. Obtenue le 1er mars 2027 : dans le délai.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-02|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Présent contenu AjoutPremierJourDuMoisSuivant
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleFinDeMois29FevrierLectureAbsenteLecturesDivergentes:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleFinDeMois29FevrierLectureAbsenteLecturesDivergentes:
+  # Cas d'essai synthétique (Article D312-176-9) : Même départ, lecture non choisie, et les deux échéances donnent des issues différentes pour une obtention le 1er mars 2027 : délai à qualifier.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-02|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-03-01|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DélaiÀQualifier))
+
+#[test]
+déclaration champ d'application TestActionSocialeD312_176_9AveugleFinDeMois29FevrierLectureAbsenteIssueCommune:
+  cas champ d'application ActionSocialeD312_176_9
+
+champ d'application TestActionSocialeD312_176_9AveugleFinDeMois29FevrierLectureAbsenteIssueCommune:
+  # Cas d'essai synthétique (Article D312-176-9) : Même départ, lecture non choisie, obtention le 28 février 2027 : dans les deux lectures, dans le délai, donc issue commune.
+  définition cas.date_d_application égal à |2007-02-21|
+  définition cas.situation_du_professionnel égal à RecrutementAuNiveauImmédiatementInférieur contenu Présent contenu |2024-02-29|
+  définition cas.date_d_évaluation égal à |2027-03-02|
+  définition cas.certification_de_niveau_supérieur égal à ObtenueÀUneDate contenu |2027-02-28|
+  définition cas.appréciation_lecture_de_l_ajout_de_trois_ans égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (DansLeDélai))
+
+```
