@@ -1,0 +1,473 @@
+#### Article R7422-10|LEGIARTI000018520969
+
+Pour apprécier si un donneur d'ouvrage doit verser à un travailleur à domicile les majorations pour heures supplémentaires prévues à l'article L. 7422-9, il est tenu compte : 1° Des temps d'exécution résultant de la convention collective de travail étendue ou, à défaut, de l'arrêté préfectoral ou ministériel pris en application des articles L. 7422-2 et R. 7422-6 ; 2° Le cas échéant, des concours auxquels le travailleur à domicile a eu recours conformément au 2° de l'article L. 7412-1.
+
+Interface `TempsExecutionTravailDomicileR7422_10@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConventionEtendueR7422_10:
+  -- ConventionÉtendueAvecTemps
+  -- ConventionÉtendueSansTemps
+  -- AucuneConventionÉtendueApplicable
+  -- ConventionÉtatInconnu
+
+déclaration énumération ArreteApplicableR7422_10:
+  -- ArrêtéAvecTemps
+  -- ArrêtéSansTemps
+  -- ArrêtéÉtatInconnu
+
+déclaration énumération ConcoursTravailleurR7422_10:
+  -- AucunConcours
+  -- ConcoursRecouruÉvalué
+  -- ConcoursÉtatInconnu
+
+déclaration énumération LectureDefautR7422_10:
+  -- DéfautSeulementSansConvention
+  -- DéfautAussiSansTempsDeConvention
+
+déclaration énumération SourceDesTempsR7422_10:
+  -- SourceConventionCollectiveÉtendueR7422_10
+  -- SourceArrêtéR7422_10
+  -- SourceÀQualifierR7422_10
+  -- SourceInconnueR7422_10
+
+déclaration énumération TempsPrisEnCompteR7422_10:
+  -- TempsTotalRetenuR7422_10 contenu durée
+  -- TempsTotalÀQualifierR7422_10
+  -- TempsTotalInconnuR7422_10
+
+déclaration champ d'application TempsExecutionTravailDomicileR7422_10:
+  entrée date_d_application contenu date
+  entrée convention_collective_etendue contenu ConventionEtendueR7422_10
+  entrée temps_d_execution_convention contenu optionnel de durée
+  entrée arrete_prefectoral_ou_ministeriel contenu ArreteApplicableR7422_10
+  entrée temps_d_execution_arrete contenu optionnel de durée
+  entrée concours_du_travailleur contenu ConcoursTravailleurR7422_10
+  entrée duree_des_concours contenu optionnel de durée
+  entrée appréciation_lecture_du_defaut contenu optionnel de LectureDefautR7422_10
+  résultat source_des_temps contenu SourceDesTempsR7422_10
+  résultat temps_pris_en_compte contenu TempsPrisEnCompteR7422_10
+  interne base_des_temps contenu optionnel de durée
+  interne ajout_concours contenu optionnel de durée
+  interne lecture_absente contenu booléen
+  interne temps_arrete_present contenu booléen
+
+champ d'application TempsExecutionTravailDomicileR7422_10:
+  # Article R7422-10, LEGIARTI000018520969 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7422-10, A1, A2 : Source : convention étendue avec temps d'abord ; aucune convention, repli sur l'arrêté avec temps sinon inconnue ; convention sans temps selon la lecture de à défaut, à qualifier si non choisie ; convention inconnue ou version antérieure au 2008-05-01, …
+  définition source_des_temps égal à
+    si date_d_application < |2008-05-01| alors SourceInconnueR7422_10
+    sinon si convention_collective_etendue = ConventionÉtendueAvecTemps alors SourceConventionCollectiveÉtendueR7422_10
+    # Article R7422-10, A1, A2 : Source : convention étendue avec temps d'abord ; aucune convention, repli sur l'arrêté avec temps sinon inconnue ; convention sans temps selon la lecture de à défaut, à qualifier si non choisie ; convention inconnue ou version antérieure au 2008-05-01, …
+    sinon si convention_collective_etendue = AucuneConventionÉtendueApplicable alors (si arrete_prefectoral_ou_ministeriel = ArrêtéAvecTemps alors SourceArrêtéR7422_10 sinon SourceInconnueR7422_10)
+    sinon si convention_collective_etendue = ConventionÉtendueSansTemps alors (selon appréciation_lecture_du_defaut sous forme
+      -- Présent contenu lecture : (selon lecture sous forme
+        # Article R7422-10, A1, A2 : Source : convention étendue avec temps d'abord ; aucune convention, repli sur l'arrêté avec temps sinon inconnue ; convention sans temps selon la lecture de à défaut, à qualifier si non choisie ; convention inconnue ou version antérieure au 2008-05-01, …
+        -- DéfautSeulementSansConvention : SourceConventionCollectiveÉtendueR7422_10
+        -- DéfautAussiSansTempsDeConvention : (si arrete_prefectoral_ou_ministeriel = ArrêtéAvecTemps alors SourceArrêtéR7422_10 sinon SourceInconnueR7422_10))
+      -- Absent : SourceÀQualifierR7422_10)
+    # Article R7422-10, A1, A2 : Source : convention étendue avec temps d'abord ; aucune convention, repli sur l'arrêté avec temps sinon inconnue ; convention sans temps selon la lecture de à défaut, à qualifier si non choisie ; convention inconnue ou version antérieure au 2008-05-01, …
+    sinon SourceInconnueR7422_10
+
+  # Article R7422-10, A2 : Base des temps : valeur de la convention si elle est la source, valeur de l'arrêté s'il est la source, absente sinon.
+  définition base_des_temps égal à
+    si source_des_temps = SourceConventionCollectiveÉtendueR7422_10 alors temps_d_execution_convention
+    sinon si source_des_temps = SourceArrêtéR7422_10 alors temps_d_execution_arrete
+    sinon Absent
+
+  # Article R7422-10, A3 : Ajout des concours : zéro si aucun concours, durée reçue si concours recouru évalué, absent si état inconnu.
+  définition ajout_concours égal à
+    selon concours_du_travailleur sous forme
+    -- AucunConcours : Présent contenu 0 jour
+    -- ConcoursRecouruÉvalué : duree_des_concours
+    -- ConcoursÉtatInconnu : Absent
+
+  # Article R7422-10, A2 : Lecture de à défaut non choisie ou non.
+  définition lecture_absente égal à
+    selon appréciation_lecture_du_defaut sous forme
+    -- Présent contenu lecture : faux
+    -- Absent : vrai
+
+  # Article R7422-10, A2 : Valeur du temps d'arrêté présente ou non.
+  définition temps_arrete_present égal à
+    selon temps_d_execution_arrete sous forme
+    -- Présent contenu valeur : vrai
+    -- Absent : faux
+
+  # Article R7422-10, A1, A2, A3 : Total : à qualifier si convention sans temps, lecture absente et arrêté avec temps présent, les lectures divergent ; sinon base plus ajout des concours quand tous deux déterminés ; inconnu si base ou concours indéterminé, jamais zéro de substitution.
+  définition temps_pris_en_compte égal à
+    si convention_collective_etendue = ConventionÉtendueSansTemps et lecture_absente et arrete_prefectoral_ou_ministeriel = ArrêtéAvecTemps et temps_arrete_present alors TempsTotalÀQualifierR7422_10
+    sinon selon base_des_temps sous forme
+      -- Présent contenu base : (selon ajout_concours sous forme
+        # Article R7422-10, A1, A2, A3 : Total : à qualifier si convention sans temps, lecture absente et arrêté avec temps présent, les lectures divergent ; sinon base plus ajout des concours quand tous deux déterminés ; inconnu si base ou concours indéterminé, jamais zéro de substitution.
+        -- Présent contenu ajout : TempsTotalRetenuR7422_10 contenu (base + ajout)
+        -- Absent : TempsTotalInconnuR7422_10)
+      -- Absent : TempsTotalInconnuR7422_10
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionAvecTempsSansConcours:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionAvecTempsSansConcours:
+  # Cas d'essai synthétique (Article R7422-10) : Convention étendue fixant 3 jours : elle prime sur l'arrêté de 5 jours, aucun concours, total 3 jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueAvecTemps
+  définition cas.temps_d_execution_convention égal à Présent contenu 3 jour
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 3 jour))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionEtConcoursÉvalué:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionEtConcoursÉvalué:
+  # Cas d'essai synthétique (Article R7422-10) : Temps de convention 3 jours plus concours recouru évalué 2 jours : total retenu 5 jours au titre des 1° et 2°.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueAvecTemps
+  définition cas.temps_d_execution_convention égal à Présent contenu 3 jour
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à ConcoursRecouruÉvalué
+  définition cas.duree_des_concours égal à Présent contenu 2 jour
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 5 jour))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionConcoursInconnu:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionConcoursInconnu:
+  # Cas d'essai synthétique (Article R7422-10) : Recours aux concours non établi : source convention ferme mais total inconnu, l'inconnu ne vaut pas zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueAvecTemps
+  définition cas.temps_d_execution_convention égal à Présent contenu 3 jour
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à ConcoursÉtatInconnu
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConcoursÉvaluéDuréeAbsente:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConcoursÉvaluéDuréeAbsente:
+  # Cas d'essai synthétique (Article R7422-10) : Concours recouru mais durée absente : total inconnu, jamais remplacé par zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueAvecTemps
+  définition cas.temps_d_execution_convention égal à Présent contenu 3 jour
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à ConcoursRecouruÉvalué
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AucuneConventionRepliArrêté:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AucuneConventionRepliArrêté:
+  # Cas d'essai synthétique (Article R7422-10) : Aucune convention étendue applicable : repli à défaut sur l'arrêté fixant 5 jours, total 5 jours sans concours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à AucuneConventionÉtendueApplicable
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceArrêtéR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 5 jour))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AucuneConventionArrêtéSansTemps:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AucuneConventionArrêtéSansTemps:
+  # Cas d'essai synthétique (Article R7422-10) : Aucune convention et arrêté sans temps fixé : source et total inconnus, sans temps ne vaut pas zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à AucuneConventionÉtendueApplicable
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéSansTemps
+  définition cas.temps_d_execution_arrete égal à Absent
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceInconnueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AucuneConventionArrêtéInconnu:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AucuneConventionArrêtéInconnu:
+  # Cas d'essai synthétique (Article R7422-10) : Aucune convention, état de l'arrêté inconnu : source et total inconnus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à AucuneConventionÉtendueApplicable
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéÉtatInconnu
+  définition cas.temps_d_execution_arrete égal à Absent
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceInconnueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionSansTempsLectureAbsente:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionSansTempsLectureAbsente:
+  # Cas d'essai synthétique (Article R7422-10) : Convention applicable sans temps, arrêté à 5 jours, lecture de à défaut non choisie : les deux lectures divergent, source et total à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueSansTemps
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceÀQualifierR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalÀQualifierR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionSansTempsDéfautSeulementSansConvention:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionSansTempsDéfautSeulementSansConvention:
+  # Cas d'essai synthétique (Article R7422-10) : Lecture DéfautSeulementSansConvention : la convention existe, pas de repli malgré l'arrêté, source convention et total inconnu faute de temps fixé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueSansTemps
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Présent contenu DéfautSeulementSansConvention
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionSansTempsDéfautAussiSansTemps:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionSansTempsDéfautAussiSansTemps:
+  # Cas d'essai synthétique (Article R7422-10) : Lecture DéfautAussiSansTempsDeConvention : repli sur l'arrêté de 5 jours, total 5 jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueSansTemps
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Présent contenu DéfautAussiSansTempsDeConvention
+  assertion (cas.source_des_temps = (SourceArrêtéR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 5 jour))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionSansTempsArrêtéSansTempsLectureAbsente:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionSansTempsArrêtéSansTempsLectureAbsente:
+  # Cas d'essai synthétique (Article R7422-10) : Convention sans temps et arrêté sans temps, lecture absente : source à qualifier mais total inconnu sous les deux lectures, concordance sur l'absence de temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueSansTemps
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéSansTemps
+  définition cas.temps_d_execution_arrete égal à Absent
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceÀQualifierR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionÉtatInconnu:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionÉtatInconnu:
+  # Cas d'essai synthétique (Article R7422-10) : Applicabilité de la convention étendue inconnue : déclenchement du repli non établi, source et total inconnus quel que soit l'arrêté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtatInconnu
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceInconnueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionAvecTempsValeurAbsente:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10ConventionAvecTempsValeurAbsente:
+  # Cas d'essai synthétique (Article R7422-10) : Convention annoncée avec temps mais valeur absente : source convention, total inconnu, jamais zéro de substitution.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueAvecTemps
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10RepliArrêtéEtConcours:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10RepliArrêtéEtConcours:
+  # Cas d'essai synthétique (Article R7422-10) : Repli arrêté 5 jours plus concours évalué 1 jour : total retenu 6 jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à AucuneConventionÉtendueApplicable
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 5 jour
+  définition cas.concours_du_travailleur égal à ConcoursRecouruÉvalué
+  définition cas.duree_des_concours égal à Présent contenu 1 jour
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceArrêtéR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 6 jour))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionEtendueAvecTempsSansConcours:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionEtendueAvecTempsSansConcours:
+  # Cas d'essai synthétique (Article R7422-10) : Convention collective étendue qui fixe un temps pour ce travail, aucun concours : la convention est la source et son temps est retenu seul. Cas d'essai synthétique : le texte ne fixe pas d'unité de durée, l'unité jour est choisie pour la mécanique.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueAvecTemps
+  définition cas.temps_d_execution_convention égal à Présent contenu 10 jour
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéÉtatInconnu
+  définition cas.temps_d_execution_arrete égal à Absent
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 10 jour))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionAvecTempsEtConcoursEvalue:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionAvecTempsEtConcoursEvalue:
+  # Cas d'essai synthétique (Article R7422-10) : Convention étendue avec temps de 10 jours et concours évalué de 2 jours : le texte retient les deux (« il est tenu compte »), soit 12 jours. Cas d'essai synthétique d'unité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueAvecTemps
+  définition cas.temps_d_execution_convention égal à Présent contenu 10 jour
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéÉtatInconnu
+  définition cas.temps_d_execution_arrete égal à Absent
+  définition cas.concours_du_travailleur égal à ConcoursRecouruÉvalué
+  définition cas.duree_des_concours égal à Présent contenu 2 jour
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 12 jour))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleRepliSurArreteSansConvention:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleRepliSurArreteSansConvention:
+  # Cas d'essai synthétique (Article R7422-10) : Aucune convention étendue applicable : repli sur l'arrêté qui fixe un temps de 4 jours, sans concours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à AucuneConventionÉtendueApplicable
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 4 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceArrêtéR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 4 jour))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionSansTempsLectureDefautSansConvention:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionSansTempsLectureDefautSansConvention:
+  # Cas d'essai synthétique (Article R7422-10) : Convention étendue sans temps pour ce travail, lecture « défaut seulement sans convention » : le repli ne joue pas, aucun temps déterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueSansTemps
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 4 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Présent contenu DéfautSeulementSansConvention
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionSansTempsLectureNonChoisie:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionSansTempsLectureNonChoisie:
+  # Cas d'essai synthétique (Article R7422-10) : Convention étendue sans temps, lecture de « à défaut » non choisie : la source reste à qualifier, le total aussi, sans valeur par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueSansTemps
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 4 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceÀQualifierR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalÀQualifierR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionEtatInconnuArretePresent:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionEtatInconnuArretePresent:
+  # Cas d'essai synthétique (Article R7422-10) : État de la convention étendue inconnu : la source n'est pas établie, quel que soit l'arrêté (4 jours), et le total reste inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtatInconnu
+  définition cas.temps_d_execution_convention égal à Absent
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéAvecTemps
+  définition cas.temps_d_execution_arrete égal à Présent contenu 4 jour
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceInconnueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalInconnuR7422_10))
+
+#[test]
+déclaration champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionTempsNulDistinctDAbsent:
+  cas champ d'application TempsExecutionTravailDomicileR7422_10
+
+champ d'application TestTempsExecutionTravailDomicileR7422_10AveugleConventionTempsNulDistinctDAbsent:
+  # Cas d'essai synthétique (Article R7422-10) : Convention étendue fixant un temps nul : 0 jour est un temps déterminé, distinct d'une absence de temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convention_collective_etendue égal à ConventionÉtendueAvecTemps
+  définition cas.temps_d_execution_convention égal à Présent contenu 0 jour
+  définition cas.arrete_prefectoral_ou_ministeriel égal à ArrêtéÉtatInconnu
+  définition cas.temps_d_execution_arrete égal à Absent
+  définition cas.concours_du_travailleur égal à AucunConcours
+  définition cas.duree_des_concours égal à Absent
+  définition cas.appréciation_lecture_du_defaut égal à Absent
+  assertion (cas.source_des_temps = (SourceConventionCollectiveÉtendueR7422_10))
+  assertion (cas.temps_pris_en_compte = (TempsTotalRetenuR7422_10 contenu 0 jour))
+
+```
