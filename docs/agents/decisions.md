@@ -35,7 +35,9 @@ ses propres commits `BugDeLoi-Role: correction` ([conditions](../notes/review-ga
 qu’après réception du verdict sur le SHA courant. Ne jamais valider son propre travail.
 
 **Trains du guichet (décision du 21/12/2026).** L'intégrateur fusionne lui-même une PR `train/…`, qui n'ajoute que
-des fiches de `corpus/analyses/` ou des traductions `.catala_fr` venues du guichet, quand les contrôles exigés sont verts, qu'une relecture est déposée et qu'aucun fil n'est ouvert.
+des fiches de `corpus/analyses/` ou des traductions `.catala_fr` venues du guichet, quand les contrôles exigés sont verts, que la famille attendue a signé un verdict complet et qu'aucun fil n'est ouvert.
+Décision du 26/12/2026 : la relecture d'une autre famille peut retirer une fiche, jamais autoriser la fusion. Si le relecteur attendu est
+indisponible, le train attend.
 Il impose le SHA contrôlé et consigne sa décision en commentaire. Aucune fiche ne part sans relecture, même sans
 interface (décision du 23/12/2026) : elle attend, dans un train suivant s'il le faut. Ces PR ne demandent pas d'entrée au journal.
 

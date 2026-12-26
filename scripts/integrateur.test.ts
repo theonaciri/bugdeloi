@@ -20,6 +20,7 @@ import {
   parcours,
   placeDuDepot,
   receptionEnAttente,
+  relecteurAttendu,
   remettreAuDepart,
   reprisePermise,
   requeteFusions,
@@ -28,6 +29,7 @@ import {
   sortDuDepot,
   type Train,
   toujoursOublie,
+  verdictSigne,
   viseLaFiche,
 } from './integrateur.ts'
 
@@ -427,7 +429,20 @@ test('un train relu pendant le passage n’est pas fermé', () => {
   expect(reste({ reviews: page([revue]) })).toBe(false)
   // Seule une relecture annoncée comme faite autorise la fusion, quelle que soit la longueur du commentaire.
   const relu = (body: string) =>
-    lireTrain({ ...pr, reviews: page([{ ...revue, state: 'COMMENTED', body }]) } as Pr, [a, b]).relectures
+    lireTrain(
+      {
+        ...pr,
+        reviews: page([
+          {
+            ...revue,
+            state: 'COMMENTED',
+            body: `${body}\n\nDéfauts : 0\nBugDeLoi-Local-Review: openai`,
+            comments: { totalCount: 0 },
+          },
+        ]),
+      } as Pr,
+      [a, b],
+    ).relectures
   expect(relu('Je ne peux pas faire la relecture de cette PR cette semaine.')).toEqual([])
   expect(relu('Relecture impossible : quota atteint, je reviendrai plus tard.')).toEqual([])
   expect(relu('Relecture terminée au SHA abcdef0123 : aucun défaut retenu.')).toEqual(['abcdef0123'])
@@ -497,4 +512,57 @@ test('une réception est exclusivement un dépôt externe compilé qui attend le
   expect(receptionEnAttente({ ...d, status: 'ecartee' })).toBe(false)
   expect(receptionEnAttente({ ...d, handle: 'agent' })).toBe(false)
   expect(receptionEnAttente({ ...d, step: 'tests' })).toBe(false)
+})
+
+test('#1652 : seul le verdict signé et complet de la famille attendue autorise la fusion', () => {
+  const oid = 'a'.repeat(40)
+  const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
+  const f = 'corpus/analyses/LEGIARTI000000000001.md'
+  const pr = (...revues: { body: string; n?: number }[]) =>
+    ({
+      number: 1,
+      state: 'OPEN',
+      headRefOid: oid,
+      headRefName: 'train/1',
+      createdAt: '2026-12-26T18:00:00Z',
+      commits: { nodes: [] },
+      files: page([{ path: f, changeType: 'ADDED' }]),
+      reviews: page(
+        revues.map(({ body, n = 0 }) => ({
+          body,
+          state: 'COMMENTED',
+          authorAssociation: 'OWNER',
+          author: { login: 'theonaciri' },
+          commit: { oid },
+          comments: { totalCount: n },
+        })),
+      ),
+      reviewThreads: page([]),
+    }) as unknown as Parameters<typeof lireTrain>[0]
+  const relus = (auteurs: string[], ...revues: { body: string; n?: number }[]) =>
+    lireTrain(pr(...revues), [f], [], auteurs).relectures
+  const avis = (famille: string, defauts: number | string = 0) =>
+    `Relecture terminée au SHA ${oid} : quatre fichiers lus.\n\nDéfauts : ${defauts}\nBugDeLoi-Local-Review: ${famille}`
+
+  expect(relus(['meta'], { body: avis('openai') })).toEqual([oid])
+  // Le cas réel : une relecture d'une autre famille, non signée, envoyée après coup.
+  const tardive = `Relecture terminée au SHA ${oid} : aucun défaut démontrable retenu.\n\nRelecture statique (famille anthropic).`
+  expect(relus(['meta'], { body: tardive })).toEqual([])
+  expect(relus(['meta'], { body: avis('anthropic') })).toEqual([])
+  // Remarques annoncées mais refusées par GitHub, ou publiées sans être annoncées.
+  expect(relus(['meta'], { body: avis('openai', 2), n: 0 })).toEqual([])
+  expect(relus(['meta'], { body: avis('openai', 0), n: 1 })).toEqual([])
+  expect(relus(['meta'], { body: avis('openai', 2), n: 2 })).toEqual([oid])
+  // Un nouveau verdict incomplet remplace l'ancien.
+  expect(relus(['meta'], { body: avis('openai') }, { body: avis('openai', 1), n: 0 })).toEqual([])
+  // La signature est une ligne seule, écrite une fois ; une citation ou un doublon ne vaut rien.
+  expect(verdictSigne({ body: 'Dot écrira « BugDeLoi-Local-Review: openai ».' })).toBeNull()
+  expect(relus(['meta'], { body: `${avis('openai')}\nBugDeLoi-Local-Review: openai` })).toEqual([])
+  expect(relus(['meta'], { body: avis('openai').replace('Défauts : 0', '') })).toEqual([])
+})
+
+test('une famille ne juge jamais un train qu’elle a écrit', () => {
+  expect(relecteurAttendu(['meta', 'google'])).toBe('openai')
+  expect(relecteurAttendu(['openai'])).toBe('anthropic')
+  expect(relecteurAttendu(['openai', 'anthropic'])).toBeNull()
 })

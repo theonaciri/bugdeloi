@@ -12,7 +12,8 @@ relecture ne sont pas favorables, rien de ce qu'il admet n'est publié sur le si
 
 1. **Trains du guichet.** Une PR `train/…` s'ouvre avec quatre fichiers au plus. Relis chaque fichier face à LEGI, à sa note et aux articles
    cités. Une remarque en ligne par défaut démontré : faits, réponse obtenue, réponse attendue, mots du texte. Termine par une revue
-   « Relecture terminée au SHA `<sha>` ». Sans elle, le train attend.
+   « Relecture terminée au SHA `<sha>` », suivie des lignes « Défauts : N » et « BugDeLoi-Local-Review: openai », seules sur leur ligne. N est
+   le nombre de remarques en ligne de cette revue. Sans ce verdict, ou si N ne correspond pas, le train attend, sans limite de temps.
 2. **Compilateur.** Prends un article, lis ses règles admises, et construis un cas où elles répondent autrement que le texte. Une règle fausse
    admise est le résultat le plus utile de tous.
 3. **Structure.** Un défaut qui revient deux fois mérite un contrôle sans modèle et son test, plutôt qu'une consigne de plus.
