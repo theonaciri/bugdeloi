@@ -1,0 +1,317 @@
+#### Article R7424-1|LEGIARTI000018520940
+
+L'employeur ou le préposé qui fait exécuter à domicile des travaux présentant des risques compris dans un arrêté pris en exécution de l'article L. 7424-1, mentionne la nature exacte des travaux dans la déclaration qu'il adresse à l'inspection du travail.
+
+Interface `MentionNatureDomicileR7424_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération MentionNatureR7424_1État:
+  -- MentionNatureR7424_1Présente
+  -- MentionNatureR7424_1Manquante
+  -- MentionNatureR7424_1Inconnue
+
+déclaration énumération MentionNatureR7424_1Verdict:
+  -- ObligationMentionNatureR7424_1Remplie
+  -- ObligationMentionNatureR7424_1NonRemplie
+  -- ObligationMentionNatureR7424_1DonnéesManquantes
+  -- ObligationMentionNatureR7424_1HorsChamp
+
+déclaration champ d'application MentionNatureDomicileR7424_1:
+  entrée date_d_application contenu date
+  entrée employeur_ou_prepose_fait_executer_travaux_a_domicile contenu optionnel de booléen
+  entrée travaux_presentent_risques_compris_dans_arrete_l7424_1 contenu optionnel de booléen
+  entrée declaration_adressee_a_inspection_du_travail contenu optionnel de booléen
+  entrée mention_nature_exacte_des_travaux contenu MentionNatureR7424_1État
+  résultat conformité_mention_nature contenu MentionNatureR7424_1Verdict
+  interne déclencheur_faux contenu booléen
+  interne déclencheur_absent contenu booléen
+  interne défaut_établi contenu booléen
+  interne donnée_absente contenu booléen
+
+champ d'application MentionNatureDomicileR7424_1:
+  # Article R7424-1, LEGIARTI000018520940 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7424-1, A1 : Pas de travaux à domicile ou risques hors arrêté L.7424-1 : hors champ.
+  définition déclencheur_faux égal à
+    (selon employeur_ou_prepose_fait_executer_travaux_a_domicile sous forme
+    -- Présent contenu v : non v
+    # Article R7424-1, A1 : Pas de travaux à domicile ou risques hors arrêté L.7424-1 : hors champ.
+    -- Absent : faux) ou (selon travaux_presentent_risques_compris_dans_arrete_l7424_1 sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux)
+
+  # Article R7424-1, A1 : Un fait déclencheur non reçu : on ne sait pas si l'obligation naît.
+  définition déclencheur_absent égal à
+    (selon employeur_ou_prepose_fait_executer_travaux_a_domicile sous forme
+    -- Présent contenu v : faux
+    # Article R7424-1, A1 : Un fait déclencheur non reçu : on ne sait pas si l'obligation naît.
+    -- Absent : vrai) ou (selon travaux_presentent_risques_compris_dans_arrete_l7424_1 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+
+  # Article R7424-1, A1 : Aucune déclaration adressée ou mention de la nature exacte manquante : obligation non remplie.
+  définition défaut_établi égal à
+    (selon declaration_adressee_a_inspection_du_travail sous forme
+    -- Présent contenu v : non v
+    # Article R7424-1, A1 : Aucune déclaration adressée ou mention de la nature exacte manquante : obligation non remplie.
+    -- Absent : faux) ou mention_nature_exacte_des_travaux = MentionNatureR7424_1Manquante
+
+  # Article R7424-1, A1 : Déclaration non reçue ou mention inconnue : donnée manquante.
+  définition donnée_absente égal à
+    (selon declaration_adressee_a_inspection_du_travail sous forme
+    -- Présent contenu v : faux
+    # Article R7424-1, A1 : Déclaration non reçue ou mention inconnue : donnée manquante.
+    -- Absent : vrai) ou mention_nature_exacte_des_travaux = MentionNatureR7424_1Inconnue
+
+  # Article R7424-1, A1 : L'employeur ou le préposé faisant exécuter à domicile des travaux à risques compris dans l'arrêté mentionne leur nature exacte dans la déclaration à l'inspection du travail.
+  définition conformité_mention_nature égal à
+    si déclencheur_faux alors ObligationMentionNatureR7424_1HorsChamp
+    sinon si déclencheur_absent alors ObligationMentionNatureR7424_1DonnéesManquantes
+    # Article R7424-1, A1 : L'employeur ou le préposé faisant exécuter à domicile des travaux à risques compris dans l'arrêté mentionne leur nature exacte dans la déclaration à l'inspection du travail.
+    sinon si défaut_établi alors ObligationMentionNatureR7424_1NonRemplie
+    sinon si donnée_absente alors ObligationMentionNatureR7424_1DonnéesManquantes
+    sinon ObligationMentionNatureR7424_1Remplie
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1MentionPrésente:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1MentionPrésente:
+  # Cas d'essai synthétique (Article R7424-1) : Travaux à risques, déclaration adressée avec nature exacte : remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Présente
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1Remplie))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1MentionManquante:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1MentionManquante:
+  # Cas d'essai synthétique (Article R7424-1) : Déclaration sans nature exacte : non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Manquante
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1NonRemplie))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1PasDeDéclaration:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1PasDeDéclaration:
+  # Cas d'essai synthétique (Article R7424-1) : Aucune déclaration adressée : non remplie même si mention alléguée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu faux
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Présente
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1NonRemplie))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1MentionInconnue:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1MentionInconnue:
+  # Cas d'essai synthétique (Article R7424-1) : État de la mention non reçu : données manquantes, jamais non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Inconnue
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1DonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1DéclarationInconnue:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1DéclarationInconnue:
+  # Cas d'essai synthétique (Article R7424-1) : Déclaration non reçue : données manquantes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Absent
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Présente
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1DonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1PasDeTravauxÀDomicile:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1PasDeTravauxÀDomicile:
+  # Cas d'essai synthétique (Article R7424-1) : Exclusion établie, autres inconnus : hors champ décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu faux
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Absent
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Absent
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Inconnue
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1HorsChamp))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1RisquesHorsArrêté:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1RisquesHorsArrêté:
+  # Cas d'essai synthétique (Article R7424-1) : Risques non compris dans l'arrêté : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu faux
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Présente
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1HorsChamp))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1DéclencheurInconnu:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1DéclencheurInconnu:
+  # Cas d'essai synthétique (Article R7424-1) : Travaux à domicile non reçus, mention manquante : données manquantes, l'obligation n'est pas établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Absent
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Manquante
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1DonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1RisquesInconnus:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1RisquesInconnus:
+  # Cas d'essai synthétique (Article R7424-1) : Inclusion dans l'arrêté non reçue : données manquantes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Absent
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Présente
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1DonnéesManquantes))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveugleCasCourantRempli:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveugleCasCourantRempli:
+  # Cas d'essai synthétique (Article R7424-1) : Employeur faisant exécuter des travaux à risques visés, déclaration adressée, nature exacte mentionnée : obligation remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Présente
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1Remplie))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveugleMentionManquanteNonRemplie:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveugleMentionManquanteNonRemplie:
+  # Cas d'essai synthétique (Article R7424-1) : Même cadre, déclaration adressée mais nature exacte absente : obligation non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Manquante
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1NonRemplie))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveuglePasDeDeclarationNonRemplie:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveuglePasDeDeclarationNonRemplie:
+  # Cas d'essai synthétique (Article R7424-1) : Travaux visés, aucune déclaration adressée à l'inspection : la mention ne peut figurer dans aucune déclaration, obligation non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu faux
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Présente
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1NonRemplie))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveugleHorsChampPasDeTravauxADomicile:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveugleHorsChampPasDeTravauxADomicile:
+  # Cas d'essai synthétique (Article R7424-1) : Aucun travail à domicile fait exécuter : l'article ne s'applique pas, même si la mention manque.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu faux
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Manquante
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1HorsChamp))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveugleHorsChampRisquesHorsArrete:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveugleHorsChampRisquesHorsArrete:
+  # Cas d'essai synthétique (Article R7424-1) : Travaux à domicile sans risque compris dans l'arrêté : hors champ, quelles que soient les autres entrées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu faux
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu faux
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Manquante
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1HorsChamp))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveugleDonneeManquanteFaitDeclencheur:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveugleDonneeManquanteFaitDeclencheur:
+  # Cas d'essai synthétique (Article R7424-1) : Le fait de travaux à domicile n'est pas reçu : on ne sait pas si l'obligation naît, donnée manquante qui l'emporte sur la mention absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Absent
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Manquante
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1DonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveugleDeclarationNonRecue:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveugleDeclarationNonRecue:
+  # Cas d'essai synthétique (Article R7424-1) : Faits déclencheurs établis, mais l'envoi de la déclaration n'est pas reçu : données manquantes, sans conclure au défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Absent
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Présente
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1DonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveugleMentionInconnueDeclarationAdressee:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveugleMentionInconnueDeclarationAdressee:
+  # Cas d'essai synthétique (Article R7424-1) : Déclaration adressée mais état de la mention non reçu : données manquantes, la sortie n'affirme ni conformité ni défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu vrai
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Présent contenu vrai
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Inconnue
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1DonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestMentionNatureDomicileR7424_1AveugleHorsChampPrimeSurDeclarationInconnue:
+  cas champ d'application MentionNatureDomicileR7424_1
+
+champ d'application TestMentionNatureDomicileR7424_1AveugleHorsChampPrimeSurDeclarationInconnue:
+  # Cas d'essai synthétique (Article R7424-1) : Risques hors arrêté établis, déclaration non reçue : le hors champ l'emporte, l'article ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.employeur_ou_prepose_fait_executer_travaux_a_domicile égal à Présent contenu vrai
+  définition cas.travaux_presentent_risques_compris_dans_arrete_l7424_1 égal à Présent contenu faux
+  définition cas.declaration_adressee_a_inspection_du_travail égal à Absent
+  définition cas.mention_nature_exacte_des_travaux égal à MentionNatureR7424_1Inconnue
+  assertion (cas.conformité_mention_nature = (ObligationMentionNatureR7424_1HorsChamp))
+
+```
