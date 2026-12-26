@@ -18,7 +18,17 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { empreinteFichier, testsEffaces } from '../packages/core/src/traduction.ts'
-import { and, asc, eq, inArray, isNotNull, isNull, like, sql } from '../packages/db/node_modules/drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  notLike,
+  sql,
+} from '../packages/db/node_modules/drizzle-orm'
 import { createDb, deskTask, workError, workSubmission } from '../packages/db/src/index.ts'
 
 export const REPO = 'theonaciri/bugdeloi'
@@ -1009,8 +1019,9 @@ export function sortDuDepot(
 /** Dépôts lus pour composer un train : assez pour que des reprises en attente n'en cachent pas d'autres. */
 const CANDIDATS = 1000
 
-/** `sansCompte` : les seuls dépôts sans compte, qui partent aussitôt et sans plafond de PR ouvertes. */
-async function ouvrir(role: Role, sansCompte = false): Promise<boolean> {
+/** `seul` : un dépôt sans compte, qui part aussitôt, seul et sans plafond de PR ouvertes. Les autres trains n'en prennent aucun. */
+async function ouvrir(role: Role, seul?: number): Promise<boolean> {
+  const sansCompte = seul !== undefined
   const candidats = await db
     .select()
     .from(workSubmission)
@@ -1018,7 +1029,7 @@ async function ouvrir(role: Role, sansCompte = false): Promise<boolean> {
       and(
         eq(workSubmission.status, 'retenue'),
         eq(workSubmission.role, role),
-        sansCompte ? like(workSubmission.handle, 'api:%') : undefined,
+        sansCompte ? eq(workSubmission.id, seul) : notLike(workSubmission.handle, 'api:%'),
       ),
     )
     .orderBy(asc(workSubmission.id))
@@ -1420,7 +1431,19 @@ async function passage() {
     process.exitCode = 1
   }
   git('fetch', '--quiet', 'origin')
-  while (await ouvrir('translate', true)) ouverts++
+  // Un par un : un dépôt écarté n'arrête pas les suivants.
+  const externes = await db
+    .select({ id: workSubmission.id })
+    .from(workSubmission)
+    .where(
+      and(
+        eq(workSubmission.status, 'retenue'),
+        eq(workSubmission.role, 'translate'),
+        like(workSubmission.handle, 'api:%'),
+      ),
+    )
+    .orderBy(asc(workSubmission.id))
+  for (const { id } of externes) if (await ouvrir('translate', id)) ouverts++
   for (const role of ['analyst', 'translate', 'analyst', 'translate'] as const) {
     if (ouverts >= REGLAGES.trainsOuverts || bloques >= REGLAGES.trainsBloques) break
     if (await ouvrir(role)) ouverts++
