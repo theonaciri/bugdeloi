@@ -1,0 +1,501 @@
+#### Article R314-202|LEGIARTI000006907075
+
+Pour le calcul de la durée légale du travail dans les établissements et pour les emplois mentionnés à l'article R. 314-201, chacune des périodes de surveillance nocturne en chambre de veille est décomptée comme trois heures de travail effectif pour les neuf premières heures et comme une demi-heure pour chaque heure au-delà de neuf heures.
+
+Interface `SurveillanceNocturneR314_202@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration structure SurveillanceNocturneR314_202Période:
+  donnée heures_de_surveillance contenu optionnel de décimal
+  donnée en_chambre_de_veille contenu booléen
+
+déclaration énumération SurveillanceNocturneR314_202LecturePremièreTranche:
+  -- ForfaitTroisHeures
+  -- ProrataDesNeufHeures
+
+déclaration énumération SurveillanceNocturneR314_202DécomptePériode:
+  -- PériodeHorsChamp
+  -- PériodeÀQualifier
+  -- PériodeDonnéeManquante
+  -- PériodeDécomptée contenu décimal
+
+déclaration énumération SurveillanceNocturneR314_202DécompteTotal:
+  -- TotalHorsChamp
+  -- TotalÀQualifier
+  -- TotalDonnéeManquante
+  -- TotalDécompté contenu décimal
+
+déclaration champ d'application SurveillanceNocturneR314_202:
+  entrée date_d_application contenu date
+  entrée établissement_concerne contenu booléen
+  entrée emploi_mentionné_r314_201 contenu booléen
+  entrée périodes_de_surveillance contenu liste de SurveillanceNocturneR314_202Période
+  entrée appréciation_première_tranche contenu optionnel de SurveillanceNocturneR314_202LecturePremièreTranche
+  résultat décomptes_par_période contenu liste de SurveillanceNocturneR314_202DécomptePériode
+  résultat décompte_total contenu SurveillanceNocturneR314_202DécompteTotal
+
+champ d'application SurveillanceNocturneR314_202:
+  # Article R314-202, LEGIARTI000006907075 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R314-202, A1 : Chaque période en chambre de veille : 3 h pour les neuf premières heures (forfait ou prorata selon la lecture retenue, à qualifier sans lecture si la période dure moins de 9 h), plus une demi-heure par heure au-delà de 9 h, fractions au prorata. Hors …
+  définition décomptes_par_période égal à
+    transforme chaque période parmi périodes_de_surveillance en
+      (si non établissement_concerne ou non emploi_mentionné_r314_201 ou non période.en_chambre_de_veille
+       alors PériodeHorsChamp
+       sinon (selon période.heures_de_surveillance sous forme
+         -- Absent : PériodeDonnéeManquante
+         -- Présent contenu heures :
+           # Article R314-202, A1 : Chaque période en chambre de veille : 3 h pour les neuf premières heures (forfait ou prorata selon la lecture retenue, à qualifier sans lecture si la période dure moins de 9 h), plus une demi-heure par heure au-delà de 9 h, fractions au prorata. Hors …
+           si heures < 9,0 alors
+             (selon appréciation_première_tranche sous forme
+               -- Absent : PériodeÀQualifier
+               -- Présent contenu lecture : (selon lecture sous forme
+                   # Article R314-202, A1 : Chaque période en chambre de veille : 3 h pour les neuf premières heures (forfait ou prorata selon la lecture retenue, à qualifier sans lecture si la période dure moins de 9 h), plus une demi-heure par heure au-delà de 9 h, fractions au prorata. Hors …
+                   -- ForfaitTroisHeures : PériodeDécomptée contenu 3,0
+                   -- ProrataDesNeufHeures : PériodeDécomptée contenu (heures / 3,0)))
+           sinon PériodeDécomptée contenu (3,0 + 0,5 * (heures - 9,0))))
+
+  # Article R314-202, A1 : Total : hors champ si établissement ou emploi hors champ ; sinon donnée manquante prime, puis à qualifier, sinon somme des décomptes des périodes dans le champ.
+  définition décompte_total égal à
+    si non établissement_concerne ou non emploi_mentionné_r314_201 alors TotalHorsChamp
+    sinon si existe décompte parmi décomptes_par_période tel que
+        (selon décompte sous forme -- PériodeDonnéeManquante : vrai -- n'importe quel : faux)
+      alors TotalDonnéeManquante
+    sinon si existe décompte parmi décomptes_par_période tel que
+        (selon décompte sous forme -- PériodeÀQualifier : vrai -- n'importe quel : faux)
+      alors TotalÀQualifier
+    sinon TotalDécompté contenu (Décimal.somme de
+      (transforme chaque décompte parmi décomptes_par_période en
+        (selon décompte sous forme
+          -- PériodeDécomptée contenu valeur : valeur
+          # Article R314-202, A1 : Total : hors champ si établissement ou emploi hors champ ; sinon donnée manquante prime, puis à qualifier, sinon somme des décomptes des périodes dans le champ.
+          -- n'importe quel : 0,0)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202NeufHeuresExactes:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202NeufHeuresExactes:
+  # Cas d'essai synthétique (Article R314-202) : Borne M2/M3 : 9 h décomptées 3 h dans les deux lectures, sans appréciation.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 9,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalDécompté contenu 3,0))
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 3,0]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202DouzeHeures:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202DouzeHeures:
+  # Cas d'essai synthétique (Article R314-202) : 3 + 0,5×3 = 4,5 h.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalDécompté contenu 4,5))
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 4,5]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202NeufHeuresEtDemie:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202NeufHeuresEtDemie:
+  # Cas d'essai synthétique (Article R314-202) : Fraction au-delà de 9 h au prorata : 3 + 0,25 = 3,25 h.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 9,5 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalDécompté contenu 3,25))
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 3,25]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202SixHeuresSansLecture:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202SixHeuresSansLecture:
+  # Cas d'essai synthétique (Article R314-202) : 6 h : forfait 3 h contre prorata 2 h, à qualifier sans lecture.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 6,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalÀQualifier))
+  assertion (cas.décomptes_par_période = ([PériodeÀQualifier]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202SixHeuresForfait:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202SixHeuresForfait:
+  # Cas d'essai synthétique (Article R314-202) : Lecture forfait : 3 h.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 6,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ForfaitTroisHeures
+  assertion (cas.décompte_total = (TotalDécompté contenu 3,0))
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 3,0]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202SixHeuresProrata:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202SixHeuresProrata:
+  # Cas d'essai synthétique (Article R314-202) : Lecture prorata : 3×6/9 = 2 h.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 6,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ProrataDesNeufHeures
+  assertion (cas.décompte_total = (TotalDécompté contenu 2,0))
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 2,0]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202ZéroHeureSansLecture:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202ZéroHeureSansLecture:
+  # Cas d'essai synthétique (Article R314-202) : Zéro compris dans l'ambiguïté : forfait 3 h contre prorata 0, à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 0,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalÀQualifier))
+  assertion (cas.décomptes_par_période = ([PériodeÀQualifier]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202ZéroHeureProrata:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202ZéroHeureProrata:
+  # Cas d'essai synthétique (Article R314-202) : Prorata de 0 h = 0.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 0,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ProrataDesNeufHeures
+  assertion (cas.décompte_total = (TotalDécompté contenu 0,0))
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 0,0]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202DuréeInconnue:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202DuréeInconnue:
+  # Cas d'essai synthétique (Article R314-202) : Durée absente : donnée manquante, jamais zéro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Absent -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalDonnéeManquante))
+  assertion (cas.décomptes_par_période = ([PériodeDonnéeManquante]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202HorsChambreDeVeille:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202HorsChambreDeVeille:
+  # Cas d'essai synthétique (Article R314-202) : Période hors chambre : hors champ, ne contribue pas au total.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: faux }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalDécompté contenu 0,0))
+  assertion (cas.décomptes_par_période = ([PériodeHorsChamp]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202HorsChambreDuréeInconnue:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202HorsChambreDuréeInconnue:
+  # Cas d'essai synthétique (Article R314-202) : L'exclusion décide : hors champ malgré durée inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Absent -- en_chambre_de_veille: faux }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalDécompté contenu 0,0))
+  assertion (cas.décomptes_par_période = ([PériodeHorsChamp]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202ÉtablissementHorsChamp:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202ÉtablissementHorsChamp:
+  # Cas d'essai synthétique (Article R314-202) : Établissement non concerné : tout est hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à faux
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalHorsChamp))
+  assertion (cas.décomptes_par_période = ([PériodeHorsChamp]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202EmploiNonMentionné:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202EmploiNonMentionné:
+  # Cas d'essai synthétique (Article R314-202) : Emploi hors R.314-201 : tout est hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à faux
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalHorsChamp))
+  assertion (cas.décomptes_par_période = ([PériodeHorsChamp]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202ListeVide:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202ListeVide:
+  # Cas d'essai synthétique (Article R314-202) : Aucune période : total décompté 0.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à []
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalDécompté contenu 0,0))
+  assertion (cas.décomptes_par_période = ([]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202DeuxPériodesMixtes:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202DeuxPériodesMixtes:
+  # Cas d'essai synthétique (Article R314-202) : 6 h prorata (2) + 12 h (4,5) = 6,5.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 6,0 -- en_chambre_de_veille: vrai }; SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ProrataDesNeufHeures
+  assertion (cas.décompte_total = (TotalDécompté contenu 6,5))
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 2,0; PériodeDécomptée contenu 4,5]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202ManquantePrimeSurÀQualifier:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202ManquantePrimeSurÀQualifier:
+  # Cas d'essai synthétique (Article R314-202) : Une période inconnue et une à qualifier : le total signale la donnée manquante.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Absent -- en_chambre_de_veille: vrai }; SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 6,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décompte_total = (TotalDonnéeManquante))
+  assertion (cas.décomptes_par_période = ([PériodeDonnéeManquante; PériodeÀQualifier]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202JusteSousNeufHeuresForfait:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202JusteSousNeufHeuresForfait:
+  # Cas d'essai synthétique (Article R314-202) : 8,99 h en forfait : 3 h, sans part au-delà.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 8,99 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ForfaitTroisHeures
+  assertion (cas.décompte_total = (TotalDécompté contenu 3,0))
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 3,0]))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveuglePeriodeLongueProrataAuDela:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveuglePeriodeLongueProrataAuDela:
+  # Cas d'essai synthétique (Article R314-202) : Une période de 12 heures : 3 heures pour les neuf premières plus une demi-heure pour chacune des 3 heures au-delà, soit 4,5 heures. Aucune lecture n'est nécessaire au-delà de neuf heures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 4,5]))
+  assertion (cas.décompte_total = (TotalDécompté contenu 4,5))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleNeufHeuresBorneExacte:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleNeufHeuresBorneExacte:
+  # Cas d'essai synthétique (Article R314-202) : Neuf heures exactement : les deux lectures donnent 3 heures, sans demi-heure au-delà.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 9,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 3,0]))
+  assertion (cas.décompte_total = (TotalDécompté contenu 3,0))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleNeufHeuresUnDixiemeAuDessus:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleNeufHeuresUnDixiemeAuDessus:
+  # Cas d'essai synthétique (Article R314-202) : Neuf heures un dixième : 3 heures plus une demi-heure par heure au-delà, soit 3,05 heures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 9,1 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 3,05]))
+  assertion (cas.décompte_total = (TotalDécompté contenu 3,05))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleMoinsDeNeufSansLectureAQualifier:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleMoinsDeNeufSansLectureAQualifier:
+  # Cas d'essai synthétique (Article R314-202) : Huit heures neuf sans lecture retenue de la première tranche : la période et le total restent à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 8,9 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([PériodeÀQualifier]))
+  assertion (cas.décompte_total = (TotalÀQualifier))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleMoinsDeNeufLectureForfait:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleMoinsDeNeufLectureForfait:
+  # Cas d'essai synthétique (Article R314-202) : Huit heures neuf avec lecture ForfaitTroisHeures : le forfait de trois heures s'applique à la première tranche, soit 3 heures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 8,9 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ForfaitTroisHeures
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 3,0]))
+  assertion (cas.décompte_total = (TotalDécompté contenu 3,0))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleSixHeuresLectureProrata:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleSixHeuresLectureProrata:
+  # Cas d'essai synthétique (Article R314-202) : Six heures avec lecture ProrataDesNeufHeures : 3 x 6 / 9 = 2 heures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 6,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ProrataDesNeufHeures
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 2,0]))
+  assertion (cas.décompte_total = (TotalDécompté contenu 2,0))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleSixHeuresLectureForfait:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleSixHeuresLectureForfait:
+  # Cas d'essai synthétique (Article R314-202) : Six heures avec lecture ForfaitTroisHeures : 3 heures. Distingue la lecture du prorata.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 6,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ForfaitTroisHeures
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 3,0]))
+  assertion (cas.décompte_total = (TotalDécompté contenu 3,0))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleDeuxPeriodesProrataSomme:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleDeuxPeriodesProrataSomme:
+  # Cas d'essai synthétique (Article R314-202) : Périodes de 6 et 12 heures, lecture prorata : 2 + 4,5 = 6,5 heures au total, dans l'ordre de la liste.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 6,0 -- en_chambre_de_veille: vrai }; SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Présent contenu ProrataDesNeufHeures
+  assertion (cas.décomptes_par_période = ([PériodeDécomptée contenu 2,0; PériodeDécomptée contenu 4,5]))
+  assertion (cas.décompte_total = (TotalDécompté contenu 6,5))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleDureeInconnueDonneeManquante:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleDureeInconnueDonneeManquante:
+  # Cas d'essai synthétique (Article R314-202) : Durée de la période inconnue : donnée manquante, jamais zéro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Absent -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([PériodeDonnéeManquante]))
+  assertion (cas.décompte_total = (TotalDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleHorsChambreDeVeille:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleHorsChambreDeVeille:
+  # Cas d'essai synthétique (Article R314-202) : Période hors chambre de veille : hors champ de ce décompte, même si la durée est connue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: faux }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([PériodeHorsChamp]))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleEtablissementHorsChamp:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleEtablissementHorsChamp:
+  # Cas d'essai synthétique (Article R314-202) : Établissement hors du champ de l'article : toute la déclaration est hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à faux
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([PériodeHorsChamp]))
+  assertion (cas.décompte_total = (TotalHorsChamp))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleEmploiHorsChamp:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleEmploiHorsChamp:
+  # Cas d'essai synthétique (Article R314-202) : Emploi non mentionné à R. 314-201 : hors champ, même si l'établissement est concerné.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à faux
+  définition cas.périodes_de_surveillance égal à [SurveillanceNocturneR314_202Période { -- heures_de_surveillance: Présent contenu 12,0 -- en_chambre_de_veille: vrai }]
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([PériodeHorsChamp]))
+  assertion (cas.décompte_total = (TotalHorsChamp))
+
+#[test]
+déclaration champ d'application TestSurveillanceNocturneR314_202AveugleListeDePeriodesVide:
+  cas champ d'application SurveillanceNocturneR314_202
+
+champ d'application TestSurveillanceNocturneR314_202AveugleListeDePeriodesVide:
+  # Cas d'essai synthétique (Article R314-202) : Aucune période : aucun décompte, total zéro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.établissement_concerne égal à vrai
+  définition cas.emploi_mentionné_r314_201 égal à vrai
+  définition cas.périodes_de_surveillance égal à []
+  définition cas.appréciation_première_tranche égal à Absent
+  assertion (cas.décomptes_par_période = ([]))
+  assertion (cas.décompte_total = (TotalDécompté contenu 0,0))
+
+```
