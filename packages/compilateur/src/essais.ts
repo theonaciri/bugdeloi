@@ -236,7 +236,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     const [x, y] = [place(a), place(b)]
     return x && y ? chevauchement(x, y) / Math.max(x.fin - x.debut, y.fin - y.debut) : 0
   }
-  return essais.map((e, i) => {
+  return essais.flatMap((e, i): Resultat | Resultat[] => {
     const confirme: Resultat['confirme'] = []
     let ignores: string[] = []
     let doute: string[] = []
@@ -399,19 +399,32 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     if (discordants.length)
       return rendre('non_concluant', cles, `lus autrement : ${discordants.join(' ; ')}`, donnees)
     if (issue === e.attendu) {
-      const x = rendus.find((y) => y.issue === 'applicable' && y.r.calcul)
-      if (e.attendu === 'applicable' && x?.r.calcul && e.resultat !== null) {
+      if (e.attendu === 'non_applicable') return rendre('accord', cles, '', donnees)
+      // Plusieurs règles peuvent répondre au même effet. Chacune répond pour elle : un essai qui dit « 33 » ne confirme pas la voisine
+      // qui calcule 4, et n'établit rien pour celle qui ne s'applique pas dans ce cas.
+      const juger = (x: (typeof rendus)[number]): 'accord' | 'contraire' | 'illisible' => {
+        if (!x.r.calcul || e.resultat === null) return 'accord'
         const type = typer(x.r.calcul, new Map(p.faits.map((f) => [f.id, f])))
         const v = lireResultat(e.resultat, type, mesuresDe(x.r)[0]?.t)
         // Un résultat illisible peut contredire la règle : elle attend, elle n'est pas confirmée par défaut.
-        if (!v || !x.valeur) doute = cles
-        if (!v || !x.valeur)
-          return rendre('non_concluant', cles, `résultat « ${e.resultat} » non comparable`, donnees)
-        if (compare(v, x.valeur) !== 0)
-          return rendre('contraire', cles, `valeur attendue ${e.resultat}`, donnees)
-        confirme.push('valeur')
+        if (!v || !x.valeur) return 'illisible'
+        return compare(v, x.valeur) === 0 ? 'accord' : 'contraire'
       }
-      return rendre('accord', cles, '', donnees)
+      const parVerdict = { accord: [] as string[], contraire: [] as string[], illisible: [] as string[] }
+      for (const x of rendus.filter((y) => y.issue === 'applicable')) parVerdict[juger(x)].push(x.r.cle)
+      const chiffrees =
+        e.resultat !== null && regles.some((r) => r.calcul && parVerdict.accord.includes(r.cle))
+      if (chiffrees) confirme.push('valeur')
+      doute = parVerdict.illisible
+      const sortie: Resultat[] = []
+      if (parVerdict.accord.length) sortie.push(rendre('accord', parVerdict.accord, '', donnees))
+      if (parVerdict.contraire.length)
+        sortie.push(rendre('contraire', parVerdict.contraire, `valeur attendue ${e.resultat}`, donnees))
+      if (parVerdict.illisible.length)
+        sortie.push(
+          rendre('non_concluant', parVerdict.illisible, `résultat « ${e.resultat} » non comparable`, donnees),
+        )
+      return sortie
     }
     // Une donnée manque, et l'essai en donne une autre que la règle ne connaît pas : c'est peut-être la même, nommée ailleurs.
     // Si ce rapprochement redonne la réponse de l'essai, il n'y a pas de contradiction. Sinon, la règle attend.

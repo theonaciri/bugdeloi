@@ -103,6 +103,8 @@ export async function preparer(m: Magasin, article: string, rapport: Rapport): P
     const lies = rapport.resultats.filter(
       (r) => r.regles.length > 0 && r.regles.every((c) => cles.includes(c)),
     )
+    // Un essai peut confirmer une règle et en contredire une autre : il n'est publié qu'une fois.
+    const rangs = [...new Set(lies.map((r) => r.essai))]
     const d = {
       version: VERSION,
       source,
@@ -119,8 +121,8 @@ export async function preparer(m: Magasin, article: string, rapport: Rapport): P
           etat: etats.get(r.cle)?.etat === 'admise' ? 'a_eprouver' : (etats.get(r.cle)?.etat ?? 'refusee'),
           motifs: etats.get(r.cle)?.motifs.map((x) => x.split(' : ')[0] ?? x) ?? [],
         })),
-      essais: lies.map((r) => cahier.essais[r.essai] as Essai),
-      reveles: lies.flatMap((r, i) => (rapport.reveles.includes(r.essai) ? [i] : [])),
+      essais: rangs.map((n) => cahier.essais[n] as Essai),
+      reveles: rangs.flatMap((n, i) => (rapport.reveles.includes(n) ? [i] : [])),
       familles: { auteur: depot.famille, essais: cahier.famille },
     }
     const r = await rejouer(d)
