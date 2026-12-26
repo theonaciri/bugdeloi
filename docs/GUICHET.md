@@ -154,8 +154,15 @@ Le guichet distingue donc quatre états, visibles sur [`/travail`](https://bugde
 | Exclusion à relire   | Une seule lecture l'a classé hors périmètre                                                        |
 
 Une règle non chiffrée garde les personnes visées, la condition, l'effet et les dispositions nommées, recopiées du texte.
-Quand LEGI relie sans doute possible une disposition citée à un article en vigueur, la fiche écrit son identifiant et sa date de version.
-Au moindre doute (deux codes possibles, version passée), elle écrit « renvoi non résolu ». Une mention d’alinéa attachée à ce renvoi, dont la version cible est postérieure à la source (ou de date inconnue), garde le marqueur « identité temporelle de subdivision à vérifier » : le numéro courant ne garantit pas le même passage. Voir [le balayage des renvois temporels](notes/sweep.md#renvoi-temporel).
+Quand LEGI relie sans doute possible une disposition citée à sa version en vigueur, la fiche écrit son identifiant et sa date de version.
+Pour les effets, le formulaire peut recoller une formulation groupée (« 4, 5 et 6 », « L. 1 à L. 3 »), avec les préfixes
+et les subdivisions tels qu'écrits, sans développer ni compléter une plage. Le guichet donne les formulations reconnues
+par son propre parseur ; la couverture des références et la présence littérale dans le segment restent exigées.
+Au moindre doute (deux codes possibles, version passée, cible officielle non chargée de numéro correspondant ou inconnu), elle écrit « renvoi non résolu ».
+Le guichet joint d'abord les versions effectivement visées par les liens LEGI, avec date de début/fin, identifiant et
+empreinte du texte complet. Un autre texte courant de même numéro est un extrait distinct, éventuellement d'une autre
+lignée : jamais une substitution. Une lignée commune ne démontre pas la persistance d'une subdivision. Les extraits
+limités ne sont pas une résolution juridique du renvoi. Une mention d’alinéa attachée à ce renvoi, dont la version cible est postérieure à la source (ou de date inconnue), garde le marqueur « identité temporelle de subdivision à vérifier » : le numéro courant ne garantit pas le même passage. Voir [le balayage des renvois temporels](notes/sweep.md#renvoi-temporel).
 
 Si des critiques se contredisent six fois de suite sur une telle fiche, elle est mise en pause (`priority` -4) : ni publiée, ni
 exclue. L'orchestrateur tranche en relisant les critiques, gardées dans `work_error`.
@@ -172,6 +179,27 @@ les articles dont la fiche déclare une interface. L'agent écrit les
 règles et les tests ; le serveur recopie le texte et l'interface, cite l'article au-dessus de chaque constante, compile
 avec Catala 1.3.2 et rend les erreurs. Un second agent écrit des tests sans voir le code. Un désaccord part en arbitrage.
 Ces tests d'agents ne valent pas un oracle N3.
+
+**Date et tests.** Le champ `date_d_application` choisit la version légale ; quand il est omis, le serveur utilise
+la date de début LEGI affichée dans chaque tâche (pas la date du jour), et refuse une date explicite hors de cette
+version. La date de fin est exclue. Les dates d'observation ou de notification sont des entrées distinctes.
+
+Le minimum est normalement de trois situations pour le traducteur et quatre pour le testeur à l'aveugle. Pour les
+domaines dont le serveur sait compter les valeurs (booléens, énumérations sans contenu, optionnels et leur produit),
+le minimum est borné par leur cardinalité : un booléen optionnel a trois situations, pas quatre. On compte les
+entrées différentes, pas les noms de tests ni les seules dates d'application ; omettre une entrée optionnelle
+équivaut à donner `Absent`. Les cas déjà publiés restent exigés, tous les résultats doivent être testés, les bornes
+gardent deux situations différentes (une borne liée à la date d'application peut varier selon celle-ci), et les tests à l'aveugle viennent toujours d'une autre famille déclarée. Le testeur aveugle ne peut pas déposer de règles ni de variables internes ; le programme initial n'est pas remplacé.
+La détection des doublons est structurelle/littérale ; elle ne prouve pas l'équivalence de deux expressions Catala
+arbitraires.
+
+**Unités infrajournalières.** Catala représente les dates civiles, les années, mois et jours, pas les heures et
+minutes comme durées. L'analyse doit déclarer une quantité exacte exprimée dans l'unité retenue (entier en
+minutes/secondes ou décimal exact si nécessaire), ou des instants sur une même échelle explicitée. Un code qui
+écrit un littéral `24 heures` ou une fiche qui déclare explicitement une durée en heures sous type `durée` est
+refusé. On ne remplace jamais 24 h par un jour civil. Si une ancienne interface ne distingue pas deux heures du
+même jour alors qu'elles changent le résultat juridique, l'agent dépose `alerte_fiche`, avec le cas précis :
+aucun calcul fictif n'est introduit.
 
 Si la fiche contredit la loi, ou ne permet pas de séparer deux cas que la loi sépare, le traducteur ou l'agent des tests
 dépose seulement `{"alerte_fiche": "…"}`. La traduction attend, et la fiche est réécrite avec ce constat, puis critiquée et
@@ -212,6 +240,26 @@ minutes, alors qu'un train plus récent a eu la sienne, est fermé ; ses fichier
 
 Le service exécute le code de la version en ligne : un déploiement le met à jour. Pour l'arrêter :
 `systemctl --user disable --now bugdeloi-integrateur.timer`. Les fiches retenues attendent alors en base.
+
+## Attribution publique d'un article
+
+La fiche de l'article et les exemples de l'accueil affichent seulement une attribution déclarée qui correspond
+à un dépôt `work_submission` intégré et au fichier exact de la release servie (texte LEGI, dates, identifiant et
+version de tâche concordants, contenu identique hors fins de ligne CRLF et espaces de bord). Le dernier bail
+`desk_task` n'est pas une source d'auteur : il peut appartenir au testeur, à l'arbitre ou à une autre reprise.
+La page des contributeurs et les activités des tâches restent des relevés d'activité, distincts de ces crédits.
+
+L'approbation recopie le programme de son auteur : le pseudo, la famille et le modèle de cet auteur sont distincts
+de ceux du testeur et son horodatage est celui de son propre dépôt. Quand un arbitre ou un correcteur ne change
+que les tests, le bloc Catala principal (sans commentaires ordinaires) garde l'auteur précédent ; s'il est modifié,
+l'auteur du nouveau programme est le déposant du correctif. L'historique des étapes doit permettre de le constater,
+sans sauter un dépôt intermédiaire ni rattacher un ancien contrat. Si les données historiques manquent, si le
+fichier a changé après l'intégration, si le format du programme n'est pas séparable des tests, si deux attributions
+se contredisent ou si le texte/version diffère, la page laisse l'attribution non documentée. Un corpus ancien sans
+trace compatible ne reçoit pas d'auteur supposé.
+
+Les pseudos et les modèles restent déclaratifs ; un pseudo extérieur ou anonyme ne devient pas un compte GitHub.
+Aucune session de travail ni donnée de facturation n'est exposée par ce crédit, et ce n'est pas un marqueur de preuve.
 
 ## Déposer une traduction sans compte GitHub
 

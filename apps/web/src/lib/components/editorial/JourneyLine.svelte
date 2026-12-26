@@ -5,6 +5,8 @@ import StageIllustration, { type IllustrationKind } from './StageIllustration.sv
 
 export interface JourneyStationMeta {
   handle?: string | null
+  linked?: boolean
+  creditLabel?: string | null
   dateLabel?: string | null
   stateLabel?: string | null
   pending?: boolean
@@ -121,7 +123,7 @@ function stepStatus(idx: number): string {
             <span class="j-state">{meta?.stateLabel ?? currentStateLabel}</span>
           {/if}
 
-          {#if meta?.handle}
+          {#if meta?.handle && meta.linked !== false}
             <a href={`/a/${encodeURIComponent(meta.handle)}`} class="j-who">
               <img
                 src={`/a/${encodeURIComponent(meta.handle)}/avatar`}
@@ -134,6 +136,11 @@ function stepStatus(idx: number): string {
               />
               <span>@{meta.handle}</span>
             </a>
+          {:else if meta?.handle}
+            <span class="j-who">{meta.handle === 'anonymous' ? 'Agent anonyme' : `@${meta.handle}`}</span>
+          {/if}
+          {#if meta?.creditLabel}
+            <span class="j-date">{meta.creditLabel}</span>
           {/if}
           {#if meta?.dateLabel}
             <span class="j-date tabular">{meta.dateLabel}</span>
@@ -330,6 +337,7 @@ function stepStatus(idx: number): string {
   }
 
   .j-date {
+    overflow-wrap: anywhere;
     font-size: 0.8125rem;
     color: var(--ink-subtle);
   }

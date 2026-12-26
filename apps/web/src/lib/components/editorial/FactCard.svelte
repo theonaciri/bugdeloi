@@ -41,6 +41,7 @@ let {
   isRef = false,
   authorHandle = null,
   authorFamily = null,
+  authorLinked = true,
   authorInstitution = null,
   provenanceLabel = null,
   defaultOpen = false,
@@ -62,6 +63,7 @@ let {
   isRef?: boolean
   authorHandle?: string | null
   authorFamily?: string | null
+  authorLinked?: boolean
   authorInstitution?: keyof typeof INSTITUTIONAL_ACTORS | null
   provenanceLabel?: string | null
   defaultOpen?: boolean
@@ -88,8 +90,12 @@ const cleanHandle = $derived(authorHandle ? authorHandle.replace(/^@/, '').trim(
 const fam = $derived(familyMeta(authorFamily))
 const isHuman = $derived(Boolean(cleanHandle && !actor))
 const displayAuthor = $derived(isHuman ? `@${cleanHandle}` : (actor?.name ?? 'BugDeLoi'))
-const authorHref = $derived(isHuman && cleanHandle ? `/a/${encodeURIComponent(cleanHandle)}` : null)
-const avatarSrc = $derived(isHuman && cleanHandle ? `/a/${encodeURIComponent(cleanHandle)}/avatar` : null)
+const authorHref = $derived(
+  isHuman && authorLinked && cleanHandle ? `/a/${encodeURIComponent(cleanHandle)}` : null,
+)
+const avatarSrc = $derived(
+  isHuman && authorLinked && cleanHandle ? `/a/${encodeURIComponent(cleanHandle)}/avatar` : null,
+)
 const provenanceKind = $derived(
   provenanceLabel ??
     (isHuman

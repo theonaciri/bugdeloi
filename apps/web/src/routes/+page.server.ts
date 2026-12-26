@@ -134,7 +134,8 @@ function parseSpecimen(raw: string | undefined) {
   }
 }
 
-const specimen = parseSpecimen(Object.values(specimenFiles)[0])
+const specimenRaw = Object.values(specimenFiles)[0]
+const specimen = parseSpecimen(specimenRaw)
 
 /** Constat mis en avant sur l’accueil. Son énoncé, son étape et sa force viennent de la base. */
 const SPOTLIGHT_FINDING_ID = 'F-2026-2404'
@@ -175,7 +176,10 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
       optional<ContributorTotals | null>(contributorTotals(), null, 'totaux contributeurs'),
       specimen
         ? optional<ArticleContributor[]>(
-            articleContributors(specimen.legiarti),
+            articleContributors(specimen.legiarti, db(), undefined, {
+              path: SPECIMEN_PATH,
+              content: specimenRaw ?? '',
+            }),
             [],
             'attribution du spécimen',
           )
@@ -198,6 +202,9 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
             level,
             authorHandle: primaryAuthor?.handle ?? null,
             authorFamily: primaryAuthor?.family ?? null,
+            authorModel: primaryAuthor?.model ?? null,
+            authorLinked: primaryAuthor?.linked ?? false,
+            authorSource: primaryAuthor?.source ?? null,
           }
         : null,
       origin: url.origin,
@@ -214,7 +221,17 @@ export const load: PageServerLoad = async ({ setHeaders, url }) => {
       contributors: [],
       contributorsAvailable: false,
       contributorTotal: null,
-      specimen: specimen ? { ...specimen, level: null, authorHandle: null, authorFamily: null } : null,
+      specimen: specimen
+        ? {
+            ...specimen,
+            level: null,
+            authorHandle: null,
+            authorFamily: null,
+            authorModel: null,
+            authorLinked: false,
+            authorSource: null,
+          }
+        : null,
       origin: url.origin,
       dbError: true,
     }

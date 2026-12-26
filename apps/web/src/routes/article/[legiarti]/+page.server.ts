@@ -24,7 +24,11 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
   const a = await article(params.legiarti)
   if (!a) error(404, 'Article introuvable dans notre base')
   // L'attribution est secondaire : si sa requête échoue, la fiche s'affiche sans elle.
-  const contributors = await optional(articleContributors(a.id), [], 'attribution de la fiche article')
+  const contributors = await optional(
+    articleContributors(a.id, db(), a),
+    [],
+    'attribution de la fiche article',
+  )
   const certificat = await optional(certificatDe(db(), a.id), null, 'certificat du noyau')
   // L'état d'un certificat dépend de LEGI : il ne reste pas une heure dans un cache.
   setHeaders({ 'cache-control': certificat ? CACHE.releve : CACHE.data })

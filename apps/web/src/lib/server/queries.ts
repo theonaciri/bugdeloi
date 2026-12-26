@@ -1817,59 +1817,7 @@ export async function contributorsSummary(limit = 40): Promise<ContributorSummar
     })
 }
 
-export interface ArticleContributor {
-  taskId: string
-  role: string
-  handle: string
-  family: string | null
-  submittedAt: string | null
-  startedAt: string | null
-  completed: boolean
-}
-
-/**
- * Contributeurs d'un article précis (`LEGIARTI`) : seulement les tâches déposées. Un bail (actif, rendu
- * ou expiré) n'est jamais publié sur la fiche : le pseudo n'y a encore rien produit.
- */
-export async function articleContributors(articleId: string): Promise<ArticleContributor[]> {
-  if (!LEGIARTI_RE.test(articleId)) return []
-  const rows = await db()
-    .select({
-      taskId: deskTask.id,
-      role: deskTask.role,
-      handle: deskTask.leaseHandle,
-      family: deskTask.leaseFamily,
-      completedAt: deskTask.completedAt,
-      startedAt: deskTask.leaseStartedAt,
-    })
-    .from(deskTask)
-    .where(
-      and(
-        sql`${deskTask.payload}->>'node' = ${articleId}`,
-        isNotNull(deskTask.leaseHandle),
-        isNotNull(deskTask.completedAt),
-      ),
-    )
-    .orderBy(desc(deskTask.completedAt))
-    .limit(12)
-
-  return rows
-    .filter((r): r is typeof r & { handle: string } => typeof r.handle === 'string' && r.handle.length > 0)
-    .map((r) => ({
-      taskId: r.taskId,
-      role: r.role,
-      handle: r.handle,
-      family: r.family,
-      submittedAt: ISO(r.completedAt),
-      startedAt: ISO(r.startedAt),
-      completed: r.completedAt !== null,
-    }))
-}
-
-/** Auteur principal d'une traduction : premier contributeur qui a déposé une tâche `translate`. */
-export function primaryTranslator(contributors: ArticleContributor[]): ArticleContributor | null {
-  return contributors.find((c) => c.completed && c.role === 'translate') ?? null
-}
+export { type ArticleContributor, articleContributors, primaryTranslator } from './article-provenance.ts'
 
 export interface ContributorTotals {
   /** Pseudos distincts ayant au moins une tâche déposée. */

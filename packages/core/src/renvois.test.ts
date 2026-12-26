@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test'
-import { articlesNommes, type Cible, estCitee, resoudre, subdivisionTemporelleALire } from './renvois.ts'
+import {
+  articlesNommes,
+  type Cible,
+  citationsLitterales,
+  estCitee,
+  resoudre,
+  subdivisionTemporelleALire,
+} from './renvois.ts'
 
 test('chaque article nommé garde son préfixe, son astérisque et son suffixe', () => {
   const cas: [string, string[]][] = [
@@ -71,4 +78,13 @@ test('une subdivision temporelle incertaine ne dégrade pas les références san
       '2019-01-01',
     ),
   ).toBe(true)
+})
+
+test('Les formulations proposées correspondent au validateur et conservent les groupes', () => {
+  const texte = 'Les articles L. 123-1, 123-2 et 123-3, ainsi que les articles 4 à 8 sont applicables.'
+  const cites = citationsLitterales(texte)
+  expect(cites).toEqual(['L. 123-1, 123-2 et 123-3', '4 à 8'])
+  expect(cites.every((c) => estCitee(texte, c))).toBe(true)
+  expect([...new Set(cites.flatMap(articlesNommes))].sort()).toEqual(articlesNommes(texte).sort())
+  expect(estCitee(texte, 'L. 123-2')).toBe(false)
 })

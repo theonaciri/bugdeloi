@@ -36,7 +36,9 @@ const actor: InstitutionalActor | null = $derived(
 )
 const fam = $derived(familyMeta(family))
 const cleanHandle = $derived(handle ? handle.replace(/^@/, '').trim() : null)
-const avatarUrl = $derived(cleanHandle && !actor ? `/a/${encodeURIComponent(cleanHandle)}/avatar` : null)
+const avatarUrl = $derived(
+  cleanHandle && linked && !actor ? `/a/${encodeURIComponent(cleanHandle)}/avatar` : null,
+)
 const tone: AvatarTone | 'neutral' = $derived(
   actor ? actor.tone : cleanHandle ? handleTone(cleanHandle) : fam ? fam.tone : 'neutral',
 )

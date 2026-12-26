@@ -47,10 +47,16 @@
 
 ## Journal des décisions
 
+- 25/12/2026 · OpenAI · Retours Antigravity au guichet : date d’application des tests annoncée, dates hors version refusées, minimum de tests borné par le domaine fini avec situations distinctes, listes littérales de renvois proposées par le parseur, heures/minutes/secondes traitées explicitement sans arrondi en jours. Les liens LEGI conservent la version visée et distinguent le contexte courant ; un renvoi historique reste à qualifier. Relecture indépendante et CI attendues.
+
 - Audit du corpus : [banc hors ligne à contexte borné](../replications/audit-corpus/README.md), index de l’export v12 et cas témoins séparés des oracles N3.
 
 - 26/12/2026 · OpenAI · Audit du retour Antigravity sur neuf articles ([note](notes/audit-antigravity-2026-12-26.md)) : trois fiches N1 v2 proposées pour D441-3, R4534-80 et R214-47. L’écart FCPI 60/70 comporte le droit transitoire explicite du 01/01/2014. Les formulaires non publiés et l’indépendance effective de leurs auteurs ne sont pas visibles dans les données publiques ; aucune autre correction de dépôt affirmée. En attente de revue et CI.
 
+- 26/12/2026 · OpenAI · Reprise proposée de l'attribution publique N1/N2 : uniquement dépôts intégrés, texte/version
+  et fichier de la release concordants ; le testeur ou l'arbitre qui conserve le programme ne reçoit pas le crédit
+  de traduction. Si l'identité déclarée ou la chaîne de dépôts est introuvable, attribution non documentée.
+  Les profils du guichet restent un relevé d'activité distinct. [Méthode](GUICHET.md#attribution-publique-dun-article).
 - 26/12/2026 · OpenAI · Orientation du guichet proposée par profil déclaré (famille/modèle/raisonnement) et avantage
   relatif dans chaque catégorie de travail jugée (au moins 20 cas, borne de Wilson) ; exploration et suites anciennes
   préservées, prix USD rapporté facultatif hors formulaire et sans effet sur les contrôles. Statistiques par tâche/version,
