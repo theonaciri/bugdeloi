@@ -1,0 +1,299 @@
+#### Article D423-12|LEGIARTI000018261002
+
+L'accord de l'assistant maternel pour travailler pendant une durée supérieure à celle définie au second alinéa de l'article L. 423-22 est écrit. L'assistant maternel ne peut subir aucun préjudice du fait d'un éventuel refus.
+
+Interface `AccordDuréeSupérieureD423_12@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération RéponseAssistantMaternelD423_12:
+  -- AccordDonnéParÉcrit
+  -- AccordDonnéSansÉcrit
+  -- RefusOpposé
+  -- RéponsePasEncoreDonnée
+  -- RéponseInconnue
+
+déclaration énumération SituationAccordD423_12:
+  -- DuréeNonSupérieureÀLaDuréeDéfinie
+  -- DuréeSupérieureAccordÉcrit
+  -- DuréeSupérieureAccordNonÉcrit
+  -- DuréeSupérieureRefusSansPréjudice
+  -- DuréeSupérieureRéponsePasEncoreDonnée
+  -- SituationDonnéeInconnue
+
+déclaration champ d'application AccordDuréeSupérieureD423_12:
+  entrée date_d_application contenu date
+  entrée durée_de_travail_envisagée contenu optionnel de durée
+  entrée durée_définie_en_l_423_22_alinéa_2 contenu optionnel de durée
+  entrée réponse_de_l_assistant_maternel contenu RéponseAssistantMaternelD423_12
+  résultat situation_de_l_accord contenu SituationAccordD423_12
+  interne durées_absentes contenu booléen
+  interne envisagée_valeur contenu durée
+  interne définie_valeur contenu durée
+  interne supérieure contenu booléen
+
+champ d'application AccordDuréeSupérieureD423_12:
+  # Article D423-12, LEGIARTI000018261002 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-12, A1.1 : Une des deux durées comparées n'est pas reçue.
+  définition durées_absentes égal à
+    (selon durée_de_travail_envisagée sous forme
+    -- Présent contenu v : faux
+    # Article D423-12, A1.1 : Une des deux durées comparées n'est pas reçue.
+    -- Absent : vrai) ou (selon durée_définie_en_l_423_22_alinéa_2 sous forme
+    -- Présent contenu v : faux
+    -- Absent : vrai)
+
+  # Article D423-12, A1.1 : Durée envisagée reçue, zéro si absente (branche alors écartée).
+  définition envisagée_valeur égal à
+    (selon durée_de_travail_envisagée sous forme
+    -- Présent contenu v : v
+    # Article D423-12, A1.1 : Durée envisagée reçue, zéro si absente (branche alors écartée).
+    -- Absent : 0 jour)
+
+  # Article D423-12, A1.1 : Durée définie au second alinéa de L.423-22, reçue en entrée.
+  définition définie_valeur égal à
+    (selon durée_définie_en_l_423_22_alinéa_2 sous forme
+    -- Présent contenu v : v
+    # Article D423-12, A1.1 : Durée définie au second alinéa de L.423-22, reçue en entrée.
+    -- Absent : 0 jour)
+
+  # Article D423-12, A1.1 : Supérieure est strict : l'égalité n'est pas supérieure.
+  définition supérieure égal à
+    non durées_absentes et envisagée_valeur > définie_valeur
+
+  # Article D423-12, A1.1 : Au-delà de la durée définie, l'accord est écrit ; un refus ne peut causer aucun préjudice.
+  définition situation_de_l_accord égal à
+    si durées_absentes alors SituationDonnéeInconnue
+    sinon si non supérieure alors DuréeNonSupérieureÀLaDuréeDéfinie
+    sinon (selon réponse_de_l_assistant_maternel sous forme
+      -- AccordDonnéParÉcrit : DuréeSupérieureAccordÉcrit
+      -- AccordDonnéSansÉcrit : DuréeSupérieureAccordNonÉcrit
+      -- RefusOpposé : DuréeSupérieureRefusSansPréjudice
+      -- RéponsePasEncoreDonnée : DuréeSupérieureRéponsePasEncoreDonnée
+      -- RéponseInconnue : SituationDonnéeInconnue)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12ÉgalitéDesDurées:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12ÉgalitéDesDurées:
+  # Cas d'essai synthétique (Article D423-12) : Égale n'est pas supérieure, même sans accord écrit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 5 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 5 jour
+  définition cas.réponse_de_l_assistant_maternel égal à AccordDonnéSansÉcrit
+  assertion (cas.situation_de_l_accord = (DuréeNonSupérieureÀLaDuréeDéfinie))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12DuréeInférieureRefus:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12DuréeInférieureRefus:
+  # Cas d'essai synthétique (Article D423-12) : En deçà de la durée définie, l'exigence d'accord écrit ne vise pas ce cas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 4 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 5 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RefusOpposé
+  assertion (cas.situation_de_l_accord = (DuréeNonSupérieureÀLaDuréeDéfinie))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12SupérieureAccordÉcrit:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12SupérieureAccordÉcrit:
+  # Cas d'essai synthétique (Article D423-12) : Un jour au-delà, accord écrit : branche conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 6 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 5 jour
+  définition cas.réponse_de_l_assistant_maternel égal à AccordDonnéParÉcrit
+  assertion (cas.situation_de_l_accord = (DuréeSupérieureAccordÉcrit))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12SupérieureAccordSansÉcrit:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12SupérieureAccordSansÉcrit:
+  # Cas d'essai synthétique (Article D423-12) : Accord oral au-delà : l'accord devait être écrit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 6 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 5 jour
+  définition cas.réponse_de_l_assistant_maternel égal à AccordDonnéSansÉcrit
+  assertion (cas.situation_de_l_accord = (DuréeSupérieureAccordNonÉcrit))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12SupérieureRefus:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12SupérieureRefus:
+  # Cas d'essai synthétique (Article D423-12) : Refus au-delà : aucun préjudice du fait du refus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 6 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 5 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RefusOpposé
+  assertion (cas.situation_de_l_accord = (DuréeSupérieureRefusSansPréjudice))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12SupérieureSansRéponse:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12SupérieureSansRéponse:
+  # Cas d'essai synthétique (Article D423-12) : Réponse pas encore donnée au-delà.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 6 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 5 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RéponsePasEncoreDonnée
+  assertion (cas.situation_de_l_accord = (DuréeSupérieureRéponsePasEncoreDonnée))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12SupérieureRéponseInconnue:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12SupérieureRéponseInconnue:
+  # Cas d'essai synthétique (Article D423-12) : Réponse non reçue au-delà : inconnue, jamais accord ni refus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 6 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 5 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RéponseInconnue
+  assertion (cas.situation_de_l_accord = (SituationDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12DuréeEnvisagéeInconnue:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12DuréeEnvisagéeInconnue:
+  # Cas d'essai synthétique (Article D423-12) : Comparaison impossible : inconnue malgré l'accord écrit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Absent
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 5 jour
+  définition cas.réponse_de_l_assistant_maternel égal à AccordDonnéParÉcrit
+  assertion (cas.situation_de_l_accord = (SituationDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12DuréeDéfinieInconnue:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12DuréeDéfinieInconnue:
+  # Cas d'essai synthétique (Article D423-12) : Renvoi L.423-22 non reçu : inconnue, aucune constante inventée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 6 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Absent
+  définition cas.réponse_de_l_assistant_maternel égal à RefusOpposé
+  assertion (cas.situation_de_l_accord = (SituationDonnéeInconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureAccordEcrit:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureAccordEcrit:
+  # Cas d'essai synthétique (Article D423-12) : Durée envisagée 12 jours (cas synthétique) supérieure à la durée définie 10 jours, accord écrit : branche accord écrit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 12 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 10 jour
+  définition cas.réponse_de_l_assistant_maternel égal à AccordDonnéParÉcrit
+  assertion (cas.situation_de_l_accord = (DuréeSupérieureAccordÉcrit))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureAccordNonEcrit:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureAccordNonEcrit:
+  # Cas d'essai synthétique (Article D423-12) : Durée envisagée 11 jours, juste au-dessus de 10 jours, accord sans écrit : branche accord non écrit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 11 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 10 jour
+  définition cas.réponse_de_l_assistant_maternel égal à AccordDonnéSansÉcrit
+  assertion (cas.situation_de_l_accord = (DuréeSupérieureAccordNonÉcrit))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureRefusSansPrejudice:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureRefusSansPrejudice:
+  # Cas d'essai synthétique (Article D423-12) : Durée supérieure et refus : branche où s'applique la seconde phrase, sans préjudice.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 12 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 10 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RefusOpposé
+  assertion (cas.situation_de_l_accord = (DuréeSupérieureRefusSansPréjudice))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureReponsePasEncoreDonnee:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureReponsePasEncoreDonnee:
+  # Cas d'essai synthétique (Article D423-12) : Durée supérieure, réponse pas encore donnée : situation distincte du refus et de l'inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 12 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 10 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RéponsePasEncoreDonnée
+  assertion (cas.situation_de_l_accord = (DuréeSupérieureRéponsePasEncoreDonnée))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureReponseInconnue:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleSuperieureReponseInconnue:
+  # Cas d'essai synthétique (Article D423-12) : Durée supérieure, réponse inconnue : donnée manquante, non tranchée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 12 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 10 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RéponseInconnue
+  assertion (cas.situation_de_l_accord = (SituationDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleEgaleQuelleQueSoitLaReponse:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleEgaleQuelleQueSoitLaReponse:
+  # Cas d'essai synthétique (Article D423-12) : Durée égale à la durée définie (borne incluse) : branche non supérieure, même si la réponse est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 10 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 10 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RéponseInconnue
+  assertion (cas.situation_de_l_accord = (DuréeNonSupérieureÀLaDuréeDéfinie))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleInferieureQuelleQueSoitLaReponse:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleInferieureQuelleQueSoitLaReponse:
+  # Cas d'essai synthétique (Article D423-12) : Durée 9 jours, en dessous de 10 jours, refus : non supérieure, le refus est sans effet ici.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 9 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 10 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RefusOpposé
+  assertion (cas.situation_de_l_accord = (DuréeNonSupérieureÀLaDuréeDéfinie))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleDureeEnvisageeInconnue:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleDureeEnvisageeInconnue:
+  # Cas d'essai synthétique (Article D423-12) : Durée envisagée inconnue : la comparaison est impossible, situation inconnue, même avec un refus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Absent
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Présent contenu 10 jour
+  définition cas.réponse_de_l_assistant_maternel égal à RefusOpposé
+  assertion (cas.situation_de_l_accord = (SituationDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestAccordDuréeSupérieureD423_12AveugleDureeDefinieInconnue:
+  cas champ d'application AccordDuréeSupérieureD423_12
+
+champ d'application TestAccordDuréeSupérieureD423_12AveugleDureeDefinieInconnue:
+  # Cas d'essai synthétique (Article D423-12) : Durée définie inconnue : comparaison impossible, situation inconnue, même avec un accord écrit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_travail_envisagée égal à Présent contenu 12 jour
+  définition cas.durée_définie_en_l_423_22_alinéa_2 égal à Absent
+  définition cas.réponse_de_l_assistant_maternel égal à AccordDonnéParÉcrit
+  assertion (cas.situation_de_l_accord = (SituationDonnéeInconnue))
+
+```

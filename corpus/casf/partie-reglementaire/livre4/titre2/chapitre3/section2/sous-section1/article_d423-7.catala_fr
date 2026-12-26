@@ -1,0 +1,190 @@
+#### Article D423-7|LEGIARTI000018261014
+
+Lorsque aucune fourniture n'est apportée par les parents de l'enfant ou par l'employeur, le montant de l'indemnité d'entretien ne peut être inférieur à 85 % du minimum garanti mentionné à l'article L. 3231-12 du code du travail par enfant et pour une journée de neuf heures. Ce montant est calculé en fonction de la durée effective d'accueil quotidien. Le montant de l'indemnité d'entretien peut être réexaminé afin de tenir compte de l'évolution des besoins de l'enfant.
+
+Interface `IndemnitéEntretienAssistantMaternelD423_7@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application IndemnitéEntretienAssistantMaternelD423_7:
+  entrée date_d_application contenu date
+  entrée minimum_garanti contenu argent
+  entrée durée_effective_d_accueil_quotidien_en_heures contenu décimal
+  entrée fournitures_apportées_par_les_parents_ou_l_employeur contenu booléen
+  résultat indemnité_minimale_pour_neuf_heures contenu argent
+  résultat indemnité_minimale_quotidienne contenu optionnel de argent
+
+champ d'application IndemnitéEntretienAssistantMaternelD423_7:
+  # Article D423-7, LEGIARTI000018261014 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-7, A1.1 : Plancher de 85 % du minimum garanti par enfant pour une journée de neuf heures, sans fourniture apportée.
+  définition indemnité_minimale_pour_neuf_heures égal à
+    minimum_garanti * 0,85
+
+  # Article D423-7, A1.1, A1.2 : Montant calculé en fonction de la durée effective d'accueil quotidien, au prorata des neuf heures ; absent si des fournitures sont apportées, le plancher ne s'appliquant alors pas.
+  définition indemnité_minimale_quotidienne égal à
+    si fournitures_apportées_par_les_parents_ou_l_employeur alors Absent
+    sinon Présent contenu (minimum_garanti * (0,85 * durée_effective_d_accueil_quotidien_en_heures / 9,0))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7JournéeDeNeufHeures:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7JournéeDeNeufHeures:
+  # Cas d'essai synthétique (Article D423-7) : 85 % de 4 € = 3,40 €, prorata plein.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 4,00 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 9,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 3,40 €))
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (3,40 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7DemiJournée:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7DemiJournée:
+  # Cas d'essai synthétique (Article D423-7) : 4,5 h : moitié du plancher, 1,70 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 4,00 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 4,5
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 1,70 €))
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (3,40 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7DuréeNulle:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7DuréeNulle:
+  # Cas d'essai synthétique (Article D423-7) : Aucun accueil : prorata nul.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 4,00 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 0,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 0,00 €))
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (3,40 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7DoubleJournée:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7DoubleJournée:
+  # Cas d'essai synthétique (Article D423-7) : 18 h : double du plancher de neuf heures, 6,80 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 4,00 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 18,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 6,80 €))
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (3,40 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7FournituresApportées:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7FournituresApportées:
+  # Cas d'essai synthétique (Article D423-7) : Fournitures apportées : le plancher légal ne s'applique pas, quotidien absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 4,00 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 9,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à vrai
+  assertion (cas.indemnité_minimale_quotidienne = (Absent))
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (3,40 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7ArrondiAuCentime:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7ArrondiAuCentime:
+  # Cas d'essai synthétique (Article D423-7) : 85 % de 3,33 € = 2,8305 € arrondi à 2,83 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 3,33 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 9,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 2,83 €))
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (2,83 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7UneHeure:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7UneHeure:
+  # Cas d'essai synthétique (Article D423-7) : 85 % de 9 € = 7,65 € pour 9 h, soit 0,85 € pour 1 h.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 9,00 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 1,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 0,85 €))
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (7,65 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleNeufHeuresSansFourniture:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleNeufHeuresSansFourniture:
+  # Cas d'essai synthétique (Article D423-7) : Journée de neuf heures sans fourniture, minimum garanti 1 000 € : 85 % = 850 €, soit 850 € pour neuf heures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 1 000 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 9,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (850 €))
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 850 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleDemiJourneeSansFourniture:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleDemiJourneeSansFourniture:
+  # Cas d'essai synthétique (Article D423-7) : Accueil de 4,5 heures, sans fourniture : 850 € x 4,5 / 9 = 425 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 1 000 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 4,5
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 425 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleFournituresApportees:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleFournituresApportees:
+  # Cas d'essai synthétique (Article D423-7) : Fournitures apportées par les parents ou l'employeur : le minimum légal ne s'applique pas, donc pas de minimum quotidien ; le minimum pour neuf heures reste 850 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 1 000 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 9,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à vrai
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (850 €))
+  assertion (cas.indemnité_minimale_quotidienne = (Absent))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleDureeNulle:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleDureeNulle:
+  # Cas d'essai synthétique (Article D423-7) : Durée d'accueil nulle, connue : le minimum quotidien est 0 € (zéro connu, non absent).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 1 000 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 0,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleArrondiAuCentime:
+  cas champ d'application IndemnitéEntretienAssistantMaternelD423_7
+
+champ d'application TestIndemnitéEntretienAssistantMaternelD423_7AveugleArrondiAuCentime:
+  # Cas d'essai synthétique (Article D423-7) : Minimum 100 €, une heure : 85 € x 1 / 9 = 9,444... €, arrondi au centime 9,44 € ; pour neuf heures, 85 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.minimum_garanti égal à 100 €
+  définition cas.durée_effective_d_accueil_quotidien_en_heures égal à 1,0
+  définition cas.fournitures_apportées_par_les_parents_ou_l_employeur égal à faux
+  assertion (cas.indemnité_minimale_pour_neuf_heures = (85 €))
+  assertion (cas.indemnité_minimale_quotidienne = (Présent contenu 9,44 €))
+
+```

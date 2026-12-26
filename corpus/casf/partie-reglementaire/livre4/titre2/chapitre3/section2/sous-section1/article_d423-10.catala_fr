@@ -1,0 +1,388 @@
+#### Article D423-10|LEGIARTI000018261008
+
+Les heures travaillées au-delà de 45 heures hebdomadaires donnent lieu à une majoration de rémunération dont le taux est fixé par une convention ou un accord de branche étendu, une convention ou un accord d'entreprise ou d'établissement, ou, à défaut, par accord entre l'assistant maternel et son ou ses employeurs.
+
+Interface `MajorationHeuresAssistantMaternelD423_10@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration champ d'application MajorationHeuresAssistantMaternelD423_10:
+  entrée date_d_application contenu date
+  entrée heures_travaillées_dans_la_semaine contenu décimal
+  entrée salaire_horaire contenu argent
+  entrée taux_de_branche_étendu contenu optionnel de décimal
+  entrée taux_d_entreprise_ou_d_établissement contenu optionnel de décimal
+  entrée taux_accord_individuel contenu optionnel de décimal
+  résultat heures_au_delà_de_45 contenu décimal
+  résultat taux_appliqué contenu optionnel de décimal
+  résultat majoration_due contenu optionnel de argent
+  interne heures_dela_valeur contenu décimal
+  interne taux_sans_branche contenu optionnel de décimal
+
+champ d'application MajorationHeuresAssistantMaternelD423_10:
+  # Article D423-10, LEGIARTI000018261008 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-10, A1 : Les heures travaillées au-delà de 45 heures hebdomadaires sont l'excédent positif sur ce seuil.
+  définition heures_dela_valeur égal à si heures_travaillées_dans_la_semaine > 45,0 alors heures_travaillées_dans_la_semaine - 45,0 sinon 0,0
+
+  # Article D423-10, A1 : À défaut de branche étendue, le taux vient de l'entreprise ou de l'établissement, sinon de l'accord individuel.
+  définition taux_sans_branche égal à
+    selon taux_d_entreprise_ou_d_établissement sous forme
+    -- Présent contenu t : Présent contenu t
+    -- Absent : taux_accord_individuel
+
+  # Article D423-10, A1 : Le résultat des heures au-delà de 45 heures hebdomadaires est l'excédent calculé sur le seuil légal.
+  définition heures_au_delà_de_45 égal à heures_dela_valeur
+
+  # Article D423-10, A1 : Le taux de majoration est fixé par la branche étendue, sinon par l'entreprise, sinon par accord individuel.
+  définition taux_appliqué égal à
+    selon taux_de_branche_étendu sous forme
+    -- Présent contenu t : Présent contenu t
+    -- Absent : taux_sans_branche
+
+  # Article D423-10, A1 : La majoration est nulle sans heure au-delà de 45, sinon le produit des heures, du salaire horaire et du taux.
+  définition majoration_due égal à
+    si heures_dela_valeur = 0,0 alors Présent contenu 0 €
+    sinon selon taux_appliqué sous forme
+      -- Présent contenu t : Présent contenu (salaire_horaire * (heures_dela_valeur * t))
+      -- Absent : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10ExactementQuaranteCinqHeures:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10ExactementQuaranteCinqHeures:
+  # Cas d'essai synthétique (Article D423-10) : Exactement 45 heures hebdomadaires : aucune heure au-delà du seuil, majoration nulle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 45,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10JusteSousQuaranteCinqHeures:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10JusteSousQuaranteCinqHeures:
+  # Cas d'essai synthétique (Article D423-10) : 44 heures hebdomadaires, juste sous le seuil de 45 heures : aucune majoration d'heures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 44,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10BranchePrioritaire:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10BranchePrioritaire:
+  # Cas d'essai synthétique (Article D423-10) : 46 heures, taux de branche 25 % prioritaire sur entreprise et individuel : 1 fois 10 fois 0,25.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 46,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Présent contenu 0,5
+  définition cas.taux_accord_individuel égal à Présent contenu 0,1
+  assertion (cas.heures_au_delà_de_45 = (1,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 2,50 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10EntrepriseSansBranche:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10EntrepriseSansBranche:
+  # Cas d'essai synthétique (Article D423-10) : 50 heures sans branche, taux d'entreprise 50 % : 5 heures fois 10 euros fois 0,5.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 50,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Présent contenu 0,5
+  définition cas.taux_accord_individuel égal à Présent contenu 0,1
+  assertion (cas.heures_au_delà_de_45 = (5,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,5))
+  assertion (cas.majoration_due = (Présent contenu 25 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10AccordIndividuelÀDéfaut:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10AccordIndividuelÀDéfaut:
+  # Cas d'essai synthétique (Article D423-10) : 50 heures, seul l'accord individuel fixe 10 % à défaut des autres accords : majoration de 5 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 50,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Présent contenu 0,1
+  assertion (cas.heures_au_delà_de_45 = (5,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,1))
+  assertion (cas.majoration_due = (Présent contenu 5 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10AucunTauxFixé:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10AucunTauxFixé:
+  # Cas d'essai synthétique (Article D423-10) : 50 heures mais aucun accord ne fixe de taux : heures au-delà connues, majoration indéterminée absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 50,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (5,0))
+  assertion (cas.taux_appliqué = (Absent))
+  assertion (cas.majoration_due = (Absent))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10FractionDHeureAuDelà:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10FractionDHeureAuDelà:
+  # Cas d'essai synthétique (Article D423-10) : 45,5 heures : une demi-heure au-delà de 45, au taux individuel de 20 %, donne 1 euro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 45,5
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Présent contenu 0,2
+  assertion (cas.heures_au_delà_de_45 = (0,5))
+  assertion (cas.taux_appliqué = (Présent contenu 0,2))
+  assertion (cas.majoration_due = (Présent contenu 1 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10N45HeuresExactement:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10N45HeuresExactement:
+  # Cas d'essai synthétique (Article D423-10) : À 45 heures hebdomadaires exactement, aucune heure n'est au-delà du seuil et la majoration est nulle malgré un taux de branche.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 45,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10JusteSousLeSeuilSansTaux:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10JusteSousLeSeuilSansTaux:
+  # Cas d'essai synthétique (Article D423-10) : À 44,9 heures et sans aucun taux fixé, il n'y a aucune heure majorable : la majoration due est certainement de zéro euro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 44,9
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,0))
+  assertion (cas.taux_appliqué = (Absent))
+  assertion (cas.majoration_due = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10JusteAuDessusDuSeuil:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10JusteAuDessusDuSeuil:
+  # Cas d'essai synthétique (Article D423-10) : À 45,5 heures, une demi-heure est majorée au taux individuel de 20 % sur un salaire horaire de 10 euros, soit un euro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 45,5
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Présent contenu 0,2
+  assertion (cas.heures_au_delà_de_45 = (0,5))
+  assertion (cas.taux_appliqué = (Présent contenu 0,2))
+  assertion (cas.majoration_due = (Présent contenu 1 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10EntrepriseÀDéfautDeBranche:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10EntrepriseÀDéfautDeBranche:
+  # Cas d'essai synthétique (Article D423-10) : Sans taux de branche, le taux d'entreprise de 10 % s'applique plutôt que le taux individuel : 2 heures à 10 euros donnent 2 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 47,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Présent contenu 0,1
+  définition cas.taux_accord_individuel égal à Présent contenu 0,5
+  assertion (cas.heures_au_delà_de_45 = (2,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,1))
+  assertion (cas.majoration_due = (Présent contenu 2 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10HeuresMajorablesSansTaux:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10HeuresMajorablesSansTaux:
+  # Cas d'essai synthétique (Article D423-10) : 48 heures mais aucun accord ne fixe de taux : les 3 heures au-delà sont établies, mais la majoration ne peut pas être chiffrée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 48,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (3,0))
+  assertion (cas.taux_appliqué = (Absent))
+  assertion (cas.majoration_due = (Absent))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10ArrondiAuCentime:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10ArrondiAuCentime:
+  # Cas d'essai synthétique (Article D423-10) : 45,5 heures, salaire horaire 9,99 euros, taux 25 % : une demi-heure majorée vaut 1,25 euro après arrondi au centime.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 45,5
+  définition cas.salaire_horaire égal à 9,99 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,5))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 1,25 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10BrancheEtendueMajoration:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10BrancheEtendueMajoration:
+  # Cas d'essai synthétique (Article D423-10) : Cinquante heures, salaire 10 €, taux de branche 0,25 : cinq heures majorees, 12,50 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 50,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (5,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 12,50 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10Borne45HeuresExacte:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10Borne45HeuresExacte:
+  # Cas d'essai synthétique (Article D423-10) : Quarante-cinq heures exactement : aucune heure au-dela, majoration nulle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 45,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10QuaranteCinqHeuresEtDemie:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10QuaranteCinqHeuresEtDemie:
+  # Cas d'essai synthétique (Article D423-10) : Quarante-cinq heures et demie : une demi-heure majoree, 1,25 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 45,5
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,5))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 1,25 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10QuaranteQuatreHeuresEtDemie:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10QuaranteQuatreHeuresEtDemie:
+  # Cas d'essai synthétique (Article D423-10) : Quarante-quatre heures et demie, juste sous le seuil : aucune heure majoree.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 44,5
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Présent contenu 0,25
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,25))
+  assertion (cas.majoration_due = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10EntrepriseADefautDeBranche:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10EntrepriseADefautDeBranche:
+  # Cas d'essai synthétique (Article D423-10) : Pas de convention de branche : le taux d'entreprise (0,10) s'applique, cinq heures, 5 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 50,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Présent contenu 0,1
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (5,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,1))
+  assertion (cas.majoration_due = (Présent contenu 5 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10AccordIndividuelSeul:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10AccordIndividuelSeul:
+  # Cas d'essai synthétique (Article D423-10) : Seul l'accord individuel existe, un taux de 0,5 : une heure majoree, 5 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 46,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Présent contenu 0,5
+  assertion (cas.heures_au_delà_de_45 = (1,0))
+  assertion (cas.taux_appliqué = (Présent contenu 0,5))
+  assertion (cas.majoration_due = (Présent contenu 5 €))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10AucunAccordFixantUnTaux:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10AucunAccordFixantUnTaux:
+  # Cas d'essai synthétique (Article D423-10) : Heures au-dela du seuil mais aucun taux fixe : pas de taux, pas de majoration calculee.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 48,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (3,0))
+  assertion (cas.taux_appliqué = (Absent))
+  assertion (cas.majoration_due = (Absent))
+
+#[test]
+déclaration champ d'application TestMajorationHeuresAssistantMaternelD423_10SousSeuilSansAccord:
+  cas champ d'application MajorationHeuresAssistantMaternelD423_10
+
+champ d'application TestMajorationHeuresAssistantMaternelD423_10SousSeuilSansAccord:
+  # Cas d'essai synthétique (Article D423-10) : Quarante heures sans aucun accord : rien a majorer, donc majoration certainement nulle malgré l'absence de taux, car aucune heure ne dépasse 45 heures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_travaillées_dans_la_semaine égal à 40,0
+  définition cas.salaire_horaire égal à 10 €
+  définition cas.taux_de_branche_étendu égal à Absent
+  définition cas.taux_d_entreprise_ou_d_établissement égal à Absent
+  définition cas.taux_accord_individuel égal à Absent
+  assertion (cas.heures_au_delà_de_45 = (0,0))
+  assertion (cas.taux_appliqué = (Absent))
+  assertion (cas.majoration_due = (Présent contenu 0 €))
+
+```
