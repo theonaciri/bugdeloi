@@ -426,13 +426,16 @@ export async function tourner(
   const pauses = new Map<string, number>()
   const boucle = async (genres: Travail['genre'][]) => {
     for (;;) {
-      if (arret) return
+      // Les vérifications n'appellent aucun modèle : elles vont au bout de ce qui est déjà déposé.
+      const seulesVerifications = genres.length === 1 && genres[0] === 'verifier'
+      if (arret && !seulesVerifications) return
       const t = await m.prendre(
         genres.filter((g) => (pauses.get(g) ?? 0) < Date.now()),
         o.plafond,
       )
       if (!t) {
-        const [r] = await m.sql`select count(*)::int as n from travail where fini is null`
+        const [r] =
+          await m.sql`select count(*)::int as n from travail where fini is null${arret ? m.sql` and genre = 'verifier'` : m.sql``}`
         if (!r?.n) return
         await Bun.sleep(300)
         continue

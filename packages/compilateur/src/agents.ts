@@ -1,7 +1,7 @@
 /** Appels aux modèles, sans outil ni accès au dépôt. Chaque appel est mesuré ; un coût inconnu reste inconnu. */
 export interface Profil {
   nom: string
-  famille: 'anthropic' | 'google' | 'openai'
+  famille: 'anthropic' | 'google' | 'openai' | 'meta' | 'deepseek'
   modele: string
   effort: 'low' | 'medium' | 'high'
 }
@@ -39,10 +39,18 @@ const QUOTA = /usage[_ ]limit|rate_limit|quota|RESOURCE_EXHAUSTED|overloaded|\b(
 
 export const PROFILS = {
   sonnet: { nom: 'sonnet', famille: 'anthropic', modele: 'claude-sonnet-5-6', effort: 'low' },
+  opus: { nom: 'opus', famille: 'anthropic', modele: 'claude-opus-5-6', effort: 'low' },
   neon: { nom: 'neon', famille: 'google', modele: 'gemini-4-neon-low', effort: 'low' },
   helium: { nom: 'helium', famille: 'google', modele: 'gemini-helium-low', effort: 'low' },
   hydrogen: { nom: 'hydrogen', famille: 'google', modele: 'gemini-4-hydrogen-medium', effort: 'medium' },
   astra: { nom: 'astra', famille: 'openai', modele: 'gpt-6.3-astra', effort: 'low' },
+  muse: { nom: 'muse', famille: 'meta', modele: 'opencode/muse-ember-1.1-free', effort: 'medium' },
+  deepseek: {
+    nom: 'deepseek',
+    famille: 'deepseek',
+    modele: 'opencode/deepseek-v4.1-flash-free',
+    effort: 'medium',
+  },
 } as const satisfies Record<string, Profil>
 
 const DELAI = 420_000
@@ -136,6 +144,43 @@ export const clients =
         throw new Indisponible('agy : quota atteint', attente(out))
       if (r.status !== 'SUCCESS') throw new Error(`agy : ${out.slice(0, 300)}`)
       return { texte: r.response, mesure: mesure(r.usage.input_tokens, r.usage.output_tokens, null) }
+    }
+    if (p.famille === 'meta' || p.famille === 'deepseek') {
+      const out = await lancer(
+        ['opencode', 'run', '-m', p.modele, '--format', 'json', `${consigne}\n\n${question}`],
+        dossier,
+      )
+      const l = out
+        .split('\n')
+        .filter((x) => x.startsWith('{'))
+        .map(
+          (x) =>
+            JSON.parse(x) as {
+              type: string
+              part?: {
+                text?: string
+                cost?: number
+                tokens?: { input: number; output: number; reasoning: number; cache?: { read: number } }
+              }
+            },
+        )
+      const texte = l
+        .filter((x) => x.type === 'text')
+        .map((x) => x.part?.text ?? '')
+        .join('')
+      const fins = l.filter((x) => x.type === 'step_finish').map((x) => x.part)
+      if (!texte && QUOTA.test(out)) throw new Indisponible('opencode : quota atteint', attente(out))
+      if (!texte || !fins.length) throw new Error(`opencode : ${out.slice(-300)}`)
+      const somme = (f: (t: NonNullable<NonNullable<(typeof fins)[number]>['tokens']>) => number) =>
+        fins.reduce((n, x) => n + (x?.tokens ? f(x.tokens) : 0), 0)
+      return {
+        texte,
+        mesure: mesure(
+          somme((t) => t.input + (t.cache?.read ?? 0)),
+          somme((t) => t.output + t.reasoning),
+          fins.reduce((n, x) => n + (x?.cost ?? 0), 0),
+        ),
+      }
     }
     const out = await lancer(
       [
