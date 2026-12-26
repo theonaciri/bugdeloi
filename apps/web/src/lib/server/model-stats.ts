@@ -13,7 +13,7 @@ import { performanceQuery, performanceRows, routingQuery, routingRows } from './
  * est celui de la dernière copie. Une lecture que la double lecture remplace n'est pas jugée : c'est le déroulé normal.
  *
  * Traduction : les tests d'un second agent s'ajoutent au code, ce qui change le fichier sans changer le programme. On
- * suit donc le programme (`internes` et `regles`). S'il a changé à l'arbitrage, la traduction a été reprise. S'il est
+ * suit donc le programme (`internes`, `regles` et `assertions`). S'il a changé à l'arbitrage, la traduction a été reprise. S'il est
  * resté le même, elle garde le sort de l'arbitrage, et l'arbitre, qui n'a touché qu'aux tests, n'est pas jugé dessus.
  * Des tests qui passent du premier coup approuvent la traduction : ils comptent alors comme un texte du testeur, sans
  * jugement, comme ceux qui mènent à un arbitrage.
@@ -24,7 +24,8 @@ const TEXTES = sql`
       case when role = 'translate' and step = 'approbation' then reviewer_family else family end as family,
       case when role = 'translate' and step = 'approbation' then reviewer_model else model end as model,
       reviewer_family, reviewer_model, md5(content) as empreinte,
-      case when role = 'translate' then md5(coalesce(form->'internes', '[]')::text || (form->'regles')::text) end
+      case when role = 'translate' then md5(coalesce(form->'internes', '[]')::text || (form->'regles')::text ||
+        coalesce(nullif(form->'assertions', '[]')::text, '')) end
         as programme
     from work_submission where step is not null and step <> 'tri'
   ),
