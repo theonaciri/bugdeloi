@@ -254,6 +254,8 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     if (!place(e.effet))
       return rendre('invalide', [], `« ${e.effet.t} » n'est pas dans ${e.effet.s}, ou y est répété`)
     const faux = e.situation.find((d) => !place(d.cite))
+    // L'effet se rattache, un fait est mal cité : l'essai ne tranche rien, mais il parle bien de cette règle.
+    if (faux) doute = p.regles.filter((r) => score(r.effet, e.effet) >= 0.3).map((r) => r.cle)
     if (faux)
       return rendre('invalide', [], `« ${faux.cite.t} » n'est pas dans ${faux.cite.s}, ou y est répété`)
     const proches = p.regles
@@ -411,6 +413,31 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       }
       return rendre('accord', cles, '', donnees)
     }
+    // Une donnée manque, et l'essai en donne une autre que la règle ne connaît pas : c'est peut-être la même, nommée ailleurs.
+    // Si une façon de les rapprocher redonne la réponse de l'essai, il n'y a pas de contradiction. Sinon, la règle attend.
+    const conciliable = () => {
+      const manquants = utiles.filter((f) => !(f.id in donnees))
+      let essayes: Donnees[] = [donnees]
+      for (const f of manquants)
+        essayes = essayes
+          .flatMap((d) => [
+            d,
+            ...orphelins.filter((o) => compatible(f, o.valeur)).map((o) => ({ ...d, [f.id]: o.valeur })),
+          ])
+          .slice(0, 500)
+      return essayes.some((d) => {
+        const m = monde(p.faits, d)
+        const l = regles.map((r) => ({ r, ...appliquer(r, m) }))
+        if (e.attendu === 'non_applicable') return l.every((y) => y.issue === 'non_applicable')
+        const y = l.find((z) => z.issue === 'applicable')
+        if (!y) return false
+        if (!y.r.calcul || e.resultat === null) return true
+        const type = typer(y.r.calcul, new Map(p.faits.map((f) => [f.id, f])))
+        const v = lireResultat(e.resultat, type, mesuresDe(y.r)[0]?.t)
+        return v !== null && y.valeur !== null && compare(v, y.valeur) === 0
+      })
+    }
+    if (issue === null && orphelins.length && !conciliable()) doute = cles
     if (issue === null)
       return rendre('non_concluant', cles, 'une donnée que la règle demande manque à l’essai', donnees)
     // L'essai repose sur un fait que la règle ne connaît pas : c'est lui qui explique l'écart.

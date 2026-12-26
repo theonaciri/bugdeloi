@@ -52,6 +52,7 @@ Réponds par un seul objet JSON, sans autre mot :
 - Pour un seuil, cite la quantité et donne un nombre : la valeur exacte du seuil, puis juste à côté. Pour un délai entre deux événements, cite chaque événement et donne deux dates : le dernier jour, puis le lendemain.
 - "resultat" : si l'effet fixe un montant, un taux, une durée ou une date, la valeur attendue dans ce cas ; sinon null.
 - La personne visée par l'effet (« l'employeur ») est supposée présente : ne la mets pas dans la situation, sauf si le texte la restreint.
+- "resultat" est ce que vaut l'effet dans ce cas précis, calculé avec les nombres de la situation : pour « 20 % du salaire » et un salaire de 1000, "200", jamais "20 %". Donne donc dans "situation" chaque quantité dont le calcul dépend, en euros, en jours ou dans l'unité du texte.
 - "genre" : ${GENRES_LUS}
 - "personne" : citation de celle qui doit, peut, a droit ou à qui c'est interdit ; null si le texte n'en nomme pas. Jamais celle qui subit l'effet.
 - "borne" : pour une valeur, "exacte", "minimum" (« au moins ») ou "maximum" (« ne peut excéder », « au plus ») ; sinon null.

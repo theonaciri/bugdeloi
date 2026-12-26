@@ -763,6 +763,58 @@ describe('essais à l’aveugle et états', () => {
       const autreNom = [zero, cas('créance résiduelle', '100', '20', '80')]
       expect(await etatDe(p('b', 'a'), autreNom, deux)).not.toBe('admise')
     })
+    // Relecture openai de e2d88bca4.
+    test('le même événement cité ailleurs ne cache pas une contradiction', async () => {
+      const t = source(
+        'En cas de résiliation du contrat, le solde de résiliation est égal au montant dû diminué du montant versé.',
+      )
+      const p = (x: string, y: string): Proposition => ({
+        ...base,
+        faits: [
+          fait('a', 'montant dû', 'montant'),
+          fait('b', 'montant versé', 'montant'),
+          fait('f', 'résiliation du contrat', 'oui_non'),
+        ],
+        regles: [
+          {
+            ...prime,
+            effet: c('le solde de résiliation'),
+            destinataire: null,
+            si: { vrai: 'f' },
+            sauf: [],
+            calcul: { moins: [{ fait: x }, { fait: y }] },
+          },
+        ],
+      })
+      const cas = (cite: Essai['effet'], f: boolean, verse: string, resultat: string | null): Essai => ({
+        ...essai(null, null, f ? 'applicable' : 'non_applicable', resultat),
+        effet: c('le solde de résiliation'),
+        personne: null,
+        situation: [
+          { cite, valeur: f },
+          { cite: c('montant dû'), valeur: '100' },
+          { cite: c('montant versé'), valeur: verse },
+        ],
+      })
+      const un = c('résiliation du contrat')
+      const l = [
+        cas(un, true, '100', '0'),
+        cas(un, false, '100', null),
+        cas(c('résiliation', 2), true, '20', '80'),
+      ]
+      expect(await etatDe(p('b', 'a'), l, t)).toBe('a_eprouver')
+      // La règle juste n'est pas mise en doute par la même citation : une lecture concilie l'essai et la règle.
+      expect(await etatDe(p('a', 'b'), [...l, cas(un, true, '20', '80')], t)).toBe('admise')
+      expect(confronter(p('a', 'b'), l, segmenter(t))[2]).toMatchObject({
+        verdict: 'non_concluant',
+        doute: [],
+      })
+      const mal = { ...cas(un, true, '20', '80'), situation: [{ cite: c('mots absents'), valeur: true }] }
+      expect(confronter(p('a', 'b'), [mal], segmenter(t))[0]).toMatchObject({
+        verdict: 'invalide',
+        doute: ['prime'],
+      })
+    })
     test('genre seulement voisin', async () => {
       expect(
         await admise('Le maire doit agir.', { ...maire, genre: 'statut', effet: c('doit agir') }, agir),
