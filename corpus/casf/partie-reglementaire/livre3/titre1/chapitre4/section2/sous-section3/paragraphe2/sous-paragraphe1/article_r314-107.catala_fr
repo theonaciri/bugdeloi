@@ -1,0 +1,284 @@
+#### Article R314-107|LEGIARTI000006906941
+
+La dotation globale de financement est versée à l'établissement ou au service par fractions forfaitaires égales au douzième de son montant. Le versement de chaque fraction est effectué le vingtième jour du mois ou, si ce jour n'est pas ouvré, le dernier jour ouvré précédant cette date.
+
+Interface `VersementDotationGlobaleR314_107@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration champ d'application VersementDotationGlobaleR314_107:
+  entrée date_d_application contenu date
+  entrée dotation_globale_de_financement contenu argent
+  entrée jours_ouvrés_du_mois contenu liste de date
+  résultat fraction_mensuelle contenu argent
+  résultat date_de_versement contenu optionnel de date
+  interne fin_du_mois contenu date
+  interne fin_du_mois_précédent contenu date
+  interne vingtième_jour_du_mois contenu date
+  interne jours_ouvrés_avant_vingtième contenu liste de date
+
+champ d'application VersementDotationGlobaleR314_107:
+  # Article R314-107, LEGIARTI000006906941 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R314-107, A1 : Fraction forfaitaire égale au douzième de la dotation, arrondie au centime (choix d'arrondi non fixé par le texte : TODO juridique).
+  définition fraction_mensuelle égal à
+    dotation_globale_de_financement / 12
+
+  # Article R314-107, A2 : Vingtième jour du mois d'évaluation : premier jour du mois + 19 jours.
+  définition fin_du_mois égal à
+    Date.dernier_jour_du_mois de date_d_application
+
+  définition fin_du_mois_précédent égal à
+    # Article R314-107, A2 : Vingtième jour du mois d'évaluation : premier jour du mois + 19 jours.
+    Date.dernier_jour_du_mois de (Date.soustraction_arrondi_inférieur de fin_du_mois, 1 mois)
+
+  définition vingtième_jour_du_mois égal à
+    # Article R314-107, A2 : Vingtième jour du mois d'évaluation : premier jour du mois + 19 jours.
+    Date.ajout_arrondi_inférieur de (Date.ajout_arrondi_inférieur de fin_du_mois_précédent, 1 jour), 19 jour
+
+  # Article R314-107, A2 : Jours ouvrés du mois au plus tard le vingtième.
+  définition jours_ouvrés_avant_vingtième égal à
+    liste de j parmi jours_ouvrés_du_mois tel que j <= vingtième_jour_du_mois
+
+  # Article R314-107, A2 : Versement le vingtième s'il est ouvré, sinon le dernier jour ouvré précédent ; absent si aucun jour ouvré ne précède ou n'égale le vingtième.
+  définition date_de_versement égal à
+    Liste.premier_élément de (liste de j parmi jours_ouvrés_avant_vingtième tel que (pour tout e parmi jours_ouvrés_avant_vingtième on a e <= j))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107VingtièmeOuvré:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107VingtièmeOuvré:
+  # Cas d'essai synthétique (Article R314-107) : 20 mars ouvré : versement le 20, douzième de 120 000.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 120 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-16|; |2026-03-17|; |2026-03-18|; |2026-03-19|; |2026-03-20|; |2026-03-23|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-20|))
+  assertion (cas.fraction_mensuelle = (10 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107ReportVeille:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107ReportVeille:
+  # Cas d'essai synthétique (Article R314-107) : 20 non ouvré, 19 ouvré : versement le 19.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 120 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-18|; |2026-03-19|; |2026-03-23|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-19|))
+  assertion (cas.fraction_mensuelle = (10 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107ReportPlusieursJours:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107ReportPlusieursJours:
+  # Cas d'essai synthétique (Article R314-107) : 18, 19 et 20 non ouvrés : dernier ouvré précédent le 17.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 120 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-16|; |2026-03-17|; |2026-03-23|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-17|))
+  assertion (cas.fraction_mensuelle = (10 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107ListeVide:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107ListeVide:
+  # Cas d'essai synthétique (Article R314-107) : Aucun jour ouvré fourni : date absente, fraction inchangée.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 120 000 €
+  définition cas.jours_ouvrés_du_mois égal à []
+  assertion (cas.date_de_versement = (Absent))
+  assertion (cas.fraction_mensuelle = (10 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107JoursOuvrésAprèsLeVingtièmeSeulement:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107JoursOuvrésAprèsLeVingtièmeSeulement:
+  # Cas d'essai synthétique (Article R314-107) : Aucun jour ouvré au plus tard le 20 : absent, on ne reporte pas en avant.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 120 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-23|; |2026-03-24|]
+  assertion (cas.date_de_versement = (Absent))
+  assertion (cas.fraction_mensuelle = (10 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107ListeNonTriéeDoublons:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107ListeNonTriéeDoublons:
+  # Cas d'essai synthétique (Article R314-107) : L'ordre et les doublons ne changent pas le dernier jour ouvré.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 120 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-19|; |2026-03-16|; |2026-03-19|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-19|))
+  assertion (cas.fraction_mensuelle = (10 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107DouzièmeNonRond:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107DouzièmeNonRond:
+  # Cas d'essai synthétique (Article R314-107) : 100 000 / 12 arrondi au centime : 8 333,33.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 100 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-20|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-20|))
+  assertion (cas.fraction_mensuelle = (8 333,33 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107DotationNulle:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107DotationNulle:
+  # Cas d'essai synthétique (Article R314-107) : Douzième de zéro : zéro.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 0 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-20|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-20|))
+  assertion (cas.fraction_mensuelle = (0 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107PetiteDotation:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107PetiteDotation:
+  # Cas d'essai synthétique (Article R314-107) : 1 € / 12 arrondi au centime : 0,08 €.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 1 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-20|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-20|))
+  assertion (cas.fraction_mensuelle = (0,08 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107FévrierReport:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107FévrierReport:
+  # Cas d'essai synthétique (Article R314-107) : Mois de février : 20 non ouvré, versement le 19.
+  définition cas.date_d_application égal à |2026-02-10|
+  définition cas.dotation_globale_de_financement égal à 60 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-02-18|; |2026-02-19|; |2026-02-23|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-02-19|))
+  assertion (cas.fraction_mensuelle = (5 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107DécembreVingtième:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107DécembreVingtième:
+  # Cas d'essai synthétique (Article R314-107) : Mois de décembre, 20 ouvré.
+  définition cas.date_d_application égal à |2026-12-01|
+  définition cas.dotation_globale_de_financement égal à 60 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-12-18|; |2026-12-20|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-12-20|))
+  assertion (cas.fraction_mensuelle = (5 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107JanvierVingtième:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107JanvierVingtième:
+  # Cas d'essai synthétique (Article R314-107) : Mois de janvier, 20 ouvré : le calcul du premier du mois traverse l'année.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.dotation_globale_de_financement égal à 60 000 €
+  définition cas.jours_ouvrés_du_mois égal à [|2027-01-19|; |2027-01-20|]
+  assertion (cas.date_de_versement = (Présent contenu |2027-01-20|))
+  assertion (cas.fraction_mensuelle = (5 000 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107CasCourantVingtiemeOuvre:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107CasCourantVingtiemeOuvre:
+  # Cas d'essai synthétique (Article R314-107) : Le 20 est un jour ouvré : la fraction est le douzième de la dotation (1 200 € / 12 = 100 €) et le versement a lieu le 20.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 1 200 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-19|; |2026-03-20|; |2026-03-23|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-20|))
+  assertion (cas.fraction_mensuelle = (100 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107VingtiemeJourOuvreEtSuivant:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107VingtiemeJourOuvreEtSuivant:
+  # Cas d'essai synthétique (Article R314-107) : Le 20 est ouvré et le 21 aussi : le versement reste au 20, sans report vers l'avant.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 1 200 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-20|; |2026-03-21|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-20|))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107ReportAuDernierJourOuvrePrecedent:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107ReportAuDernierJourOuvrePrecedent:
+  # Cas d'essai synthétique (Article R314-107) : Le 20 n'est pas ouvré : report au plus grand jour ouvré strictement antérieur au 20, ici le 18.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 1 200 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-13|; |2026-03-18|; |2026-03-23|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-18|))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107ReportVeilleDuVingtieme:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107ReportVeilleDuVingtieme:
+  # Cas d'essai synthétique (Article R314-107) : Le 20 n'est pas ouvré, le 19 l'est : report au 19, qui est la borne immédiatement avant le 20.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 1 200 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-19|; |2026-03-23|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-19|))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107AucunJourOuvreAvantVingtieme:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107AucunJourOuvreAvantVingtieme:
+  # Cas d'essai synthétique (Article R314-107) : Aucun jour ouvré au plus tard le 20 dans la liste : la date est inconnue (Absent), l'article ne dit rien dans ce cas.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 1 200 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-23|]
+  assertion (cas.date_de_versement = (Absent))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107AveugleListeVide:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107AveugleListeVide:
+  # Cas d'essai synthétique (Article R314-107) : Liste vide admise : aucun jour ouvré connu, donc pas de date de versement.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 1 200 €
+  définition cas.jours_ouvrés_du_mois égal à []
+  assertion (cas.date_de_versement = (Absent))
+  assertion (cas.fraction_mensuelle = (100 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107FractionArrondieAuCentime:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107FractionArrondieAuCentime:
+  # Cas d'essai synthétique (Article R314-107) : 100 € / 12 = 8,333... : la fraction est arrondie au centime, soit 8,33 € (choix d'arrondi marqué TODO juridique).
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 100 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-20|]
+  assertion (cas.fraction_mensuelle = (8,33 €))
+
+#[test]
+déclaration champ d'application TestVersementDotationGlobaleR314_107AveugleDotationNulle:
+  cas champ d'application VersementDotationGlobaleR314_107
+
+champ d'application TestVersementDotationGlobaleR314_107AveugleDotationNulle:
+  # Cas d'essai synthétique (Article R314-107) : Dotation nulle : fraction nulle, quel que soit le calendrier.
+  définition cas.date_d_application égal à |2026-03-05|
+  définition cas.dotation_globale_de_financement égal à 0 €
+  définition cas.jours_ouvrés_du_mois égal à [|2026-03-20|]
+  assertion (cas.date_de_versement = (Présent contenu |2026-03-20|))
+  assertion (cas.fraction_mensuelle = (0 €))
+
+```
