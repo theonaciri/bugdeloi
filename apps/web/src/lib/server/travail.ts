@@ -2029,7 +2029,16 @@ async function controlerEtDeposer(
         ? []
         : publies
   const erreurs = [
-    ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle, source),
+    ...controlerTraduction(
+      form,
+      contrat.declaration,
+      segments,
+      relever(segments),
+      aveugle,
+      source,
+      contrat.analyse,
+      source.text,
+    ),
     ...testsPerdus(form, attendus),
   ]
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
@@ -2146,7 +2155,7 @@ type DemandeExterne = {
   legiarti: string
   auteur: string
   version: { fiche: string; texte: string }
-  traduction: { internes?: unknown[]; regles?: unknown[]; tests?: unknown[] }
+  traduction: { assertions?: unknown[]; internes?: unknown[]; regles?: unknown[]; tests?: unknown[] }
 }
 
 async function prendreEtDeposer(database: Db, demande: DemandeExterne): Promise<DepotExterne> {
