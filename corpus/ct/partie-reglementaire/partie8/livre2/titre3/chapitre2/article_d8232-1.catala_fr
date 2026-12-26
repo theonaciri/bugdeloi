@@ -1,0 +1,619 @@
+#### Article D8232-1|LEGIARTI000018520672
+
+L'entrepreneur qui, en application de l'article L. 8232-1, a conclu un contrat avec un chef d'entreprise sans être propriétaire d'un fonds de commerce ou d'un fonds artisanal et qui fait exécuter des travaux dans les ateliers, magasins ou chantiers autres que ceux de l'entrepreneur principal qui lui a confié ces travaux, affiche dans chacun de ces ateliers, magasins ou chantiers, le nom et l'adresse de la personne de qui il tient les travaux.
+
+Interface `TravailD8232_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailD8232_1QualificationContrat:
+  -- ContratEnApplicationL8232_1
+  -- ContratHorsL8232_1
+  -- QualificationContratInconnue
+
+déclaration énumération TravailD8232_1StatutFonds:
+  -- ProprietaireFonds
+  -- NonProprietaireFonds
+  -- StatutFondsInconnu
+
+déclaration énumération TravailD8232_1LocalisationLieu:
+  -- LieuDeLEntrepreneurPrincipal
+  -- LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  -- LocalisationInconnue
+
+déclaration énumération TravailD8232_1EtatMention:
+  -- MentionAffichéeConforme
+  -- MentionAffichéeNonConforme
+  -- MentionNonAffichée
+  -- ÉtatMentionInconnu
+
+déclaration énumération TravailD8232_1Obligation:
+  -- AffichageObligatoire
+  -- AffichageNonObligatoire
+  -- ObligationIndéterminée
+  -- ObligationÀQualifier
+
+déclaration énumération TravailD8232_1Affichage:
+  -- AffichageConforme
+  -- AffichageNonConforme
+  -- AffichageNonApplicable
+  -- AffichageIndéterminé
+  -- AffichageÀQualifier
+
+déclaration champ d'application TravailD8232_1:
+  entrée date_d_application contenu date
+  entrée qualification_contrat contenu TravailD8232_1QualificationContrat
+  entrée statut_fonds_a_la_conclusion_du_contrat contenu TravailD8232_1StatutFonds
+  entrée statut_fonds_a_la_date_d_application contenu TravailD8232_1StatutFonds
+  entrée appréciation_moment_du_statut_fonds contenu optionnel de booléen
+  entrée localisation_lieu contenu TravailD8232_1LocalisationLieu
+  entrée état_du_nom_affiche contenu TravailD8232_1EtatMention
+  entrée état_de_l_adresse_affichee contenu TravailD8232_1EtatMention
+  résultat obligation_d_affichage contenu TravailD8232_1Obligation
+  résultat affichage contenu TravailD8232_1Affichage
+  interne appréciation_choisie contenu booléen
+  interne moment_date_application contenu booléen
+  interne statuts_égaux contenu booléen
+  interne statut_choisi contenu TravailD8232_1StatutFonds
+  interne retenu_propriétaire contenu booléen
+  interne retenu_non_propriétaire contenu booléen
+  interne retenu_inconnu contenu booléen
+  interne retenu_à_qualifier contenu booléen
+  interne exclusion_établie contenu booléen
+  interne donnée_inconnue contenu booléen
+  interne mention_défaillante contenu booléen
+  interne mention_inconnue contenu booléen
+
+champ d'application TravailD8232_1:
+  # Article D8232-1, LEGIARTI000018520672 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D8232-1, A1 : Le moment d'appréciation du statut du fonds est choisi si l'appréciation est présente.
+  définition appréciation_choisie égal à
+    selon appréciation_moment_du_statut_fonds sous forme
+    -- Présent contenu b : vrai
+    -- Absent : faux
+
+  # Article D8232-1, A1 : Lecture à la date d'application si l'appréciation présente vaut vrai.
+  définition moment_date_application égal à
+    selon appréciation_moment_du_statut_fonds sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article D8232-1, A1 : Les statuts du fonds aux deux moments sont égaux ou non.
+  définition statuts_égaux égal à
+    statut_fonds_a_la_conclusion_du_contrat = statut_fonds_a_la_date_d_application
+
+  # Article D8232-1, A1 : Statut au moment choisi quand une lecture est fournie.
+  définition statut_choisi égal à
+    si moment_date_application alors statut_fonds_a_la_date_d_application sinon statut_fonds_a_la_conclusion_du_contrat
+
+  # Article D8232-1, A1 : Statut retenu propriétaire : moment choisi propriétaire, ou lectures concordantes propriétaire.
+  définition retenu_propriétaire égal à
+    (appréciation_choisie et statut_choisi = ProprietaireFonds) ou (non appréciation_choisie et statuts_égaux et statut_fonds_a_la_conclusion_du_contrat = ProprietaireFonds)
+
+  # Article D8232-1, A1 : Statut retenu non propriétaire : moment choisi non propriétaire, ou lectures concordantes non propriétaire.
+  définition retenu_non_propriétaire égal à
+    (appréciation_choisie et statut_choisi = NonProprietaireFonds) ou (non appréciation_choisie et statuts_égaux et statut_fonds_a_la_conclusion_du_contrat = NonProprietaireFonds)
+
+  # Article D8232-1, A1 : Statut retenu inconnu : moment choisi inconnu, ou lectures concordantes inconnues.
+  définition retenu_inconnu égal à
+    (appréciation_choisie et statut_choisi = StatutFondsInconnu) ou (non appréciation_choisie et statuts_égaux et statut_fonds_a_la_conclusion_du_contrat = StatutFondsInconnu)
+
+  # Article D8232-1, A1 : Sans choix de lecture et statuts différents, le moment d'appréciation est à qualifier.
+  définition retenu_à_qualifier égal à
+    non appréciation_choisie et non statuts_égaux
+
+  # Article D8232-1, A1 : Exclusion établie : contrat hors L. 8232-1, lieu de l'entrepreneur principal, ou statut retenu propriétaire.
+  définition exclusion_établie égal à
+    qualification_contrat = ContratHorsL8232_1 ou localisation_lieu = LieuDeLEntrepreneurPrincipal ou retenu_propriétaire
+
+  # Article D8232-1, A1 : Donnée inconnue pouvant changer l'obligation : qualification, localisation ou statut retenu inconnu.
+  définition donnée_inconnue égal à
+    qualification_contrat = QualificationContratInconnue ou localisation_lieu = LocalisationInconnue ou retenu_inconnu
+
+  # Article D8232-1, A1 : Obligation : exclusion établie d'abord, puis donnée inconnue indéterminée, puis lecture à qualifier, sinon obligatoire quand contrat L. 8232-1, non propriétaire et lieu autre.
+  définition obligation_d_affichage égal à
+    si exclusion_établie alors AffichageNonObligatoire
+    sinon (si donnée_inconnue alors ObligationIndéterminée
+    sinon (si retenu_à_qualifier alors ObligationÀQualifier sinon AffichageObligatoire))
+
+  # Article D8232-1, A1 : Une mention du nom ou de l'adresse est absente ou inexacte.
+  définition mention_défaillante égal à
+    état_du_nom_affiche = MentionNonAffichée ou état_du_nom_affiche = MentionAffichéeNonConforme ou état_de_l_adresse_affichee = MentionNonAffichée ou état_de_l_adresse_affichee = MentionAffichéeNonConforme
+
+  # Article D8232-1, A1 : L'état d'une mention est inconnu.
+  définition mention_inconnue égal à
+    état_du_nom_affiche = ÉtatMentionInconnu ou état_de_l_adresse_affichee = ÉtatMentionInconnu
+
+  # Article D8232-1, A1 : Affichage : non applicable sans obligation ; sous obligation, mention défaillante non conforme, sinon mention inconnue indéterminé, sinon conforme ; obligation indéterminée ou à qualifier transmise.
+  définition affichage égal à
+    si obligation_d_affichage = AffichageNonObligatoire alors AffichageNonApplicable
+    sinon (si obligation_d_affichage = ObligationIndéterminée alors AffichageIndéterminé
+    sinon (si obligation_d_affichage = ObligationÀQualifier alors AffichageÀQualifier
+    sinon (si mention_défaillante alors AffichageNonConforme
+    sinon (si mention_inconnue alors AffichageIndéterminé sinon AffichageConforme))))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailD8232_1ObligatoireConforme:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1ObligatoireConforme:
+  # Cas d'essai synthétique (Article D8232-1) : Contrat L. 8232-1, non propriétaire aux deux moments, lieu autre, nom et adresse affichés conformes : obligatoire et conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageConforme))
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1NomNonAffiche:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1NomNonAffiche:
+  # Cas d'essai synthétique (Article D8232-1) : Obligation remplie mais nom non affiché : affichage non conforme, les deux mentions sont cumulatives.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageNonConforme))
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AdresseInexacte:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AdresseInexacte:
+  # Cas d'essai synthétique (Article D8232-1) : Adresse affichée mais non conforme : affichage non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeNonConforme
+  assertion (cas.affichage = (AffichageNonConforme))
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1MentionInconnue:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1MentionInconnue:
+  # Cas d'essai synthétique (Article D8232-1) : Obligation certaine, état du nom inconnu et adresse conforme : affichage indéterminé, jamais conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à ÉtatMentionInconnu
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageIndéterminé))
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1ContratHorsL82321:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1ContratHorsL82321:
+  # Cas d'essai synthétique (Article D8232-1) : Contrat hors L. 8232-1 : pas d'obligation, affichage non applicable même si rien n'est affiché.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratHorsL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageNonApplicable))
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1LieuDuPrincipal:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1LieuDuPrincipal:
+  # Cas d'essai synthétique (Article D8232-1) : Travaux dans les lieux de l'entrepreneur principal : pas d'obligation d'affichage dans ces lieux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageNonApplicable))
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1ProprietaireAuxDeuxMoments:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1ProprietaireAuxDeuxMoments:
+  # Cas d'essai synthétique (Article D8232-1) : Propriétaire d'un fonds aux deux moments : condition « sans être propriétaire » non remplie, pas d'obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à ProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à ProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageNonApplicable))
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1ExclusionMalgreInconnu:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1ExclusionMalgreInconnu:
+  # Cas d'essai synthétique (Article D8232-1) : Contrat hors L. 8232-1 établi et localisation inconnue : l'exclusion décide, non obligatoire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratHorsL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LocalisationInconnue
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageNonApplicable))
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1QualificationInconnue:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1QualificationInconnue:
+  # Cas d'essai synthétique (Article D8232-1) : Qualification du contrat inconnue, autres conditions remplies et mentions absentes : obligation indéterminée, affichage indéterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à QualificationContratInconnue
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageIndéterminé))
+  assertion (cas.obligation_d_affichage = (ObligationIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1LocalisationInconnue:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1LocalisationInconnue:
+  # Cas d'essai synthétique (Article D8232-1) : Localisation inconnue : obligation indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LocalisationInconnue
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageIndéterminé))
+  assertion (cas.obligation_d_affichage = (ObligationIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1StatutFondsInconnuEgal:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1StatutFondsInconnuEgal:
+  # Cas d'essai synthétique (Article D8232-1) : Statut du fonds inconnu aux deux moments : les lectures concordent sur l'inconnu, obligation indéterminée et non à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à StatutFondsInconnu
+  définition cas.statut_fonds_a_la_date_d_application égal à StatutFondsInconnu
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageIndéterminé))
+  assertion (cas.obligation_d_affichage = (ObligationIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1StatutsDifferentsSansChoix:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1StatutsDifferentsSansChoix:
+  # Cas d'essai synthétique (Article D8232-1) : Non propriétaire à la conclusion, propriétaire à la date d'application, moment non choisi : les deux lectures divergent, obligation à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à ProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageÀQualifier))
+  assertion (cas.obligation_d_affichage = (ObligationÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1ChoixDateApplication:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1ChoixDateApplication:
+  # Cas d'essai synthétique (Article D8232-1) : Même divergence mais lecture à la date d'application choisie : propriétaire, pas d'obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à ProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Présent contenu vrai
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageNonApplicable))
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1ChoixConclusion:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1ChoixConclusion:
+  # Cas d'essai synthétique (Article D8232-1) : Même divergence mais lecture à la conclusion choisie : non propriétaire, obligation et affichage conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à ProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Présent contenu faux
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageConforme))
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1InconnuAvantLecture:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1InconnuAvantLecture:
+  # Cas d'essai synthétique (Article D8232-1) : Qualification inconnue et statuts divergents sans choix : le fait manquant bloque avant la question de lecture, obligation indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à QualificationContratInconnue
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à ProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.affichage = (AffichageIndéterminé))
+  assertion (cas.obligation_d_affichage = (ObligationIndéterminée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleCasCourantObligatoireConforme:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleCasCourantObligatoireConforme:
+  # Cas d'essai synthétique (Article D8232-1) : Entrepreneur hors L. 8232-1 non, mais contrat en application de L. 8232-1, non propriétaire, lieu autre, deux mentions exactes : affichage obligatoire et conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+  assertion (cas.affichage = (AffichageConforme))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleLieuEntrepreneurPrincipal:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleLieuEntrepreneurPrincipal:
+  # Cas d'essai synthétique (Article D8232-1) : Travaux dans un atelier de l'entrepreneur principal : l'obligation ne porte pas sur ce lieu, l'affichage n'est pas applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionNonAffichée
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+  assertion (cas.affichage = (AffichageNonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleContratHors82321:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleContratHors82321:
+  # Cas d'essai synthétique (Article D8232-1) : Contrat qui n'est pas conclu en application de L. 8232-1 : aucune obligation d'afficher.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratHorsL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionNonAffichée
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+  assertion (cas.affichage = (AffichageNonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleProprietaireAuxDeuxDates:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleProprietaireAuxDeuxDates:
+  # Cas d'essai synthétique (Article D8232-1) : Entrepreneur propriétaire d'un fonds aux deux moments : la clause « sans être propriétaire » est écartée, pas d'obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à ProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à ProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionNonAffichée
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+  assertion (cas.affichage = (AffichageNonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleNomAbsentAdresseConforme:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleNomAbsentAdresseConforme:
+  # Cas d'essai synthétique (Article D8232-1) : Obligation établie, le nom n'est pas affiché alors que l'adresse l'est : deux mentions cumulatives, défaut d'affichage.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+  assertion (cas.affichage = (AffichageNonConforme))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleAdresseInexacteNomConforme:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleAdresseInexacteNomConforme:
+  # Cas d'essai synthétique (Article D8232-1) : Obligation établie, nom exact mais adresse présente et inexacte : défaut de conformité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeNonConforme
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+  assertion (cas.affichage = (AffichageNonConforme))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleMentionDePresenceInconnue:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleMentionDePresenceInconnue:
+  # Cas d'essai synthétique (Article D8232-1) : Obligation établie, présence du nom non établie : l'affichage ne peut pas être tranché.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à ÉtatMentionInconnu
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+  assertion (cas.affichage = (AffichageIndéterminé))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleLocalisationInconnue:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleLocalisationInconnue:
+  # Cas d'essai synthétique (Article D8232-1) : Lieu d'exécution non établi : aucune issue tranchée, ni obligation ni conformité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LocalisationInconnue
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.obligation_d_affichage = (ObligationIndéterminée))
+  assertion (cas.affichage = (AffichageIndéterminé))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleProprietaireLEmporteSurQualificationInconnue:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleProprietaireLEmporteSurQualificationInconnue:
+  # Cas d'essai synthétique (Article D8232-1) : Qualification du contrat non établie mais propriété établie : la condition établie écarte l'obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à QualificationContratInconnue
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à ProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à ProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionNonAffichée
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+  assertion (cas.affichage = (AffichageNonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleObligationInconnueMentionAbsente:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleObligationInconnueMentionAbsente:
+  # Cas d'essai synthétique (Article D8232-1) : Qualification inconnue, sans propriété : l'obligation reste indéterminée, donc l'affichage aussi, même si une mention manque.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à QualificationContratInconnue
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à NonProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.obligation_d_affichage = (ObligationIndéterminée))
+  assertion (cas.affichage = (AffichageIndéterminé))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleMomentDateDApplicationNonProprietaire:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleMomentDateDApplicationNonProprietaire:
+  # Cas d'essai synthétique (Article D8232-1) : Propriétaire à la conclusion mais non propriétaire à la date d'application, appréciation à la date d'application : obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à ProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Présent contenu vrai
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.obligation_d_affichage = (AffichageObligatoire))
+  assertion (cas.affichage = (AffichageConforme))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleMomentConclusionProprietaire:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleMomentConclusionProprietaire:
+  # Cas d'essai synthétique (Article D8232-1) : Même faits, appréciation à la conclusion du contrat : propriétaire à ce moment, donc pas d'obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à ProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Présent contenu faux
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionNonAffichée
+  définition cas.état_de_l_adresse_affichee égal à MentionNonAffichée
+  assertion (cas.obligation_d_affichage = (AffichageNonObligatoire))
+  assertion (cas.affichage = (AffichageNonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailD8232_1AveugleStatutDiffereSansLecture:
+  cas champ d'application TravailD8232_1
+
+champ d'application TestTravailD8232_1AveugleStatutDiffereSansLecture:
+  # Cas d'essai synthétique (Article D8232-1) : Statut différent aux deux moments sans lecture choisie : l'obligation et l'affichage restent à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_contrat égal à ContratEnApplicationL8232_1
+  définition cas.statut_fonds_a_la_conclusion_du_contrat égal à ProprietaireFonds
+  définition cas.statut_fonds_a_la_date_d_application égal à NonProprietaireFonds
+  définition cas.appréciation_moment_du_statut_fonds égal à Absent
+  définition cas.localisation_lieu égal à LieuAutreQueCeluiDeLEntrepreneurPrincipal
+  définition cas.état_du_nom_affiche égal à MentionAffichéeConforme
+  définition cas.état_de_l_adresse_affichee égal à MentionAffichéeConforme
+  assertion (cas.obligation_d_affichage = (ObligationÀQualifier))
+  assertion (cas.affichage = (AffichageÀQualifier))
+
+```
