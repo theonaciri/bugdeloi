@@ -1,0 +1,348 @@
+#### Article D8222-8|LEGIARTI000018520694
+
+Les documents et attestations énumérés à l'article D. 8222-7 sont rédigés en langue française ou accompagnés d'une traduction en langue française.
+
+Interface `LangueDocumentsD8222_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LangueDocumentD8222_8:
+  -- Français
+  -- AutreLangue
+  -- LangueInconnue
+
+déclaration énumération TraductionDocumentD8222_8:
+  -- TraductionFrançaiseComplète
+  -- TraductionFrançaisePartielle
+  -- TraductionFrançaiseAbsente
+  -- TraductionInconnue
+
+déclaration structure DocumentD8222_8:
+  donnée langue contenu LangueDocumentD8222_8
+  donnée traduction contenu TraductionDocumentD8222_8
+
+déclaration énumération ConformitéDocumentD8222_8:
+  -- Conforme
+  -- NonConforme
+  -- ÀQualifier
+  -- DonnéeManquante
+
+déclaration énumération IssueLangueD8222_8:
+  -- TousLesDocumentsConformes
+  -- AuMoinsUnDocumentNonConforme
+  -- IssueÀQualifier
+  -- IssueDonnéeManquante
+
+déclaration champ d'application LangueDocumentsD8222_8:
+  entrée date_d_application contenu date
+  entrée documents_énumérés_par_D8222_7 contenu liste de DocumentD8222_8
+  entrée appréciation_traduction_partielle_suffisante contenu optionnel de booléen
+  résultat conformité_de_chaque_document contenu liste de ConformitéDocumentD8222_8
+  résultat issue contenu IssueLangueD8222_8
+
+champ d'application LangueDocumentsD8222_8:
+  # Article D8222-8, LEGIARTI000018520694 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D8222-8, A1 : Chaque document est conforme s'il est rédigé en français ou accompagné d'une traduction française complète, ou partielle jugée suffisante ; langue ou traduction inconnue donne donnée manquante ; traduction absente ou partielle insuffisante donne non …
+  définition conformité_de_chaque_document égal à
+    transforme chaque d parmi documents_énumérés_par_D8222_7 en
+      si d.langue = Français alors Conforme
+      sinon si d.traduction = TraductionFrançaiseComplète alors Conforme
+      sinon si d.traduction = TraductionFrançaisePartielle et appréciation_traduction_partielle_suffisante = Présent contenu vrai alors Conforme
+      sinon si d.langue = LangueInconnue alors DonnéeManquante
+      sinon si d.traduction = TraductionInconnue alors DonnéeManquante
+      sinon si d.traduction = TraductionFrançaiseAbsente alors NonConforme
+      sinon si d.traduction = TraductionFrançaisePartielle et appréciation_traduction_partielle_suffisante = Présent contenu faux alors NonConforme
+      sinon ÀQualifier
+
+  # Article D8222-8, A1 : Issue globale par priorité : un non conforme l'emporte, puis à qualifier, puis donnée manquante, sinon tous conformes, liste vide comprise.
+  définition issue égal à
+    si existe c parmi conformité_de_chaque_document tel que c = NonConforme alors AuMoinsUnDocumentNonConforme
+    sinon si existe c parmi conformité_de_chaque_document tel que c = ÀQualifier alors IssueÀQualifier
+    sinon si existe c parmi conformité_de_chaque_document tel que c = DonnéeManquante alors IssueDonnéeManquante
+    sinon TousLesDocumentsConformes
+```
+
+```catala
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8DocumentEnFrançais:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8DocumentEnFrançais:
+  # Cas d'essai synthétique (Article D8222-8) : Rédigé en français, sans traduction : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: Français -- traduction: TraductionFrançaiseAbsente }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (TousLesDocumentsConformes))
+  assertion (cas.conformité_de_chaque_document = ([Conforme]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8TraductionComplète:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8TraductionComplète:
+  # Cas d'essai synthétique (Article D8222-8) : Autre langue avec traduction complète : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaiseComplète }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (TousLesDocumentsConformes))
+  assertion (cas.conformité_de_chaque_document = ([Conforme]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AutreLangueSansTraduction:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AutreLangueSansTraduction:
+  # Cas d'essai synthétique (Article D8222-8) : Ni français ni traduction : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaiseAbsente }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (AuMoinsUnDocumentNonConforme))
+  assertion (cas.conformité_de_chaque_document = ([NonConforme]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8PartielleSuffisante:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8PartielleSuffisante:
+  # Cas d'essai synthétique (Article D8222-8) : Traduction partielle jugée suffisante : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Présent contenu vrai
+  assertion (cas.issue = (TousLesDocumentsConformes))
+  assertion (cas.conformité_de_chaque_document = ([Conforme]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8PartielleInsuffisante:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8PartielleInsuffisante:
+  # Cas d'essai synthétique (Article D8222-8) : Traduction partielle jugée insuffisante : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Présent contenu faux
+  assertion (cas.issue = (AuMoinsUnDocumentNonConforme))
+  assertion (cas.conformité_de_chaque_document = ([NonConforme]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8PartielleSansAppréciation:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8PartielleSansAppréciation:
+  # Cas d'essai synthétique (Article D8222-8) : Lecture non choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (IssueÀQualifier))
+  assertion (cas.conformité_de_chaque_document = ([ÀQualifier]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8LangueInconnueSansTraduction:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8LangueInconnueSansTraduction:
+  # Cas d'essai synthétique (Article D8222-8) : On ne sait pas si le document est en français : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: LangueInconnue -- traduction: TraductionFrançaiseAbsente }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (IssueDonnéeManquante))
+  assertion (cas.conformité_de_chaque_document = ([DonnéeManquante]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8LangueInconnueTraductionComplète:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8LangueInconnueTraductionComplète:
+  # Cas d'essai synthétique (Article D8222-8) : Traduction complète suffit quelle que soit la langue : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: LangueInconnue -- traduction: TraductionFrançaiseComplète }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (TousLesDocumentsConformes))
+  assertion (cas.conformité_de_chaque_document = ([Conforme]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8TraductionInconnue:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8TraductionInconnue:
+  # Cas d'essai synthétique (Article D8222-8) : Autre langue, traduction inconnue : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionInconnue }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (IssueDonnéeManquante))
+  assertion (cas.conformité_de_chaque_document = ([DonnéeManquante]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8ListeVide:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8ListeVide:
+  # Cas d'essai synthétique (Article D8222-8) : Aucun document remis : tous conformes par quantification universelle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à []
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (TousLesDocumentsConformes))
+  assertion (cas.conformité_de_chaque_document = ([]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8PrioritéNonConforme:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8PrioritéNonConforme:
+  # Cas d'essai synthétique (Article D8222-8) : Un non conforme l'emporte sur un à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle }; DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaiseAbsente }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (AuMoinsUnDocumentNonConforme))
+  assertion (cas.conformité_de_chaque_document = ([ÀQualifier; NonConforme]))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8PrioritéÀQualifierSurManquante:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8PrioritéÀQualifierSurManquante:
+  # Cas d'essai synthétique (Article D8222-8) : À qualifier l'emporte sur donnée manquante dans l'issue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [DocumentD8222_8 { -- langue: LangueInconnue -- traduction: TraductionFrançaiseAbsente }; DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle }]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.issue = (IssueÀQualifier))
+  assertion (cas.conformité_de_chaque_document = ([DonnéeManquante; ÀQualifier]))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveugleFrancaisSansTraduction:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveugleFrancaisSansTraduction:
+  # Cas d'essai synthétique (Article D8222-8) : Un document rédigé en français est conforme même sans traduction (A1, première branche « rédigés en langue française »).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: Français -- traduction: TraductionFrançaiseAbsente } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ Conforme ]))
+  assertion (cas.issue = (TousLesDocumentsConformes))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveugleAutreLangueSansTraduction:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveugleAutreLangueSansTraduction:
+  # Cas d'essai synthétique (Article D8222-8) : Un document en autre langue sans aucune traduction française n'est ni rédigé en français ni accompagné d'une traduction : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaiseAbsente } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ NonConforme ]))
+  assertion (cas.issue = (AuMoinsUnDocumentNonConforme))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveugleAutreLangueTraductionComplete:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveugleAutreLangueTraductionComplete:
+  # Cas d'essai synthétique (Article D8222-8) : Une traduction française complète suffit, même si le document n'est pas en français (alternative « ou accompagnés d'une traduction »).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaiseComplète } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ Conforme ]))
+  assertion (cas.issue = (TousLesDocumentsConformes))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveuglePartielleAppreciationAbsente:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveuglePartielleAppreciationAbsente:
+  # Cas d'essai synthétique (Article D8222-8) : Une traduction partielle en autre langue ne peut être tranchée sans l'appréciation : à qualifier, pas conforme ni non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ ÀQualifier ]))
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveuglePartielleAppreciationVraie:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveuglePartielleAppreciationVraie:
+  # Cas d'essai synthétique (Article D8222-8) : Si la traduction partielle est tenue pour suffisante, le document est conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Présent contenu vrai
+  assertion (cas.conformité_de_chaque_document = ([ Conforme ]))
+  assertion (cas.issue = (TousLesDocumentsConformes))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveuglePartielleAppreciationFausse:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveuglePartielleAppreciationFausse:
+  # Cas d'essai synthétique (Article D8222-8) : Si la traduction partielle n'est pas tenue pour suffisante, le document est non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Présent contenu faux
+  assertion (cas.conformité_de_chaque_document = ([ NonConforme ]))
+  assertion (cas.issue = (AuMoinsUnDocumentNonConforme))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveugleFrancaisPartiellePriorite:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveugleFrancaisPartiellePriorite:
+  # Cas d'essai synthétique (Article D8222-8) : Un document en français reste conforme même si sa traduction est partielle et l'appréciation absente : la règle de langue passe avant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: Français -- traduction: TraductionFrançaisePartielle } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ Conforme ]))
+  assertion (cas.issue = (TousLesDocumentsConformes))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveugleLangueInconnueSansTraduction:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveugleLangueInconnueSansTraduction:
+  # Cas d'essai synthétique (Article D8222-8) : Sans la langue ni de traduction, on ne sait pas si le document est en français : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: LangueInconnue -- traduction: TraductionFrançaiseAbsente } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ DonnéeManquante ]))
+  assertion (cas.issue = (IssueDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveugleTraductionInconnue:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveugleTraductionInconnue:
+  # Cas d'essai synthétique (Article D8222-8) : Un fait de traduction non reçu donne une donnée manquante, pas une non-conformité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionInconnue } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ DonnéeManquante ]))
+  assertion (cas.issue = (IssueDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveugleListeVide:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveugleListeVide:
+  # Cas d'essai synthétique (Article D8222-8) : Aucun document remis : la quantification universelle sur une liste vide donne tous conformes (choix de la fiche, à relire).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ ]))
+  assertion (cas.issue = (TousLesDocumentsConformes))
+
+#[test]
+déclaration champ d'application TestLangueDocumentsD8222_8AveuglePrioriteNonConformeSurAQualifier:
+  cas champ d'application LangueDocumentsD8222_8
+
+champ d'application TestLangueDocumentsD8222_8AveuglePrioriteNonConformeSurAQualifier:
+  # Cas d'essai synthétique (Article D8222-8) : Dans une liste, une non-conformité l'emporte sur une valeur à qualifier pour l'issue, et chaque document garde son rang.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.documents_énumérés_par_D8222_7 égal à [ DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaisePartielle }; DocumentD8222_8 { -- langue: AutreLangue -- traduction: TraductionFrançaiseAbsente } ]
+  définition cas.appréciation_traduction_partielle_suffisante égal à Absent
+  assertion (cas.conformité_de_chaque_document = ([ ÀQualifier; NonConforme ]))
+  assertion (cas.issue = (AuMoinsUnDocumentNonConforme))
+
+```
