@@ -1,0 +1,300 @@
+#### Article R7422-14|LEGIARTI000018520957
+
+Le fait de méconnaître les dispositions de l'article L. 7422-4 ou des règlements pris pour leur application, est puni de l'amende prévue pour les contraventions de la quatrième classe, prononcée autant de fois qu'il y a de travailleurs concernés.
+
+Interface `PénalitéMéconnaissanceL7422_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération R7422_14SituationPénale:
+  -- R7422_14InfractionConstituée
+  -- R7422_14InfractionNonConstituée
+  -- R7422_14InfractionÀQualifier
+
+déclaration champ d'application PénalitéMéconnaissanceL7422_4:
+  entrée date_d_application contenu date
+  entrée appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 contenu optionnel de booléen
+  entrée appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 contenu optionnel de booléen
+  entrée nombre_de_travailleurs_concernés contenu optionnel de entier
+  résultat situation_pénale contenu R7422_14SituationPénale
+  résultat nombre_d_amendes_quatrième_classe contenu optionnel de entier
+  interne méconnaissance_établie contenu booléen
+  interne méconnaissance_écartée contenu booléen
+
+champ d'application PénalitéMéconnaissanceL7422_4:
+  # Article R7422-14, LEGIARTI000018520957 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7422-14, A1 : Une seule des deux méconnaissances établie suffit, le texte dit « ou ».
+  définition méconnaissance_établie égal à
+    (selon appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 sous forme
+     -- Présent contenu b : b
+     -- Absent : faux)
+    # Article R7422-14, A1 : Une seule des deux méconnaissances établie suffit, le texte dit « ou ».
+    ou (selon appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 sous forme
+     -- Présent contenu b : b
+     -- Absent : faux)
+
+  # Article R7422-14, A1 : L'infraction est écartée seulement si les deux méconnaissances sont écartées ; une inconnue ne vaut pas faux.
+  définition méconnaissance_écartée égal à
+    (selon appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 sous forme
+     -- Présent contenu b : non b
+     -- Absent : faux)
+    # Article R7422-14, A1 : L'infraction est écartée seulement si les deux méconnaissances sont écartées ; une inconnue ne vaut pas faux.
+    et (selon appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 sous forme
+     -- Présent contenu b : non b
+     -- Absent : faux)
+
+  # Article R7422-14, A1 : Méconnaissance établie : infraction constituée ; les deux écartées : non constituée ; sinon à qualifier.
+  définition situation_pénale égal à
+    si méconnaissance_établie alors R7422_14InfractionConstituée
+    sinon si méconnaissance_écartée alors R7422_14InfractionNonConstituée
+    # Article R7422-14, A1 : Méconnaissance établie : infraction constituée ; les deux écartées : non constituée ; sinon à qualifier.
+    sinon R7422_14InfractionÀQualifier
+
+  # Article R7422-14, A1 : L'amende de quatrième classe est prononcée autant de fois qu'il y a de travailleurs concernés, sans doublement si les deux sources sont méconnues ; nombre inconnu ou infraction non constituée : absent.
+  définition nombre_d_amendes_quatrième_classe égal à
+    si méconnaissance_établie alors nombre_de_travailleurs_concernés
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4ArticleMéconnuTroisTravailleurs:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4ArticleMéconnuTroisTravailleurs:
+  # Cas d'essai synthétique (Article R7422-14) : Méconnaissance de L.7422-4, 3 travailleurs : 3 amendes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 3
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4RèglementsMéconnus:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4RèglementsMéconnus:
+  # Cas d'essai synthétique (Article R7422-14) : Méconnaissance des seuls règlements : infraction constituée, 2 amendes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 2
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4DeuxSourcesPasDeDoublement:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4DeuxSourcesPasDeDoublement:
+  # Cas d'essai synthétique (Article R7422-14) : Les deux sources méconnues, 4 travailleurs : 4 amendes, pas 8.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 4
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 4))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AucuneMéconnaissance:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AucuneMéconnaissance:
+  # Cas d'essai synthétique (Article R7422-14) : Les deux méconnaissances écartées : pas d'infraction, pas d'amende même avec 5 travailleurs.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 5
+  assertion (cas.situation_pénale = (R7422_14InfractionNonConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Absent))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4UneInconnueAutreÉcartée:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4UneInconnueAutreÉcartée:
+  # Cas d'essai synthétique (Article R7422-14) : A écartée, B inconnue : à qualifier, jamais non constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Absent
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 5
+  assertion (cas.situation_pénale = (R7422_14InfractionÀQualifier))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Absent))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4UneInconnueAutreÉtablie:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4UneInconnueAutreÉtablie:
+  # Cas d'essai synthétique (Article R7422-14) : A établie, B inconnue : le ou suffit, infraction constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Absent
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 1
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4DeuxInconnues:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4DeuxInconnues:
+  # Cas d'essai synthétique (Article R7422-14) : Aucune appréciation reçue : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Absent
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Absent
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 7
+  assertion (cas.situation_pénale = (R7422_14InfractionÀQualifier))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Absent))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4NombreInconnu:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4NombreInconnu:
+  # Cas d'essai synthétique (Article R7422-14) : Infraction constituée mais nombre de travailleurs inconnu : nombre d'amendes absent, pas zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Absent
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Absent))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4ZéroTravailleur:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4ZéroTravailleur:
+  # Cas d'essai synthétique (Article R7422-14) : Nombre présent valant zéro : multiplicateur nul, infraction inchangée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 0
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4UnTravailleur:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4UnTravailleur:
+  # Cas d'essai synthétique (Article R7422-14) : Borne basse positive : une amende.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 1
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 1))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AveugleConstitueeParArticleSeul:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AveugleConstitueeParArticleSeul:
+  # Cas d'essai synthétique (Article R7422-14) : L'article L. 7422-4 est méconnu, les règlements non : l'infraction est constituée, amende prononcée 3 fois pour 3 travailleurs.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 3
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 3))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AveugleConstitueeParReglementsSeuls:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AveugleConstitueeParReglementsSeuls:
+  # Cas d'essai synthétique (Article R7422-14) : Les règlements sont méconnus seuls, l'article non : le 'ou' du texte suffit, une amende pour le seul travailleur concerné.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 1
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AveugleDeuxSourcesPasDeDoublement:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AveugleDeuxSourcesPasDeDoublement:
+  # Cas d'essai synthétique (Article R7422-14) : Les deux sources sont méconnues ensemble : l'infraction est constatée une fois, le nombre de prononcés reste celui des travailleurs (2), sans doubler.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 2
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AveugleNonConstitueeNombreSansObjet:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AveugleNonConstitueeNombreSansObjet:
+  # Cas d'essai synthétique (Article R7422-14) : Aucune méconnaissance établie : pas d'infraction, le nombre de travailleurs (5) est sans objet et n'ouvre aucune amende.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 5
+  assertion (cas.situation_pénale = (R7422_14InfractionNonConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Absent))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AveugleZeroTravailleurConcerne:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AveugleZeroTravailleurConcerne:
+  # Cas d'essai synthétique (Article R7422-14) : Infraction retenue mais zéro travailleur concerné : le nombre de prononcés vaut 0, sans requalifier l'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Absent
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 0
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AveugleConstitueeNombreInconnu:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AveugleConstitueeNombreInconnu:
+  # Cas d'essai synthétique (Article R7422-14) : Infraction constatée mais nombre de travailleurs inconnu : ni zéro ni autre valeur, le nombre d'amendes reste absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu vrai
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Absent
+  définition cas.nombre_de_travailleurs_concernés égal à Absent
+  assertion (cas.situation_pénale = (R7422_14InfractionConstituée))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Absent))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AveugleAQualifierSansSourceAbsente:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AveugleAQualifierSansSourceAbsente:
+  # Cas d'essai synthétique (Article R7422-14) : Aucune méconnaissance établie, une qualification manque : l'infraction reste à qualifier, pas d'amende déterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Absent
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 2
+  assertion (cas.situation_pénale = (R7422_14InfractionÀQualifier))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Absent))
+
+#[test]
+déclaration champ d'application TestPénalitéMéconnaissanceL7422_4AveugleAbsenceNestPasUnFaux:
+  cas champ d'application PénalitéMéconnaissanceL7422_4
+
+champ d'application TestPénalitéMéconnaissanceL7422_4AveugleAbsenceNestPasUnFaux:
+  # Cas d'essai synthétique (Article R7422-14) : L'article n'est pas qualifié (Absent) alors que les règlements sont écartés : l'absence ne vaut pas faux, l'infraction reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_des_dispositions_de_l_article_l7422_4 égal à Absent
+  définition cas.appréciation_méconnaissance_des_règlements_pris_pour_l_application_de_l_article_l7422_4 égal à Présent contenu faux
+  définition cas.nombre_de_travailleurs_concernés égal à Présent contenu 4
+  assertion (cas.situation_pénale = (R7422_14InfractionÀQualifier))
+  assertion (cas.nombre_d_amendes_quatrième_classe = (Absent))
+
+```

@@ -1,0 +1,661 @@
+#### Article D8223-2|LEGIARTI000018520688
+
+La réponse à la demande du salarié lui est adressée dans les trente jours qui suivent la réception de sa demande. Elle contient les informations relatives à : 1° L'existence ou non d'une déclaration préalable à l'embauche le concernant, correspondant à la date d'embauche et à la période d'emploi mentionnées dans sa demande ; 2° Lorsque l'embauche a fait l'objet d'une déclaration, la date et l'heure prévisibles d'embauche indiquées par l'employeur, ainsi que la date et l'heure auxquelles il a procédé à la déclaration ; 3° La dénomination sociale ou les nom et prénoms de l'employeur qui a procédé à cette déclaration ainsi que son adresse professionnelle et, le cas échéant, son numéro SIRET.
+
+Interface `RéponseDemandeSalariéD8223_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatFaitD8223_2:
+  -- FaitNonSurvenu
+  -- FaitSurvenu
+  -- FaitInconnu
+
+déclaration structure FaitDatéD8223_2:
+  donnée nature contenu ÉtatFaitD8223_2
+  donnée date_du_fait contenu optionnel de date
+
+déclaration énumération ÉtatMentionD8223_2:
+  -- MentionSansObjet
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération ÉtatDélaiD8223_2:
+  -- DélaiNonCommencé
+  -- RéponseEnAttente
+  -- RéponseNonFaite
+  -- RéponseDansLeDélai
+  -- RéponseHorsDélai
+  -- DonnéeInconnue
+
+déclaration énumération ÉtatContenuD8223_2:
+  -- ContenuSansObjet
+  -- ContenuComplet
+  -- ContenuIncomplet
+  -- ContenuInconnu
+
+déclaration champ d'application RéponseDemandeSalariéD8223_2:
+  entrée date_d_application contenu date
+  entrée réception_demande contenu FaitDatéD8223_2
+  entrée envoi_réponse contenu FaitDatéD8223_2
+  entrée date_de_la_situation contenu date
+  entrée déclaration_préalable_faite contenu ÉtatFaitD8223_2
+  entrée mention_existence_ou_absence_dpae contenu ÉtatMentionD8223_2
+  entrée mention_date_heure_embauche_et_déclaration contenu ÉtatMentionD8223_2
+  entrée mention_employeur_adresse_siret contenu ÉtatMentionD8223_2
+  résultat état_délai contenu ÉtatDélaiD8223_2
+  résultat état_contenu contenu ÉtatContenuD8223_2
+  résultat date_limite_réponse contenu optionnel de date
+  interne date_réception contenu optionnel de date
+  interne date_envoi contenu optionnel de date
+  interne réception_future contenu booléen
+  interne envoi_futur contenu booléen
+  interne réception_non_survenue contenu booléen
+  interne réception_inconnue contenu booléen
+  interne envoi_non_survenu contenu booléen
+  interne envoi_inconnu contenu booléen
+  interne incohérence contenu booléen
+  interne limite_passée contenu booléen
+  interne envoi_à_temps contenu booléen
+  interne mention_manquante_certaine contenu booléen
+  interne mention_incertaine contenu booléen
+
+champ d'application RéponseDemandeSalariéD8223_2:
+  # Article D8223-2, LEGIARTI000018520688 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D8223-2, A1 : Date de réception connue seulement si la demande a été reçue avec une date.
+  définition date_réception égal à
+    selon réception_demande.nature sous forme
+    -- ÉtatFaitD8223_2.FaitSurvenu : réception_demande.date_du_fait
+    -- n'importe quel : Absent
+
+  # Article D8223-2, A1 : Date d'envoi connue seulement si la réponse a été envoyée avec une date.
+  définition date_envoi égal à
+    selon envoi_réponse.nature sous forme
+    -- ÉtatFaitD8223_2.FaitSurvenu : envoi_réponse.date_du_fait
+    -- n'importe quel : Absent
+
+  # Article D8223-2, A1 : Une réception datée après la date de la situation n'a pas encore eu lieu à cette date.
+  définition réception_future égal à
+    selon date_réception sous forme
+    -- Présent contenu d : d > date_de_la_situation
+    -- Absent : faux
+
+  # Article D8223-2, A1 : Un envoi daté après la date de la situation n'a pas encore eu lieu à cette date.
+  définition envoi_futur égal à
+    selon date_envoi sous forme
+    -- Présent contenu d : d > date_de_la_situation
+    -- Absent : faux
+
+  # Article D8223-2, A1 : Le délai n'a pas commencé si la demande n'a pas été reçue, ou pas encore à la date de la situation.
+  définition réception_non_survenue égal à
+    réception_demande.nature = ÉtatFaitD8223_2.FaitNonSurvenu ou réception_future
+
+  # Article D8223-2, A1 : La réception est inconnue si son état est inconnu ou si elle est dite survenue sans date.
+  définition réception_inconnue égal à
+    réception_demande.nature = ÉtatFaitD8223_2.FaitInconnu ou (réception_demande.nature = ÉtatFaitD8223_2.FaitSurvenu et date_réception = Absent)
+
+  # Article D8223-2, A1 : Il n'y a pas d'envoi si la réponse n'a pas été envoyée, ou pas encore à la date de la situation.
+  définition envoi_non_survenu égal à
+    envoi_réponse.nature = ÉtatFaitD8223_2.FaitNonSurvenu ou envoi_futur
+
+  # Article D8223-2, A1 : L'envoi est inconnu si son état est inconnu ou s'il est dit survenu sans date.
+  définition envoi_inconnu égal à
+    envoi_réponse.nature = ÉtatFaitD8223_2.FaitInconnu ou (envoi_réponse.nature = ÉtatFaitD8223_2.FaitSurvenu et date_envoi = Absent)
+
+  # Article D8223-2, A1 : Un envoi antérieur à la réception de la demande est incohérent et ne permet aucune réponse ferme.
+  définition incohérence égal à
+    selon date_réception sous forme
+    -- Présent contenu jour_réception : (selon date_envoi sous forme
+        -- Présent contenu jour_envoi : jour_envoi < jour_réception et non envoi_futur
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article D8223-2, A1 : La date limite est le trentième jour suivant la réception, jour de réception exclu ; absente si la réception n'est pas connue comme survenue à la date de la situation.
+  définition date_limite_réponse égal à
+    si réception_non_survenue ou réception_inconnue alors Absent
+    sinon (selon date_réception sous forme
+      # Article D8223-2, A1 : La date limite est le trentième jour suivant la réception, jour de réception exclu ; absente si la réception n'est pas connue comme survenue à la date de la situation.
+      -- Présent contenu d : Présent contenu (Date.ajout_arrondi_inférieur de d, 30 jour)
+      -- Absent : Absent)
+
+  # Article D8223-2, A1 : La date limite est passée quand la date de la situation lui est strictement postérieure.
+  définition limite_passée égal à
+    selon date_limite_réponse sous forme
+    -- Présent contenu jour_limite : date_de_la_situation > jour_limite
+    -- Absent : faux
+
+  # Article D8223-2, A1 : L'envoi est à temps s'il a lieu au plus tard le trentième jour suivant la réception.
+  définition envoi_à_temps égal à
+    selon date_envoi sous forme
+    -- Présent contenu jour_envoi : (selon date_limite_réponse sous forme
+        -- Présent contenu jour_limite : jour_envoi <= jour_limite
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article D8223-2, A1 : État du délai de trente jours : non commencé sans réception, inconnu si une donnée décisive manque, en attente avant la limite, non faite après, dans ou hors délai selon la date d'envoi.
+  définition état_délai égal à
+    si incohérence alors ÉtatDélaiD8223_2.DonnéeInconnue
+    sinon si réception_non_survenue alors ÉtatDélaiD8223_2.DélaiNonCommencé
+    # Article D8223-2, A1 : État du délai de trente jours : non commencé sans réception, inconnu si une donnée décisive manque, en attente avant la limite, non faite après, dans ou hors délai selon la date d'envoi.
+    sinon si réception_inconnue alors ÉtatDélaiD8223_2.DonnéeInconnue
+    sinon si envoi_non_survenu alors (si limite_passée alors ÉtatDélaiD8223_2.RéponseNonFaite sinon ÉtatDélaiD8223_2.RéponseEnAttente)
+    sinon si envoi_inconnu alors (si limite_passée alors ÉtatDélaiD8223_2.DonnéeInconnue sinon ÉtatDélaiD8223_2.RéponseEnAttente)
+    # Article D8223-2, A1 : État du délai de trente jours : non commencé sans réception, inconnu si une donnée décisive manque, en attente avant la limite, non faite après, dans ou hors délai selon la date d'envoi.
+    sinon si envoi_à_temps alors ÉtatDélaiD8223_2.RéponseDansLeDélai
+    sinon ÉtatDélaiD8223_2.RéponseHorsDélai
+
+  # Article D8223-2, A2, A3, A4, A5 : Une mention certainement due manque : la 1° toujours due, ou les 2° et 3° quand la déclaration préalable a été faite ; une mention due déclarée sans objet est une mention absente.
+  définition mention_manquante_certaine égal à
+    mention_existence_ou_absence_dpae = ÉtatMentionD8223_2.MentionManquante ou mention_existence_ou_absence_dpae = ÉtatMentionD8223_2.MentionSansObjet ou (déclaration_préalable_faite = ÉtatFaitD8223_2.FaitSurvenu et (mention_date_heure_embauche_et_déclaration = ÉtatMentionD8223_2.MentionManquante ou mention_date_heure_embauche_et_déclaration = ÉtatMentionD8223_2.MentionSansObjet ou mention_employeur_adresse_siret = ÉtatMentionD8223_2.MentionManquante ou mention_employeur_adresse_siret = ÉtatMentionD8223_2.MentionSansObjet))
+
+  # Article D8223-2, A2, A3, A4, A5 : Le contenu est incertain si une mention due est inconnue, ou si l'existence de la déclaration est inconnue et qu'une mention conditionnelle n'est pas présente.
+  définition mention_incertaine égal à
+    mention_existence_ou_absence_dpae = ÉtatMentionD8223_2.MentionInconnue ou (déclaration_préalable_faite = ÉtatFaitD8223_2.FaitSurvenu et (mention_date_heure_embauche_et_déclaration = ÉtatMentionD8223_2.MentionInconnue ou mention_employeur_adresse_siret = ÉtatMentionD8223_2.MentionInconnue)) ou (déclaration_préalable_faite = ÉtatFaitD8223_2.FaitInconnu et (non (mention_date_heure_embauche_et_déclaration = ÉtatMentionD8223_2.MentionPrésente) ou non (mention_employeur_adresse_siret = ÉtatMentionD8223_2.MentionPrésente)))
+
+  # Article D8223-2, A2, A3, A4, A5 : Contenu de la réponse : sans objet sans envoi, inconnu si l'envoi ou une mention due est inconnu, incomplet si une mention certainement due manque, complet sinon.
+  définition état_contenu égal à
+    si incohérence alors ÉtatContenuD8223_2.ContenuInconnu
+    sinon si envoi_non_survenu alors ÉtatContenuD8223_2.ContenuSansObjet
+    # Article D8223-2, A2, A3, A4, A5 : Contenu de la réponse : sans objet sans envoi, inconnu si l'envoi ou une mention due est inconnu, incomplet si une mention certainement due manque, complet sinon.
+    sinon si envoi_inconnu alors ÉtatContenuD8223_2.ContenuInconnu
+    sinon si mention_manquante_certaine alors ÉtatContenuD8223_2.ContenuIncomplet
+    sinon si mention_incertaine alors ÉtatContenuD8223_2.ContenuInconnu
+    # Article D8223-2, A2, A3, A4, A5 : Contenu de la réponse : sans objet sans envoi, inconnu si l'envoi ou une mention due est inconnu, incomplet si une mention certainement due manque, complet sinon.
+    sinon ÉtatContenuD8223_2.ContenuComplet
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2EnvoiLaVeilleDeLaLimite:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2EnvoiLaVeilleDeLaLimite:
+  # Cas d'essai synthétique (Article D8223-2) : Réception le 1er janvier, limite le 31 janvier (30 jours suivants) ; envoi le 30 janvier, dans le délai, contenu complet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-30| }
+  définition cas.date_de_la_situation égal à |2026-02-15|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2EnvoiLeJourLimite:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2EnvoiLeJourLimite:
+  # Cas d'essai synthétique (Article D8223-2) : Le 31 janvier est le trentième jour suivant le 1er janvier : encore dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-31| }
+  définition cas.date_de_la_situation égal à |2026-02-15|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2EnvoiLeLendemainDeLaLimite:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2EnvoiLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article D8223-2) : Le 1er février est le trente et unième jour : hors délai, même si le contenu est complet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-02-01| }
+  définition cas.date_de_la_situation égal à |2026-02-15|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseHorsDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2EnAttenteLeJourLimite:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2EnAttenteLeJourLimite:
+  # Cas d'essai synthétique (Article D8223-2) : Sans envoi au 31 janvier, le délai court encore : réponse en attente, contenu sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-31|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionInconnue
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseEnAttente))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2NonFaiteLeLendemain:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2NonFaiteLeLendemain:
+  # Cas d'essai synthétique (Article D8223-2) : Sans envoi au 1er février, la limite du 31 janvier est passée : réponse non faite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-02-01|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionInconnue
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseNonFaite))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2DemandeNonReçue:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2DemandeNonReçue:
+  # Cas d'essai synthétique (Article D8223-2) : Sans réception, le délai de trente jours n'a pas commencé et il n'y a pas de date limite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-02-01|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitInconnu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionInconnue
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.DélaiNonCommencé))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2RéceptionInconnue:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2RéceptionInconnue:
+  # Cas d'essai synthétique (Article D8223-2) : Réception inconnue : ni date limite ni état du délai ne peuvent être affirmés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitInconnu -- date_du_fait: Absent }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-02-01|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitInconnu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionInconnue
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.DonnéeInconnue))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2EnvoiInconnuLimitePassée:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2EnvoiInconnuLimitePassée:
+  # Cas d'essai synthétique (Article D8223-2) : Limite passée et envoi inconnu : on ne sait ni si la réponse a été faite à temps, ni son contenu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitInconnu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-02-15|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.DonnéeInconnue))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuInconnu))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2EnvoiInconnuLimiteNonPassée:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2EnvoiInconnuLimiteNonPassée:
+  # Cas d'essai synthétique (Article D8223-2) : Avant la limite, un envoi inconnu laisse la réponse en attente et le contenu inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitInconnu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseEnAttente))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuInconnu))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2Mention1Manquante:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2Mention1Manquante:
+  # Cas d'essai synthétique (Article D8223-2) : La mention d'existence ou d'absence de déclaration est toujours due : son absence rend le contenu incomplet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-10| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitNonSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionManquante
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionSansObjet
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionSansObjet
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuIncomplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2Mention2ManquanteDéclarationFaite:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2Mention2ManquanteDéclarationFaite:
+  # Cas d'essai synthétique (Article D8223-2) : Déclaration faite mais dates et heures absentes : la mention du 2° était due, contenu incomplet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-10| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionManquante
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuIncomplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2Mention3Inconnue:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2Mention3Inconnue:
+  # Cas d'essai synthétique (Article D8223-2) : Déclaration faite et mention de l'employeur inconnue : le contenu ne peut pas être dit complet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-10| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionInconnue
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuInconnu))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2SansDéclarationMentionsSansObjet:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2SansDéclarationMentionsSansObjet:
+  # Cas d'essai synthétique (Article D8223-2) : Sans déclaration, les mentions des 2° et 3° sont sans objet et la 1° présente suffit au contenu complet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-10| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitNonSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionSansObjet
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionSansObjet
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2DéclarationInconnueMentionAbsente:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2DéclarationInconnueMentionAbsente:
+  # Cas d'essai synthétique (Article D8223-2) : Déclaration inconnue et mention du 2° absente : si la déclaration a été faite elle manquait, sinon elle était sans objet, donc contenu inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-10| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitInconnu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionManquante
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuInconnu))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2DéclarationInconnueMentionsPrésentes:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2DéclarationInconnueMentionsPrésentes:
+  # Cas d'essai synthétique (Article D8223-2) : Déclaration inconnue mais toutes les mentions présentes : complet dans les deux cas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-10| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitInconnu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2EnvoiAvantRéception:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2EnvoiAvantRéception:
+  # Cas d'essai synthétique (Article D8223-2) : Un envoi antérieur à la réception est incohérent : aucune réponse ferme sur le délai ni le contenu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-10| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-05| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.DonnéeInconnue))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuInconnu))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-02-09|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2EnvoiAprèsLaSituation:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2EnvoiAprèsLaSituation:
+  # Cas d'essai synthétique (Article D8223-2) : À la date de la situation, un envoi daté plus tard n'a pas encore eu lieu : en attente, contenu sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-25| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseEnAttente))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2RéceptionAprèsLaSituation:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2RéceptionAprèsLaSituation:
+  # Cas d'essai synthétique (Article D8223-2) : Une réception datée après la situation n'a pas encore commencé le délai à cette date.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-02-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitInconnu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionInconnue
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.DélaiNonCommencé))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2LimiteEnAnnéeBissextile:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2LimiteEnAnnéeBissextile:
+  # Cas d'essai synthétique (Article D8223-2) : Réception le 10 février 2024 : 19 jours jusqu'au 29 février puis 11 jours, limite le 11 mars, envoi ce jour-là dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2024-02-10| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2024-03-11| }
+  définition cas.date_de_la_situation égal à |2024-03-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionPrésente
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2024-03-11|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2LimiteAuChangementDAnnée:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2LimiteAuChangementDAnnée:
+  # Cas d'essai synthétique (Article D8223-2) : Réception le 15 décembre 2025 : 16 jours jusqu'au 31 décembre puis 14 jours, limite le 14 janvier 2026.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2025-12-15| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: ÉtatFaitD8223_2.FaitSurvenu -- date_du_fait: Présent contenu |2026-01-14| }
+  définition cas.date_de_la_situation égal à |2026-01-20|
+  définition cas.déclaration_préalable_faite égal à ÉtatFaitD8223_2.FaitNonSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à ÉtatMentionD8223_2.MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à ÉtatMentionD8223_2.MentionSansObjet
+  définition cas.mention_employeur_adresse_siret égal à ÉtatMentionD8223_2.MentionSansObjet
+  assertion (cas.état_délai = (ÉtatDélaiD8223_2.RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ÉtatContenuD8223_2.ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-01-14|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2AveugleRéponseDansLeDélaiComplet:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2AveugleRéponseDansLeDélaiComplet:
+  # Cas d'essai synthétique (Article D8223-2) : Demande reçue le 1er mars 2026, réponse envoyée le 31 mars, soit le dernier jour utile du délai de trente jours : dans le délai, contenu complet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-03-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-03-31| }
+  définition cas.date_de_la_situation égal à |2026-04-10|
+  définition cas.déclaration_préalable_faite égal à FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à MentionPrésente
+  assertion (cas.état_délai = (RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-03-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2AveugleEnvoiLeLendemainDeLaLimite:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2AveugleEnvoiLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article D8223-2) : Envoi le 1er avril, le lendemain du dernier jour utile : hors délai, le contenu reste complet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-03-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-04-01| }
+  définition cas.date_de_la_situation égal à |2026-04-10|
+  définition cas.déclaration_préalable_faite égal à FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à MentionPrésente
+  définition cas.mention_employeur_adresse_siret égal à MentionPrésente
+  assertion (cas.état_délai = (RéponseHorsDélai))
+  assertion (cas.état_contenu = (ContenuComplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-03-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2AveugleRéceptionInconnue:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2AveugleRéceptionInconnue:
+  # Cas d'essai synthétique (Article D8223-2) : La date de réception n'est pas connue : le délai ne peut pas être établi, pas de date limite ; aucune réponse envoyée donne contenu sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: FaitInconnu -- date_du_fait: Absent }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-04-10|
+  définition cas.déclaration_préalable_faite égal à FaitInconnu
+  définition cas.mention_existence_ou_absence_dpae égal à MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à MentionInconnue
+  assertion (cas.état_délai = (DonnéeInconnue))
+  assertion (cas.état_contenu = (ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2AveugleDemandeNonReçue:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2AveugleDemandeNonReçue:
+  # Cas d'essai synthétique (Article D8223-2) : Aucune demande reçue : le délai n'a pas commencé, pas de date limite, pas de réponse donc contenu sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-04-10|
+  définition cas.déclaration_préalable_faite égal à FaitInconnu
+  définition cas.mention_existence_ou_absence_dpae égal à MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à MentionInconnue
+  assertion (cas.état_délai = (DélaiNonCommencé))
+  assertion (cas.état_contenu = (ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2AveugleSansRéponseDélaiNonPasséLeDernierJour:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2AveugleSansRéponseDélaiNonPasséLeDernierJour:
+  # Cas d'essai synthétique (Article D8223-2) : Pas d'envoi, situation le 31 mars : le dernier jour utile n'est pas passé, la réponse est encore attendue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-03-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-03-31|
+  définition cas.déclaration_préalable_faite égal à FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à MentionInconnue
+  assertion (cas.état_délai = (RéponseEnAttente))
+  assertion (cas.état_contenu = (ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-03-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2AveugleSansRéponseDélaiPasséDUnJour:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2AveugleSansRéponseDélaiPasséDUnJour:
+  # Cas d'essai synthétique (Article D8223-2) : Pas d'envoi, situation le 1er avril : le délai est passé, la réponse n'a pas été faite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-03-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: FaitNonSurvenu -- date_du_fait: Absent }
+  définition cas.date_de_la_situation égal à |2026-04-01|
+  définition cas.déclaration_préalable_faite égal à FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à MentionInconnue
+  définition cas.mention_date_heure_embauche_et_déclaration égal à MentionInconnue
+  définition cas.mention_employeur_adresse_siret égal à MentionInconnue
+  assertion (cas.état_délai = (RéponseNonFaite))
+  assertion (cas.état_contenu = (ContenuSansObjet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-03-31|))
+
+#[test]
+déclaration champ d'application TestRéponseDemandeSalariéD8223_2AveugleContenuIncomplet:
+  cas champ d'application RéponseDemandeSalariéD8223_2
+
+champ d'application TestRéponseDemandeSalariéD8223_2AveugleContenuIncomplet:
+  # Cas d'essai synthétique (Article D8223-2) : Réponse dans le délai, mais la mention 2° manque alors que la déclaration existe : contenu incomplet, délai respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.réception_demande égal à FaitDatéD8223_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-03-01| }
+  définition cas.envoi_réponse égal à FaitDatéD8223_2 { -- nature: FaitSurvenu -- date_du_fait: Présent contenu |2026-03-20| }
+  définition cas.date_de_la_situation égal à |2026-04-10|
+  définition cas.déclaration_préalable_faite égal à FaitSurvenu
+  définition cas.mention_existence_ou_absence_dpae égal à MentionPrésente
+  définition cas.mention_date_heure_embauche_et_déclaration égal à MentionManquante
+  définition cas.mention_employeur_adresse_siret égal à MentionPrésente
+  assertion (cas.état_délai = (RéponseDansLeDélai))
+  assertion (cas.état_contenu = (ContenuIncomplet))
+  assertion (cas.date_limite_réponse = (Présent contenu |2026-03-31|))
+
+```
