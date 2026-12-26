@@ -57,7 +57,7 @@ Une règle admise peut être juridiquement fausse. La troisième partie le dit �
 
 Un instantané se télécharge en entier et se vérifie sans nos serveurs, sans IA et sans notre base. Il contient :
 
-1. les textes LEGI utilisés, avec leurs versions, leurs empreintes et de quoi les authentifier (ci-dessous) ;
+1. les textes LEGI utilisés, avec leurs versions, leurs empreintes et de quoi contrôler leur origine (ci-dessous) ;
 2. la représentation canonique, le graphe sémantique et chaque identité supposée ;
 3. les questions posées au solveur, la preuve de chaque « impossible » et un témoin pour chaque « possible » ;
 4. les programmes Catala engendrés et leurs essais ;
