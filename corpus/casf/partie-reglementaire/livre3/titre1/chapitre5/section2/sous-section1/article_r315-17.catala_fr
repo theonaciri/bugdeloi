@@ -1,0 +1,416 @@
+#### Article R315-17|LEGIARTI000006907164
+
+Lorsque le conseil d'administration examine une question individuelle, tout membre ou personne présente dont la situation est examinée ou ayant avec l'intéressé un lien de parenté ou d'alliance jusqu'au quatrième degré inclus doit se retirer de la séance. Le vote a lieu au scrutin secret.
+
+Interface `RetraitSéanceConseilAdministration@v1`. Version applicable à compter du 2005-10-07, sans date de fin connue.
+
+```catala
+déclaration énumération LienAvecIntéressé:
+  -- LienAucun
+  -- LienParenté
+  -- LienAlliance
+  -- LienInconnu
+
+déclaration énumération RetraitDeSéance:
+  -- RetraitHorsChamp
+  -- RetraitObligatoire
+  -- RetraitNonObligatoire
+  -- RetraitÀQualifier
+
+déclaration champ d'application RetraitSéanceConseilAdministration:
+  entrée date_d_application contenu date
+  entrée question_individuelle_examinée contenu booléen
+  entrée personne_présente contenu booléen
+  entrée situation_de_la_personne_examinée contenu booléen
+  entrée lien_avec_l_intéressé contenu LienAvecIntéressé
+  entrée degré_du_lien contenu optionnel de entier
+  résultat retrait_de_séance contenu RetraitDeSéance
+
+champ d'application RetraitSéanceConseilAdministration:
+  # Article R315-17, LEGIARTI000006907164 : début de validité de la version.
+  assertion date_d_application >= |2005-10-07|
+
+  # Article R315-17, A1.1 : Hors champ sans question individuelle ou sans personne présente ; retrait obligatoire si la situation de la personne est examinée, ou lien de parenté ou d'alliance jusqu'au quatrième degré inclus ; lien ou degré inconnu, à qualifier.
+  définition retrait_de_séance égal à
+    si non question_individuelle_examinée ou non personne_présente alors RetraitHorsChamp
+    sinon si situation_de_la_personne_examinée alors RetraitObligatoire
+    sinon (selon lien_avec_l_intéressé sous forme
+      -- LienAucun : RetraitNonObligatoire
+      -- LienInconnu : RetraitÀQualifier
+      -- n'importe quel : (selon degré_du_lien sous forme
+        # Article R315-17, A1.1 : Hors champ sans question individuelle ou sans personne présente ; retrait obligatoire si la situation de la personne est examinée, ou lien de parenté ou d'alliance jusqu'au quatrième degré inclus ; lien ou degré inconnu, à qualifier.
+        -- Présent contenu d : si d <= 4 alors RetraitObligatoire sinon RetraitNonObligatoire
+        -- Absent : RetraitÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationPasDeQuestionIndividuelle:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationPasDeQuestionIndividuelle:
+  # Cas d'essai synthétique (Article R315-17) : Hors champ même si la situation est examinée.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à faux
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à vrai
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Présent contenu 1
+  assertion (cas.retrait_de_séance = (RetraitHorsChamp))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationPersonneAbsente:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationPersonneAbsente:
+  # Cas d'essai synthétique (Article R315-17) : Hors champ : le retrait ne vise que les personnes présentes.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à faux
+  définition cas.situation_de_la_personne_examinée égal à vrai
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Présent contenu 1
+  assertion (cas.retrait_de_séance = (RetraitHorsChamp))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationSituationExaminée:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationSituationExaminée:
+  # Cas d'essai synthétique (Article R315-17) : La personne dont la situation est examinée se retire, lien inconnu indifférent.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à vrai
+  définition cas.lien_avec_l_intéressé égal à LienInconnu
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationParentéQuatrièmeDegré:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationParentéQuatrièmeDegré:
+  # Cas d'essai synthétique (Article R315-17) : Borne incluse : quatrième degré, retrait obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Présent contenu 4
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationParentéCinquièmeDegré:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationParentéCinquièmeDegré:
+  # Cas d'essai synthétique (Article R315-17) : Au-delà du quatrième degré : pas d'obligation.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Présent contenu 5
+  assertion (cas.retrait_de_séance = (RetraitNonObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAllianceQuatrièmeDegré:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAllianceQuatrièmeDegré:
+  # Cas d'essai synthétique (Article R315-17) : Alliance au quatrième degré inclus : retrait obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAlliance
+  définition cas.degré_du_lien égal à Présent contenu 4
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAllianceCinquièmeDegré:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAllianceCinquièmeDegré:
+  # Cas d'essai synthétique (Article R315-17) : Alliance au cinquième degré : pas d'obligation.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAlliance
+  définition cas.degré_du_lien égal à Présent contenu 5
+  assertion (cas.retrait_de_séance = (RetraitNonObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationParentéPremierDegré:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationParentéPremierDegré:
+  # Cas d'essai synthétique (Article R315-17) : Lien proche : retrait obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Présent contenu 1
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAucunLien:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAucunLien:
+  # Cas d'essai synthétique (Article R315-17) : Aucun lien avec l'intéressé : pas d'obligation, degré sans objet.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAucun
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitNonObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAucunLienDegréFourni:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAucunLienDegréFourni:
+  # Cas d'essai synthétique (Article R315-17) : Degré fourni mais aucun lien : toujours pas d'obligation.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAucun
+  définition cas.degré_du_lien égal à Présent contenu 2
+  assertion (cas.retrait_de_séance = (RetraitNonObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationLienInconnu:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationLienInconnu:
+  # Cas d'essai synthétique (Article R315-17) : On ne sait pas s'il y a un lien : à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienInconnu
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitÀQualifier))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationDegréInconnuParenté:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationDegréInconnuParenté:
+  # Cas d'essai synthétique (Article R315-17) : Parenté connue, degré inconnu : à qualifier, jamais non obligatoire par défaut.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitÀQualifier))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationDegréInconnuAlliance:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationDegréInconnuAlliance:
+  # Cas d'essai synthétique (Article R315-17) : Alliance connue, degré inconnu : à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAlliance
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleHorsChampQuestionNonIndividuelle:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleHorsChampQuestionNonIndividuelle:
+  # Cas d'essai synthétique (Article R315-17) : Le conseil n'examine pas une question individuelle : l'article ne s'applique pas, quel que soit le lien.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à faux
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Présent contenu 1
+  assertion (cas.retrait_de_séance = (RetraitHorsChamp))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleHorsChampNonPresente:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleHorsChampNonPresente:
+  # Cas d'essai synthétique (Article R315-17) : Personne absente de la séance : hors champ, même si sa situation est examinée (la présence prime).
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à faux
+  définition cas.situation_de_la_personne_examinée égal à vrai
+  définition cas.lien_avec_l_intéressé égal à LienAucun
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitHorsChamp))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleSituationExamineeObligatoire:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleSituationExamineeObligatoire:
+  # Cas d'essai synthétique (Article R315-17) : La personne présente dont la situation est examinée doit se retirer, sans lien de parenté ni d'alliance.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à vrai
+  définition cas.lien_avec_l_intéressé égal à LienAucun
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleSituationPrimeSurLienInconnu:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleSituationPrimeSurLienInconnu:
+  # Cas d'essai synthétique (Article R315-17) : Situation examinée : obligatoire dès la première condition, même si le lien est inconnu et sans degré.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à vrai
+  définition cas.lien_avec_l_intéressé égal à LienInconnu
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleSituationPrimeSurDegreEloigne:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleSituationPrimeSurDegreEloigne:
+  # Cas d'essai synthétique (Article R315-17) : Situation examinée : obligatoire, même avec une alliance au neuvième degré (le degré ne compte que pour le lien seul).
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à vrai
+  définition cas.lien_avec_l_intéressé égal à LienAlliance
+  définition cas.degré_du_lien égal à Présent contenu 9
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleAucunLienNonObligatoire:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleAucunLienNonObligatoire:
+  # Cas d'essai synthétique (Article R315-17) : Ni situation examinée ni lien : le retrait n'est pas obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAucun
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitNonObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleAucunLienDegreIgnore:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleAucunLienDegreIgnore:
+  # Cas d'essai synthétique (Article R315-17) : Sans lien, un degré renseigné n'a aucun effet : le retrait n'est pas obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAucun
+  définition cas.degré_du_lien égal à Présent contenu 2
+  assertion (cas.retrait_de_séance = (RetraitNonObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleParenteDegreQuatreBorne:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleParenteDegreQuatreBorne:
+  # Cas d'essai synthétique (Article R315-17) : Lien de parenté au quatrième degré inclus : borne exacte, retrait obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Présent contenu 4
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleParenteDegreCinqJusteAuDessus:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleParenteDegreCinqJusteAuDessus:
+  # Cas d'essai synthétique (Article R315-17) : Lien de parenté au cinquième degré : juste au-dessus de la borne, le retrait n'est pas obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Présent contenu 5
+  assertion (cas.retrait_de_séance = (RetraitNonObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleAllianceDegreQuatreBorne:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleAllianceDegreQuatreBorne:
+  # Cas d'essai synthétique (Article R315-17) : Lien d'alliance au quatrième degré inclus : borne exacte, retrait obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAlliance
+  définition cas.degré_du_lien égal à Présent contenu 4
+  assertion (cas.retrait_de_séance = (RetraitObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleAllianceDegreCinq:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleAllianceDegreCinq:
+  # Cas d'essai synthétique (Article R315-17) : Lien d'alliance au cinquième degré : au-delà de la borne, le retrait n'est pas obligatoire.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienAlliance
+  définition cas.degré_du_lien égal à Présent contenu 5
+  assertion (cas.retrait_de_séance = (RetraitNonObligatoire))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleParenteDegreInconnu:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleParenteDegreInconnu:
+  # Cas d'essai synthétique (Article R315-17) : Lien de parenté sans degré connu : le calcul du seuil est impossible, donc à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienParenté
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitÀQualifier))
+
+#[test]
+déclaration champ d'application TestRetraitSéanceConseilAdministrationAveugleLienInconnuAQualifier:
+  cas champ d'application RetraitSéanceConseilAdministration
+
+champ d'application TestRetraitSéanceConseilAdministrationAveugleLienInconnuAQualifier:
+  # Cas d'essai synthétique (Article R315-17) : Lien inconnu, situation non examinée : rien ne permet de trancher, donc à qualifier.
+  définition cas.date_d_application égal à |2005-10-07|
+  définition cas.question_individuelle_examinée égal à vrai
+  définition cas.personne_présente égal à vrai
+  définition cas.situation_de_la_personne_examinée égal à faux
+  définition cas.lien_avec_l_intéressé égal à LienInconnu
+  définition cas.degré_du_lien égal à Absent
+  assertion (cas.retrait_de_séance = (RetraitÀQualifier))
+
+```
