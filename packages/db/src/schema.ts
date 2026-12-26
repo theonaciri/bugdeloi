@@ -4,6 +4,7 @@
  * depuis DILA + Git (docs/PLAN.md §5). Les tables `event` et `finding` sont publiques et
  * append-only dans l'esprit (on ajoute, on ne réécrit pas l'historique).
  */
+import type { ReasoningLevel } from '@bugdeloi/core/work-profile'
 import { sql } from 'drizzle-orm'
 import {
   bigserial,
@@ -366,9 +367,31 @@ export interface ArticleLie {
   vise?: string
 }
 
+/** Uniquement les métadonnées du bail qui vient de rendre un travail (pas celles du texte recopié). */
+export interface WorkTelemetry {
+  reasoning: ReasoningLevel
+  /** Pseudo du déposant, y compris celui qui a seulement relu le texte d’un autre auteur. */
+  actorHandle?: string
+  /** Total USD rapporté par le client pour ce bail, en millionièmes ; absent si non mesuré. */
+  costMicros?: number
+  /** Empreinte de l'interface effectivement remise et cycle de reprise, si connus. */
+  contract?: string
+  cycle?: string
+  /** Reprise d’un article publié, même si le programme doit être réécrit avant les tests aveugles. */
+  rework?: boolean
+  /** Ancien rôle explicitement demandé, pour reprendre une réponse perdue sans changer de profil. */
+  requestedRole?: 'analyst' | 'translate'
+  requestedTri?: boolean
+  /** Un classement sans calcul écrit directement une fiche (step=lecture). */
+  classified?: boolean
+}
+
 export type DeskLeaseContext = {
   session: string
   model: string
+  reasoning?: ReasoningLevel
+  /** Motif du choix automatique, maintenu si la réponse de prise est perdue. */
+  recommendation?: string
   directives: number[]
   refusals: number
   /** Empreinte de l'interface remise pour une traduction : une fiche v2 arrivée entre-temps annule le dépôt. */
@@ -535,6 +558,8 @@ export const workSubmission = pgTable(
     /** Empreinte du bail : un dépôt rejoué après une réponse perdue est reconnu. */
     leaseDigest: text('lease_digest'),
     note: text('note'),
+    /** Null pour les anciens dépôts et les clients qui n’avaient pas encore cette instrumentation. */
+    telemetry: jsonb('telemetry').$type<WorkTelemetry>(),
   },
   (t) => [
     index('work_submission_task_idx').on(t.taskId),
@@ -595,6 +620,10 @@ export const kernelProposal = pgTable(
     form: jsonb('form'),
     outcome: text('outcome'),
     reason: text('reason'),
+    /** Anciennes propositions sans mesure de durée ou profil : null, aucune estimation. */
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    telemetry: jsonb('telemetry').$type<WorkTelemetry>(),
   },
   (t) => [index('kernel_proposal_article').on(t.article), index('kernel_proposal_session').on(t.session)],
 )

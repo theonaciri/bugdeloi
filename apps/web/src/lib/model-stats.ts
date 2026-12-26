@@ -79,6 +79,59 @@ export interface DirectiveRow {
   withoutKept: number
 }
 
+/** Catégories de travail constaté : les validations et tests ne sont pas des traductions. */
+export const WORK_CATEGORIES = {
+  redaction: { label: 'Rédaction de fiche' },
+  correction: { label: 'Reprise de fiche' },
+  critique: { label: 'Correction par critique' },
+  validation: { label: 'Validation de fiche' },
+  traduction: { label: 'Traduction' },
+  tests: { label: 'Tests aveugles' },
+  arbitrage: { label: 'Arbitrage de traduction' },
+  correction_traduction: { label: 'Reprise de traduction' },
+  classement: { label: 'Classement' },
+  proposition: { label: 'Proposition au noyau' },
+} as const
+export type WorkCategory = keyof typeof WORK_CATEGORIES
+export const WORK_CATEGORY_IDS = Object.keys(WORK_CATEGORIES) as WorkCategory[]
+// Réexport type/const depuis le schéma : pas d'inférence depuis le nom déclaré.
+export { REASONING_LEVELS, type ReasoningLevel } from '@bugdeloi/core/work-profile'
+
+import type { ReasoningLevel } from '@bugdeloi/core/work-profile'
+
+export interface PerformanceRow extends Omit<ModelRow, 'group'> {
+  reasoning: ReasoningLevel
+  group: WorkCategory
+  /** Moyenne USD des baux terminés dont le client a déclaré le prix total. Ni catalogue, ni mesure serveur. */
+  costUsd: number | null
+  costSample: number
+  costSource: 'reported' | 'unknown'
+  /** Sous-cohorte des premiers résultats jugés ayant un prix rapporté. */
+  costJudged: number
+  costKept: number
+  costJudgedUsd: number | null
+  /** Sous-cohorte des premiers résultats jugés et effectivement chronométrés. */
+  judgedTimed: number
+  judgedTimedKept: number
+  judgedMedianSeconds: number | null
+}
+
+export interface HistoryRow extends PerformanceRow {
+  /** Jour UTC du dépôt (sort connu au moment du relevé, pas au jour historique). */
+  period: string
+}
+
+/** Relecture rassemble deux issues possibles (modification et validation) de la même tâche attribuée. */
+export type RoutingCategory = Exclude<WorkCategory, 'critique' | 'validation'> | 'relecture'
+export interface RoutingRow {
+  family: string
+  model: string
+  reasoning: ReasoningLevel
+  group: RoutingCategory
+  judged: number
+  kept: number
+}
+
 export interface WorkStats {
   /** Date du calcul, en ISO. */
   at: string
@@ -97,6 +150,9 @@ export interface WorkStats {
   medianArticleSeconds: number | null
   active: ActiveRow[]
   rows: ModelRow[]
+  performance: PerformanceRow[]
+  history: HistoryRow[]
+  routing: RoutingRow[]
   passages: PassageRow[]
   costs: CostRow[]
   errors: ErrorRow[]

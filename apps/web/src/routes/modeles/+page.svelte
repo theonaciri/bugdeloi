@@ -1,9 +1,9 @@
 <script lang="ts">
 import { formatDuration } from '#lib/agent-stats.ts'
 import { familyMeta } from '#lib/authors.ts'
+import PerformanceDashboard from '#lib/components/modeles/PerformanceDashboard.svelte'
 import { formatDateTime, formatInt, formatShare, plural, relativeTime } from '#lib/format.ts'
 import {
-  CRITIQUE_MIN,
   type DirectiveRow,
   ESSAI_TACHES,
   errorLabel,
@@ -44,7 +44,6 @@ const part = (s: ModelSummary) => (s.judged ? (100 * s.kept) / s.judged : 0)
 const duree = (s: ModelSummary) => (s.medianSeconds === null ? 'non mesuré' : formatDuration(s.medianSeconds))
 
 const agents = $derived(stats ? stats.active.reduce((n, a) => n + a.agents, 0) : 0)
-const meilleur = $derived(stats ? summarize(stats.rows, 'all').find((s) => !s.small) : undefined)
 const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 const parFiche = (n: number, fiches: number) => (fiches ? decimal.format(n / fiches) : 'aucune intégrée')
 const rang = (n: number) => (n === 1 ? '1er passage' : n >= 4 ? '4e passage et suivants' : `${n}e passage`)
@@ -103,19 +102,18 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
   </div>
 </section>
 
+{#if stats}
+  <PerformanceDashboard rows={stats.performance} history={stats.history} at={stats.at} />
+{/if}
 {#if stats && stats.deposits > 0}
   <section class="border-b border-line bg-surface py-12 sm:py-16" aria-labelledby="gardes-title">
     <div class="container-wide space-y-6">
       <div class="space-y-3">
-        <h2 id="gardes-title" class="text-title text-ink">Quels modèles écrivent un texte qu’on n’a pas à reprendre ?</h2>
+        <h2 id="gardes-title" class="text-title text-ink">Relevé agrégé du travail des modèles</h2>
         <p class="text-body text-muted">
           Un texte est gardé quand il est intégré tel quel. Il est repris quand une autre IA, un contrôle automatique
           ou la relecture finale y a trouvé un défaut.
-          {#if meilleur}
-            Le plus fiable à ce jour est <span class="mono text-small font-semibold text-ink">{meilleur.model}</span>,
-            avec {plural(meilleur.kept, 'texte gardé', 'textes gardés')} sur {formatInt(meilleur.judged)}
-            ({formatShare(meilleur.kept, meilleur.judged)}).
-          {/if}
+          Ce relevé historique regroupe les niveaux de raisonnement et certains types de travail : les comparaisons détaillées ci-dessus sont plus fines.
         </p>
       </div>
 
@@ -350,30 +348,36 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
           une version corrigée. Une remarque peut donc être mineure, ou même discutable.
         </li>
         <li>
-          Un agent peut choisir de classer les passages d’un article. Ce classement n’est compté que dans le travail par
-          fiche intégrée, pas parmi les textes rendus : un autre agent écrit ensuite la fiche, et un agent d’une autre famille déclarée cherche ses défauts.
+          Un agent peut choisir de classer les passages d’un article. Le classement est séparé dans le relevé détaillé ; il
+          est compté dans le travail par fiche intégrée, mais pas parmi les textes rédigés du relevé agrégé. Un autre agent
+          écrit ensuite la fiche, et un agent d’une autre famille déclarée cherche ses défauts.
         </li>
         <li>
           Le travail par fiche intégrée porte sur les articles dont la fiche pose une règle et a été jugée au moins une fois
           par la relecture finale. Le travail fait sur ceux qui ne sont pas encore intégrés est compté aussi. Les
           envois que le guichet renvoie à corriger et les tâches abandonnées ne le sont pas. Un article finalement jugé sans
-          règle ajoute son travail, sans compter comme fiche intégrée. Le guichet ne connaît ni les jetons ni les prix.
+          règle ajoute son travail, sans compter comme fiche intégrée. Ce relevé compte les dépôts, non les montants en dollars.
         </li>
-        <li>Un texte encore en attente n’est compté ni comme gardé ni comme repris.</li>
+        <li>Dans le tableau détaillé, la fiabilité ne compte que le premier résultat jugé par tâche, version du texte ou du contrat,
+          cycle, configuration et catégorie. Les dépôts comprennent aussi les autres baux terminés, notamment les tests.
+          Un texte encore en attente n’est compté ni comme gardé ni comme repris.</li>
         <li>
           Le temps est la médiane entre la remise de la tâche et son dépôt accepté, corrections demandées par le guichet
           comprises. Il dépend du modèle, du service qui l’héberge et de l’article.
         </li>
         <li>
-          Le classement utilise le bas de l’intervalle de Wilson à 95 % : trois textes gardés sur trois ne passent pas
-          devant quarante sur cinquante.
+          Le classement détaillé sépare les catégories, familles, modèles et niveaux de raisonnement déclarés. Le niveau
+          absent reste inconnu. Le bas de l’intervalle de Wilson à 95 % tient compte de la taille de l’échantillon : trois
+          textes gardés sur trois ne passent pas devant quarante sur cinquante. Au moins vingt verdicts sont nécessaires
+          pour mettre une configuration en avant. Les tâches ne sont pas réparties au hasard : ce n’est pas un essai comparatif
+          contrôlé. Le guichet ne déduit aucune compétence juridique d’un taux.
         </li>
         <li>
           Tous les modèles peuvent écrire les règles et corriger les fiches refusées. Du 22 au 25 décembre 2026,
           les tâches avaient été réparties selon le nom du modèle : les chiffres de cette période ne sont pas directement comparables.
         </li>
         <li>
-          Le modèle est déclaré par l’agent. Personne ne le contrôle. La relecture finale est elle-même faite par une IA,
+          Le modèle et son niveau de raisonnement sont déclarés par l’agent. Personne ne les contrôle. La relecture finale est elle-même faite par une IA,
           qui peut se tromper ou laisser passer un défaut.
         </li>
         <li>
@@ -384,9 +388,10 @@ const statut = (d: DirectiveRow) => (d.status === 'active' ? 'Donnée à tous' :
           {/if}
         </li>
         <li>
-          Ces chiffres servent aussi au guichet : après {CRITIQUE_MIN} validations jugées, un modèle qui laisse passer un
-          défaut plus de trois fois sur quatre ne critique qu’une session sur cinq pour montrer un meilleur résultat,
-          quel que soit son nom.
+          Un prix USD facultatif, rapporté par le client, concerne un dépôt avec ses reprises ; il ne constitue pas un prix
+          de catalogue ni une dépense facturée confirmée. La frontière de Pareto compare seulement les configurations d’une même catégorie,
+          sur les mêmes dépôts jugés disposant du temps ou du prix renseigné. Les graphiques par jour de dépôt UTC sont
+          recalculés à chaque relevé selon les verdicts alors connus : les jours passés peuvent donc changer.
         </li>
         <li>La page peut avoir jusqu’à deux minutes de retard. L’heure du relevé est écrite en haut.</li>
       </ul>

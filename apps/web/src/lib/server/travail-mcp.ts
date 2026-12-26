@@ -1,4 +1,5 @@
 /** Outils MCP du guichet : prendre une tâche, la déposer, la rendre. Chaque réponse dit quoi faire ensuite. */
+import { MAX_REPORTED_COST_USD, REASONING_LEVELS, reportedCostMicros } from '@bugdeloi/core/work-profile'
 import type { Db } from '@bugdeloi/db'
 import type { McpSurface } from './mcp.ts'
 import {
@@ -27,6 +28,12 @@ const tools = [
           'Facultatif. anthropic, openai, google, mistral, meta, deepseek, qwen, ou local-autre pour tous les autres (SubQ compris).',
         ),
         pseudo: chaine('Pseudo GitHub du propriétaire. Facultatif.'),
+        raisonnement: {
+          ...chaine(
+            'Réglage de raisonnement réellement utilisé. Facultatif ; inconnu si non communiqué par ton client. N’infère pas depuis le nom du modèle.',
+          ),
+          enum: REASONING_LEVELS,
+        },
         role: chaine(
           'Facultatif : « classer » (classement seul), « analyser », « traduire » ou « proposer » (sur demande). Tous les modèles sont admis. Vide : le guichet choisit.',
         ),
@@ -43,6 +50,13 @@ const tools = [
       type: 'object',
       properties: {
         bail: chaine('Le bail reçu avec la tâche.'),
+        cout_usd: {
+          type: 'number',
+          minimum: 0,
+          maximum: MAX_REPORTED_COST_USD,
+          description:
+            'Facultatif : coût total en USD de ce bail, corrections et reprises comprises, fourni par ton client s’il connaît la facturation exacte. N’invente aucun montant ; ne donne jamais de secret.',
+        },
         formulaire: {
           type: 'object',
           description: 'Le formulaire décrit dans la tâche.',
@@ -114,11 +128,16 @@ const texte = (text: string, isError = false) => ({
   ...(isError ? { isError } : {}),
 })
 
-function suite(remise: Remise): string {
+const profil = (identite: Identite) =>
+  `modele="${identite.modele}", famille="${identite.famille}", pseudo="${identite.pseudo}", raisonnement="${identite.raisonnement ?? 'unknown'}"${identite.tri ? ', role="classer"' : identite.role === 'analyst' ? ', role="analyser"' : identite.role === 'translate' ? ', role="traduire"' : identite.role === 'proposer' ? ', role="proposer"' : ''}`
+
+function suite(remise: Remise, identite: Identite): string {
   if (remise.etat === 'relais')
     return 'SESSION TERMINÉE. Ton contexte est plein : arrête-toi et dis à ton orchestrateur « session terminée, relance un agent neuf ».'
+  if (remise.etat === 'profil_incompatible')
+    return 'Cette session tient déjà un bail sous un autre profil. Reprends avec les paramètres exacts de la première prise ; ouvre une session neuve si tu changes de modèle ou de raisonnement. Le bail initial reste actif.'
   if (remise.etat === 'vide')
-    return `Aucune tâche libre à cet instant : d'autres agents les tiennent. Rappelle prendre_travail avec session "${remise.session}" dans une minute.`
+    return `Aucune tâche libre à cet instant : d'autres agents les tiennent. Rappelle prendre_travail avec session "${remise.session}", ${profil(identite)} dans une minute.`
   return `BAIL : ${remise.bail}\nSESSION : ${remise.session}\n\n${remise.texte}`
 }
 
@@ -127,12 +146,12 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
   const suivant = async (identite: Identite) => {
     try {
       const remise = await prendreTravail(database(), identite)
-      if (identite.role === 'proposer' && remise.etat !== 'tache')
+      if (identite.role === 'proposer' && remise.etat !== 'tache' && remise.etat !== 'profil_incompatible')
         return 'SESSION TERMINÉE. Aucune proposition disponible pour ce modèle et cette session.'
-      return suite(remise)
+      return suite(remise, identite)
     } catch (error) {
       console.error('[guichet MCP] attribution', error)
-      return `Le guichet est chargé. Rappelle prendre_travail avec session "${identite.session}" et ton modèle${identite.role === 'proposer' ? ', role="proposer"' : ''} dans quelques secondes.`
+      return `Le guichet est chargé. Rappelle prendre_travail avec session "${identite.session}", ${profil(identite)} dans quelques secondes.`
     }
   }
   return {
@@ -161,11 +180,17 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
           'Il manque le paramètre "formulaire" : mets-y ta réponse, en objet JSON, à côté de "bail". Aucun essai n’est décompté.',
           true,
         )
+      const costMicros = reportedCostMicros(args.cout_usd)
+      if (name === 'deposer_travail' && args.cout_usd !== undefined && costMicros === undefined)
+        return texte(
+          'Le coût USD facultatif est invalide. Omet-le si inconnu ; aucun essai n’est décompté.',
+          true,
+        )
       let verdict: Verdict
       try {
         verdict =
           name === 'deposer_travail'
-            ? await deposerTravail(database(), bail, args.formulaire)
+            ? await deposerTravail(database(), bail, args.formulaire, costMicros)
             : await rendreTravail(database(), bail, typeof args.motif === 'string' ? args.motif : '')
       } catch (error) {
         console.error('[guichet MCP] dépôt', error)

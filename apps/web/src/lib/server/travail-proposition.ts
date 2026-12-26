@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import { reasoningLevel } from '@bugdeloi/core/work-profile'
 import { legalArticle as a, articleInForce, type Db, kernelProposal as p } from '@bugdeloi/db'
 import { alineas, certifier, integre, relue, type TexteEpingle } from '@bugdeloi/noyau/certificat'
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
@@ -117,10 +118,14 @@ export async function proposer(db: Db, i: Identite, max: number): Promise<Remise
       const historiques = await tx.select().from(p).where(eq(p.session, session)).for('update')
       const tenue = historiques.find((r) => !r.outcome && r.expires.getTime() > Date.now())
       if (
-        historiques.filter((r) => r.outcome).length >= max ||
-        (tenue && (tenue.model !== modele || tenue.family !== famille || tenue.author !== pseudo))
+        tenue &&
+        (tenue.model !== modele ||
+          tenue.family !== famille ||
+          tenue.author !== pseudo ||
+          reasoningLevel(tenue.telemetry?.reasoning) !== reasoningLevel(i.raisonnement))
       )
-        return { etat: 'relais', session }
+        return { etat: 'profil_incompatible', session }
+      if (historiques.filter((r) => r.outcome).length >= max) return { etat: 'relais', session }
       const ids = liste
         .filter((x) => !tenue || (x.legiarti === tenue.article && x.motif === tenue.abstention))
         .map((x) => x.legiarti)
@@ -159,6 +164,8 @@ export async function proposer(db: Db, i: Identite, max: number): Promise<Remise
           model: modele,
           author: pseudo,
           session,
+          startedAt: new Date(),
+          telemetry: { reasoning: reasoningLevel(i.raisonnement), actorHandle: pseudo },
         })
       return {
         etat: 'tache',
@@ -178,6 +185,7 @@ export async function terminerProposition(
   form: unknown,
   max: number,
   motif?: string,
+  costMicros?: number,
 ): Promise<Verdict> {
   return db.transaction(
     async (tx) => {
@@ -194,6 +202,7 @@ export async function terminerProposition(
         pseudo: row.author,
         session: row.session,
         modele: row.model,
+        raisonnement: reasoningLevel(row.telemetry?.reasoning),
         famille: row.family as Identite['famille'],
       }
       if (row.form) return { etat: 'deja_accepte', identite }
@@ -230,7 +239,17 @@ export async function terminerProposition(
           restant: max - attempts,
         }
       }
-      await enregistrer({ form, outcome: resultat.issue, reason: resultat.raison ?? null })
+      await enregistrer({
+        form,
+        outcome: resultat.issue,
+        reason: resultat.raison ?? null,
+        submittedAt: new Date(),
+        telemetry: {
+          reasoning: reasoningLevel(row.telemetry?.reasoning),
+          actorHandle: row.author,
+          ...(costMicros === undefined ? {} : { costMicros }),
+        },
+      })
       return { etat: 'accepte', suite: 'hypothese', identite }
     },
     { accessMode: 'read write' },
