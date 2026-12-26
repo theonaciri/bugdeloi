@@ -177,27 +177,42 @@ export async function readOutput(
   let text = ''
   let bytes = 0
   let truncated = false
-  for (;;) {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let termine = false
-    const silence = fin.then(
-      () =>
-        new Promise<null>((resolve) => {
-          if (!termine) timer = setTimeout(() => resolve(null), silenceMs)
-        }),
-    )
-    const lu = await Promise.race([reader.read(), silence])
-    termine = true
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let fini = false
+  let taire: (v: null) => void = () => {}
+  const silence = new Promise<null>((resolve) => {
+    taire = resolve
+  })
+  // Chaque arrivée repousse l'échéance ; avant la fin de la commande, aucune échéance ne court.
+  const repousser = () => {
     clearTimeout(timer)
-    if (!lu || lu.done) {
-      // Ne pas attendre : annuler un tuyau encore tenu ailleurs peut ne jamais répondre.
-      if (!lu) void reader.cancel().catch(() => {})
-      break
+    if (fini) timer = setTimeout(() => taire(null), silenceMs)
+  }
+  const finir = () => {
+    fini = true
+    repousser()
+  }
+  let lit = true
+  void fin.then(
+    () => lit && finir(),
+    () => lit && finir(),
+  )
+  try {
+    for (;;) {
+      const lu = await Promise.race([reader.read(), silence])
+      if (!lu || lu.done) break
+      repousser()
+      const remaining = outputLimit - bytes
+      text += decoder.decode(lu.value.subarray(0, remaining), { stream: true })
+      bytes += Math.min(remaining, lu.value.length)
+      truncated ||= lu.value.length > remaining
     }
-    const remaining = outputLimit - bytes
-    text += decoder.decode(lu.value.subarray(0, remaining), { stream: true })
-    bytes += Math.min(remaining, lu.value.length)
-    truncated ||= lu.value.length > remaining
+  } finally {
+    lit = false
+    clearTimeout(timer)
+    // Ne pas attendre : annuler un tuyau encore tenu ailleurs peut ne jamais répondre.
+    void reader.cancel().catch(() => {})
+    reader.releaseLock()
   }
   return text + decoder.decode() + (truncated ? '\n[Sortie tronquée à 16 Mio]\n' : '')
 }

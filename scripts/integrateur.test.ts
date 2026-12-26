@@ -21,6 +21,7 @@ import {
   placeDuDepot,
   receptionEnAttente,
   remettreAuDepart,
+  reprisePermise,
   requeteFusions,
   resteAuteur,
   siteAJour,
@@ -342,6 +343,18 @@ test('un contrôle en échec est relancé une seule fois, et seulement sur la br
       'train/1',
     ),
   ).toEqual([])
+})
+
+test('l’intégrateur ne reprend seul qu’un contrôle échoué, sur un train de fiches lu en entier', () => {
+  const rouge: Train = { ...train, checks: { ...train.checks, verify: 'failure' } }
+  expect(reprisePermise(rouge)).toBe(true)
+  // Cas de la relecture openai du 26/12/2026.
+  expect(reprisePermise({ ...rouge, tronque: true })).toBe(false)
+  expect(reprisePermise({ ...rouge, fichiers: [...rouge.fichiers, 'package.json'] })).toBe(false)
+  expect(reprisePermise({ ...rouge, alteres: [rouge.fichiers[0] as string] })).toBe(false)
+  expect(reprisePermise({ ...rouge, bloque: true })).toBe(false)
+  expect(reprisePermise({ ...rouge, fichiers: [], attendus: [] })).toBe(false)
+  expect(reprisePermise(train)).toBe(false)
 })
 
 test('une branche en retard se met à jour une seule fois', () => {

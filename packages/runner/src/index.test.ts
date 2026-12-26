@@ -29,6 +29,15 @@ test('un processus enfant qui garde la sortie ouverte ne bloque plus la lecture'
     stderr: 'ignore',
   })
   expect(await readOutput(q.stdout, q.exited, 600)).toBe('0\n1\n2\n3\n4\n')
+  // Un flux en erreur rend l'erreur aussitôt, et libère son lecteur.
+  const casse = new ReadableStream<Uint8Array>({
+    start: (c) => void setTimeout(() => c.error(new Error('coupé')), 10),
+  })
+  const depart = performance.now()
+  expect(readOutput(casse, Promise.resolve(), 3_000)).rejects.toThrow('coupé')
+  await Bun.sleep(50)
+  expect(casse.locked).toBe(false)
+  expect(performance.now() - depart).toBeLessThan(1_000)
 })
 
 test('refuse les arguments invalides avant de lancer Podman', async () => {
