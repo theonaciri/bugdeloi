@@ -46,7 +46,9 @@ export interface CycleRow {
   started: number
   sent: number
   clean: number
+  /** Dernier état du dépôt observé, pas un état terminal de desk_task. */
   admitted: number
+  /** Un refus peut laisser la tâche ouverte pour reprise. */
   refused: number
   other: number
 }
@@ -122,6 +124,7 @@ export interface FlowStats {
   alertKinds: AlertKindRow[]
   revisionAdmitted: number
   translationReworkAdmitted: number
+  /** Retours de PR consignés sous RELECTURE, hors CRITIQUE interne. */
   reviewReturns: number
   ciReturns: number
 }

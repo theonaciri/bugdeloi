@@ -420,14 +420,15 @@ const capacities = $derived(
         {:else if mode === 'cycles'}
           <p class="text-small text-muted max-w-[49ch]">
             Une ligne compte le premier texte accepté par tâche, texte LEGI, contrat et cycle connus, puis le
-            dernier état de ce cycle. Une admission peut résulter du travail d’autres agents : elle ne
-            garantit pas que le premier texte était correct.
+            dernier état enregistré du cycle. La part admise est calculée sur tous les cycles observés,
+            y compris ceux encore ouverts. Un refus peut être suivi d’une reprise. Une admission peut
+            résulter du travail d’autres agents : elle ne garantit pas la justesse du premier texte.
           </p>
           <!-- svelte-ignore a11y_no_noninteractive_tabindex : les tableaux défilables restent accessibles au clavier. -->
           <div
             class="overflow-x-auto border-y border-line"
             role="region"
-            aria-label="Premier dépôt et état final du cycle"
+            aria-label="Premier dépôt et dernier état enregistré"
             tabindex="0"
           >
             <table class="w-full text-left text-small">
@@ -439,7 +440,7 @@ const capacities = $derived(
                     scope="col"
                     class="text-right"
                   >
-                    Cycles admis / tranchés
+                    Dernier dépôt admis / tous cycles
                   </th><th scope="col" class="text-right">Dernier état refusé</th><th
                     scope="col"
                     class="text-right"
@@ -459,7 +460,7 @@ const capacities = $derived(
                       class="tabular text-right"
                     >
                       {rate(r.clean, r.sent)}
-                    </td><td class="tabular text-right">{rate(r.admitted, r.admitted + r.refused)}</td><td
+                    </td><td class="tabular text-right">{rate(r.admitted, r.started)}</td><td
                       class="tabular text-right"
                     >
                       {formatInt(r.refused)}
@@ -530,9 +531,9 @@ const capacities = $derived(
             <span class="text-small text-muted">Allégations enregistrées, confirmation non mesurée</span>
           </div>
           <div>
-            <dt>Retours en relecture / CI</dt>
+            <dt>Retours de PR / CI</dt>
             <dd>{formatInt(flow.reviewReturns)} / {formatInt(flow.ciReturns)}</dd>
-            <span class="text-small text-muted">Événements consignés, non articles uniques</span>
+            <span class="text-small text-muted">Événements de l’intégrateur, hors critiques internes ; non articles uniques</span>
           </div>
           <div>
             <dt>Fiches révisées admises</dt>

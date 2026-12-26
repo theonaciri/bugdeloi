@@ -155,6 +155,7 @@ const EPISODES = sql`
   )
 `
 
+// Distribution des derniers états enregistrés ; un dépôt refusé peut avoir une tâche de correction encore ouverte.
 const CYCLES = sql`with ${EPISODES}
   select p.role, p.family, p.model, p.reasoning, count(*) as started,
     count(*) filter (where p.model <> 'externe' and p.started_at < p.created_at) as sent,

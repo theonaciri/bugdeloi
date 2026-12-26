@@ -87,7 +87,19 @@ describe.skipIf(!reachable)('relevé du flux sur PostgreSQL', () => {
     await cleanup()
     baseline = await computeFlowStats(db)
     await db.insert(legalText).values({ id: `${prefix}code`, title: 'Données fictives de test' })
-    const ids = ['critic', 'leased', 'test', 'arbit', 'paused', 'obsolete', 'missing']
+    const ids = [
+      'critic',
+      'leased',
+      'test',
+      'arbit',
+      'paused',
+      'obsolete',
+      'missing',
+      'refused-open',
+      'refused-wait',
+      'open-admitted',
+      'open-awaiting',
+    ]
     await db.insert(legalArticle).values(
       ids.map((id) => ({
         id: prefix + id,
@@ -107,6 +119,10 @@ describe.skipIf(!reachable)('relevé du flux sur PostgreSQL', () => {
         task('paused', 'translate', -2),
         task('obsolete', 'analyst', 25),
         task('missing', 'analyst', 25),
+        task('refused-open', 'translate', 30),
+        task('refused-wait', 'translate', -2),
+        task('open-admitted', 'translate', 0, { completedAt: ago(1) }),
+        task('open-awaiting', 'translate', 10),
       ])
     const third = {
       family: 'google' as const,
@@ -198,8 +214,24 @@ describe.skipIf(!reachable)('relevé du flux sur PostgreSQL', () => {
         integratedAt: ago(1),
       }),
       depot('refused', 'analyst', 'lecture', 'refusee', 3, { prNumber: 1 }),
+      depot('refused-open', 'translate', 'traduction', 'refusee', 3, { prNumber: 2, model: 'flow-reprise' }),
+      depot('refused-wait', 'translate', 'traduction', 'refusee', 3, { prNumber: 3, model: 'flow-reprise' }),
+      depot('open-admitted', 'translate', 'traduction', 'integree', 3, {
+        prNumber: 4,
+        model: 'flow-reprise',
+        integratedAt: ago(1),
+      }),
+      depot('open-awaiting', 'translate', 'traduction', 'lecture', 2, { model: 'flow-reprise' }),
     ])
     await db.insert(workError).values([
+      {
+        source: 'relecture',
+        taskId: `${prefix}critic`,
+        role: 'analyst',
+        code: 'CRITIQUE',
+        message: 'Critique interne, pas un retour de PR',
+        model: 'flow-muse',
+      },
       {
         source: 'guichet',
         taskId: `${prefix}test`,
@@ -272,7 +304,7 @@ describe.skipIf(!reachable)('relevé du flux sur PostgreSQL', () => {
     const missing = result.queues.find((r) => r.stage === 'critique' && r.model === 'inconnu')
     expect(missing).toMatchObject({ count: 1, timed: 0, eligible: null, oldestSeconds: null })
     const paused = result.queues.find((r) => r.stage === 'attend_fiche')
-    expect(paused).toMatchObject({ count: 1, timed: 0, eligible: null })
+    expect(paused).toMatchObject({ count: 2, timed: 0, eligible: null })
     const arb = result.queues.find((r) => r.stage === 'arbitrage' && r.model === 'flow-muse')
     if (!arb) throw new Error('file d’arbitrage absente')
     expect(arb.medianSeconds ?? -1).toBeGreaterThanOrEqual(2 * 3600)
@@ -298,6 +330,13 @@ describe.skipIf(!reachable)('relevé du flux sur PostgreSQL', () => {
     expect(cycles.clean).toBe(6)
     expect(cycles.admitted).toBe(5)
     expect(cycles.other).toBe(2)
+  })
+
+  test('derniers états admis/refusés et tâches ouvertes ne sont pas des cycles clos', () => {
+    const row = result.cycles.find((r) => r.model === 'flow-reprise' && r.role === 'translate')
+    expect(row).toMatchObject({ started: 4, admitted: 1, refused: 2, other: 1 })
+    expect(result.reviewReturns - baseline.reviewReturns).toBe(1)
+    expect(result.ciReturns - baseline.ciReturns).toBe(1)
   })
 
   test('motifs stricts : événements, tâches et couples distincts, aucun contenu exposé', () => {
