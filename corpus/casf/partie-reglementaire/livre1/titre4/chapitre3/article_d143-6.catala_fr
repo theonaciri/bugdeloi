@@ -1,0 +1,638 @@
+#### Article D143-6|LEGIARTI000006905117
+
+Le conseil se réunit au moins deux fois par an sur convocation de son président. Il peut également être réuni à tout moment à la demande du Premier ministre ou à celle du tiers de ses membres. Le conseil peut rendre publics ses voeux et propositions.
+
+Interface `RéunionsConseilNationalD143_6@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération OrigineDeLaConvocationD143_6:
+  -- ConvocationDuPrésident
+  -- DemandeDuPremierMinistre
+  -- DemandeDeMembres
+
+déclaration énumération ArrondiDuTiersD143_6:
+  -- TiersArrondiÀLInférieur
+  -- TiersArrondiAuSupérieur
+
+déclaration énumération ÉtatDuSeuilDuTiersD143_6:
+  -- SeuilSansObjet
+  -- SeuilConnu contenu entier
+  -- SeuilÀQualifier
+
+déclaration énumération IssueDeLaConvocationD143_6:
+  -- ConvocationDeDroit
+  -- ConvocationSansDroit
+  -- ConvocationÀQualifier
+
+déclaration énumération ÉtatDuMinimumDeRéunionsD143_6:
+  -- MinimumAtteint
+  -- MinimumNonAtteint
+  -- MinimumHistoriqueInconnu
+
+déclaration champ d'application RéunionsConseilNationalD143_6:
+  entrée date_d_application contenu date
+  entrée début_de_la_période_de_référence contenu date
+  entrée fin_de_la_période_de_référence contenu date
+  entrée dates_des_réunions contenu liste de date
+  entrée historique_des_réunions_complet contenu booléen
+  entrée origine_de_la_convocation contenu OrigineDeLaConvocationD143_6
+  entrée nombre_de_membres contenu entier
+  entrée nombre_de_membres_demandeurs contenu entier
+  entrée appréciation_arrondi_du_tiers contenu optionnel de ArrondiDuTiersD143_6
+  résultat nombre_de_réunions_dans_la_période contenu optionnel de entier
+  résultat minimum_de_réunions_atteint contenu ÉtatDuMinimumDeRéunionsD143_6
+  résultat seuil_du_tiers contenu ÉtatDuSeuilDuTiersD143_6
+  résultat issue_de_la_convocation contenu IssueDeLaConvocationD143_6
+  interne compte_liste contenu entier
+  interne tiers_inférieur contenu entier
+  interne tiers_supérieur contenu entier
+
+champ d'application RéunionsConseilNationalD143_6:
+  # Article D143-6, LEGIARTI000006905117 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article D143-6, A1 : Compte des réunions listées dans la période, bornes incluses.
+  définition compte_liste égal à
+    nombre de (liste de d parmi dates_des_réunions tel que début_de_la_période_de_référence <= d et d <= fin_de_la_période_de_référence)
+
+  # Article D143-6, A2 : Tiers des membres arrondi à l'inférieur.
+  définition tiers_inférieur égal à entier de (nombre_de_membres / 3)
+
+  # Article D143-6, A2 : Tiers des membres arrondi au supérieur.
+  définition tiers_supérieur égal à entier de ((nombre_de_membres + 2) / 3)
+
+  # Article D143-6, A1 : Nombre exact seulement si l'historique est complet, sinon absent.
+  définition nombre_de_réunions_dans_la_période égal à
+    si historique_des_réunions_complet alors Présent contenu compte_liste sinon Absent
+
+  # Article D143-6, A1 : Minimum de deux atteint dès deux réunions listées, même historique incomplet ; non atteint seulement si historique complet et moins de deux ; sinon inconnu.
+  définition minimum_de_réunions_atteint égal à
+    si compte_liste >= 2 alors MinimumAtteint
+    sinon si historique_des_réunions_complet alors MinimumNonAtteint
+    sinon MinimumHistoriqueInconnu
+
+  # Article D143-6, A2 : Seuil du tiers seulement pour une demande de membres ; connu si divisible ou lecture d'arrondi reçue, sinon à qualifier.
+  définition seuil_du_tiers égal à
+    si origine_de_la_convocation != DemandeDeMembres alors SeuilSansObjet
+    sinon si tiers_inférieur = tiers_supérieur alors SeuilConnu contenu tiers_inférieur
+    sinon (selon appréciation_arrondi_du_tiers sous forme
+      -- Présent contenu a : si a = TiersArrondiÀLInférieur alors SeuilConnu contenu tiers_inférieur sinon SeuilConnu contenu tiers_supérieur
+      -- Absent : SeuilÀQualifier)
+
+  # Article D143-6, A1, A2 : Président et Premier ministre de droit ; membres au tiers supérieur de droit, sous le tiers inférieur sans droit, entre les deux selon lecture d'arrondi.
+  définition issue_de_la_convocation égal à
+    si origine_de_la_convocation != DemandeDeMembres alors ConvocationDeDroit
+    sinon si nombre_de_membres_demandeurs >= tiers_supérieur alors ConvocationDeDroit
+    sinon si nombre_de_membres_demandeurs < tiers_inférieur alors ConvocationSansDroit
+    sinon (selon appréciation_arrondi_du_tiers sous forme
+      -- Présent contenu a : si a = TiersArrondiÀLInférieur alors ConvocationDeDroit sinon ConvocationSansDroit
+      -- Absent : ConvocationÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6DeuxRéunionsPrésident:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6DeuxRéunionsPrésident:
+  # Cas d'essai synthétique (Article D143-6) : Minimum de deux atteint, convocation du président de droit, seuil sans objet.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6UneRéunion:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6UneRéunion:
+  # Cas d'essai synthétique (Article D143-6) : Une seule : minimum non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 1))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6BornesIncluses:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6BornesIncluses:
+  # Cas d'essai synthétique (Article D143-6) : Réunions le premier et le dernier jour comptées.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-01-01|; |2026-12-31|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6HorsPériodeExclues:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6HorsPériodeExclues:
+  # Cas d'essai synthétique (Article D143-6) : Veille et lendemain de la période non comptés.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2025-12-31|; |2027-01-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6ListeVideHistoriqueComplet:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6ListeVideHistoriqueComplet:
+  # Cas d'essai synthétique (Article D143-6) : Zéro réunion prouvé : minimum non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6HistoriqueIncompletDeuxRéunionsListées:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6HistoriqueIncompletDeuxRéunionsListées:
+  # Cas d'essai synthétique (Article D143-6) : Deux réunions listées prouvent le minimum même si le compte exact est inconnu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à faux
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Absent))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6HistoriqueIncompletUneRéunion:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6HistoriqueIncompletUneRéunion:
+  # Cas d'essai synthétique (Article D143-6) : Une listée, d'autres possibles : minimum inconnu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|]
+  définition cas.historique_des_réunions_complet égal à faux
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumHistoriqueInconnu))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Absent))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6DemandePremierMinistre:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6DemandePremierMinistre:
+  # Cas d'essai synthétique (Article D143-6) : De droit sans seuil.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDuPremierMinistre
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6TiersExactNeufMembres:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6TiersExactNeufMembres:
+  # Cas d'essai synthétique (Article D143-6) : 9 membres, seuil 3, 3 demandeurs : de droit.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 3
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilConnu contenu 3))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6SousLeTiersExact:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6SousLeTiersExact:
+  # Cas d'essai synthétique (Article D143-6) : 9 membres, 2 demandeurs sous le seuil 3 : sans droit.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 2
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilConnu contenu 3))
+  assertion (cas.issue_de_la_convocation = (ConvocationSansDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6DixMembresTroisDemandeursSansLecture:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6DixMembresTroisDemandeursSansLecture:
+  # Cas d'essai synthétique (Article D143-6) : Tiers de 10 entre 3 et 4 : seuil et issue à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 3
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilÀQualifier))
+  assertion (cas.issue_de_la_convocation = (ConvocationÀQualifier))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6ArrondiInférieur:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6ArrondiInférieur:
+  # Cas d'essai synthétique (Article D143-6) : Lecture inférieure : seuil 3, de droit.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 3
+  définition cas.appréciation_arrondi_du_tiers égal à Présent contenu TiersArrondiÀLInférieur
+  assertion (cas.seuil_du_tiers = (SeuilConnu contenu 3))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6ArrondiSupérieur:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6ArrondiSupérieur:
+  # Cas d'essai synthétique (Article D143-6) : Lecture supérieure : seuil 4, 3 demandeurs sans droit.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 3
+  définition cas.appréciation_arrondi_du_tiers égal à Présent contenu TiersArrondiAuSupérieur
+  assertion (cas.seuil_du_tiers = (SeuilConnu contenu 4))
+  assertion (cas.issue_de_la_convocation = (ConvocationSansDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6DixMembresQuatreDemandeursSansLecture:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6DixMembresQuatreDemandeursSansLecture:
+  # Cas d'essai synthétique (Article D143-6) : Seuil à qualifier mais issue de droit certaine dans les deux lectures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 4
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilÀQualifier))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6DixMembresDeuxDemandeursSansLecture:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6DixMembresDeuxDemandeursSansLecture:
+  # Cas d'essai synthétique (Article D143-6) : Sous les deux seuils : sans droit certain, seuil à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-01|; |2026-09-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 2
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.seuil_du_tiers = (SeuilÀQualifier))
+  assertion (cas.issue_de_la_convocation = (ConvocationSansDroit))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleDeuxReunionsAtteint:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleDeuxReunionsAtteint:
+  # Cas d'essai synthétique (Article D143-6) : Deux réunions dans la période : le minimum de deux est atteint ; convocation du président de droit.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-10|; |2026-09-15|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleUneSeuleReunion:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleUneSeuleReunion:
+  # Cas d'essai synthétique (Article D143-6) : Une seule réunion dans la période, juste sous le minimum : non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-03-10|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 1))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleBornesDeLaPeriodeIncluses:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleBornesDeLaPeriodeIncluses:
+  # Cas d'essai synthétique (Article D143-6) : Réunions le premier et le dernier jour de la période : bornes incluses, les deux comptent, minimum atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-01-01|; |2026-12-31|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 2))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleLendemainDeLaPeriodeNonCompte:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleLendemainDeLaPeriodeNonCompte:
+  # Cas d'essai synthétique (Article D143-6) : Une réunion le 1er janvier 2027, lendemain de la fin : non comptée ; une seule dans la période, minimum non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à [|2026-06-01|; |2027-01-01|]
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 1))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleListeVideHistoriqueComplet:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleListeVideHistoriqueComplet:
+  # Cas d'essai synthétique (Article D143-6) : Aucune réunion, historique complet : zéro réunion, minimum non atteint.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleHistoriqueIncomplet:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleHistoriqueIncomplet:
+  # Cas d'essai synthétique (Article D143-6) : Historique non complet : une liste vide ne prouve rien, le minimum est inconnu, le compte est absent.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à faux
+  définition cas.origine_de_la_convocation égal à ConvocationDuPrésident
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 0
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Absent))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumHistoriqueInconnu))
+  assertion (cas.seuil_du_tiers = (SeuilSansObjet))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleMembres9SeuilExact:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleMembres9SeuilExact:
+  # Cas d'essai synthétique (Article D143-6) : 9 membres, 3 demandeurs : le tiers est exact (3), la demande ouvre le droit de réunir ; les deux lectures concordent.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 9
+  définition cas.nombre_de_membres_demandeurs égal à 3
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilConnu contenu 3))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10SousLeTiersInferieur:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10SousLeTiersInferieur:
+  # Cas d'essai synthétique (Article D143-6) : 10 membres, 2 demandeurs : sous le tiers inférieur (3) quelle que soit la lecture : sans droit ; seuil à qualifier faute d'arrondi reçu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 2
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilÀQualifier))
+  assertion (cas.issue_de_la_convocation = (ConvocationSansDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10AuTiersSuperieur:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10AuTiersSuperieur:
+  # Cas d'essai synthétique (Article D143-6) : 10 membres, 4 demandeurs : au-dessus du tiers supérieur (4) quelle que soit la lecture : de droit ; seuil à qualifier faute d'arrondi.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 4
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilÀQualifier))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10ArrondiInferieur:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10ArrondiInferieur:
+  # Cas d'essai synthétique (Article D143-6) : 10 membres, 3 demandeurs, arrondi à l'inférieur : seuil 3, de droit.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 3
+  définition cas.appréciation_arrondi_du_tiers égal à Présent contenu TiersArrondiÀLInférieur
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilConnu contenu 3))
+  assertion (cas.issue_de_la_convocation = (ConvocationDeDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10ArrondiSuperieur:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10ArrondiSuperieur:
+  # Cas d'essai synthétique (Article D143-6) : 10 membres, 3 demandeurs, arrondi au supérieur : seuil 4, pas de droit.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 3
+  définition cas.appréciation_arrondi_du_tiers égal à Présent contenu TiersArrondiAuSupérieur
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilConnu contenu 4))
+  assertion (cas.issue_de_la_convocation = (ConvocationSansDroit))
+
+#[test]
+déclaration champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10AmbiguSansLecture:
+  cas champ d'application RéunionsConseilNationalD143_6
+
+champ d'application TestRéunionsConseilNationalD143_6AveugleMembres10AmbiguSansLecture:
+  # Cas d'essai synthétique (Article D143-6) : 10 membres, 3 demandeurs, arrondi non choisi : seuil et issue à qualifier, sans conclure.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.début_de_la_période_de_référence égal à |2026-01-01|
+  définition cas.fin_de_la_période_de_référence égal à |2026-12-31|
+  définition cas.dates_des_réunions égal à []
+  définition cas.historique_des_réunions_complet égal à vrai
+  définition cas.origine_de_la_convocation égal à DemandeDeMembres
+  définition cas.nombre_de_membres égal à 10
+  définition cas.nombre_de_membres_demandeurs égal à 3
+  définition cas.appréciation_arrondi_du_tiers égal à Absent
+  assertion (cas.nombre_de_réunions_dans_la_période = (Présent contenu 0))
+  assertion (cas.minimum_de_réunions_atteint = (MinimumNonAtteint))
+  assertion (cas.seuil_du_tiers = (SeuilÀQualifier))
+  assertion (cas.issue_de_la_convocation = (ConvocationÀQualifier))
+
+```
