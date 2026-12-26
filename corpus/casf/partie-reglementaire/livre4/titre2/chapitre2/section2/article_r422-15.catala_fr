@@ -1,0 +1,169 @@
+#### Article R422-15|LEGIARTI000006907625
+
+Pour l'appréciation de la durée du service continu exigée pour obtenir un congé parental, l'assistant maternel ne peut se prévaloir que des services accomplis pour le compte de la collectivité qui l'emploie, de l'un de ses établissements publics à caractère administratif, ou de l'un des établissements publics à caractère administratif auquel elle participe.
+
+Interface `CongéParentalAssistantMaternelR422_15@v1`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération CongéParentalAssistantMaternelR422_15Employeur:
+  -- CollectivitéEmployeuse
+  -- ÉtablissementPublicAdministratifDeLaCollectivité
+  -- ÉtablissementPublicAdministratifAuquelElleParticipe
+  -- AutreEmployeur
+
+déclaration structure CongéParentalAssistantMaternelR422_15Période:
+  donnée employeur contenu CongéParentalAssistantMaternelR422_15Employeur
+  donnée durée_de_la_période contenu durée
+
+déclaration champ d'application CongéParentalAssistantMaternelR422_15:
+  entrée date_d_application contenu date
+  entrée périodes_de_service_continu contenu liste de CongéParentalAssistantMaternelR422_15Période
+  résultat durée_de_service_continu_retenue contenu durée
+
+champ d'application CongéParentalAssistantMaternelR422_15:
+  # Article R422-15, LEGIARTI000006907625 : début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+
+  # Article R422-15, A1 : Seuls comptent les services pour la collectivité employeuse, ses établissements publics administratifs ou ceux auxquels elle participe ; les autres employeurs sont exclus de la somme.
+  définition durée_de_service_continu_retenue égal à
+    Durée.somme de (transforme chaque période parmi périodes_de_service_continu en
+      (si période.employeur = AutreEmployeur alors 0 jour sinon période.durée_de_la_période))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15CollectivitéSeule:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15CollectivitéSeule:
+  # Cas d'essai synthétique (Article R422-15) : Service pour la collectivité qui emploie : retenu en entier.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: CollectivitéEmployeuse -- durée_de_la_période: 2 an }]
+  assertion (cas.durée_de_service_continu_retenue = (2 an))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15ÉtablissementDeLaCollectivité:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15ÉtablissementDeLaCollectivité:
+  # Cas d'essai synthétique (Article R422-15) : Établissement public administratif de la collectivité : retenu.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifDeLaCollectivité -- durée_de_la_période: 3 an }]
+  assertion (cas.durée_de_service_continu_retenue = (3 an))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15ÉtablissementAuquelElleParticipe:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15ÉtablissementAuquelElleParticipe:
+  # Cas d'essai synthétique (Article R422-15) : Établissement public administratif auquel elle participe : retenu.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifAuquelElleParticipe -- durée_de_la_période: 1 an }]
+  assertion (cas.durée_de_service_continu_retenue = (1 an))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15AutreEmployeurExclu:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15AutreEmployeurExclu:
+  # Cas d'essai synthétique (Article R422-15) : Service pour un autre employeur : ne compte pas.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: AutreEmployeur -- durée_de_la_période: 5 an }]
+  assertion (cas.durée_de_service_continu_retenue = (0 jour))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15ListeVide:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15ListeVide:
+  # Cas d'essai synthétique (Article R422-15) : Aucun service : durée retenue nulle.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à []
+  assertion (cas.durée_de_service_continu_retenue = (0 jour))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15SommeDesTroisEmployeursRetenus:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15SommeDesTroisEmployeursRetenus:
+  # Cas d'essai synthétique (Article R422-15) : 2 + 1 + 3 ans pour les trois employeurs énumérés.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: CollectivitéEmployeuse -- durée_de_la_période: 2 an }; CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifDeLaCollectivité -- durée_de_la_période: 1 an }; CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifAuquelElleParticipe -- durée_de_la_période: 3 an }]
+  assertion (cas.durée_de_service_continu_retenue = (6 an))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15AutreEmployeurAuMilieu:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15AutreEmployeurAuMilieu:
+  # Cas d'essai synthétique (Article R422-15) : La période d'un autre employeur est exclue, les autres s'additionnent.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: CollectivitéEmployeuse -- durée_de_la_période: 2 an }; CongéParentalAssistantMaternelR422_15Période { -- employeur: AutreEmployeur -- durée_de_la_période: 4 an }; CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifDeLaCollectivité -- durée_de_la_période: 1 an }]
+  assertion (cas.durée_de_service_continu_retenue = (3 an))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15MoisRetenus:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15MoisRetenus:
+  # Cas d'essai synthétique (Article R422-15) : Durées en mois additionnées.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: CollectivitéEmployeuse -- durée_de_la_période: 6 mois }; CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifAuquelElleParticipe -- durée_de_la_période: 6 mois }]
+  assertion (cas.durée_de_service_continu_retenue = (12 mois))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15AveugleTroisEmployeursRetenus:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15AveugleTroisEmployeursRetenus:
+  # Cas d'essai synthétique (Article R422-15) : Trois périodes chez les employeurs énumérés par le texte : 30 + 40 + 50 = 120 jours, tous retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: CollectivitéEmployeuse -- durée_de_la_période: 30 jour } ; CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifDeLaCollectivité -- durée_de_la_période: 40 jour } ; CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifAuquelElleParticipe -- durée_de_la_période: 50 jour }]
+  assertion (cas.durée_de_service_continu_retenue = (120 jour))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15AveugleAutreEmployeurExclu:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15AveugleAutreEmployeurExclu:
+  # Cas d'essai synthétique (Article R422-15) : Une période chez un autre employeur (45 jours) ne compte pas : seuls les 30 jours chez la collectivité sont retenus.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: CollectivitéEmployeuse -- durée_de_la_période: 30 jour } ; CongéParentalAssistantMaternelR422_15Période { -- employeur: AutreEmployeur -- durée_de_la_période: 45 jour }]
+  assertion (cas.durée_de_service_continu_retenue = (30 jour))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15AveugleSeulAutreEmployeur:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15AveugleSeulAutreEmployeur:
+  # Cas d'essai synthétique (Article R422-15) : Uniquement un autre employeur : aucune période retenue, la durée est nulle.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: AutreEmployeur -- durée_de_la_période: 45 jour }]
+  assertion (cas.durée_de_service_continu_retenue = (0 jour))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15AveugleEpaDeLaCollectiviteSeul:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15AveugleEpaDeLaCollectiviteSeul:
+  # Cas d'essai synthétique (Article R422-15) : Une seule période chez l'établissement public administratif de la collectivité (40 jours) : retenue en totalité.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifDeLaCollectivité -- durée_de_la_période: 40 jour }]
+  assertion (cas.durée_de_service_continu_retenue = (40 jour))
+
+#[test]
+déclaration champ d'application TestCongéParentalAssistantMaternelR422_15AveugleEpaAuquelElleParticipeSeul:
+  cas champ d'application CongéParentalAssistantMaternelR422_15
+
+champ d'application TestCongéParentalAssistantMaternelR422_15AveugleEpaAuquelElleParticipeSeul:
+  # Cas d'essai synthétique (Article R422-15) : Une seule période chez un EPA auquel la collectivité participe (50 jours) : retenue en totalité.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.périodes_de_service_continu égal à [CongéParentalAssistantMaternelR422_15Période { -- employeur: ÉtablissementPublicAdministratifAuquelElleParticipe -- durée_de_la_période: 50 jour }]
+  assertion (cas.durée_de_service_continu_retenue = (50 jour))
+
+```

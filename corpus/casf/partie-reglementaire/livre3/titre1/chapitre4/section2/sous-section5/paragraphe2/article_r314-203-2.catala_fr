@@ -1,0 +1,265 @@
+#### Article R314-203-2|LEGIARTI000006907079
+
+Aucun salarié auquel est appliqué le régime d'équivalence prévu par l'article R. 314-202 ne peut accomplir un temps de travail, décompté heure pour heure, excédant six heures consécutives, sans bénéficier d'un temps de pause d'une durée minimale de vingt minutes.
+
+Interface `PauseEquivalenceR314_203_2@v2`. Version applicable à compter du 2007-01-30, sans date de fin connue.
+
+```catala
+déclaration énumération IssuePauseR314_203_2:
+  -- PauseNonApplicableR314_203_2
+  -- PauseNonExigéeR314_203_2
+  -- PauseExigéeEtNonRespectéeR314_203_2
+  -- PauseIndéterminéeR314_203_2
+
+déclaration champ d'application PauseEquivalenceR314_203_2:
+  entrée date_d_application contenu date
+  entrée salarié_sous_régime_d_équivalence_R314_202 contenu optionnel de booléen
+  entrée minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes contenu optionnel de entier
+  résultat issue_pause contenu IssuePauseR314_203_2
+
+champ d'application PauseEquivalenceR314_203_2:
+  # Article R314-203-2, LEGIARTI000006907079 : début de validité de la version.
+  assertion date_d_application >= |2007-01-30|
+
+  # Article R314-203-2, A1 : Sous régime d'équivalence, plus de six heures (360 minutes) consécutives sans pause d'au moins vingt minutes : pause exigée et non respectée ; six heures exactement n'excèdent pas le seuil. Hors régime : non applicable ; régime ou durée inconnus : …
+  définition issue_pause égal à
+    selon salarié_sous_régime_d_équivalence_R314_202 sous forme
+    -- Absent : PauseIndéterminéeR314_203_2
+    -- Présent contenu sous_régime :
+      # Article R314-203-2, A1 : Sous régime d'équivalence, plus de six heures (360 minutes) consécutives sans pause d'au moins vingt minutes : pause exigée et non respectée ; six heures exactement n'excèdent pas le seuil. Hors régime : non applicable ; régime ou durée inconnus : …
+      si non sous_régime alors PauseNonApplicableR314_203_2
+      sinon (selon minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes sous forme
+        -- Absent : PauseIndéterminéeR314_203_2
+        -- Présent contenu minutes :
+          # Article R314-203-2, A1 : Sous régime d'équivalence, plus de six heures (360 minutes) consécutives sans pause d'au moins vingt minutes : pause exigée et non respectée ; six heures exactement n'excèdent pas le seuil. Hors régime : non applicable ; régime ou durée inconnus : …
+          si minutes > 360 alors PauseExigéeEtNonRespectéeR314_203_2
+          sinon PauseNonExigéeR314_203_2)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2SixHeuresExactes:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2SixHeuresExactes:
+  # Cas d'essai synthétique (Article R314-203-2) : 360 minutes n'excèdent pas six heures : pause non exigée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 360
+  assertion (cas.issue_pause = (PauseNonExigéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2N359Minutes:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2N359Minutes:
+  # Cas d'essai synthétique (Article R314-203-2) : Juste sous le seuil : non exigée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 359
+  assertion (cas.issue_pause = (PauseNonExigéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2N361Minutes:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2N361Minutes:
+  # Cas d'essai synthétique (Article R314-203-2) : Une minute au-delà de six heures sans pause de 20 min : exigée et non respectée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 361
+  assertion (cas.issue_pause = (PauseExigéeEtNonRespectéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2LongueSéquence:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2LongueSéquence:
+  # Cas d'essai synthétique (Article R314-203-2) : 720 minutes sans pause suffisante : exigée et non respectée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 720
+  assertion (cas.issue_pause = (PauseExigéeEtNonRespectéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2ZéroMinute:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2ZéroMinute:
+  # Cas d'essai synthétique (Article R314-203-2) : Aucun travail : non exigée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 0
+  assertion (cas.issue_pause = (PauseNonExigéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2HorsRégimeLongueSéquence:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2HorsRégimeLongueSéquence:
+  # Cas d'essai synthétique (Article R314-203-2) : Régime non appliqué : article non applicable même au-delà de six heures.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu faux
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 720
+  assertion (cas.issue_pause = (PauseNonApplicableR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2HorsRégimeDuréeInconnue:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2HorsRégimeDuréeInconnue:
+  # Cas d'essai synthétique (Article R314-203-2) : L'exclusion décide : non applicable malgré durée inconnue.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu faux
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Absent
+  assertion (cas.issue_pause = (PauseNonApplicableR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2RégimeInconnuLongueSéquence:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2RégimeInconnuLongueSéquence:
+  # Cas d'essai synthétique (Article R314-203-2) : Régime non établi : indéterminée, jamais non respectée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Absent
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 720
+  assertion (cas.issue_pause = (PauseIndéterminéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2RégimeInconnuCourteSéquence:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2RégimeInconnuCourteSéquence:
+  # Cas d'essai synthétique (Article R314-203-2) : Régime inconnu et 360 min : non applicable ou non exigée selon le régime, indéterminée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Absent
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 360
+  assertion (cas.issue_pause = (PauseIndéterminéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2DuréeInconnueSousRégime:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2DuréeInconnueSousRégime:
+  # Cas d'essai synthétique (Article R314-203-2) : Durée absente sous régime : indéterminée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Absent
+  assertion (cas.issue_pause = (PauseIndéterminéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2ToutInconnu:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2ToutInconnu:
+  # Cas d'essai synthétique (Article R314-203-2) : Régime et durée inconnus : indéterminée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Absent
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Absent
+  assertion (cas.issue_pause = (PauseIndéterminéeR314_203_2))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleCasCourantNonExigee:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleCasCourantNonExigee:
+  # Cas d'essai synthétique (Article R314-203-2) : Régime d'équivalence, 5 heures sans pause : moins de six heures, pause non exigée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 300
+  assertion (cas.issue_pause = (PauseNonExigéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleBorne359NonExigee:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleBorne359NonExigee:
+  # Cas d'essai synthétique (Article R314-203-2) : 359 minutes : juste sous six heures, pause non exigée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 359
+  assertion (cas.issue_pause = (PauseNonExigéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleBorne360NonExigee:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleBorne360NonExigee:
+  # Cas d'essai synthétique (Article R314-203-2) : 360 minutes exactement : six heures, borne incluse, pause non exigée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 360
+  assertion (cas.issue_pause = (PauseNonExigéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleBorne361ExigeeNonRespectee:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleBorne361ExigeeNonRespectee:
+  # Cas d'essai synthétique (Article R314-203-2) : 361 minutes : au-delà de six heures sans pause, pause exigée et non respectée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 361
+  assertion (cas.issue_pause = (PauseExigéeEtNonRespectéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleNonApplicableHorsRegime:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleNonApplicableHorsRegime:
+  # Cas d'essai synthétique (Article R314-203-2) : Salarié hors du régime d'équivalence : l'article ne s'applique pas, même au-delà de six heures.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu faux
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 500
+  assertion (cas.issue_pause = (PauseNonApplicableR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleNonApplicableDuréeInconnue:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleNonApplicableDuréeInconnue:
+  # Cas d'essai synthétique (Article R314-203-2) : Hors du régime et durée inconnue : non applicable l'emporte, et non indéterminée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu faux
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Absent
+  assertion (cas.issue_pause = (PauseNonApplicableR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleRegimeInconnuIndetermine:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleRegimeInconnuIndetermine:
+  # Cas d'essai synthétique (Article R314-203-2) : Régime non établi, durée connue au-delà de six heures : indéterminée, ni applicable ni exigée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Absent
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Présent contenu 500
+  assertion (cas.issue_pause = (PauseIndéterminéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleDureeInconnueIndeterminee:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleDureeInconnueIndeterminee:
+  # Cas d'essai synthétique (Article R314-203-2) : Salarié du régime mais durée inconnue : indéterminée.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Présent contenu vrai
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Absent
+  assertion (cas.issue_pause = (PauseIndéterminéeR314_203_2))
+
+#[test]
+déclaration champ d'application TestPauseEquivalenceR314_203_2AveugleRienConnuIndetermine:
+  cas champ d'application PauseEquivalenceR314_203_2
+
+champ d'application TestPauseEquivalenceR314_203_2AveugleRienConnuIndetermine:
+  # Cas d'essai synthétique (Article R314-203-2) : Aucune donnée reçue : indéterminée, jamais présumée applicable ni non applicable.
+  définition cas.date_d_application égal à |2007-01-30|
+  définition cas.salarié_sous_régime_d_équivalence_R314_202 égal à Absent
+  définition cas.minutes_de_la_plus_longue_période_de_travail_sans_pause_d_au_moins_vingt_minutes égal à Absent
+  assertion (cas.issue_pause = (PauseIndéterminéeR314_203_2))
+
+```

@@ -1,0 +1,347 @@
+#### Article R314-203|LEGIARTI000006907077
+
+La période de présence en chambre de veille s'étend du coucher au lever des personnes accueillies tels qu'ils sont fixés par les tableaux de service, sans que sa durée puisse excéder douze heures.
+
+Interface `PrésenceEnChambreDeVeilleL314_203@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération EffetDuPlafondL314_203:
+  -- PlafondÉcrête
+  -- PlafondSignalé
+
+déclaration énumération DuréeDePrésenceL314_203:
+  -- DuréeDéterminée contenu entier
+  -- DuréeÀQualifier
+  -- DuréeDonnéeManquante
+
+déclaration champ d'application PrésenceEnChambreDeVeilleL314_203:
+  entrée date_d_application contenu date
+  entrée heure_du_coucher contenu optionnel de entier
+  entrée heure_du_lever contenu optionnel de entier
+  entrée appréciation_effet_du_plafond contenu optionnel de EffetDuPlafondL314_203
+  résultat durée_du_coucher_au_lever contenu optionnel de entier
+  résultat plafond_de_douze_heures_dépassé contenu optionnel de booléen
+  résultat durée_de_présence contenu DuréeDePrésenceL314_203
+  interne écart_coucher_lever contenu optionnel de entier
+  interne écart_minutes contenu entier
+  interne heures_connues contenu booléen
+
+champ d'application PrésenceEnChambreDeVeilleL314_203:
+  # Article R314-203, LEGIARTI000006907077 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R314-203, A1 : La période s'étend du coucher au lever fixés par les tableaux de service : l'écart en minutes entre les deux heures, absent si l'une des deux heures manque.
+  définition écart_coucher_lever égal à
+    selon heure_du_coucher sous forme
+    -- Présent contenu coucher : (selon heure_du_lever sous forme
+      -- Présent contenu lever : Présent contenu (lever - coucher)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R314-203, A1 : Écart en minutes quand les deux heures sont connues, 0 sinon (valeur sans effet, gardée par heures_connues).
+  définition écart_minutes égal à
+    selon écart_coucher_lever sous forme
+    -- Présent contenu écart : écart
+    # Article R314-203, A1 : Écart en minutes quand les deux heures sont connues, 0 sinon (valeur sans effet, gardée par heures_connues).
+    -- Absent : 0
+
+  # Article R314-203, A1 : Les deux heures des tableaux de service sont-elles connues ?
+  définition heures_connues égal à
+    selon écart_coucher_lever sous forme
+    -- Présent contenu écart : vrai
+    -- Absent : faux
+
+  # Article R314-203, A1 : La durée du coucher au lever est cet écart, sans écrêtage : le plafond ne modifie pas la mesure de l'intervalle.
+  définition durée_du_coucher_au_lever égal à écart_coucher_lever
+
+  # Article R314-203, A1 : « Sans que sa durée puisse excéder douze heures » : le dépassement est strict, 720 minutes exactement n'excède pas douze heures.
+  définition plafond_de_douze_heures_dépassé égal à
+    selon écart_coucher_lever sous forme
+    -- Présent contenu écart : Présent contenu (écart > 720)
+    -- Absent : Absent
+
+  # Article R314-203, A1 : À 720 minutes ou moins les deux lectures du plafond coïncident ; au-delà, l'effet du plafond (écrêtage ou simple signalement) n'est pas tranché par le texte et dépend de l'appréciation reçue, absente elle laisse la durée à qualifier ; une heure manquante …
+  définition durée_de_présence égal à
+    si non heures_connues alors DuréeDonnéeManquante
+    sinon si écart_minutes <= 720 alors DuréeDéterminée contenu écart_minutes
+    sinon (selon appréciation_effet_du_plafond sous forme
+      -- Présent contenu effet : (selon effet sous forme
+        # Article R314-203, A1 : À 720 minutes ou moins les deux lectures du plafond coïncident ; au-delà, l'effet du plafond (écrêtage ou simple signalement) n'est pas tranché par le texte et dépend de l'appréciation reçue, absente elle laisse la durée à qualifier ; une heure manquante …
+        -- PlafondÉcrête : DuréeDéterminée contenu 720
+        -- PlafondSignalé : DuréeDéterminée contenu écart_minutes)
+      -- Absent : DuréeÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203NuitOrdinaireSousLePlafond:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203NuitOrdinaireSousLePlafond:
+  # Cas d'essai synthétique (Article R314-203) : 21 h (1260) à 7 h le lendemain (1860) : 600 minutes, sous douze heures, durée déterminée 600 même sans appréciation.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1860
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 600))
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 600))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203N719MinutesJusteSousLaBorne:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203N719MinutesJusteSousLaBorne:
+  # Cas d'essai synthétique (Article R314-203) : 1260 à 1979 : 719 minutes, pas de dépassement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1979
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 719))
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 719))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203N720MinutesExactementNonExcédées:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203N720MinutesExactementNonExcédées:
+  # Cas d'essai synthétique (Article R314-203) : Réfutation de la borne : « excéder » est strict, 720 minutes ne dépasse pas le plafond et les deux lectures donnent 720 sans appréciation.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1980
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 720))
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 720))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203N721MinutesDépassent:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203N721MinutesDépassent:
+  # Cas d'essai synthétique (Article R314-203) : 1260 à 1981 : 721 minutes excèdent douze heures ; sans appréciation la durée est à qualifier, pas écrêtée d'office.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1981
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_de_présence = (DuréeÀQualifier))
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 721))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203DépassementÉcrêtéSelonAppréciation:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203DépassementÉcrêtéSelonAppréciation:
+  # Cas d'essai synthétique (Article R314-203) : 1230 à 1980 : 750 minutes ; lecture écrêtage reçue, durée retenue 720 mais écart mesuré 750 et dépassement vrai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1230
+  définition cas.heure_du_lever égal à Présent contenu 1980
+  définition cas.appréciation_effet_du_plafond égal à Présent contenu PlafondÉcrête
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 720))
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 750))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203DépassementSignaléSelonAppréciation:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203DépassementSignaléSelonAppréciation:
+  # Cas d'essai synthétique (Article R314-203) : Même cas 750 minutes ; lecture signalement reçue, durée réelle 750 conservée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1230
+  définition cas.heure_du_lever égal à Présent contenu 1980
+  définition cas.appréciation_effet_du_plafond égal à Présent contenu PlafondSignalé
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 750))
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 750))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AppréciationSansEffetSousLePlafond:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AppréciationSansEffetSousLePlafond:
+  # Cas d'essai synthétique (Article R314-203) : Réfutation : sous le plafond, même une appréciation d'écrêtage ne réduit pas une durée de 600 minutes.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1860
+  définition cas.appréciation_effet_du_plafond égal à Présent contenu PlafondÉcrête
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 600))
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 600))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203PériodeVide:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203PériodeVide:
+  # Cas d'essai synthétique (Article R314-203) : Coucher et lever à la même minute : écart 0, aucun dépassement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1260
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 0))
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 0))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203CoucherManquant:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203CoucherManquant:
+  # Cas d'essai synthétique (Article R314-203) : Sans heure de coucher des tableaux, aucune durée ne peut être calculée : donnée manquante, sorties absentes.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Absent
+  définition cas.heure_du_lever égal à Présent contenu 1860
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_de_présence = (DuréeDonnéeManquante))
+  assertion (cas.durée_du_coucher_au_lever = (Absent))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Absent))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203LeverManquantMalgréAppréciation:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203LeverManquantMalgréAppréciation:
+  # Cas d'essai synthétique (Article R314-203) : Réfutation : une appréciation du plafond ne supplée pas l'heure de lever manquante.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Absent
+  définition cas.appréciation_effet_du_plafond égal à Présent contenu PlafondÉcrête
+  assertion (cas.durée_de_présence = (DuréeDonnéeManquante))
+  assertion (cas.durée_du_coucher_au_lever = (Absent))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Absent))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203DeuxHeuresManquantes:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203DeuxHeuresManquantes:
+  # Cas d'essai synthétique (Article R314-203) : Les deux absences donnent le même état de donnée manquante.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Absent
+  définition cas.heure_du_lever égal à Absent
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_de_présence = (DuréeDonnéeManquante))
+  assertion (cas.durée_du_coucher_au_lever = (Absent))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDouzeHeuresExactement:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDouzeHeuresExactement:
+  # Cas d'essai synthétique (Article R314-203) : Coucher à 21 h, lever à 9 h le lendemain : 720 minutes, soit douze heures. Le verbe « excéder » est strict : le plafond n'est pas dépassé, la lecture du plafond ne joue pas.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1980
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 720))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu faux))
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 720))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDouzeHeuresMoinsUneMinute:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDouzeHeuresMoinsUneMinute:
+  # Cas d'essai synthétique (Article R314-203) : Coucher à 21 h, lever à 8 h 59 le lendemain : 719 minutes, en dessous du plafond.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1979
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 719))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu faux))
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 719))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDouzeHeuresEtUneMinuteLectureÉcrêtée:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDouzeHeuresEtUneMinuteLectureÉcrêtée:
+  # Cas d'essai synthétique (Article R314-203) : Coucher à 21 h, lever à 9 h 01 le lendemain : 721 minutes, au-dessus du plafond. Lecture écrête : la durée retenue est limitée à 720.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1981
+  définition cas.appréciation_effet_du_plafond égal à Présent contenu PlafondÉcrête
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 721))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu vrai))
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 720))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDouzeHeuresEtUneMinuteLectureSignalée:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDouzeHeuresEtUneMinuteLectureSignalée:
+  # Cas d'essai synthétique (Article R314-203) : Même période de 721 minutes, lecture signalée : la durée retenue reste l'intervalle réel, le dépassement est signalé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1981
+  définition cas.appréciation_effet_du_plafond égal à Présent contenu PlafondSignalé
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 721))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu vrai))
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 721))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDépassementSansLectureChoisie:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDépassementSansLectureChoisie:
+  # Cas d'essai synthétique (Article R314-203) : Coucher à 20 h 30, lever à 9 h le lendemain : 750 minutes. Sans lecture choisie, la durée reste à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1230
+  définition cas.heure_du_lever égal à Présent contenu 1980
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 750))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu vrai))
+  assertion (cas.durée_de_présence = (DuréeÀQualifier))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleHeureDeLeverInconnue:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleHeureDeLeverInconnue:
+  # Cas d'essai synthétique (Article R314-203) : Heure de lever non reçue : la durée est manquante, sans être réduite à zéro ni au plafond.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Absent
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_du_coucher_au_lever = (Absent))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Absent))
+  assertion (cas.durée_de_présence = (DuréeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDeuxHeuresInconnues:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AveugleDeuxHeuresInconnues:
+  # Cas d'essai synthétique (Article R314-203) : Ni coucher ni lever reçus : le même état de donnée manquante est produit, aucune absence ne cache une autre.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Absent
+  définition cas.heure_du_lever égal à Absent
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_du_coucher_au_lever = (Absent))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Absent))
+  assertion (cas.durée_de_présence = (DuréeDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestPrésenceEnChambreDeVeilleL314_203AveuglePériodeVide:
+  cas champ d'application PrésenceEnChambreDeVeilleL314_203
+
+champ d'application TestPrésenceEnChambreDeVeilleL314_203AveuglePériodeVide:
+  # Cas d'essai synthétique (Article R314-203) : Coucher et lever à la même heure : aucune durée, zéro reste une valeur présente et le plafond n'est pas dépassé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.heure_du_coucher égal à Présent contenu 1260
+  définition cas.heure_du_lever égal à Présent contenu 1260
+  définition cas.appréciation_effet_du_plafond égal à Absent
+  assertion (cas.durée_du_coucher_au_lever = (Présent contenu 0))
+  assertion (cas.plafond_de_douze_heures_dépassé = (Présent contenu faux))
+  assertion (cas.durée_de_présence = (DuréeDéterminée contenu 0))
+
+```
