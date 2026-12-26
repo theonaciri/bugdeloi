@@ -1,0 +1,685 @@
+#### Article D423-27|LEGIARTI000018261064
+
+Lorsque, dans le cas prévu à l'article L. 423-34, un assistant familial envisage l'exercice d'une autre activité, il doit adresser sa demande à son employeur par lettre recommandée avec avis de réception. La réponse de l'employeur doit être communiquée à l'assistant familial dans un délai d'un mois à compter de la date de réception de l'avis de réception de la demande écrite de l'assistant familial. Le refus de l'employeur doit être motivé.
+
+Interface `RéponseEmployeurAutreActivité@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LectureAjoutUnMois:
+  -- DernierJourDuMoisCible
+  -- PremierJourDuMoisSuivant
+  -- LectureNonChoisie
+
+déclaration énumération RespectDélaiRéponse:
+  -- RéponseDansLeDélai
+  -- RéponseHorsDélai
+  -- RéponseÀQualifier
+
+déclaration champ d'application RéponseEmployeurAutreActivité:
+  entrée date_d_application contenu date
+  entrée date_de_réception_de_l_avis_de_réception contenu optionnel de date
+  entrée date_de_communication_de_la_réponse contenu optionnel de date
+  entrée refus_de_l_employeur contenu booléen
+  entrée motivation_présente contenu booléen
+  entrée appréciation_lecture_de_l_ajout_d_un_mois contenu LectureAjoutUnMois
+  résultat date_limite_de_réponse contenu optionnel de date
+  résultat réponse_dans_le_délai contenu RespectDélaiRéponse
+  résultat refus_motivé contenu optionnel de booléen
+  interne reception_connue contenu booléen
+  interne reception_date contenu date
+  interne reponse_connue contenu booléen
+  interne reponse_date contenu date
+  interne limite_basse contenu date
+  interne quantieme_absent contenu booléen
+  interne limite_haute contenu date
+  interne lecture_dernier contenu booléen
+  interne lecture_premier contenu booléen
+  interne limite_choisie contenu date
+
+champ d'application RéponseEmployeurAutreActivité:
+  # Article D423-27, LEGIARTI000018261064 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-27, A1.2 : La date de réception de l'avis de réception est connue seulement si elle est établie.
+  définition reception_connue égal à
+    selon date_de_réception_de_l_avis_de_réception sous forme
+    -- Présent contenu d : vrai
+    -- Absent : faux
+
+  # Article D423-27, A1.2 : Date de réception de l'avis, date de calcul seulement quand elle n'est pas établie.
+  définition reception_date égal à
+    selon date_de_réception_de_l_avis_de_réception sous forme
+    -- Présent contenu d : d
+    # Article D423-27, A1.2 : Date de réception de l'avis, date de calcul seulement quand elle n'est pas établie.
+    -- Absent : |2000-01-01|
+
+  # Article D423-27, A1.2 : La date de communication de la réponse est connue seulement si une réponse est établie.
+  définition reponse_connue égal à
+    selon date_de_communication_de_la_réponse sous forme
+    -- Présent contenu d : vrai
+    -- Absent : faux
+
+  # Article D423-27, A1.2 : Date de communication de la réponse, date de calcul seulement quand elle n'est pas établie.
+  définition reponse_date égal à
+    selon date_de_communication_de_la_réponse sous forme
+    -- Présent contenu d : d
+    # Article D423-27, A1.2 : Date de communication de la réponse, date de calcul seulement quand elle n'est pas établie.
+    -- Absent : |2000-01-01|
+
+  # Article D423-27, A1.2 : Un mois après la réception, arrondi au dernier jour du mois cible quand le quantième n'y existe pas.
+  définition limite_basse égal à Date.ajout_arrondi_inférieur de reception_date, 1 mois
+
+  # Article D423-27, A1.2 : Le quantième est absent un mois plus tard quand revenir d'un mois depuis la limite basse ne redonne pas la date de réception.
+  définition quantieme_absent égal à (Date.soustraction_arrondi_inférieur de limite_basse, 1 mois) != reception_date
+
+  # Article D423-27, A1.2 : Lecture du premier jour du mois suivant : le lendemain du dernier jour du mois cible quand le quantième est absent.
+  définition limite_haute égal à Date.ajout_arrondi_inférieur de limite_basse, 1 jour
+
+  # Article D423-27, A1.2 : Lecture du dernier jour du mois cible choisie pour le quantième absent.
+  définition lecture_dernier égal à appréciation_lecture_de_l_ajout_d_un_mois = DernierJourDuMoisCible
+
+  # Article D423-27, A1.2 : Lecture du premier jour du mois suivant choisie pour le quantième absent.
+  définition lecture_premier égal à appréciation_lecture_de_l_ajout_d_un_mois = PremierJourDuMoisSuivant
+
+  # Article D423-27, A1.2 : Limite selon la lecture choisie, limite basse par défaut quand les lectures concordent ou ne sont pas tranchées.
+  définition limite_choisie égal à
+    si lecture_premier et quantieme_absent alors limite_haute
+    sinon limite_basse
+
+  # Article D423-27, A1.2 : Date limite d'un mois, jour compris ; absente si la réception est inconnue ou si le quantième est absent sans lecture choisie.
+  définition date_limite_de_réponse égal à
+    si non reception_connue alors Absent
+    sinon si quantieme_absent et non lecture_dernier et non lecture_premier alors Absent
+    sinon Présent contenu limite_choisie
+
+  # Article D423-27, A1.2 : Réponse dans le délai si communiquée au plus tard à la limite, hors délai après ; à qualifier si une date manque, si la réponse précède la réception, ou si elle tombe entre les deux lectures non tranchées du quantième absent, les cas concordants restant …
+  définition réponse_dans_le_délai égal à
+    si non reception_connue ou non reponse_connue ou reponse_date < reception_date alors RéponseÀQualifier
+    sinon si quantieme_absent et non lecture_dernier et non lecture_premier alors (si reponse_date <= limite_basse alors RéponseDansLeDélai sinon si reponse_date > limite_haute alors RéponseHorsDélai sinon RéponseÀQualifier)
+    sinon si reponse_date <= limite_choisie alors RéponseDansLeDélai
+    sinon RéponseHorsDélai
+
+  # Article D423-27, A1.3 : Le refus de l'employeur doit être motivé ; sans refus, aucune motivation n'est exigée et la sortie est absente.
+  définition refus_motivé égal à
+    si refus_de_l_employeur alors Présent contenu motivation_présente
+    sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRéponseAuDernierJour:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRéponseAuDernierJour:
+  # Cas d'essai synthétique (Article D423-27) : AR le 15 janvier, limite le 15 février, réponse le 15 février : jour limite compris, dans le délai d'un mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRéponseLaVeilleDeLaLimite:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRéponseLaVeilleDeLaLimite:
+  # Cas d'essai synthétique (Article D423-27) : Réponse le 14 février pour une limite au 15 février : dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-14|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRéponseLeLendemainDeLaLimite:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRéponseLeLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article D423-27) : Réponse le 16 février pour une limite au 15 février : hors délai d'un jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-16|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseHorsDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéN31JanvierLectureDernierJour:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéN31JanvierLectureDernierJour:
+  # Cas d'essai synthétique (Article D423-27) : AR le 31 janvier 2026, lecture dernier jour du mois cible : limite le 28 février, réponse ce jour-là dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-28|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-28|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéN31JanvierDernierJourDépassé:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéN31JanvierDernierJourDépassé:
+  # Cas d'essai synthétique (Article D423-27) : Même lecture, réponse le 1er mars : après la limite du 28 février, hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-01|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-28|))
+  assertion (cas.réponse_dans_le_délai = (RéponseHorsDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéN31JanvierLecturePremierJour:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéN31JanvierLecturePremierJour:
+  # Cas d'essai synthétique (Article D423-27) : AR le 31 janvier, lecture premier jour du mois suivant : limite le 1er mars, réponse ce jour-là dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-01|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-03-01|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéN31JanvierPremierJourDépassé:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéN31JanvierPremierJourDépassé:
+  # Cas d'essai synthétique (Article D423-27) : Même lecture, réponse le 2 mars : après la limite du 1er mars, hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-02|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-03-01|))
+  assertion (cas.réponse_dans_le_délai = (RéponseHorsDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéN31JanvierSansLectureRéponse28Février:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéN31JanvierSansLectureRéponse28Février:
+  # Cas d'essai synthétique (Article D423-27) : Sans lecture choisie, limite absente, mais réponse le 28 février dans le délai sous les deux lectures : réponse ferme dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-28|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéN31JanvierSansLectureRéponse1erMars:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéN31JanvierSansLectureRéponse1erMars:
+  # Cas d'essai synthétique (Article D423-27) : Sans lecture choisie, réponse le 1er mars entre les deux limites possibles : à qualifier, limite absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-01|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéN31JanvierSansLectureRéponse2Mars:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéN31JanvierSansLectureRéponse2Mars:
+  # Cas d'essai synthétique (Article D423-27) : Sans lecture choisie, réponse le 2 mars hors délai sous les deux lectures : hors délai ferme, limite absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-02|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseHorsDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRéceptionInconnue:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRéceptionInconnue:
+  # Cas d'essai synthétique (Article D423-27) : Date de réception de l'AR inconnue : aucune limite calculable et respect du délai à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Absent
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRéponseAbsente:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRéponseAbsente:
+  # Cas d'essai synthétique (Article D423-27) : Aucune réponse établie : limite au 15 février connue, mais respect du délai à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Absent
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRéponseAvantRéception:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRéponseAvantRéception:
+  # Cas d'essai synthétique (Article D423-27) : Réponse datée du 10 janvier avant la réception de l'AR le 15 janvier : incohérente, à qualifier plutôt que dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-01-10|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRefusMotivé:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRefusMotivé:
+  # Cas d'essai synthétique (Article D423-27) : Refus de l'employeur avec motivation présente : refus motivé vrai, dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à vrai
+  définition cas.motivation_présente égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRefusNonMotivé:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRefusNonMotivé:
+  # Cas d'essai synthétique (Article D423-27) : Refus de l'employeur sans motivation : le refus doit être motivé, refus motivé faux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à vrai
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéN31JanvierBissextileDernierJour:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéN31JanvierBissextileDernierJour:
+  # Cas d'essai synthétique (Article D423-27) : AR le 31 janvier 2024, année bissextile, lecture dernier jour : limite le 29 février 2024, réponse ce jour-là dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2024-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2024-02-29|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2024-02-29|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéDernierJourOrdinaire:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéDernierJourOrdinaire:
+  # Cas d'essai synthétique (Article D423-27) : Avis reçu le 15 janvier 2026, réponse communiquée le 15 février : un mois exactement, donc dans le délai, et ce n'est pas un refus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéLendemainDeLaLimite:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéLendemainDeLaLimite:
+  # Cas d'essai synthétique (Article D423-27) : Avis reçu le 15 janvier 2026, réponse le 16 février : un jour après l'expiration du délai d'un mois, donc hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-16|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseHorsDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéQuantièmeAbsentLectureBasse:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéQuantièmeAbsentLectureBasse:
+  # Cas d'essai synthétique (Article D423-27) : Avis reçu le 31 janvier 2026 et lecture du dernier jour du mois cible : la limite est le 28 février et une réponse ce jour-là est dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-28|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-28|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéQuantièmeAbsentLectureHaute:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéQuantièmeAbsentLectureHaute:
+  # Cas d'essai synthétique (Article D423-27) : Avis reçu le 31 janvier 2026 et lecture du premier jour du mois suivant : la limite est le 1er mars et une réponse ce jour-là est dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-01|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-03-01|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéAprèsLectureHaute:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéAprèsLectureHaute:
+  # Cas d'essai synthétique (Article D423-27) : Avis reçu le 31 janvier 2026, lecture haute au 1er mars : une réponse le 2 mars dépasse même cette lecture, donc hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-02|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-03-01|))
+  assertion (cas.réponse_dans_le_délai = (RéponseHorsDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéNonChoisieMaisRéponseTôt:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéNonChoisieMaisRéponseTôt:
+  # Cas d'essai synthétique (Article D423-27) : Sans lecture choisie, une réponse le 28 février après un avis du 31 janvier est dans le délai dans les deux lectures, bien que la date limite reste indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-28|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéNonChoisieRéponseLitigieuse:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéNonChoisieRéponseLitigieuse:
+  # Cas d'essai synthétique (Article D423-27) : Sans lecture choisie, une réponse le 1er mars après un avis du 31 janvier est dans le délai selon une lecture et hors délai selon l'autre : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-01|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéNonChoisieRéponseTardive:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéNonChoisieRéponseTardive:
+  # Cas d'essai synthétique (Article D423-27) : Sans lecture choisie, une réponse le 2 mars après un avis du 31 janvier dépasse les deux lectures possibles du délai d'un mois : hors délai certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-02|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseHorsDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéAvisInconnuRefusNonMotivé:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéAvisInconnuRefusNonMotivé:
+  # Cas d'essai synthétique (Article D423-27) : La date de réception de l'avis n'est pas établie : le délai ne peut pas être jugé, mais le refus non motivé est établi comme tel.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Absent
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à vrai
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRéponseNonÉtablie:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRéponseNonÉtablie:
+  # Cas d'essai synthétique (Article D423-27) : Avis reçu le 15 janvier 2026 mais aucune date de communication établie : la limite est le 15 février et le respect du délai reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Absent
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéAnnéeBissextile:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéAnnéeBissextile:
+  # Cas d'essai synthétique (Article D423-27) : Avis reçu le 31 janvier 2024, lecture basse : février 2024 compte 29 jours, la limite est donc le 29 février et la réponse ce jour-là est dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2024-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2024-02-29|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2024-02-29|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéReponseCouranteDansLeDelaiRefusMotive:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéReponseCouranteDansLeDelaiRefusMotive:
+  # Cas d'essai synthétique (Article D423-27) : AR reçu le 15 janvier, réponse communiquée le 14 février : limite le 15 février, réponse dans le délai ; refus motivé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-14|
+  définition cas.refus_de_l_employeur égal à vrai
+  définition cas.motivation_présente égal à vrai
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéLimiteExacteJourCompris:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéLimiteExacteJourCompris:
+  # Cas d'essai synthétique (Article D423-27) : Réponse communiquée le jour même de la limite : le jour limite est compris, dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéLendemainDeLaLimiteHorsDelai:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéLendemainDeLaLimiteHorsDelai:
+  # Cas d'essai synthétique (Article D423-27) : Réponse communiquée le lendemain de la limite : hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-16|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseHorsDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéFinDeMoisLectureDernierJour:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéFinDeMoisLectureDernierJour:
+  # Cas d'essai synthétique (Article D423-27) : AR reçu le 31 janvier, lecture du dernier jour du mois : limite le 28 février 2026 ; réponse le 20 février, dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-20|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à DernierJourDuMoisCible
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-28|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéFinDeMoisLecturePremierJourSuivant:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéFinDeMoisLecturePremierJourSuivant:
+  # Cas d'essai synthétique (Article D423-27) : AR reçu le 31 janvier, lecture du premier jour du mois suivant : limite le 1er mars 2026 ; réponse le 1er mars, dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-01|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à PremierJourDuMoisSuivant
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-03-01|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéFinDeMoisSansLectureAQualifier:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéFinDeMoisSansLectureAQualifier:
+  # Cas d'essai synthétique (Article D423-27) : AR reçu le 31 janvier sans lecture choisie : pas de limite calculée, réponse à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-31|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-03-01|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéAvisDeReceptionInconnuAQualifier:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéAvisDeReceptionInconnuAQualifier:
+  # Cas d'essai synthétique (Article D423-27) : Date de réception de l'AR non reçue : pas de limite, réponse à qualifier, et non hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Absent
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Absent))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéReponseNonCommuniqueeAQualifier:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéReponseNonCommuniqueeAQualifier:
+  # Cas d'essai synthétique (Article D423-27) : AR reçu le 15 janvier, mais aucune réponse communiquée : la limite est calculée, le respect du délai reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Absent
+  définition cas.refus_de_l_employeur égal à faux
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseÀQualifier))
+  assertion (cas.refus_motivé = (Absent))
+
+#[test]
+déclaration champ d'application TestRéponseEmployeurAutreActivitéRefusNonMotive:
+  cas champ d'application RéponseEmployeurAutreActivité
+
+champ d'application TestRéponseEmployeurAutreActivitéRefusNonMotive:
+  # Cas d'essai synthétique (Article D423-27) : Refus communiqué dans le délai mais non motivé : le refus n'est pas motivé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_réception_de_l_avis_de_réception égal à Présent contenu |2026-01-15|
+  définition cas.date_de_communication_de_la_réponse égal à Présent contenu |2026-02-15|
+  définition cas.refus_de_l_employeur égal à vrai
+  définition cas.motivation_présente égal à faux
+  définition cas.appréciation_lecture_de_l_ajout_d_un_mois égal à LectureNonChoisie
+  assertion (cas.date_limite_de_réponse = (Présent contenu |2026-02-15|))
+  assertion (cas.réponse_dans_le_délai = (RéponseDansLeDélai))
+  assertion (cas.refus_motivé = (Présent contenu faux))
+
+```
