@@ -1,0 +1,647 @@
+#### Article D6222-42|LEGIARTI000025072973
+
+Une carte d'étudiant des métiers est délivrée à l'apprenti par le centre qui assure sa formation dans les trente jours qui suivent l'inscription par le centre de formation d'apprentis. En cas de rupture du contrat d'apprentissage, la carte est remise à l'établissement de formation, qui assure sa destruction.
+
+Interface `TravD6222_42@v2`. Version applicable à compter du 2011-12-30, sans date de fin connue.
+
+```catala
+déclaration énumération TravD6222_42FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération TravD6222_42D622242IssueDélivrance:
+  -- CarteDansLeDélai
+  -- CarteHorsDélai
+
+déclaration énumération TravD6222_42D622242IssueRestitution:
+  -- CarteRestituée
+  -- CarteNonRestituée
+  -- AucuneCarteÀRestituer
+  -- RestitutionSansObjet
+
+déclaration énumération TravD6222_42IssueDateLimiteDeDélivrance:
+  -- DateLimiteDeDélivranceDéterminé contenu date
+  -- DateLimiteDeDélivranceHorsChamp
+  -- DateLimiteDeDélivranceDonnéeManquante
+  -- DateLimiteDeDélivranceÀQualifier
+
+déclaration énumération TravD6222_42IssueIssueDélivrance:
+  -- IssueDélivranceDéterminé contenu TravD6222_42D622242IssueDélivrance
+  -- IssueDélivranceHorsChamp
+  -- IssueDélivranceDonnéeManquante
+  -- IssueDélivranceÀQualifier
+
+déclaration énumération TravD6222_42IssueIssueRestitution:
+  -- IssueRestitutionDéterminé contenu TravD6222_42D622242IssueRestitution
+  -- IssueRestitutionHorsChamp
+  -- IssueRestitutionDonnéeManquante
+  -- IssueRestitutionÀQualifier
+
+déclaration énumération TravD6222_42IssueDestructionDueParLÉtablissement:
+  -- DestructionDueParLÉtablissementDéterminé contenu booléen
+  -- DestructionDueParLÉtablissementHorsChamp
+  -- DestructionDueParLÉtablissementDonnéeManquante
+  -- DestructionDueParLÉtablissementÀQualifier
+
+déclaration énumération TravD6222_42Lecture1:
+  -- JourInscriptionHorsDélai
+  -- JourInscriptionDansLeDélai
+
+déclaration champ d'application TravD6222_42:
+  entrée date_d_application contenu date
+  entrée inscription_par_le_centre_de_formation_d_apprentis contenu TravD6222_42FaitDaté
+  entrée délivrance_de_la_carte contenu TravD6222_42FaitDaté
+  entrée contrat_d_apprentissage_rompu contenu optionnel de booléen
+  entrée carte_remise_à_l_établissement_de_formation contenu optionnel de booléen
+  entrée appréciation_lecture_1 contenu optionnel de TravD6222_42Lecture1
+  résultat date_limite_de_délivrance contenu TravD6222_42IssueDateLimiteDeDélivrance
+  résultat issue_délivrance contenu TravD6222_42IssueIssueDélivrance
+  résultat issue_restitution contenu TravD6222_42IssueIssueRestitution
+  résultat destruction_due_par_l_établissement contenu TravD6222_42IssueDestructionDueParLÉtablissement
+  interne inscription_date contenu optionnel de date
+  interne inscription_non_accomplie contenu booléen
+  interne délivrance_date contenu optionnel de date
+  interne délivrance_non_accomplie contenu booléen
+  interne limite_date contenu optionnel de date
+
+champ d'application TravD6222_42:
+  # Article D6222-42, LEGIARTI000025072973 : début de validité de la version.
+  assertion date_d_application >= |2011-12-30|
+
+  # Article D6222-42, A1.1 : L'inscription par le centre de formation d'apprentis est le point de départ du délai de trente jours ; une inscription datée après la date appréciée n'est pas encore accomplie à cette date.
+  définition inscription_date égal à
+    selon inscription_par_le_centre_de_formation_d_apprentis sous forme
+    -- FaitLe contenu d : (si d <= date_d_application alors Présent contenu d sinon Absent)
+    -- n'importe quel : Absent
+
+  # Article D6222-42, A1.1 : Sans inscription accomplie à la date appréciée, le délai de délivrance ne court pas ; une inscription à date inconnue ou non renseignée n'est pas une inscription non accomplie.
+  définition inscription_non_accomplie égal à
+    selon inscription_par_le_centre_de_formation_d_apprentis sous forme
+    -- FaitNonAccompli : vrai
+    -- FaitLe contenu d : d > date_d_application
+    -- n'importe quel : faux
+
+  # Article D6222-42, A1.1 : La délivrance de la carte datée après la date appréciée n'est pas encore accomplie à cette date : la carte n'existe pas encore.
+  définition délivrance_date égal à
+    selon délivrance_de_la_carte sous forme
+    -- FaitLe contenu d : (si d <= date_d_application alors Présent contenu d sinon Absent)
+    -- n'importe quel : Absent
+
+  # Article D6222-42, A1.1, A1.2 : Une carte non délivrée, ou délivrée seulement après la date appréciée, n'existe pas encore à cette date ; une délivrance à date inconnue ou non renseignée n'est pas une non-délivrance établie.
+  définition délivrance_non_accomplie égal à
+    selon délivrance_de_la_carte sous forme
+    -- FaitNonAccompli : vrai
+    -- FaitLe contenu d : d > date_d_application
+    -- n'importe quel : faux
+
+  # Article D6222-42, A1.1 : La carte est délivrée dans les trente jours qui suivent l'inscription : la date limite est l'inscription augmentée de trente jours, le trentième jour étant à temps.
+  définition limite_date égal à
+    selon inscription_date sous forme
+    -- Présent contenu i : Présent contenu (Date.ajout_arrondi_inférieur de i, 30 jour)
+    -- Absent : Absent
+
+  # Article D6222-42, A1.1 : Date limite trente jours après l'inscription ; sans inscription, hors champ ; inscription inconnue, donnée manquante, jamais une date inventée.
+  définition date_limite_de_délivrance égal à
+    si inscription_non_accomplie alors DateLimiteDeDélivranceHorsChamp
+    sinon selon limite_date sous forme
+    -- Présent contenu limite : DateLimiteDeDélivranceDéterminé contenu limite
+    -- Absent : DateLimiteDeDélivranceDonnéeManquante
+
+  # Article D6222-42, A1.1 : Délivrée après l'inscription et au plus tard le trentième jour : dans le délai ; après la limite, ou non délivrée alors que le délai est écoulé : hors délai ; non délivrée pendant que le délai court, ou délivrance inconnue : donnée manquante ; délivrance …
+  définition issue_délivrance égal à
+    si inscription_non_accomplie alors IssueDélivranceHorsChamp
+    sinon selon inscription_date sous forme
+    -- Absent : IssueDélivranceDonnéeManquante
+    -- Présent contenu i : (selon limite_date sous forme
+      -- Absent : IssueDélivranceDonnéeManquante
+      -- Présent contenu limite : (selon délivrance_date sous forme
+        -- Présent contenu d : (si d < i alors IssueDélivranceHorsChamp
+          # Article D6222-42, A1.1 : Délivrée après l'inscription et au plus tard le trentième jour : dans le délai ; après la limite, ou non délivrée alors que le délai est écoulé : hors délai ; non délivrée pendant que le délai court, ou délivrance inconnue : donnée manquante ; délivrance …
+          sinon si d = i alors (selon appréciation_lecture_1 sous forme
+            -- Présent contenu lecture : (selon lecture sous forme
+              -- JourInscriptionHorsDélai : IssueDélivranceDéterminé contenu CarteHorsDélai
+              -- JourInscriptionDansLeDélai : IssueDélivranceDéterminé contenu CarteDansLeDélai)
+            -- Absent : IssueDélivranceÀQualifier)
+          sinon si d <= limite alors IssueDélivranceDéterminé contenu CarteDansLeDélai
+          sinon IssueDélivranceDéterminé contenu CarteHorsDélai)
+        -- Absent : (si délivrance_non_accomplie alors (si date_d_application > limite alors IssueDélivranceDéterminé contenu CarteHorsDélai sinon IssueDélivranceDonnéeManquante) sinon IssueDélivranceDonnéeManquante)))
+
+  # Article D6222-42, A1.2 : En cas de rupture du contrat d'apprentissage, la carte est remise à l'établissement de formation : contrat non rompu, restitution sans objet ; rompu et carte remise, restituée, sauf carte inexistante à la date appréciée, donnée impossible hors champ ; …
+  définition issue_restitution égal à
+    selon contrat_d_apprentissage_rompu sous forme
+    -- Présent contenu rompu : (si non rompu alors IssueRestitutionDéterminé contenu RestitutionSansObjet
+      sinon selon carte_remise_à_l_établissement_de_formation sous forme
+      -- Présent contenu remise : (si remise alors (si délivrance_non_accomplie alors IssueRestitutionHorsChamp sinon IssueRestitutionDéterminé contenu CarteRestituée)
+        sinon selon délivrance_date sous forme
+        -- Présent contenu d : IssueRestitutionDéterminé contenu CarteNonRestituée
+        -- Absent : (si délivrance_non_accomplie alors IssueRestitutionDéterminé contenu AucuneCarteÀRestituer sinon IssueRestitutionDonnéeManquante))
+      -- Absent : (si délivrance_non_accomplie alors IssueRestitutionDéterminé contenu AucuneCarteÀRestituer sinon IssueRestitutionDonnéeManquante))
+    -- Absent : IssueRestitutionDonnéeManquante
+
+  # Article D6222-42, A1.2 : L'établissement de formation assure la destruction de la carte qui lui est remise à la rupture du contrat : destruction due si contrat rompu et carte remise, non due si la carte n'a pas été remise ou n'existe pas, hors champ si le contrat n'est pas rompu …
+  définition destruction_due_par_l_établissement égal à
+    selon contrat_d_apprentissage_rompu sous forme
+    -- Présent contenu rompu : (si non rompu alors DestructionDueParLÉtablissementHorsChamp
+      sinon selon carte_remise_à_l_établissement_de_formation sous forme
+      -- Présent contenu remise : (si remise alors (si délivrance_non_accomplie alors DestructionDueParLÉtablissementHorsChamp sinon DestructionDueParLÉtablissementDéterminé contenu vrai) sinon DestructionDueParLÉtablissementDéterminé contenu faux)
+      -- Absent : (si délivrance_non_accomplie alors DestructionDueParLÉtablissementDéterminé contenu faux sinon DestructionDueParLÉtablissementDonnéeManquante))
+    -- Absent : DestructionDueParLÉtablissementDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravD6222_42DélivranceDansLeDélai:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DélivranceDansLeDélai:
+  # Cas d'essai synthétique (Article D6222-42) : Inscription 1er mars, carte délivrée le 15 mars, appréciée le 20 mars, contrat non rompu : limite 31 mars, dans le délai, restitution sans objet.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-15|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DélivranceLeTrentièmeJour:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DélivranceLeTrentièmeJour:
+  # Cas d'essai synthétique (Article D6222-42) : Carte délivrée exactement le 31 mars, trentième jour suivant l'inscription du 1er mars : à temps.
+  définition cas.date_d_application égal à |2026-03-31|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-31|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DélivranceLeTrenteEtUnièmeJour:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DélivranceLeTrenteEtUnièmeJour:
+  # Cas d'essai synthétique (Article D6222-42) : Carte délivrée le 1er avril, après la limite du 31 mars : hors délai.
+  définition cas.date_d_application égal à |2026-04-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-04-01|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteHorsDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DélaiÉcouléSansDélivrance:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DélaiÉcouléSansDélivrance:
+  # Cas d'essai synthétique (Article D6222-42) : Carte non délivrée au 15 avril, limite 31 mars dépassée : hors délai.
+  définition cas.date_d_application égal à |2026-04-15|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteHorsDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DélaiEncoreEnCours:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DélaiEncoreEnCours:
+  # Cas d'essai synthétique (Article D6222-42) : Carte non délivrée au 20 mars, délai jusqu'au 31 mars : donnée manquante, elle peut encore être délivrée à temps.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DélivranceInconnue:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DélivranceInconnue:
+  # Cas d'essai synthétique (Article D6222-42) : On ignore si la carte a été délivrée : issue donnée manquante.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitNonRenseigné
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42SansInscription:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42SansInscription:
+  # Cas d'essai synthétique (Article D6222-42) : Sans inscription, le délai ne court pas : limite et issue hors champ.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitNonAccompli
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceHorsChamp))
+  assertion (cas.issue_délivrance = (IssueDélivranceHorsChamp))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42InscriptionFuture:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42InscriptionFuture:
+  # Cas d'essai synthétique (Article D6222-42) : Inscription datée après la date appréciée : traitée comme non accomplie, hors champ.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-02-10|
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceHorsChamp))
+  assertion (cas.issue_délivrance = (IssueDélivranceHorsChamp))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DélivranceAvantInscription:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DélivranceAvantInscription:
+  # Cas d'essai synthétique (Article D6222-42) : Carte délivrée le 9 mars pour une inscription du 10 mars : donnée impossible, hors champ.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-10|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-09|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-04-09|))
+  assertion (cas.issue_délivrance = (IssueDélivranceHorsChamp))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42JourDInscriptionSansLecture:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42JourDInscriptionSansLecture:
+  # Cas d'essai synthétique (Article D6222-42) : Carte délivrée le jour même de l'inscription, lecture non choisie : à qualifier.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-01|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceÀQualifier))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42JourDInscriptionDansLeDélai:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42JourDInscriptionDansLeDélai:
+  # Cas d'essai synthétique (Article D6222-42) : Même jour, lecture retenant le jour d'inscription dans le délai : dans le délai.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-01|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourInscriptionDansLeDélai
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42JourDInscriptionHorsDélai:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42JourDInscriptionHorsDélai:
+  # Cas d'essai synthétique (Article D6222-42) : Même jour, lecture excluant le jour d'inscription des trente jours qui suivent : hors délai.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-01|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourInscriptionHorsDélai
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteHorsDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42RuptureEtCarteRestituée:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42RuptureEtCarteRestituée:
+  # Cas d'essai synthétique (Article D6222-42) : Contrat rompu, carte remise à l'établissement : restituée, destruction due.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-15|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu CarteRestituée))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD6222_42RuptureSansRestitution:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42RuptureSansRestitution:
+  # Cas d'essai synthétique (Article D6222-42) : Contrat rompu, carte délivrée et non remise : non restituée, destruction non due.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-15|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu CarteNonRestituée))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestTravD6222_42RuptureSansCarte:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42RuptureSansCarte:
+  # Cas d'essai synthétique (Article D6222-42) : Contrat rompu, aucune carte délivrée, rien remis : aucune carte à restituer.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu AucuneCarteÀRestituer))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestTravD6222_42RemiseInconnue:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42RemiseInconnue:
+  # Cas d'essai synthétique (Article D6222-42) : Contrat rompu, carte délivrée, remise inconnue : restitution et destruction données manquantes.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-15|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDonnéeManquante))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravD6222_42RemiseDUneCarteInexistante:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42RemiseDUneCarteInexistante:
+  # Cas d'essai synthétique (Article D6222-42) : Contrat rompu, carte remise déclarée mais aucune carte délivrée : donnée impossible, hors champ.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionHorsChamp))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DélivranceFutureRupture:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DélivranceFutureRupture:
+  # Cas d'essai synthétique (Article D6222-42) : Délivrance postérieure à la date appréciée traitée comme non accomplie : aucune carte à restituer, issue de délivrance donnée manquante, délai en cours.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-01-15|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-02-10|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-02-14|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu AucuneCarteÀRestituer))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DernierJour:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DernierJour:
+  # Cas d'essai synthétique (Article D6222-42) : Le trentième jour est inclus : carte délivrée le 31 mars pour une inscription du 1er mars, dans le délai.
+  définition cas.date_d_application égal à |2026-03-31|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-31|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42Lendemain:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42Lendemain:
+  # Cas d'essai synthétique (Article D6222-42) : Le trente et unième jour dépasse le délai : carte du 1er avril, hors délai.
+  définition cas.date_d_application égal à |2026-04-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-04-01|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteHorsDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42VeilleBorne:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42VeilleBorne:
+  # Cas d'essai synthétique (Article D6222-42) : La délivrance au vingt-neuvième jour, le 30 mars, respecte le délai.
+  définition cas.date_d_application égal à |2026-03-30|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-30|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42DateInconnue:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42DateInconnue:
+  # Cas d'essai synthétique (Article D6222-42) : La date de délivrance inconnue ne permet pas de déterminer le respect du délai : donnée manquante.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitÀDateInconnue
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42AveugleSansInscription:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42AveugleSansInscription:
+  # Cas d'essai synthétique (Article D6222-42) : Sans inscription le délai ne court pas : limite et issue hors champ.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitNonAccompli
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceHorsChamp))
+  assertion (cas.issue_délivrance = (IssueDélivranceHorsChamp))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42InscriptionÀDateInconnue:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42InscriptionÀDateInconnue:
+  # Cas d'essai synthétique (Article D6222-42) : Date d’inscription inconnue : limite et issue en donnée manquante.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitÀDateInconnue
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-15|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDonnéeManquante))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42RuptureRemise:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42RuptureRemise:
+  # Cas d'essai synthétique (Article D6222-42) : Après rupture, la remise de la carte entraîne la destruction par l’établissement.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-15|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu CarteRestituée))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestTravD6222_42AveugleRuptureSansCarte:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42AveugleRuptureSansCarte:
+  # Cas d'essai synthétique (Article D6222-42) : Une carte non délivrée ne peut être restituée : aucune carte à restituer après rupture.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu AucuneCarteÀRestituer))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestTravD6222_42RemiseImpossible:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42RemiseImpossible:
+  # Cas d'essai synthétique (Article D6222-42) : Une carte non délivrée ne peut avoir été remise : donnée impossible, hors champ.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitNonAccompli
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu vrai
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDonnéeManquante))
+  assertion (cas.issue_restitution = (IssueRestitutionHorsChamp))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42MêmeJourLectureAbsente:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42MêmeJourLectureAbsente:
+  # Cas d'essai synthétique (Article D6222-42) : Les deux lectures donnent des issues différentes le jour de l’inscription : à qualifier sans lecture choisie.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-01|
+  définition cas.contrat_d_apprentissage_rompu égal à Présent contenu faux
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceÀQualifier))
+  assertion (cas.issue_restitution = (IssueRestitutionDéterminé contenu RestitutionSansObjet))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestTravD6222_42RuptureInconnue:
+  cas champ d'application TravD6222_42
+
+champ d'application TestTravD6222_42RuptureInconnue:
+  # Cas d'essai synthétique (Article D6222-42) : Sans savoir si le contrat est rompu, restitution et destruction en donnée manquante.
+  définition cas.date_d_application égal à |2026-03-20|
+  définition cas.inscription_par_le_centre_de_formation_d_apprentis égal à FaitLe contenu |2026-03-01|
+  définition cas.délivrance_de_la_carte égal à FaitLe contenu |2026-03-15|
+  définition cas.contrat_d_apprentissage_rompu égal à Absent
+  définition cas.carte_remise_à_l_établissement_de_formation égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_limite_de_délivrance = (DateLimiteDeDélivranceDéterminé contenu |2026-03-31|))
+  assertion (cas.issue_délivrance = (IssueDélivranceDéterminé contenu CarteDansLeDélai))
+  assertion (cas.issue_restitution = (IssueRestitutionDonnéeManquante))
+  assertion (cas.destruction_due_par_l_établissement = (DestructionDueParLÉtablissementDonnéeManquante))
+
+```
