@@ -1,0 +1,382 @@
+#### Article L2524-5|LEGIARTI000006902419
+
+Les accords ou sentences arbitrales intervenant en application du présent titre ont les mêmes effets que les conventions et accords collectifs de travail. Ils sont applicables, sauf stipulations contraires, à compter du jour suivant leur dépôt auprès de l'autorité administrative compétente dans les conditions déterminées à l'article L. 2231-6.
+
+Interface `ArbitrageL2524_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ArbitrageL2524_5Champ:
+  -- RelèveDuPrésentTitre
+  -- NeRelèvePasDuPrésentTitre
+  -- ChampInconnu
+
+déclaration énumération ArbitrageL2524_5Dépôt:
+  -- PasEncoreDéposé
+  -- DéposéLe contenu date
+  -- DépôtInconnu
+
+déclaration énumération ArbitrageL2524_5Stipulations:
+  -- AucuneStipulationContraire
+  -- DateDApplicationStipulée contenu date
+  -- StipulationsInconnues
+
+déclaration énumération ArbitrageL2524_5DateDApplication:
+  -- HorsChamp
+  -- PasEncoreApplicable
+  -- ApplicableÀPartirDu contenu date
+  -- DateIndéterminée
+
+déclaration champ d'application ArbitrageL2524_5:
+  entrée date_d_application contenu date
+  entrée champ_de_l_accord_ou_sentence contenu ArbitrageL2524_5Champ
+  entrée dépôt_auprès_de_l_autorité_administrative contenu ArbitrageL2524_5Dépôt
+  entrée stipulations_contraires contenu ArbitrageL2524_5Stipulations
+  résultat date_d_application_de_l_accord contenu ArbitrageL2524_5DateDApplication
+  interne date_calculée contenu ArbitrageL2524_5DateDApplication
+
+champ d'application ArbitrageL2524_5:
+  # Article L2524-5, LEGIARTI000006902419 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2524-5, A2 : Dans le champ : pas encore déposé, pas encore applicable ; déposé, lendemain du dépôt sauf date stipulée contraire ; dépôt ou stipulations inconnus, indéterminée ; champ inconnu, indéterminée ; hors champ, hors champ.
+  définition date_calculée égal à
+    selon champ_de_l_accord_ou_sentence sous forme
+    -- NeRelèvePasDuPrésentTitre : HorsChamp
+    -- ChampInconnu : DateIndéterminée
+    -- RelèveDuPrésentTitre :
+       (selon dépôt_auprès_de_l_autorité_administrative sous forme
+        -- PasEncoreDéposé : PasEncoreApplicable
+        -- DépôtInconnu : DateIndéterminée
+        -- DéposéLe contenu d :
+           (selon stipulations_contraires sous forme
+            # Article L2524-5, A2 : Dans le champ : pas encore déposé, pas encore applicable ; déposé, lendemain du dépôt sauf date stipulée contraire ; dépôt ou stipulations inconnus, indéterminée ; champ inconnu, indéterminée ; hors champ, hors champ.
+            -- AucuneStipulationContraire : ApplicableÀPartirDu contenu (Date.ajout_arrondi_inférieur de d, 1 jour)
+            -- DateDApplicationStipulée contenu e : ApplicableÀPartirDu contenu e
+            -- StipulationsInconnues : DateIndéterminée))
+
+  # Article L2524-5, A1, A2 : Hors champ établi décide toujours ; évaluation avant la version du 2008-05-01, date indéterminée ; sinon date calculée.
+  définition date_d_application_de_l_accord égal à
+    si champ_de_l_accord_ou_sentence = NeRelèvePasDuPrésentTitre alors HorsChamp
+    sinon si date_d_application < |2008-05-01| alors DateIndéterminée
+    sinon date_calculée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestArbitrageL2524_5LendemainDuDépôt:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5LendemainDuDépôt:
+  # Cas d'essai synthétique (Article L2524-5) : Déposé 10 jan, applicable 11 jan.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-01-10|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2026-01-11|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5LendemainFinDeMois:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5LendemainFinDeMois:
+  # Cas d'essai synthétique (Article L2524-5) : Déposé 31 jan, applicable 1er fév.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-01-31|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5LendemainFinDAnnée:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5LendemainFinDAnnée:
+  # Cas d'essai synthétique (Article L2524-5) : Déposé 31 déc 2025, applicable 1er jan 2026.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2025-12-31|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2026-01-01|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5Lendemain28FévrierBissextile:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5Lendemain28FévrierBissextile:
+  # Cas d'essai synthétique (Article L2524-5) : Déposé 28 fév 2024, applicable 29 fév.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2024-02-28|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2024-02-29|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5Lendemain29Février:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5Lendemain29Février:
+  # Cas d'essai synthétique (Article L2524-5) : Déposé 29 fév 2024, applicable 1er mars.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2024-02-29|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2024-03-01|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5DateStipuléePostérieure:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5DateStipuléePostérieure:
+  # Cas d'essai synthétique (Article L2524-5) : Stipulation contraire au 1er mars remplace le lendemain.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-01-10|
+  définition cas.stipulations_contraires égal à DateDApplicationStipulée contenu |2026-03-01|
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5DateStipuléeJourDuDépôt:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5DateStipuléeJourDuDépôt:
+  # Cas d'essai synthétique (Article L2524-5) : Stipulation au jour même du dépôt : cette date s'applique.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-01-10|
+  définition cas.stipulations_contraires égal à DateDApplicationStipulée contenu |2026-01-10|
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2026-01-10|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5PasEncoreDéposé:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5PasEncoreDéposé:
+  # Cas d'essai synthétique (Article L2524-5) : Sans dépôt, pas encore applicable même avec date stipulée.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à PasEncoreDéposé
+  définition cas.stipulations_contraires égal à DateDApplicationStipulée contenu |2026-03-01|
+  assertion (cas.date_d_application_de_l_accord = (PasEncoreApplicable))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5PasEncoreDéposéSansStipulation:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5PasEncoreDéposéSansStipulation:
+  # Cas d'essai synthétique (Article L2524-5) : Sans dépôt ni stipulation : pas encore applicable.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à PasEncoreDéposé
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (PasEncoreApplicable))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5HorsChampDéposé:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5HorsChampDéposé:
+  # Cas d'essai synthétique (Article L2524-5) : Ne relève pas du titre : hors champ malgré dépôt.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à NeRelèvePasDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-01-10|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5HorsChampDépôtInconnu:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5HorsChampDépôtInconnu:
+  # Cas d'essai synthétique (Article L2524-5) : Hors champ établi décide malgré dépôt et stipulations inconnus.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à NeRelèvePasDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DépôtInconnu
+  définition cas.stipulations_contraires égal à StipulationsInconnues
+  assertion (cas.date_d_application_de_l_accord = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5ChampInconnu:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5ChampInconnu:
+  # Cas d'essai synthétique (Article L2524-5) : Champ inconnu : indéterminée, pourrait être hors champ.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à ChampInconnu
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-01-10|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5DépôtInconnu:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5DépôtInconnu:
+  # Cas d'essai synthétique (Article L2524-5) : Dépôt inconnu : indéterminée.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DépôtInconnu
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5DépôtInconnuDateStipulée:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5DépôtInconnuDateStipulée:
+  # Cas d'essai synthétique (Article L2524-5) : Date stipulée mais dépôt inconnu : indéterminée, le non-dépôt l'emporterait.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DépôtInconnu
+  définition cas.stipulations_contraires égal à DateDApplicationStipulée contenu |2026-03-01|
+  assertion (cas.date_d_application_de_l_accord = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5StipulationsInconnues:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5StipulationsInconnues:
+  # Cas d'essai synthétique (Article L2524-5) : Déposé mais stipulations inconnues : indéterminée, pas le lendemain par défaut supposé.
+  définition cas.date_d_application égal à |2026-02-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-01-10|
+  définition cas.stipulations_contraires égal à StipulationsInconnues
+  assertion (cas.date_d_application_de_l_accord = (DateIndéterminée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleCourantLendemainDuDepot:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleCourantLendemainDuDepot:
+  # Cas d'essai synthétique (Article L2524-5) : Accord relevant du titre, déposé le 1er mars 2026, sans stipulation contraire : applicable le lendemain, 2 mars 2026.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-03-01|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2026-03-02|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleBorneFinDeMois:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleBorneFinDeMois:
+  # Cas d'essai synthétique (Article L2524-5) : Dépôt le dernier jour de janvier 2026 : le lendemain est le 1er février, passage de mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-01-31|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleBorneFinDAnnee:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleBorneFinDAnnee:
+  # Cas d'essai synthétique (Article L2524-5) : Dépôt le 31 décembre 2026 : le lendemain est le 1er janvier 2027, passage d'année.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-12-31|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2027-01-01|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleNonDeposePasEncoreApplicable:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleNonDeposePasEncoreApplicable:
+  # Cas d'essai synthétique (Article L2524-5) : Accord relevant du titre mais non déposé : il n'est pas encore applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à PasEncoreDéposé
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (PasEncoreApplicable))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleStipulationRemplaceLeLendemain:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleStipulationRemplaceLeLendemain:
+  # Cas d'essai synthétique (Article L2524-5) : Dépôt le 1er mars 2026 et stipulation d'application au 15 mars 2026 : la date stipulée remplace le lendemain du dépôt.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-03-01|
+  définition cas.stipulations_contraires égal à DateDApplicationStipulée contenu |2026-03-15|
+  assertion (cas.date_d_application_de_l_accord = (ApplicableÀPartirDu contenu |2026-03-15|))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleStipulationSansDepot:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleStipulationSansDepot:
+  # Cas d'essai synthétique (Article L2524-5) : Accord relevant du titre, non déposé, avec une date stipulée : la règle sur le dépôt l'emporte, il n'est pas encore applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à PasEncoreDéposé
+  définition cas.stipulations_contraires égal à DateDApplicationStipulée contenu |2026-03-15|
+  assertion (cas.date_d_application_de_l_accord = (PasEncoreApplicable))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleHorsChampPrimeSurDepot:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleHorsChampPrimeSurDepot:
+  # Cas d'essai synthétique (Article L2524-5) : Accord hors du titre, non déposé : la règle du champ s'applique d'abord, le résultat est hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à NeRelèvePasDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à PasEncoreDéposé
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleHorsChampAvecDepot:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleHorsChampAvecDepot:
+  # Cas d'essai synthétique (Article L2524-5) : Accord hors du titre, déposé le 1er mars 2026 : hors champ, quel que soit le dépôt.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à NeRelèvePasDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-03-01|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleChampInconnu:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleChampInconnu:
+  # Cas d'essai synthétique (Article L2524-5) : Champ de l'accord non connu, dépôt connu : la date reste indéterminée plutôt que supposée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à ChampInconnu
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-03-01|
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleDepotInconnu:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleDepotInconnu:
+  # Cas d'essai synthétique (Article L2524-5) : Dépôt non connu, champ du titre : la date reste indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DépôtInconnu
+  définition cas.stipulations_contraires égal à AucuneStipulationContraire
+  assertion (cas.date_d_application_de_l_accord = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestArbitrageL2524_5AveugleStipulationsInconnues:
+  cas champ d'application ArbitrageL2524_5
+
+champ d'application TestArbitrageL2524_5AveugleStipulationsInconnues:
+  # Cas d'essai synthétique (Article L2524-5) : Stipulations non connues, dépôt le 1er mars 2026 : la date reste indéterminée, on ne suppose pas le lendemain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.champ_de_l_accord_ou_sentence égal à RelèveDuPrésentTitre
+  définition cas.dépôt_auprès_de_l_autorité_administrative égal à DéposéLe contenu |2026-03-01|
+  définition cas.stipulations_contraires égal à StipulationsInconnues
+  assertion (cas.date_d_application_de_l_accord = (DateIndéterminée))
+
+```

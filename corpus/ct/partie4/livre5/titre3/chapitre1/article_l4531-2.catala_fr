@@ -1,0 +1,278 @@
+#### Article L4531-2|LEGIARTI000006903260
+
+Pour les opérations de bâtiment ou de génie civil entreprises par les communes ou groupements de communes de moins de 5 000 habitants, le maître d'oeuvre peut se voir confier, sur délégation du maître d'ouvrage, l'application des principes généraux de prévention prévus au premier alinéa de l'article L. 4531-1 ainsi que les règles de coordination prévues au chapitre II.
+
+Interface `DélégationPréventionL4531_2@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration structure MaîtreDOuvrageL4531_2:
+  donnée nature_du_maître_d_ouvrage contenu NatureMaîtreDOuvrageL4531_2
+  donnée population_en_habitants contenu optionnel de entier
+
+déclaration énumération NatureMaîtreDOuvrageL4531_2:
+  -- Commune
+  -- GroupementDeCommunes
+  -- AutreCollectivité
+
+déclaration énumération IssueL4531_2:
+  -- DélégationPermise
+  -- DélégationNonPermise
+  -- NonApplicable
+  -- PopulationÀQualifier
+
+déclaration champ d'application DélégationPréventionL4531_2:
+  entrée date_d_application contenu date
+  entrée maître_d_ouvrage contenu MaîtreDOuvrageL4531_2
+  entrée opération_de_bâtiment_ou_de_génie_civil contenu booléen
+  résultat issue contenu IssueL4531_2
+  résultat délégation_permise contenu optionnel de booléen
+  interne hors_champ contenu booléen
+
+champ d'application DélégationPréventionL4531_2:
+  # Article L4531-2, LEGIARTI000006903260 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L4531-2, A1 : Hors champ : maître d'ouvrage autre qu'une commune ou un groupement de communes, ou opération ni de bâtiment ni de génie civil.
+  définition hors_champ égal à
+    maître_d_ouvrage.nature_du_maître_d_ouvrage = AutreCollectivité ou non opération_de_bâtiment_ou_de_génie_civil
+
+  # Article L4531-2, A1 : Non applicable hors champ ; population inconnue à qualifier ; moins de 5 000 habitants, délégation permise ; 5 000 ou plus, non permise (borne stricte).
+  définition issue égal à
+    si hors_champ alors NonApplicable
+    sinon selon maître_d_ouvrage.population_en_habitants sous forme
+    -- Absent : PopulationÀQualifier
+    # Article L4531-2, A1 : Non applicable hors champ ; population inconnue à qualifier ; moins de 5 000 habitants, délégation permise ; 5 000 ou plus, non permise (borne stricte).
+    -- Présent contenu population : si population < 5000 alors DélégationPermise sinon DélégationNonPermise
+
+  # Article L4531-2, A1 : Même partage pour le booléen optionnel : Absent hors champ ou population inconnue, vrai sous la borne, faux à partir de 5 000.
+  définition délégation_permise égal à
+    si hors_champ alors Absent
+    sinon selon maître_d_ouvrage.population_en_habitants sous forme
+    -- Absent : Absent
+    # Article L4531-2, A1 : Même partage pour le booléen optionnel : Absent hors champ ou population inconnue, vrai sous la borne, faux à partir de 5 000.
+    -- Présent contenu population : Présent contenu (population < 5000)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2Commune4999:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2Commune4999:
+  # Cas d'essai synthétique (Article L4531-2) : Juste sous la borne stricte « moins de 5 000 » : délégation permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 4999 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationPermise))
+  assertion (cas.délégation_permise = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2Commune5000Exactement:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2Commune5000Exactement:
+  # Cas d'essai synthétique (Article L4531-2) : Borne exacte : 5 000 n'est pas « moins de 5 000 », délégation non permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 5000 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationNonPermise))
+  assertion (cas.délégation_permise = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2Commune5001:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2Commune5001:
+  # Cas d'essai synthétique (Article L4531-2) : Juste au-dessus de la borne : non permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 5001 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationNonPermise))
+  assertion (cas.délégation_permise = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2Groupement4999:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2Groupement4999:
+  # Cas d'essai synthétique (Article L4531-2) : Groupement de communes de 4 999 habitants au total : permise, la population est celle du groupement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: GroupementDeCommunes -- population_en_habitants: Présent contenu 4999 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationPermise))
+  assertion (cas.délégation_permise = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2Groupement5000:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2Groupement5000:
+  # Cas d'essai synthétique (Article L4531-2) : Groupement à 5 000 exactement : non permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: GroupementDeCommunes -- population_en_habitants: Présent contenu 5000 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationNonPermise))
+  assertion (cas.délégation_permise = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2PopulationInconnue:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2PopulationInconnue:
+  # Cas d'essai synthétique (Article L4531-2) : Population inconnue pour une commune : à qualifier, jamais confondue avec zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Absent }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (PopulationÀQualifier))
+  assertion (cas.délégation_permise = (Absent))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2PopulationZéroConnue:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2PopulationZéroConnue:
+  # Cas d'essai synthétique (Article L4531-2) : Population connue de zéro, distincte de l'inconnue : sous la borne, permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 0 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationPermise))
+  assertion (cas.délégation_permise = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AutreCollectivitéPetitePopulation:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AutreCollectivitéPetitePopulation:
+  # Cas d'essai synthétique (Article L4531-2) : Autre collectivité : article non applicable, même avec une population sous la borne.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: AutreCollectivité -- population_en_habitants: Présent contenu 100 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (NonApplicable))
+  assertion (cas.délégation_permise = (Absent))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AutreCollectivitéPopulationInconnue:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AutreCollectivitéPopulationInconnue:
+  # Cas d'essai synthétique (Article L4531-2) : Hors champ établi : non applicable même si la population est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: AutreCollectivité -- population_en_habitants: Absent }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (NonApplicable))
+  assertion (cas.délégation_permise = (Absent))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2OpérationHorsBâtiment:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2OpérationHorsBâtiment:
+  # Cas d'essai synthétique (Article L4531-2) : Opération ni de bâtiment ni de génie civil : non applicable, même pour une petite commune.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 100 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à faux
+  assertion (cas.issue = (NonApplicable))
+  assertion (cas.délégation_permise = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AveugleCommuneJusteSousLeSeuil:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AveugleCommuneJusteSousLeSeuil:
+  # Cas d'essai synthétique (Article L4531-2) : Commune de 4 999 habitants : moins de 5 000, la délégation est permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 4999 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationPermise))
+  assertion (cas.délégation_permise = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AveugleCommuneExactementAuSeuil:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AveugleCommuneExactementAuSeuil:
+  # Cas d'essai synthétique (Article L4531-2) : Commune de 5 000 habitants : 'moins de' est strict, la délégation n'est pas permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 5000 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationNonPermise))
+  assertion (cas.délégation_permise = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AveugleCommuneJusteAuDessusDuSeuil:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AveugleCommuneJusteAuDessusDuSeuil:
+  # Cas d'essai synthétique (Article L4531-2) : Commune de 5 001 habitants, juste au-dessus du seuil : non permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 5001 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationNonPermise))
+  assertion (cas.délégation_permise = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AveugleGroupementSousLeSeuil:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AveugleGroupementSousLeSeuil:
+  # Cas d'essai synthétique (Article L4531-2) : Groupement de communes de 4 999 habitants : même seuil, permis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: GroupementDeCommunes -- population_en_habitants: Présent contenu 4999 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationPermise))
+  assertion (cas.délégation_permise = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AveuglePopulationZeroDistincteDeInconnue:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AveuglePopulationZeroDistincteDeInconnue:
+  # Cas d'essai synthétique (Article L4531-2) : Population 0 est une valeur connue (permise), distincte d'une population Absent (à qualifier).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 0 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (DélégationPermise))
+  assertion (cas.délégation_permise = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AveuglePopulationInconnue:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AveuglePopulationInconnue:
+  # Cas d'essai synthétique (Article L4531-2) : Commune dont la population est inconnue : la délégation est à qualifier, jamais tranchée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Absent }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (PopulationÀQualifier))
+  assertion (cas.délégation_permise = (Absent))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AveugleAutreCollectiviteHorsChamp:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AveugleAutreCollectiviteHorsChamp:
+  # Cas d'essai synthétique (Article L4531-2) : Une région n'est pas une commune ni un groupement : l'article ne s'applique pas, aucune réponse n'est donnée (Absent, pas faux).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: AutreCollectivité -- population_en_habitants: Présent contenu 3000 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à vrai
+  assertion (cas.issue = (NonApplicable))
+  assertion (cas.délégation_permise = (Absent))
+
+#[test]
+déclaration champ d'application TestDélégationPréventionL4531_2AveugleOperationHorsBatimentHorsChamp:
+  cas champ d'application DélégationPréventionL4531_2
+
+champ d'application TestDélégationPréventionL4531_2AveugleOperationHorsBatimentHorsChamp:
+  # Cas d'essai synthétique (Article L4531-2) : Commune de 3 000 habitants mais opération qui n'est ni de bâtiment ni de génie civil : hors champ, aucune réponse (Absent).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.maître_d_ouvrage égal à MaîtreDOuvrageL4531_2 { -- nature_du_maître_d_ouvrage: Commune -- population_en_habitants: Présent contenu 3000 }
+  définition cas.opération_de_bâtiment_ou_de_génie_civil égal à faux
+  assertion (cas.issue = (NonApplicable))
+  assertion (cas.délégation_permise = (Absent))
+
+```
