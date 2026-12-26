@@ -35,12 +35,19 @@ export interface Policy {
   coderabbit: boolean
   /** Une PR du corpus seul exige une revue consignée (statut `bugdeloi/local-review` ou approbation). */
   corpusReview: boolean
+  /** Une PR de documentation ou de mesures (`SANS_RISQUE`) exige une revue consignée. */
+  lowRiskReview: boolean
   /** Le robot arme la fusion automatique des PR admises qui n'ajoutent que des fichiers du corpus. */
   autoMergeCorpus: boolean
 }
 
 /** Règles d'avant le 14/12/2026 : il suffit de les remettre dans `POLICY` pour les réactiver. */
-export const PREVIOUS_POLICY: Policy = { coderabbit: true, corpusReview: true, autoMergeCorpus: true }
+export const PREVIOUS_POLICY: Policy = {
+  coderabbit: true,
+  corpusReview: true,
+  lowRiskReview: true,
+  autoMergeCorpus: true,
+}
 
 /**
  * Règles en vigueur (décisions du mainteneur des 14 et 26/12/2026) : CodeRabbit en pause, sa configuration gardée ; les PR
@@ -49,7 +56,12 @@ export const PREVIOUS_POLICY: Policy = { coderabbit: true, corpusReview: true, a
  * garde-fous ou aux contrôles exigent, comme les autres PR hors corpus, une revue indépendante sur leur commit.
  * Changer cette constante modifie un garde-fou : la PR reste soumise à cette revue.
  */
-export const POLICY: Policy = { coderabbit: false, corpusReview: false, autoMergeCorpus: false }
+export const POLICY: Policy = {
+  coderabbit: false,
+  corpusReview: false,
+  lowRiskReview: false,
+  autoMergeCorpus: false,
+}
 
 export interface PullState {
   id: string
@@ -165,6 +177,31 @@ export const VERIFICATION_PATHS = [
   'tsconfig.base.json',
 ]
 const checks = VERIFICATION_PATHS.map((pattern) => new Bun.Glob(pattern))
+
+/**
+ * Documentation et mesures (décision du mainteneur du 26/12/2026) : elles ne changent ni une preuve, ni un contrôle, ni ce que le site
+ * publie. Les consignes des agents, la relecture et le protocole de l'épreuve n'en font pas partie. La CI reste exigée.
+ */
+export const SANS_RISQUE = ['docs/**', 'replications/admission/**', 'replications/noyau/**']
+const AVEC_RELECTURE = [
+  'docs/agents/**',
+  'docs/review/**',
+  'docs/notes/review-gate.md',
+  'docs/GUICHET.md',
+  'docs/TRAVAIL-CONTINU.md',
+]
+const [sansRisque, avecRelecture] = [SANS_RISQUE, AVEC_RELECTURE].map((l) => l.map((p) => new Bun.Glob(p)))
+
+export function lowRisk(pull: PullState): boolean {
+  const permis = (path: string) =>
+    !path.includes('..') &&
+    !!sansRisque?.some((g) => g.match(path)) &&
+    !avecRelecture?.some((g) => g.match(path))
+  return (
+    pull.files.length > 0 &&
+    pull.files.every((f) => permis(f.path) && (f.previousPath === undefined || permis(f.previousPath)))
+  )
+}
 
 export function requiresCodeRabbit(pull: PullState): boolean {
   const matches = (path: string) => isGuardFile(path) || checks.some((glob) => glob.match(path))
@@ -371,6 +408,10 @@ export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
   if (!policy.corpusReview && corpusOnly(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
     return { state: 'success', reason: 'PR du corpus : vérifiée et fusionnée à la main, sans revue exigée.' }
+  }
+  if (!policy.lowRiskReview && lowRisk(pull)) {
+    if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
+    return { state: 'success', reason: 'Documentation ou mesures seules : CI exigée, sans revue.' }
   }
   if (generatedCertificates(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La garde vise main.')
