@@ -9,12 +9,12 @@ Les cas suivants demandent une décision explicite :
 - Le texte admet plusieurs lectures et le choix change un résultat → finding `AMBIGUITE` candidat, pas de choix silencieux.
 - Une tâche exige de consulter un fichier `blind_to`.
 - Tu t'apprêtes à publier ou modifier un texte public, un compteur ou une page `/programs`.
-- Un changement touche la sécurité, les licences, l'échelle de preuve ou ce fichier.
+- Un changement touche la sécurité, les licences, l'échelle de preuve ou les consignes ([AGENTS.md](../../AGENTS.md) et `docs/agents/`).
 - Tu constates qu'un résultat déjà publié est faux : signale-le **immédiatement**, c'est prioritaire sur tout le reste.
 
 **Qui décide (décision du 09/12/2026).** L'agent orchestrateur, un LLM qui opère depuis un compte de
 mainteneur, prend ces décisions lui-même, sans solliciter le mainteneur, y compris pour un changement de
-sécurité ou de ce fichier. Les sous-agents et les contributeurs externes s'arrêtent et remontent la décision à
+sécurité ou des consignes. Les sous-agents et les contributeurs externes s'arrêtent et remontent la décision à
 l'orchestrateur. Il fusionne une PR selon cette procédure :
 
 **CodeRabbit en pause (décision du 14/12/2026).** Une PR du corpus, dont tous les fichiers sont sous
