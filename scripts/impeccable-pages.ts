@@ -4,10 +4,11 @@
  * `bun run impeccable:pages --build` construit une copie des sources et contrôle le rendu.
  * L'empreinte du front-end garantit que la copie analysée correspond aux sources.
  * `--fixtures` utilise les exemples synthétiques dans la base dédiée `TEST_DATABASE_URL`.
+ * `--shard=1/2` n'en contrôle qu'une partie, pour répartir les pages sur plusieurs machines.
  * Sans `--build`, contrôle informatif de `IMPECCABLE_BASE_URL` (par défaut le serveur de dev).
  */
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fixtureRoutes, seedImpeccableFixtures } from './impeccable-fixtures.ts'
 import { frontendFingerprint, frontendInputs, repositoryFiles, routePattern } from './impeccable-stamp.ts'
@@ -53,13 +54,19 @@ async function run(command: string[], cwd: string, env = process.env): Promise<v
   if ((await proc.exited) !== 0) throw new Error(`Échec de ${command.join(' ')}.`)
 }
 
-async function scanPages(workspace: string, base: string, routes: string[]): Promise<number> {
-  // Préchauffe notamment les routes compilées à la demande par le serveur de développement.
-  for (const route of routes) {
-    const res = await fetch(base + route, { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
-    await res.body?.cancel()
-    if (res.status !== 200) throw new Error(`Page ${route} : HTTP ${res.status}.`)
-  }
+const isAdvisory = (f: Finding) => f.advisory === true || f.severity === 'advisory'
+const PROCESSUS = Number(process.env.IMPECCABLE_PROCESSUS ?? Math.min(4, availableParallelism()))
+
+/** Une partie des pages, `--shard=1/2` : la réunion des parties redonne toujours toutes les pages. */
+export function partie(routes: string[], arg: string | undefined): string[] {
+  if (arg === undefined) return routes
+  const m = /^(\d+)\/(\d+)$/.exec(arg)
+  const [i, n] = [Number(m?.[1]), Number(m?.[2])]
+  if (!m || i < 1 || i > n) throw new Error(`Partie « ${arg} » illisible : attendu 1/2.`)
+  return routes.filter((_, j) => j % n === i - 1)
+}
+
+async function detect(workspace: string, base: string, routes: string[]): Promise<Finding[]> {
   const bin = join(workspace, 'node_modules', '.bin', 'impeccable')
   const proc = Bun.spawn([bin, 'detect', '--json', ...routes.map((route) => base + route)], {
     cwd: join(workspace, 'apps', 'web'),
@@ -74,9 +81,34 @@ async function scanPages(workspace: string, base: string, routes: string[]): Pro
   // Le détecteur renvoie 2 pour les constats et 1 pour un échec même partiel de l'analyse.
   if (code !== 0 && code !== 2) throw new Error(`Échec du détecteur (code ${code}).\n${err.slice(0, 2000)}`)
   const findings = JSON.parse(out) as Finding[]
+  if (code === 2 && !findings.some((f) => !isAdvisory(f)))
+    throw new Error('Résultat incohérent du détecteur.')
+  return findings
+}
+
+async function scanPages(workspace: string, base: string, routes: string[]): Promise<number> {
+  // Préchauffe notamment les routes compilées à la demande par le serveur de développement.
+  for (const route of routes) {
+    const res = await fetch(base + route, { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
+    await res.body?.cancel()
+    if (res.status !== 200) throw new Error(`Page ${route} : HTTP ${res.status}.`)
+  }
+  // Un navigateur par lot : une page se charge et s'analyse surtout sur un cœur.
+  const lots = Math.max(1, Math.min(PROCESSUS, routes.length))
+  const findings = (
+    await Promise.all(
+      Array.from({ length: lots }, (_, i) =>
+        detect(
+          workspace,
+          base,
+          routes.filter((_, j) => j % lots === i),
+        ),
+      ),
+    )
+  ).flat()
   let blocking = 0
   for (const f of findings) {
-    const advisory = f.advisory || f.severity === 'advisory'
+    const advisory = isAdvisory(f)
     if (!advisory) blocking += 1
     const route = f.file.replace(base, '') || '/'
     console.log(
@@ -86,11 +118,10 @@ async function scanPages(workspace: string, base: string, routes: string[]): Pro
   console.log(
     `\n${routes.length} pages analysées : ${blocking} constat(s) à corriger, ${findings.length - blocking} consultatif(s).`,
   )
-  if (code === 2 && blocking === 0) throw new Error('Résultat incohérent du détecteur.')
   return blocking > 0 ? 1 : 0
 }
 
-async function scanBuild(useFixtures: boolean): Promise<number> {
+async function scanBuild(useFixtures: boolean, shard?: string): Promise<number> {
   const workspace = mkdtempSync(join(tmpdir(), 'bugdeloi-impeccable-web-'))
   let server: ReturnType<typeof Bun.spawn> | undefined
   let fixtures: Awaited<ReturnType<typeof seedImpeccableFixtures>> | undefined
@@ -116,7 +147,7 @@ async function scanBuild(useFixtures: boolean): Promise<number> {
     const databaseUrl = fixtures?.databaseUrl ?? process.env.DATABASE_URL
     const env = databaseUrl ? { ...process.env, DATABASE_URL: databaseUrl } : process.env
     await run(['bun', 'run', '--filter', '@bugdeloi/web', 'build'], workspace, env)
-    const routes = pageRoutes(workspace, useFixtures ? fixtureRoutes : dataRoutes, useFixtures)
+    const routes = partie(pageRoutes(workspace, useFixtures ? fixtureRoutes : dataRoutes, useFixtures), shard)
     const port = String(20000 + Math.floor(Math.random() * 20000))
     const base = `http://127.0.0.1:${port}`
     server = Bun.spawn([process.execPath, 'build/index.js'], {
@@ -130,6 +161,7 @@ async function scanBuild(useFixtures: boolean): Promise<number> {
       stdout: 'ignore',
       stderr: 'inherit',
     })
+    // Attend aussi que le serveur réponde : chaque partie en a besoin.
     await run(['bun', 'scripts/smoke-web.ts'], workspace, { ...env, SMOKE_BASE_URL: base })
     if (server.exitCode !== null) throw new Error('Le serveur du build a quitté avant l’analyse.')
     const code = await scanPages(workspace, base, routes)
@@ -166,15 +198,20 @@ async function stopServer(server?: ReturnType<typeof Bun.spawn>): Promise<void> 
   }
 }
 
-try {
-  if (process.argv.includes('--build')) {
-    process.exitCode = await scanBuild(process.argv.includes('--fixtures'))
-  } else {
-    if (process.argv.includes('--fixtures')) throw new Error('Utilisez --build avec --fixtures.')
-    const base = (process.env.IMPECCABLE_BASE_URL ?? 'http://127.0.0.1:19070').replace(/\/$/, '')
-    process.exitCode = await scanPages(root, base, pageRoutes(root, dataRoutes, false))
+if (import.meta.main) {
+  try {
+    if (process.argv.includes('--build')) {
+      process.exitCode = await scanBuild(
+        process.argv.includes('--fixtures'),
+        process.argv.find((a) => a.startsWith('--shard='))?.slice(8),
+      )
+    } else {
+      if (process.argv.includes('--fixtures')) throw new Error('Utilisez --build avec --fixtures.')
+      const base = (process.env.IMPECCABLE_BASE_URL ?? 'http://127.0.0.1:19070').replace(/\/$/, '')
+      process.exitCode = await scanPages(root, base, pageRoutes(root, dataRoutes, false))
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    process.exitCode = 2
   }
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error)
-  process.exitCode = 2
 }
