@@ -2,7 +2,7 @@ import { expect, setDefaultTimeout, test } from 'bun:test'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { imageRef, readImageLock, resolveSandboxImage, runInSandbox } from './index.ts'
+import { imageRef, readImageLock, readOutput, resolveSandboxImage, runInSandbox } from './index.ts'
 
 // Le premier lancement d'une image qui n'est pas en cache dépasse le délai de 5 s de Bun.
 setDefaultTimeout(60_000)
@@ -16,6 +16,20 @@ const options = {
   network: false,
 } as const
 const valid = { ...options, command: [...options.command] }
+
+test('un processus enfant qui garde la sortie ouverte ne bloque plus la lecture', async () => {
+  // Le même montage que Podman : la commande finit, son enfant hérite du tuyau et survit.
+  const p = Bun.spawn(['sh', '-c', 'echo début; sleep 20 & echo fin'], { stdout: 'pipe', stderr: 'ignore' })
+  const debut = performance.now()
+  expect(await readOutput(p.stdout, p.exited, 200)).toBe('début\nfin\n')
+  expect(performance.now() - debut).toBeLessThan(5_000)
+  // Une sortie qui continue après la fin de la commande est lue jusqu'au bout.
+  const q = Bun.spawn(['sh', '-c', '(for i in 1 2 3 4; do sleep 0.15; echo $i; done) & echo 0'], {
+    stdout: 'pipe',
+    stderr: 'ignore',
+  })
+  expect(await readOutput(q.stdout, q.exited, 600)).toBe('0\n1\n2\n3\n4\n')
+})
 
 test('refuse les arguments invalides avant de lancer Podman', async () => {
   await expect(runInSandbox({ ...valid, command: ['--privileged'] })).rejects.toThrow(TypeError)

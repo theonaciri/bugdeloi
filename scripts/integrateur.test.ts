@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { empreinteFichier } from '../packages/core/src/traduction.ts'
 import {
+  aMettreAJour,
   aRelancer,
   brancheReception,
   composer,
@@ -319,12 +320,69 @@ test('un contrôle en échec est relancé une seule fois, et seulement sur la br
     conclusion,
     run_attempt,
     head_branch,
+    // Par défaut, chaque exécution est celle d'un contrôle différent.
+    workflow_id: id,
   })
   expect(aRelancer([e(1, 'failure'), e(2, 'success'), e(3, null)], 'train/1')).toEqual([1])
   expect(aRelancer([e(1, 'failure', 2)], 'train/1')).toEqual([])
   expect(aRelancer([e(1, 'failure', 2), e(2, 'failure')], 'train/1')).toEqual([2])
   expect(aRelancer([e(1, 'failure', 1, 'main')], 'train/1')).toEqual([])
   expect(aRelancer([], 'train/1')).toEqual([])
+  // Arrêt faute de temps : relancé. Remplacée par une exécution plus récente du même contrôle : jamais (26/12/2026).
+  expect(aRelancer([e(1, 'cancelled')], 'train/1')).toEqual([1])
+  expect(
+    aRelancer(
+      [e(1, 'failure'), e(2, 'success')].map((x) => ({ ...x, workflow_id: 7 })),
+      'train/1',
+    ),
+  ).toEqual([])
+  expect(
+    aRelancer(
+      [e(1, 'cancelled'), e(2, null)].map((x) => ({ ...x, workflow_id: 7 })),
+      'train/1',
+    ),
+  ).toEqual([])
+})
+
+test('une branche en retard se met à jour une seule fois', () => {
+  expect(aMettreAJour('a1', 3)).toBe(true)
+  expect(aMettreAJour('a1', 0)).toBe(false)
+  expect(aMettreAJour('a1 b2', 3)).toBe(false)
+})
+
+test('seule l’exécution la plus récente d’un contrôle compte', () => {
+  const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
+  const run = (name: string, conclusion: string | null, databaseId: number) => ({
+    __typename: 'CheckRun',
+    name,
+    status: conclusion ? 'COMPLETED' : 'IN_PROGRESS',
+    conclusion,
+    checkSuite: { workflowRun: { databaseId } },
+  })
+  const lire = (nodes: ReturnType<typeof run>[]) =>
+    lireTrain(
+      {
+        number: 1,
+        state: 'OPEN',
+        headRefOid: 'x',
+        mergedAt: null,
+        headRefName: 'train/1',
+        baseRefName: 'main',
+        isCrossRepository: false,
+        createdAt: '2026-12-26T00:00:00Z',
+        commits: { nodes: [{ commit: { statusCheckRollup: { contexts: page(nodes) } } }] },
+        files: page([]),
+        reviews: page([]),
+        reviewThreads: page([]),
+      } as Parameters<typeof lireTrain>[0],
+      [],
+    ).checks
+  // L'ordre de GitHub ne compte pas, et une vieille réussite ne couvre pas un échec récent.
+  expect(lire([run('verify', 'FAILURE', 1), run('verify', 'SUCCESS', 2)])).toEqual({ verify: 'success' })
+  expect(lire([run('verify', 'SUCCESS', 2), run('verify', 'FAILURE', 1)])).toEqual({ verify: 'success' })
+  expect(lire([run('verify', 'SUCCESS', 1), run('verify', 'FAILURE', 2)])).toEqual({ verify: 'failure' })
+  expect(lire([run('verify', 'SUCCESS', 1), run('verify', null, 2)])).toEqual({ verify: 'pending' })
+  expect(lire([run('verify', 'SUCCESS', 2), run('verify', 'FAILURE', 2)])).toEqual({ verify: 'failure' })
 })
 
 test('un train relu pendant le passage n’est pas fermé', () => {

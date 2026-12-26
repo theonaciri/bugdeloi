@@ -77,8 +77,8 @@ async function runPodmanCommand(
   try {
     const [exitCode, stdout, stderr] = await Promise.all([
       child.exited,
-      child.stdout instanceof ReadableStream ? new Response(child.stdout).text() : Promise.resolve(''),
-      child.stderr instanceof ReadableStream ? new Response(child.stderr).text() : Promise.resolve(''),
+      child.stdout instanceof ReadableStream ? readOutput(child.stdout, child.exited) : Promise.resolve(''),
+      child.stderr instanceof ReadableStream ? readOutput(child.stderr, child.exited) : Promise.resolve(''),
     ])
     return { exitCode, stdout, stderr, timedOut, aborted }
   } finally {
@@ -162,19 +162,42 @@ export async function resolveSandboxImage(
   return (await resolveSandboxImageInfo(options)).id
 }
 
-async function readOutput(stream: ReadableStream<Uint8Array>) {
+/**
+ * Sortie d'un processus, tronquée à 16 Mio. Podman sans privilèges laisse parfois un processus qui garde ce tuyau ouvert après la
+ * fin de la commande, même arrêtée de force : attendre sa fermeture bloquait sans limite (CI du 26/12/2026). Une fois `fin`
+ * résolue, la lecture s'arrête donc après `silenceMs` sans rien recevoir. Une sortie encore en cours n'est jamais coupée.
+ */
+export async function readOutput(
+  stream: ReadableStream<Uint8Array>,
+  fin: Promise<unknown>,
+  silenceMs = 2_000,
+) {
   const reader = stream.getReader()
   const decoder = new TextDecoder()
   let text = ''
   let bytes = 0
   let truncated = false
   for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let termine = false
+    const silence = fin.then(
+      () =>
+        new Promise<null>((resolve) => {
+          if (!termine) timer = setTimeout(() => resolve(null), silenceMs)
+        }),
+    )
+    const lu = await Promise.race([reader.read(), silence])
+    termine = true
+    clearTimeout(timer)
+    if (!lu || lu.done) {
+      // Ne pas attendre : annuler un tuyau encore tenu ailleurs peut ne jamais répondre.
+      if (!lu) void reader.cancel().catch(() => {})
+      break
+    }
     const remaining = outputLimit - bytes
-    text += decoder.decode(value.subarray(0, remaining), { stream: true })
-    bytes += Math.min(remaining, value.length)
-    truncated ||= value.length > remaining
+    text += decoder.decode(lu.value.subarray(0, remaining), { stream: true })
+    bytes += Math.min(remaining, lu.value.length)
+    truncated ||= lu.value.length > remaining
   }
   return text + decoder.decode() + (truncated ? '\n[Sortie tronquée à 16 Mio]\n' : '')
 }
@@ -288,8 +311,8 @@ export async function runInSandbox(options: SandboxOptions): Promise<SandboxExec
   })
   const [exitCode, stdout, stderr] = await Promise.all([
     stopped,
-    readOutput(child.stdout),
-    readOutput(child.stderr),
+    readOutput(child.stdout, child.exited),
+    readOutput(child.stderr, child.exited),
   ])
   if (aborted && !timedOut) {
     throw new DOMException('Exécution annulée.', 'AbortError')
