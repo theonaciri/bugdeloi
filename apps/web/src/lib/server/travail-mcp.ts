@@ -80,6 +80,10 @@ const tools = [
             },
             internes: LISTE,
             tests: LISTE,
+            effets: LISTE,
+            alerte_fiche: chaine(
+              'Traduction ou tests : passage de la loi et cas précis où la fiche se trompe',
+            ),
           },
         },
       },

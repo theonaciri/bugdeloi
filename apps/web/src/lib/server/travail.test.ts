@@ -55,6 +55,17 @@ import {
 } from './travail-traduction.ts'
 import { CLASSE_CALCULABLE, texteTri } from './travail-tri.ts'
 
+// Un client MCP peut retirer les champs que le schéma ne déclare pas : ceux que les consignes demandent y figurent.
+test('le schéma de dépôt déclare les champs demandés par les consignes', async () => {
+  const tools = travailSurface(() => null as never).tools as { name: string; inputSchema: object }[]
+  const depot = tools.find((t) => t.name === 'deposer_travail')
+  const champs = Object.keys(
+    (depot!.inputSchema as { properties: { formulaire: { properties: object } } }).properties.formulaire
+      .properties,
+  )
+  expect(champs).toEqual(expect.arrayContaining(['alerte_fiche', 'effets']))
+})
+
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
 setDefaultTimeout(30_000)
 
