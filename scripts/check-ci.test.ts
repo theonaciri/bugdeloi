@@ -1,0 +1,144 @@
+import { expect, test } from 'bun:test'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+const fiche = 'corpus/analyses/LEGIARTI000000000001.md'
+const article = 'corpus/ct/livre1/article_l1.catala_fr'
+
+/** Fichiers que `check-additions.sh` annonce entre deux commits, ou `null` si le contrôle complet s'impose. */
+function ajouts(avant: Record<string, string>, apres: Record<string, string | null>, mode?: number) {
+  const depot = mkdtempSync(join(tmpdir(), 'bdl-ajouts-'))
+  const git = (...args: string[]) => {
+    const r = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: depot })
+    if (!r.success) throw new Error(r.stderr.toString())
+  }
+  const ecrire = (l: Record<string, string | null>) => {
+    for (const [nom, texte] of Object.entries(l)) {
+      const chemin = join(depot, nom)
+      if (texte === null) rmSync(chemin)
+      else {
+        mkdirSync(dirname(chemin), { recursive: true })
+        writeFileSync(chemin, texte)
+        if (mode) chmodSync(chemin, mode)
+      }
+    }
+    git('add', '-A')
+    git('commit', '--quiet', '--allow-empty', '-m', 'essai')
+  }
+  try {
+    git('init', '--quiet', '-b', 'main')
+    ecrire({ lisezmoi: 'x', ...avant })
+    ecrire(apres)
+    const r = Bun.spawnSync(['bash', join(import.meta.dir, 'check-additions.sh'), 'HEAD^1'], { cwd: depot })
+    return r.success ? r.stdout.toString().split('\0').filter(Boolean) : null
+  } finally {
+    rmSync(depot, { recursive: true, force: true })
+  }
+}
+
+test('des ajouts autonomes sont annoncés, tout le reste demande le contrôle complet', () => {
+  expect(ajouts({}, { [fiche]: 'a', [article]: 'b' })).toEqual(['ct/livre1/article_l1.catala_fr'])
+  expect(ajouts({}, { [fiche]: 'a' })).toEqual([])
+  expect(ajouts({}, {})).toBeNull()
+  // Modifier ou retirer une traduction peut changer un oracle qui l'inclut.
+  expect(ajouts({ [article]: 'a' }, { [article]: 'b' })).toBeNull()
+  expect(ajouts({ [article]: 'a' }, { [article]: null })).toBeNull()
+  for (const autre of [
+    'scripts/x.ts',
+    'corpus/clerk.toml',
+    'corpus/oracles/a.yaml',
+    'corpus/ct/module.catala_fr',
+    'corpus/xx/article_1.catala_fr',
+  ])
+    expect(ajouts({}, { [article]: 'a', [autre]: 'b' })).toBeNull()
+  expect(ajouts({}, { [article]: 'a' }, 0o755)).toBeNull()
+})
+
+test('un ajout qui déclare ou utilise un module peut toucher les autres', () => {
+  for (const ligne of [
+    '> Module Noyau_ir',
+    '> Usage de Noyau_ir',
+    '> Inclusion: a.catala_fr',
+    '  > Module X',
+  ])
+    expect(ajouts({}, { [article]: `#### Titre\n${ligne}\n` })).toBeNull()
+})
+
+const parallele = (...args: string[]) => {
+  const r = Bun.spawnSync(['bash', join(import.meta.dir, 'check-parallel.sh'), ...args])
+  return { code: r.exitCode, texte: r.stdout.toString() }
+}
+test('un seul contrôle en échec, même tué, fait échouer le lot, et tous les journaux sont rendus', () => {
+  expect(parallele('a', 'echo un', 'b', 'echo deux').code).toBe(0)
+  const r = parallele('a', 'echo un; exit 3', 'b', 'sleep 0.1; echo deux', 'c', 'kill -9 $$')
+  expect(r.code).toBe(1)
+  for (const x of ['un', 'deux', 'a : code 3', 'c : code 137']) expect(r.texte).toContain(x)
+  // Une commande qui échoue au milieu n'est pas masquée par la suivante.
+  expect(parallele('a', 'false\necho suite').code).toBe(1)
+  expect(parallele('a').code).toBe(2)
+})
+
+/** Réunit des verdicts écrits par les machines, comme le contrôle exigé. */
+function reunir(ecrits: Record<string, [string, string, number]>, attendus: string[]) {
+  const d = mkdtempSync(join(tmpdir(), 'bdl-verdicts-'))
+  try {
+    for (const [nom, [verdict, etape, code]] of Object.entries(ecrits))
+      writeFileSync(join(d, nom), `${verdict}\n${etape}\n${code}\nZXh0cmFpdA==\n`)
+    const sortie = join(d, 'sortie')
+    const r = Bun.spawnSync(
+      ['bash', join(import.meta.dir, 'check-corpus-ci.sh'), 'verdict', d, ...attendus],
+      {
+        env: { ...process.env, GITHUB_OUTPUT: sortie },
+      },
+    )
+    const lu = new Map(
+      readFileSync(sortie, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l: string) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
+    )
+    return { code: r.exitCode, verdict: lu.get('verdict'), etape: lu.get('step') }
+  } finally {
+    rmSync(d, { recursive: true, force: true })
+  }
+}
+const fiches: [string, string, number] = ['ACCEPTED (N1 Analysé)', 'N1', 0]
+const n2: [string, string, number] = ['ACCEPTED (N2 Compilé)', 'N2', 0]
+const n3: [string, string, number] = ['ACCEPTED (N2 Compilé + N3 Oracles)', 'N3', 0]
+const rien: [string, string, number] = ['SKIPPED', 'rien', 0]
+
+test('le verdict réuni annonce le plus haut niveau contrôlé', () => {
+  expect(reunir({ i: fiches, t: n2, o: n3 }, ['i', 't', 'o'])).toEqual({
+    code: 0,
+    verdict: n3[0],
+    etape: 'N3',
+  })
+  expect(reunir({ i: fiches, t: n2, o: rien }, ['i', 't', 'o']).verdict).toBe(n2[0])
+  expect(reunir({ i: fiches, t: rien, o: rien }, ['i', 't', 'o']).verdict).toBe(fiches[0])
+})
+test('un refus, une panne ou une machine muette ne passent jamais', () => {
+  const refus: [string, string, number] = ['REJECTED', 'N2 · clerk test', 123]
+  expect(reunir({ i: fiches, t: refus, o: n3 }, ['i', 't', 'o'])).toEqual({
+    code: 123,
+    verdict: 'REJECTED',
+    etape: 'N2 · clerk test',
+  })
+  expect(reunir({ i: fiches, o: n3 }, ['i', 't', 'o'])).toMatchObject({ code: 2, verdict: 'FAULT' })
+  // Le refus dit quoi corriger : il passe avant la panne.
+  expect(reunir({ i: ['FAULT', 'docker', 125], t: refus }, ['i', 't', 'o']).verdict).toBe('REJECTED')
+  expect(reunir({ t: refus }, ['i', 't', 'o']).verdict).toBe('REJECTED')
+  expect(reunir({}, ['i']).code).toBe(2)
+  expect(reunir({ i: rien, t: rien }, ['i', 't']).code).toBe(2)
+})
+
+test('chaque machine de la matrice est attendue par le contrôle exigé', async () => {
+  const w = await Bun.file(join(import.meta.dir, '../.github/workflows/corpus-check.yml')).text()
+  const matrice = (nom: string) =>
+    /rang: \[([\d, ]+)\]/
+      .exec(w.slice(w.indexOf(`  ${nom}:`)))?.[1]
+      ?.split(', ')
+      .map((n) => `${nom}-${n}`) ?? []
+  const attendus = /verdict verdicts ([\s\S]*?)\n\s*#/.exec(w)?.[1]?.replace(/\\\n/g, ' ').trim().split(/\s+/)
+  expect(attendus).toEqual(['integrite-1', ...matrice('traductions'), ...matrice('oracles')])
+})

@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# Contrôle du corpus en CI, découpé pour tourner sur plusieurs machines (.github/workflows/corpus-check.yml).
+#
+#   check-corpus-ci.sh integrite          fiches, textes LEGI, certificats du noyau
+#   check-corpus-ci.sh traductions 2 4    deuxième quart des traductions, essayé par Catala
+#   check-corpus-ci.sh oracles 1 2        première moitié des cas d'oracle
+#   check-corpus-ci.sh verdict <dossier> <partie…>   réunit les verdicts ; une partie absente est une panne
+#
+# Chaque partie écrit son verdict dans $VERDICT_DIR. IMAGE vient du workflow, épinglée par empreinte.
+set -euo pipefail
+
+partie=${1:?partie}
+rang=${2:-1} total=${3:-1}
+nom=$partie-$rang
+log=$(mktemp) travail=$(mktemp -d)
+trap 'rm -rf "$log" "$travail"' EXIT
+
+finish() {
+  local verdict=$1 step=$2 status=$3 excerpt
+  excerpt=$(tail -n 30 "$log" | tail -c 4000 | tr -d '\r' | base64 -w 0)
+  printf '%s (%s, code %s)\n' "$verdict" "$step" "$status"
+  printf '%s' "$excerpt" | base64 -d | sed 's/^/| /'
+  mkdir -p "$VERDICT_DIR"
+  printf '%s\n%s\n%s\n%s\n' "$verdict" "$step" "$status" "$excerpt" > "$VERDICT_DIR/$nom"
+  exit "$status"
+}
+
+# ─── Réunion des verdicts ───────────────────────────────────────────────────────────────────────
+if [[ $partie == verdict ]]; then
+  dossier=$rang
+  shift 2
+  retenu='' retenu_ok='' haut=0
+  # Niveau annoncé : le plus haut contrôlé.
+  niveau() { case "$1" in *N3*) echo 3 ;; *N2*) echo 2 ;; ACCEPTED*) echo 1 ;; *) echo 0 ;; esac; }
+  for attendue in "$@"; do
+    if [[ ! -s $dossier/$attendue ]]; then
+      printf 'Aucun verdict de %s : machine perdue ou annulée.\n' "$attendue"
+      # Un refus déjà connu dit quoi corriger ; une panne ne le remplace pas.
+      [[ -n $retenu ]] || retenu=$(printf 'FAULT\nCI · partie sans verdict : %s\n2\n' "$attendue")
+      continue
+    fi
+    { read -r verdict && read -r step && read -r status; } < "$dossier/$attendue"
+    printf '%s : %s (%s, code %s)\n' "$attendue" "$verdict" "$step" "$status"
+    if [[ $status != 0 ]]; then
+      [[ -n $retenu && $verdict != REJECTED ]] || retenu=$(< "$dossier/$attendue")
+      # Le premier refus l'emporte.
+      [[ $verdict == REJECTED ]] && break
+    elif (( $(niveau "$verdict") > haut )); then
+      haut=$(niveau "$verdict")
+      retenu_ok=$(< "$dossier/$attendue")
+    fi
+  done
+  final=${retenu:-${retenu_ok:-$(printf 'FAULT\nCI · aucun verdict\n2\n')}}
+  { read -r verdict && read -r step && read -r status; read -r excerpt || true; } <<< "$final"
+  printf 'verdict=%s\nstep=%s\nstatus=%s\nexcerpt=%s\n' "$verdict" "$step" "$status" "${excerpt:-}" >> "${GITHUB_OUTPUT:-/dev/stdout}"
+  exit "$status"
+fi
+
+# ─── Outils communs ─────────────────────────────────────────────────────────────────────────────
+tirer() { docker pull --quiet "$IMAGE" > "$log" 2>&1 || finish FAULT 'Catala 1.3.2 · docker pull' "$?"; }
+
+# catala <étape> <motif du refus> <dossier monté> <commande…> : aucun réseau, lecture seule.
+catala() {
+  local etape=$1 refus=$2 dossier=$3 status=0
+  shift 3
+  docker run --rm --pull=never --network=none --read-only \
+    --cpus="$(nproc)" --memory=3g --memory-swap=3g --pids-limit=256 \
+    --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
+    --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
+    -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
+    -v "$dossier:/work:ro" -w /work "$IMAGE" "$@" > "$log" 2>&1 || status=$?
+  case "$status" in
+    0) ;;
+    125|126|127) finish FAULT "Catala 1.3.2 · docker run ($etape)" "$status" ;;
+    *) finish REJECTED "$refus" "$status" ;;
+  esac
+}
+# clerk rend 0 quand il ne trouve aucun essai : un lot non vide doit en annoncer.
+essaye() { grep -q 'ALL TESTS PASSED' "$log" || finish FAULT "$1 : aucun essai exécuté" 3; }
+
+# Garde les éléments de LOT dont le rang revient à cette machine : la réunion des parties redonne la liste entière.
+repartir() {
+  local -a tout=("${LOT[@]}")
+  local i
+  LOT=()
+  for ((i = rang - 1; i < ${#tout[@]}; i += total)); do LOT+=("${tout[$i]}"); done
+}
+[[ $rang =~ ^[0-9]+$ && $total =~ ^[0-9]+$ ]] && ((rang >= 1 && rang <= total)) || {
+  echo "Partie $rang/$total illisible." >&2
+  exit 2
+}
+
+# La base est une donnée de la porte, pas le HEAD de la branche du contributeur.
+case "$GITHUB_EVENT_NAME" in
+  pull_request)
+    BASE_SHA=$(bash scripts/check-pr-base.sh "$PR_HEAD_SHA" 2> "$log") || finish FAULT 'base de la PR' "$?"
+    ;;
+  push) BASE_SHA=$(git rev-parse --verify HEAD^1 2> "$log") || finish FAULT 'premier parent de main' "$?" ;;
+  *) BASE_SHA=$(git rev-parse --verify HEAD 2> "$log") || finish FAULT 'instantané de corpus' "$?" ;;
+esac
+
+# Une PR qui n'ajoute que des fiches ou des traductions autonomes ne change ni les autres traductions, ni les oracles, ni les
+# certificats : main les contrôle tous après chaque fusion.
+ajouts=non
+if [[ $GITHUB_EVENT_NAME == pull_request ]] && bash scripts/check-additions.sh "$BASE_SHA" > "$travail/ajouts"; then
+  ajouts=oui
+fi
+
+case "$partie" in
+  integrite)
+    tirer &
+    image=$!
+    bun scripts/check-corpus-pr.ts --base "$BASE_SHA" > "$travail/integrite" 2>&1 || {
+      status=$?
+      wait "$image" || true
+      cp "$travail/integrite" "$log"
+      # Le commentaire reste court. Le journal donne aussi le début du lot en cas de troncature.
+      if (( $(wc -l < "$log") > 30 || $(wc -c < "$log") > 4000 )); then
+        head -c 65536 "$log" | tr -d '\r' | sed 's/^/| /'
+        printf '\nFin du relevé ci-dessous. Pour tout relire, lancer bun scripts/check-corpus-pr.ts.\n'
+      fi
+      finish REJECTED 'Corpus · intégrité N1/N2/N3' "$status"
+    }
+    wait "$image" || exit "$?"
+
+    # Fiches ajoutées ou modifiées par la PR : comparées à LEGI, interface vérifiée par Catala.
+    if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+      printf 'N1 · comparaison de %s à %s (fusion)\n' "$BASE_SHA" "$GITHUB_SHA"
+      mkdir "$travail/fiches"
+      status=0
+      bun scripts/check-sheets.ts --base "$BASE_SHA" --emit-dir "$travail/fiches" > "$log" 2>&1 || status=$?
+      case "$status" in
+        0) ;;
+        2) finish FAULT 'N1 · texte LEGI injoignable' "$status" ;;
+        *) finish REJECTED 'N1 · fiches et texte LEGI' "$status" ;;
+      esac
+      tail -n 1 "$log"
+      mapfile -d '' -t LOT < <(cd "$travail/fiches" && find . -name '*.catala_fr' -print0 | sort -z)
+      if ((${#LOT[@]})); then
+        chmod -R a+rX "$travail"
+        # shellcheck disable=SC2016
+        catala fiches 'N1 · interface des fiches' "$travail/fiches" \
+          sh -c 'for f; do clerk typecheck --color=never "$f" || exit 1; done' sh "${LOT[@]}"
+      fi
+    fi
+    [[ $ajouts == oui ]] && finish 'ACCEPTED (N1 Analysé)' 'N1 · fiches' 0
+
+    # Noyau : chaque certificat est recalculé depuis les textes épinglés, puis Catala exécute les programmes engendrés.
+    bun scripts/noyau.ts verifier > "$log" 2>&1 || finish REJECTED 'Noyau · certificats' "$?"
+    tail -n 1 "$log"
+    # Le rejeu ne lit que les fichiers de la PR : leurs textes sont comparés à LEGI, que la PR ne peut pas changer.
+    status=0
+    BDL_ORIGIN=https://bugdeloi.theonaciri.fr CI=true bun --no-env-file scripts/noyau.ts confronter --base "$BASE_SHA" > "$log" 2>&1 || status=$?
+    case "$status" in
+      0) ;;
+      2) finish FAULT 'Noyau · LEGI injoignable' "$status" ;;
+      *) finish REJECTED 'Noyau · textes LEGI' "$status" ;;
+    esac
+    tail -n 1 "$log"
+    catala noyau 'Noyau · clerk test' "$PWD/certificats" sh -c 'clerk test --color=never */programme.catala_fr'
+    essaye 'Noyau'
+    finish 'ACCEPTED (N1 Analysé)' 'N1 · fiches et noyau' 0
+    ;;
+
+  traductions)
+    if [[ $ajouts == oui ]]; then
+      mapfile -d '' -t LOT < "$travail/ajouts"
+    else
+      mapfile -d '' -t LOT < <(cd corpus && find . -name '*.catala_fr' -printf '%P\0' | sort -z)
+      # Une copie vide ou tronquée ne doit pas passer pour un corpus sans défaut.
+      ((${#LOT[@]} >= 1000)) || finish FAULT 'N2 · corpus incomplet' 2
+    fi
+    repartir
+    ((${#LOT[@]})) || finish SKIPPED 'N2 · rien à essayer sur cette machine' 0
+    tirer
+    # Copie sans tirets dans les noms de dossiers : voir tools/stage-corpus.sh (défaut de clerk 1.3.2).
+    mkdir "$travail/copie"
+    tools/stage-corpus.sh corpus "$travail/copie" > "$log" 2>&1 || finish REJECTED 'N2 · copie du corpus' "$?"
+    for i in "${!LOT[@]}"; do
+      dir=${LOT[$i]%/*}
+      LOT[i]=${dir//-/_}/${LOT[$i]##*/}
+    done
+    chmod a+rX "$travail"
+    printf 'N2 · %s fichiers sur cette machine (%s/%s)\n' "${#LOT[@]}" "$rang" "$total"
+    catala traductions 'N2 · clerk test' "$travail/copie" clerk test --color=never "${LOT[@]}"
+    essaye 'N2'
+    finish 'ACCEPTED (N2 Compilé)' 'N2 · clerk test' 0
+    ;;
+
+  oracles)
+    [[ $ajouts == oui ]] && finish SKIPPED 'N3 · aucun oracle touché' 0
+    tirer &
+    image=$!
+    mkdir -m 755 "$travail/oracles"
+    # Garder la liste hors du corpus copié. La redirection directe préserve l'échec du générateur.
+    bun scripts/check-oracles.ts --emit-dir "$travail/oracles" > "$travail/liste" 2> "$travail/erreurs" || {
+      status=$?
+      wait "$image" || true
+      cp "$travail/erreurs" "$log"
+      finish REJECTED 'N3 · génération oracles' "$status"
+    }
+    wait "$image" || exit "$?"
+    mapfile -t LOT < "$travail/liste"
+    repartir
+    ((${#LOT[@]})) || finish SKIPPED 'N3 · aucun oracle sur cette machine' 0
+    # Même défaut de clerk pour les oracles : copie renommée, inclusions et chemins ajustés.
+    mkdir "$travail/copie"
+    tools/stage-corpus.sh "$travail/oracles" "$travail/copie" > "$log" 2>&1 || finish REJECTED 'N3 · copie des oracles' "$?"
+    for i in "${!LOT[@]}"; do
+      f=${LOT[$i]}
+      if [[ $f == */* ]]; then
+        dir=${f%/*}
+        LOT[i]=${dir//-/_}/${f##*/}
+      fi
+    done
+    chmod a+rX "$travail"
+    printf 'N3 · %s suites sur cette machine (%s/%s)\n' "${#LOT[@]}" "$rang" "$total"
+    catala oracles 'N3 · oracles' "$travail/copie" clerk test -I . --color=never "${LOT[@]}"
+    essaye 'N3'
+    finish 'ACCEPTED (N2 Compilé + N3 Oracles)' 'N3 · oracles' 0
+    ;;
+  *)
+    echo "Partie inconnue : $partie" >&2
+    exit 2
+    ;;
+esac

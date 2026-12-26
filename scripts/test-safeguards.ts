@@ -7,7 +7,7 @@
  * Rejeu : `bun scripts/test-safeguards.ts`.
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { runOracleChecks } from './check-oracles.ts'
 
@@ -212,50 +212,78 @@ async function runCheck(check: Mutant['check'], tree: string, base: string) {
     const result = await runOracleChecks(join(tree, 'corpus'))
     return { rejected: !result.ok, output: result.errors.join('\n') }
   }
-  const run = Bun.spawnSync([process.execPath, join(root, 'scripts/check-corpus-pr.ts'), '--base', base], {
+  const run = Bun.spawn([process.execPath, join(root, 'scripts/check-corpus-pr.ts'), '--base', base], {
     cwd: tree,
     stdout: 'pipe',
     stderr: 'pipe',
   })
-  return { rejected: run.exitCode !== 0, output: `${run.stdout}${run.stderr}` }
+  const [out, err, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ])
+  return { rejected: code !== 0, output: `${out}${err}` }
 }
 
 /** `withSandbox: false` écarte les mutants qui exigent l'image Catala (CI sans Podman ARM64). */
-export async function testSafeguards({ withSandbox }: { withSandbox: boolean }) {
-  const tree = mkdtempSync(join(tmpdir(), 'bdl-safeguards-'))
+export async function testSafeguards({
+  withSandbox,
+  copies = Math.min(4, availableParallelism()),
+}: {
+  withSandbox: boolean
+  copies?: number
+}) {
+  // Chaque mutant relit tout le corpus : ils se partagent plusieurs copies, une seule altération à la fois dans chacune.
+  const trees = Array.from({ length: Math.max(1, copies) }, () =>
+    mkdtempSync(join(tmpdir(), 'bdl-safeguards-')),
+  )
   try {
-    copyTree(tree)
-    const base = snapshotBaseline(tree)
-    const control = await runCheck('corpus', tree, base)
+    const bases = trees.map((tree) => {
+      copyTree(tree)
+      return snapshotBaseline(tree)
+    })
+    const [first, base] = [trees[0] as string, bases[0] as string]
+    const control = await runCheck('corpus', first, base)
     if (control.rejected) throw new Error(`Témoin rejeté sans mutation :\n${control.output}`)
     if (withSandbox) {
-      const oracles = await runCheck('oracles', tree, base)
+      const oracles = await runCheck('oracles', first, base)
       if (oracles.rejected) throw new Error(`Témoin d'oracle rejeté sans mutation :\n${oracles.output}`)
     }
-    const all = [...corpusMutants(join(tree, 'corpus')), ...oracleMutants()]
+    const all = [...corpusMutants(join(first, 'corpus')), ...oracleMutants()]
     const mutants = all.filter((m) => withSandbox || m.check === 'corpus')
     const survivors: string[] = []
-    for (const mutant of mutants) {
-      const path = join(tree, 'corpus', mutant.file)
-      const original = readFileSync(path, 'utf8')
-      const altered = mutant.mutate(original)
-      if (altered === null || altered === original) throw new Error(`Mutant sans effet : ${mutant.id}.`)
-      writeFileSync(path, altered)
-      try {
-        const { rejected, output } = await runCheck(mutant.check, tree, base)
-        if (!rejected || !mutant.expect.test(output)) survivors.push(mutant.id)
-      } finally {
-        writeFileSync(path, original)
-      }
-    }
+    const queue = [...mutants]
+    let tried = 0
+    const settled = await Promise.allSettled(
+      trees.map(async (tree, i) => {
+        for (let mutant = queue.shift(); mutant; mutant = queue.shift()) {
+          const path = join(tree, 'corpus', mutant.file)
+          const original = readFileSync(path, 'utf8')
+          const altered = mutant.mutate(original)
+          if (altered === null || altered === original) throw new Error(`Mutant sans effet : ${mutant.id}.`)
+          writeFileSync(path, altered)
+          try {
+            const { rejected, output } = await runCheck(mutant.check, tree, bases[i] as string)
+            if (!rejected || !mutant.expect.test(output)) survivors.push(mutant.id)
+            tried++
+          } finally {
+            writeFileSync(path, original)
+          }
+        }
+      }),
+    )
+    // Attendre toutes les copies avant de lever : aucune ne doit être supprimée pendant qu'un contrôle la lit.
+    const failed = settled.find((r) => r.status === 'rejected')
+    if (failed) throw failed.reason
+    if (tried !== mutants.length) throw new Error(`${tried} mutants essayés sur ${mutants.length}.`)
     return {
       total: mutants.length,
       rejected: mutants.length - survivors.length,
       skipped: all.length - mutants.length,
-      survivors,
+      survivors: survivors.sort(),
     }
   } finally {
-    rmSync(tree, { recursive: true, force: true })
+    for (const tree of trees) rmSync(tree, { recursive: true, force: true })
   }
 }
 
