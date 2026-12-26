@@ -1,0 +1,299 @@
+#### Article R345-3|LEGIARTI000006907355
+
+Les centres d'hébergement et de réinsertion sociale peuvent organiser des actions ayant pour objet l'adaptation à la vie active par l'apprentissage ou le réapprentissage des règles nécessaires à l'exercice d'une activité professionnelle. Ces actions s'adressent à des personnes qui ne sont pas en mesure d'effectuer un travail régulier en raison d'un cumul de difficultés, notamment sociales, professionnelles ou liées à leur état de santé et qui, pour ce motif, n'ont pas vocation à bénéficier des aides à l'insertion par l'activité économique, prévues par le V de l'article L. 322-4-16 du code du travail. Les personnes qui prennent part à ces actions reçoivent une rémunération horaire comprise entre 30 % et 80 % du SMIC attribuée par le centre, compte tenu de leurs autres ressources et du caractère de l'activité pratiquée selon qu'elle est à dominante productive ou à dominante occupationnelle. La durée mensuelle de l'action ne peut excéder quatre-vingts heures.
+
+Interface `RémunérationChrsR345_3@v1`. Version applicable à compter du 2007-03-24, sans date de fin connue.
+
+```catala
+déclaration énumération R345_3Rémunération:
+  -- RémunérationDansLesBornes
+  -- RémunérationSousLeMinimum
+  -- RémunérationAuDessusDuMaximum
+  -- RémunérationÀQualifier
+
+déclaration énumération R345_3Durée:
+  -- DuréeMensuelleConforme
+  -- DuréeMensuelleDépassée
+  -- DuréeMensuelleÀQualifier
+
+déclaration champ d'application RémunérationChrsR345_3:
+  entrée date_d_application contenu date
+  entrée montant_horaire_du_smic contenu argent
+  entrée rémunération_horaire_attribuée contenu optionnel de argent
+  entrée durée_mensuelle_de_l_action_en_heures contenu optionnel de décimal
+  résultat rémunération_horaire contenu R345_3Rémunération
+  résultat durée_mensuelle contenu R345_3Durée
+
+champ d'application RémunérationChrsR345_3:
+  # Article R345-3, LEGIARTI000006907355 : début de validité de la version.
+  assertion date_d_application >= |2007-03-24|
+
+  # Article R345-3, A2.1 : La rémunération horaire est comprise entre 30 % et 80 % du SMIC, bornes incluses, comparées sans arrondi ; sans rémunération reçue, elle est à qualifier.
+  définition rémunération_horaire égal à
+    selon rémunération_horaire_attribuée sous forme
+    -- Absent : RémunérationÀQualifier
+    # Article R345-3, A2.1 : La rémunération horaire est comprise entre 30 % et 80 % du SMIC, bornes incluses, comparées sans arrondi ; sans rémunération reçue, elle est à qualifier.
+    -- Présent contenu r : (si 10,0 * décimal de r < 3,0 * décimal de montant_horaire_du_smic alors RémunérationSousLeMinimum sinon (si 10,0 * décimal de r > 8,0 * décimal de montant_horaire_du_smic alors RémunérationAuDessusDuMaximum sinon RémunérationDansLesBornes))
+
+  # Article R345-3, A2.2 : La durée mensuelle de l'action ne peut excéder quatre-vingts heures ; sans durée reçue, elle est à qualifier.
+  définition durée_mensuelle égal à
+    selon durée_mensuelle_de_l_action_en_heures sous forme
+    -- Absent : DuréeMensuelleÀQualifier
+    # Article R345-3, A2.2 : La durée mensuelle de l'action ne peut excéder quatre-vingts heures ; sans durée reçue, elle est à qualifier.
+    -- Présent contenu h : (si h <= 80,0 alors DuréeMensuelleConforme sinon DuréeMensuelleDépassée)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3MilieuDesBornes:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3MilieuDesBornes:
+  # Cas d'essai synthétique (Article R345-3) : SMIC 10 euros, rémunération 5 euros entre 3 et 8, durée 60 heures : conforme des deux côtés.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 5 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 60,0
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3MinimumExact:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3MinimumExact:
+  # Cas d'essai synthétique (Article R345-3) : Rémunération 3 euros, exactement 30 % du SMIC : borne incluse.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 3 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 60,0
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3SousLeMinimum:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3SousLeMinimum:
+  # Cas d'essai synthétique (Article R345-3) : Rémunération 2,99 euros, sous 30 % du SMIC : sous le minimum.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 2,99 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 60,0
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+  assertion (cas.rémunération_horaire = (RémunérationSousLeMinimum))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3MaximumExact:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3MaximumExact:
+  # Cas d'essai synthétique (Article R345-3) : Rémunération 8 euros, exactement 80 % du SMIC : borne incluse.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 8 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 60,0
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AuDessusDuMaximum:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AuDessusDuMaximum:
+  # Cas d'essai synthétique (Article R345-3) : Rémunération 8,01 euros, au-dessus de 80 % du SMIC : au-dessus du maximum.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 8,01 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 60,0
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+  assertion (cas.rémunération_horaire = (RémunérationAuDessusDuMaximum))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3RémunérationAbsente:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3RémunérationAbsente:
+  # Cas d'essai synthétique (Article R345-3) : Rémunération non reçue : à qualifier, jamais dans les bornes par défaut.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Absent
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 60,0
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+  assertion (cas.rémunération_horaire = (RémunérationÀQualifier))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3DuréeQuatreVingtsHeures:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3DuréeQuatreVingtsHeures:
+  # Cas d'essai synthétique (Article R345-3) : Durée exactement 80 heures : ne peut excéder, borne incluse, conforme.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 5 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,0
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3DuréeDépassée:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3DuréeDépassée:
+  # Cas d'essai synthétique (Article R345-3) : Durée 80,5 heures : excède quatre-vingts heures.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 5 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,5
+  assertion (cas.durée_mensuelle = (DuréeMensuelleDépassée))
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3DuréeSousLePlafond:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3DuréeSousLePlafond:
+  # Cas d'essai synthétique (Article R345-3) : Durée 79,5 heures : conforme.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 5 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 79,5
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3DuréeAbsente:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3DuréeAbsente:
+  # Cas d'essai synthétique (Article R345-3) : Durée non reçue : à qualifier.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 5 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Absent
+  assertion (cas.durée_mensuelle = (DuréeMensuelleÀQualifier))
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleRemunerationMilieuIntervalle:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleRemunerationMilieuIntervalle:
+  # Cas d'essai synthétique (Article R345-3) : Cas d'essai synthétique, SMIC horaire posé à 10 € (ce n'est pas le SMIC réel) : bornes 3 € et 8 € ; 5 € est dans l'intervalle, durée de 80 heures conforme.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 5 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,0
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleBorneBasseExacte:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleBorneBasseExacte:
+  # Cas d'essai synthétique (Article R345-3) : Cas d'essai synthétique, SMIC 10 € : 3 € = 30 % du SMIC, borne incluse, donc dans les bornes.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 3 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,0
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleJusteSousBorneBasse:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleJusteSousBorneBasse:
+  # Cas d'essai synthétique (Article R345-3) : Cas d'essai synthétique, SMIC 10 € : 2,99 € est sous 30 % du SMIC.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 2,99 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,0
+  assertion (cas.rémunération_horaire = (RémunérationSousLeMinimum))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleBorneHauteExacte:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleBorneHauteExacte:
+  # Cas d'essai synthétique (Article R345-3) : Cas d'essai synthétique, SMIC 10 € : 8 € = 80 % du SMIC, borne incluse, donc dans les bornes.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 8 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,0
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleJusteAuDessusBorneHaute:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleJusteAuDessusBorneHaute:
+  # Cas d'essai synthétique (Article R345-3) : Cas d'essai synthétique, SMIC 10 € : 8,01 € dépasse 80 % du SMIC.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 8,01 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,0
+  assertion (cas.rémunération_horaire = (RémunérationAuDessusDuMaximum))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleRemunerationInconnue:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleRemunerationInconnue:
+  # Cas d'essai synthétique (Article R345-3) : Rémunération non reçue : à qualifier, la durée reste évaluée séparément.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Absent
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,0
+  assertion (cas.rémunération_horaire = (RémunérationÀQualifier))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleConforme))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleDureeJusteAuDessusDuPlafond:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleDureeJusteAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article R345-3) : Cas d'essai synthétique : 80,1 heures excèdent 80 ; la rémunération reste dans les bornes, elle est évaluée séparément.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 5 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 80,1
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleDépassée))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleDureeInconnueAQualifier:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleDureeInconnueAQualifier:
+  # Cas d'essai synthétique (Article R345-3) : Cas d'essai synthétique : durée non reçue, donc à qualifier ; la rémunération de 5 € reste dans les bornes.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 5 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Absent
+  assertion (cas.rémunération_horaire = (RémunérationDansLesBornes))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleÀQualifier))
+
+#[test]
+déclaration champ d'application TestRémunérationChrsR345_3AveugleAuDessusDuMaximumEtDureeDepassee:
+  cas champ d'application RémunérationChrsR345_3
+
+champ d'application TestRémunérationChrsR345_3AveugleAuDessusDuMaximumEtDureeDepassee:
+  # Cas d'essai synthétique (Article R345-3) : Cas d'essai synthétique : 9 € (au-dessus de 8 €) et 100 heures : les deux contrôles sont indépendants, chacun donne son résultat.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.montant_horaire_du_smic égal à 10 €
+  définition cas.rémunération_horaire_attribuée égal à Présent contenu 9 €
+  définition cas.durée_mensuelle_de_l_action_en_heures égal à Présent contenu 100,0
+  assertion (cas.rémunération_horaire = (RémunérationAuDessusDuMaximum))
+  assertion (cas.durée_mensuelle = (DuréeMensuelleDépassée))
+
+```
