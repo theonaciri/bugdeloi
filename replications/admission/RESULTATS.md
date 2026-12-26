@@ -44,6 +44,35 @@ Classe donnée ici, après lecture de chaque motif, selon les définitions du pr
 Presque tous les motifs visent la **fiche** : la traduction applique fidèlement une interface défectueuse. Retraduire à l'identique ne
 corrigerait rien. Une donnée impossible n'est pas une réponse fausse au sens du protocole ; elle demande une assertion.
 
+## B. Étape 2 : 150 traductions tirées au hasard dans les 571
+
+Lecture du 26/12/2026 par Claude Opus 5.6, effort faible, face au seul texte de loi ([détail](campagne-lecture-150.json)). Une traduction écrite
+par la même famille est exclue : 149 lues.
+
+| Annonce du lecteur                                         | Traductions sur 149 | Intervalle à 95 % pour les 571 |
+| ---------------------------------------------------------- | ------------------: | -----------------------------: |
+| Au moins un défaut                                         |                 118 |                      72 à 85 % |
+| Au moins un défaut autre qu'une donnée impossible acceptée |                  97 |                      57 à 73 % |
+| Au moins une réponse que le texte contredit                |                  20 |                       8 à 20 % |
+
+**Ce sont des annonces.** Contrôle à la main de 12 d'entre elles, tirées au hasard hors données impossibles : 8 solides, 4 discutables, aucune
+inventée. La part réelle est donc plus basse que ces chiffres. Avec les décisions déjà prises par l'autre relecteur : 27 des 30 traductions
+refusées et lues ici ont aussi un défaut annoncé, ainsi que 3 des 6 fusionnées.
+
+**L'origine est la fiche dans 105 cas sur 118.** Corriger la seule traduction ne servirait à rien.
+
+| Motif présent (plusieurs possibles)    | Traductions | Ce que le format canonique doit garantir                                      |
+| -------------------------------------- | ----------: | ----------------------------------------------------------------------------- |
+| Donnée impossible acceptée             |          62 | domaine de chaque donnée tiré de son type : nombre, date, ordre des dates     |
+| Résultat qui affirme plus que le texte |          34 | nom et portée du résultat engendrés depuis la citation, jamais rédigés        |
+| Donnée d'entrée mal définie            |          33 | question d'entrée faite des mots du texte, avec tous leurs compléments        |
+| Abstention de trop                     |          28 | réponse calculée par le solveur quand toutes les valeurs possibles concordent |
+| Réponse fausse                         |          20 | cas réservés et contre-exemples                                               |
+| Obligation ou renvoi oublié            |          19 | chaque mot du texte porté par une règle, ou déclaré non formalisé             |
+
+Quatre de ces six familles se règlent par construction, sans relecture par un modèle. La donnée d'entrée mal définie est la plus difficile :
+elle touche au sens des mots.
+
 ## B. Étape 3 : corrections
 
 Pas commencées.
