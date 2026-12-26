@@ -181,18 +181,18 @@ test('seconde relecture de #1647 : le texte citant altéré ne donne aucun const
 })
 
 test('seconde relecture de #1647 : les liens CITATION de LEGI sont montrés, et un lien contraire abaisse le signal', () => {
-  const lien = (targetId: string | null) => ({
+  const lien = (targetId: string | null, targetNum: string | null = 'L423-6') => ({
     articleId: 'LEGIARTI000000000003',
     typeLien: 'CITATION',
     sens: 'source',
     targetId,
     targetCid: null,
-    targetNum: 'L423-6',
+    targetNum,
     targetNature: null,
     label: null,
   })
   const constat = (id: string | null) => lire(base, [lien(id)]).candidates[0]
-  const vide = { ancien: [], nouveau: [], autre: [], non_resolus: 0 }
+  const vide = { ancien: [], nouveau: [], autre: [], divergents: [], non_resolus: 0 }
   for (const [id, signal, liens] of [
     ['LEGIARTI000000000001', 'fort', { ...vide, ancien: ['LEGIARTI000000000001'] }],
     ['LEGIARTI000000000002', 'faible', { ...vide, nouveau: ['LEGIARTI000000000002'] }],
@@ -200,4 +200,32 @@ test('seconde relecture de #1647 : les liens CITATION de LEGI sont montrés, et 
     ['LEGIARTI000000000099', 'moyen', { ...vide, non_resolus: 1 }],
   ] as const)
     expect(constat(id)).toMatchObject({ signal, proof: { liens_citation_legi: liens } })
+  // Relevé par OpenAI : un lien sans numéro, mais dont la cible est connue, passait inaperçu.
+  const nouveau = 'LEGIARTI000000000002'
+  expect(lire(base, [lien(nouveau, null)]).candidates[0]).toMatchObject({
+    signal: 'faible',
+    proof: { liens_citation_legi: { ...vide, nouveau: [nouveau] } },
+  })
+  expect(lire(base, [lien(nouveau, 'L999-9')]).candidates[0]).toMatchObject({
+    signal: 'faible',
+    proof: { liens_citation_legi: { ...vide, divergents: [nouveau] } },
+  })
+  expect(lire(base, [lien(null, null)]).candidates[0]).toMatchObject({ signal: 'fort' })
+})
+
+test('troisième relecture de #1647 : une version perdue ou un texte changé laisse la source non couverte', () => {
+  const source = 'LEGIARTI000000000003'
+  const deux = ['LEGIARTI000000000001', 'LEGIARTI000000000002']
+  expect(lire(base.map((l, i) => (i < 2 ? { ...l, versionIds: deux } : l))).candidates).toHaveLength(1)
+  // La version actuelle, pourtant liée, manque du stock.
+  const perdue = [{ ...(base[0] as Ligne), versionIds: deux }, base[2] as Ligne]
+  expect(lire(perdue)).toMatchObject({ candidates: [], incomplete: [source] })
+  // Un numéro abrogé sans réemploi connu, histoire entière : rien à signaler, source couverte.
+  expect(lire([base[0] as Ligne, base[2] as Ligne])).toMatchObject({ candidates: [], incomplete: [] })
+  // La citation a disparu d'un texte dont l'empreinte n'a pas changé.
+  const autre = 'Les conditions applicables sont précisées par décret.'
+  expect(lire(base, [], { contentText: autre, contentHtml: `<p>${autre}</p>` })).toMatchObject({
+    candidates: [],
+    incomplete: [source],
+  })
 })

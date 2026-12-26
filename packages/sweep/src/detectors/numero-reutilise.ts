@@ -18,7 +18,7 @@ import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Versio
 import { isConcordanceTable, targetTextId } from './ref-morte-texte.ts'
 
 const NAME = 'numero-reutilise'
-const VERSION = '1.1.0'
+const VERSION = '1.1.1'
 const NEVER = new Set<string>(NEVER_IN_FORCE_ETATS)
 const FINIE = new Set(['ABROGE', 'TRANSFERE', 'PERIME'])
 const TEMPORAL =
@@ -106,19 +106,28 @@ export function histoire(
 }
 
 /** Où mènent les liens CITATION que LEGI attache à ce numéro. Ils ne disent pas quel article le texte visait à l'origine. */
-export type Liens = { ancien: string[]; nouveau: string[]; autre: string[]; non_resolus: number }
+export type Liens = {
+  ancien: string[]
+  nouveau: string[]
+  autre: string[]
+  divergents: string[]
+  non_resolus: number
+}
 function liensDe(
   ctx: SweepContext,
   source: Version,
   num: string,
   h: { vise: Version; fin: Version; suite: Version[] },
 ) {
-  const liens: Liens = { ancien: [], nouveau: [], autre: [], non_resolus: 0 }
+  const liens: Liens = { ancien: [], nouveau: [], autre: [], divergents: [], non_resolus: 0 }
   const suite = new Set(h.suite.map((v) => v.id))
   for (const l of ctx.citations.get(source.id) ?? []) {
-    if (l.targetNum === null || normalizeNum(l.targetNum) !== num) continue
+    // LEGI peut taire le numéro du lien : la cible le donne. Si les deux existent et diffèrent, on ne choisit pas.
     const cible = l.targetId ? ctx.versions.get(l.targetId) : undefined
-    if (!l.targetId || !cible) liens.non_resolus++
+    const nums = [l.targetNum, cible?.num].flatMap((n) => (n ? [normalizeNum(n)] : []))
+    if (!nums.includes(num)) continue
+    if (cible && nums.some((n) => n !== num)) liens.divergents.push(cible.id)
+    else if (!cible) liens.non_resolus++
     else if (suite.has(cible.id)) liens.nouveau.push(cible.id)
     else if (
       cible.textId === h.vise.textId &&
@@ -129,8 +138,18 @@ function liensDe(
     else liens.autre.push(cible.id)
   }
   const tri = (ids: string[]) => [...new Set(ids)].sort()
-  return { ...liens, ancien: tri(liens.ancien), nouveau: tri(liens.nouveau), autre: tri(liens.autre) }
+  return {
+    ...liens,
+    ancien: tri(liens.ancien),
+    nouveau: tri(liens.nouveau),
+    autre: tri(liens.autre),
+    divergents: tri(liens.divergents),
+  }
 }
+
+/** Le texte est celui de son empreinte, et les alinéas lus sont ceux de ce texte. */
+const intact = (v: Version) =>
+  sha256Hex(v.contentText) === v.textSha256 && normalizeLegalText(v.paragraphs.join(' ')) === v.contentText
 
 export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
   const dates = new Map(ctx.codes.map((c) => [c.textId, c.asOf]))
@@ -141,7 +160,8 @@ export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
     if (options.only && !options.only.has(source.id)) continue
     if (options.codes && !options.codes.has(source.code)) continue
     articles++
-    if (!source.paragraphs.length) {
+    // Avant toute lecture : un texte altéré peut avoir perdu la citation, et son silence ne prouverait rien.
+    if (!source.paragraphs.length || !intact(source)) {
       incomplets.add(source.id)
       continue
     }
@@ -160,7 +180,7 @@ export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
         const versions = [...new Set(lineagesWithNum(ctx, textId, c.num).flatMap((l) => l.versions))]
         const actuels = versions.filter((v) => v.inForce && v.num && normalizeNum(v.num) === c.num)
         const actuel = actuels[0]
-        if (!actuel || actuel.id === source.id) continue
+        if (actuel?.id === source.id) continue
         const h = histoire(versions, c.num, source.dateDebut, textId, (id) => ctx.versions.has(id))
         // Ne rien conclure : un constat enregistré auparavant ne doit pas être retiré sur une histoire incomplète.
         if (h.etat === 'incomplet' || actuels.length > 1) {
@@ -168,7 +188,7 @@ export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
           continue
         }
         // Le texte en vigueur doit venir de ce réemploi. Une version future déjà annoncée ne change rien.
-        if (h.etat === 'sans' || !h.suite.some((v) => v.id === actuel.id)) continue
+        if (!actuel || h.etat === 'sans' || !h.suite.some((v) => v.id === actuel.id)) continue
         const cle = `${source.id}|${h.vise.textId}|${c.num}`
         if (!plans.has(cle))
           plans.set(cle, {
@@ -220,10 +240,8 @@ export function scan(_ctx: SweepContext, _options: ScanOptions = {}, pret?: unkn
       !ancien ||
       sha256Hex(ancien) !== vise.textSha256 ||
       sha256Hex(actuel.contentText) !== actuel.textSha256 ||
-      sha256Hex(source.contentText) !== source.textSha256 ||
-      !source.contentText.includes(citation.cited) ||
-      // Les alinéas lus par le détecteur doivent être ceux du texte contrôlé.
-      normalizeLegalText(source.paragraphs.join(' ')) !== source.contentText
+      !intact(source) ||
+      !source.contentText.includes(citation.cited)
     ) {
       incomplets.add(source.id)
       continue
@@ -241,7 +259,7 @@ export function scan(_ctx: SweepContext, _options: ScanOptions = {}, pret?: unkn
       sourceId: source.id,
       // LEGI rattache le renvoi au nouvel article, ou à un autre : l'indice contraire est montré et le signal baisse.
       signal:
-        liens.nouveau.length + liens.autre.length > 0
+        liens.nouveau.length + liens.autre.length + liens.divergents.length > 0
           ? 'faible'
           : fin.etat === 'ABROGE' && communs < 0.3 && liens.non_resolus === 0
             ? 'fort'
