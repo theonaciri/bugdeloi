@@ -905,8 +905,20 @@ test('une tutelle nomme chaque ministre dans les personnes visées (#1535)', () 
     "Si l'agence est placée sous la tutelle du ministre chargé du budget, elle lui rend compte.",
     "L'agence placée sous la tutelle du ministre chargé du travail est transférée au ministre chargé du budget.",
     "L'établissement est placé sous la tutelle de l'Etat et contribue à l'action extérieure.",
+    // Relecture openai de 3f76de4fc.
+    'Le fonds est placé sous la tutelle du ministre chargé du budget, de la date de sa création à celle de sa dissolution.',
+    'Le fonds est placé sous la tutelle du ministre chargé du budget, de la date de sa création.',
+    'Le fonds a été placé sous la tutelle du ministre chargé du budget de 1990 à 2000.',
+    'Le fonds a été placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds peut être placé sous la tutelle du ministre chargé du budget en cas de déficit.',
+    'Le fonds est placé sous la tutelle du ministre chargé du budget en cas de déficit.',
   ])
     expect(autoritesDeTutelle(t)).toEqual([])
+
+  const debut = performance.now()
+  for (const t of [' '.repeat(200_000), ', '.repeat(100_000), ' et'.repeat(70_000), "de l'".repeat(40_000)])
+    autoritesDeTutelle(`Le fonds est placé sous la tutelle du ministre chargé du budget${t}fin`)
+  expect(performance.now() - debut).toBeLessThan(1000)
 
   const refus = (genre: string, personnes: string) =>
     controler(

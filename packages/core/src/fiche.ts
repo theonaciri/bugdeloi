@@ -749,27 +749,52 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
   return erreurs
 }
 
+const PORTEFEUILLES = new Set(
+  'action affaires agriculture aménagement artisanat budget collectivités commerce communication consommation construction culture défense développement droits écologie économie éducation égalité emploi énergie enseignement environnement équipement famille finances fonction forêt formation industrie innovation intégration intérieur jeunesse justice logement mer mines outre-mer pêche personnes postes recherche santé sécurité solidarité solidarités sport sports télécommunications tourisme transports travail urbanisme vieillesse ville'.split(
+    ' ',
+  ),
+)
+
+/** Seuls mots admis derrière un portefeuille : « sécurité sociale », « formation professionnelle ». */
+const PRECISIONS = new Set(
+  'sociale sociales professionnelle supérieur publics publique étrangères territoriales maritimes alimentaire nationale civile durable familiales locales âgées handicapées'.split(
+    ' ',
+  ),
+)
+
 /**
- * Autorités d'une tutelle actuelle et sans condition : « placé sous la tutelle des ministres chargés du logement et du budget »
- * donne « logement » et « budget ». Une phrase historique, conditionnelle ou d'une autre forme ne donne rien.
+ * Autorités d'une tutelle actuelle et sans condition : « est placé sous la tutelle des ministres chargés du logement et du
+ * budget » donne « logement » et « budget ». Seule cette forme compte : au présent, des portefeuilles connus, et la phrase finit
+ * avec la liste. Une date, une condition ou un mot inconnu font s'abstenir.
  */
 export function autoritesDeTutelle(texte: string): string[] {
   const autorites = new Set<string>()
-  for (const phrase of texte.split(/(?<=[.;])\s+(?=\p{Lu}|\d+°)/u)) {
-    const m = /placée?s? sous la tutelle (?:conjointe )?(?:du|des) (ministres? chargée?s? .+)/iu.exec(phrase)
+  const propre = texte.replace(/[’‘]/g, "'").replace(/\s+/g, ' ')
+  for (const phrase of propre.split(/(?<=[.;]) (?=\p{Lu}|\d+°)/u)) {
+    const [avant, apres, ...reste] = phrase.split(' sous la tutelle ')
+    if (!avant || !apres || reste.length > 0) continue
     if (
-      !m?.[1] ||
-      /(?<!\p{L})(?:si|s'il|lorsqu\p{L}*|était|étaient|auparavant|anciennement|jusqu\p{L}*|transf\p{L}+|cess\p{L}+)(?!\p{L})/iu.test(
-        phrase.replace(/[’‘]/g, "'"),
+      !/(?:(?<!\p{L})(?:est|sont)|(?:administratif|commercial|publi(?:c|que)|nationale?),?) placée?s?$/iu.test(
+        avant,
       )
     )
       continue
-    const liste = m[1].replace(/[’‘]/g, "'").replace(/(?:(?:du|des) )?ministres? chargée?s? /giu, '')
-    for (const portefeuille of liste.split(/\s*,\s*(?:et )?|\s+et\s+/u)) {
-      const mot = /^(?:du |des |de la |de l'|d')([\p{L}-]{4,})/u.exec(portefeuille)?.[1]
-      if (!mot) break
-      autorites.add(mot)
-    }
+    if (
+      /(?<!\p{L})(?:si|s'il|s'ils|lorsqu\p{L}*|quand|était|étaient|auparavant|anciennement|jusqu\p{L}*|transf\p{L}+|cess\p{L}+|peut|peuvent)(?!\p{L})/iu.test(
+        avant,
+      )
+    )
+      continue
+    const liste = /^(?:conjointe )?(?:du|des) (ministres? chargée?s? [\p{L}' ,-]+)[.;]?\s*$/iu.exec(
+      apres,
+    )?.[1]
+    if (!liste) continue
+    const mots = liste
+      .replace(/(?:(?:du|des) )?ministres? chargée?s? /giu, '')
+      .split(/, et |, | et /u)
+      .map((p) => /^(?:du |des |de la |de l'|d')([\p{L}-]+)(?: ([\p{L}-]+))?$/u.exec(p.trim()))
+      .map((m) => (m && (!m[2] || PRECISIONS.has(m[2])) ? (m[1] ?? '').toLowerCase() : ''))
+    if (mots.every((m) => PORTEFEUILLES.has(m))) for (const m of mots) autorites.add(m)
   }
   return [...autorites]
 }
