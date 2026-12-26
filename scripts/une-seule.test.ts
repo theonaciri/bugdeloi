@@ -37,19 +37,32 @@ test.skipIf(!flock)('deux vérifications ne se chevauchent pas, et le code de so
   }
 })
 
-test.skipIf(!flock)('seuls nos vieux dossiers temporaires partent', async () => {
+test.skipIf(!flock)('le nettoyage ne vise que notre dossier, une fois le verrou pris', async () => {
   const d = mkdtempSync(join(tmpdir(), 'bdl-une-seule-'))
-  const dossier = (nom: string, heures: number) => {
-    const p = join(d, 'tmp', nom)
+  const dossier = (parent: string, nom: string, heures: number) => {
+    const p = join(d, parent, nom)
     mkdirSync(p, { recursive: true })
     const t = Date.now() / 1000 - heures * 3600
     utimesSync(p, t, t)
     return p
   }
+  const existe = (l: string[]) => l.map((p) => existsSync(p))
+  const sansTmpdir = { TMPDIR: '', BUGDELOI_SUR_DISQUE: '1' }
   try {
-    const [vieux, recent, autre] = [dossier('bdl-vieux', 20), dossier('bdl-recent', 1), dossier('film', 20)]
+    const nous = [dossier('bugdeloi-tmp', 'vieux', 20), dossier('bugdeloi-tmp', 'recent', 1)]
+    const ailleurs = [dossier('tmp', 'bdl-archives', 20), dossier('.', 'film', 20)]
+    // Verrou pris par une autre vérification : rien ne part.
+    const autre = lancer(d, 'sleep 2')
+    await Bun.sleep(300)
+    expect(await lancer(d, 'true', { ...sansTmpdir, BUGDELOI_ATTENTE: '0' }).exited).toBe(75)
+    expect(existe(nous)).toEqual([true, true])
+    await autre.exited
+    // TMPDIR choisi par l'appelant : on n'y supprime rien.
     expect(await lancer(d, 'true').exited).toBe(0)
-    expect([vieux, recent, autre].map((p) => existsSync(p))).toEqual([false, true, true])
+    expect(existe([...nous, ...ailleurs])).toEqual([true, true, true, true])
+    const p = lancer(d, 'echo "$TMPDIR"', sansTmpdir)
+    expect((await new Response(p.stdout).text()).trim()).toBe(join(d, 'bugdeloi-tmp'))
+    expect(existe([...nous, ...ailleurs])).toEqual([false, true, true, true])
   } finally {
     rmSync(d, { recursive: true, force: true })
   }
