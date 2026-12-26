@@ -1,0 +1,255 @@
+#### Article R314-109|LEGIARTI000006906943
+
+I.-Si, lors de la première année d'application d'un financement par dotation globale de fonctionnement, la fixation de cette dotation est effectuée postérieurement au 1er janvier de l'exercice, l'autorité chargée du versement règle des acomptes mensuels égaux au douzième des dépenses autorisées lors de l'exercice antérieur. II.-Les sommes versées, au cours de l'année d'entrée en vigueur du financement par dotation globale, au titre des paiements de l'exercice antérieur, viennent en déduction des versements mensuels mentionnés à l'article R. 314-107, le solde de la dotation globale de financement étant versé l'année suivante. Lors de chaque exercice ultérieur, le solde de la dotation de l'exercice précédent vient en déduction des versements mensuels mentionnés à l'article R. 314-107. Le solde de la dotation globale de financement de l'exercice est versé l'année suivante.
+
+Interface `AcomptesDotationGlobale@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération IssueAcomptesDotation:
+  -- AcomptesDus
+  -- AcomptesNonDus
+  -- AcomptesÀQualifier
+
+déclaration champ d'application AcomptesDotationGlobale:
+  entrée date_d_application contenu date
+  entrée première_année_d_application_du_financement_par_dotation_globale contenu booléen
+  entrée dotation_fixée_postérieurement_au_1er_janvier contenu booléen
+  entrée dépenses_autorisées_exercice_antérieur contenu optionnel de argent
+  résultat acompte_mensuel contenu optionnel de argent
+  résultat issue_acomptes contenu IssueAcomptesDotation
+
+champ d'application AcomptesDotationGlobale:
+  # Article R314-109, LEGIARTI000006906943 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R314-109, A1 : Acomptes dus seulement lors de la première année si la dotation est fixée postérieurement au 1er janvier ; conditions réunies mais dépenses antérieures inconnues : à qualifier.
+  définition issue_acomptes égal à
+    si non (première_année_d_application_du_financement_par_dotation_globale et dotation_fixée_postérieurement_au_1er_janvier) alors AcomptesNonDus
+    sinon selon dépenses_autorisées_exercice_antérieur sous forme
+    -- Présent contenu depenses : AcomptesDus
+    -- Absent : AcomptesÀQualifier
+
+  # Article R314-109, A1 : Acompte mensuel égal au douzième des dépenses autorisées lors de l'exercice antérieur ; absent si les acomptes ne sont pas dus ou si le montant est inconnu.
+  définition acompte_mensuel égal à
+    si non (première_année_d_application_du_financement_par_dotation_globale et dotation_fixée_postérieurement_au_1er_janvier) alors Absent
+    sinon selon dépenses_autorisées_exercice_antérieur sous forme
+    # Article R314-109, A1 : Acompte mensuel égal au douzième des dépenses autorisées lors de l'exercice antérieur ; absent si les acomptes ne sont pas dus ou si le montant est inconnu.
+    -- Présent contenu depenses : Présent contenu (depenses / 12)
+    -- Absent : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobalePremièreAnnéeFixationAprès1erJanvier:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobalePremièreAnnéeFixationAprès1erJanvier:
+  # Cas d'essai synthétique (Article R314-109) : Douzième de 120 000 euros : 10 000 euros par mois.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 120000 €
+  assertion (cas.issue_acomptes = (AcomptesDus))
+  assertion (cas.acompte_mensuel = (Présent contenu 10000 €))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleDouzièmeArrondiAuCentime:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleDouzièmeArrondiAuCentime:
+  # Cas d'essai synthétique (Article R314-109) : 100 000 / 12 = 8 333,33 euros arrondi au centime.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 100000 €
+  assertion (cas.issue_acomptes = (AcomptesDus))
+  assertion (cas.acompte_mensuel = (Présent contenu 8333,33 €))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobalePasPremièreAnnée:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobalePasPremièreAnnée:
+  # Cas d'essai synthétique (Article R314-109) : Hors première année, le I ne prévoit pas ces acomptes, même fixation tardive.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à faux
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 120000 €
+  assertion (cas.issue_acomptes = (AcomptesNonDus))
+  assertion (cas.acompte_mensuel = (Absent))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleFixationNonPostérieureAu1erJanvier:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleFixationNonPostérieureAu1erJanvier:
+  # Cas d'essai synthétique (Article R314-109) : Fixation au plus tard le 1er janvier : condition du I non réunie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à faux
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 120000 €
+  assertion (cas.issue_acomptes = (AcomptesNonDus))
+  assertion (cas.acompte_mensuel = (Absent))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAucuneCondition:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAucuneCondition:
+  # Cas d'essai synthétique (Article R314-109) : Ni première année ni fixation tardive : acomptes non dus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à faux
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à faux
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 120000 €
+  assertion (cas.issue_acomptes = (AcomptesNonDus))
+  assertion (cas.acompte_mensuel = (Absent))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleConditionsRéuniesDépensesInconnues:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleConditionsRéuniesDépensesInconnues:
+  # Cas d'essai synthétique (Article R314-109) : Dépenses antérieures inconnues : à qualifier, jamais zéro par défaut.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Absent
+  assertion (cas.issue_acomptes = (AcomptesÀQualifier))
+  assertion (cas.acompte_mensuel = (Absent))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleExclusionDécideDépensesInconnues:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleExclusionDécideDépensesInconnues:
+  # Cas d'essai synthétique (Article R314-109) : Pas première année et dépenses inconnues : non dus, l'exclusion décide.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à faux
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Absent
+  assertion (cas.issue_acomptes = (AcomptesNonDus))
+  assertion (cas.acompte_mensuel = (Absent))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleDépensesAntérieuresNulles:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleDépensesAntérieuresNulles:
+  # Cas d'essai synthétique (Article R314-109) : Douzième de zéro : acompte dû de zéro euro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 0 €
+  assertion (cas.issue_acomptes = (AcomptesDus))
+  assertion (cas.acompte_mensuel = (Présent contenu 0 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAveuglePremiereAnneeFixeeApres1erJanvierAcomptesDus:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAveuglePremiereAnneeFixeeApres1erJanvierAcomptesDus:
+  # Cas d'essai synthétique (Article R314-109) : Première année et dotation fixée après le 1er janvier : acomptes mensuels = 1 200 € / 12 = 100 €, acomptes dus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 1200 €
+  assertion (cas.acompte_mensuel = (Présent contenu 100 €))
+  assertion (cas.issue_acomptes = (AcomptesDus))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAveugleFixeeAvant1erJanvierNonDus:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAveugleFixeeAvant1erJanvierNonDus:
+  # Cas d'essai synthétique (Article R314-109) : Première année mais dotation fixée au 1er janvier ou avant : pas d'acompte, les autres conditions étant réunies.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à faux
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 1200 €
+  assertion (cas.acompte_mensuel = (Absent))
+  assertion (cas.issue_acomptes = (AcomptesNonDus))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAveuglePasPremiereAnneeNonDus:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAveuglePasPremiereAnneeNonDus:
+  # Cas d'essai synthétique (Article R314-109) : Exercice ultérieur : pas d'acompte, même si la dotation est fixée après le 1er janvier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à faux
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 1200 €
+  assertion (cas.acompte_mensuel = (Absent))
+  assertion (cas.issue_acomptes = (AcomptesNonDus))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAveugleAucuneConditionNonDus:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAveugleAucuneConditionNonDus:
+  # Cas d'essai synthétique (Article R314-109) : Ni première année ni fixation après le 1er janvier : pas d'acompte.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à faux
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à faux
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 1200 €
+  assertion (cas.acompte_mensuel = (Absent))
+  assertion (cas.issue_acomptes = (AcomptesNonDus))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAveugleDepensesInconnuesAQualifier:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAveugleDepensesInconnuesAQualifier:
+  # Cas d'essai synthétique (Article R314-109) : Conditions réunies mais dépenses antérieures non reçues : à qualifier, pas d'acompte calculé.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Absent
+  assertion (cas.acompte_mensuel = (Absent))
+  assertion (cas.issue_acomptes = (AcomptesÀQualifier))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAveugleHorsChampDepensesInconnuesNonDus:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAveugleHorsChampDepensesInconnuesNonDus:
+  # Cas d'essai synthétique (Article R314-109) : Hors champ (première année fausse) : non dus, même si les dépenses sont inconnues ; l'inconnu ne devient pas à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à faux
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Absent
+  assertion (cas.acompte_mensuel = (Absent))
+  assertion (cas.issue_acomptes = (AcomptesNonDus))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAveugleDepensesNullesAcompteZero:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAveugleDepensesNullesAcompteZero:
+  # Cas d'essai synthétique (Article R314-109) : Borne basse : dépenses de 0 €, conditions réunies : acompte de 0 €, acomptes dus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 0 €
+  assertion (cas.acompte_mensuel = (Présent contenu 0 €))
+  assertion (cas.issue_acomptes = (AcomptesDus))
+
+#[test]
+déclaration champ d'application TestAcomptesDotationGlobaleAveugleDepenses12EurosAcompte1Euro:
+  cas champ d'application AcomptesDotationGlobale
+
+champ d'application TestAcomptesDotationGlobaleAveugleDepenses12EurosAcompte1Euro:
+  # Cas d'essai synthétique (Article R314-109) : 12 € / 12 = 1 € exactement : acompte de 1 €, sans arrondi ambigu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.première_année_d_application_du_financement_par_dotation_globale égal à vrai
+  définition cas.dotation_fixée_postérieurement_au_1er_janvier égal à vrai
+  définition cas.dépenses_autorisées_exercice_antérieur égal à Présent contenu 12 €
+  assertion (cas.acompte_mensuel = (Présent contenu 1 €))
+  assertion (cas.issue_acomptes = (AcomptesDus))
+
+```

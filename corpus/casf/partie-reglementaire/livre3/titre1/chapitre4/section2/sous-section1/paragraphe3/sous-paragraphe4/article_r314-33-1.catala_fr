@@ -1,0 +1,422 @@
+#### Article R314-33-1|LEGIARTI000006906812
+
+Pour des catégories d'établissements et de services analogues, les ministres chargés de l'action sociale et de la sécurité sociale peuvent fixer par arrêté des indicateurs nationaux de référence assortis, le cas échéant, d'une marge de tolérance. Ces indicateurs de référence sont calculés sur la base d'un échantillon national représentatif d'établissement et services. Les établissements ou les services dont les coûts se situent au-dessus de ces indicateurs nationaux de référence doivent préciser les raisons qui expliquent et justifient ces écarts.
+
+Interface `IndicateursDeRéférenceR314_33_1@v1`. Version applicable à compter du 2006-06-02, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatDeLaMargeDeToléranceR314_33_1:
+  -- AucuneMarge
+  -- MargeConnue contenu argent
+  -- MargeInconnue
+
+déclaration énumération LectureDuSeuilR314_33_1:
+  -- SeuilÀLIndicateur
+  -- SeuilÀLIndicateurMajoréDeLaMarge
+
+déclaration énumération ÉtatDeLaJustificationR314_33_1:
+  -- JustificationRequise
+  -- JustificationNonRequise
+  -- JustificationÀQualifier
+
+déclaration champ d'application IndicateursDeRéférenceR314_33_1:
+  entrée date_d_application contenu date
+  entrée coût_de_l_établissement contenu optionnel de argent
+  entrée indicateur_national_de_référence contenu optionnel de argent
+  entrée marge_de_tolérance contenu ÉtatDeLaMargeDeToléranceR314_33_1
+  entrée appréciation_lecture_du_seuil contenu optionnel de LectureDuSeuilR314_33_1
+  résultat écart_avec_l_indicateur contenu optionnel de argent
+  résultat justification_requise contenu ÉtatDeLaJustificationR314_33_1
+
+champ d'application IndicateursDeRéférenceR314_33_1:
+  # Article R314-33-1, LEGIARTI000006906812 : début de validité de la version.
+  assertion date_d_application >= |2006-06-02|
+
+  # Article R314-33-1, A3 : L'écart est le coût moins l'indicateur ; inconnu si l'un des deux est inconnu.
+  définition écart_avec_l_indicateur égal à
+    selon coût_de_l_établissement sous forme
+    -- Présent contenu coût : (selon indicateur_national_de_référence sous forme
+        -- Présent contenu indicateur : Présent contenu (coût - indicateur)
+        -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R314-33-1, A1, A3 : Justification requise si le coût est strictement au-dessus du seuil applicable ; la marge ne décale le seuil que sous la lecture majorée, sans lecture choisie l'intervalle de divergence reste à qualifier.
+  définition justification_requise égal à
+    selon écart_avec_l_indicateur sous forme
+    -- Absent : JustificationÀQualifier
+    -- Présent contenu écart :
+      # Article R314-33-1, A1, A3 : Justification requise si le coût est strictement au-dessus du seuil applicable ; la marge ne décale le seuil que sous la lecture majorée, sans lecture choisie l'intervalle de divergence reste à qualifier.
+      si écart <= 0 € alors JustificationNonRequise
+      sinon (selon marge_de_tolérance sous forme
+        -- AucuneMarge : JustificationRequise
+        -- MargeConnue contenu marge :
+          si écart > marge alors JustificationRequise
+          sinon (selon appréciation_lecture_du_seuil sous forme
+            -- Présent contenu lecture : (selon lecture sous forme
+                -- SeuilÀLIndicateur : JustificationRequise
+                -- SeuilÀLIndicateurMajoréDeLaMarge : JustificationNonRequise)
+            -- Absent : JustificationÀQualifier)
+        -- MargeInconnue : (selon appréciation_lecture_du_seuil sous forme
+            -- Présent contenu lecture : (selon lecture sous forme
+                -- SeuilÀLIndicateur : JustificationRequise
+                -- SeuilÀLIndicateurMajoréDeLaMarge : JustificationÀQualifier)
+            -- Absent : JustificationÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1DansLaMargeSansLecture:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1DansLaMargeSansLecture:
+  # Cas d'essai synthétique (Article R314-33-1) : 1050 > 1000 mais ≤ 1100 : les deux lectures divergent, à qualifier.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1DansLaMargeLectureIndicateur:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1DansLaMargeLectureIndicateur:
+  # Cas d'essai synthétique (Article R314-33-1) : Lecture seuil à l'indicateur : 1050 > 1000, justification requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateur
+  assertion (cas.justification_requise = (JustificationRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1DansLaMargeLectureMajorée:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1DansLaMargeLectureMajorée:
+  # Cas d'essai synthétique (Article R314-33-1) : Lecture seuil majoré : 1050 ≤ 1100, non requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateurMajoréDeLaMarge
+  assertion (cas.justification_requise = (JustificationNonRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1ÉgalitéIndicateur:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1ÉgalitéIndicateur:
+  # Cas d'essai synthétique (Article R314-33-1) : « Au-dessus » est strict : coût = indicateur, non requise même sans lecture.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 000 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationNonRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1SousIndicateur:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1SousIndicateur:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût inférieur : écart négatif, non requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 999,99 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationNonRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu -0,01 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1ÉgalitéSeuilMajoréSansLecture:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1ÉgalitéSeuilMajoréSansLecture:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût = indicateur+marge : requise sous une lecture, non sous l'autre, à qualifier.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 100 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 100 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1ÉgalitéSeuilMajoréLectureMajorée:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1ÉgalitéSeuilMajoréLectureMajorée:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût = seuil majoré : pas au-dessus, non requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 100 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateurMajoréDeLaMarge
+  assertion (cas.justification_requise = (JustificationNonRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 100 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1UnCentimeAuDessusDuSeuilMajoré:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1UnCentimeAuDessusDuSeuilMajoré:
+  # Cas d'essai synthétique (Article R314-33-1) : 1100,01 > 1100 : requise dans les deux lectures, même sans lecture choisie.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 100,01 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 100,01 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AucuneMarge:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AucuneMarge:
+  # Cas d'essai synthétique (Article R314-33-1) : Sans marge, tout dépassement, même d'un centime, exige justification.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 000,01 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à AucuneMarge
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 0,01 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1MargeInconnueSansLecture:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1MargeInconnueSansLecture:
+  # Cas d'essai synthétique (Article R314-33-1) : Dépassement avéré mais marge inconnue : impossible de trancher.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeInconnue
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1MargeInconnueLectureIndicateur:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1MargeInconnueLectureIndicateur:
+  # Cas d'essai synthétique (Article R314-33-1) : Lecture à l'indicateur : la marge inconnue ne change rien, requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeInconnue
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateur
+  assertion (cas.justification_requise = (JustificationRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1MargeInconnueLectureMajorée:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1MargeInconnueLectureMajorée:
+  # Cas d'essai synthétique (Article R314-33-1) : Lecture majorée et marge inconnue : le seuil est inconnu, à qualifier.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeInconnue
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateurMajoréDeLaMarge
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1CoûtInconnu:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1CoûtInconnu:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût absent : écart absent, justification à qualifier, jamais non requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Absent
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+  assertion (cas.écart_avec_l_indicateur = (Absent))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1IndicateurInconnu:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1IndicateurInconnu:
+  # Cas d'essai synthétique (Article R314-33-1) : Indicateur absent : écart absent, à qualifier.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Absent
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+  assertion (cas.écart_avec_l_indicateur = (Absent))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1MargeNulle:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1MargeNulle:
+  # Cas d'essai synthétique (Article R314-33-1) : Marge connue de 0 : les lectures coïncident, dépassement requiert justification sans lecture.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 0 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1SousIndicateurMargeInconnue:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1SousIndicateurMargeInconnue:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût ≤ indicateur : non requise certaine malgré marge et lecture inconnues.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 900 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeInconnue
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.justification_requise = (JustificationNonRequise))
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu -100 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtAuDessusSansMarge:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtAuDessusSansMarge:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût de 1 050 € contre un indicateur de 1 000 €, sans marge : le coût est au-dessus, les raisons doivent être précisées.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à AucuneMarge
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+  assertion (cas.justification_requise = (JustificationRequise))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtÉgalÀLIndicateur:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtÉgalÀLIndicateur:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût égal à l'indicateur : le texte dit « au-dessus », donc aucune justification n'est requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 000 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à AucuneMarge
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 0 €))
+  assertion (cas.justification_requise = (JustificationNonRequise))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtSousLIndicateur:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtSousLIndicateur:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût de 900 € sous un indicateur de 1 000 € : pas au-dessus, aucune justification n'est requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 900 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à AucuneMarge
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu -100 €))
+  assertion (cas.justification_requise = (JustificationNonRequise))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtInconnu:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtInconnu:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût non reçu : l'écart est inconnu et la justification à qualifier.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Absent
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à AucuneMarge
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.écart_avec_l_indicateur = (Absent))
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleLectureMajoréeCoûtDansLaMarge:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleLectureMajoréeCoûtDansLaMarge:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût de 1 050 €, marge de 100 €, seuil lu majoré de la marge : 1 050 € ne dépasse pas 1 100 €, pas de justification.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateurMajoréDeLaMarge
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+  assertion (cas.justification_requise = (JustificationNonRequise))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleLectureÀLIndicateurCoûtDansLaMarge:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleLectureÀLIndicateurCoûtDansLaMarge:
+  # Cas d'essai synthétique (Article R314-33-1) : Même coût, lecture du seuil à l'indicateur seul : 1 050 € sont au-dessus de 1 000 €, la justification est requise.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateur
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+  assertion (cas.justification_requise = (JustificationRequise))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtÉgalAuSeuilMajoré:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleCoûtÉgalAuSeuilMajoré:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût de 1 100 €, égal à l'indicateur majoré de la marge : le texte dit « au-dessus », donc pas de justification sous cette lecture.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 100 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateurMajoréDeLaMarge
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 100 €))
+  assertion (cas.justification_requise = (JustificationNonRequise))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleMargeInconnueLectureMajorée:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleMargeInconnueLectureMajorée:
+  # Cas d'essai synthétique (Article R314-33-1) : Lecture avec marge, mais montant de la marge inconnu : le coût de 1 050 € ne peut être classé, donc à qualifier.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeInconnue
+  définition cas.appréciation_lecture_du_seuil égal à Présent contenu SeuilÀLIndicateurMajoréDeLaMarge
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+
+#[test]
+déclaration champ d'application TestIndicateursDeRéférenceR314_33_1AveugleSansLectureCoûtDansLaMarge:
+  cas champ d'application IndicateursDeRéférenceR314_33_1
+
+champ d'application TestIndicateursDeRéférenceR314_33_1AveugleSansLectureCoûtDansLaMarge:
+  # Cas d'essai synthétique (Article R314-33-1) : Coût de 1 050 € au-dessus de l'indicateur mais dans la marge, lecture du seuil non choisie : l'article ne tranche pas, donc à qualifier.
+  définition cas.date_d_application égal à |2006-06-02|
+  définition cas.coût_de_l_établissement égal à Présent contenu 1 050 €
+  définition cas.indicateur_national_de_référence égal à Présent contenu 1 000 €
+  définition cas.marge_de_tolérance égal à MargeConnue contenu 100 €
+  définition cas.appréciation_lecture_du_seuil égal à Absent
+  assertion (cas.écart_avec_l_indicateur = (Présent contenu 50 €))
+  assertion (cas.justification_requise = (JustificationÀQualifier))
+
+```
