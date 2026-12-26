@@ -45,6 +45,37 @@ champ d'application CessationConcertéeL2512_3:
   # Article L2512-3, LEGIARTI000006902379 : début de validité de la version.
   assertion date_d_application >= |2008-05-01|
 
+  # Article L2512-3, fiche d’analyse, cohérence des entrées : heure de cessation entre 0 et 23.
+  assertion pour tout arrêt parmi arrêts on a
+    (selon arrêt.moment_de_cessation.heure_du_moment sous forme
+     -- Absent : vrai
+     # Article L2512-3, fiche d’analyse : heure pleine de 0 à 23.
+     -- Présent contenu h : h >= 0 et h <= 23)
+
+  # Article L2512-3, fiche d’analyse, cohérence des entrées : heure de reprise entre 0 et 23.
+  assertion pour tout arrêt parmi arrêts on a
+    (selon arrêt.reprise sous forme
+     -- Intervenue contenu fin :
+         (selon fin.heure_du_moment sous forme
+          -- Absent : vrai
+          # Article L2512-3, fiche d’analyse : heure pleine de 0 à 23.
+          -- Présent contenu h : h >= 0 et h <= 23)
+     -- n'importe quel : vrai)
+
+  # Article L2512-3, fiche d’analyse, cohérence des entrées : reprise au plus tôt à la cessation.
+  assertion pour tout arrêt parmi arrêts on a
+    (selon arrêt.reprise sous forme
+     -- Intervenue contenu fin :
+         fin.date_du_moment > arrêt.moment_de_cessation.date_du_moment ou
+         (fin.date_du_moment = arrêt.moment_de_cessation.date_du_moment et
+          (selon arrêt.moment_de_cessation.heure_du_moment sous forme
+           -- Absent : vrai
+           -- Présent contenu début :
+             (selon fin.heure_du_moment sous forme
+              -- Absent : vrai
+              -- Présent contenu h : h >= début)))
+     -- n'importe quel : vrai)
+
   # Article L2512-3, A1, A2 : Écart de cessation établi si deux groupes cessent à des dates différentes, ou le même jour à des heures présentes différentes.
   définition écart_cessation égal à existe a parmi arrêts tel que existe b parmi arrêts tel que a.identifiant_du_groupe != b.identifiant_du_groupe et (a.moment_de_cessation.date_du_moment != b.moment_de_cessation.date_du_moment ou (selon a.moment_de_cessation.heure_du_moment sous forme -- Présent contenu ha : (selon b.moment_de_cessation.heure_du_moment sous forme -- Présent contenu hb : ha != hb -- Absent : faux) -- Absent : faux))
 
