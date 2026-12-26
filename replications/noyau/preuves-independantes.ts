@@ -58,7 +58,9 @@ if (import.meta.main) {
     const nom = basename(f, '.smt2')
     if (nom.endsWith('.sat')) {
       compte.possibles++
-      if (lancer([cvc5, '--lang=smt2'], smt).texte.trim() === 'sat') compte.possibles_confirmees++
+      const r = lancer([cvc5, '--lang=smt2'], smt)
+      // Un programme qui signale un échec ne confirme rien, quoi qu'il ait écrit.
+      if (r.code === 0 && r.texte.trim() === 'sat') compte.possibles_confirmees++
       else ecarts.push(nom)
       continue
     }
@@ -66,7 +68,7 @@ if (import.meta.main) {
     const question = join(sortie, `${nom}.smt2`)
     const preuve = join(sortie, `${nom}.cpc`)
     writeFileSync(question, smt)
-    const { texte } = lancer(
+    const { code, texte } = lancer(
       [
         cvc5,
         '--lang=smt2',
@@ -76,7 +78,7 @@ if (import.meta.main) {
       ],
       `(set-option :produce-proofs true)\n${smt}\n(get-proof)\n`,
     )
-    const m = /^unsat\n\(([\s\S]*)\)\s*$/.exec(texte)
+    const m = code !== 0 ? null : /^unsat\n\(([\s\S]*)\)\s*$/.exec(texte)
     if (m?.[1]) writeFileSync(preuve, m[1])
     // Une étape admise sans justification rendrait la vérification vide.
     const admise = !m?.[1] || /:rule (?:trust|hole)/.test(m[1])
