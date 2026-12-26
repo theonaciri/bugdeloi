@@ -36,6 +36,10 @@ Une règle admise peut être juridiquement fausse. La troisième partie le dit �
 
 ## Précisions nécessaires à la construction
 
+- **L'unification conserve les garanties, pas seulement les réponses.** Le nouveau format tient les mêmes obligations et refuse les mêmes
+  altérations que le noyau actuel. La référence est figée : `replications/noyau/CONSERVATION.md`.
+- **Un graphe sémantique minimal dès le format commun.** Avant l'impôt sur le revenu : foyer, revenu imposable, parts, année d'imposition,
+  exceptions, chacun avec sa définition légale, sa période et ses unités. Il s'étend ensuite avec les domaines.
 - **Concepts distincts par défaut.** Deux mentions ne sont identiques que par une définition légale, un renvoi explicite ou une justification
   enregistrée. Le certificat liste les identités dont il dépend. Une contradiction qui repose sur une identité supposée reste un candidat.
 - **Contradictions entre articles.** Le premier périmètre est le graphe des renvois de LEGI, avec dates, conditions et exceptions. Une
@@ -47,20 +51,40 @@ Une règle admise peut être juridiquement fausse. La troisième partie le dit �
   indépendants, une correction ciblée, un nouvel essai réservé. Ensuite : contestée ou abstention.
 - **Registre et GitHub.** GitHub garde le code, le noyau et l'empreinte signée de l'instantané du jour. Les règles proposées ne passent pas
   par des PR. Le site n'affiche que le dernier instantané accepté.
+
+## Contrat de publication
+
+Un instantané se télécharge en entier et se vérifie sans nos serveurs, sans IA et sans notre base. Il contient :
+
+1. les textes LEGI utilisés, avec leurs versions et empreintes ;
+2. la représentation canonique, le graphe sémantique et chaque identité supposée ;
+3. les questions posées au solveur, la preuve de chaque « impossible » et un témoin pour chaque « possible » ;
+4. les programmes Catala engendrés et leurs essais ;
+5. les indices de fidélité : questions, réponses, familles, cas déjà montrés à l'auteur ;
+6. l'état et le motif de chaque règle, abstentions comprises ;
+7. les versions du noyau et des outils, le manifeste des empreintes et sa signature.
+
+Une empreinte seule ne suffit pas : elle prouve qu'un fichier n'a pas changé, pas qu'il est juste. Publier d'abord les données, puis la
+signature. Une version du noyau qui change réévalue les certificats concernés.
 - **Résultats historiques.** Séparés des résultats certifiés, dans les données comme à l'écran. Aucun n'est converti.
 
 ## Ordre de construction
 
 1. **Épreuve du prototype gelé.** Son bilan est publié tel quel.
-2. **Format canonique unique**, qui réunit les deux noyaux. Critère : les 138 certificats sont régénérés sans changer de réponse.
+2. **Format canonique unique**, avec le graphe sémantique minimal, avant toute nouvelle implémentation. Critère : la référence de conservation
+   passe entière (réponses, 167 obligations, 188 altérations refusées).
 3. **Impôt sur le revenu en ombre.** Ajouter d'abord barème, sommes et listes : sans eux, ce domaine ne se calcule pas. Critère : écarts avec
    le calcul officiel expliqués un par un, sur des foyers réservés.
-4. **Registre des concepts et contradictions entre articles**, sur ce même domaine.
+4. **Graphe sémantique étendu et contradictions entre articles**, sur ce même domaine.
 5. **Lot aveugle neuf** contre l'ancien circuit : plus de réponses justes, coût total inférieur, erreurs non augmentées.
 6. **Migration par domaine**, puis retrait des trains, des fiches écrites à la main et des compteurs de volume. Un domaine sans calcul,
    avec des obligations et des renvois, passe avant toute généralisation.
 
 ## Mesures
+
+L'indicateur principal est, **par domaine, la part des questions juridiques pertinentes auxquelles le système répond juste et de façon
+rejouable**. Les questions sont écrites et figées avant le passage, par une famille absente de la chaîne ; les fausses réponses et les
+abstentions sont données à côté. La part d'articles certifiés (138 sur 37 860, 0,36 %) n'est pas un indicateur de progression.
 
 Règles utiles admises par heure, coût par réponse juste reprises comprises, couverture utile, taux d'erreur sur échantillon aveugle avec
 pièges et intervalle, délai du texte au certificat. Le nombre de dépôts et la vitesse de rédaction ne sont pas des objectifs.
