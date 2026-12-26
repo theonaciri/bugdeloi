@@ -4,6 +4,12 @@
 # Un fichier ajouté qui ne déclare ni module, ni usage, ni inclusion ne change le résultat d'aucun autre.
 set -euo pipefail
 
+brut=$(mktemp)
+trap 'rm -f "$brut"' EXIT
+# Une lecture partielle de Git ne constitue pas une preuve d'ajouts. Ne pas faire passer les données
+# par une substitution de processus dont Bash perdrait le code de sortie.
+git diff --raw -z --no-renames "${1:?base}" HEAD -- > "$brut" || exit 1
+
 vus=0
 fichiers=()
 while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
@@ -17,7 +23,7 @@ while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
   # Un caractère invisible devant le chevron, ou un retour chariot seul, ne doit pas cacher une directive.
   LC_ALL=C grep -qaiE '>[[:space:]]*(Module|Usage|Using|Inclusion|Include)' <<< "$contenu" && exit 1
   fichiers+=("${path#corpus/}")
-done < <(git diff --raw -z --no-renames "${1:?base}" HEAD -- || printf 'echec\0echec\0')
+done < "$brut"
 ((vus > 0))
 ((${#fichiers[@]})) && printf '%s\0' "${fichiers[@]}"
 exit 0
