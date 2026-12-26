@@ -1,0 +1,259 @@
+#### Article L2343-14|LEGIARTI000006902186
+
+Les dépenses de fonctionnement du comité d'entreprise européen sont supportées par l'entreprise ou l'entreprise dominante du groupe d'entreprises de dimension communautaire. Les membres du comité sont dotés des moyens matériels ou financiers nécessaires à l'accomplissement de leurs missions. En particulier, l'entreprise prend en charge, sauf s'il en a été convenu autrement, les frais d'organisation des réunions et d'interprétariat ainsi que les frais de séjour et de déplacement des membres du comité et du bureau.
+
+Interface `TravailL2343_14@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération FraisL2343_14:
+  -- FonctionnementDuComité
+  -- OrganisationDesRéunions
+  -- Interprétariat
+  -- SéjourDesMembresOuDuBureau
+  -- DéplacementDesMembresOuDuBureau
+
+déclaration énumération LectureDébiteurL2343_14:
+  -- LectureEntrepriseHôte
+  -- LectureEntrepriseDominante
+
+déclaration énumération ÉtatAccordContraireL2343_14:
+  -- PasDAccordContraire
+  -- AccordContraire
+  -- ExistenceInconnue
+
+déclaration énumération DébiteurFraisL2343_14:
+  -- Entreprise
+  -- EntrepriseDominanteDuGroupe
+  -- SelonAccordContraire
+  -- ÀQualifier
+  -- Inconnu
+
+déclaration champ d'application TravailL2343_14:
+  entrée date_d_application contenu date
+  entrée frais_concernés contenu FraisL2343_14
+  entrée appréciation_lecture_débiteur contenu optionnel de LectureDébiteurL2343_14
+  entrée état_de_l_accord_contraire contenu ÉtatAccordContraireL2343_14
+  résultat débiteur_des_frais contenu DébiteurFraisL2343_14
+  interne poste_avec_exception contenu booléen
+
+champ d'application TravailL2343_14:
+  # Article L2343-14, LEGIARTI000006902186 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2343-14, A3 : Les quatre postes énumérés par la troisième phrase sont seuls soumis au « sauf s'il en a été convenu autrement » ; les dépenses de fonctionnement de la première phrase ne le sont pas.
+  définition poste_avec_exception égal à
+    selon frais_concernés sous forme
+    -- FonctionnementDuComité : faux
+    -- n'importe quel : vrai
+
+  # Article L2343-14, A1, A3 : Accord contraire sur un poste de la troisième phrase : la convention décide. Existence de l'accord inconnue : donnée manquante. Sinon le débiteur suit la lecture retenue de « l'entreprise ou l'entreprise dominante » ; lecture non tranchée : à qualifier.
+  définition débiteur_des_frais égal à
+    si poste_avec_exception et état_de_l_accord_contraire = AccordContraire alors SelonAccordContraire
+    sinon si poste_avec_exception et état_de_l_accord_contraire = ExistenceInconnue alors Inconnu
+    sinon selon appréciation_lecture_débiteur sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- LectureEntrepriseHôte : Entreprise
+       -- LectureEntrepriseDominante : EntrepriseDominanteDuGroupe)
+    -- Absent : ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2343_14FonctionnementLectureHôte:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14FonctionnementLectureHôte:
+  # Cas d'essai synthétique (Article L2343-14) : A1, lecture entreprise hôte : l'entreprise supporte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à FonctionnementDuComité
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseHôte
+  définition cas.état_de_l_accord_contraire égal à PasDAccordContraire
+  assertion (cas.débiteur_des_frais = (Entreprise))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14FonctionnementAccordContraireSansEffet:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14FonctionnementAccordContraireSansEffet:
+  # Cas d'essai synthétique (Article L2343-14) : Le « sauf convenu autrement » n'est écrit qu'en A3 : un accord contraire ne déplace pas la charge des dépenses de fonctionnement de A1.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à FonctionnementDuComité
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseHôte
+  définition cas.état_de_l_accord_contraire égal à AccordContraire
+  assertion (cas.débiteur_des_frais = (Entreprise))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14FonctionnementExistenceInconnueSansEffet:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14FonctionnementExistenceInconnueSansEffet:
+  # Cas d'essai synthétique (Article L2343-14) : Existence d'accord inconnue mais poste hors A3 : réponse certaine selon la lecture dominante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à FonctionnementDuComité
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseDominante
+  définition cas.état_de_l_accord_contraire égal à ExistenceInconnue
+  assertion (cas.débiteur_des_frais = (EntrepriseDominanteDuGroupe))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14FonctionnementLectureAbsente:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14FonctionnementLectureAbsente:
+  # Cas d'essai synthétique (Article L2343-14) : « L'entreprise ou l'entreprise dominante » non tranché : à qualifier, pas de choix inventé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à FonctionnementDuComité
+  définition cas.appréciation_lecture_débiteur égal à Absent
+  définition cas.état_de_l_accord_contraire égal à PasDAccordContraire
+  assertion (cas.débiteur_des_frais = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14RéunionsAccordContraire:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14RéunionsAccordContraire:
+  # Cas d'essai synthétique (Article L2343-14) : A3 : convention contraire, elle décide, même si la lecture du débiteur est absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à OrganisationDesRéunions
+  définition cas.appréciation_lecture_débiteur égal à Absent
+  définition cas.état_de_l_accord_contraire égal à AccordContraire
+  assertion (cas.débiteur_des_frais = (SelonAccordContraire))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14InterprétariatExistenceInconnue:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14InterprétariatExistenceInconnue:
+  # Cas d'essai synthétique (Article L2343-14) : A3 : si l'existence d'une convention contraire est inconnue, le débiteur est inconnu même avec une lecture tranchée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à Interprétariat
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseHôte
+  définition cas.état_de_l_accord_contraire égal à ExistenceInconnue
+  assertion (cas.débiteur_des_frais = (Inconnu))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14SéjourSansAccordLectureHôte:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14SéjourSansAccordLectureHôte:
+  # Cas d'essai synthétique (Article L2343-14) : A3 sans convention contraire : l'entreprise prend en charge.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à SéjourDesMembresOuDuBureau
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseHôte
+  définition cas.état_de_l_accord_contraire égal à PasDAccordContraire
+  assertion (cas.débiteur_des_frais = (Entreprise))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14DéplacementSansAccordLectureDominante:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14DéplacementSansAccordLectureDominante:
+  # Cas d'essai synthétique (Article L2343-14) : A3 sans convention contraire, lecture dominante retenue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à DéplacementDesMembresOuDuBureau
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseDominante
+  définition cas.état_de_l_accord_contraire égal à PasDAccordContraire
+  assertion (cas.débiteur_des_frais = (EntrepriseDominanteDuGroupe))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14RéunionsSansAccordLectureAbsente:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14RéunionsSansAccordLectureAbsente:
+  # Cas d'essai synthétique (Article L2343-14) : Pas de convention contraire mais débiteur non tranché entre entreprise et dominante : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à OrganisationDesRéunions
+  définition cas.appréciation_lecture_débiteur égal à Absent
+  définition cas.état_de_l_accord_contraire égal à PasDAccordContraire
+  assertion (cas.débiteur_des_frais = (ÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2343_14AveugleFonctionnementHôte:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14AveugleFonctionnementHôte:
+  # Cas d'essai synthétique (Article L2343-14) : Les dépenses de fonctionnement sont à la charge de l’entreprise ou de l’entreprise dominante; selon la lecture entreprise hôte, le débiteur est l’entreprise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à FonctionnementDuComité
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseHôte
+  définition cas.état_de_l_accord_contraire égal à ExistenceInconnue
+  assertion (cas.débiteur_des_frais = (Entreprise))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14AveugleFonctionnementDominante:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14AveugleFonctionnementDominante:
+  # Cas d'essai synthétique (Article L2343-14) : Pour les dépenses de fonctionnement, l’autre lecture désigne l’entreprise dominante du groupe.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à FonctionnementDuComité
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseDominante
+  définition cas.état_de_l_accord_contraire égal à PasDAccordContraire
+  assertion (cas.débiteur_des_frais = (EntrepriseDominanteDuGroupe))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14AveugleFonctionnementLectureAbsente:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14AveugleFonctionnementLectureAbsente:
+  # Cas d'essai synthétique (Article L2343-14) : La phrase nomme deux débiteurs possibles sans départager; sans appréciation le résultat reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à FonctionnementDuComité
+  définition cas.appréciation_lecture_débiteur égal à Absent
+  définition cas.état_de_l_accord_contraire égal à AccordContraire
+  assertion (cas.débiteur_des_frais = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14AveugleInterprétariatAccord:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14AveugleInterprétariatAccord:
+  # Cas d'essai synthétique (Article L2343-14) : Les frais d’interprétariat sont pris en charge par l’entreprise sauf accord contraire; si un tel accord existe, son débiteur relève de cet accord.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à Interprétariat
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseHôte
+  définition cas.état_de_l_accord_contraire égal à AccordContraire
+  assertion (cas.débiteur_des_frais = (SelonAccordContraire))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14AveugleDéplacementPasAccord:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14AveugleDéplacementPasAccord:
+  # Cas d'essai synthétique (Article L2343-14) : Sans convention contraire, les frais de déplacement des membres ou du bureau sont à la charge de l’entreprise selon la lecture retenue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à DéplacementDesMembresOuDuBureau
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseHôte
+  définition cas.état_de_l_accord_contraire égal à PasDAccordContraire
+  assertion (cas.débiteur_des_frais = (Entreprise))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14AveugleSéjourAccordInconnu:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14AveugleSéjourAccordInconnu:
+  # Cas d'essai synthétique (Article L2343-14) : Si l’existence d’une convention contraire est inconnue, le débiteur de frais de séjour ne peut pas être déterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à SéjourDesMembresOuDuBureau
+  définition cas.appréciation_lecture_débiteur égal à Présent contenu LectureEntrepriseDominante
+  définition cas.état_de_l_accord_contraire égal à ExistenceInconnue
+  assertion (cas.débiteur_des_frais = (Inconnu))
+
+#[test]
+déclaration champ d'application TestTravailL2343_14AveugleRéunionSansLecture:
+  cas champ d'application TravailL2343_14
+
+champ d'application TestTravailL2343_14AveugleRéunionSansLecture:
+  # Cas d'essai synthétique (Article L2343-14) : Sans accord contraire, mais sans choix entre entreprise et entreprise dominante, la charge des frais d’organisation de réunions reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_concernés égal à OrganisationDesRéunions
+  définition cas.appréciation_lecture_débiteur égal à Absent
+  définition cas.état_de_l_accord_contraire égal à PasDAccordContraire
+  assertion (cas.débiteur_des_frais = (ÀQualifier))
+
+```

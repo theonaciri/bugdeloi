@@ -1,0 +1,328 @@
+#### Article L2353-30|LEGIARTI000006902277
+
+A défaut d'accord du groupe spécial de négociation sur le choix de la forme de participation, les dirigeants déterminent la forme de participation applicable. Il est toujours retenu, pour la mise en place du système applicable, la proportion ou le nombre le plus élevé de membres de l'organe d'administration ou de surveillance concernés par les droits à participation.
+
+Interface `ParticipationOrganeSocieteEuropeenne@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ParticipationOrganeSocieteEuropeenneUniteRetenue:
+  -- Proportion
+  -- Nombre
+  -- NonChoisie
+
+déclaration énumération ParticipationOrganeSocieteEuropeenneResultat:
+  -- ProportionRetenue contenu décimal
+  -- NombreRetenu contenu entier
+  -- AQualifier
+  -- Indetermine
+  -- SansObjet
+
+déclaration champ d'application ParticipationOrganeSocieteEuropeenne:
+  entrée date_d_application contenu date
+  entrée niveaux_en_proportion contenu optionnel de liste de décimal
+  entrée niveaux_en_nombre contenu optionnel de liste de entier
+  entrée appréciation_unite_retenue contenu ParticipationOrganeSocieteEuropeenneUniteRetenue
+  résultat niveau_retenu contenu ParticipationOrganeSocieteEuropeenneResultat
+  interne prop_vide contenu booléen
+  interne prop_non_vide contenu booléen
+  interne nombre_vide contenu booléen
+  interne nombre_non_vide contenu booléen
+  interne max_proportion contenu optionnel de décimal
+  interne max_nombre contenu optionnel de entier
+
+champ d'application ParticipationOrganeSocieteEuropeenne:
+  # Article L2353-30, LEGIARTI000006902277 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2353-30, A2 : Liste des proportions reçue vide.
+  définition prop_vide égal à
+    selon niveaux_en_proportion sous forme -- Présent contenu l : nombre de l = 0 -- Absent : faux
+
+  # Article L2353-30, A2 : Liste des proportions reçue avec éléments.
+  définition prop_non_vide égal à
+    selon niveaux_en_proportion sous forme -- Présent contenu l : nombre de l > 0 -- Absent : faux
+
+  # Article L2353-30, A2 : Liste des nombres reçue vide.
+  définition nombre_vide égal à
+    selon niveaux_en_nombre sous forme -- Présent contenu l : nombre de l = 0 -- Absent : faux
+
+  # Article L2353-30, A2 : Liste des nombres reçue avec éléments.
+  définition nombre_non_vide égal à
+    selon niveaux_en_nombre sous forme -- Présent contenu l : nombre de l > 0 -- Absent : faux
+
+  # Article L2353-30, A2 : Proportion la plus élevée reçue.
+  définition max_proportion égal à
+    selon niveaux_en_proportion sous forme -- Présent contenu l : Liste.premier_élément de (liste de x parmi l tel que pour tout y parmi l on a y <= x) -- Absent : Absent
+
+  # Article L2353-30, A2 : Nombre le plus élevé reçu.
+  définition max_nombre égal à
+    selon niveaux_en_nombre sous forme -- Présent contenu l : Liste.premier_élément de (liste de x parmi l tel que pour tout y parmi l on a y <= x) -- Absent : Absent
+
+  # Article L2353-30, A2 : Table de décision : sans objet si deux listes vides ; à qualifier si deux unités exprimées sans lecture ; maximum de l'unité retenue ou de la seule unité exprimée ; indéterminé si une liste absente peut changer le résultat.
+  définition niveau_retenu égal à
+    si prop_vide et nombre_vide alors SansObjet
+    sinon si prop_non_vide et nombre_non_vide et appréciation_unite_retenue = NonChoisie alors AQualifier
+    sinon si prop_non_vide et (nombre_vide ou (appréciation_unite_retenue = Proportion et (nombre_non_vide ou non nombre_vide))) alors (selon max_proportion sous forme -- Présent contenu m : ProportionRetenue contenu m -- Absent : Indetermine)
+    sinon si nombre_non_vide et (prop_vide ou appréciation_unite_retenue = Nombre) alors (selon max_nombre sous forme -- Présent contenu m : NombreRetenu contenu m -- Absent : Indetermine)
+    sinon Indetermine
+```
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneDeuxListesVides:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneDeuxListesVides:
+  # Cas d'essai synthétique (Article L2353-30) : Aucun niveau exprimé : sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [ ]
+  définition cas.niveaux_en_nombre égal à Présent contenu [ ]
+  définition cas.appréciation_unite_retenue égal à NonChoisie
+  assertion (cas.niveau_retenu = (SansObjet))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneProportionSeuleMax:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneProportionSeuleMax:
+  # Cas d'essai synthétique (Article L2353-30) : Maximum des proportions 0,25 et 0,5 : 0,5.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,25; 0,5]
+  définition cas.niveaux_en_nombre égal à Présent contenu [ ]
+  définition cas.appréciation_unite_retenue égal à NonChoisie
+  assertion (cas.niveau_retenu = (ProportionRetenue contenu 0,5))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneNombreSeulMax:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneNombreSeulMax:
+  # Cas d'essai synthétique (Article L2353-30) : Maximum des nombres 2 et 4 : 4.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [ ]
+  définition cas.niveaux_en_nombre égal à Présent contenu [2; 4]
+  définition cas.appréciation_unite_retenue égal à Proportion
+  assertion (cas.niveau_retenu = (NombreRetenu contenu 4))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneDeuxUnitesLectureProportion:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneDeuxUnitesLectureProportion:
+  # Cas d'essai synthétique (Article L2353-30) : Les deux unités exprimées, lecture proportion : 0,25.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,25]
+  définition cas.niveaux_en_nombre égal à Présent contenu [4]
+  définition cas.appréciation_unite_retenue égal à Proportion
+  assertion (cas.niveau_retenu = (ProportionRetenue contenu 0,25))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneDeuxUnitesLectureNombre:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneDeuxUnitesLectureNombre:
+  # Cas d'essai synthétique (Article L2353-30) : Les deux unités exprimées, lecture nombre : 4.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,25]
+  définition cas.niveaux_en_nombre égal à Présent contenu [4]
+  définition cas.appréciation_unite_retenue égal à Nombre
+  assertion (cas.niveau_retenu = (NombreRetenu contenu 4))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneDeuxUnitesNonChoisie:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneDeuxUnitesNonChoisie:
+  # Cas d'essai synthétique (Article L2353-30) : Les deux unités exprimées sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,25]
+  définition cas.niveaux_en_nombre égal à Présent contenu [4]
+  définition cas.appréciation_unite_retenue égal à NonChoisie
+  assertion (cas.niveau_retenu = (AQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneProportionAbsenteLectureNombre:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneProportionAbsenteLectureNombre:
+  # Cas d'essai synthétique (Article L2353-30) : Proportion non reçue mais lecture nombre : maximum des nombres certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Absent
+  définition cas.niveaux_en_nombre égal à Présent contenu [2; 4]
+  définition cas.appréciation_unite_retenue égal à Nombre
+  assertion (cas.niveau_retenu = (NombreRetenu contenu 4))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneProportionAbsenteLectureProportion:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneProportionAbsenteLectureProportion:
+  # Cas d'essai synthétique (Article L2353-30) : Lecture proportion, liste non reçue : indéterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Absent
+  définition cas.niveaux_en_nombre égal à Présent contenu [2; 4]
+  définition cas.appréciation_unite_retenue égal à Proportion
+  assertion (cas.niveau_retenu = (Indetermine))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneProportionAbsenteNonChoisie:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneProportionAbsenteNonChoisie:
+  # Cas d'essai synthétique (Article L2353-30) : Proportion inconnue sans lecture : entre nombre retenu et à qualifier, indéterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Absent
+  définition cas.niveaux_en_nombre égal à Présent contenu [4]
+  définition cas.appréciation_unite_retenue égal à NonChoisie
+  assertion (cas.niveau_retenu = (Indetermine))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneNombreAbsentLectureProportion:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneNombreAbsentLectureProportion:
+  # Cas d'essai synthétique (Article L2353-30) : Nombre non reçu mais lecture proportion : maximum des proportions certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,1; 0,3]
+  définition cas.niveaux_en_nombre égal à Absent
+  définition cas.appréciation_unite_retenue égal à Proportion
+  assertion (cas.niveau_retenu = (ProportionRetenue contenu 0,3))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneNombreAbsentLectureNombre:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneNombreAbsentLectureNombre:
+  # Cas d'essai synthétique (Article L2353-30) : Lecture nombre, liste non reçue : indéterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,3]
+  définition cas.niveaux_en_nombre égal à Absent
+  définition cas.appréciation_unite_retenue égal à Nombre
+  assertion (cas.niveau_retenu = (Indetermine))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneDeuxListesAbsentes:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneDeuxListesAbsentes:
+  # Cas d'essai synthétique (Article L2353-30) : Rien de reçu : indéterminé, absent ne vaut pas vide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Absent
+  définition cas.niveaux_en_nombre égal à Absent
+  définition cas.appréciation_unite_retenue égal à NonChoisie
+  assertion (cas.niveau_retenu = (Indetermine))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneProportionAbsenteNombreVide:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneProportionAbsenteNombreVide:
+  # Cas d'essai synthétique (Article L2353-30) : Nombre vide, proportion inconnue : entre sans objet et proportion retenue, indéterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Absent
+  définition cas.niveaux_en_nombre égal à Présent contenu [ ]
+  définition cas.appréciation_unite_retenue égal à Nombre
+  assertion (cas.niveau_retenu = (Indetermine))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneMaxAuMilieu:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneMaxAuMilieu:
+  # Cas d'essai synthétique (Article L2353-30) : Maximum pas en dernière position : 0,75.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,5; 0,75; 0,25]
+  définition cas.niveaux_en_nombre égal à Présent contenu [ ]
+  définition cas.appréciation_unite_retenue égal à Nombre
+  assertion (cas.niveau_retenu = (ProportionRetenue contenu 0,75))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneEgalites:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneEgalites:
+  # Cas d'essai synthétique (Article L2353-30) : Niveaux égaux : ce niveau.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [ ]
+  définition cas.niveaux_en_nombre égal à Présent contenu [3; 3]
+  définition cas.appréciation_unite_retenue égal à NonChoisie
+  assertion (cas.niveau_retenu = (NombreRetenu contenu 3))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneAveugleMaximumProportion:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneAveugleMaximumProportion:
+  # Cas d'essai synthétique (Article L2353-30) : Quand les niveaux en proportion sont reçus et la lecture retient la proportion, on retient le maximum de cette liste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,25; 0,5]
+  définition cas.niveaux_en_nombre égal à Absent
+  définition cas.appréciation_unite_retenue égal à ParticipationOrganeSocieteEuropeenneUniteRetenue.Proportion
+  assertion (cas.niveau_retenu = (ParticipationOrganeSocieteEuropeenneResultat.ProportionRetenue contenu 0,5))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneAveugleMaximumNombre:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneAveugleMaximumNombre:
+  # Cas d'essai synthétique (Article L2353-30) : Quand la lecture retient le nombre, le maximum des nombres reçus est retenu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Absent
+  définition cas.niveaux_en_nombre égal à Présent contenu [2; 4]
+  définition cas.appréciation_unite_retenue égal à ParticipationOrganeSocieteEuropeenneUniteRetenue.Nombre
+  assertion (cas.niveau_retenu = (ParticipationOrganeSocieteEuropeenneResultat.NombreRetenu contenu 4))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneAveugleDeuxUnitésSansChoix:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneAveugleDeuxUnitésSansChoix:
+  # Cas d'essai synthétique (Article L2353-30) : Les deux unités contiennent des niveaux et le texte ne départage pas proportion et nombre ; sans lecture choisie l'issue est à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,25]
+  définition cas.niveaux_en_nombre égal à Présent contenu [4]
+  définition cas.appréciation_unite_retenue égal à ParticipationOrganeSocieteEuropeenneUniteRetenue.NonChoisie
+  assertion (cas.niveau_retenu = (ParticipationOrganeSocieteEuropeenneResultat.AQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneAveugleListesVides:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneAveugleListesVides:
+  # Cas d'essai synthétique (Article L2353-30) : Aucun niveau n'est reçu dans l'une ou l'autre unité ; il n'y a pas de niveau à retenir.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu []
+  définition cas.niveaux_en_nombre égal à Présent contenu []
+  définition cas.appréciation_unite_retenue égal à ParticipationOrganeSocieteEuropeenneUniteRetenue.NonChoisie
+  assertion (cas.niveau_retenu = (ParticipationOrganeSocieteEuropeenneResultat.SansObjet))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneAveugleLesDeuxListesAbsentes:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneAveugleLesDeuxListesAbsentes:
+  # Cas d'essai synthétique (Article L2353-30) : Les deux listes non reçues peuvent contenir des niveaux ; l'absence ne signifie pas qu'elles sont vides.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Absent
+  définition cas.niveaux_en_nombre égal à Absent
+  définition cas.appréciation_unite_retenue égal à ParticipationOrganeSocieteEuropeenneUniteRetenue.NonChoisie
+  assertion (cas.niveau_retenu = (ParticipationOrganeSocieteEuropeenneResultat.Indetermine))
+
+#[test]
+déclaration champ d'application TestParticipationOrganeSocieteEuropeenneAveugleProportionRetenueMalgréNombreInconnu:
+  cas champ d'application ParticipationOrganeSocieteEuropeenne
+
+champ d'application TestParticipationOrganeSocieteEuropeenneAveugleProportionRetenueMalgréNombreInconnu:
+  # Cas d'essai synthétique (Article L2353-30) : Quand la lecture proportion est explicite et sa liste est reçue, la liste de nombres absente ne modifie pas le maximum retenu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.niveaux_en_proportion égal à Présent contenu [0,25; 0,75]
+  définition cas.niveaux_en_nombre égal à Absent
+  définition cas.appréciation_unite_retenue égal à ParticipationOrganeSocieteEuropeenneUniteRetenue.Proportion
+  assertion (cas.niveau_retenu = (ParticipationOrganeSocieteEuropeenneResultat.ProportionRetenue contenu 0,75))
+
+```

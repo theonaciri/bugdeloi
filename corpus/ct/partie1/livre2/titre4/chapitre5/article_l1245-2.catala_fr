@@ -1,0 +1,409 @@
+#### Article L1245-2|LEGIARTI000006901234
+
+Lorsque le conseil de prud'hommes est saisi d'une demande de requalification d'un contrat de travail à durée déterminée en contrat à durée indéterminée, l'affaire est directement portée devant le bureau de jugement qui statue au fond dans un délai d'un mois suivant sa saisine. Lorsque le conseil de prud'hommes fait droit à la demande du salarié, il lui accorde une indemnité, à la charge de l'employeur, ne pouvant être inférieure à un mois de salaire. Cette disposition s'applique sans préjudice de l'application des dispositions du titre III du présent livre relatives aux règles de rupture du contrat de travail à durée indéterminée.
+
+Interface `RequalificationCDDPrudhommes@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération RègleDeFinDeMoisL1245_2:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération ÉtatDuDélaiPourStatuerL1245_2:
+  -- DateLimite contenu date
+  -- SaisineInconnue
+  -- FinDeMoisÀQualifier
+
+déclaration énumération BaseDuMoisDeSalaireL1245_2:
+  -- DernierMoisDeSalaire
+  -- MoyenneDesDouzeDerniersMois
+
+déclaration énumération ÉtatDuPlancherL1245_2:
+  -- Plancher contenu argent
+  -- NonApplicable
+  -- IssueInconnue
+  -- BaseÀQualifier
+  -- SalaireInconnu
+
+déclaration champ d'application RequalificationCDDPrudhommes:
+  entrée date_d_application contenu date
+  entrée date_de_saisine_du_conseil_de_prud_hommes contenu optionnel de date
+  entrée appréciation_règle_de_fin_de_mois contenu optionnel de RègleDeFinDeMoisL1245_2
+  entrée demande_de_requalification_accueillie contenu optionnel de booléen
+  entrée appréciation_base_du_mois_de_salaire contenu optionnel de BaseDuMoisDeSalaireL1245_2
+  entrée salaire_du_dernier_mois contenu optionnel de argent
+  entrée salaire_mensuel_moyen_des_douze_derniers_mois contenu optionnel de argent
+  résultat date_limite_pour_statuer contenu ÉtatDuDélaiPourStatuerL1245_2
+  résultat plancher_de_l_indemnité contenu ÉtatDuPlancherL1245_2
+
+champ d'application RequalificationCDDPrudhommes:
+  # Article L1245-2, LEGIARTI000006901234 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L1245-2, A1 : Statuer dans un mois suivant la saisine ; quantième absent du mois suivant, la règle de fin de mois reçue choisit, sans elle à qualifier ; quantième présent, date certaine ; saisine non datée, inconnue.
+  définition date_limite_pour_statuer égal à
+    selon date_de_saisine_du_conseil_de_prud_hommes sous forme
+    -- Présent contenu saisine : si Date.ajout_arrondi_inférieur de saisine, 1 mois = Date.ajout_arrondi_supérieur de saisine, 1 mois alors DateLimite contenu (Date.ajout_arrondi_inférieur de saisine, 1 mois) sinon (selon appréciation_règle_de_fin_de_mois sous forme
+      -- Présent contenu lecture : (selon lecture sous forme
+        # Article L1245-2, A1 : Statuer dans un mois suivant la saisine ; quantième absent du mois suivant, la règle de fin de mois reçue choisit, sans elle à qualifier ; quantième présent, date certaine ; saisine non datée, inconnue.
+        -- DernierJourDuMois : DateLimite contenu (Date.ajout_arrondi_inférieur de saisine, 1 mois)
+        -- PremierJourDuMoisSuivant : DateLimite contenu (Date.ajout_arrondi_supérieur de saisine, 1 mois))
+      -- Absent : FinDeMoisÀQualifier)
+    -- Absent : SaisineInconnue
+
+  # Article L1245-2, A2.1 : Demande rejetée : plancher non applicable ; issue inconnue : inconnue ; accueillie : plancher d'un mois de salaire selon la base reçue ; base non reçue, salaires égaux donnent le plancher, différents ou l'un manquant à qualifier, les deux manquants …
+  définition plancher_de_l_indemnité égal à
+    selon demande_de_requalification_accueillie sous forme
+    -- Présent contenu accueillie : si non accueillie alors NonApplicable sinon (selon appréciation_base_du_mois_de_salaire sous forme
+      -- Présent contenu base : (selon base sous forme
+        -- DernierMoisDeSalaire : (selon salaire_du_dernier_mois sous forme
+          -- Présent contenu salaire : Plancher contenu salaire
+          -- Absent : SalaireInconnu)
+        -- MoyenneDesDouzeDerniersMois : (selon salaire_mensuel_moyen_des_douze_derniers_mois sous forme
+          -- Présent contenu salaire : Plancher contenu salaire
+          -- Absent : SalaireInconnu))
+      -- Absent : (selon salaire_du_dernier_mois sous forme
+        -- Présent contenu dernier : (selon salaire_mensuel_moyen_des_douze_derniers_mois sous forme
+          -- Présent contenu moyenne : si dernier = moyenne alors Plancher contenu dernier sinon BaseÀQualifier
+          -- Absent : BaseÀQualifier)
+        -- Absent : (selon salaire_mensuel_moyen_des_douze_derniers_mois sous forme
+          -- Présent contenu moyenne : BaseÀQualifier
+          -- Absent : SalaireInconnu)))
+    -- Absent : IssueInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesQuantièmePrésentBaseÀQualifier:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesQuantièmePrésentBaseÀQualifier:
+  # Cas d'essai synthétique (Article L1245-2) : Saisine 10 mars : limite 10 avril sans appréciation ; salaires 2400 contre 2000 sans base : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (BaseÀQualifier))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesFinDeMoisDernierJour:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesFinDeMoisDernierJour:
+  # Cas d'essai synthétique (Article L1245-2) : Saisine 31 janv, lecture dernier jour : 28 fév.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-01-31|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu DernierJourDuMois
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-02-28|))
+  assertion (cas.plancher_de_l_indemnité = (BaseÀQualifier))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesFinDeMoisPremierJourSuivant:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesFinDeMoisPremierJourSuivant:
+  # Cas d'essai synthétique (Article L1245-2) : Saisine 31 janv, lecture premier jour suivant : 1er mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-01-31|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-03-01|))
+  assertion (cas.plancher_de_l_indemnité = (BaseÀQualifier))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesFinDeMoisSansRègle:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesFinDeMoisSansRègle:
+  # Cas d'essai synthétique (Article L1245-2) : 31 janv sans règle reçue : fin de mois à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-01-31|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (FinDeMoisÀQualifier))
+  assertion (cas.plancher_de_l_indemnité = (BaseÀQualifier))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesSaisineNonDatée:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesSaisineNonDatée:
+  # Cas d'essai synthétique (Article L1245-2) : Date de saisine non reçue : inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (SaisineInconnue))
+  assertion (cas.plancher_de_l_indemnité = (BaseÀQualifier))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesBaseDernierMois:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesBaseDernierMois:
+  # Cas d'essai synthétique (Article L1245-2) : Base dernier mois : plancher 2400.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Présent contenu DernierMoisDeSalaire
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (Plancher contenu 2 400 €))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesBaseMoyenneDouzeMois:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesBaseMoyenneDouzeMois:
+  # Cas d'essai synthétique (Article L1245-2) : Base moyenne : plancher 2000.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Présent contenu MoyenneDesDouzeDerniersMois
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (Plancher contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesSalairesÉgauxSansBase:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesSalairesÉgauxSansBase:
+  # Cas d'essai synthétique (Article L1245-2) : Deux salaires égaux : même plancher sans appréciation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 400 €
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (Plancher contenu 2 400 €))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesUnSalaireManquantSansBase:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesUnSalaireManquantSansBase:
+  # Cas d'essai synthétique (Article L1245-2) : Un salaire manquant : la base décide du montant et du besoin, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Absent
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (BaseÀQualifier))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesDeuxSalairesManquantsSansBase:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesDeuxSalairesManquantsSansBase:
+  # Cas d'essai synthétique (Article L1245-2) : Les deux bases exigent un salaire : inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Absent
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Absent
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (SalaireInconnu))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesBaseReçueSalaireManquant:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesBaseReçueSalaireManquant:
+  # Cas d'essai synthétique (Article L1245-2) : Base dernier mois mais salaire non reçu : inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Présent contenu DernierMoisDeSalaire
+  définition cas.salaire_du_dernier_mois égal à Absent
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (SalaireInconnu))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesDemandeRejetée:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesDemandeRejetée:
+  # Cas d'essai synthétique (Article L1245-2) : Rejet : plancher non applicable même sans salaires.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu faux
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Absent
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Absent
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesIssueInconnue:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesIssueInconnue:
+  # Cas d'essai synthétique (Article L1245-2) : Issue non reçue : inconnue, jamais rejet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Absent
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2 400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2 000 €
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+  assertion (cas.plancher_de_l_indemnité = (IssueInconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesAveugleDélaiDateOrdinaire:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesAveugleDélaiDateOrdinaire:
+  # Cas d'essai synthétique (Article L1245-2) : Un mois après la saisine du 10 mars donne le 10 avril lorsque le quantième existe.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Absent
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Absent
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Absent
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-04-10|))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesAveugleFinMoisDernierJour:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesAveugleFinMoisDernierJour:
+  # Cas d'essai synthétique (Article L1245-2) : Pour une saisine le 31 janvier, la lecture dernier jour fixe la limite au 28 février.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-01-31|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu DernierJourDuMois
+  définition cas.demande_de_requalification_accueillie égal à Absent
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Absent
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Absent
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-02-28|))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesAveugleFinMoisPremierSuivant:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesAveugleFinMoisPremierSuivant:
+  # Cas d'essai synthétique (Article L1245-2) : Pour la lecture premier jour du mois suivant, la limite d’un mois après le 31 janvier est le 1er mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Présent contenu |2026-01-31|
+  définition cas.appréciation_règle_de_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  définition cas.demande_de_requalification_accueillie égal à Absent
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Absent
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Absent
+  assertion (cas.date_limite_pour_statuer = (DateLimite contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesAveugleSaisineInconnue:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesAveugleSaisineInconnue:
+  # Cas d'essai synthétique (Article L1245-2) : Sans date de saisine, la date limite ne peut être calculée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Absent
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Absent
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Absent
+  assertion (cas.date_limite_pour_statuer = (SaisineInconnue))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesAveugleDemandeAccueillie:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesAveugleDemandeAccueillie:
+  # Cas d'essai synthétique (Article L1245-2) : Si la demande est accueillie et la base choisie est le dernier mois, le plancher est ce salaire mensuel.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Présent contenu DernierMoisDeSalaire
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Absent
+  assertion (cas.plancher_de_l_indemnité = (Plancher contenu 2400 €))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesAveugleDemandeRejetée:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesAveugleDemandeRejetée:
+  # Cas d'essai synthétique (Article L1245-2) : Le plancher d’indemnité ne s’applique pas si la demande n’est pas accueillie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu faux
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2000 €
+  assertion (cas.plancher_de_l_indemnité = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesAveugleIssueDemandeInconnue:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesAveugleIssueDemandeInconnue:
+  # Cas d'essai synthétique (Article L1245-2) : Sans connaître si le conseil a fait droit à la demande, l’applicabilité du plancher est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Absent
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2000 €
+  assertion (cas.plancher_de_l_indemnité = (IssueInconnue))
+
+#[test]
+déclaration champ d'application TestRequalificationCDDPrudhommesAveugleBaseSalaireAmbiguë:
+  cas champ d'application RequalificationCDDPrudhommes
+
+champ d'application TestRequalificationCDDPrudhommesAveugleBaseSalaireAmbiguë:
+  # Cas d'essai synthétique (Article L1245-2) : Quand les salaires de référence diffèrent et qu’aucune base n’est choisie, le montant du plancher reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_saisine_du_conseil_de_prud_hommes égal à Absent
+  définition cas.appréciation_règle_de_fin_de_mois égal à Absent
+  définition cas.demande_de_requalification_accueillie égal à Présent contenu vrai
+  définition cas.appréciation_base_du_mois_de_salaire égal à Absent
+  définition cas.salaire_du_dernier_mois égal à Présent contenu 2400 €
+  définition cas.salaire_mensuel_moyen_des_douze_derniers_mois égal à Présent contenu 2000 €
+  assertion (cas.plancher_de_l_indemnité = (BaseÀQualifier))
+
+```

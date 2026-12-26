@@ -1,0 +1,559 @@
+#### Article L2261-30|LEGIARTI000006901808
+
+Si une convention ou un accord est ultérieurement conclu dans un secteur territorial ou professionnel ayant fait l'objet d'un arrêté d'élargissement, celui-ci devient caduc à l'égard des employeurs liés par cette convention ou cet accord. L'arrêté d'extension emporte abrogation de l'arrêté d'élargissement dans le champ d'application pour lequel l'extension est prononcée.
+
+Interface `EffetsÉlargissementL2261_30@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération EffetsÉlargissementL2261_30Acte:
+  -- ActeInexistant
+  -- ActePrisÀUneDate contenu date
+  -- ActePrisDateInconnue
+  -- ActeExistenceInconnue
+
+déclaration énumération EffetsÉlargissementL2261_30Extension:
+  -- AucuneExtension
+  -- ExtensionDuMêmeTexte
+  -- ExtensionDUnAutreTexte
+  -- ExtensionIndéterminée
+
+déclaration énumération EffetsÉlargissementL2261_30LectureExtension:
+  -- LectureNonTranchée
+  -- TouteExtensionAbroge
+  -- SeuleExtensionDuMêmeTexteAbroge
+
+déclaration énumération EffetsÉlargissementL2261_30SortEmployeur:
+  -- EmployeurSansÉlargissement
+  -- EmployeurSubsistant
+  -- EmployeurCaduc
+  -- EmployeurÀQualifier
+  -- EmployeurDonnéeInconnue
+
+déclaration énumération EffetsÉlargissementL2261_30SortChamp:
+  -- ChampSansÉlargissement
+  -- ChampSubsistant
+  -- ChampAbrogé
+  -- ChampÀQualifier
+  -- ChampDonnéeInconnue
+
+déclaration champ d'application EffetsÉlargissementL2261_30:
+  entrée date_d_application contenu date
+  entrée élargissement contenu EffetsÉlargissementL2261_30Acte
+  entrée convention_conclue contenu EffetsÉlargissementL2261_30Acte
+  entrée extension contenu EffetsÉlargissementL2261_30Extension
+  entrée appréciation_convention_conclue_dans_le_secteur_élargi contenu optionnel de booléen
+  entrée appréciation_employeur_lié_par_la_convention contenu optionnel de booléen
+  entrée appréciation_extension_couvre_le_champ contenu optionnel de booléen
+  entrée lecture_extension contenu EffetsÉlargissementL2261_30LectureExtension
+  résultat sort_à_l_égard_de_l_employeur contenu EffetsÉlargissementL2261_30SortEmployeur
+  résultat sort_dans_le_champ contenu EffetsÉlargissementL2261_30SortChamp
+
+champ d'application EffetsÉlargissementL2261_30:
+  # Article L2261-30, LEGIARTI000006901808 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2261-30, A1 : Caducité à l'égard de l'employeur : convention ultérieurement conclue dans le secteur élargi et employeur lié ; condition fausse connue définitive, sinon date ou existence inconnue donnée inconnue, sinon appréciation manquante à qualifier ; jour même non …
+  définition sort_à_l_égard_de_l_employeur égal à
+    selon élargissement sous forme
+    -- ActeInexistant : EmployeurSansÉlargissement
+    -- ActeExistenceInconnue : EmployeurDonnéeInconnue
+    -- ActePrisDateInconnue : (selon convention_conclue sous forme
+      -- ActeInexistant : EmployeurSubsistant
+      -- n'importe quel : si appréciation_convention_conclue_dans_le_secteur_élargi = Présent contenu faux ou appréciation_employeur_lié_par_la_convention = Présent contenu faux alors EmployeurSubsistant sinon EmployeurDonnéeInconnue)
+    -- ActePrisÀUneDate contenu date_élargissement : (selon convention_conclue sous forme
+      -- ActeInexistant : EmployeurSubsistant
+      -- ActeExistenceInconnue : si appréciation_convention_conclue_dans_le_secteur_élargi = Présent contenu faux ou appréciation_employeur_lié_par_la_convention = Présent contenu faux alors EmployeurSubsistant sinon EmployeurDonnéeInconnue
+      -- ActePrisDateInconnue : si appréciation_convention_conclue_dans_le_secteur_élargi = Présent contenu faux ou appréciation_employeur_lié_par_la_convention = Présent contenu faux alors EmployeurSubsistant sinon EmployeurDonnéeInconnue
+      -- ActePrisÀUneDate contenu date_convention : si date_convention <= date_élargissement alors EmployeurSubsistant sinon si appréciation_convention_conclue_dans_le_secteur_élargi = Présent contenu faux ou appréciation_employeur_lié_par_la_convention = Présent contenu faux alors EmployeurSubsistant sinon si appréciation_convention_conclue_dans_le_secteur_élargi = Présent contenu vrai et appréciation_employeur_lié_par_la_convention = Présent contenu vrai alors EmployeurCaduc sinon EmployeurÀQualifier)
+
+  # Article L2261-30, A2 : Abrogation dans le champ de l'extension : même texte abroge si le champ est couvert ; autre texte selon la lecture reçue ; champ non couvert subsistant dans tous les cas ; extension indéterminée donnée inconnue sauf champ non couvert.
+  définition sort_dans_le_champ égal à
+    selon élargissement sous forme
+    -- ActeInexistant : ChampSansÉlargissement
+    -- ActeExistenceInconnue : ChampDonnéeInconnue
+    -- n'importe quel : (selon extension sous forme
+      -- AucuneExtension : ChampSubsistant
+      -- ExtensionIndéterminée : si appréciation_extension_couvre_le_champ = Présent contenu faux alors ChampSubsistant sinon ChampDonnéeInconnue
+      -- ExtensionDuMêmeTexte : si appréciation_extension_couvre_le_champ = Présent contenu vrai alors ChampAbrogé sinon si appréciation_extension_couvre_le_champ = Présent contenu faux alors ChampSubsistant sinon ChampÀQualifier
+      -- ExtensionDUnAutreTexte : si appréciation_extension_couvre_le_champ = Présent contenu faux alors ChampSubsistant sinon (selon lecture_extension sous forme
+        -- TouteExtensionAbroge : si appréciation_extension_couvre_le_champ = Présent contenu vrai alors ChampAbrogé sinon ChampÀQualifier
+        -- SeuleExtensionDuMêmeTexteAbroge : ChampSubsistant
+        -- LectureNonTranchée : ChampÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30CaducitéConditionsRéunies:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30CaducitéConditionsRéunies:
+  # Cas d'essai synthétique (Article L2261-30) : Convention ultérieure dans le secteur, employeur lié : caduc ; sans extension le champ subsiste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ConventionAntérieure:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ConventionAntérieure:
+  # Cas d'essai synthétique (Article L2261-30) : Convention avant l'élargissement : subsistant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2019-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ConventionMêmeJour:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ConventionMêmeJour:
+  # Cas d'essai synthétique (Article L2261-30) : Le jour même n'est pas ultérieur : subsistant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30EmployeurNonLié:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30EmployeurNonLié:
+  # Cas d'essai synthétique (Article L2261-30) : Employeur non lié par la convention : subsistant à son égard.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu faux
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30SecteurNonQualifié:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30SecteurNonQualifié:
+  # Cas d'essai synthétique (Article L2261-30) : Appréciation du secteur absente : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Absent
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurÀQualifier))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ConventionInexistante:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ConventionInexistante:
+  # Cas d'essai synthétique (Article L2261-30) : Aucune convention ultérieure : subsistant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActeInexistant
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30DateDeConventionInconnue:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30DateDeConventionInconnue:
+  # Cas d'essai synthétique (Article L2261-30) : Postériorité invérifiable : donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisDateInconnue
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30DateInconnueMaisEmployeurNonLié:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30DateInconnueMaisEmployeurNonLié:
+  # Cas d'essai synthétique (Article L2261-30) : Condition fausse connue définitive malgré la date inconnue : subsistant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisDateInconnue
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu faux
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ÉlargissementInexistant:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ÉlargissementInexistant:
+  # Cas d'essai synthétique (Article L2261-30) : Sans arrêté : sans élargissement des deux côtés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActeInexistant
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSansÉlargissement))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSansÉlargissement))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExistenceÉlargissementInconnue:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExistenceÉlargissementInconnue:
+  # Cas d'essai synthétique (Article L2261-30) : Existence inconnue : donnée inconnue des deux côtés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActeExistenceInconnue
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampDonnéeInconnue))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionMêmeTexteChampCouvert:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionMêmeTexteChampCouvert:
+  # Cas d'essai synthétique (Article L2261-30) : Extension du même texte couvrant le champ : abrogé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionDuMêmeTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampAbrogé))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionMêmeTexteChampNonCouvert:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionMêmeTexteChampNonCouvert:
+  # Cas d'essai synthétique (Article L2261-30) : Champ hors extension : subsistant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionDuMêmeTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu faux
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionMêmeTexteChampNonQualifié:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionMêmeTexteChampNonQualifié:
+  # Cas d'essai synthétique (Article L2261-30) : Couverture du champ absente : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionDuMêmeTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Absent
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampÀQualifier))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionAutreTexteLectureToute:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionAutreTexteLectureToute:
+  # Cas d'essai synthétique (Article L2261-30) : Autre texte, lecture toute extension abroge, champ couvert : abrogé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionDUnAutreTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à TouteExtensionAbroge
+  assertion (cas.sort_dans_le_champ = (ChampAbrogé))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionAutreTexteLectureMêmeTexte:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionAutreTexteLectureMêmeTexte:
+  # Cas d'essai synthétique (Article L2261-30) : Autre texte, lecture seul même texte abroge : subsistant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionDUnAutreTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à SeuleExtensionDuMêmeTexteAbroge
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionAutreTexteLectureNonTranchée:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionAutreTexteLectureNonTranchée:
+  # Cas d'essai synthétique (Article L2261-30) : Autre texte sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionDUnAutreTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampÀQualifier))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionAutreTexteChampNonCouvert:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionAutreTexteChampNonCouvert:
+  # Cas d'essai synthétique (Article L2261-30) : Champ non couvert : subsistant quelle que soit la lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionDUnAutreTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu faux
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionIndéterminéeChampCouvert:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionIndéterminéeChampCouvert:
+  # Cas d'essai synthétique (Article L2261-30) : Extension indéterminée : donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionIndéterminée
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampDonnéeInconnue))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30ExtensionIndéterminéeChampNonCouvert:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30ExtensionIndéterminéeChampNonCouvert:
+  # Cas d'essai synthétique (Article L2261-30) : Champ non couvert : subsistant même si l'extension est indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2020-01-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2021-01-01|
+  définition cas.extension égal à ExtensionIndéterminée
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu faux
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleEmployeurLiéCaduc:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleEmployeurLiéCaduc:
+  # Cas d'essai synthétique (Article L2261-30) : Une convention postérieure conclue dans le secteur élargi rend l’arrêté caduc pour l’employeur qui y est lié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2010-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Absent
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurCaduc))
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleConventionMêmeJour:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleConventionMêmeJour:
+  # Cas d'essai synthétique (Article L2261-30) : Une convention conclue le même jour que l’arrêté n’est pas ultérieure; l’arrêté subsiste pour cet employeur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Absent
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleEmployeurPasLié:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleEmployeurPasLié:
+  # Cas d'essai synthétique (Article L2261-30) : Même après une convention conclue dans le secteur, la caducité ne vise que les employeurs liés; ici l’employeur n’est pas lié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2010-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Présent contenu vrai
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu faux
+  définition cas.appréciation_extension_couvre_le_champ égal à Absent
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleConditionSecteurInconnue:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleConditionSecteurInconnue:
+  # Cas d'essai synthétique (Article L2261-30) : Une convention postérieure et un employeur lié sont établis, mais le lien territorial ou professionnel avec le secteur élargi n’est pas qualifié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.convention_conclue égal à ActePrisÀUneDate contenu |2010-01-01|
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Absent
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Présent contenu vrai
+  définition cas.appréciation_extension_couvre_le_champ égal à Absent
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurÀQualifier))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleÉlargissementAbsent:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleÉlargissementAbsent:
+  # Cas d'essai synthétique (Article L2261-30) : Sans arrêté d’élargissement, les deux sorties indiquent qu’il n’y a pas d’élargissement à affecter.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActeInexistant
+  définition cas.convention_conclue égal à ActeInexistant
+  définition cas.extension égal à AucuneExtension
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Absent
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Absent
+  définition cas.appréciation_extension_couvre_le_champ égal à Absent
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_à_l_égard_de_l_employeur = (EmployeurSansÉlargissement))
+  assertion (cas.sort_dans_le_champ = (ChampSansÉlargissement))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleExtensionMêmeTexte:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleExtensionMêmeTexte:
+  # Cas d'essai synthétique (Article L2261-30) : L’arrêté d’extension abroge l’élargissement dans le champ couvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.convention_conclue égal à ActeInexistant
+  définition cas.extension égal à ExtensionDuMêmeTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Absent
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Absent
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampAbrogé))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleExtensionAutreTexteLectureLarge:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleExtensionAutreTexteLectureLarge:
+  # Cas d'essai synthétique (Article L2261-30) : Selon la lecture littérale, une extension d’un autre texte abroge aussi l’élargissement dans le champ couvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.convention_conclue égal à ActeInexistant
+  définition cas.extension égal à ExtensionDUnAutreTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Absent
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Absent
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à TouteExtensionAbroge
+  assertion (cas.sort_dans_le_champ = (ChampAbrogé))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleExtensionAutreTexteLectureÉtroite:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleExtensionAutreTexteLectureÉtroite:
+  # Cas d'essai synthétique (Article L2261-30) : Selon la lecture contextuelle, l’extension d’un autre texte n’abroge pas l’arrêté d’élargissement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.convention_conclue égal à ActeInexistant
+  définition cas.extension égal à ExtensionDUnAutreTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Absent
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Absent
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à SeuleExtensionDuMêmeTexteAbroge
+  assertion (cas.sort_dans_le_champ = (ChampSubsistant))
+
+#[test]
+déclaration champ d'application TestEffetsÉlargissementL2261_30AveugleExtensionAutreTexteNonTranchée:
+  cas champ d'application EffetsÉlargissementL2261_30
+
+champ d'application TestEffetsÉlargissementL2261_30AveugleExtensionAutreTexteNonTranchée:
+  # Cas d'essai synthétique (Article L2261-30) : Si l’extension d’un autre texte couvre le champ mais aucune lecture n’est choisie, son effet d’abrogation reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.élargissement égal à ActePrisÀUneDate contenu |2008-07-01|
+  définition cas.convention_conclue égal à ActeInexistant
+  définition cas.extension égal à ExtensionDUnAutreTexte
+  définition cas.appréciation_convention_conclue_dans_le_secteur_élargi égal à Absent
+  définition cas.appréciation_employeur_lié_par_la_convention égal à Absent
+  définition cas.appréciation_extension_couvre_le_champ égal à Présent contenu vrai
+  définition cas.lecture_extension égal à LectureNonTranchée
+  assertion (cas.sort_dans_le_champ = (ChampÀQualifier))
+
+```

@@ -1,0 +1,337 @@
+#### Article L2261-1|LEGIARTI000006901779
+
+Les conventions et accords sont applicables, sauf stipulations contraires, à partir du jour qui suit leur dépôt auprès du service compétent, dans des conditions déterminées par voie réglementaire.
+
+Interface `TravailL2261_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatDépôt:
+  -- Déposé contenu date
+  -- PasEncoreDéposé
+  -- DateInconnue
+
+déclaration énumération StipulationDate:
+  -- AucuneStipulation
+  -- DateConvenue contenu date
+  -- DateConvenueInconnue
+
+déclaration énumération LectureStipulation:
+  -- LectureNonTranchée
+  -- StipulationDispenseDuDépôt
+  -- StipulationNeDispensePasDuDépôt
+
+déclaration énumération Applicabilité:
+  -- ApplicableDepuis contenu date
+  -- PasEncoreApplicable
+  -- ÀQualifier
+  -- DateIndéterminée
+
+déclaration champ d'application TravailL2261_1:
+  entrée date_d_application contenu date
+  entrée état_du_dépôt contenu ÉtatDépôt
+  entrée stipulation_de_date contenu StipulationDate
+  entrée lecture_stipulation contenu LectureStipulation
+  résultat applicabilité contenu Applicabilité
+
+champ d'application TravailL2261_1:
+  # Article L2261-1, LEGIARTI000006901779 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2261-1, A1 : Applicable le lendemain du dépôt sauf stipulation contraire datée ; effet de la stipulation sans dépôt selon lecture reçue.
+  définition applicabilité égal à
+    selon état_du_dépôt sous forme
+    -- Déposé contenu d : (selon stipulation_de_date sous forme
+      # Article L2261-1, A1 : Applicable le lendemain du dépôt sauf stipulation contraire datée ; effet de la stipulation sans dépôt selon lecture reçue.
+      -- AucuneStipulation : ApplicableDepuis contenu (Date.ajout_arrondi_inférieur de d, 1 jour)
+      -- DateConvenue contenu s : ApplicableDepuis contenu s
+      -- DateConvenueInconnue : DateIndéterminée)
+    -- PasEncoreDéposé : (selon stipulation_de_date sous forme
+      -- AucuneStipulation : PasEncoreApplicable
+      -- DateConvenue contenu s : (selon lecture_stipulation sous forme
+        -- LectureNonTranchée : ÀQualifier
+        -- StipulationDispenseDuDépôt : ApplicableDepuis contenu s
+        -- StipulationNeDispensePasDuDépôt : PasEncoreApplicable)
+      -- DateConvenueInconnue : (selon lecture_stipulation sous forme
+        -- LectureNonTranchée : ÀQualifier
+        -- StipulationDispenseDuDépôt : DateIndéterminée
+        -- StipulationNeDispensePasDuDépôt : PasEncoreApplicable))
+    -- DateInconnue : (selon stipulation_de_date sous forme
+      -- AucuneStipulation : DateIndéterminée
+      -- DateConvenue contenu s : (selon lecture_stipulation sous forme
+        -- LectureNonTranchée : ÀQualifier
+        -- StipulationDispenseDuDépôt : ApplicableDepuis contenu s
+        -- StipulationNeDispensePasDuDépôt : DateIndéterminée)
+      -- DateConvenueInconnue : DateIndéterminée)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2261_1LendemainDépôtFinMois:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1LendemainDépôtFinMois:
+  # Cas d'essai synthétique (Article L2261-1) : Déposé 31 janv : applicable 1er fév.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-01-31|
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1StipulationDatéeAprèsDépôt:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1StipulationDatéeAprèsDépôt:
+  # Cas d'essai synthétique (Article L2261-1) : Stipulation contraire fixe le 1er mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-01-31|
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1StipulationInconnueDéposé:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1StipulationInconnueDéposé:
+  # Cas d'essai synthétique (Article L2261-1) : Date stipulée inconnue malgré dépôt : indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-01-31|
+  définition cas.stipulation_de_date égal à DateConvenueInconnue
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1PasDéposéSansStipulation:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1PasDéposéSansStipulation:
+  # Cas d'essai synthétique (Article L2261-1) : Aucun dépôt ni stipulation : pas encore applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à PasEncoreDéposé
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (PasEncoreApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1PasDéposéStipulationNonTranchée:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1PasDéposéStipulationNonTranchée:
+  # Cas d'essai synthétique (Article L2261-1) : Stipulation 1er mars sans dépôt, lecture ouverte : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à PasEncoreDéposé
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1PasDéposéStipulationDispense:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1PasDéposéStipulationDispense:
+  # Cas d'essai synthétique (Article L2261-1) : Lecture dispense : applicable à la date convenue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à PasEncoreDéposé
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à StipulationDispenseDuDépôt
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1PasDéposéStipulationNeDispensePas:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1PasDéposéStipulationNeDispensePas:
+  # Cas d'essai synthétique (Article L2261-1) : Lecture dépôt nécessaire : pas encore applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à PasEncoreDéposé
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à StipulationNeDispensePasDuDépôt
+  assertion (cas.applicabilité = (PasEncoreApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1DépôtInconnuSansStipulation:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1DépôtInconnuSansStipulation:
+  # Cas d'essai synthétique (Article L2261-1) : Date de dépôt inconnue : indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à DateInconnue
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1DépôtInconnuStipulationDispense:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1DépôtInconnuStipulationDispense:
+  # Cas d'essai synthétique (Article L2261-1) : Dispense : date convenue s'applique malgré dépôt inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à DateInconnue
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à StipulationDispenseDuDépôt
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1DépôtInconnuStipulationNeDispensePas:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1DépôtInconnuStipulationNeDispensePas:
+  # Cas d'essai synthétique (Article L2261-1) : Ne dispense pas : indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à DateInconnue
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à StipulationNeDispensePasDuDépôt
+  assertion (cas.applicabilité = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1ToutInconnu:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1ToutInconnu:
+  # Cas d'essai synthétique (Article L2261-1) : Dépôt et stipulation inconnus : indéterminée même lecture ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à DateInconnue
+  définition cas.stipulation_de_date égal à DateConvenueInconnue
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1LendemainFinAnnée:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1LendemainFinAnnée:
+  # Cas d'essai synthétique (Article L2261-1) : Déposé 31 déc 2026 : applicable 1er janv 2027.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-12-31|
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2027-01-01|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleLendemainDuDépôt:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleLendemainDuDépôt:
+  # Cas d'essai synthétique (Article L2261-1) : Sans stipulation contraire la date est le lendemain du dépôt.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-03-01|
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2026-03-02|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleFinDeMois:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleFinDeMois:
+  # Cas d'essai synthétique (Article L2261-1) : Le lendemain du 31 janvier est le 1er février.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-01-31|
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleFinDAnnée:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleFinDAnnée:
+  # Cas d'essai synthétique (Article L2261-1) : Le lendemain du 31 décembre est le 1er janvier de l'année suivante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-12-31|
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2027-01-01|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleStipulationAprèsDépôt:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleStipulationAprèsDépôt:
+  # Cas d'essai synthétique (Article L2261-1) : Une date convenue contraire fixe la date d'application.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-03-01|
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-04-01|
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2026-04-01|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleAbsenceDeDépôt:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleAbsenceDeDépôt:
+  # Cas d'essai synthétique (Article L2261-1) : Sans dépôt ni stipulation contraire, la convention n'est pas encore applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à PasEncoreDéposé
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (PasEncoreApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleDateDuDépôtInconnue:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleDateDuDépôtInconnue:
+  # Cas d'essai synthétique (Article L2261-1) : Sans stipulation et avec date de dépôt inconnue, la date d'applicabilité est indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à DateInconnue
+  définition cas.stipulation_de_date égal à AucuneStipulation
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleClauseDateInconnue:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleClauseDateInconnue:
+  # Cas d'essai synthétique (Article L2261-1) : Une stipulation de date inconnue ne permet pas de déterminer la date d'application.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à Déposé contenu |2026-03-01|
+  définition cas.stipulation_de_date égal à DateConvenueInconnue
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (DateIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleClauseSansDépôtLectureInconnue:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleClauseSansDépôtLectureInconnue:
+  # Cas d'essai synthétique (Article L2261-1) : Les lectures divergent sur l'effet d'une stipulation en l'absence de dépôt.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à PasEncoreDéposé
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à LectureNonTranchée
+  assertion (cas.applicabilité = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleClauseDispense:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleClauseDispense:
+  # Cas d'essai synthétique (Article L2261-1) : La lecture qui rend la stipulation autonome retient la date convenue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à PasEncoreDéposé
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à StipulationDispenseDuDépôt
+  assertion (cas.applicabilité = (ApplicableDepuis contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestTravailL2261_1AveugleClauseSansDispense:
+  cas champ d'application TravailL2261_1
+
+champ d'application TestTravailL2261_1AveugleClauseSansDispense:
+  # Cas d'essai synthétique (Article L2261-1) : La lecture exigeant le dépôt ne permet pas encore l'applicabilité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.état_du_dépôt égal à PasEncoreDéposé
+  définition cas.stipulation_de_date égal à DateConvenue contenu |2026-03-01|
+  définition cas.lecture_stipulation égal à StipulationNeDispensePasDuDépôt
+  assertion (cas.applicabilité = (PasEncoreApplicable))
+
+```

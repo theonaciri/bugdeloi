@@ -37,7 +37,8 @@ const COHORT = sql`
         else 'redaction'
       end as category,
       md5(form::text) as form_hash,
-      md5(coalesce((form->'internes')::text, '[]') || coalesce((form->'regles')::text, '[]')) as program_hash
+      md5(coalesce((form->'internes')::text, '[]') || coalesce((form->'regles')::text, '[]') ||
+        coalesce(nullif(form->'assertions', '[]')::text, '')) as program_hash
     from work_submission where step is not null and role in ('analyst', 'translate')
   ),
   suivis as (

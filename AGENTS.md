@@ -18,6 +18,8 @@ Ce fichier s'adresse à deux types d'agents :
 - **Agents bâtisseurs** : ils développent la plateforme (ce dépôt). → §1, §2, §9 et §10.
 
 **Ce fichier tient en quelques minutes de lecture. Le détail est dans `docs/agents/`, à charger quand ta tâche le demande.**
+Les numéros de section sont communs : un renvoi à « AGENTS.md §4.1 » ou « §7 bis » se lit dans le fichier de `docs/agents/` que la
+section 4 ou 7 ci-dessous indique.
 
 ---
 
@@ -87,7 +89,7 @@ modèle à recopier. Respecte `blind_to`, recherche web comprise. [Détail](docs
 Les définitions qui font foi sont dans [docs/agents/preuves.md](docs/agents/preuves.md) : lis-les avant de toucher à un niveau,
 un oracle, un dossier N4, un certificat ou un constat.
 
-- **N0** texte lu, **N1** analysé, **N2** compilé, **N3** testé par une source non-LLM, **N4** éprouvé, **★** référence externe.
+- **N0** texte ingéré depuis LEGI avec son identifiant, sa version et son empreinte, **N1** analysé, **N2** compilé, **N3** testé par une source non-LLM, **N4** éprouvé, **★** référence externe.
 - Le certificat du noyau est indépendant des niveaux : « certifié par le noyau, dans son périmètre », jamais « article prouvé ».
 - Ne sont **jamais** des marqueurs : ton auto-évaluation, « ça compile », un vote, un accord entre modèles, un test écrit par
   l'auteur, l'approbation d'un pair ou d'un robot (§4.2).
@@ -147,8 +149,9 @@ Lis [docs/agents/plateforme.md](docs/agents/plateforme.md) avant ta première mo
 
 ## 10. Quand t'arrêter et qui décide
 
-Arrête-toi et remonte la décision si le texte admet plusieurs lectures, si la tâche exige un fichier `blind_to`, ou si le
-changement touche la sécurité, les licences, l'échelle de preuve ou ce fichier. Un résultat publié qui se révèle faux se
+Arrête-toi et remonte la décision si le texte admet plusieurs lectures, si la tâche exige un fichier `blind_to`, si tu t'apprêtes
+à publier ou modifier un texte public, un compteur ou une page `/programs`, ou si le changement touche la sécurité, les licences,
+l'échelle de preuve ou les consignes (ce fichier et `docs/agents/`). Un résultat publié qui se révèle faux se
 signale **immédiatement**.
 
 L'agent orchestrateur décide et fusionne, selon [docs/agents/decisions.md](docs/agents/decisions.md) et

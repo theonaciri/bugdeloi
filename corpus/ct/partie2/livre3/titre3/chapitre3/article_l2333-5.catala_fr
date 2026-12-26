@@ -1,0 +1,480 @@
+#### Article L2333-5|LEGIARTI000006902143
+
+Le comité de groupe est constitué à l'initiative de l'entreprise dominante, dès que la configuration du groupe est définie en application des dispositions du présent chapitre, soit à la suite d'un accord des parties intéressées, soit, à défaut, par une décision de justice. Cette constitution a lieu au plus tard dans les six mois suivant la conclusion de cet accord ou l'intervention de la décision de justice.
+
+Interface `ComiteDeGroupeL2333_5@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ComiteDeGroupeL2333_5Configuration:
+  -- ConfigurationDéfinie
+  -- ConfigurationNonDéfinie
+  -- ConfigurationIndéterminée
+
+déclaration énumération ComiteDeGroupeL2333_5Déclencheur:
+  -- AucunAccordNiDécision
+  -- AccordConcluLe contenu date
+  -- DécisionIntervenueLe contenu date
+  -- DéclencheurDateInconnue
+
+déclaration énumération ComiteDeGroupeL2333_5LectureFinDeMois:
+  -- DernierJourDuMois
+  -- PremierJourDuMoisSuivant
+
+déclaration énumération ComiteDeGroupeL2333_5Constitution:
+  -- PasEncoreConstitué
+  -- ConstitutionFaiteLe contenu date
+  -- ConstitutionDateInconnue
+
+déclaration énumération ComiteDeGroupeL2333_5Échéance:
+  -- ÉchéanceHorsChamp
+  -- ÉchéanceNonCommencée
+  -- ÉchéanceIndéterminée
+  -- ÉchéanceÀQualifier
+  -- ÉchéanceFixéeAu contenu date
+
+déclaration énumération ComiteDeGroupeL2333_5RespectDuDélai:
+  -- RespectSansObjet
+  -- RespectÀQualifier
+  -- Respecté
+  -- Dépassé
+
+déclaration champ d'application ComiteDeGroupeL2333_5:
+  entrée date_d_application contenu date
+  entrée appréciation_configuration_du_groupe contenu ComiteDeGroupeL2333_5Configuration
+  entrée déclencheur contenu ComiteDeGroupeL2333_5Déclencheur
+  entrée lecture_fin_de_mois contenu optionnel de ComiteDeGroupeL2333_5LectureFinDeMois
+  entrée constitution contenu ComiteDeGroupeL2333_5Constitution
+  résultat échéance_de_constitution contenu ComiteDeGroupeL2333_5Échéance
+  résultat respect_du_délai contenu ComiteDeGroupeL2333_5RespectDuDélai
+  interne date_declencheur contenu optionnel de date
+  interne echeance_basse contenu optionnel de date
+  interne quantieme_absent contenu booléen
+  interne echeance_haute contenu optionnel de date
+  interne lecture_premier_jour contenu booléen
+  interne echeance_retenue contenu optionnel de date
+
+champ d'application ComiteDeGroupeL2333_5:
+  # Article L2333-5, LEGIARTI000006902143 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2333-5, A1, A2 : Point de départ : conclusion de l'accord ou intervention de la décision, si daté.
+  définition date_declencheur égal à
+    selon déclencheur sous forme
+    -- AccordConcluLe contenu d : Présent contenu d
+    -- DécisionIntervenueLe contenu d : Présent contenu d
+    -- n'importe quel : Absent
+
+  # Article L2333-5, A2 : Six mois de quantième à quantième, arrondi au dernier jour du mois si le quantième est absent (lecture basse).
+  définition echeance_basse égal à
+    selon date_declencheur sous forme
+    -- Présent contenu d : Présent contenu (Date.ajout_arrondi_inférieur de d, 6 mois)
+    -- Absent : Absent
+
+  # Article L2333-5, A2 : Quantième absent si le retour de six mois depuis l'échéance basse ne redonne pas la date de départ.
+  définition quantieme_absent égal à
+    selon echeance_basse sous forme
+    -- Présent contenu e : (selon date_declencheur sous forme -- Présent contenu d : Date.soustraction_arrondi_inférieur de e, 6 mois != d -- Absent : faux)
+    -- Absent : faux
+
+  # Article L2333-5, A2 : Lecture haute : premier jour du mois suivant quand le quantième est absent, sinon même échéance.
+  définition echeance_haute égal à
+    selon echeance_basse sous forme
+    -- Présent contenu e : Présent contenu (si quantieme_absent alors Date.ajout_arrondi_inférieur de e, 1 jour sinon e)
+    -- Absent : Absent
+
+  # Article L2333-5, A2 : Lecture premier jour du mois suivant retenue ou non.
+  définition lecture_premier_jour égal à
+    lecture_fin_de_mois = Présent contenu PremierJourDuMoisSuivant
+
+  # Article L2333-5, A2 : Échéance retenue selon la lecture de fin de mois.
+  définition echeance_retenue égal à
+    si lecture_premier_jour alors echeance_haute sinon echeance_basse
+
+  # Article L2333-5, A1, A2 : Configuration non définie : hors champ ; indéterminée : indéterminée. Sans déclencheur : non commencée ; déclencheur sans date : indéterminée. Quantième absent sans lecture : à qualifier ; sinon échéance selon la lecture retenue.
+  définition échéance_de_constitution égal à
+    selon appréciation_configuration_du_groupe sous forme
+    -- ConfigurationNonDéfinie : ÉchéanceHorsChamp
+    -- ConfigurationIndéterminée : ÉchéanceIndéterminée
+    -- ConfigurationDéfinie : (selon déclencheur sous forme -- AucunAccordNiDécision : ÉchéanceNonCommencée -- DéclencheurDateInconnue : ÉchéanceIndéterminée -- n'importe quel : (si quantieme_absent et lecture_fin_de_mois = Absent alors ÉchéanceÀQualifier sinon selon echeance_retenue sous forme -- Présent contenu e : ÉchéanceFixéeAu contenu e -- Absent : ÉchéanceIndéterminée))
+
+  # Article L2333-5, A2 : Sans délai commencé : sans objet. Échéance indéterminée : à qualifier. Échéance à qualifier : certain seulement si la constitution est avant les deux lectures ou après les deux. Échéance fixée : respecté au plus tard ce jour, dépassé après, à qualifier …
+  définition respect_du_délai égal à
+    selon échéance_de_constitution sous forme
+    -- ÉchéanceHorsChamp : RespectSansObjet
+    -- ÉchéanceNonCommencée : RespectSansObjet
+    -- ÉchéanceIndéterminée : RespectÀQualifier
+    -- ÉchéanceÀQualifier : (selon constitution sous forme -- ConstitutionFaiteLe contenu c : (selon echeance_basse sous forme -- Présent contenu b : (selon echeance_haute sous forme -- Présent contenu h : (si c <= b alors Respecté sinon si c > h alors Dépassé sinon RespectÀQualifier) -- Absent : RespectÀQualifier) -- Absent : RespectÀQualifier) -- n'importe quel : RespectÀQualifier)
+    -- ÉchéanceFixéeAu contenu e : (selon constitution sous forme -- ConstitutionFaiteLe contenu c : (si c <= e alors Respecté sinon Dépassé) -- n'importe quel : RespectÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AvantEcheance:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AvantEcheance:
+  # Cas d'essai synthétique (Article L2333-5) : Accord 10 janv, échéance 10 juill, constitution 9 juill : respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-01-10|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2026-07-09|
+  assertion (cas.respect_du_délai = (Respecté))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2026-07-10|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5JourEcheance:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5JourEcheance:
+  # Cas d'essai synthétique (Article L2333-5) : Constitution le jour même de l'échéance : au plus tard inclut ce jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-01-10|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2026-07-10|
+  assertion (cas.respect_du_délai = (Respecté))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2026-07-10|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5LendemainEcheance:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5LendemainEcheance:
+  # Cas d'essai synthétique (Article L2333-5) : Constitution le 11 juill : dépassé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-01-10|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2026-07-11|
+  assertion (cas.respect_du_délai = (Dépassé))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2026-07-10|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5DecisionDepassee:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5DecisionDepassee:
+  # Cas d'essai synthétique (Article L2333-5) : Décision 20 mars, échéance 20 sept, constitution 21 sept : dépassé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à DécisionIntervenueLe contenu |2026-03-20|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2026-09-21|
+  assertion (cas.respect_du_délai = (Dépassé))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2026-09-20|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5QuantiemeAbsentSansLecture:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5QuantiemeAbsentSansLecture:
+  # Cas d'essai synthétique (Article L2333-5) : 31 août + 6 mois, quantième absent en février, sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-08-31|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2027-03-01|
+  assertion (cas.respect_du_délai = (RespectÀQualifier))
+  assertion (cas.échéance_de_constitution = (ÉchéanceÀQualifier))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5QuantiemeAbsentDernierJour:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5QuantiemeAbsentDernierJour:
+  # Cas d'essai synthétique (Article L2333-5) : Lecture dernier jour : 28 fév 2027.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-08-31|
+  définition cas.lecture_fin_de_mois égal à Présent contenu DernierJourDuMois
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2027-02-28|
+  assertion (cas.respect_du_délai = (Respecté))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5QuantiemeAbsentPremierSuivant:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5QuantiemeAbsentPremierSuivant:
+  # Cas d'essai synthétique (Article L2333-5) : Lecture premier jour suivant : 1er mars 2027, constitution ce jour-là respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-08-31|
+  définition cas.lecture_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2027-03-01|
+  assertion (cas.respect_du_délai = (Respecté))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2027-03-01|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5SansLectureConstitutionTot:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5SansLectureConstitutionTot:
+  # Cas d'essai synthétique (Article L2333-5) : Sans lecture mais constitution le 28 fév : respecté dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-08-31|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2027-02-28|
+  assertion (cas.respect_du_délai = (Respecté))
+  assertion (cas.échéance_de_constitution = (ÉchéanceÀQualifier))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5SansLectureConstitutionTard:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5SansLectureConstitutionTard:
+  # Cas d'essai synthétique (Article L2333-5) : Sans lecture, constitution le 2 mars : dépassé dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-08-31|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2027-03-02|
+  assertion (cas.respect_du_délai = (Dépassé))
+  assertion (cas.échéance_de_constitution = (ÉchéanceÀQualifier))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5BissextileDernierJour:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5BissextileDernierJour:
+  # Cas d'essai synthétique (Article L2333-5) : 31 août 2027, lecture dernier jour : 29 fév 2028.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2027-08-31|
+  définition cas.lecture_fin_de_mois égal à Présent contenu DernierJourDuMois
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2028-03-01|
+  assertion (cas.respect_du_délai = (Dépassé))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2028-02-29|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5ConfigurationNonDefinie:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5ConfigurationNonDefinie:
+  # Cas d'essai synthétique (Article L2333-5) : Groupe non configuré : hors champ malgré un accord.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationNonDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-01-10|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2026-07-09|
+  assertion (cas.respect_du_délai = (RespectSansObjet))
+  assertion (cas.échéance_de_constitution = (ÉchéanceHorsChamp))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5ConfigurationIndeterminee:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5ConfigurationIndeterminee:
+  # Cas d'essai synthétique (Article L2333-5) : Configuration indéterminée : échéance indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationIndéterminée
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-01-10|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2026-07-09|
+  assertion (cas.respect_du_délai = (RespectÀQualifier))
+  assertion (cas.échéance_de_constitution = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AucunDeclencheur:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AucunDeclencheur:
+  # Cas d'essai synthétique (Article L2333-5) : Ni accord ni décision : délai non commencé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AucunAccordNiDécision
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à PasEncoreConstitué
+  assertion (cas.respect_du_délai = (RespectSansObjet))
+  assertion (cas.échéance_de_constitution = (ÉchéanceNonCommencée))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5DeclencheurDateInconnue:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5DeclencheurDateInconnue:
+  # Cas d'essai synthétique (Article L2333-5) : Déclencheur sans date : échéance indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à DéclencheurDateInconnue
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2026-07-09|
+  assertion (cas.respect_du_délai = (RespectÀQualifier))
+  assertion (cas.échéance_de_constitution = (ÉchéanceIndéterminée))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5PasEncoreConstitue:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5PasEncoreConstitue:
+  # Cas d'essai synthétique (Article L2333-5) : Échéance fixée, pas encore constitué, pas de date d'observation : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-01-10|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à PasEncoreConstitué
+  assertion (cas.respect_du_délai = (RespectÀQualifier))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2026-07-10|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5ConstitutionDateInconnue:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5ConstitutionDateInconnue:
+  # Cas d'essai synthétique (Article L2333-5) : Date de constitution inconnue : respect à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-01-10|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ConstitutionDateInconnue
+  assertion (cas.respect_du_délai = (RespectÀQualifier))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2026-07-10|))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5LectureSansEffetQuantiemePresent:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5LectureSansEffetQuantiemePresent:
+  # Cas d'essai synthétique (Article L2333-5) : 15 janv + 6 mois = 15 juill dans les deux lectures, même avec lecture fournie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ConfigurationDéfinie
+  définition cas.déclencheur égal à AccordConcluLe contenu |2026-01-15|
+  définition cas.lecture_fin_de_mois égal à Présent contenu PremierJourDuMoisSuivant
+  définition cas.constitution égal à ConstitutionFaiteLe contenu |2026-07-15|
+  assertion (cas.respect_du_délai = (Respecté))
+  assertion (cas.échéance_de_constitution = (ÉchéanceFixéeAu contenu |2026-07-15|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleAccordDansLeDélai:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleAccordDansLeDélai:
+  # Cas d'essai synthétique (Article L2333-5) : Un accord conclu le 10 janvier ouvre une échéance au 10 juillet ; constitution le 9 juillet dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.AccordConcluLe contenu |2026-01-10|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.ConstitutionFaiteLe contenu |2026-07-09|
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceFixéeAu contenu |2026-07-10|))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.Respecté))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleDécisionEtJourLimite:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleDécisionEtJourLimite:
+  # Cas d'essai synthétique (Article L2333-5) : Une décision du 20 mars ouvre un délai jusqu'au 20 septembre ; « au plus tard » inclut le jour de l'échéance.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.DécisionIntervenueLe contenu |2026-03-20|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.ConstitutionFaiteLe contenu |2026-09-20|
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceFixéeAu contenu |2026-09-20|))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.Respecté))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleConstitutionAprèsÉchéance:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleConstitutionAprèsÉchéance:
+  # Cas d'essai synthétique (Article L2333-5) : Le 21 septembre est postérieur à l'échéance du 20 septembre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.DécisionIntervenueLe contenu |2026-03-20|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.ConstitutionFaiteLe contenu |2026-09-21|
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceFixéeAu contenu |2026-09-20|))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.Dépassé))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleAucunDéclencheur:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleAucunDéclencheur:
+  # Cas d'essai synthétique (Article L2333-5) : Sans accord ni décision, le délai n'a pas commencé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.AucunAccordNiDécision
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.PasEncoreConstitué
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceNonCommencée))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.RespectSansObjet))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleConfigurationNonDéfinie:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleConfigurationNonDéfinie:
+  # Cas d'essai synthétique (Article L2333-5) : La règle suppose que la configuration du groupe soit définie ; sans cela l'échéance est hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationNonDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.AucunAccordNiDécision
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.PasEncoreConstitué
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceHorsChamp))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.RespectSansObjet))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleDateDuDéclencheurInconnue:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleDateDuDéclencheurInconnue:
+  # Cas d'essai synthétique (Article L2333-5) : Un accord dont la date est inconnue ne permet pas de calculer l'échéance ni de statuer sur le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.DéclencheurDateInconnue
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.PasEncoreConstitué
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceIndéterminée))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.RespectÀQualifier))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleQuantièmeAbsentSansLecture:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleQuantièmeAbsentSansLecture:
+  # Cas d'essai synthétique (Article L2333-5) : Six mois après le 31 août ne fournit pas de quantième de 31 en février ; sans choix de fin de mois, l'échéance est à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.AccordConcluLe contenu |2026-08-31|
+  définition cas.lecture_fin_de_mois égal à Absent
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.PasEncoreConstitué
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceÀQualifier))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.RespectÀQualifier))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleN31AoûtDernierJourFévrier:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleN31AoûtDernierJourFévrier:
+  # Cas d'essai synthétique (Article L2333-5) : Avec la lecture dernier jour du mois, l'échéance six mois après le 31 août 2026 est le 28 février 2027.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.AccordConcluLe contenu |2026-08-31|
+  définition cas.lecture_fin_de_mois égal à Présent contenu ComiteDeGroupeL2333_5LectureFinDeMois.DernierJourDuMois
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.ConstitutionFaiteLe contenu |2027-02-28|
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceFixéeAu contenu |2027-02-28|))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.Respecté))
+
+#[test]
+déclaration champ d'application TestComiteDeGroupeL2333_5AveugleN31AoûtPremierMars:
+  cas champ d'application ComiteDeGroupeL2333_5
+
+champ d'application TestComiteDeGroupeL2333_5AveugleN31AoûtPremierMars:
+  # Cas d'essai synthétique (Article L2333-5) : Avec la lecture premier jour du mois suivant, l'échéance six mois après le 31 août 2026 est le 1er mars 2027.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_configuration_du_groupe égal à ComiteDeGroupeL2333_5Configuration.ConfigurationDéfinie
+  définition cas.déclencheur égal à ComiteDeGroupeL2333_5Déclencheur.AccordConcluLe contenu |2026-08-31|
+  définition cas.lecture_fin_de_mois égal à Présent contenu ComiteDeGroupeL2333_5LectureFinDeMois.PremierJourDuMoisSuivant
+  définition cas.constitution égal à ComiteDeGroupeL2333_5Constitution.ConstitutionFaiteLe contenu |2027-03-01|
+  assertion (cas.échéance_de_constitution = (ComiteDeGroupeL2333_5Échéance.ÉchéanceFixéeAu contenu |2027-03-01|))
+  assertion (cas.respect_du_délai = (ComiteDeGroupeL2333_5RespectDuDélai.Respecté))
+
+```

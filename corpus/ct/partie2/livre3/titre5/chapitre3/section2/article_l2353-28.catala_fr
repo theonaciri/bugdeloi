@@ -1,0 +1,382 @@
+#### Article L2353-28|LEGIARTI000006902275
+
+Lorsque aucun accord n'a été conclu et que le groupe spécial de négociation n'a pas pris la décision prévue au deuxième alinéa de l'article L. 2352-13, la participation des salariés dans la société européenne est régie par les dispositions suivantes : 1° Dans le cas d'une société européenne constituée par transformation, s'il existe un système de participation des salariés dans l'organe d'administration ou de surveillance avant l'immatriculation, tous les éléments de la participation des salariés continuent de s'appliquer à la société européenne ; 2° Dans les autres cas de constitution d'une société européenne, et lorsque la participation au sein des sociétés participant à la constitution de la société européenne atteint les seuils fixés au troisième alinéa de l'article L. 2352-13, la forme applicable de participation des salariés au conseil d'administration ou au conseil de surveillance, selon le cas, est déterminée après examen des différents systèmes nationaux existant au sein de chacune des sociétés participantes concernées avant l'immatriculation de la société européenne.
+
+Interface `ParticipationSeSansAccord@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ModeConstitutionSe:
+  -- ParTransformation
+  -- AutreMode
+
+déclaration énumération LectureAutresCas:
+  -- AutresCasModesDistincts
+  -- AutresCasToutNonRéglé
+
+déclaration énumération EffetParticipationSe:
+  -- HorsChamp
+  -- ParticipationMaintenue
+  -- FormeAQualifier
+  -- LectureAQualifier
+  -- NonDéterminé
+
+déclaration champ d'application ParticipationSeSansAccord:
+  entrée date_d_application contenu date
+  entrée accord_conclu contenu booléen
+  entrée décision_l2352_13_deuxième_alinéa_prise contenu booléen
+  entrée mode_constitution contenu ModeConstitutionSe
+  entrée appréciation_système_participation_existant_avant_immatriculation contenu booléen
+  entrée seuils_l2352_13_troisième_alinéa_atteints contenu booléen
+  entrée lecture_des_autres_cas contenu optionnel de LectureAutresCas
+  résultat effet contenu EffetParticipationSe
+  interne lecture_extensive contenu booléen
+  interne lecture_absente contenu booléen
+
+champ d'application ParticipationSeSansAccord:
+  # Article L2353-28, LEGIARTI000006902275 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2353-28, A3 : Lecture extensive des « autres cas » du 2° choisie.
+  définition lecture_extensive égal à
+    selon lecture_des_autres_cas sous forme
+    -- Présent contenu lecture : lecture = AutresCasToutNonRéglé
+    -- Absent : faux
+
+  # Article L2353-28, A3 : Aucune lecture des « autres cas » du 2° n'est choisie.
+  définition lecture_absente égal à
+    selon lecture_des_autres_cas sous forme
+    -- Présent contenu lecture : faux
+    -- Absent : vrai
+
+  # Article L2353-28, A1, A2, A3 : Chapeau : hors champ si un accord a été conclu ou si la décision du deuxième alinéa de l'article L. 2352-13 a été prise. Sinon, 1° : transformation avec système de participation préexistant, participation maintenue. 2° : autre cas de constitution, ou cas …
+  définition effet égal à
+    si (accord_conclu ou décision_l2352_13_deuxième_alinéa_prise) alors HorsChamp
+    sinon si (mode_constitution = ParTransformation et appréciation_système_participation_existant_avant_immatriculation) alors ParticipationMaintenue
+    # Article L2353-28, A1, A2, A3 : Chapeau : hors champ si un accord a été conclu ou si la décision du deuxième alinéa de l'article L. 2352-13 a été prise. Sinon, 1° : transformation avec système de participation préexistant, participation maintenue. 2° : autre cas de constitution, ou cas …
+    sinon si (seuils_l2352_13_troisième_alinéa_atteints et (mode_constitution = AutreMode ou lecture_extensive)) alors FormeAQualifier
+    sinon si (mode_constitution = ParTransformation et non appréciation_système_participation_existant_avant_immatriculation et seuils_l2352_13_troisième_alinéa_atteints et lecture_absente) alors LectureAQualifier
+    sinon NonDéterminé
+```
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAccordConcluHorsChamp:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAccordConcluHorsChamp:
+  # Cas d'essai synthétique (Article L2353-28) : Un accord a été conclu : le chapeau exclut l'article, même en transformation avec système.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à vrai
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à vrai
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordDécisionL235213HorsChamp:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordDécisionL235213HorsChamp:
+  # Cas d'essai synthétique (Article L2353-28) : La décision du deuxième alinéa a été prise : hors champ même si les seuils sont atteints.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à vrai
+  définition cas.mode_constitution égal à AutreMode
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordTransformationSystèmeExistant:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordTransformationSystèmeExistant:
+  # Cas d'essai synthétique (Article L2353-28) : Transformation avec système de participation avant immatriculation : tous les éléments continuent de s'appliquer.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à vrai
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à faux
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (ParticipationMaintenue))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordMaintienMalgréSeuilsNonAtteintsLectureStricte:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordMaintienMalgréSeuilsNonAtteintsLectureStricte:
+  # Cas d'essai synthétique (Article L2353-28) : Le 1° ne conditionne pas le maintien aux seuils du 2°.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à vrai
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à faux
+  définition cas.lecture_des_autres_cas égal à Présent contenu AutresCasModesDistincts
+  assertion (cas.effet = (ParticipationMaintenue))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAutreModeSeuilsAtteints:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAutreModeSeuilsAtteints:
+  # Cas d'essai synthétique (Article L2353-28) : Autre cas de constitution et seuils atteints : forme à qualifier après examen des systèmes nationaux.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à AutreMode
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (FormeAQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAutreModeSeuilsNonAtteints:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAutreModeSeuilsNonAtteints:
+  # Cas d'essai synthétique (Article L2353-28) : Autre cas mais seuils du troisième alinéa non atteints : aucune branche ne s'applique.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à AutreMode
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à vrai
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à faux
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (NonDéterminé))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordTransformationSansSystèmeLectureAbsente:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordTransformationSansSystèmeLectureAbsente:
+  # Cas d'essai synthétique (Article L2353-28) : Transformation sans système, seuils atteints, lecture des autres cas non choisie : les deux lectures divergent.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (LectureAQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordTransformationSansSystèmeLectureStricte:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordTransformationSansSystèmeLectureStricte:
+  # Cas d'essai synthétique (Article L2353-28) : Lecture stricte : les autres cas sont les modes distincts de la transformation, cas non réglé.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Présent contenu AutresCasModesDistincts
+  assertion (cas.effet = (NonDéterminé))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordTransformationSansSystèmeLectureExtensive:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordTransformationSansSystèmeLectureExtensive:
+  # Cas d'essai synthétique (Article L2353-28) : Lecture extensive : tout cas non réglé par le 1° relève du 2°, seuils atteints, forme à qualifier.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Présent contenu AutresCasToutNonRéglé
+  assertion (cas.effet = (FormeAQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordTransformationSansSystèmeSansSeuils:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordTransformationSansSystèmeSansSeuils:
+  # Cas d'essai synthétique (Article L2353-28) : Sans système et sans seuils, les deux lectures concordent : non déterminé, pas de lecture à qualifier.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à faux
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (NonDéterminé))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAutreModeLectureStricteSeuilsAtteints:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAutreModeLectureStricteSeuilsAtteints:
+  # Cas d'essai synthétique (Article L2353-28) : En lecture stricte, un autre mode reste un autre cas : forme à qualifier.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à AutreMode
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Présent contenu AutresCasModesDistincts
+  assertion (cas.effet = (FormeAQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleTransformationMaintenue:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleTransformationMaintenue:
+  # Cas d'essai synthétique (Article L2353-28) : Sans accord ni décision du groupe spécial, la transformation avec un système de participation existant avant l’immatriculation maintient tous ses éléments, même si le seuil du 2° n’est pas atteint.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à vrai
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à faux
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (ParticipationMaintenue))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleTransformationSansSystemeSousSeuil:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleTransformationSansSystemeSousSeuil:
+  # Cas d'essai synthétique (Article L2353-28) : La transformation n’avait pas de système antérieur et les seuils ne sont pas atteints; aucune branche décrite ne s’applique, quelle que soit la lecture de « autres cas ».
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à faux
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (NonDéterminé))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleTransformationAmbiguite:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleTransformationAmbiguite:
+  # Cas d'essai synthétique (Article L2353-28) : Sans système antérieur, transformation et seuils atteints : le 2° dépend de la lecture retenue pour « les autres cas ».
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (LectureAQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleTransformationLectureStricte:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleTransformationLectureStricte:
+  # Cas d'essai synthétique (Article L2353-28) : Selon la lecture stricte, « autres cas » exclut la transformation; sans système antérieur, aucune branche ne s’applique.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Présent contenu AutresCasModesDistincts
+  assertion (cas.effet = (NonDéterminé))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleTransformationLectureExtensive:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleTransformationLectureExtensive:
+  # Cas d'essai synthétique (Article L2353-28) : Selon la lecture extensive, le cas non réglé par le 1° entre dans le 2°; les seuils atteints rendent la forme à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Présent contenu AutresCasToutNonRéglé
+  assertion (cas.effet = (FormeAQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleAutreModeSeuilAtteint:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleAutreModeSeuilAtteint:
+  # Cas d'essai synthétique (Article L2353-28) : Sans accord ni décision, un mode autre que la transformation atteint les seuils du 2°; la forme doit être déterminée après examen des systèmes nationaux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à AutreMode
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Présent contenu AutresCasModesDistincts
+  assertion (cas.effet = (FormeAQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleAutreModeSousSeuil:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleAutreModeSousSeuil:
+  # Cas d'essai synthétique (Article L2353-28) : Un autre mode de constitution n’atteint pas les seuils du 2°; cet article ne détermine alors pas la participation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à AutreMode
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à faux
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (NonDéterminé))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleAccordHorsChamp:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleAccordHorsChamp:
+  # Cas d'essai synthétique (Article L2353-28) : Un accord a été conclu; le chapeau de l’article exige l’absence d’accord.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à vrai
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à faux
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à vrai
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleDecisionHorsChamp:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleDecisionHorsChamp:
+  # Cas d'essai synthétique (Article L2353-28) : Le groupe spécial a pris la décision visée au deuxième alinéa de L. 2352-13; le chapeau ne s’applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à faux
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à vrai
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestParticipationSeSansAccordAveugleAccordEtDecisionHorsChamp:
+  cas champ d'application ParticipationSeSansAccord
+
+champ d'application TestParticipationSeSansAccordAveugleAccordEtDecisionHorsChamp:
+  # Cas d'essai synthétique (Article L2353-28) : Accord et décision du groupe spécial sont tous deux présents; chacun suffit à écarter l’application de cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_conclu égal à vrai
+  définition cas.décision_l2352_13_deuxième_alinéa_prise égal à vrai
+  définition cas.mode_constitution égal à ParTransformation
+  définition cas.appréciation_système_participation_existant_avant_immatriculation égal à faux
+  définition cas.seuils_l2352_13_troisième_alinéa_atteints égal à vrai
+  définition cas.lecture_des_autres_cas égal à Absent
+  assertion (cas.effet = (HorsChamp))
+
+```

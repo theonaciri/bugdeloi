@@ -1,0 +1,405 @@
+#### Article L2262-3|LEGIARTI000006901812
+
+L'employeur qui démissionne de l'organisation ou du groupement signataire postérieurement à la signature de la convention ou de l'accord demeure lié par ces derniers.
+
+Interface `TravailL2262_3@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatSignatureL2262_3:
+  -- ConventionSignéeLe contenu date
+  -- ConventionNonSignée
+  -- DateDeSignatureInconnue
+
+déclaration énumération ÉtatDémissionL2262_3:
+  -- PasDeDémission
+  -- DémissionLe contenu date
+  -- DateDeDémissionInconnue
+
+déclaration énumération OrdreMêmeJourL2262_3:
+  -- SignatureAvantDémission
+  -- DémissionAvantSignature
+  -- Simultanées
+
+déclaration énumération IssueDemeureLiéL2262_3:
+  -- DemeureLié
+  -- NonApplicable
+  -- ÀQualifier
+  -- Inconnue
+
+déclaration champ d'application TravailL2262_3:
+  entrée date_d_application contenu date
+  entrée signature_convention contenu ÉtatSignatureL2262_3
+  entrée démission_organisation_signataire contenu ÉtatDémissionL2262_3
+  entrée appréciation_ordre_même_jour contenu optionnel de OrdreMêmeJourL2262_3
+  résultat issue_demeure_lié contenu IssueDemeureLiéL2262_3
+  interne hors_champ contenu booléen
+  interne date_manquante contenu booléen
+  interne date_signature contenu optionnel de date
+  interne date_démission contenu optionnel de date
+
+champ d'application TravailL2262_3:
+  # Article L2262-3, LEGIARTI000006901812 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2262-3, A1 : L'article est écarté si la convention n'est pas signée par l'organisation ou s'il n'y a pas de démission de l'organisation signataire.
+  définition hors_champ égal à
+    (selon signature_convention sous forme
+    -- ConventionNonSignée : vrai
+    -- n'importe quel : faux) ou (selon démission_organisation_signataire sous forme
+    -- PasDeDémission : vrai
+    -- n'importe quel : faux)
+
+  # Article L2262-3, A1 : Une date nécessaire manque si la date de signature ou celle de démission est inconnue.
+  définition date_manquante égal à
+    (selon signature_convention sous forme
+    -- DateDeSignatureInconnue : vrai
+    -- n'importe quel : faux) ou (selon démission_organisation_signataire sous forme
+    -- DateDeDémissionInconnue : vrai
+    -- n'importe quel : faux)
+
+  # Article L2262-3, A1 : La date de signature est celle portée par l'état de signature, absente sinon.
+  définition date_signature égal à
+    selon signature_convention sous forme
+    -- ConventionSignéeLe contenu jour_signature : Présent contenu jour_signature
+    -- n'importe quel : Absent
+
+  # Article L2262-3, A1 : La date de démission est celle portée par l'état de démission, absente sinon.
+  définition date_démission égal à
+    selon démission_organisation_signataire sous forme
+    -- DémissionLe contenu jour_démission : Présent contenu jour_démission
+    -- n'importe quel : Absent
+
+  # Article L2262-3, A1 : L'employeur qui démissionne postérieurement à la signature demeure lié ; démission antérieure ou simultanée, article non applicable ; même jour sans ordre connu, à qualifier ; date manquante, issue inconnue.
+  définition issue_demeure_lié égal à
+    si hors_champ alors NonApplicable
+    sinon si date_manquante alors Inconnue
+    sinon (selon date_signature sous forme
+    -- Présent contenu signature : (selon date_démission sous forme
+      -- Présent contenu démission : (si démission > signature alors DemeureLié sinon si démission < signature alors NonApplicable sinon (selon appréciation_ordre_même_jour sous forme
+        -- Présent contenu ordre : (selon ordre sous forme
+          -- SignatureAvantDémission : DemeureLié
+          -- n'importe quel : NonApplicable)
+        -- Absent : ÀQualifier))
+      -- Absent : Inconnue)
+    -- Absent : Inconnue)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2262_3DémissionPostérieure:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3DémissionPostérieure:
+  # Cas d'essai synthétique (Article L2262-3) : Signature 10 janvier, démission 11 janvier : demeure lié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2026-01-11|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (DemeureLié))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3DémissionTrèsPostérieure:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3DémissionTrèsPostérieure:
+  # Cas d'essai synthétique (Article L2262-3) : Démission un an après la signature : demeure lié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2027-01-10|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (DemeureLié))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3DémissionAntérieure:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3DémissionAntérieure:
+  # Cas d'essai synthétique (Article L2262-3) : Démission 9 janvier avant signature 10 janvier : non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2026-01-09|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3MêmeJourSignatureAvant:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3MêmeJourSignatureAvant:
+  # Cas d'essai synthétique (Article L2262-3) : Même jour, signature avant démission : postérieurement, demeure lié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2026-01-10|
+  définition cas.appréciation_ordre_même_jour égal à Présent contenu SignatureAvantDémission
+  assertion (cas.issue_demeure_lié = (DemeureLié))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3MêmeJourDémissionAvant:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3MêmeJourDémissionAvant:
+  # Cas d'essai synthétique (Article L2262-3) : Même jour, démission avant signature : non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2026-01-10|
+  définition cas.appréciation_ordre_même_jour égal à Présent contenu DémissionAvantSignature
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3MêmeJourSimultanées:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3MêmeJourSimultanées:
+  # Cas d'essai synthétique (Article L2262-3) : Même jour simultanées : pas postérieurement, non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2026-01-10|
+  définition cas.appréciation_ordre_même_jour égal à Présent contenu Simultanées
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3MêmeJourOrdreInconnu:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3MêmeJourOrdreInconnu:
+  # Cas d'essai synthétique (Article L2262-3) : Même jour sans ordre connu : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2026-01-10|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3ConventionNonSignée:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3ConventionNonSignée:
+  # Cas d'essai synthétique (Article L2262-3) : Organisation non signataire : non applicable même avec démission datée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionNonSignée
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2026-01-11|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3PasDeDémission:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3PasDeDémission:
+  # Cas d'essai synthétique (Article L2262-3) : Pas de démission : non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à PasDeDémission
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3NonSignéeDateDémissionInconnue:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3NonSignéeDateDémissionInconnue:
+  # Cas d'essai synthétique (Article L2262-3) : Hors champ établi malgré date de démission inconnue : non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionNonSignée
+  définition cas.démission_organisation_signataire égal à DateDeDémissionInconnue
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3PasDeDémissionSignatureInconnue:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3PasDeDémissionSignatureInconnue:
+  # Cas d'essai synthétique (Article L2262-3) : Pas de démission malgré date de signature inconnue : non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à DateDeSignatureInconnue
+  définition cas.démission_organisation_signataire égal à PasDeDémission
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3SignatureInconnue:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3SignatureInconnue:
+  # Cas d'essai synthétique (Article L2262-3) : Date de signature inconnue, démission datée : inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à DateDeSignatureInconnue
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2026-01-11|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3DémissionInconnue:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3DémissionInconnue:
+  # Cas d'essai synthétique (Article L2262-3) : Signature datée, date de démission inconnue : inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2026-01-10|
+  définition cas.démission_organisation_signataire égal à DateDeDémissionInconnue
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3DeuxDatesInconnues:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3DeuxDatesInconnues:
+  # Cas d'essai synthétique (Article L2262-3) : Deux dates inconnues : inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à DateDeSignatureInconnue
+  définition cas.démission_organisation_signataire égal à DateDeDémissionInconnue
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (Inconnue))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleDemissionPosterieure:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleDemissionPosterieure:
+  # Cas d'essai synthétique (Article L2262-3) : La démission survient après la signature par l'organisation : l'employeur demeure lié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-04-01|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (DemeureLié))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleVeilleSignature:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleVeilleSignature:
+  # Cas d'essai synthétique (Article L2262-3) : La démission précède la signature ; la condition de postériorité n'est pas remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-02-29|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleLendemainSignature:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleLendemainSignature:
+  # Cas d'essai synthétique (Article L2262-3) : Une démission le lendemain de la signature est postérieure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-03-02|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (DemeureLié))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleMemeJourSignatureAvant:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleMemeJourSignatureAvant:
+  # Cas d'essai synthétique (Article L2262-3) : Les deux événements ont le même jour et l'ordre reçu indique que la signature précède la démission.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-03-01|
+  définition cas.appréciation_ordre_même_jour égal à Présent contenu SignatureAvantDémission
+  assertion (cas.issue_demeure_lié = (DemeureLié))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleMemeJourDemissionAvant:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleMemeJourDemissionAvant:
+  # Cas d'essai synthétique (Article L2262-3) : L'ordre reçu indique que la démission précède la signature.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-03-01|
+  définition cas.appréciation_ordre_même_jour égal à Présent contenu DémissionAvantSignature
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleMemeJourSimultanes:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleMemeJourSimultanes:
+  # Cas d'essai synthétique (Article L2262-3) : Des événements simultanés ne réalisent pas une postériorité de la démission.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-03-01|
+  définition cas.appréciation_ordre_même_jour égal à Présent contenu Simultanées
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleMemeJourOrdreAbsent:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleMemeJourOrdreAbsent:
+  # Cas d'essai synthétique (Article L2262-3) : Les dates sont identiques et l'ordre des faits n'est pas reçu ; la fiche demande une qualification.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-03-01|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleSignatureInconnue:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleSignatureInconnue:
+  # Cas d'essai synthétique (Article L2262-3) : Une convention et une démission sont connues mais la date de signature manque ; on ne peut comparer les dates.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à DateDeSignatureInconnue
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-04-01|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleDemissionDateInconnue:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleDemissionDateInconnue:
+  # Cas d'essai synthétique (Article L2262-3) : La date de la démission n'est pas connue, donc sa postériorité ne peut être établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à DateDeDémissionInconnue
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (Inconnue))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleSansDemission:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleSansDemission:
+  # Cas d'essai synthétique (Article L2262-3) : L'employeur ne démissionne pas de l'organisation signataire ; la disposition sur la démission ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionSignéeLe contenu |2024-03-01|
+  définition cas.démission_organisation_signataire égal à PasDeDémission
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleSansSignature:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleSansSignature:
+  # Cas d'essai synthétique (Article L2262-3) : L'organisation n'a pas signé de convention : la condition de l'article manque.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à ConventionNonSignée
+  définition cas.démission_organisation_signataire égal à DémissionLe contenu |2024-04-01|
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestTravailL2262_3AveugleSansDemissionDateInconnue:
+  cas champ d'application TravailL2262_3
+
+champ d'application TestTravailL2262_3AveugleSansDemissionDateInconnue:
+  # Cas d'essai synthétique (Article L2262-3) : L'absence de démission suffit à écarter cette disposition même si la date de signature est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.signature_convention égal à DateDeSignatureInconnue
+  définition cas.démission_organisation_signataire égal à PasDeDémission
+  définition cas.appréciation_ordre_même_jour égal à Absent
+  assertion (cas.issue_demeure_lié = (NonApplicable))
+
+```

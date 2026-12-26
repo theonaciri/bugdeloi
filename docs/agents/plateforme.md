@@ -100,7 +100,7 @@ Voir [les principes de conception et de rédaction](../DESIGN.md).
 
 Tests verts (`bun test`), typecheck vert, lint vert, migration testée sur une base vide, aucune
 régression de performance sur les pages publiques, documentation mise à jour si le comportement visible
-change, et pour toute page qui affiche des niveaux de preuve : relecture contre le §4 de ce fichier.
+change, et pour toute page qui affiche des niveaux de preuve : relecture contre le §4 ([preuves.md](preuves.md)).
 
 **Toute modification du front-end passe par Impeccable**, y compris les ressources statiques :
 
