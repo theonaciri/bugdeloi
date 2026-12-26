@@ -27,7 +27,7 @@ Une règle admise peut être juridiquement fausse. La troisième partie le dit �
 
 | Sujet             | Aujourd'hui                                                                                 | Cible                                          |
 | ----------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Noyaux            | **deux** : `packages/noyau` (138 certificats sur 37 860 articles) et `packages/compilateur` | un seul format, un seul vérificateur           |
+| Noyaux            | **deux** : `packages/noyau` (138 certificats sur 37 826 articles) et `packages/compilateur` | un seul format, un seul vérificateur           |
 | Contradictions    | entre règles d'un même article, si l'effet cite le même passage                             | entre règles liées de plusieurs articles       |
 | Concepts          | rapprochés par les mots cités                                                               | registre typé, contextualisé, daté             |
 | Calculs           | `+ - × min max`, dates ; ni liste, ni somme sur plusieurs éléments                          | barème par tranches, sommes, listes            |
@@ -65,16 +65,24 @@ Un instantané se télécharge en entier et se vérifie sans nos serveurs, sans 
 6. l'état et le motif de chaque règle, abstentions comprises ;
 7. les versions du noyau et des outils, le manifeste des empreintes et sa signature.
 
-### Authenticité des textes, hors ligne
+### Origine des textes : deux résultats séparés
 
-Pour chaque version utilisée : le fichier XML d'origine de la DILA, octet pour octet, le nom et l'empreinte SHA-256 de l'archive qui le
-contenait, son adresse et la date du téléchargement. Un vérificateur sans réseau refait le texte normalisé, les alinéas, les dates et l'état
-depuis ce XML, puis les compare à ceux du certificat. Un texte sans XML d'origine n'est pas authentifié, et ses règles ne sont pas admises.
+Pour chaque version utilisée : le fichier XML d'origine de la DILA, octet pour octet, le nom et l'empreinte SHA-256 de l'archive annoncée,
+son adresse et la date du téléchargement. Le vérificateur rend deux résultats, jamais fondus en un seul.
 
-**Ce que cela établit.** Le texte n'a pas changé depuis son téléchargement, et il vient du fichier annoncé. **Ce que cela n'établit pas :**
-que la DILA l'a publié. Relevé du 26/12/2026 : elle ne publie ni signature, ni empreinte de ses archives. Deux compléments, sans autorité
-officielle : la liste datée des empreintes d'archives, publiée chaque jour et conservée hors de nos serveurs ; la possibilité pour chacun de
-télécharger la même archive et de comparer. L'instantané dit lequel de ces contrôles a été fait.
+1. **Cohérence des pièces**, sans réseau. Le texte normalisé, les alinéas, les dates et l'état sont refaits depuis le XML fourni et comparés
+   à ceux du certificat. Cela ne dit pas d'où vient ce XML : qui change à la fois le XML et le texte garde des pièces cohérentes, et
+   l'empreinte d'archive écrite à côté n'est qu'une déclaration.
+2. **Provenance vérifiée**, avec l'archive exacte. Son empreinte est comparée à une valeur obtenue hors du certificat, puis le XML en est
+   extrait et comparé octet pour octet. Une preuve d'inclusion peut remplacer l'archive si sa racine est, elle aussi, obtenue ailleurs.
+
+Un certificat dont seul le premier contrôle a été fait s'affiche « pièces cohérentes, provenance non vérifiée ». Une règle n'est admise au
+registre que si le second a réussi chez nous ; un tiers peut le refaire.
+
+**Ce qu'aucun des deux n'établit :** que la DILA a publié cette archive. Relevé du 26/12/2026 : elle ne publie ni signature, ni empreinte.
+Aucun résultat n'est donc dit « authentifié par la DILA ». La valeur indépendante vient de la liste datée des empreintes d'archives, publiée
+chaque jour et conservée hors de nos serveurs, ou du téléchargement de la même archive par chacun. Une empreinte prouve l'identité d'un
+fichier, jamais la fidélité d'une règle à la loi.
 
 ### Règles périmées
 
@@ -99,7 +107,7 @@ signature. Une version du noyau qui change réévalue les certificats concernés
 
 1. **Épreuve du prototype gelé.** Son bilan est publié tel quel.
 2. **Format canonique unique**, avec le graphe sémantique minimal, avant toute nouvelle implémentation. Critère : la référence de conservation
-   passe entière (réponses, 167 obligations, 188 altérations refusées).
+   passe entière (réponses, 167 obligations, 187 altérations refusées).
 3. **Impôt sur le revenu en ombre.** Ajouter d'abord barème, sommes et listes : sans eux, ce domaine ne se calcule pas. Critère : écarts avec
    le calcul officiel expliqués un par un, sur des foyers réservés.
 4. **Graphe sémantique étendu et contradictions entre articles**, sur ce même domaine.
@@ -111,7 +119,9 @@ signature. Une version du noyau qui change réévalue les certificats concernés
 
 L'indicateur principal est, **par domaine, la part des questions juridiques pertinentes auxquelles le système répond juste et de façon
 rejouable**. Les questions sont écrites et figées avant le passage, par une famille absente de la chaîne ; les fausses réponses et les
-abstentions sont données à côté. La part d'articles certifiés (138 sur 37 860, 0,36 %) n'est pas un indicateur de progression.
+abstentions sont données à côté. La part d'articles qui ont un certificat du noyau actuel (138 sur
+37 826, 0,36 %) n'est pas un indicateur de progression : le statut « certifié » d'aujourd'hui dit qu'une formalisation proposée tient ses
+preuves, pas qu'elle est fidèle à la loi.
 
 Règles utiles admises par heure, coût par réponse juste reprises comprises, couverture utile, taux d'erreur sur échantillon aveugle avec
 pièges et intervalle, délai du texte au certificat. Le nombre de dépôts et la vitesse de rédaction ne sont pas des objectifs.
