@@ -31,8 +31,13 @@ export const empreinte = (x: unknown) => sha256Hex(canonique(x))
 export async function ouvrir(url: string, schema = 'compilateur') {
   if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error('Nom de schéma refusé')
   const sql = postgres(url, { max: 12, onnotice: () => {}, connection: { search_path: schema } })
-  await sql`create schema if not exists ${sql(schema)}`
-  await sql.unsafe(await Bun.file(new URL('../migration.sql', import.meta.url)).text())
+  const migration = await Bun.file(new URL('../migration.sql', import.meta.url)).text()
+  // Deux processus qui ouvrent la même base ne la préparent pas en même temps.
+  await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${`compilateur ${schema}`}))`
+    await tx`create schema if not exists ${tx(schema)}`
+    await tx.unsafe(migration)
+  })
   const json = (x: unknown) => sql.json(x as postgres.JSONValue)
 
   const deposer = async (genre: string, corps: unknown): Promise<string> => {

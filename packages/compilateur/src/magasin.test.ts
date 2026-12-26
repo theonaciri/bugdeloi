@@ -50,6 +50,10 @@ describe.skipIf(!url)('file et journal', async () => {
     renvois: [],
   }
 
+  test('plusieurs processus ouvrent la même base sans se gêner', async () => {
+    const l = await Promise.all(Array.from({ length: 6 }, () => ouvrir(url, schema)))
+    await Promise.all(l.map((x) => x.fermer()))
+  })
   test('soumettre deux fois ne crée qu’un travail', async () => {
     expect(await soumettre(m, source)).toBe(true)
     expect(await soumettre(m, source)).toBe(false)
