@@ -330,4 +330,27 @@ test('tests publiés : reconstitution JSON exacte ou abstention, jamais de fragm
     resultats: { resultat: 'Issue.Déterminé contenu (1 + 2)' },
   })
   expect(formulaireTestPublie({ ...test, code: code + '\n  assertion faux' })).toBeNull()
+  expect(
+    formulaireTestPublie({
+      ...test,
+      code: code.replace("champ d'application TestScopeExemple:\n  #", "champ d'application TestAutre:\n  #"),
+    }),
+  ).toBeNull()
+  expect(
+    formulaireTestPublie({
+      ...test,
+      code: code.replace(
+        "  cas champ d'application Scope",
+        "  cas champ d'application Scope\n  cas champ d'application Autre",
+      ),
+    }),
+  ).toBeNull()
+  expect(
+    formulaireTestPublie({
+      ...test,
+      code:
+        code +
+        "\ndéclaration champ d'application TestAutreDeux:\n  cas champ d'application Autre\nchamp d'application TestAutreDeux:\n  définition cas.autre égal à 1\n  assertion (cas.autre = (1))",
+    }),
+  ).toBeNull()
 })

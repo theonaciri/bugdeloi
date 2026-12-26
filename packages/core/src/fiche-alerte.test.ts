@@ -107,6 +107,18 @@ test('amendement concret : noms et citations ancrés au contrat et au texte, jam
   expect(a).toMatchObject({ etat: 'valide', alerte: { amendement: [proposition] } })
   if (a.etat !== 'valide') throw new Error('Alerte invalide')
   expect(a.constat).toContain('propositions d’amendement (non appliquées)')
+  expect(a.constat.endsWith(' ; motif déclaré : NON_RENSEIGNE')).toBeTrue()
+  const b = lireAlerteContrat(
+    { alerte_fiche: { ...base, motif: 'QUALITE_ABSENTE', amendement: [proposition] } },
+    segments,
+    source,
+    hash,
+    declaration,
+  )
+  expect(b.etat).toBe('valide')
+  if (b.etat !== 'valide') throw new Error('Alerte invalide')
+  expect(b.constat).toContain('propositions d’amendement (non appliquées)')
+  expect(b.constat.endsWith(' ; motif déclaré : QUALITE_ABSENTE')).toBeTrue()
   expect(declaration.entrees).toHaveLength(2)
   expect(lire([{ ...proposition, nom: 'date_inscription' }])).toMatchObject({
     etat: 'invalide',
@@ -131,8 +143,17 @@ test('motif déclaré optionnel : jamais inféré rétroactivement, ancré dans 
   expect(a.etat).toBe('valide')
   expect(b.etat).toBe('valide')
   if (a.etat !== 'valide' || b.etat !== 'valide') throw new Error('Alerte invalide')
-  expect(a.constat).not.toContain('motif déclaré')
-  expect(b.constat).toContain('motif déclaré : DATE_CHARNIERE_ABSENTE')
+  expect(a.constat.endsWith(' ; motif déclaré : NON_RENSEIGNE')).toBeTrue()
+  expect(b.constat.endsWith(' ; motif déclaré : DATE_CHARNIERE_ABSENTE')).toBeTrue()
   expect(a.constat.split(']')[0]).not.toEqual(b.constat.split(']')[0])
   expect(lire({ ...base, motif: 'inventé' })).toMatchObject({ etat: 'invalide' })
+})
+
+test('le texte libre ne peut pas produire le suffixe canonique d’un motif déclaré', () => {
+  const a = lire({ ...base, texte2: 'Hors délai ; motif déclaré : QUALITE_ABSENTE' })
+  expect(a.etat).toBe('valide')
+  if (a.etat !== 'valide') throw new Error('Alerte invalide')
+  expect(a.constat).toContain('motif déclaré : QUALITE_ABSENTE')
+  expect(a.constat.endsWith(' ; motif déclaré : NON_RENSEIGNE')).toBeTrue()
+  expect(/ ; motif déclaré : (QUALITE_ABSENTE|DATE_CHARNIERE_ABSENTE)$/.test(a.constat)).toBeFalse()
 })

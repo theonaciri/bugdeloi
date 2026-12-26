@@ -248,8 +248,9 @@ export function lireAlerteContrat(
   const constat =
     `[alerte ${empreinteAlerte}] Contrat ${empreinte} ; LEGI ${source.legiarti} / ${source.sha256} ; ${genre} ; segment ${segment} « ${citation} » ; cas : ${cas} ; fiche : ${fiche} ; texte : ${texte}` +
     (cas2 && texte2 ? ` ; autre cas/lecture : ${cas2} ; texte : ${texte2}` : '') +
-    (motif ? ` ; motif déclaré : ${motif}` : '') +
-    (amendement ? ` ; propositions d’amendement (non appliquées) : ${JSON.stringify(amendement)}` : '')
+    (amendement ? ` ; propositions d’amendement (non appliquées) : ${JSON.stringify(amendement)}` : '') +
+    // Toujours ce suffixe contrôlé après tout le texte fourni par l'agent. Le tableau ne lit que la fin.
+    ` ; motif déclaré : ${motif ?? 'NON_RENSEIGNE'}`
   return { etat: 'valide', alerte, constat }
 }
 
