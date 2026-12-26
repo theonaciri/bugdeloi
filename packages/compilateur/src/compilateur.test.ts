@@ -815,6 +815,71 @@ describe('essais à l’aveugle et états', () => {
         doute: ['prime'],
       })
     })
+    // Relecture google de 972f0f1e9.
+    test('deux montants ou deux dates ne s’échangent pas pour concilier un essai', async () => {
+      const cas = [
+        {
+          t: "En cas de résiliation, le solde de résiliation est égal au montant dû diminué du montant versé ; ce montant dû et ce montant versé s'apprécient à la date d'effet.",
+          effet: 'le solde de résiliation',
+          nature: 'montant',
+          f: 'résiliation',
+          x: 'montant dû',
+          y: 'montant versé',
+          valeurs: ['100', '100', '20'],
+          resultats: ['0', '80'],
+        },
+        {
+          t: "En cas de retard, le nombre de jours de retard est égal à la date de paiement diminuée de la date d'échéance ; la date de paiement et la date d'échéance figurent sur la facture.",
+          effet: 'le nombre de jours de retard',
+          nature: 'date',
+          f: 'retard',
+          x: 'date de paiement',
+          y: "date d'échéance",
+          valeurs: ['2026-03-10', '2026-03-10', '2026-03-05'],
+          resultats: ['0 jours', '5 jours'],
+        },
+      ] as const
+      for (const k of cas) {
+        const t = source(k.t)
+        const p = (a: string, b: string): Proposition => ({
+          ...base,
+          faits: [
+            { ...fait('a', k.x, k.nature), cite: c(k.x, 1) },
+            { ...fait('b', k.y, k.nature), cite: c(k.y, 1) },
+            { ...fait('f', k.f, 'oui_non'), cite: c(k.f, 1) },
+          ],
+          regles: [
+            {
+              ...prime,
+              effet: c(k.effet),
+              destinataire: null,
+              si: { vrai: 'f' },
+              sauf: [],
+              calcul: { moins: [{ fait: a }, { fait: b }] },
+            },
+          ],
+        })
+        const e = (n: number, f: boolean, y: string, resultat: string | null): Essai => ({
+          ...essai(null, null, f ? 'applicable' : 'non_applicable', resultat),
+          effet: c(k.effet),
+          personne: null,
+          situation: [
+            { cite: c(k.f, n), valeur: f },
+            { cite: c(k.x, n), valeur: k.valeurs[0] },
+            { cite: c(k.y, n), valeur: y },
+          ],
+        })
+        const l = [
+          e(1, true, k.valeurs[1], k.resultats[0]),
+          e(1, false, k.valeurs[2], null),
+          e(2, true, k.valeurs[2], k.resultats[1]),
+        ]
+        const g = segmenter(t)
+        expect(confronter(p('b', 'a'), l, g)[2]?.doute).toEqual(['prime'])
+        expect(confronter(p('a', 'b'), l, g)[2]?.doute).toEqual([])
+        expect(await etatDe(p('b', 'a'), l, t)).not.toBe('admise')
+      }
+    })
     test('genre seulement voisin', async () => {
       expect(
         await admise('Le maire doit agir.', { ...maire, genre: 'statut', effet: c('doit agir') }, agir),

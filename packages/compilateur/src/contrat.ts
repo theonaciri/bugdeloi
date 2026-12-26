@@ -4,7 +4,7 @@
  */
 
 /** À changer dès que le sens d'une règle, d'un contrôle ou du Catala engendré change : tout est alors recalculé. */
-export const VERSION = '18'
+export const VERSION = '19'
 
 /** Mots exacts du segment `s`. Un passage répété se distingue par `n`, son rang à partir de 1. */
 export interface Citation {

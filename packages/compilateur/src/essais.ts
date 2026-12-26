@@ -414,18 +414,26 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       return rendre('accord', cles, '', donnees)
     }
     // Une donnée manque, et l'essai en donne une autre que la règle ne connaît pas : c'est peut-être la même, nommée ailleurs.
-    // Si une façon de les rapprocher redonne la réponse de l'essai, il n'y a pas de contradiction. Sinon, la règle attend.
+    // Si ce rapprochement redonne la réponse de l'essai, il n'y a pas de contradiction. Sinon, la règle attend.
     const conciliable = () => {
-      const manquants = utiles.filter((f) => !(f.id in donnees))
-      let essayes: Donnees[] = [donnees]
-      for (const f of manquants)
-        essayes = essayes
-          .flatMap((d) => [
-            d,
-            ...orphelins.filter((o) => compatible(f, o.valeur)).map((o) => ({ ...d, [f.id]: o.valeur })),
-          ])
-          .slice(0, 500)
-      return essayes.some((d) => {
+      // Chaque donnée va au seul fait dont elle partage le mieux les mots : jamais d'échange entre « dû » et « versé ».
+      const d: Donnees = { ...donnees }
+      for (const o of orphelins) {
+        const mots = new Set(pleins(o.cite.t))
+        const l = utiles
+          .filter((f) => compatible(f, o.valeur))
+          .map((f) => {
+            const siens = new Set(pleins(f.cite.t))
+            const communs = [...mots].filter((m) => siens.has(m)).length
+            return { f, n: communs / (mots.size + siens.size - communs || 1) }
+          })
+          .sort((a, b) => b.n - a.n)
+        const [un, deux] = l
+        if (!un || un.n === 0 || (deux && deux.n === un.n)) return false
+        if (un.f.id in d && d[un.f.id] !== o.valeur) return false
+        d[un.f.id] = o.valeur
+      }
+      {
         const m = monde(p.faits, d)
         const l = regles.map((r) => ({ r, ...appliquer(r, m) }))
         if (e.attendu === 'non_applicable') return l.every((y) => y.issue === 'non_applicable')
@@ -435,7 +443,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
         const type = typer(y.r.calcul, new Map(p.faits.map((f) => [f.id, f])))
         const v = lireResultat(e.resultat, type, mesuresDe(y.r)[0]?.t)
         return v !== null && y.valeur !== null && compare(v, y.valeur) === 0
-      })
+      }
     }
     if (issue === null && orphelins.length && !conciliable()) doute = cles
     if (issue === null)
@@ -446,10 +454,12 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       const freres = essais.filter((x) => x.attendu === 'applicable' && score(x.effet, e.effet) >= 0.5)
       const porte = (x: Essai, o: (typeof orphelins)[number]) =>
         x.situation.some((d) => d.valeur === o.valeur && score(d.cite, o.cite) >= 0.8)
-      const nePorteQueLaPersonne = orphelins.every((o) =>
-        regles.some(
-          (r) => r.destinataire && !restreint(r.destinataire.t) && score(r.destinataire, o.cite) >= 0.5,
-        ),
+      const nePorteQueLaPersonne = orphelins.every(
+        (o) =>
+          o.valeur !== true &&
+          regles.some(
+            (r) => r.destinataire && !restreint(r.destinataire.t) && score(r.destinataire, o.cite) >= 0.5,
+          ),
       )
       if (!nePorteQueLaPersonne) doute = cles
       // Tous ensemble, pas un par un : « ni âgé ni invalide » écarte l'effet même si chacun des deux, seul, ne l'écarte pas.
