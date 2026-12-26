@@ -1,0 +1,336 @@
+#### Article L6352-9|LEGIARTI000006904406
+
+Le contrôle des comptes des dispensateurs de formation de droit privé constitués en groupement d'intérêt économique est exercé par un commissaire aux comptes, dans les conditions fixées par l'article L. 251-12 du code de commerce lorsque leur chiffre d'affaires annuel est supérieur à un montant déterminé par décret en Conseil d'Etat.
+
+Interface `TravailL6352_9@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL6352_9QualificationDuDispensateur:
+  -- GroupementDIntérêtÉconomiqueDeDroitPrivé
+  -- DispensateurDeFormationDeDroitPrivéHorsGroupement
+  -- DispensateurDeFormationDeDroitPublic
+  -- PasDispensateurDeFormation
+  -- QualificationNonTranchée
+
+déclaration énumération TravailL6352_9StatutDuContrôleDesComptes:
+  -- ContrôleParUnCommissaireAuxComptesImposé
+  -- AucunContrôleImposéParCetArticle
+  -- HorsChampDeCetArticle
+  -- QualificationDuDispensateurInconnue
+  -- ChiffreDAffairesAnnuelInconnu
+  -- SeuilDuChiffreDAffairesNonReçu
+
+déclaration champ d'application TravailL6352_9:
+  entrée date_d_application contenu date
+  entrée qualification_du_dispensateur contenu TravailL6352_9QualificationDuDispensateur
+  entrée chiffre_affaires_annuel contenu optionnel de argent
+  entrée montant_du_seuil_fixé_par_décret contenu optionnel de argent
+  résultat statut_du_contrôle_des_comptes contenu TravailL6352_9StatutDuContrôleDesComptes
+
+champ d'application TravailL6352_9:
+  # Article L6352-9, LEGIARTI000006904406 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6352-9, A1 : Qualification non tranchée, puis hors champ hors GIE de droit privé ; dans le champ, CA inconnu puis seuil non reçu ; sinon contrôle imposé seulement si le CA annuel est strictement supérieur au seuil du décret.
+  définition statut_du_contrôle_des_comptes égal à
+    selon qualification_du_dispensateur sous forme
+    -- QualificationNonTranchée : QualificationDuDispensateurInconnue
+    -- GroupementDIntérêtÉconomiqueDeDroitPrivé : (selon chiffre_affaires_annuel sous forme -- Absent : ChiffreDAffairesAnnuelInconnu -- Présent contenu ca : (selon montant_du_seuil_fixé_par_décret sous forme -- Absent : SeuilDuChiffreDAffairesNonReçu -- Présent contenu seuil : si ca > seuil alors ContrôleParUnCommissaireAuxComptesImposé sinon AucunContrôleImposéParCetArticle))
+    -- n'importe quel : HorsChampDeCetArticle
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL6352_9JusteAuDessusDuSeuil:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9JusteAuDessusDuSeuil:
+  # Cas d'essai synthétique (Article L6352-9) : CA 100001 supérieur au seuil 100000 : contrôle imposé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 100001 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (ContrôleParUnCommissaireAuxComptesImposé))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9ExactementAuSeuil:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9ExactementAuSeuil:
+  # Cas d'essai synthétique (Article L6352-9) : CA égal au seuil : supérieur est strict, aucun contrôle imposé par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 100000 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (AucunContrôleImposéParCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9JusteSousLeSeuil:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9JusteSousLeSeuil:
+  # Cas d'essai synthétique (Article L6352-9) : CA 99999 sous 100000 : aucun contrôle imposé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 99999 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (AucunContrôleImposéParCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9DroitPrivéHorsGroupement:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9DroitPrivéHorsGroupement:
+  # Cas d'essai synthétique (Article L6352-9) : Dispensateur de droit privé non constitué en GIE : hors champ même CA énorme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à DispensateurDeFormationDeDroitPrivéHorsGroupement
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 9999999 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (HorsChampDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9DroitPublic:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9DroitPublic:
+  # Cas d'essai synthétique (Article L6352-9) : Dispensateur de droit public : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à DispensateurDeFormationDeDroitPublic
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 100001 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (HorsChampDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9PasDispensateur:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9PasDispensateur:
+  # Cas d'essai synthétique (Article L6352-9) : Pas un dispensateur de formation : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à PasDispensateurDeFormation
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 100001 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (HorsChampDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9QualificationNonTranchée:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9QualificationNonTranchée:
+  # Cas d'essai synthétique (Article L6352-9) : Qualification inconnue : statut inconnu, jamais hors champ par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à QualificationNonTranchée
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 100001 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (QualificationDuDispensateurInconnue))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9QualificationInconnueCaAbsent:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9QualificationInconnueCaAbsent:
+  # Cas d'essai synthétique (Article L6352-9) : La qualification inconnue l'emporte sur le CA absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à QualificationNonTranchée
+  définition cas.chiffre_affaires_annuel égal à Absent
+  définition cas.montant_du_seuil_fixé_par_décret égal à Absent
+  assertion (cas.statut_du_contrôle_des_comptes = (QualificationDuDispensateurInconnue))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9HorsChampCaAbsent:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9HorsChampCaAbsent:
+  # Cas d'essai synthétique (Article L6352-9) : Hors champ établi malgré CA et seuil absents.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à DispensateurDeFormationDeDroitPublic
+  définition cas.chiffre_affaires_annuel égal à Absent
+  définition cas.montant_du_seuil_fixé_par_décret égal à Absent
+  assertion (cas.statut_du_contrôle_des_comptes = (HorsChampDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9CaInconnu:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9CaInconnu:
+  # Cas d'essai synthétique (Article L6352-9) : GIE de droit privé, CA absent : CA inconnu, pas aucun contrôle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Absent
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (ChiffreDAffairesAnnuelInconnu))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9CaEtSeuilInconnus:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9CaEtSeuilInconnus:
+  # Cas d'essai synthétique (Article L6352-9) : Le CA inconnu l'emporte sur le seuil non reçu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Absent
+  définition cas.montant_du_seuil_fixé_par_décret égal à Absent
+  assertion (cas.statut_du_contrôle_des_comptes = (ChiffreDAffairesAnnuelInconnu))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9SeuilNonReçu:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9SeuilNonReçu:
+  # Cas d'essai synthétique (Article L6352-9) : CA présent, seuil absent : seuil non reçu, jamais seuil nul ou infini.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 100001 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Absent
+  assertion (cas.statut_du_contrôle_des_comptes = (SeuilDuChiffreDAffairesNonReçu))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9CaNulSeuilPositif:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9CaNulSeuilPositif:
+  # Cas d'essai synthétique (Article L6352-9) : CA 0 sous seuil positif : aucun contrôle imposé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 0 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 100000 €
+  assertion (cas.statut_du_contrôle_des_comptes = (AucunContrôleImposéParCetArticle))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleGieAuDessusDuSeuil:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleGieAuDessusDuSeuil:
+  # Cas d'essai synthétique (Article L6352-9) : Groupement d'intérêt économique de droit privé, chiffre d'affaires supérieur au seuil : le contrôle par un commissaire aux comptes est imposé. Cas d'essai synthétique : montants non fournis par le texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 2 000 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (ContrôleParUnCommissaireAuxComptesImposé))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleChiffreEgalAuSeuil:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleChiffreEgalAuSeuil:
+  # Cas d'essai synthétique (Article L6352-9) : « Supérieur à » est strict : au seuil exact, le contrôle n'est pas déclenché.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 1 500 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (AucunContrôleImposéParCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleChiffreJusteAuDessusDuSeuil:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleChiffreJusteAuDessusDuSeuil:
+  # Cas d'essai synthétique (Article L6352-9) : Un euro au-dessus du seuil : le contrôle est imposé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 1 501 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (ContrôleParUnCommissaireAuxComptesImposé))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleChiffreJusteEnDessousDuSeuil:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleChiffreJusteEnDessousDuSeuil:
+  # Cas d'essai synthétique (Article L6352-9) : Un euro en dessous du seuil : pas de contrôle imposé par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 1 499 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (AucunContrôleImposéParCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleChiffreDAffairesInconnu:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleChiffreDAffairesInconnu:
+  # Cas d'essai synthétique (Article L6352-9) : Chiffre d'affaires non connu : donnée manquante, ni contrôle ni absence de contrôle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Absent
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (ChiffreDAffairesAnnuelInconnu))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleSeuilNonRecu:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleSeuilNonRecu:
+  # Cas d'essai synthétique (Article L6352-9) : Seuil décret non reçu : la comparaison ne peut pas être faite, pas de seuil nul ni infini.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à GroupementDIntérêtÉconomiqueDeDroitPrivé
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 2 000 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Absent
+  assertion (cas.statut_du_contrôle_des_comptes = (SeuilDuChiffreDAffairesNonReçu))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleDroitPriveHorsGroupement:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleDroitPriveHorsGroupement:
+  # Cas d'essai synthétique (Article L6352-9) : Dispensateur de droit privé non constitué en GIE : l'article ne le vise pas, hors champ, même si le chiffre d'affaires dépasse le seuil.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à DispensateurDeFormationDeDroitPrivéHorsGroupement
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 2 000 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (HorsChampDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleDispensateurDeDroitPublic:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleDispensateurDeDroitPublic:
+  # Cas d'essai synthétique (Article L6352-9) : Dispensateur de droit public : hors du champ de l'article, quel que soit le chiffre d'affaires.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à DispensateurDeFormationDeDroitPublic
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 2 000 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (HorsChampDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveuglePasDispensateurDeFormation:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveuglePasDispensateurDeFormation:
+  # Cas d'essai synthétique (Article L6352-9) : Entité qui n'est pas un dispensateur de formation : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à PasDispensateurDeFormation
+  définition cas.chiffre_affaires_annuel égal à Présent contenu 2 000 €
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (HorsChampDeCetArticle))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleQualificationNonTranchee:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleQualificationNonTranchee:
+  # Cas d'essai synthétique (Article L6352-9) : Qualification non tranchée : l'état est inconnu quelles que soient les données chiffrées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à QualificationNonTranchée
+  définition cas.chiffre_affaires_annuel égal à Absent
+  définition cas.montant_du_seuil_fixé_par_décret égal à Absent
+  assertion (cas.statut_du_contrôle_des_comptes = (QualificationDuDispensateurInconnue))
+
+#[test]
+déclaration champ d'application TestTravailL6352_9AveugleHorsChampLEmporteSurChiffreInconnu:
+  cas champ d'application TravailL6352_9
+
+champ d'application TestTravailL6352_9AveugleHorsChampLEmporteSurChiffreInconnu:
+  # Cas d'essai synthétique (Article L6352-9) : Hors champ avec chiffre d'affaires inconnu : la qualification l'emporte, l'article ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualification_du_dispensateur égal à PasDispensateurDeFormation
+  définition cas.chiffre_affaires_annuel égal à Absent
+  définition cas.montant_du_seuil_fixé_par_décret égal à Présent contenu 1 500 €
+  assertion (cas.statut_du_contrôle_des_comptes = (HorsChampDeCetArticle))
+
+```
