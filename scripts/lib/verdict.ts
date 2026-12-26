@@ -45,7 +45,13 @@ export function signer(v: Verdict, clePrivee: string): string {
 /** Le corps tente un verdict : ancien format, bloc cité ou mal formé compris. */
 export const tenteUnVerdict = (corps: string) => /BUGDELOI VERDICT|BugDeLoi-Local-Review:/i.test(corps)
 
-/** Verdict authentifié d'un corps de revue, ou null. Le bloc doit clore le corps, hors de toute citation ou bloc de code. */
+/** Bloc de code ou balise HTML : un pied placé après eux peut n'être qu'un exemple, ou être caché au lecteur. */
+const MISE_EN_FORME = /^\s*(?:```|~~~)|<[a-z!/?]/im
+
+/**
+ * Verdict authentifié d'un corps de revue, ou null. Le bloc doit clore le corps. Plutôt que d'interpréter le Markdown, on refuse tout
+ * corps qui contient un bloc de code ou du HTML : une revue signée n'en a pas besoin.
+ */
 export function lireVerdict(
   corps: string,
   cles: Readonly<Record<string, readonly string[]>> = CLES,
@@ -53,8 +59,7 @@ export function lireVerdict(
   const texte = corps.replace(/\r\n/g, '\n')
   const m = PIED.exec(texte)
   if (!m || texte.split(DEBUT).length !== 2) return null
-  // Un bloc de code laissé ouvert avant le pied : il s'agit d'un exemple.
-  if ((texte.slice(0, m.index).match(/^ {0,3}(?:```|~~~)/gm) ?? []).length % 2) return null
+  if (MISE_EN_FORME.test(texte.slice(0, m.index))) return null
   const [, signe = '', depot = '', pr, commit = '', famille = '', avis, defauts, date = '', signature = ''] =
     m
   if (Number.isNaN(Date.parse(date)) || !Object.hasOwn(cles, famille)) return null
@@ -76,8 +81,13 @@ export function lireVerdict(
 /**
  * Avis en vigueur d'une famille sur une PR, tous commits confondus : l'appelant contrôle le commit retenu. Revues données dans l'ordre de publication. La date signée départage : republier un
  * ancien avis favorable n'efface pas l'avis défavorable qui l'a suivi. Une tentative illisible publiée après lui le suspend.
+ *
+ * Le compte partagé peut réécrire le corps d'une revue, mais GitHub garde la date de modification et n'efface pas une revue déposée. Une
+ * revue modifiée ne vaut donc plus rien et suspend l'avis : elle a pu contenir une révocation.
  */
-export function avisEnVigueur<T extends { body: string; commit?: { oid: string } | null }>(
+export function avisEnVigueur<
+  T extends { body: string; commit?: { oid: string } | null; lastEditedAt?: string | null },
+>(
   revues: readonly T[],
   cible: { depot: string; pr: number; famille: string },
   cles: Readonly<Record<string, readonly string[]>> = CLES,
@@ -85,9 +95,9 @@ export function avisEnVigueur<T extends { body: string; commit?: { oid: string }
   let retenu: { verdict: Verdict; revue: T } | null = null
   let suspendu = false
   for (const revue of revues) {
-    const verdict = lireVerdict(revue.body, cles)
+    const verdict = revue.lastEditedAt ? null : lireVerdict(revue.body, cles)
     if (!verdict) {
-      if (tenteUnVerdict(revue.body)) suspendu = true
+      if (revue.lastEditedAt || tenteUnVerdict(revue.body)) suspendu = true
       continue
     }
     if (

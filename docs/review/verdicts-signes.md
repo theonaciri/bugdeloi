@@ -18,14 +18,18 @@ de garde-fou. Ne publie jamais la clé privée et ne la confie à aucun agent d'
 bun scripts/verdict.ts signer <clé privée> openai <numéro de PR> <SHA complet> favorable <nombre de remarques en ligne>
 ```
 
-Colle le bloc obtenu tel quel **à la fin** du corps de la revue, hors d'un bloc de code. Publie la revue avec ses remarques, sur ce SHA.
+Colle le bloc obtenu tel quel **à la fin** du corps de la revue. Publie la revue avec ses remarques, sur ce SHA.
 
 - La signature couvre le dépôt, la PR, le SHA, la famille, l'avis, le nombre de remarques et la date.
-- `favorable` sur un train veut dire : les fichiers sans remarque peuvent être intégrés. Les autres sont retirés avant la fusion.
+- Seul un avis `favorable` avec **zéro** remarque, sur la tête exacte de la PR, autorise la fusion d'un train. Quand des fiches sont retirées,
+  la tête change : relis et signe la PR restante.
 - `defavorable` bloque la PR entière jusqu'à un avis signé plus récent.
 - L'avis signé le plus récent compte. Un bloc cité, modifié ou répété n'autorise rien ; publié après un avis valable, il le suspend.
+- Le corps ne contient ni bloc de code, ni balise HTML : il serait refusé.
+- **Ne modifie jamais une revue déposée.** Elle perdrait toute valeur et suspendrait l'avis précédent. Dépose une nouvelle revue signée.
 
 ## Ce que la signature ne dit pas
 
 Elle dit quelle clé a signé, pas que l'avis est juste ni quel modèle tournait réellement. Elle suppose que le mainteneur a vérifié
 l'origine de la clé publique. La famille des **auteurs** d'un train reste déclarée.
+Elle suppose aussi que GitHub dit vrai sur la date de modification d'une revue, et n'efface pas une revue déposée.

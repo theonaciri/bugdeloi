@@ -458,6 +458,7 @@ test('un train relu pendant le passage n’est pas fermé', () => {
     lireTrain(
       {
         ...pr,
+        headRefOid: SHA,
         reviews: page([
           {
             ...revue,
@@ -546,7 +547,13 @@ test('une réception est exclusivement un dépôt externe compilé qui attend le
 
 test('#1652 : seul le verdict authentifié et complet de la famille attendue autorise la fusion', () => {
   const page = <T>(nodes: T[]) => ({ totalCount: nodes.length, nodes })
-  type Revue = { body: string; n?: number; commit?: string; authorAssociation?: string }
+  type Revue = {
+    body: string
+    n?: number
+    commit?: string
+    authorAssociation?: string
+    lastEditedAt?: string
+  }
   const pr = (...revues: Revue[]) =>
     ({
       number: 1,
@@ -574,8 +581,9 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
       },
       files: page([{ path: a, changeType: 'ADDED' }]),
       reviews: page(
-        revues.map(({ body, n = 0, commit = SHA, authorAssociation = 'OWNER' }) => ({
+        revues.map(({ body, n = 0, commit = SHA, authorAssociation = 'OWNER', lastEditedAt }) => ({
           body,
+          lastEditedAt,
           state: 'COMMENTED',
           authorAssociation,
           author: { login: 'theonaciri' },
@@ -613,8 +621,13 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
     [{ body: avis() }, { body: avis({ avis: 'defavorable', date: '2026-12-26T21:00:00Z' }) }],
   ]
   for (const revues of refuses) expect(action(['meta'], ...revues)).toBe('attendre')
-  // Un défaut signalé et retiré laisse valoir l'avis sur les autres fichiers.
-  expect(action(['meta'], { body: avis({ defauts: 2 }), n: 2 })).toBe('fusionner')
+  // Relevé par Dot : un avis qui compte un défaut fusionnait dès que le fil était clos, fichier inchangé.
+  expect(action(['meta'], { body: avis({ defauts: 1 }), n: 1 })).toBe('attendre')
+  // Relevé par Dot : une révocation signée, puis réécrite par le compte partagé, laissait revivre l'avis favorable.
+  const reecrite = { body: 'Relecture à compléter.', lastEditedAt: '2026-12-26T21:30:00Z' }
+  expect(action(['meta'], { body: avis() }, reecrite)).toBe('attendre')
+  expect(action(['meta'], { body: avis(), lastEditedAt: '2026-12-26T21:30:00Z' })).toBe('attendre')
+  expect(action(['meta'], reecrite, { body: avis() })).toBe('fusionner')
   // Sans clé enregistrée, personne n'autorise rien.
   expect(lireTrain(pr({ body: avis() }), [a], [], ['meta'], {}).relectures).toEqual([])
 })

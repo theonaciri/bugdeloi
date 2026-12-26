@@ -300,6 +300,8 @@ type NoeudPr = {
     author: { login: string } | null
     commit: { oid: string } | null
     comments?: { totalCount: number }
+    /** Date de la dernière modification du corps ; vide s'il est d'origine. */
+    lastEditedAt?: string | null
   }>
   reviewThreads: Page<{
     id: string
@@ -313,7 +315,7 @@ const CHAMPS = `number state headRefOid mergedAt headRefName baseRefName isCross
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
     ... on CheckRun{name status conclusion checkSuite{workflowRun{databaseId}}} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path changeType}}
-  reviews(first:100){totalCount nodes{body state authorAssociation author{login} commit{oid} comments{totalCount}}}
+  reviews(first:100){totalCount nodes{body lastEditedAt state authorAssociation author{login} commit{oid} comments{totalCount}}}
   reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
 
 /** PR du dépôt, vers main, dont la branche est un train enregistré. Toute autre PR est ignorée. */
@@ -394,11 +396,14 @@ export function lireTrain(
   )
   const famille = relecteurAttendu(auteurs)
   const avisSigne = famille && avisEnVigueur(duDepot, { depot: REPO, pr: pr.number, famille }, cles)
-  // Le nombre signé doit être celui des remarques publiées : une remarque que GitHub a refusée retient le train au lieu de se perdre.
+  // Zéro défaut, sur la tête exacte. Un avis qui en compte ne dit pas lesquels, et clore un fil n'est pas corriger : après un retrait, la
+  // PR restante est relue et signée de nouveau.
   const autorisee =
     avisSigne &&
+    avisSigne.verdict.commit === pr.headRefOid &&
     avisSigne.verdict.avis === 'favorable' &&
-    avisSigne.verdict.defauts === avisSigne.revue.comments?.totalCount &&
+    avisSigne.verdict.defauts === 0 &&
+    avisSigne.revue.comments?.totalCount === 0 &&
     (avisSigne.revue.state === 'COMMENTED' || avisSigne.revue.state === 'APPROVED') &&
     fichiersRelus(avisSigne.revue) >= Math.max(1, pr.files.totalCount)
   const avis = new Map<string, string>()
@@ -411,8 +416,8 @@ export function lireTrain(
     branch: pr.headRefName,
     createdAt: Date.parse(pr.createdAt),
     checks,
-    // Seul compte l'avis authentifié en vigueur de la famille attendue. `relecturesValables` contrôle ce qui a changé depuis son commit.
-    relectures: autorisee ? [avisSigne.verdict.commit] : [],
+    // Seul compte l'avis authentifié en vigueur de la famille attendue, sur la tête du train.
+    relectures: autorisee ? [pr.headRefOid] : [],
     auteurs,
     // Le dernier avis tranché de chaque relecteur compte, pas ceux qu'il a remplacés.
     bloque: [...avis.values()].includes('CHANGES_REQUESTED'),
@@ -691,24 +696,6 @@ function clore(train: Train) {
     )
 }
 
-/** Relectures qui valent pour la tête : depuis elles, l'intégrateur n'a fait que retirer des fiches. */
-function relecturesValables(train: Train): string[] {
-  const depart = pointDeDepart(train.head)
-  return train.relectures.filter((relu) => {
-    if (relu === train.head) return true
-    commande(['git', 'fetch', '--quiet', 'origin', relu], DEPOT, true)
-    const diff = commande(['git', 'diff', '--name-only', '--diff-filter=d', relu, train.head], DEPOT, true)
-    // Un fichier revenu à sa version de départ est un retrait, comme un fichier supprimé.
-    return (
-      diff.ok &&
-      diff.sortie
-        .split('\n')
-        .filter(Boolean)
-        .every((f) => commande(['git', 'diff', '--quiet', depart, train.head, '--', f], DEPOT, true).ok)
-    )
-  })
-}
-
 /** Git réécrit CRLF en LF : seule cette fin de ligne est ignorée. Un retour chariot isolé reste un caractère du texte. */
 export function memeContenu(depose: string, enPr: string): boolean {
   const normaliser = (t: string) => t.replace(/\r\n/g, '\n').trim()
@@ -743,7 +730,6 @@ async function etatDuTrain(branche: string, pr: NoeudPr): Promise<Train & { depo
     ...train,
     depots,
     intentionFusion: depots.some((d) => intention(d.note) === train.head),
-    relectures: relecturesValables(train),
     alteres: [...new Set([...train.alteres, ...changes.map((d) => d.path)])],
   }
 }

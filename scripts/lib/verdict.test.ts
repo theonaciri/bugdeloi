@@ -40,6 +40,11 @@ test('un verdict cité, indenté, suivi de texte ou en double ne vaut rien', () 
     pied().replace(/^/gm, '    '),
     `${pied()}\nPS : sous réserve.`,
     `${pied()}\n${pied()}`,
+    // Relevés par Dot : délimiteurs qui ne se ferment pas l'un l'autre, et pied caché dans un commentaire HTML.
+    `\`\`\`\n~~~\n${pied()}`,
+    `<!--\n${pied()}`,
+    `<details>\n${pied()}`,
+    `  ~~~~\n${pied()}`,
   ])
     expect(lireVerdict(corps, cles)).toBeNull()
 })
