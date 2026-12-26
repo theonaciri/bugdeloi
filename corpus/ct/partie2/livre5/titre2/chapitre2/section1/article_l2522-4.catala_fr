@@ -1,0 +1,440 @@
+#### Article L2522-4|LEGIARTI000006902390
+
+Lorsqu'une partie régulièrement convoquée dans des conditions prévues à l'article L. 2522-3 ne comparaît pas, sans motif légitime, devant la commission de conciliation, ou ne se fait pas représenter, le président de la commission établit un rapport. Ce rapport est remis à l'autorité administrative qui le transmet au procureur de la République.
+
+Interface `ConciliationL2522_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ConciliationL2522_4Convocation:
+  -- ConvoquéeRégulièrement
+  -- NonConvoquéeRégulièrement
+  -- ConvocationInconnue
+
+déclaration énumération ConciliationL2522_4Comparution:
+  -- AComparu
+  -- NAPasComparu
+  -- ComparutionInconnue
+
+déclaration énumération ConciliationL2522_4Représentation:
+  -- Représentée
+  -- NonReprésentée
+  -- ReprésentationInconnue
+
+déclaration énumération ConciliationL2522_4LectureComparution:
+  -- ReprésentationVautComparution
+  -- ReprésentationNeVautPasComparution
+  -- LectureNonReçue
+
+déclaration énumération ConciliationL2522_4Rapport:
+  -- RapportÉtabli
+  -- RapportNonÉtabli
+  -- RapportÀQualifier
+  -- RapportDonnéeManquante
+
+déclaration champ d'application ConciliationL2522_4:
+  entrée date_d_application contenu date
+  entrée convocation_de_la_partie contenu ConciliationL2522_4Convocation
+  entrée comparution_de_la_partie contenu ConciliationL2522_4Comparution
+  entrée représentation_de_la_partie contenu ConciliationL2522_4Représentation
+  entrée lecture_de_la_comparution contenu ConciliationL2522_4LectureComparution
+  entrée appréciation_motif_légitime_du_défaut contenu optionnel de booléen
+  résultat rapport_du_président contenu ConciliationL2522_4Rapport
+  interne défaut_lecture_vaut contenu entier
+  interne défaut_lecture_ne_vaut_pas contenu entier
+  interne résultat_lecture_vaut contenu entier
+  interne résultat_lecture_ne_vaut_pas contenu entier
+
+champ d'application ConciliationL2522_4:
+  # Article L2522-4, LEGIARTI000006902390 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2522-4, A1.1 : Lecture où la représentation vaut comparution : défaut seulement si absente et non représentée ; pas de défaut si comparution ou représentation ; sinon indéterminé (1/0/2).
+  définition défaut_lecture_vaut égal à
+    si comparution_de_la_partie = NAPasComparu et représentation_de_la_partie = NonReprésentée alors 1
+    sinon si comparution_de_la_partie = AComparu ou représentation_de_la_partie = Représentée alors 0
+    # Article L2522-4, A1.1 : Lecture où la représentation vaut comparution : défaut seulement si absente et non représentée ; pas de défaut si comparution ou représentation ; sinon indéterminé (1/0/2).
+    sinon 2
+
+  # Article L2522-4, A1.1 : Lecture où la représentation ne vaut pas comparution : défaut dès l'absence en personne, représentée ou non.
+  définition défaut_lecture_ne_vaut_pas égal à
+    si comparution_de_la_partie = NAPasComparu alors 1
+    sinon si comparution_de_la_partie = AComparu alors 0
+    # Article L2522-4, A1.1 : Lecture où la représentation ne vaut pas comparution : défaut dès l'absence en personne, représentée ou non.
+    sinon 2
+
+  # Article L2522-4, A1.1 : Résultat sous la première lecture : non établi si convocation irrégulière, pas de défaut ou motif légitime ; établi si convoquée régulièrement, défaut et pas de motif légitime ; sinon donnée manquante.
+  définition résultat_lecture_vaut égal à
+    si convocation_de_la_partie = NonConvoquéeRégulièrement alors 0
+    sinon si défaut_lecture_vaut = 0 alors 0
+    sinon selon appréciation_motif_légitime_du_défaut sous forme
+    # Article L2522-4, A1.1 : Résultat sous la première lecture : non établi si convocation irrégulière, pas de défaut ou motif légitime ; établi si convoquée régulièrement, défaut et pas de motif légitime ; sinon donnée manquante.
+    -- Présent contenu motif_légitime : (si motif_légitime alors 0 sinon si convocation_de_la_partie = ConvoquéeRégulièrement et défaut_lecture_vaut = 1 alors 1 sinon 2)
+    -- Absent : 2
+
+  # Article L2522-4, A1.1 : Résultat sous la seconde lecture, mêmes conditions.
+  définition résultat_lecture_ne_vaut_pas égal à
+    si convocation_de_la_partie = NonConvoquéeRégulièrement alors 0
+    sinon si défaut_lecture_ne_vaut_pas = 0 alors 0
+    sinon selon appréciation_motif_légitime_du_défaut sous forme
+    # Article L2522-4, A1.1 : Résultat sous la seconde lecture, mêmes conditions.
+    -- Présent contenu motif_légitime : (si motif_légitime alors 0 sinon si convocation_de_la_partie = ConvoquéeRégulièrement et défaut_lecture_ne_vaut_pas = 1 alors 1 sinon 2)
+    -- Absent : 2
+
+  # Article L2522-4, A1.1 : Combinaison des lectures non écartées : accord certain conservé, désaccord certain à qualifier, une lecture indéterminée rend la donnée manquante.
+  définition rapport_du_président égal à
+    selon lecture_de_la_comparution sous forme
+    -- ReprésentationVautComparution :
+      # Article L2522-4, A1.1 : Combinaison des lectures non écartées : accord certain conservé, désaccord certain à qualifier, une lecture indéterminée rend la donnée manquante.
+      (si résultat_lecture_vaut = 1 alors RapportÉtabli sinon si résultat_lecture_vaut = 0 alors RapportNonÉtabli sinon RapportDonnéeManquante)
+    -- ReprésentationNeVautPasComparution :
+      (si résultat_lecture_ne_vaut_pas = 1 alors RapportÉtabli sinon si résultat_lecture_ne_vaut_pas = 0 alors RapportNonÉtabli sinon RapportDonnéeManquante)
+    -- LectureNonReçue :
+      # Article L2522-4, A1.1 : Combinaison des lectures non écartées : accord certain conservé, désaccord certain à qualifier, une lecture indéterminée rend la donnée manquante.
+      (si résultat_lecture_vaut = 2 ou résultat_lecture_ne_vaut_pas = 2 alors RapportDonnéeManquante
+       sinon si résultat_lecture_vaut = résultat_lecture_ne_vaut_pas alors (si résultat_lecture_vaut = 1 alors RapportÉtabli sinon RapportNonÉtabli)
+       sinon RapportÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestConciliationL2522_4DéfautComplet:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4DéfautComplet:
+  # Cas d'essai synthétique (Article L2522-4) : Convoquée, absente, non représentée, sans motif légitime : rapport établi dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AbsenteReprésentéeSansLecture:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AbsenteReprésentéeSansLecture:
+  # Cas d'essai synthétique (Article L2522-4) : Absente mais représentée, sans motif : les lectures divergent, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à Représentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportÀQualifier))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AbsenteReprésentéeLectureVaut:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AbsenteReprésentéeLectureVaut:
+  # Cas d'essai synthétique (Article L2522-4) : Représentation vaut comparution : pas de rapport.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à Représentée
+  définition cas.lecture_de_la_comparution égal à ReprésentationVautComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AbsenteReprésentéeLectureNeVautPas:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AbsenteReprésentéeLectureNeVautPas:
+  # Cas d'essai synthétique (Article L2522-4) : Représentation ne vaut pas comparution : rapport établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à Représentée
+  définition cas.lecture_de_la_comparution égal à ReprésentationNeVautPasComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4ComparutionEnPersonne:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4ComparutionEnPersonne:
+  # Cas d'essai synthétique (Article L2522-4) : Comparution en personne sans représentant : jamais en défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à AComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4ConvocationIrrégulière:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4ConvocationIrrégulière:
+  # Cas d'essai synthétique (Article L2522-4) : Pas régulièrement convoquée : pas de rapport malgré le défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à NonConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4MotifLégitime:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4MotifLégitime:
+  # Cas d'essai synthétique (Article L2522-4) : Défaut avec motif légitime : pas de rapport.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu vrai
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4MotifNonReçu:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4MotifNonReçu:
+  # Cas d'essai synthétique (Article L2522-4) : Défaut établi mais motif non apprécié : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Absent
+  assertion (cas.rapport_du_président = (RapportDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4ConvocationInconnueDéfaut:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4ConvocationInconnueDéfaut:
+  # Cas d'essai synthétique (Article L2522-4) : Convocation inconnue et défaut sans motif : donnée manquante, jamais établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvocationInconnue
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4ConvocationInconnueComparution:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4ConvocationInconnueComparution:
+  # Cas d'essai synthétique (Article L2522-4) : Comparution établie : pas de rapport quelle que soit la convocation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvocationInconnue
+  définition cas.comparution_de_la_partie égal à AComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4ComparutionInconnue:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4ComparutionInconnue:
+  # Cas d'essai synthétique (Article L2522-4) : Comparution inconnue, non représentée : défaut indéterminé dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à ComparutionInconnue
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4ReprésentationInconnueLectureNeVautPas:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4ReprésentationInconnueLectureNeVautPas:
+  # Cas d'essai synthétique (Article L2522-4) : Absence établie : sous la lecture stricte, la représentation inconnue ne change rien.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à ReprésentationInconnue
+  définition cas.lecture_de_la_comparution égal à ReprésentationNeVautPasComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4ReprésentationInconnueSansLecture:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4ReprésentationInconnueSansLecture:
+  # Cas d'essai synthétique (Article L2522-4) : Sans lecture choisie, une lecture reste indéterminée : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à ReprésentationInconnue
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleComparuEnPersonne:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleComparuEnPersonne:
+  # Cas d'essai synthétique (Article L2522-4) : Partie convoquée qui comparaît en personne : aucun défaut, donc pas de rapport.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à AComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Absent
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleComparuEtRepresente:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleComparuEtRepresente:
+  # Cas d'essai synthétique (Article L2522-4) : Partie convoquée qui comparaît et se fait représenter : aucun défaut, quelle que soit la lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à AComparu
+  définition cas.représentation_de_la_partie égal à Représentée
+  définition cas.lecture_de_la_comparution égal à ReprésentationNeVautPasComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Absent
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleDefautSansRepresentantMotifFauxLectureA:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleDefautSansRepresentantMotifFauxLectureA:
+  # Cas d'essai synthétique (Article L2522-4) : Convoquée, ni comparue ni représentée, sans motif légitime : rapport établi sous la lecture A.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à ReprésentationVautComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleDefautSansRepresentantMotifFauxLectureNonRecue:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleDefautSansRepresentantMotifFauxLectureNonRecue:
+  # Cas d'essai synthétique (Article L2522-4) : Même défaut : les deux lectures donnent un rapport établi, donc la sortie est établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleRepresenteSansComparutionLectureNonRecue:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleRepresenteSansComparutionLectureNonRecue:
+  # Cas d'essai synthétique (Article L2522-4) : Absente mais représentée, motif faux : sous la lecture A pas de défaut, sous la lecture B défaut ; les lectures divergent, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à Représentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportÀQualifier))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleRepresenteSansComparutionLectureB:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleRepresenteSansComparutionLectureB:
+  # Cas d'essai synthétique (Article L2522-4) : Absente mais représentée, lecture B : le défaut de comparution suffit, motif faux : rapport établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à Représentée
+  définition cas.lecture_de_la_comparution égal à ReprésentationNeVautPasComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleDefautMotifLegitimeVrai:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleDefautMotifLegitimeVrai:
+  # Cas d'essai synthétique (Article L2522-4) : Défaut avéré mais motif légitime reçu : pas de rapport.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu vrai
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleDefautMotifAbsent:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleDefautMotifAbsent:
+  # Cas d'essai synthétique (Article L2522-4) : Défaut avéré, appréciation du motif non reçue : donnée décisive manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à ReprésentationVautComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Absent
+  assertion (cas.rapport_du_président = (RapportDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleNonConvoqueeHorsChamp:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleNonConvoqueeHorsChamp:
+  # Cas d'essai synthétique (Article L2522-4) : Partie non convoquée régulièrement : pas de rapport, quel que soit le reste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à NonConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à ReprésentationVautComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Absent
+  assertion (cas.rapport_du_président = (RapportNonÉtabli))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleConvocationInconnue:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleConvocationInconnue:
+  # Cas d'essai synthétique (Article L2522-4) : Convocation inconnue, absence totale : la régularité manque, donc donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvocationInconnue
+  définition cas.comparution_de_la_partie égal à NAPasComparu
+  définition cas.représentation_de_la_partie égal à NonReprésentée
+  définition cas.lecture_de_la_comparution égal à ReprésentationVautComparution
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestConciliationL2522_4AveugleComparutionInconnue:
+  cas champ d'application ConciliationL2522_4
+
+champ d'application TestConciliationL2522_4AveugleComparutionInconnue:
+  # Cas d'essai synthétique (Article L2522-4) : Comparution et représentation inconnues : le défaut ne peut être ni établi ni écarté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.convocation_de_la_partie égal à ConvoquéeRégulièrement
+  définition cas.comparution_de_la_partie égal à ComparutionInconnue
+  définition cas.représentation_de_la_partie égal à ReprésentationInconnue
+  définition cas.lecture_de_la_comparution égal à LectureNonReçue
+  définition cas.appréciation_motif_légitime_du_défaut égal à Présent contenu faux
+  assertion (cas.rapport_du_président = (RapportDonnéeManquante))
+
+```
