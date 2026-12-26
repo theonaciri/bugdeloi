@@ -1,0 +1,165 @@
+#### Article L2146-2|LEGIARTI000006901654
+
+Le fait pour l'employeur de méconnaître les dispositions des articles L. 2141-5 à L. 2141-8, relatives à la discrimination syndicale, est puni d'une amende de 3 750 euros. La récidive est punie d'un emprisonnement d'un an et d'une amende de 7 500 euros.
+
+Interface `PeinesDiscriminationSyndicaleL2146_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration structure PeinesDeRécidiveL2146_2:
+  donnée emprisonnement contenu durée
+  donnée amende contenu argent
+
+déclaration énumération PeinePrévueL2146_2:
+  -- AucunePeineL2146_2
+  -- AmendeSimpleL2146_2 contenu argent
+  -- PeinesDeRécidive contenu PeinesDeRécidiveL2146_2
+  -- PeineÀQualifierL2146_2
+
+déclaration champ d'application PeinesDiscriminationSyndicaleL2146_2:
+  entrée date_d_application contenu date
+  entrée appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 contenu optionnel de booléen
+  entrée appréciation_récidive contenu optionnel de booléen
+  résultat peine_prévue contenu PeinePrévueL2146_2
+
+champ d'application PeinesDiscriminationSyndicaleL2146_2:
+  # Article L2146-2, LEGIARTI000006901654 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2146-2, A1, A2 : Méconnaissance non qualifiée : à qualifier ; absente : aucune peine ; établie sans récidive : 3 750 euros ; récidive : un an et 7 500 euros ; récidive non qualifiée : à qualifier.
+  définition peine_prévue égal à
+    selon appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 sous forme
+    -- Absent : PeinePrévueL2146_2.PeineÀQualifierL2146_2
+    # Article L2146-2, A1, A2 : Méconnaissance non qualifiée : à qualifier ; absente : aucune peine ; établie sans récidive : 3 750 euros ; récidive : un an et 7 500 euros ; récidive non qualifiée : à qualifier.
+    -- Présent contenu meconnaissance : (si non meconnaissance alors PeinePrévueL2146_2.AucunePeineL2146_2 sinon (selon appréciation_récidive sous forme
+      -- Absent : PeinePrévueL2146_2.PeineÀQualifierL2146_2
+      -- Présent contenu recidive : (si recidive alors PeinePrévueL2146_2.PeinesDeRécidive contenu PeinesDeRécidiveL2146_2 { -- emprisonnement: 1 an -- amende: 7 500 € } sinon PeinePrévueL2146_2.AmendeSimpleL2146_2 contenu 3 750 €)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2AmendeSimple:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2AmendeSimple:
+  # Cas d'essai synthétique (Article L2146-2) : Méconnaissance établie, pas de récidive : 3 750 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu vrai
+  définition cas.appréciation_récidive égal à Présent contenu faux
+  assertion (cas.peine_prévue = (PeinePrévueL2146_2.AmendeSimpleL2146_2 contenu 3 750 €))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2Récidive:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2Récidive:
+  # Cas d'essai synthétique (Article L2146-2) : Récidive : un an d'emprisonnement et 7 500 euros, sans addition des amendes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu vrai
+  définition cas.appréciation_récidive égal à Présent contenu vrai
+  assertion (cas.peine_prévue = (PeinePrévueL2146_2.PeinesDeRécidive contenu PeinesDeRécidiveL2146_2 { -- emprisonnement: 1 an -- amende: 7 500 € }))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2PasDeMéconnaissance:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2PasDeMéconnaissance:
+  # Cas d'essai synthétique (Article L2146-2) : Pas de méconnaissance, récidive indifférente : aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu faux
+  définition cas.appréciation_récidive égal à Présent contenu vrai
+  assertion (cas.peine_prévue = (PeinePrévueL2146_2.AucunePeineL2146_2))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2MéconnaissanceInconnue:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2MéconnaissanceInconnue:
+  # Cas d'essai synthétique (Article L2146-2) : Méconnaissance non qualifiée : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Absent
+  définition cas.appréciation_récidive égal à Présent contenu faux
+  assertion (cas.peine_prévue = (PeinePrévueL2146_2.PeineÀQualifierL2146_2))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2RécidiveInconnue:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2RécidiveInconnue:
+  # Cas d'essai synthétique (Article L2146-2) : Méconnaissance établie, récidive non qualifiée : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu vrai
+  définition cas.appréciation_récidive égal à Absent
+  assertion (cas.peine_prévue = (PeinePrévueL2146_2.PeineÀQualifierL2146_2))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleInfractionSimple:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleInfractionSimple:
+  # Cas d'essai synthétique (Article L2146-2) : La méconnaissance sans récidive est assortie de l'amende prévue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu vrai
+  définition cas.appréciation_récidive égal à Présent contenu faux
+  assertion (cas.peine_prévue = (AmendeSimpleL2146_2 contenu 3 750 €))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleRécidive:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleRécidive:
+  # Cas d'essai synthétique (Article L2146-2) : La récidive est assortie d'un an et de 7 500 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu vrai
+  définition cas.appréciation_récidive égal à Présent contenu vrai
+  assertion (cas.peine_prévue = (PeinesDeRécidive contenu PeinesDeRécidiveL2146_2 { -- emprisonnement: 1 an -- amende: 7 500 € }))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleRécidiveInconnue:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleRécidiveInconnue:
+  # Cas d'essai synthétique (Article L2146-2) : Si la récidive n'est pas qualifiée, la peine prévue dépend de cette qualification.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu vrai
+  définition cas.appréciation_récidive égal à Absent
+  assertion (cas.peine_prévue = (PeineÀQualifierL2146_2))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleInfractionInconnue:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleInfractionInconnue:
+  # Cas d'essai synthétique (Article L2146-2) : Si la méconnaissance n'est pas qualifiée, la peine dépend de cette qualification.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Absent
+  définition cas.appréciation_récidive égal à Présent contenu faux
+  assertion (cas.peine_prévue = (PeineÀQualifierL2146_2))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleAbsenceInfraction:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleAbsenceInfraction:
+  # Cas d'essai synthétique (Article L2146-2) : Sans méconnaissance aucune peine n'est prévue sur ce fondement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu faux
+  définition cas.appréciation_récidive égal à Présent contenu faux
+  assertion (cas.peine_prévue = (AucunePeineL2146_2))
+
+#[test]
+déclaration champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleAbsenceInfractionRécidiveInconnue:
+  cas champ d'application PeinesDiscriminationSyndicaleL2146_2
+
+champ d'application TestPeinesDiscriminationSyndicaleL2146_2AveugleAbsenceInfractionRécidiveInconnue:
+  # Cas d'essai synthétique (Article L2146-2) : La méconnaissance absente rend la récidive indifférente pour cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_méconnaissance_dispositions_L2141_5_a_L2141_8 égal à Présent contenu faux
+  définition cas.appréciation_récidive égal à Absent
+  assertion (cas.peine_prévue = (AucunePeineL2146_2))
+
+```

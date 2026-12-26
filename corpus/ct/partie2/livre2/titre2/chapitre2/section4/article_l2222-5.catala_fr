@@ -1,0 +1,364 @@
+#### Article L2222-5|LEGIARTI000006901667
+
+La convention ou l'accord prévoit les formes selon lesquelles et le délai au terme duquel il pourra être renouvelé ou révisé.
+
+Interface `ContenuRenouvellementRévision@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération EtatDeMention:
+  -- MentionPrésente
+  -- MentionManquante
+  -- MentionInconnue
+
+déclaration énumération PortéeDuOu:
+  -- ChaqueOpération
+  -- UneOpérationSuffit
+
+déclaration énumération VerdictDeContenu:
+  -- ContenuSatisfait
+  -- ContenuNonSatisfait
+  -- ContenuÀQualifier
+  -- ContenuDonnéesManquantes
+
+déclaration champ d'application ContenuRenouvellementRévision:
+  entrée date_d_application contenu date
+  entrée formes_renouvellement contenu EtatDeMention
+  entrée formes_révision contenu EtatDeMention
+  entrée délai_renouvellement contenu EtatDeMention
+  entrée délai_révision contenu EtatDeMention
+  entrée appréciation_portée_du_ou contenu optionnel de PortéeDuOu
+  résultat obligation_de_contenu contenu VerdictDeContenu
+  interne chaque contenu entier
+  interne une contenu entier
+
+champ d'application ContenuRenouvellementRévision:
+  # Article L2222-5, LEGIARTI000006901667 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2222-5, A1 : Lecture chaque opération codée 0 satisfait, 1 non, 2 indéterminé: quatre mentions exigées.
+  définition chaque égal à si formes_renouvellement = MentionPrésente et formes_révision = MentionPrésente et délai_renouvellement = MentionPrésente et délai_révision = MentionPrésente alors 0 sinon si formes_renouvellement = MentionManquante ou formes_révision = MentionManquante ou délai_renouvellement = MentionManquante ou délai_révision = MentionManquante alors 1 sinon 2
+
+  # Article L2222-5, A1 : Lecture une opération suffit: une opération formes+délai présentes satisfait; chaque opération bloquée par une manquante échoue; sinon indéterminé.
+  définition une égal à si (formes_renouvellement = MentionPrésente et délai_renouvellement = MentionPrésente) ou (formes_révision = MentionPrésente et délai_révision = MentionPrésente) alors 0 sinon si (formes_renouvellement = MentionManquante ou délai_renouvellement = MentionManquante) et (formes_révision = MentionManquante ou délai_révision = MentionManquante) alors 1 sinon 2
+
+  # Article L2222-5, A1 : Accord des lectures d'abord; sinon lecture choisie si reçue; sinon données manquantes si une lecture indéterminée; sinon à qualifier.
+  définition obligation_de_contenu égal à si chaque = 0 et une = 0 alors ContenuSatisfait sinon si chaque = 1 et une = 1 alors ContenuNonSatisfait sinon selon appréciation_portée_du_ou sous forme
+    -- Présent contenu lecture : si lecture = ChaqueOpération alors (si chaque = 0 alors ContenuSatisfait sinon si chaque = 1 alors ContenuNonSatisfait sinon ContenuDonnéesManquantes) sinon (si une = 0 alors ContenuSatisfait sinon si une = 1 alors ContenuNonSatisfait sinon ContenuDonnéesManquantes)
+    -- Absent : si chaque = 2 ou une = 2 alors ContenuDonnéesManquantes sinon ContenuÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionToutPrésent:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionToutPrésent:
+  # Cas d'essai synthétique (Article L2222-5) : Quatre mentions présentes: satisfait dans les deux lectures
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionPrésente
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionToutManquant:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionToutManquant:
+  # Cas d'essai synthétique (Article L2222-5) : Aucune mention: non satisfait dans les deux lectures
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionManquante
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionManquante
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuNonSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionRenouvellementSeulSansLecture:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionRenouvellementSeulSansLecture:
+  # Cas d'essai synthétique (Article L2222-5) : Exemple ambiguïté: à qualifier
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuÀQualifier))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionRenouvellementSeulChaqueOpération:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionRenouvellementSeulChaqueOpération:
+  # Cas d'essai synthétique (Article L2222-5) : Lecture chaque opération: non satisfait
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Présent contenu ChaqueOpération
+  assertion (cas.obligation_de_contenu = (ContenuNonSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionRenouvellementSeulUneSuffit:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionRenouvellementSeulUneSuffit:
+  # Cas d'essai synthétique (Article L2222-5) : Lecture une opération suffit: satisfait
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Présent contenu UneOpérationSuffit
+  assertion (cas.obligation_de_contenu = (ContenuSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionRévisionSeuleSansLecture:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionRévisionSeuleSansLecture:
+  # Cas d'essai synthétique (Article L2222-5) : Symétrique: à qualifier
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionManquante
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionManquante
+  définition cas.délai_révision égal à MentionPrésente
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuÀQualifier))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionUneInconnueRestePrésent:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionUneInconnueRestePrésent:
+  # Cas d'essai synthétique (Article L2222-5) : Inconnue exigée dans lecture chaque, mais une opération complète: sans lecture, données manquantes (une lecture indéterminée)
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionInconnue
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionUneInconnueLectureUneSuffit:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionUneInconnueLectureUneSuffit:
+  # Cas d'essai synthétique (Article L2222-5) : Révision délai inconnu mais renouvellement complet: satisfait
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionInconnue
+  définition cas.appréciation_portée_du_ou égal à Présent contenu UneOpérationSuffit
+  assertion (cas.obligation_de_contenu = (ContenuSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionUneInconnueLectureChaque:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionUneInconnueLectureChaque:
+  # Cas d'essai synthétique (Article L2222-5) : Inconnue ne se comble pas: données manquantes
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionInconnue
+  définition cas.appréciation_portée_du_ou égal à Présent contenu ChaqueOpération
+  assertion (cas.obligation_de_contenu = (ContenuDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionFormesPrésentesDélaisManquants:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionFormesPrésentesDélaisManquants:
+  # Cas d'essai synthétique (Article L2222-5) : Aucune opération complète, mentions manquantes: non satisfait deux lectures
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionManquante
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuNonSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionCroiséFormesDélai:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionCroiséFormesDélai:
+  # Cas d'essai synthétique (Article L2222-5) : Renouvellement formes seul, révision délai seul: aucune complète
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionManquante
+  définition cas.délai_révision égal à MentionPrésente
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuNonSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionToutInconnu:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionToutInconnu:
+  # Cas d'essai synthétique (Article L2222-5) : Aucune donnée: données manquantes, jamais satisfait ni non
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionInconnue
+  définition cas.formes_révision égal à MentionInconnue
+  définition cas.délai_renouvellement égal à MentionInconnue
+  définition cas.délai_révision égal à MentionInconnue
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionManquanteEtInconnues:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionManquanteEtInconnues:
+  # Cas d'essai synthétique (Article L2222-5) : Chaque: non (manquante); une: indéterminée (révision peut compléter) ⇒ données manquantes sans lecture
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionManquante
+  définition cas.formes_révision égal à MentionInconnue
+  définition cas.délai_renouvellement égal à MentionManquante
+  définition cas.délai_révision égal à MentionInconnue
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionManquanteEtInconnuesLectureChaque:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionManquanteEtInconnuesLectureChaque:
+  # Cas d'essai synthétique (Article L2222-5) : Manquante décide dans lecture chaque
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionManquante
+  définition cas.formes_révision égal à MentionInconnue
+  définition cas.délai_renouvellement égal à MentionManquante
+  définition cas.délai_révision égal à MentionInconnue
+  définition cas.appréciation_portée_du_ou égal à Présent contenu ChaqueOpération
+  assertion (cas.obligation_de_contenu = (ContenuNonSatisfait))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionAveugleToutesMentionsPrésentes:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionAveugleToutesMentionsPrésentes:
+  # Cas d'essai synthétique (Article L2222-5) : Les formes et délais sont prévus pour chacune des deux opérations ; les deux lectures concordent (A1).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionPrésente
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionAveugleAucuneMention:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionAveugleAucuneMention:
+  # Cas d'essai synthétique (Article L2222-5) : Ni les formes ni les délais ne sont prévus pour aucune opération (A1).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionManquante
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionManquante
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuNonSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionAveugleUneOpérationLectureExigeante:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionAveugleUneOpérationLectureExigeante:
+  # Cas d'essai synthétique (Article L2222-5) : La lecture qui exige les deux opérations conduit à constater l'absence des mentions de révision (A1).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Présent contenu ChaqueOpération
+  assertion (cas.obligation_de_contenu = (ContenuNonSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionAveugleUneOpérationLectureAlternative:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionAveugleUneOpérationLectureAlternative:
+  # Cas d'essai synthétique (Article L2222-5) : La lecture alternative retient comme suffisante la couverture complète du renouvellement (A1).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Présent contenu UneOpérationSuffit
+  assertion (cas.obligation_de_contenu = (ContenuSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionAveugleUneOpérationSansLecture:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionAveugleUneOpérationSansLecture:
+  # Cas d'essai synthétique (Article L2222-5) : Les lectures possibles divergent lorsque seul le renouvellement est entièrement couvert (A1).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionManquante
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuÀQualifier))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionAveugleMentionInconnue:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionAveugleMentionInconnue:
+  # Cas d'essai synthétique (Article L2222-5) : Une forme inconnue empêche de savoir si toutes les mentions nécessaires sont présentes (A1).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionPrésente
+  définition cas.formes_révision égal à MentionInconnue
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionPrésente
+  définition cas.appréciation_portée_du_ou égal à Présent contenu ChaqueOpération
+  assertion (cas.obligation_de_contenu = (ContenuDonnéesManquantes))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionAveugleDeuxOpérationsIncomplètes:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionAveugleDeuxOpérationsIncomplètes:
+  # Cas d'essai synthétique (Article L2222-5) : Une forme manque pour le renouvellement et un délai manque pour la révision : aucune opération n'est entièrement couverte (A1).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionManquante
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionPrésente
+  définition cas.délai_révision égal à MentionManquante
+  définition cas.appréciation_portée_du_ou égal à Absent
+  assertion (cas.obligation_de_contenu = (ContenuNonSatisfait))
+
+#[test]
+déclaration champ d'application TestContenuRenouvellementRévisionAveugleRévisionSeuleComplète:
+  cas champ d'application ContenuRenouvellementRévision
+
+champ d'application TestContenuRenouvellementRévisionAveugleRévisionSeuleComplète:
+  # Cas d'essai synthétique (Article L2222-5) : Dans la lecture alternative, formes et délai de révision sont tous deux prévus (A1).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.formes_renouvellement égal à MentionManquante
+  définition cas.formes_révision égal à MentionPrésente
+  définition cas.délai_renouvellement égal à MentionManquante
+  définition cas.délai_révision égal à MentionPrésente
+  définition cas.appréciation_portée_du_ou égal à Présent contenu UneOpérationSuffit
+  assertion (cas.obligation_de_contenu = (ContenuSatisfait))
+
+```
