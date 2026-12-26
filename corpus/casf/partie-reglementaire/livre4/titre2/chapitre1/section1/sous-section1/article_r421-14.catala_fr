@@ -1,0 +1,320 @@
+#### Article R421-14|LEGIARTI000006907573
+
+Lorsqu'une même personne obtient un agrément d'assistant maternel et un agrément d'assistant familial, le nombre des enfants qu'elle est autorisée à accueillir ne peut être au total, sauf dérogation, supérieur à trois.
+
+Interface `ActionSocialeR421_14@v2`. Version applicable à compter du 2007-01-01, sans date de fin connue.
+
+```catala
+déclaration énumération ActionSocialeR421_14NombreAutorisé:
+  -- PasDAgrément
+  -- ÀUnNombre contenu entier
+  -- NombreNonQualifié
+
+déclaration énumération ActionSocialeR421_14Dérogation:
+  -- DérogationAccordée
+  -- AucuneDérogation
+  -- DérogationNonQualifiée
+
+déclaration énumération ActionSocialeR421_14Issue:
+  -- DansLaLimite
+  -- AuDelàDeLaLimite
+  -- SansLimite
+  -- IssueNonQualifiée
+
+déclaration champ d'application ActionSocialeR421_14:
+  entrée date_d_application contenu date
+  entrée agrément_assistant_maternel contenu ActionSocialeR421_14NombreAutorisé
+  entrée agrément_assistant_familial contenu ActionSocialeR421_14NombreAutorisé
+  entrée dérogation contenu ActionSocialeR421_14Dérogation
+  résultat issue_au_regard_de_l_article contenu ActionSocialeR421_14Issue
+  interne total_opt contenu optionnel de entier
+  interne un_pas_d_agrément contenu booléen
+  interne un_non_qualifié contenu booléen
+
+champ d'application ActionSocialeR421_14:
+  # Article R421-14, LEGIARTI000006907573 : début de validité de la version.
+  assertion date_d_application >= |2007-01-01|
+
+  # Article R421-14, A1 : Le plafond porte sur le total des enfants autorisés par les deux agréments quand les deux nombres sont connus.
+  définition total_opt égal à
+    selon agrément_assistant_maternel sous forme
+    -- ÀUnNombre contenu a : (selon agrément_assistant_familial sous forme
+      -- ÀUnNombre contenu b : Présent contenu (a + b)
+      -- n'importe quel : Absent)
+    -- n'importe quel : Absent
+
+  # Article R421-14, A1 : Le plafond ne vise que la personne qui obtient les deux agréments ; si l'un manque, l'article ne plafonne pas.
+  définition un_pas_d_agrément égal à
+    (selon agrément_assistant_maternel sous forme
+    -- PasDAgrément : vrai
+    -- n'importe quel : faux) ou (selon agrément_assistant_familial sous forme
+    -- PasDAgrément : vrai
+    -- n'importe quel : faux)
+
+  # Article R421-14, A1 : Si le nombre autorisé par un agrément n'est pas qualifié, le total ne peut pas être établi.
+  définition un_non_qualifié égal à
+    (selon agrément_assistant_maternel sous forme
+    -- NombreNonQualifié : vrai
+    -- n'importe quel : faux) ou (selon agrément_assistant_familial sous forme
+    -- NombreNonQualifié : vrai
+    -- n'importe quel : faux)
+
+  # Article R421-14, A1 : Le total ne peut être supérieur à trois sauf dérogation : dérogation accordée ou un seul agrément, sans limite au regard de l'article ; total au plus trois, dans la limite ; total supérieur à trois sans dérogation, au-delà ; dérogation non qualifiée avec …
+  définition issue_au_regard_de_l_article égal à
+    selon dérogation sous forme
+    -- DérogationAccordée : SansLimite
+    -- n'importe quel : (si un_pas_d_agrément alors SansLimite sinon (si un_non_qualifié alors IssueNonQualifiée sinon (selon total_opt sous forme
+      # Article R421-14, A1 : Le total ne peut être supérieur à trois sauf dérogation : dérogation accordée ou un seul agrément, sans limite au regard de l'article ; total au plus trois, dans la limite ; total supérieur à trois sans dérogation, au-delà ; dérogation non qualifiée avec …
+      -- Présent contenu t : (si t <= 3 alors DansLaLimite sinon (selon dérogation sous forme
+        -- AucuneDérogation : AuDelàDeLaLimite
+        -- n'importe quel : IssueNonQualifiée))
+      -- Absent : IssueNonQualifiée)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeR421_14TotalDeux:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14TotalDeux:
+  # Cas d'essai synthétique (Article R421-14) : Un plus un égale deux, sous le plafond de trois.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 1
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14TotalTroisBorne:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14TotalTroisBorne:
+  # Cas d'essai synthétique (Article R421-14) : Deux plus un égale trois : « supérieur à trois » seul est interdit, trois est admis.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14TotalQuatreSansDérogation:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14TotalQuatreSansDérogation:
+  # Cas d'essai synthétique (Article R421-14) : Deux plus deux égale quatre, supérieur à trois sans dérogation : au-delà de la limite.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (AuDelàDeLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14TotalQuatreDérogationAccordée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14TotalQuatreDérogationAccordée:
+  # Cas d'essai synthétique (Article R421-14) : Quatre enfants au total mais dérogation accordée : sans limite au regard de l'article.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à DérogationAccordée
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14TotalQuatreDérogationNonQualifiée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14TotalQuatreDérogationNonQualifiée:
+  # Cas d'essai synthétique (Article R421-14) : Quatre au total, dérogation non qualifiée : une dérogation pourrait couvrir le dépassement, issue non qualifiée.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14TotalTroisDérogationNonQualifiée:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14TotalTroisDérogationNonQualifiée:
+  # Cas d'essai synthétique (Article R421-14) : Trois au total : dans la limite quelle que soit la dérogation.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 3
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 0
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14UnSeulAgrément:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14UnSeulAgrément:
+  # Cas d'essai synthétique (Article R421-14) : Pas d'agrément familial : le plafond des deux agréments ne s'applique pas, même à cinq.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 5
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AucunAgrément:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AucunAgrément:
+  # Cas d'essai synthétique (Article R421-14) : Aucun des deux agréments : hors du champ du plafond.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à PasDAgrément
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14NombreNonQualifié:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14NombreNonQualifié:
+  # Cas d'essai synthétique (Article R421-14) : Nombre maternel non qualifié : total non établi, issue non qualifiée.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à NombreNonQualifié
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14NonQualifiéMaisPasDAgrément:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14NonQualifiéMaisPasDAgrément:
+  # Cas d'essai synthétique (Article R421-14) : Pas d'agrément familial : sans limite même si l'autre nombre est non qualifié, le plafond exige les deux.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à NombreNonQualifié
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14DérogationAccordéeNombreNonQualifié:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14DérogationAccordéeNombreNonQualifié:
+  # Cas d'essai synthétique (Article R421-14) : Dérogation accordée : sans limite même si un nombre est non qualifié.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.agrément_assistant_maternel égal à NombreNonQualifié
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 4
+  définition cas.dérogation égal à DérogationAccordée
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleTotalTroisExactementDansLaLimite:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleTotalTroisExactementDansLaLimite:
+  # Cas d'essai synthétique (Article R421-14) : Deux agréments avec 2 + 1 = 3 enfants : trois est admis (le texte interdit « supérieur à trois »), donc dans la limite.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleTotalQuatreSansDerogationAuDela:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleTotalQuatreSansDerogationAuDela:
+  # Cas d'essai synthétique (Article R421-14) : 2 + 2 = 4 : juste au-dessus de trois, sans dérogation : au-delà de la limite.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (AuDelàDeLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleTotalQuatreDerogationAccordeeSansLimite:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleTotalQuatreDerogationAccordeeSansLimite:
+  # Cas d'essai synthétique (Article R421-14) : Total de 4 avec dérogation accordée : le plafond ne s'applique pas.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à DérogationAccordée
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleTotalQuatreDerogationNonQualifiee:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleTotalQuatreDerogationNonQualifiee:
+  # Cas d'essai synthétique (Article R421-14) : Total de 4 avec une dérogation non qualifiée : une dérogation pourrait couvrir le dépassement, issue non qualifiée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 2
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleTotalTroisDerogationNonQualifieeDansLaLimite:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleTotalTroisDerogationNonQualifieeDansLaLimite:
+  # Cas d'essai synthétique (Article R421-14) : Total de 3 : dans la limite quelle que soit la dérogation, même non qualifiée.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 1
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 2
+  définition cas.dérogation égal à DérogationNonQualifiée
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleUnSeulAgrementSansLimite:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleUnSeulAgrementSansLimite:
+  # Cas d'essai synthétique (Article R421-14) : Une seule personne n'a qu'un agrément (familial absent) : le plafond des deux agréments ne s'applique pas, même avec 5 enfants.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 5
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleNombreNonQualifieIssueNonQualifiee:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleNombreNonQualifieIssueNonQualifiee:
+  # Cas d'essai synthétique (Article R421-14) : Nombre d'enfants autorisé non qualifié pour un agrément : issue non qualifiée, et non dans la limite.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à NombreNonQualifié
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 1
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleZeroPlusTroisBorneBasse:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleZeroPlusTroisBorneBasse:
+  # Cas d'essai synthétique (Article R421-14) : 0 + 3 = 3 : borne incluse, dans la limite.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à ÀUnNombre contenu 0
+  définition cas.agrément_assistant_familial égal à ÀUnNombre contenu 3
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (DansLaLimite))
+
+#[test]
+déclaration champ d'application TestActionSocialeR421_14AveugleDeuxAgrementsAbsentsSansLimite:
+  cas champ d'application ActionSocialeR421_14
+
+champ d'application TestActionSocialeR421_14AveugleDeuxAgrementsAbsentsSansLimite:
+  # Cas d'essai synthétique (Article R421-14) : Aucun des deux agréments : le plafond ne vise pas cette personne, sans limite.
+  définition cas.date_d_application égal à |2007-01-01|
+  définition cas.agrément_assistant_maternel égal à PasDAgrément
+  définition cas.agrément_assistant_familial égal à PasDAgrément
+  définition cas.dérogation égal à AucuneDérogation
+  assertion (cas.issue_au_regard_de_l_article = (SansLimite))
+
+```
