@@ -7,7 +7,7 @@ import type { Candidate, Detector, LinkRow, ScanOptions, SweepContext, Version }
 import { isConcordanceTable } from './ref-morte-texte.ts'
 
 const name = 'ref-morte-hors-corpus'
-const version = '1.0.0'
+const version = '1.0.1'
 const abroge = /^(Code .+?) - art\. (.+) \((AbD?)\)$/iu
 const cle = (l: LinkRow) => l.targetCid + '|' + normalizeNum(l.targetNum ?? '')
 
@@ -47,13 +47,7 @@ export function mention(source: Version, l: LinkRow, doutes: Set<string>) {
   if (!m?.[1] || !m[2] || !['Ab', 'AbD'].includes(m[3] ?? '') || doutes.has(cle(l))) return null
   const titre = m[1].replace(/\.$/, '')
   const num = normalizeNum(l.targetNum)
-  if (
-    titre.endsWith('..') ||
-    normalizeNum(m[2]) !== num ||
-    isConcordanceTable(source.paragraphs) ||
-    sha256Hex(source.contentText) !== source.textSha256
-  )
-    return null
+  if (titre.endsWith('..') || normalizeNum(m[2]) !== num || isConcordanceTable(source.paragraphs)) return null
   const attendu = titre.toLowerCase()
   const [citation] = paragraphsWithQuoteState([source.contentText])
   for (const c of citationsOf(source)) {
@@ -63,7 +57,8 @@ export function mention(source: Version, l: LinkRow, doutes: Set<string>) {
     // Un préfixe commun ne suffit pas pour identifier deux codes.
     if (
       !via.startsWith(attendu) ||
-      !/^(?:$|[.,;:)]| (?:sont|est|se|ci-après|applicable|et dans|et les|et du|ou dans)\b)/u.test(
+      /^,?\s+applicables?\b/u.test(via.slice(attendu.length)) ||
+      !/^(?:$|[.,;:)]| (?:sont|est|se|ci-après|et dans|et les|et du|ou dans)\b)/u.test(
         via.slice(attendu.length),
       )
     )
@@ -81,6 +76,7 @@ export function mention(source: Version, l: LinkRow, doutes: Set<string>) {
 
 export function scan(ctx: SweepContext, options: ScanOptions = {}) {
   const candidates: Candidate[] = []
+  const incomplete: string[] = []
   const doutes = contradictions(ctx)
   const codes = new Map(ctx.codes.map((c) => [c.textId, c.asOf]))
   let articles = 0
@@ -90,9 +86,22 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}) {
     const date = codes.get(source.textId)
     if (!date) continue
     articles++
+    let intact: boolean | undefined
     const vus = new Set<string>()
     for (const l of ctx.citations.get(source.id) ?? []) {
       if (!l.targetCid || codes.has(l.targetCid) || !l.targetId || ctx.lineageOf.has(l.targetId)) continue
+      if (
+        l.sens !== 'source' ||
+        l.typeLien !== 'CITATION' ||
+        l.targetNature !== 'CODE' ||
+        !abroge.test(l.label ?? '')
+      )
+        continue
+      intact ??= sha256Hex(source.contentText) === source.textSha256
+      if (!intact) {
+        incomplete.push(source.id)
+        break
+      }
       const lu = mention(source, l, doutes)
       if (!lu || vus.has(cle(l))) continue
       vus.add(cle(l))
@@ -137,7 +146,7 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}) {
       })
     }
   }
-  return { candidates, stats: { articles_controles: articles, candidats: candidates.length } }
+  return { candidates, incomplete, stats: { articles_controles: articles, candidats: candidates.length } }
 }
 export const detector: Detector = {
   name,

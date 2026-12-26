@@ -65,3 +65,51 @@ test('numéro absent, autre code, plage, citation rapportée, transition ou réd
   ])
     expect(scan(contexte(html)).candidates).toEqual([])
 })
+
+test('une source altérée ne couvre pas les constats antérieurs', () => {
+  const ctx = contexte(texte, [lien, lien])
+  for (const source of ctx.inForce) source.contentText = 'Texte altéré'
+  expect(scan(ctx)).toMatchObject({ candidates: [], incomplete: [id] })
+})
+
+test('CR R442-3 (LEGIARTI000006842379, 2001-06-01) — application territoriale', () => {
+  const html =
+    "Les règles relatives aux modalités d'application de l'article L. 131-3 du code des communes applicable à Mayotte concernant les routes à grande circulation sont fixées par l'article R. 131-3 du même code."
+  const local = link(id, 'LEGIARTI000006345471', 'L131-3', {
+    targetCid: 'LEGITEXT000006070162',
+    label: 'CODE DES COMMUNES. - art. L131-3 (Ab)',
+  })
+  expect(scan(contexte(html, [local])).candidates).toEqual([])
+  expect(
+    scan(
+      contexte(
+        html.replace(
+          / applicable (à Mayotte concernant les routes à grande circulation|dans cette collectivité)/u,
+          '',
+        ),
+        [local],
+      ),
+    ).candidates,
+  ).toHaveLength(1)
+})
+
+test('CR R442-5 (LEGIARTI000006842382, 2001-06-01) — application territoriale', () => {
+  const html =
+    "Pour l'application de l'article R. 411-5 à Mayotte, la référence à l'article L. 2215-1 du code général des collectivités territoriales est remplacée par la référence à l'article L. 131-13 du code des communes applicable dans cette collectivité."
+  const local = link(id, 'LEGIARTI000006345480', 'L131-13', {
+    targetCid: 'LEGITEXT000006070162',
+    label: 'CODE DES COMMUNES. - art. L131-13 (Ab)',
+  })
+  expect(scan(contexte(html, [local])).candidates).toEqual([])
+  expect(
+    scan(
+      contexte(
+        html.replace(
+          / applicable (à Mayotte concernant les routes à grande circulation|dans cette collectivité)/u,
+          '',
+        ),
+        [local],
+      ),
+    ).candidates,
+  ).toHaveLength(1)
+})
