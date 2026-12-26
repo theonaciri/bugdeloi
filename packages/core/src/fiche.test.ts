@@ -847,6 +847,7 @@ test('Une durée reçue dit si elle se compte en jours ou en mois', () => {
     'Durée de l’essai, en jours ou en mois.',
     // Relecture openai : ni un point de départ ni un âge ne disent l'unité.
     'Durée du contrat au jour de la demande.',
+    'Durée du contrat (jour de la demande compris).',
     'Durée du travail du salarié de moins de 18 ans.',
   ])
     expect(lire(sens)).toBe(true)
@@ -858,6 +859,9 @@ test('Une durée reçue dit si elle se compte en jours ou en mois', () => {
     'Durée du bail, en années (salarié de moins de 26 ans compris).',
     'Nombre de jours calendaires de l’arrêt.',
     'Durée du préavis (unité : mois).',
+    'Durée du préavis (mois).',
+    'Durée de présence (jours calendaires).',
+    'Ancienneté du salarié (années complètes).',
     'Durée du contrat exprimée en nombre entier de mois.',
   ])
     expect(lire(sens)).toBe(false)
