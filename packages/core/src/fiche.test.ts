@@ -899,13 +899,24 @@ test('une tutelle nomme chaque ministre dans les personnes visées (#1535)', () 
       'La caisse est placée sous la tutelle conjointe du ministre chargé du logement et du ministre chargé de l’économie. La caisse doit agir.',
     ),
   ).toEqual(['logement', 'économie'])
+  expect(
+    autoritesDeTutelle(
+      "I.-L'Agence est un établissement public national à caractère administratif placé sous la tutelle du ministre chargé du travail.",
+    ),
+  ).toEqual(['travail'])
   // Passé, transfert, condition, autre autorité : rien n'est exigé.
   for (const t of [
     "L'institut, auparavant placé sous la tutelle du ministre chargé du travail, est dissous.",
     "Si l'agence est placée sous la tutelle du ministre chargé du budget, elle lui rend compte.",
     "L'agence placée sous la tutelle du ministre chargé du travail est transférée au ministre chargé du budget.",
     "L'établissement est placé sous la tutelle de l'Etat et contribue à l'action extérieure.",
-    // Relecture openai de 3f76de4fc.
+    // Relectures openai de 1ae449f0b, puis de 3f76de4fc.
+    'En cas de dissolution de la fédération, le fonds est placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds a été un établissement public placé sous la tutelle du ministre chargé du budget.',
+    'De 1990 à 2000, le fonds est placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds, en cas de dissolution, est placé sous la tutelle du ministre chargé du budget.',
+    'Le fonds est, à titre transitoire, un établissement public placé sous la tutelle du ministre chargé du budget.',
+    'Sauf décision contraire, le fonds est placé sous la tutelle du ministre chargé du budget.',
     'Le fonds est placé sous la tutelle du ministre chargé du budget, de la date de sa création à celle de sa dissolution.',
     'Le fonds est placé sous la tutelle du ministre chargé du budget, de la date de sa création.',
     'Le fonds a été placé sous la tutelle du ministre chargé du budget de 1990 à 2000.',
@@ -918,6 +929,7 @@ test('une tutelle nomme chaque ministre dans les personnes visées (#1535)', () 
   const debut = performance.now()
   for (const t of [' '.repeat(200_000), ', '.repeat(100_000), ' et'.repeat(70_000), "de l'".repeat(40_000)])
     autoritesDeTutelle(`Le fonds est placé sous la tutelle du ministre chargé du budget${t}fin`)
+  autoritesDeTutelle(`Le fonds ${'est '.repeat(50_000)}x sous la tutelle du ministre chargé du budget.`)
   expect(performance.now() - debut).toBeLessThan(1000)
 
   const refus = (genre: string, personnes: string) =>

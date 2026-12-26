@@ -773,18 +773,20 @@ export function autoritesDeTutelle(texte: string): string[] {
   for (const phrase of propre.split(/(?<=[.;]) (?=\p{Lu}|\d+°)/u)) {
     const [avant, apres, ...reste] = phrase.split(' sous la tutelle ')
     if (!avant || !apres || reste.length > 0) continue
+    // La phrase commence par l'organisme : « En cas de… », « De 1990 à 2000, … » ou « Si… » font s'abstenir.
     if (
-      !/(?:(?<!\p{L})(?:est|sont)|(?:administratif|commercial|publi(?:c|que)|nationale?),?) placée?s?$/iu.test(
+      avant.length > 600 ||
+      !/^(?:(?:[IVX]+|\d+)[.°)] ?-? ?)?(?:l'|le |la |les |elle |elles |il |ils |cet |cette |ce )/iu.test(
         avant,
       )
     )
       continue
-    if (
-      /(?<!\p{L})(?:si|s'il|s'ils|lorsqu\p{L}*|quand|était|étaient|auparavant|anciennement|jusqu\p{L}*|transf\p{L}+|cess\p{L}+|peut|peuvent)(?!\p{L})/iu.test(
-        avant,
-      )
-    )
-      continue
+    const present =
+      /(?<!\p{L})(?:est|sont) (?:[^:]*(?:administratif|commercial|publi(?:c|que)|nationale?),? )?placée?s?$/iu
+    if (!present.test(avant)) continue
+    const circonstance =
+      /(?<!\p{L})(?:si|s'il|s'ils|lorsqu\p{L}*|quand|en cas|à compter|à titre|avant|après|depuis|pendant|durant|auparavant|anciennement|autrefois|été|était|étaient|fut|furent|sera|seront|serait|jusqu\p{L}*|transf\p{L}+|cess\p{L}+|dissou\p{L}+|peut|peuvent|sauf|(?:18|19|20)\d\d)(?![\p{L}\d])/iu
+    if (circonstance.test(avant)) continue
     const liste = /^(?:conjointe )?(?:du|des) (ministres? chargée?s? [\p{L}' ,-]+)[.;]?\s*$/iu.exec(
       apres,
     )?.[1]
