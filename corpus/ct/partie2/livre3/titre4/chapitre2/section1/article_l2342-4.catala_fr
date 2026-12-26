@@ -1,0 +1,921 @@
+#### Article L2342-4|LEGIARTI000006902161
+
+A défaut d'initiative de l'employeur, la procédure de constitution du groupe spécial de négociation est engagée à la demande écrite de cent salariés ou de leurs représentants, relevant d'au moins deux entreprises ou établissements situés dans au moins deux Etats différents mentionnés à l'article L. 2341-1. Aucun salarié ne peut être sanctionné ou licencié en raison de l'exercice de ce droit d'initiative. Toute décision ou tout acte contraire est nul de plein droit.
+
+Interface `GroupeSpécialDeNégociation@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ProcédureSurDemandeL2342_4:
+  -- ProcédureEngagéeSurDemande
+  -- ProcédureNonEngagéeSurDemande
+  -- ProcédureSurDemandeÀQualifier
+
+déclaration champ d'application GroupeSpécialDeNégociation:
+  entrée date_d_application contenu date
+  entrée initiative_de_l_employeur contenu booléen
+  entrée demande_écrite contenu booléen
+  entrée demande_émane_des_représentants contenu booléen
+  entrée nombre_de_salariés_demandeurs contenu entier
+  entrée nombre_d_entreprises_ou_établissements_des_demandeurs contenu entier
+  entrée nombre_d_états_différents_des_demandeurs contenu entier
+  entrée appréciation_tous_les_états_mentionnés_L2341_1 contenu booléen
+  entrée appréciation_seuil_de_cent_applicable_aux_représentants contenu optionnel de booléen
+  entrée sanction_ou_licenciement_prononcé contenu booléen
+  entrée appréciation_motif_exercice_du_droit_d_initiative contenu optionnel de booléen
+  entrée appréciation_autre_acte_contraire_aux_dispositions contenu booléen
+  résultat procédure_engagée_sur_demande contenu ProcédureSurDemandeL2342_4
+  résultat sanction_ou_licenciement_interdit contenu optionnel de booléen
+  résultat nullité_de_plein_droit contenu optionnel de booléen
+  interne conditions_base contenu booléen
+  interne seuil_code contenu entier
+  interne sanction_code contenu entier
+
+champ d'application GroupeSpécialDeNégociation:
+  # Article L2342-4, LEGIARTI000006902161 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2342-4, A1 : sans effet : date_d_application car la version applicable est reçue ; conditions communes : pas d'initiative de l'employeur, demande écrite, au moins deux entreprises ou établissements, au moins deux États différents tous mentionnés à L2341-1.
+  définition conditions_base égal à non initiative_de_l_employeur et demande_écrite et nombre_d_entreprises_ou_établissements_des_demandeurs >= 2 et nombre_d_états_différents_des_demandeurs >= 2 et appréciation_tous_les_états_mentionnés_L2341_1
+
+  # Article L2342-4, A1 : Seuil de cent applicable aux représentants : 1 oui, 2 non, 0 lecture non choisie.
+  définition seuil_code égal à
+    selon appréciation_seuil_de_cent_applicable_aux_représentants sous forme
+    -- Présent contenu seuil_applicable : (si seuil_applicable alors 1 sinon 2)
+    # Article L2342-4, A1 : Seuil de cent applicable aux représentants : 1 oui, 2 non, 0 lecture non choisie.
+    -- Absent : 0
+
+  # Article L2342-4, A1 : Procédure engagée sur demande si les conditions communes et le seuil sont remplis ; à qualifier pour des représentants de moins de cent salariés sans lecture choisie.
+  définition procédure_engagée_sur_demande égal à
+    si non conditions_base alors ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande
+    sinon si nombre_de_salariés_demandeurs >= 100 alors ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande
+    # Article L2342-4, A1 : Procédure engagée sur demande si les conditions communes et le seuil sont remplis ; à qualifier pour des représentants de moins de cent salariés sans lecture choisie.
+    sinon si non demande_émane_des_représentants alors ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande
+    sinon si seuil_code = 2 alors ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande
+    sinon si seuil_code = 1 alors ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande
+    # Article L2342-4, A1 : Procédure engagée sur demande si les conditions communes et le seuil sont remplis ; à qualifier pour des représentants de moins de cent salariés sans lecture choisie.
+    sinon ProcédureSurDemandeL2342_4.ProcédureSurDemandeÀQualifier
+
+  # Article L2342-4, A2.1 : Sanction ou licenciement interdit : 1 vrai, 2 faux, 0 motif non apprécié alors qu'une sanction est prononcée.
+  définition sanction_code égal à
+    si non sanction_ou_licenciement_prononcé alors 2
+    sinon (selon appréciation_motif_exercice_du_droit_d_initiative sous forme
+        # Article L2342-4, A2.1 : Sanction ou licenciement interdit : 1 vrai, 2 faux, 0 motif non apprécié alors qu'une sanction est prononcée.
+        -- Présent contenu motif_initiative : (si motif_initiative alors 1 sinon 2)
+        -- Absent : 0)
+
+  # Article L2342-4, A2.1 : Interdiction de sanctionner ou licencier en raison de l'exercice du droit d'initiative.
+  définition sanction_ou_licenciement_interdit égal à si sanction_code = 1 alors Présent contenu vrai sinon si sanction_code = 2 alors Présent contenu faux sinon Absent
+
+  # Article L2342-4, A2.2 : Nullité de plein droit si la sanction interdite est prononcée ou si un autre acte contraire est établi ; Absent si le motif n'est pas apprécié sans autre acte.
+  définition nullité_de_plein_droit égal à si appréciation_autre_acte_contraire_aux_dispositions ou sanction_code = 1 alors Présent contenu vrai sinon si sanction_code = 0 alors Absent sinon Présent contenu faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationCentSalariésDeuxÉtats:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationCentSalariésDeuxÉtats:
+  # Cas d'essai synthétique (Article L2342-4) : Cent salariés, deux établissements, deux États mentionnés, demande écrite sans initiative de l'employeur : engagée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationQuatreVingtDixNeufSalariés:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationQuatreVingtDixNeufSalariés:
+  # Cas d'essai synthétique (Article L2342-4) : 99 salariés hors représentants : seuil non atteint, non engagée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 99
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationCentUnSalariés:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationCentUnSalariés:
+  # Cas d'essai synthétique (Article L2342-4) : 101 salariés : au-delà du minimum, engagée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 101
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationReprésentantsQuaranteSansLecture:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationReprésentantsQuaranteSansLecture:
+  # Cas d'essai synthétique (Article L2342-4) : Représentants au nom de 40 salariés, lecture du seuil non choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à vrai
+  définition cas.nombre_de_salariés_demandeurs égal à 40
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 3
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureSurDemandeÀQualifier))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationReprésentantsSeuilInapplicable:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationReprésentantsSeuilInapplicable:
+  # Cas d'essai synthétique (Article L2342-4) : Seuil inapplicable aux représentants : leur demande suffit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à vrai
+  définition cas.nombre_de_salariés_demandeurs égal à 40
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 3
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Présent contenu faux
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationReprésentantsSeuilApplicable:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationReprésentantsSeuilApplicable:
+  # Cas d'essai synthétique (Article L2342-4) : Seuil applicable aux représentants : 40 salariés insuffisants.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à vrai
+  définition cas.nombre_de_salariés_demandeurs égal à 40
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 3
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Présent contenu vrai
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationReprésentantsCentSalariés:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationReprésentantsCentSalariés:
+  # Cas d'essai synthétique (Article L2342-4) : Représentants au nom de cent salariés : engagée dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à vrai
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationInitiativeDeLEmployeur:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationInitiativeDeLEmployeur:
+  # Cas d'essai synthétique (Article L2342-4) : Initiative de l'employeur : pas d'engagement sur demande au sens de cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à vrai
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationDemandeNonÉcrite:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationDemandeNonÉcrite:
+  # Cas d'essai synthétique (Article L2342-4) : Demande non écrite : non engagée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à faux
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationUneSeuleEntreprise:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationUneSeuleEntreprise:
+  # Cas d'essai synthétique (Article L2342-4) : Un seul établissement : condition des deux entreprises ou établissements non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 1
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 1
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationUnSeulÉtat:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationUnSeulÉtat:
+  # Cas d'essai synthétique (Article L2342-4) : Deux établissements dans un seul État : non engagée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 1
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationÉtatNonMentionné:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationÉtatNonMentionné:
+  # Cas d'essai synthétique (Article L2342-4) : États non tous mentionnés à L2341-1 : non engagée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à faux
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureNonEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationSanctionPourInitiative:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationSanctionPourInitiative:
+  # Cas d'essai synthétique (Article L2342-4) : Sanction prononcée en raison du droit d'initiative : interdite et nulle de plein droit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à vrai
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Présent contenu vrai
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu vrai))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationSanctionAutreMotif:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationSanctionAutreMotif:
+  # Cas d'essai synthétique (Article L2342-4) : Sanction prononcée pour un autre motif : non interdite par cet article, pas de nullité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à vrai
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Présent contenu faux
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationSanctionMotifInconnu:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationSanctionMotifInconnu:
+  # Cas d'essai synthétique (Article L2342-4) : Sanction prononcée, motif non apprécié : interdit et nullité inconnus, Absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à vrai
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Absent))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Absent))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationMotifInconnuAutreActeContraire:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationMotifInconnuAutreActeContraire:
+  # Cas d'essai synthétique (Article L2342-4) : Autre acte contraire établi : nullité vraie malgré le motif inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à vrai
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à vrai
+  assertion (cas.nullité_de_plein_droit = (Présent contenu vrai))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Absent))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAutreActeContraireSeul:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAutreActeContraireSeul:
+  # Cas d'essai synthétique (Article L2342-4) : Autre acte contraire sans sanction : nullité de plein droit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à vrai
+  assertion (cas.nullité_de_plein_droit = (Présent contenu vrai))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationLargeDemande:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationLargeDemande:
+  # Cas d'essai synthétique (Article L2342-4) : 250 salariés, trois établissements, trois États : engagée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 250
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 3
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 3
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeL2342_4.ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleDemandeComplete:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleDemandeComplete:
+  # Cas d'essai synthétique (Article L2342-4) : Demande écrite de cent salariés, sans initiative patronale, provenant de deux établissements situés dans deux États visés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleSalariés99:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleSalariés99:
+  # Cas d'essai synthétique (Article L2342-4) : À 99 salariés, la demande directe n’atteint pas le seuil de cent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 99
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureNonEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleSalariés100:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleSalariés100:
+  # Cas d'essai synthétique (Article L2342-4) : À 100 salariés, le seuil est atteint exactement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleSalariés101:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleSalariés101:
+  # Cas d'essai synthétique (Article L2342-4) : À 101 salariés, le seuil minimal reste satisfait.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 101
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleEtablissements1:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleEtablissements1:
+  # Cas d'essai synthétique (Article L2342-4) : Un seul établissement ne satisfait pas le seuil d’au moins deux entreprises ou établissements.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 1
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 1
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureNonEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleEtablissements2:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleEtablissements2:
+  # Cas d'essai synthétique (Article L2342-4) : Deux établissements satisfont exactement le seuil d’au moins deux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleEtablissements3:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleEtablissements3:
+  # Cas d'essai synthétique (Article L2342-4) : Trois établissements dépassent le seuil minimal de deux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 3
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleEtats1:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleEtats1:
+  # Cas d'essai synthétique (Article L2342-4) : Des demandeurs répartis dans un seul État ne satisfont pas le seuil d’au moins deux États.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 1
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureNonEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleEtats2:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleEtats2:
+  # Cas d'essai synthétique (Article L2342-4) : Deux États distincts satisfont exactement le seuil d’au moins deux États.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleEtats3:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleEtats3:
+  # Cas d'essai synthétique (Article L2342-4) : Trois États distincts dépassent le seuil minimal de deux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 3
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 3
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleInitiativeEmployeur:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleInitiativeEmployeur:
+  # Cas d'essai synthétique (Article L2342-4) : L’employeur a déjà pris l’initiative; A1 n’engage la procédure sur demande qu’à défaut de cette initiative.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à vrai
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureNonEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleDemandeNonEcrite:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleDemandeNonEcrite:
+  # Cas d'essai synthétique (Article L2342-4) : Une demande non écrite ne satisfait pas la condition expresse de A1.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à faux
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureNonEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleEtatNonVise:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleEtatNonVise:
+  # Cas d'essai synthétique (Article L2342-4) : La demande remplit les seuils numériques, mais les États concernés ne sont pas tous mentionnés à L. 2341-1.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à faux
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureNonEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleRepresentants40LectureSansSeuil:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleRepresentants40LectureSansSeuil:
+  # Cas d'essai synthétique (Article L2342-4) : Des représentants agissent au nom de 40 salariés; selon la lecture sans seuil pour les représentants, les autres conditions suffisent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à vrai
+  définition cas.nombre_de_salariés_demandeurs égal à 40
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Présent contenu faux
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleRepresentants40LectureAvecSeuil:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleRepresentants40LectureAvecSeuil:
+  # Cas d'essai synthétique (Article L2342-4) : Des représentants agissent au nom de 40 salariés; selon la lecture appliquant le seuil de cent, la demande ne l’atteint pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à vrai
+  définition cas.nombre_de_salariés_demandeurs égal à 40
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Présent contenu vrai
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureNonEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleRepresentants40SansLecture:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleRepresentants40SansLecture:
+  # Cas d'essai synthétique (Article L2342-4) : Les représentants agissent au nom de 40 salariés et la portée du seuil n’est pas choisie; la procédure dépend de la lecture retenue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à vrai
+  définition cas.nombre_de_salariés_demandeurs égal à 40
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureSurDemandeÀQualifier))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleRepresentants100:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleRepresentants100:
+  # Cas d'essai synthétique (Article L2342-4) : Même si le seuil s’applique aux représentants, ils agissent au nom de cent salariés et remplissent cette condition.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à vrai
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.procédure_engagée_sur_demande = (ProcédureEngagéeSurDemande))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleAucuneSanction:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleAucuneSanction:
+  # Cas d'essai synthétique (Article L2342-4) : Aucune sanction ni aucun licenciement n’a été prononcé; l’interdiction n’est pas déclenchée et aucun acte contraire n’est établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleSanctionPourInitiative:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleSanctionPourInitiative:
+  # Cas d'essai synthétique (Article L2342-4) : Une sanction est prononcée en raison de l’exercice du droit d’initiative; elle est interdite et nulle de plein droit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à vrai
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Présent contenu vrai
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu vrai))
+  assertion (cas.nullité_de_plein_droit = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleSanctionAutreMotif:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleSanctionAutreMotif:
+  # Cas d'essai synthétique (Article L2342-4) : Une sanction est prononcée, mais son motif n’est pas l’exercice du droit d’initiative; A2.1 ne l’interdit pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à vrai
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Présent contenu faux
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.sanction_ou_licenciement_interdit = (Présent contenu faux))
+  assertion (cas.nullité_de_plein_droit = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleMotifInconnu:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleMotifInconnu:
+  # Cas d'essai synthétique (Article L2342-4) : Une sanction est prononcée mais son motif n’est pas apprécié; l’interdiction et la nullité qui en dépend ne peuvent pas être déterminées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à vrai
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à faux
+  assertion (cas.sanction_ou_licenciement_interdit = (Absent))
+  assertion (cas.nullité_de_plein_droit = (Absent))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialDeNégociationAveugleAutreActeContraire:
+  cas champ d'application GroupeSpécialDeNégociation
+
+champ d'application TestGroupeSpécialDeNégociationAveugleAutreActeContraire:
+  # Cas d'essai synthétique (Article L2342-4) : Un autre acte contraire à l’article est établi; A2.2 le rend nul de plein droit, indépendamment d’une sanction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_employeur égal à faux
+  définition cas.demande_écrite égal à vrai
+  définition cas.demande_émane_des_représentants égal à faux
+  définition cas.nombre_de_salariés_demandeurs égal à 100
+  définition cas.nombre_d_entreprises_ou_établissements_des_demandeurs égal à 2
+  définition cas.nombre_d_états_différents_des_demandeurs égal à 2
+  définition cas.appréciation_tous_les_états_mentionnés_L2341_1 égal à vrai
+  définition cas.appréciation_seuil_de_cent_applicable_aux_représentants égal à Absent
+  définition cas.sanction_ou_licenciement_prononcé égal à faux
+  définition cas.appréciation_motif_exercice_du_droit_d_initiative égal à Absent
+  définition cas.appréciation_autre_acte_contraire_aux_dispositions égal à vrai
+  assertion (cas.nullité_de_plein_droit = (Présent contenu vrai))
+
+```
