@@ -1,0 +1,630 @@
+#### Article L931-24|LEGIARTI000006745641
+
+Pour les opérations mentionnées au a de l'article L. 931-1 réalisées directement par les institutions de prévoyance, la créance garantie par le privilège ou l'hypothèque légale est arrêtée au montant des cotisations à rembourser par préférence en cas de renonciation au bulletin d'adhésion ou au contrat et de la provision correspondante telle qu'elle est définie dans des conditions fixées par décret en Conseil d'Etat. Pour les opérations mentionnées au b et au c de l'article L. 931-1 réalisées directement par ces mêmes institutions, la créance garantie est arrêtée au montant des indemnités dues à la suite de la réalisation de risques et au montant des portions de cotisations payées d'avance ou provisions de cotisations correspondant à la période pour laquelle le risque n'a pas couru, les créances d'indemnités étant payées par préférence. Pour les indemnités payées sous forme de rentes, elle est arrêtée au montant de la provision mathématique. Pour les opérations de réassurance de toute nature, la créance est arrêtée au montant des provisions correspondantes telles qu'elles sont définies par un décret en Conseil d'Etat.
+
+Interface `CréanceGarantieInstitutionPrévoyance@v1`. Version applicable à compter du 2006-06-24, sans date de fin connue.
+
+```catala
+déclaration énumération CatégorieOpérationL931_1:
+  -- OpérationsDuA
+  -- OpérationsDuB
+  -- OpérationsDuC
+  -- OpérationsDeRéassurance
+
+déclaration énumération LectureDuCasDesRentesL931_24:
+  -- ProvisionSeSubstitueAuxIndemnités
+  -- ProvisionArrêteTouteLaCréance
+
+déclaration énumération ÉtatCréanceL931_24:
+  -- MontantÉtabli
+  -- DonnéeInconnue
+  -- LectureÀQualifier
+
+déclaration champ d'application CréanceGarantieInstitutionPrévoyance:
+  entrée date_d_application contenu date
+  entrée catégorie_d_opération contenu CatégorieOpérationL931_1
+  entrée renonciation_au_bulletin_d_adhésion_ou_au_contrat contenu booléen
+  entrée cotisations_à_rembourser_par_préférence contenu optionnel de argent
+  entrée provision_correspondante_aux_cotisations_à_rembourser contenu optionnel de argent
+  entrée indemnités_dues_après_réalisation_de_risques contenu optionnel de argent
+  entrée portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue contenu optionnel de argent
+  entrée indemnités_payées_sous_forme_de_rentes contenu booléen
+  entrée provision_mathématique_des_rentes contenu optionnel de argent
+  entrée provisions_de_réassurance contenu optionnel de argent
+  entrée appréciation_la_renonciation_conditionne_la_créance_du_a contenu optionnel de booléen
+  entrée appréciation_lecture_du_cas_des_rentes contenu optionnel de LectureDuCasDesRentesL931_24
+  résultat état_de_la_créance contenu ÉtatCréanceL931_24
+  résultat créance_garantie contenu optionnel de argent
+  résultat indemnités_payées_par_préférence contenu booléen
+  interne montant_a contenu optionnel de argent
+  interne état_a contenu ÉtatCréanceL931_24
+  interne montant_bc contenu optionnel de argent
+  interne état_bc contenu ÉtatCréanceL931_24
+  interne montant_réassurance contenu optionnel de argent
+  interne état_réassurance contenu ÉtatCréanceL931_24
+
+champ d'application CréanceGarantieInstitutionPrévoyance:
+  # Article L931-24, LEGIARTI000006745641 : début de validité de la version.
+  assertion date_d_application >= |2006-06-24|
+
+  # Article L931-24, A1 : Opérations du a : créance = cotisations à rembourser + provision correspondante ; sans renonciation, la lecture reçue décide (condition : zéro ; désignation : la somme ; non reçue : à qualifier, sauf si les deux lectures donnent zéro).
+  définition montant_a égal à
+    si renonciation_au_bulletin_d_adhésion_ou_au_contrat alors
+      (selon cotisations_à_rembourser_par_préférence sous forme
+    -- Présent contenu cotisations : (selon provision_correspondante_aux_cotisations_à_rembourser sous forme
+      -- Présent contenu provision : Présent contenu (cotisations + provision)
+      -- Absent : Absent)
+    -- Absent : Absent)
+    sinon
+      selon appréciation_la_renonciation_conditionne_la_créance_du_a sous forme
+      # Article L931-24, A1 : Opérations du a : créance = cotisations à rembourser + provision correspondante ; sans renonciation, la lecture reçue décide (condition : zéro ; désignation : la somme ; non reçue : à qualifier, sauf si les deux lectures donnent zéro).
+      -- Présent contenu conditionne : si conditionne alors Présent contenu 0 € sinon (selon cotisations_à_rembourser_par_préférence sous forme
+    -- Présent contenu cotisations : (selon provision_correspondante_aux_cotisations_à_rembourser sous forme
+      -- Présent contenu provision : Présent contenu (cotisations + provision)
+      -- Absent : Absent)
+    -- Absent : Absent)
+      -- Absent : (selon cotisations_à_rembourser_par_préférence sous forme
+        -- Présent contenu cotisations : (selon provision_correspondante_aux_cotisations_à_rembourser sous forme
+          # Article L931-24, A1 : Opérations du a : créance = cotisations à rembourser + provision correspondante ; sans renonciation, la lecture reçue décide (condition : zéro ; désignation : la somme ; non reçue : à qualifier, sauf si les deux lectures donnent zéro).
+          -- Présent contenu provision : si cotisations + provision = 0 € alors Présent contenu 0 € sinon Absent
+          -- Absent : Absent)
+        -- Absent : Absent)
+
+  # Article L931-24, A1 : État du cas a : établi si le montant est connu ; donnée inconnue si une composante nécessaire manque ; lecture à qualifier si l'absence de renonciation rend la lecture décisive.
+  définition état_a égal à
+    si renonciation_au_bulletin_d_adhésion_ou_au_contrat alors
+      (selon montant_a sous forme
+    -- Présent contenu montant : MontantÉtabli
+    -- Absent : DonnéeInconnue)
+    sinon
+      selon appréciation_la_renonciation_conditionne_la_créance_du_a sous forme
+      -- Présent contenu conditionne : si conditionne alors MontantÉtabli sinon (selon montant_a sous forme
+    -- Présent contenu montant : MontantÉtabli
+    -- Absent : DonnéeInconnue)
+      -- Absent : (selon montant_a sous forme
+        -- Présent contenu montant : MontantÉtabli
+        -- Absent : LectureÀQualifier)
+
+  # Article L931-24, A2.1, A2.2 : Opérations du b et du c : indemnités dues + portions de cotisations pour période non courue ; en rentes, la provision mathématique se substitue aux indemnités ou arrête toute la créance selon la lecture reçue ; sans lecture, établi seulement si les …
+  définition montant_bc égal à
+    si non indemnités_payées_sous_forme_de_rentes alors
+      (selon indemnités_dues_après_réalisation_de_risques sous forme
+    -- Présent contenu indemnités : (selon portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue sous forme
+      -- Présent contenu portions : Présent contenu (indemnités + portions)
+      -- Absent : Absent)
+    -- Absent : Absent)
+    sinon
+      selon appréciation_lecture_du_cas_des_rentes sous forme
+      -- Présent contenu lecture : (selon lecture sous forme
+        -- ProvisionSeSubstitueAuxIndemnités : (selon provision_mathématique_des_rentes sous forme
+    -- Présent contenu provision : (selon portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue sous forme
+      -- Présent contenu portions : Présent contenu (provision + portions)
+      -- Absent : Absent)
+    -- Absent : Absent)
+        -- ProvisionArrêteTouteLaCréance : provision_mathématique_des_rentes)
+      -- Absent : (selon provision_mathématique_des_rentes sous forme
+        -- Présent contenu provision : (selon portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue sous forme
+          # Article L931-24, A2.1, A2.2 : Opérations du b et du c : indemnités dues + portions de cotisations pour période non courue ; en rentes, la provision mathématique se substitue aux indemnités ou arrête toute la créance selon la lecture reçue ; sans lecture, établi seulement si les …
+          -- Présent contenu portions : si portions = 0 € alors Présent contenu provision sinon Absent
+          -- Absent : Absent)
+        -- Absent : Absent)
+
+  # Article L931-24, A2.1, A2.2 : État du cas b/c : en rentes sans lecture, provision mathématique manquante = donnée inconnue (les deux lectures l'exigent) ; provision reçue mais portions décisives = lecture à qualifier.
+  définition état_bc égal à
+    si non indemnités_payées_sous_forme_de_rentes alors
+      (selon montant_bc sous forme
+    -- Présent contenu montant : MontantÉtabli
+    -- Absent : DonnéeInconnue)
+    sinon
+      selon appréciation_lecture_du_cas_des_rentes sous forme
+      -- Présent contenu lecture : (selon montant_bc sous forme
+    -- Présent contenu montant : MontantÉtabli
+    -- Absent : DonnéeInconnue)
+      -- Absent : (selon montant_bc sous forme
+        -- Présent contenu montant : MontantÉtabli
+        -- Absent : (selon provision_mathématique_des_rentes sous forme
+          -- Présent contenu provision : LectureÀQualifier
+          -- Absent : DonnéeInconnue))
+
+  # Article L931-24, A3 : Réassurance : créance arrêtée au montant des provisions correspondantes reçues.
+  définition montant_réassurance égal à provisions_de_réassurance
+
+  # Article L931-24, A3 : État du cas réassurance selon que les provisions sont reçues ou non.
+  définition état_réassurance égal à
+    selon montant_réassurance sous forme
+    -- Présent contenu montant : MontantÉtabli
+    -- Absent : DonnéeInconnue
+
+  # Article L931-24, A1, A2.1, A2.2, A3 : La créance garantie suit la catégorie d'opération reçue.
+  définition créance_garantie égal à
+    selon catégorie_d_opération sous forme
+    -- OpérationsDuA : montant_a
+    -- OpérationsDuB : montant_bc
+    -- OpérationsDuC : montant_bc
+    -- OpérationsDeRéassurance : montant_réassurance
+
+  # Article L931-24, A1, A2.1, A2.2, A3 : L'état de la créance suit la catégorie d'opération reçue.
+  définition état_de_la_créance égal à
+    selon catégorie_d_opération sous forme
+    -- OpérationsDuA : état_a
+    -- OpérationsDuB : état_bc
+    -- OpérationsDuC : état_bc
+    -- OpérationsDeRéassurance : état_réassurance
+
+  # Article L931-24, A2.1 : Les créances d'indemnités des opérations du b et du c sont payées par préférence ; le texte ne le dit ni pour le a ni pour la réassurance.
+  définition indemnités_payées_par_préférence égal à
+    selon catégorie_d_opération sous forme
+    -- OpérationsDuA : faux
+    -- OpérationsDuB : vrai
+    -- OpérationsDuC : vrai
+    -- OpérationsDeRéassurance : faux
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceAAvecRenonciationSomme:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceAAvecRenonciationSomme:
+  # Cas d'essai synthétique (Article L931-24) : 300 + 700 = 1000, pas de préférence pour le a.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuA
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à vrai
+  définition cas.cotisations_à_rembourser_par_préférence égal à Présent contenu 300 €
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Présent contenu 700 €
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Présent contenu 1 000 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceARenonciationProvisionManquante:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceARenonciationProvisionManquante:
+  # Cas d'essai synthétique (Article L931-24) : Une composante nécessaire manque : donnée inconnue, jamais zéro.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuA
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à vrai
+  définition cas.cotisations_à_rembourser_par_préférence égal à Présent contenu 300 €
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Absent))
+  assertion (cas.état_de_la_créance = (DonnéeInconnue))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceASansRenonciationLectureCondition:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceASansRenonciationLectureCondition:
+  # Cas d'essai synthétique (Article L931-24) : Lecture condition : zéro établi même sans montants reçus.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuA
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Présent contenu vrai
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Présent contenu 0 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceASansRenonciationLectureDésignation:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceASansRenonciationLectureDésignation:
+  # Cas d'essai synthétique (Article L931-24) : Lecture désignation : 300 + 700 = 1000 malgré l'absence de renonciation.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuA
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Présent contenu 300 €
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Présent contenu 700 €
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Présent contenu faux
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Présent contenu 1 000 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceASansRenonciationLectureAbsente:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceASansRenonciationLectureAbsente:
+  # Cas d'essai synthétique (Article L931-24) : 300/700 sans lecture : 0 contre 1000, à qualifier.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuA
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Présent contenu 300 €
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Présent contenu 700 €
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Absent))
+  assertion (cas.état_de_la_créance = (LectureÀQualifier))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceASansRenonciationMontantsNulsLectureAbsente:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceASansRenonciationMontantsNulsLectureAbsente:
+  # Cas d'essai synthétique (Article L931-24) : Les deux lectures donnent 0 : établi malgré l'absence de lecture.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuA
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Présent contenu 0 €
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Présent contenu 0 €
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Présent contenu 0 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceBSommeEtPréférence:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceBSommeEtPréférence:
+  # Cas d'essai synthétique (Article L931-24) : 1000 + 200 = 1200, indemnités payées par préférence.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuB
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Présent contenu 1 000 €
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Présent contenu 200 €
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Présent contenu 1 200 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceBIndemnitésManquantes:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceBIndemnitésManquantes:
+  # Cas d'essai synthétique (Article L931-24) : Composante manquante hors rentes : donnée inconnue, préférence reste vraie.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuB
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Présent contenu 200 €
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Absent))
+  assertion (cas.état_de_la_créance = (DonnéeInconnue))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSubstitution:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSubstitution:
+  # Cas d'essai synthétique (Article L931-24) : Provision 5000 substituée aux indemnités + portions 200 = 5200.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuC
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Présent contenu 1 000 €
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Présent contenu 200 €
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à vrai
+  définition cas.provision_mathématique_des_rentes égal à Présent contenu 5 000 €
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Présent contenu ProvisionSeSubstitueAuxIndemnités
+  assertion (cas.créance_garantie = (Présent contenu 5 200 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesArrêtTotalPortionsAbsentes:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesArrêtTotalPortionsAbsentes:
+  # Cas d'essai synthétique (Article L931-24) : Lecture arrêt : 5000, portions non nécessaires, indemnités non nécessaires.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuC
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à vrai
+  définition cas.provision_mathématique_des_rentes égal à Présent contenu 5 000 €
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Présent contenu ProvisionArrêteTouteLaCréance
+  assertion (cas.créance_garantie = (Présent contenu 5 000 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSansLecturePortionsPositives:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSansLecturePortionsPositives:
+  # Cas d'essai synthétique (Article L931-24) : 5200 contre 5000 : à qualifier.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuC
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Présent contenu 1 000 €
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Présent contenu 200 €
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à vrai
+  définition cas.provision_mathématique_des_rentes égal à Présent contenu 5 000 €
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Absent))
+  assertion (cas.état_de_la_créance = (LectureÀQualifier))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSansLecturePortionsNulles:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSansLecturePortionsNulles:
+  # Cas d'essai synthétique (Article L931-24) : Les deux lectures donnent 5000 : établi.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuC
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Présent contenu 1 000 €
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Présent contenu 0 €
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à vrai
+  définition cas.provision_mathématique_des_rentes égal à Présent contenu 5 000 €
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Présent contenu 5 000 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSansLectureProvisionManquante:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSansLectureProvisionManquante:
+  # Cas d'essai synthétique (Article L931-24) : Les deux lectures exigent la provision : donnée inconnue.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuC
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Présent contenu 1 000 €
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Présent contenu 200 €
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à vrai
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Absent))
+  assertion (cas.état_de_la_créance = (DonnéeInconnue))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSubstitutionPortionsManquantes:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceRentesSubstitutionPortionsManquantes:
+  # Cas d'essai synthétique (Article L931-24) : Substitution exige les portions : donnée inconnue.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuB
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à vrai
+  définition cas.provision_mathématique_des_rentes égal à Présent contenu 5 000 €
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Présent contenu ProvisionSeSubstitueAuxIndemnités
+  assertion (cas.créance_garantie = (Absent))
+  assertion (cas.état_de_la_créance = (DonnéeInconnue))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceRéassuranceProvisionsReçues:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceRéassuranceProvisionsReçues:
+  # Cas d'essai synthétique (Article L931-24) : Créance = provisions 4200, pas de préférence énoncée.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDeRéassurance
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Présent contenu 4 200 €
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Présent contenu 4 200 €))
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceRéassuranceProvisionsManquantes:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceRéassuranceProvisionsManquantes:
+  # Cas d'essai synthétique (Article L931-24) : Provisions définies par décret non reçues : donnée inconnue.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDeRéassurance
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.créance_garantie = (Absent))
+  assertion (cas.état_de_la_créance = (DonnéeInconnue))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleOpérationA:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleOpérationA:
+  # Cas d'essai synthétique (Article L931-24) : Les cotisations et la provision correspondante composent la créance.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuA
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à vrai
+  définition cas.cotisations_à_rembourser_par_préférence égal à Présent contenu 300 €
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Présent contenu 700 €
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.créance_garantie = (Présent contenu 1 000 €))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleOpérationB:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleOpérationB:
+  # Cas d'essai synthétique (Article L931-24) : Indemnités et cotisations non courues s'ajoutent, les indemnités étant préférées.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuB
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Présent contenu 1 000 €
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Présent contenu 200 €
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.créance_garantie = (Présent contenu 1 200 €))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleRéassurance:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleRéassurance:
+  # Cas d'essai synthétique (Article L931-24) : Les provisions correspondantes fixent la créance.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDeRéassurance
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Présent contenu 800 €
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.état_de_la_créance = (MontantÉtabli))
+  assertion (cas.créance_garantie = (Présent contenu 800 €))
+  assertion (cas.indemnités_payées_par_préférence = (faux))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleProvisionInconnue:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleProvisionInconnue:
+  # Cas d'essai synthétique (Article L931-24) : Une composante nécessaire n'est pas connue.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuA
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à vrai
+  définition cas.cotisations_à_rembourser_par_préférence égal à Présent contenu 300 €
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Absent
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à faux
+  définition cas.provision_mathématique_des_rentes égal à Absent
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.état_de_la_créance = (DonnéeInconnue))
+  assertion (cas.créance_garantie = (Absent))
+
+#[test]
+déclaration champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleRenteNonTranchée:
+  cas champ d'application CréanceGarantieInstitutionPrévoyance
+
+champ d'application TestCréanceGarantieInstitutionPrévoyanceAveugleRenteNonTranchée:
+  # Cas d'essai synthétique (Article L931-24) : La portée de la substitution est laissée à qualifier.
+  définition cas.date_d_application égal à |2006-06-24|
+  définition cas.catégorie_d_opération égal à OpérationsDuC
+  définition cas.renonciation_au_bulletin_d_adhésion_ou_au_contrat égal à faux
+  définition cas.cotisations_à_rembourser_par_préférence égal à Absent
+  définition cas.provision_correspondante_aux_cotisations_à_rembourser égal à Absent
+  définition cas.indemnités_dues_après_réalisation_de_risques égal à Absent
+  définition cas.portions_de_cotisations_payées_d_avance_ou_provisions_de_cotisations_pour_période_non_courue égal à Présent contenu 200 €
+  définition cas.indemnités_payées_sous_forme_de_rentes égal à vrai
+  définition cas.provision_mathématique_des_rentes égal à Présent contenu 5 000 €
+  définition cas.provisions_de_réassurance égal à Absent
+  définition cas.appréciation_la_renonciation_conditionne_la_créance_du_a égal à Absent
+  définition cas.appréciation_lecture_du_cas_des_rentes égal à Absent
+  assertion (cas.état_de_la_créance = (LectureÀQualifier))
+  assertion (cas.créance_garantie = (Absent))
+  assertion (cas.indemnités_payées_par_préférence = (vrai))
+
+```

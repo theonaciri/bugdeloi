@@ -1,0 +1,362 @@
+#### Article L523-2|LEGIARTI000006743296
+
+Peut bénéficier de l'allocation le père, la mère ou la personne physique qui assume la charge effective et permanente de l'enfant orphelin ou de l'enfant assimilé à un orphelin au sens de l'article L. 523-1. Lorsque le père ou la mère titulaire du droit à l'allocation de soutien familial se marie, conclut un pacte civil de solidarité ou vit en concubinage, cette prestation cesse d'être due.
+
+Interface `AllocationSoutienFamilialL523_2@v1`. Version applicable à compter du 1999-11-16, sans date de fin connue.
+
+```catala
+déclaration énumération AllocationSoutienFamilialL523_2QualitéDemandeur:
+  -- Père
+  -- Mère
+  -- AutrePersonnePhysique
+
+déclaration énumération AllocationSoutienFamilialL523_2SituationDeCouple:
+  -- PasDeVieDeCouple
+  -- Mariage
+  -- PacteCivilDeSolidarité
+  -- Concubinage
+
+déclaration énumération AllocationSoutienFamilialL523_2Droit:
+  -- Droit
+  -- PasDeDroit
+  # TODO juridique : la portée de « qui assume la charge effective et permanente » sur le père et la mère n'est pas tranchée (voir Candidat AMBIGUITE).
+  -- DroitÀQualifier
+
+déclaration champ d'application AllocationSoutienFamilialL523_2:
+  entrée date_d_application contenu date
+  entrée qualité_du_demandeur contenu AllocationSoutienFamilialL523_2QualitéDemandeur
+  entrée appréciation_charge_effective_et_permanente contenu booléen
+  entrée enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 contenu booléen
+  entrée situation_de_couple contenu AllocationSoutienFamilialL523_2SituationDeCouple
+  entrée lecture_charge_exigée_pour_les_parents contenu optionnel de booléen
+  résultat droit_à_l_allocation contenu AllocationSoutienFamilialL523_2Droit
+  interne parent contenu booléen
+
+champ d'application AllocationSoutienFamilialL523_2:
+  # Article L523-2, LEGIARTI000006743296 : début de validité de la version.
+  assertion date_d_application >= |1999-11-16|
+
+  # Article L523-2, A1, A2 : Demandeur père ou mère, visé par la cessation en cas de vie de couple.
+  définition parent égal à
+    qualité_du_demandeur = Père ou qualité_du_demandeur = Mère
+
+  # Article L523-2, A1, A2 : Droit si enfant orphelin ou assimilé et charge assumée, cessation si le parent titulaire vit en couple, ambiguïté de la charge des parents réservée.
+  définition droit_à_l_allocation égal à
+    si non enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 alors PasDeDroit sinon si parent et situation_de_couple != PasDeVieDeCouple alors PasDeDroit sinon si appréciation_charge_effective_et_permanente alors Droit sinon si non parent alors PasDeDroit sinon selon lecture_charge_exigée_pour_les_parents sous forme -- Présent contenu v : si v alors PasDeDroit sinon Droit -- Absent : DroitÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2PèreChargeAssumée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2PèreChargeAssumée:
+  # Cas d'essai synthétique (Article L523-2) : Père sans vie de couple assumant la charge d’un enfant orphelin.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (Droit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2MèreMariée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2MèreMariée:
+  # Cas d'essai synthétique (Article L523-2) : La prestation cesse quand la mère titulaire se marie.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Mère
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à Mariage
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2PèreEnConcubinage:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2PèreEnConcubinage:
+  # Cas d'essai synthétique (Article L523-2) : Cessation en cas de concubinage du père titulaire.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à Concubinage
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2MèrePacsée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2MèrePacsée:
+  # Cas d'essai synthétique (Article L523-2) : Cessation en cas de pacte civil de solidarité.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Mère
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PacteCivilDeSolidarité
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2TiercePersonneChargeAssumée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2TiercePersonneChargeAssumée:
+  # Cas d'essai synthétique (Article L523-2) : Personne physique assumant la charge effective et permanente.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à AutrePersonnePhysique
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (Droit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2TiercePersonneEnCouple:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2TiercePersonneEnCouple:
+  # Cas d'essai synthétique (Article L523-2) : La cessation ne vise que le père ou la mère titulaire.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à AutrePersonnePhysique
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à Mariage
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (Droit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2TiercePersonneSansCharge:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2TiercePersonneSansCharge:
+  # Cas d'essai synthétique (Article L523-2) : Pas de droit sans charge effective et permanente.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à AutrePersonnePhysique
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2EnfantNonOrphelin:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2EnfantNonOrphelin:
+  # Cas d'essai synthétique (Article L523-2) : Pas de droit si l’enfant n’est ni orphelin ni assimilé.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à faux
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2ParentSansChargeLectureExigée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2ParentSansChargeLectureExigée:
+  # Cas d'essai synthétique (Article L523-2) : Charge exigée des parents : pas de droit.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Présent contenu vrai
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2ParentSansChargeLectureNonExigée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2ParentSansChargeLectureNonExigée:
+  # Cas d'essai synthétique (Article L523-2) : Charge exigée seulement des tiers : droit du père.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Présent contenu faux
+  assertion (cas.droit_à_l_allocation = (Droit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2ParentSansChargeSansLecture:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2ParentSansChargeSansLecture:
+  # Cas d'essai synthétique (Article L523-2) : Lectures divergentes : droit à qualifier.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (DroitÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveuglePèreAvecCharge:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveuglePèreAvecCharge:
+  # Cas d'essai synthétique (Article L523-2) : Le père assume la charge d'un enfant orphelin sans vie de couple.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (Droit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveugleMèreAvecCharge:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveugleMèreAvecCharge:
+  # Cas d'essai synthétique (Article L523-2) : La mère assume la charge d'un enfant orphelin sans vie de couple.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Mère
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (Droit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveuglePèreMarié:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveuglePèreMarié:
+  # Cas d'essai synthétique (Article L523-2) : La prestation cesse pour le père titulaire qui se marie.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à Mariage
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveugleMèrePacsée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveugleMèrePacsée:
+  # Cas d'essai synthétique (Article L523-2) : La prestation cesse pour la mère titulaire qui conclut un pacte civil de solidarité.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Mère
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PacteCivilDeSolidarité
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveuglePèreEnConcubinage:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveuglePèreEnConcubinage:
+  # Cas d'essai synthétique (Article L523-2) : La prestation cesse pour le père titulaire qui vit en concubinage.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à Concubinage
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveugleTiersEnCouple:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveugleTiersEnCouple:
+  # Cas d'essai synthétique (Article L523-2) : La cessation liée à la vie de couple vise le père ou la mère, pas le tiers qui assume la charge.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à AutrePersonnePhysique
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à Mariage
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (Droit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveugleTiersSansCharge:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveugleTiersSansCharge:
+  # Cas d'essai synthétique (Article L523-2) : Une autre personne physique sans charge effective et permanente ne remplit pas la condition du texte.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à AutrePersonnePhysique
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveugleEnfantNonOrphelin:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveugleEnfantNonOrphelin:
+  # Cas d'essai synthétique (Article L523-2) : L'enfant n'est ni orphelin ni assimilé selon l'entrée fournie.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à vrai
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à faux
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveugleLectureNonChoisie:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveugleLectureNonChoisie:
+  # Cas d'essai synthétique (Article L523-2) : Pour le père sans charge, les deux lectures proposées divergent.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Absent
+  assertion (cas.droit_à_l_allocation = (DroitÀQualifier))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveugleChargeParentExigée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveugleChargeParentExigée:
+  # Cas d'essai synthétique (Article L523-2) : Dans la lecture exigeant la charge du père, elle n'est pas remplie.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Présent contenu vrai
+  assertion (cas.droit_à_l_allocation = (PasDeDroit))
+
+#[test]
+déclaration champ d'application TestAllocationSoutienFamilialL523_2AveugleChargeParentNonExigée:
+  cas champ d'application AllocationSoutienFamilialL523_2
+
+champ d'application TestAllocationSoutienFamilialL523_2AveugleChargeParentNonExigée:
+  # Cas d'essai synthétique (Article L523-2) : Dans la lecture réservant la charge à l'autre personne physique, le père peut bénéficier de l'allocation.
+  définition cas.date_d_application égal à |1999-11-16|
+  définition cas.qualité_du_demandeur égal à Père
+  définition cas.appréciation_charge_effective_et_permanente égal à faux
+  définition cas.enfant_orphelin_ou_assimilé_au_sens_de_l_article_l523_1 égal à vrai
+  définition cas.situation_de_couple égal à PasDeVieDeCouple
+  définition cas.lecture_charge_exigée_pour_les_parents égal à Présent contenu faux
+  assertion (cas.droit_à_l_allocation = (Droit))
+
+```
