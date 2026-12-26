@@ -1,0 +1,245 @@
+#### Article L7123-30|LEGIARTI000006904630
+
+Le fait, pour toute personne exploitant une agence de mannequins, de présenter une garantie financière résultant d'un engagement de caution pris en méconnaissance des dispositions de l'article L. 7123-20 est puni d'un emprisonnement de six mois et d'une amende de 75 000 euros.
+
+Interface `TravailL7123_30@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration structure TravailL7123_30PeinePrincipale:
+  donnée emprisonnement contenu durée
+  donnée amende contenu argent
+
+déclaration énumération TravailL7123_30Peine:
+  -- TravailL7123_30AucunePeine
+  -- TravailL7123_30PeineEncourue contenu TravailL7123_30PeinePrincipale
+  -- TravailL7123_30PeineÀQualifier
+
+déclaration champ d'application TravailL7123_30:
+  entrée date_d_application contenu date
+  entrée appréciation_qualité_exploitant_agence_mannequins contenu optionnel de booléen
+  entrée appréciation_caution_présentée_en_méconnaissance_L7123_20 contenu optionnel de booléen
+  résultat peine_encourue contenu TravailL7123_30Peine
+  interne qualité_vraie contenu booléen
+  interne caution_vraie contenu booléen
+  interne qualité_fausse contenu booléen
+  interne caution_fausse contenu booléen
+
+champ d'application TravailL7123_30:
+  # Article L7123-30, LEGIARTI000006904630 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7123-30, A1 : La qualité d'exploitant est établie seulement si l'appréciation reçue vaut vrai ; Absent ne vaut jamais oui.
+  définition qualité_vraie égal à
+    selon appréciation_qualité_exploitant_agence_mannequins sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article L7123-30, A1 : La méconnaissance de L. 7123-20 est établie seulement si l'appréciation reçue vaut vrai ; Absent ne vaut jamais oui.
+  définition caution_vraie égal à
+    selon appréciation_caution_présentée_en_méconnaissance_L7123_20 sous forme
+    -- Présent contenu v : v
+    -- Absent : faux
+
+  # Article L7123-30, A1 : La qualité d'exploitant est exclue seulement si l'appréciation reçue vaut faux ; Absent n'exclut rien.
+  définition qualité_fausse égal à
+    selon appréciation_qualité_exploitant_agence_mannequins sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux
+
+  # Article L7123-30, A1 : La méconnaissance est exclue (caution conforme ou garantie non présentée) seulement si l'appréciation vaut faux.
+  définition caution_fausse égal à
+    selon appréciation_caution_présentée_en_méconnaissance_L7123_20 sous forme
+    -- Présent contenu v : non v
+    -- Absent : faux
+
+  # Article L7123-30, A1 : Un élément faux exclut l'infraction ; les deux éléments vrais donnent six mois d'emprisonnement et 75 000 euros d'amende ; sinon, sans élément faux mais avec un élément inconnu, la qualification reste à qualifier.
+  définition peine_encourue égal à
+    si qualité_fausse ou caution_fausse alors TravailL7123_30AucunePeine
+    sinon si qualité_vraie et caution_vraie alors TravailL7123_30PeineEncourue contenu TravailL7123_30PeinePrincipale { -- emprisonnement: 6 mois -- amende: 75 000 € }
+    # Article L7123-30, A1 : Un élément faux exclut l'infraction ; les deux éléments vrais donnent six mois d'emprisonnement et 75 000 euros d'amende ; sinon, sans élément faux mais avec un élément inconnu, la qualification reste à qualifier.
+    sinon TravailL7123_30PeineÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéVraiCautionVrai:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéVraiCautionVrai:
+  # Cas d'essai synthétique (Article L7123-30) : Exploitant d'agence et caution prise en méconnaissance de L. 7123-20 : six mois et 75 000 euros, les deux peines cumulées par le texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu vrai
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu vrai
+  assertion (cas.peine_encourue = (TravailL7123_30PeineEncourue contenu TravailL7123_30PeinePrincipale { -- emprisonnement: 6 mois -- amende: 75 000 € }))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéVraiCautionFaux:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéVraiCautionFaux:
+  # Cas d'essai synthétique (Article L7123-30) : Un élément de l'infraction est faux : le fait puni par L. 7123-30 n'est pas constitué, quel que soit l'autre élément.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu vrai
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu faux
+  assertion (cas.peine_encourue = (TravailL7123_30AucunePeine))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéVraiCautionInconnu:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéVraiCautionInconnu:
+  # Cas d'essai synthétique (Article L7123-30) : Aucun élément faux mais au moins un élément inconnu : on ne peut ni exclure ni retenir l'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu vrai
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Absent
+  assertion (cas.peine_encourue = (TravailL7123_30PeineÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéFauxCautionVrai:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéFauxCautionVrai:
+  # Cas d'essai synthétique (Article L7123-30) : Un élément de l'infraction est faux : le fait puni par L. 7123-30 n'est pas constitué, quel que soit l'autre élément.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu faux
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu vrai
+  assertion (cas.peine_encourue = (TravailL7123_30AucunePeine))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéFauxCautionFaux:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéFauxCautionFaux:
+  # Cas d'essai synthétique (Article L7123-30) : Un élément de l'infraction est faux : le fait puni par L. 7123-30 n'est pas constitué, quel que soit l'autre élément.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu faux
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu faux
+  assertion (cas.peine_encourue = (TravailL7123_30AucunePeine))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéFauxCautionInconnu:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéFauxCautionInconnu:
+  # Cas d'essai synthétique (Article L7123-30) : Un élément de l'infraction est faux : le fait puni par L. 7123-30 n'est pas constitué, quel que soit l'autre élément.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu faux
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Absent
+  assertion (cas.peine_encourue = (TravailL7123_30AucunePeine))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéInconnuCautionVrai:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéInconnuCautionVrai:
+  # Cas d'essai synthétique (Article L7123-30) : Aucun élément faux mais au moins un élément inconnu : on ne peut ni exclure ni retenir l'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Absent
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu vrai
+  assertion (cas.peine_encourue = (TravailL7123_30PeineÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéInconnuCautionFaux:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéInconnuCautionFaux:
+  # Cas d'essai synthétique (Article L7123-30) : Un élément de l'infraction est faux : le fait puni par L. 7123-30 n'est pas constitué, quel que soit l'autre élément.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Absent
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu faux
+  assertion (cas.peine_encourue = (TravailL7123_30AucunePeine))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30QualitéInconnuCautionInconnu:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30QualitéInconnuCautionInconnu:
+  # Cas d'essai synthétique (Article L7123-30) : Aucun élément faux mais au moins un élément inconnu : on ne peut ni exclure ni retenir l'infraction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Absent
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Absent
+  assertion (cas.peine_encourue = (TravailL7123_30PeineÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL7123_30AveugleCasCourantPeineFixee:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30AveugleCasCourantPeineFixee:
+  # Cas d'essai synthétique (Article L7123-30) : Exploitant d'agence de mannequins et caution présentée en méconnaissance de L. 7123-20 : la peine fixée par le texte, six mois et 75 000 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu vrai
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu vrai
+  assertion (cas.peine_encourue = (TravailL7123_30Peine.TravailL7123_30PeineEncourue contenu TravailL7123_30PeinePrincipale { -- emprisonnement: 6 mois -- amende: 75 000 € }))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30AveugleQualiteFausseExclut:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30AveugleQualiteFausseExclut:
+  # Cas d'essai synthétique (Article L7123-30) : Une personne qui n'exploite pas d'agence de mannequins n'est pas visée : aucune peine, quel que soit l'autre élément.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu faux
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu vrai
+  assertion (cas.peine_encourue = (TravailL7123_30Peine.TravailL7123_30AucunePeine))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30AveugleCautionFausseExclut:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30AveugleCautionFausseExclut:
+  # Cas d'essai synthétique (Article L7123-30) : Pas de caution présentée en méconnaissance de L. 7123-20 : aucune peine, même si la qualité est établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu vrai
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu faux
+  assertion (cas.peine_encourue = (TravailL7123_30Peine.TravailL7123_30AucunePeine))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30AveugleQualiteVraieCautionInconnue:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30AveugleQualiteVraieCautionInconnue:
+  # Cas d'essai synthétique (Article L7123-30) : Qualité établie, caution inconnue : la peine ne peut pas être fixée, qualification ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Présent contenu vrai
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Absent
+  assertion (cas.peine_encourue = (TravailL7123_30Peine.TravailL7123_30PeineÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30AveugleQualiteInconnueCautionVraie:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30AveugleQualiteInconnueCautionVraie:
+  # Cas d'essai synthétique (Article L7123-30) : Caution établie, qualité inconnue : la qualification reste ouverte, aucune peine n'est fixée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Absent
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu vrai
+  assertion (cas.peine_encourue = (TravailL7123_30Peine.TravailL7123_30PeineÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30AveugleDeuxElementsInconnus:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30AveugleDeuxElementsInconnus:
+  # Cas d'essai synthétique (Article L7123-30) : Aucun des deux éléments n'est connu : qualification ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Absent
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Absent
+  assertion (cas.peine_encourue = (TravailL7123_30Peine.TravailL7123_30PeineÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7123_30AveugleQualiteInconnueCautionFausse:
+  cas champ d'application TravailL7123_30
+
+champ d'application TestTravailL7123_30AveugleQualiteInconnueCautionFausse:
+  # Cas d'essai synthétique (Article L7123-30) : Caution fausse : l'infraction est exclue quel que soit l'état de la qualité inconnue, aucune peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_qualité_exploitant_agence_mannequins égal à Absent
+  définition cas.appréciation_caution_présentée_en_méconnaissance_L7123_20 égal à Présent contenu faux
+  assertion (cas.peine_encourue = (TravailL7123_30Peine.TravailL7123_30AucunePeine))
+
+```
