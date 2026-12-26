@@ -1,0 +1,329 @@
+#### Article L3132-19|LEGIARTI000006902598
+
+La rémunération des salariés de l'équipe de suppléance est majorée d'au moins 50 % par rapport à celle qui serait due pour une durée équivalente effectuée suivant l'horaire normal de l'entreprise. Cette majoration ne s'applique pas lorsque les salariés de l'équipe de suppléance sont amenés à remplacer durant la semaine les salariés partis en congé.
+
+Interface `RémunérationÉquipeDeSuppléanceL3132_19@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération MotifDuRemplacement:
+  -- SalariésEnCongé
+  -- SalariésPasEnCongé
+  -- MotifNonQualifié
+  -- MotifInconnu
+
+déclaration énumération PériodeDuRemplacement:
+  -- DansLaSemaine
+  -- HorsDeLaSemaine
+  -- PériodeNonQualifiée
+  -- PériodeInconnue
+
+déclaration énumération MajorationL3132_19:
+  -- Due
+  -- NonDue
+  -- ÀQualifier
+  -- Inconnu
+
+déclaration champ d'application RémunérationÉquipeDeSuppléanceL3132_19:
+  entrée date_d_application contenu date
+  entrée rémunération_de_référence_horaire_normal contenu argent
+  entrée appréciation_motif_du_remplacement contenu MotifDuRemplacement
+  entrée période_du_remplacement contenu PériodeDuRemplacement
+  résultat majoration_de_50_pour_cent contenu MajorationL3132_19
+  résultat majoration_minimale_garantie contenu argent
+
+champ d'application RémunérationÉquipeDeSuppléanceL3132_19:
+  # Article L3132-19, LEGIARTI000006902598 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3132-19, A1.1, A1.2 : Exception écartée dès qu'un fait établi la contredit (pas en congé, ou hors de la semaine), l'autre fût-il inconnu ; acquise si congé et dans la semaine ; inconnu si un fait manque ; à qualifier si seule une lecture reste non tranchée.
+  définition majoration_de_50_pour_cent égal à
+    si appréciation_motif_du_remplacement = SalariésPasEnCongé ou période_du_remplacement = HorsDeLaSemaine alors Due
+    sinon si appréciation_motif_du_remplacement = SalariésEnCongé et période_du_remplacement = DansLaSemaine alors NonDue
+    sinon si appréciation_motif_du_remplacement = MotifInconnu ou période_du_remplacement = PériodeInconnue alors Inconnu
+    sinon ÀQualifier
+
+  # Article L3132-19, A1.1 : Majoration minimale garantie : 50 % de la référence si due ; zéro certain sinon, la majoration pouvant encore être due quand l'état n'est pas tranché.
+  définition majoration_minimale_garantie égal à
+    si majoration_de_50_pour_cent = Due alors rémunération_de_référence_horaire_normal * 50% sinon 0 €
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19DueCasCourant:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19DueCasCourant:
+  # Cas d'essai synthétique (Article L3132-19) : Remplacement hors semaine : majoration d'au moins 50 % de 1 000 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésEnCongé
+  définition cas.période_du_remplacement égal à HorsDeLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (500 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19ExceptionAcquise:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19ExceptionAcquise:
+  # Cas d'essai synthétique (Article L3132-19) : Salariés en congé remplacés durant la semaine : majoration non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésEnCongé
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (NonDue))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19PasEnCongéDansLaSemaine:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19PasEnCongéDansLaSemaine:
+  # Cas d'essai synthétique (Article L3132-19) : Dans la semaine mais salariés pas en congé : exception écartée, due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésPasEnCongé
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (500 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19MotifNonQualifié:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19MotifNonQualifié:
+  # Cas d'essai synthétique (Article L3132-19) : Congé au sens large ou congés payés seulement, lecture non choisie : à qualifier, minimum certain zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à MotifNonQualifié
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (ÀQualifier))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19PériodeNonQualifiée:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19PériodeNonQualifiée:
+  # Cas d'essai synthétique (Article L3132-19) : « Durant la semaine » non qualifié, motif en congé : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésEnCongé
+  définition cas.période_du_remplacement égal à PériodeNonQualifiée
+  assertion (cas.majoration_de_50_pour_cent = (ÀQualifier))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19MotifInconnu:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19MotifInconnu:
+  # Cas d'essai synthétique (Article L3132-19) : Fait du congé inconnu : inconnu, jamais non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à MotifInconnu
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Inconnu))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19PasEnCongéPériodeInconnue:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19PasEnCongéPériodeInconnue:
+  # Cas d'essai synthétique (Article L3132-19) : Un fait établi écarte l'exception même si l'autre est inconnu : due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésPasEnCongé
+  définition cas.période_du_remplacement égal à PériodeInconnue
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (500 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19MotifInconnuHorsSemaine:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19MotifInconnuHorsSemaine:
+  # Cas d'essai synthétique (Article L3132-19) : Hors de la semaine établi : due malgré le motif inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à MotifInconnu
+  définition cas.période_du_remplacement égal à HorsDeLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (500 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19NonQualifiéEtInconnu:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19NonQualifiéEtInconnu:
+  # Cas d'essai synthétique (Article L3132-19) : L'inconnu d'un fait prime sur la lecture non tranchée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à MotifNonQualifié
+  définition cas.période_du_remplacement égal à PériodeInconnue
+  assertion (cas.majoration_de_50_pour_cent = (Inconnu))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19RéférenceZéro:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19RéférenceZéro:
+  # Cas d'essai synthétique (Article L3132-19) : Référence nulle, majoration due : minimum zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 0 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésPasEnCongé
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleCourantSansException:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleCourantSansException:
+  # Cas d'essai synthétique (Article L3132-19) : Salarié remplacé hors semaine, sans motif de congé : l'exception ne s'applique pas, la majoration de 50 % est due. Référence 1 000 € donne un minimum de 500 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésPasEnCongé
+  définition cas.période_du_remplacement égal à HorsDeLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (500 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleExceptionAcquise:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleExceptionAcquise:
+  # Cas d'essai synthétique (Article L3132-19) : Remplacement durant la semaine de salariés en congé : la seconde phrase s'applique, aucune majoration n'est due, minimum 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésEnCongé
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (NonDue))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleCongéHorsSemaineÉcarte:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleCongéHorsSemaineÉcarte:
+  # Cas d'essai synthétique (Article L3132-19) : Salariés en congé mais remplacés hors semaine : une des deux conditions manque, la majoration est due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésEnCongé
+  définition cas.période_du_remplacement égal à HorsDeLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (500 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleSemaineSansCongéÉcarte:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleSemaineSansCongéÉcarte:
+  # Cas d'essai synthétique (Article L3132-19) : Remplacement durant la semaine de salariés non partis en congé : l'exception est écartée, majoration due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésPasEnCongé
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (500 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleRéférenceNulle:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleRéférenceNulle:
+  # Cas d'essai synthétique (Article L3132-19) : Référence de 0 € : la majoration de 50 % due vaut 0 €, le minimum garanti est 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 0 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésPasEnCongé
+  définition cas.période_du_remplacement égal à HorsDeLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleRéférenceUnEuro:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleRéférenceUnEuro:
+  # Cas d'essai synthétique (Article L3132-19) : Borne de référence : 1 € donne une majoration minimale de 0,50 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésPasEnCongé
+  définition cas.période_du_remplacement égal à HorsDeLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (0,50 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleCongéPériodeInconnue:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleCongéPériodeInconnue:
+  # Cas d'essai synthétique (Article L3132-19) : Salariés en congé, période inconnue : aucune condition n'est acquise et un fait manque, le résultat est Inconnu, minimum 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésEnCongé
+  définition cas.période_du_remplacement égal à PériodeInconnue
+  assertion (cas.majoration_de_50_pour_cent = (Inconnu))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleMotifInconnuHorsSemaine:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleMotifInconnuHorsSemaine:
+  # Cas d'essai synthétique (Article L3132-19) : Motif inconnu mais période hors semaine : l'exception est écartée par le fait connu, majoration due malgré l'inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à MotifInconnu
+  définition cas.période_du_remplacement égal à HorsDeLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Due))
+  assertion (cas.majoration_minimale_garantie = (500 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleMotifInconnuDansLaSemaine:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleMotifInconnuDansLaSemaine:
+  # Cas d'essai synthétique (Article L3132-19) : Motif inconnu, période dans la semaine : l'exception n'est ni acquise ni écartée, le résultat est Inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à MotifInconnu
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (Inconnu))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleMotifNonQualifiéDansLaSemaine:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleMotifNonQualifiéDansLaSemaine:
+  # Cas d'essai synthétique (Article L3132-19) : Motif non qualifié (lecture non tranchée), période dans la semaine : résultat ÀQualifier, minimum 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à MotifNonQualifié
+  définition cas.période_du_remplacement égal à DansLaSemaine
+  assertion (cas.majoration_de_50_pour_cent = (ÀQualifier))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+#[test]
+déclaration champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleCongéPériodeNonQualifiée:
+  cas champ d'application RémunérationÉquipeDeSuppléanceL3132_19
+
+champ d'application TestRémunérationÉquipeDeSuppléanceL3132_19AveugleCongéPériodeNonQualifiée:
+  # Cas d'essai synthétique (Article L3132-19) : Salariés en congé, période non qualifiée (lecture non tranchée) : ÀQualifier, minimum 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.rémunération_de_référence_horaire_normal égal à 1 000 €
+  définition cas.appréciation_motif_du_remplacement égal à SalariésEnCongé
+  définition cas.période_du_remplacement égal à PériodeNonQualifiée
+  assertion (cas.majoration_de_50_pour_cent = (ÀQualifier))
+  assertion (cas.majoration_minimale_garantie = (0 €))
+
+```
