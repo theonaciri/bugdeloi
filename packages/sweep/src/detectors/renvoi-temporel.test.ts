@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { findingEvidence } from '@bugdeloi/core/finding-certificate'
 import { normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import d161 from '../../fixtures/renvoi-d161.json'
 import fixture from '../../fixtures/renvoi-r742.json'
 import { hashOf } from '../certificate.ts'
 import { buildCertificate, fingerprintOf } from '../certificate-builder.ts'
@@ -265,11 +266,21 @@ test('une version éligible supplémentaire sans bornes ne peut être ignorée (
     }
   }
 })
-test('pas de rapprochement entre deux lignées, y compris un autre code portant le même numéro', () => {
+test('seul un homonyme entièrement daté et déjà clos peut être écarté', () => {
   const rows = sample()
-  rows.push(row(OTHER, 'R1-2', '1900-01-01', '2000-01-01', ['Autre article.']))
-  expect(run(context(rows)).candidates).toHaveLength(0)
-  expect(run(context(rows)).incomplete).toContain(SOURCE)
+  const autre = row(OTHER, 'R1-2', '1900-01-01', '2020-01-01', ['Autre article.'], { etat: 'TRANSFERE' })
+  expect(run(context([...rows, autre])).candidates).toHaveLength(1)
+  for (const modification of [
+    { dateDebut: null },
+    { dateFin: null },
+    { dateFin: '2020-01-02' },
+    { dateFin: '2999-01-01', etat: 'VIGUEUR' },
+    { versionIds: [OTHER, EDITED] },
+  ]) {
+    const result = run(context([...rows, { ...autre, ...modification }]))
+    expect(result.candidates).toHaveLength(0)
+    expect(result.incomplete).toContain(SOURCE)
+  }
   // Un homonyme de l'autre code n'est pas choisi à la place de la lignée CSS.
   const crossCode = sample()
   crossCode.push(row(OTHER, 'R1-2', '2010-01-01', '2999-01-01', ['Autre code.'], { textId: TEXT_B }))
@@ -327,5 +338,61 @@ test('un saut au sein d’un paragraphe, un tableau ou une liste n’est pas un 
     })
     const { ctx, texts } = context([v])
     expect(readOrdinalSegments(ctx.versions.get(PREVIOUS)!, texts.get(PREVIOUS))).toBeNull()
+  }
+})
+
+// Projection locale DILA LEGI au 26/12/2026. Le premier <p> reste indivis de 2020 à 2026.
+function historiqueD161(): Row[] {
+  return d161.map((v) => ({
+    ...v,
+    contentText: normalizeLegalText(v.contentHtml),
+    provenance: [],
+    citations:
+      v.id === 'LEGIARTI000032973792'
+        ? [
+            {
+              articleId: v.id,
+              typeLien: 'CITATION',
+              sens: 'source',
+              targetId: 'LEGIARTI000006741280',
+              targetNum: 'L161-36-3',
+              targetCid: TEXT_A,
+              targetNature: null,
+              label: null,
+            },
+          ]
+        : [],
+  }))
+}
+
+test('D161-13-5 : la publication change de rang absolu dans le I de L161-36-3', () => {
+  const rows = historiqueD161()
+  const result = run(context(rows))
+  expect(result.candidates).toHaveLength(1)
+  const p = result.candidates[0]!
+  expect(p.sourceId).toBe('LEGIARTI000032973792')
+  expect(p.proof).toMatchObject({
+    rank_cited: 3,
+    rank_observed: 4,
+    reading: expect.stringContaining('dans l’article'),
+    current_ordinal: { text: expect.stringContaining('pénalité') },
+  })
+  const history = p.proof.history as { ordinal: { rank: number; text: string } }[]
+  expect(history.map((h) => h.ordinal.rank)).toEqual([3, 3, 3, 3, 4])
+  expect(new Set(history.map((h) => h.ordinal.text)).size).toBe(1)
+  expect(history[0]?.ordinal.text).toContain('publication périodique')
+  const milieu = rows.find((v) => v.id === 'LEGIARTI000043498625')!
+  expect(run(context(rows.filter((v) => v !== milieu))).candidates).toHaveLength(0)
+  milieu.contentHtml = milieu.contentHtml.replace('publication périodique', 'publication annuelle')
+  milieu.contentText = normalizeLegalText(milieu.contentHtml)
+  milieu.textSha256 = sha256Hex(milieu.contentText)
+  expect(run(context(rows)).candidates).toHaveLength(0)
+})
+
+test('liste avant ou entre les rangs, même si le passage reste unique', () => {
+  for (const index of [0, 2]) {
+    const next = ['Introduction.', 'Autre phrase.', 'Ajout.', 'Le montant est fixé à 20 euros.']
+    next[index] = '1° Une liste.'
+    expect(run(context(sample(undefined, next))).candidates).toHaveLength(0)
   }
 })

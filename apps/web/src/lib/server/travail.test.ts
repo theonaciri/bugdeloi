@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from '
 import { nomType } from '@bugdeloi/core/fiche'
 import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import { resoudre } from '@bugdeloi/core/renvois'
-import { DEBUT_AVEUGLES, empreinteFichier, testsEffaces, testsPublies } from '@bugdeloi/core/traduction'
+import {
+  DEBUT_AVEUGLES,
+  empreinteFichier,
+  formulaireTestPublie,
+  testsEffaces,
+  testsPublies,
+} from '@bugdeloi/core/traduction'
 import {
   articleStatus,
   createSql,
@@ -15,6 +21,7 @@ import {
   legalText,
   schema,
   workError,
+  workReceipt,
   workSubmission,
 } from '@bugdeloi/db'
 import { TEST_DATABASE_URL, testDatabaseReachable } from '@bugdeloi/db/testing'
@@ -26,6 +33,7 @@ import { articlesLies, ciblesDe, texteLies } from './articles-lies.ts'
 import { claimTask, nouvelleTraductionRelue } from './desk.ts'
 import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
+import { serveMcp } from './mcp.ts'
 import { computeWorkStats } from './model-stats.ts'
 import {
   accesCritique,
@@ -48,9 +56,11 @@ import {
   toutFinir,
 } from './travail.ts'
 import { travailSurface } from './travail-mcp.ts'
+import { avecRecu, requeteDepot } from './travail-recu.ts'
 import {
   contratDe,
   declarationPrise,
+  diagnosticsCatala,
   fauteDuTesteur,
   ficheFusionnee,
   nomDejaPris,
@@ -77,6 +87,24 @@ test('le schéma de dépôt déclare les champs demandés par les consignes', as
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
 setDefaultTimeout(30_000)
+
+test('le classeur reçoit les indices ciblés et sait fournir deux exemples de classement', () => {
+  const text = 'Le demandeur titulaire d’un seul avantage de vieillesse adresse sa demande à son organisme.'
+  const source = {
+    legiarti: 'LEGIARTI000006753550',
+    num: 'R815-6',
+    textId: CODES.CSS.id,
+    text,
+    html: `<p>${text}</p>`,
+    dateDebut: '2007-01-13',
+    dateFin: null,
+    sha256: sha256Hex(text),
+    sections: [],
+    nota: null,
+  }
+  expect(texteTri(source)).toContain('INDICES DE LECTURE')
+  expect(texteTri(source)).toContain('exemples distincts')
+})
 
 test('tri et rédaction distinguent le renvoi conditionnel (L7233-5) du calcul', () => {
   const text = 'Les dispositions de L. 7233-4 s’appliquent à des dirigeants sous conditions.'
@@ -276,6 +304,19 @@ test('le diagnostic regroupe les messages en cascade et montre d’abord la prem
   ])
 })
 
+test('diagnostics du vrai Catala 1.3.2 : erreur réelle de constructeur ambigu et coordonnées', () => {
+  const log =
+    '__ article.catala_fr: 0 / 1 tests passed\n   ■ scope compilation failed\n     $ catala interpret --bin=build article.catala_fr\n     article.catala_fr:33.59-105 This constructor name is ambiguous, it can belong to ExempleAmbigu or TravD7233_6IssueDépenseÉligibleÀLAideFinancière. Disambiguate it by prefixing it with the enum name.'
+  expect(diagnosticsCatala(log)).toEqual([
+    expect.objectContaining({
+      code: 'CONSTRUCTEUR_AMBIGU',
+      ligne: 33,
+      colonne: 59,
+      correction: expect.stringContaining('NomEnumération.Variante'),
+    }),
+  ])
+})
+
 test('un long contexte ne chasse pas la première faute, et le routage lit la sortie complète', () => {
   const contexte = Array.from({ length: 8 }, () => 'x'.repeat(450))
   const lu = resumer([...contexte, 'article.catala_fr:2.1-4 Unknown identifier'].join('\n'), 'un\ndeux')
@@ -430,6 +471,29 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .orderBy(workSubmission.id)
     ).map(({ s }) => s)
 
+  // Même transport JSON-RPC que /api/travail (hors enveloppe SvelteKit et garde de déploiement).
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    const response = await serveMcp(
+      new Request('http://localhost/api/travail', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      }),
+      'http://localhost',
+      surface,
+      true,
+    )
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as { result: { content: { text: string }[] } }
+    const t = body.result.content[0]?.text ?? ''
+    return { t, bail: /^BAIL : (\S+)$/m.exec(t)?.[1] ?? '', session: /^SESSION : (\S+)$/m.exec(t)?.[1] ?? '' }
+  }
+
   test('prévalidation sans tâche ni dépôt, simultanée puis corrigée', async () => {
     await vider()
     const verifier = async (formulaire: unknown) =>
@@ -526,6 +590,226 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(workSubmission).where(like(workSubmission.taskId, `${prefix}%`))
         await tx.delete(deskTask).where(eq(deskTask.id, `analyst-${autre}`))
         await tx.delete(legalArticle).where(eq(legalArticle.id, autre))
+      })
+      await vider()
+    }
+  })
+
+  test('JSON-RPC : refus rejoué avec même clé, conflit explicite et pause réellement sans nouveau bail', async () => {
+    let digest = ''
+    try {
+      const prise = await rpc('prendre_travail', {
+        modele: 'muse',
+        role: 'analyser',
+        pseudo: 'test-protocole',
+      })
+      expect(prise.bail).not.toBe('')
+      digest = sha256Hex(prise.bail)
+      const p = { bail: prise.bail, cle_depot: 'refus-1', formulaire: {}, continuer: false }
+      const [a, b] = await Promise.all([rpc('deposer_travail', p), rpc('deposer_travail', p)])
+      expect(a.t).toContain('À CORRIGER')
+      expect(a.t).toBe(b.t)
+      expect(
+        (await db.select().from(deskTask).where(eq(deskTask.id, taskId)))[0]?.leaseContext?.refusals,
+      ).toBe(1)
+      expect((await rpc('deposer_travail', { ...p, formulaire: form() })).t).toContain('CONFLIT DE DÉPÔT')
+      expect(
+        (await db.select().from(deskTask).where(eq(deskTask.id, taskId)))[0]?.leaseContext?.refusals,
+      ).toBe(1)
+      expect(
+        JSON.parse((await rpc('consulter_depot', { bail: prise.bail, cle_depot: p.cle_depot })).t),
+      ).toMatchObject({ etat: 'refuse', restant: REFUS_MAX - 1 })
+      const rendre = {
+        bail: prise.bail,
+        cle_depot: 'pause-1',
+        motif: 'le contrat ne permet pas de distinguer les instants',
+        categorie: 'DUREE_INFRAJOUR',
+        continuer: false,
+      }
+      expect((await rpc('rendre_travail', { ...rendre, categorie: 'INVENTE' })).t).toContain(
+        'Catégorie de blocage invalide',
+      )
+      const fin = await rpc('rendre_travail', rendre)
+      expect(fin.t).toContain('SESSION TERMINÉE')
+      expect(fin.bail).toBe('')
+      expect((await rpc('rendre_travail', rendre)).t).toBe(fin.t)
+      expect((await rpc('rendre_travail', { ...rendre, categorie: 'AUTRE' })).t).toContain('CONFLIT DE DÉPÔT')
+      expect((await db.select().from(deskTask).where(eq(deskTask.id, taskId)))[0]?.leaseDigest).toBeNull()
+      const rendus = await db
+        .select()
+        .from(workError)
+        .where(and(eq(workError.taskId, taskId), eq(workError.code, 'ABANDON')))
+      expect(rendus).toHaveLength(1)
+      expect(rendus[0]?.message).toBe(
+        '[obstacle DUREE_INFRAJOUR] le contrat ne permet pas de distinguer les instants',
+      )
+      const inconnu = await rpc('consulter_depot', { bail: prise.bail, cle_depot: 'autre-cle' })
+      expect(inconnu.t).toContain('Aucun reçu')
+    } finally {
+      await ecrire((tx) => tx.delete(workReceipt).where(eq(workReceipt.leaseDigest, digest)))
+      await vider()
+    }
+  })
+
+  test('JSON-RPC : réponse perdue après commit, suite atomique, concurrence et rejeu après expiration du nouveau bail', async () => {
+    const autre = 'LEGIARTI999100000099'
+    const autreTask = `analyst-${autre}`
+    let digest = ''
+    try {
+      const prise = await rpc('prendre_travail', { modele: 'muse', role: 'analyser', pseudo: 'test-rejeu' })
+      expect(prise.bail).not.toBe('')
+      digest = sha256Hex(prise.bail)
+      await ecrire((tx) =>
+        tx.insert(legalArticle).values({
+          id: autre,
+          textId: CODES.CT.id,
+          sectionId: section,
+          num: 'L1-99',
+          etat: 'VIGUEUR',
+          type: 'AUTONOME',
+          dateDebut: '2020-01-01',
+          contentHtml: html,
+          contentText: text,
+          textSha256: sha256Hex(text),
+        }),
+      )
+      const p = { bail: prise.bail, cle_depot: 'depot-1', formulaire: form() }
+      const req = requeteDepot(prise.bail, p.cle_depot, {
+        name: 'deposer_travail',
+        formulaire: form(),
+        continuer: true,
+      })
+      if (!req) throw new Error('Reçu absent')
+      // Le processus s'arrête après la transaction de dépôt, avant d’attribuer ou d'envoyer une suite.
+      expect((await deposerTravail(db, prise.bail, form(), undefined, req)).etat).toBe('accepte')
+      const avant = JSON.parse((await rpc('consulter_depot', p)).t)
+      expect(avant).toMatchObject({ etat: 'accepte', suite_enregistree: false })
+      expect(avant).not.toHaveProperty('session')
+      expect(avant).not.toHaveProperty('formulaire')
+      const [a, b] = await Promise.all([rpc('deposer_travail', p), rpc('deposer_travail', p)])
+      expect(a.t).toContain('ACCEPTÉ')
+      expect(a.bail).not.toBe('')
+      expect(a).toEqual(b)
+      expect(await db.select().from(workSubmission).where(eq(workSubmission.taskId, taskId))).toHaveLength(1)
+      expect(
+        await db.select().from(deskTask).where(sql`${deskTask.leaseContext}->>'session'=${prise.session}`),
+      ).toHaveLength(1)
+      const [recu] = await db.select().from(workReceipt).where(eq(workReceipt.id, req.id))
+      expect(recu?.continuation).toBeTruthy()
+      expect(recu?.continuation).not.toContain(a.bail)
+      const statut = JSON.parse((await rpc('consulter_depot', p)).t)
+      expect(statut).toMatchObject({ etat: 'accepte', admission: 'a_critiquer', suite_enregistree: true })
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ status: 'en_pr', prNumber: 987 })
+          .where(eq(workSubmission.taskId, taskId)),
+      )
+      expect(JSON.parse((await rpc('consulter_depot', p)).t)).toMatchObject({ admission: 'en_pr', pr: 987 })
+      expect((await rpc('consulter_depot', { ...p, bail: a.bail })).t).toContain('Aucun reçu')
+      const reordonne = Object.fromEntries(Object.entries(form()).reverse())
+      expect(await rpc('deposer_travail', { ...p, formulaire: reordonne })).toEqual(a)
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({ leaseExpiresAt: new Date('2001-01-01') })
+          .where(eq(deskTask.leaseDigest, sha256Hex(a.bail))),
+      )
+      expect(await rpc('deposer_travail', p)).toEqual(a)
+      expect((await rpc('deposer_travail', { ...p, continuer: false })).t).toContain('CONFLIT DE DÉPÔT')
+      expect((await rpc('deposer_travail', { ...p, cle_depot: 'autre' })).t).toContain('CONFLIT DE DÉPÔT')
+      const [reste] = await db
+        .select()
+        .from(deskTask)
+        .where(eq(deskTask.leaseDigest, sha256Hex(a.bail)))
+      expect(reste?.leaseExpiresAt?.toISOString()).toBe('2001-01-01T00:00:00.000Z')
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workReceipt).where(eq(workReceipt.leaseDigest, digest))
+        await tx.delete(event).where(eq(event.subject, autreTask))
+        await tx.delete(deskTask).where(eq(deskTask.id, autreTask))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, autre))
+      })
+      await vider()
+    }
+  })
+
+  test('Une transaction interrompue après écriture ne laisse ni reçu ni effet', async () => {
+    const prise = await rpc('prendre_travail', { modele: 'muse', role: 'analyser', pseudo: 'test-rollback' })
+    const req = requeteDepot(prise.bail, 'rollback-1', { action: 'test' })
+    if (!req) throw new Error('Requête absente')
+    try {
+      await expect(
+        ecrire(async (tx) => {
+          await avecRecu(tx, req, async () => {
+            await tx.insert(workError).values({
+              source: 'guichet',
+              taskId,
+              role: 'analyst',
+              code: 'ROLLBACK_TEST',
+              message: 'interruption',
+            })
+            return { etat: 'refuse', erreurs: [], restant: 2 } as const
+          })
+          expect(await tx.select().from(workReceipt).where(eq(workReceipt.id, req.id))).toHaveLength(1)
+          throw new Error('Interruption avant commit')
+        }),
+      ).rejects.toThrow('Interruption avant commit')
+      expect(await db.select().from(workReceipt).where(eq(workReceipt.id, req.id))).toHaveLength(0)
+      expect(await db.select().from(workError).where(eq(workError.code, 'ROLLBACK_TEST'))).toHaveLength(0)
+    } finally {
+      await vider()
+    }
+  })
+
+  test('JSON-RPC : admission chargée suspend les nouvelles tâches, pas les critiques compatibles', async () => {
+    const marque = 'test-admission-chargee'
+    let digest = ''
+    try {
+      const prise = await rpc('prendre_travail', { modele: 'muse', role: 'analyser', pseudo: 'test-charge' })
+      expect(prise.bail).not.toBe('')
+      digest = sha256Hex(prise.bail)
+      const p = { bail: prise.bail, cle_depot: 'depot-pause', formulaire: form(), continuer: false }
+      expect((await rpc('deposer_travail', p)).t).toContain('SESSION TERMINÉE')
+      expect((await rpc('deposer_travail', p)).bail).toBe('')
+      const [original] = await db.select().from(workSubmission).where(eq(workSubmission.taskId, taskId))
+      if (!original) throw new Error('Dépôt de test absent')
+      const { id: _id, ...autres } = original
+      await ecrire((tx) =>
+        tx.insert(workSubmission).values(
+          Array.from({ length: 32 }, (_, i) => ({
+            ...autres,
+            taskId: `${marque}-${i}`,
+            node: `${marque}-${i}`,
+            session: marque,
+            leaseDigest: null,
+            status: 'en_pr' as const,
+          })),
+        ),
+      )
+      const memeFamille = await rpc('prendre_travail', {
+        modele: 'muse',
+        role: 'analyser',
+        pseudo: 'test-charge-2',
+      })
+      expect(memeFamille.t).toContain('FILE D’ADMISSION CHARGÉE')
+      const critique = await rpc('prendre_travail', {
+        modele: 'gpt-6.3-astra',
+        role: 'analyser',
+        pseudo: 'test-charge-critique',
+      })
+      expect(critique.bail).not.toBe('')
+      expect(critique.t).toContain('File d’admission chargée')
+      const [tenue] = await db
+        .select()
+        .from(deskTask)
+        .where(eq(deskTask.leaseDigest, sha256Hex(critique.bail)))
+      expect(tenue?.id).toBe(taskId)
+      expect(tenue?.leaseFamily).toBe('openai')
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workReceipt).where(eq(workReceipt.leaseDigest, digest))
+        await tx.delete(workSubmission).where(eq(workSubmission.session, marque))
       })
       await vider()
     }
@@ -686,6 +970,182 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       })
     } finally {
       await vider()
+    }
+  })
+
+  test('prévalider à sec via le transport MCP ne prend ni bail ni essai, ne voit aucun code privé', async () => {
+    const app = async (args: Record<string, unknown>) => {
+      const request = new Request('http://localhost/api/travail', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'prevalider_travail', arguments: args },
+        }),
+      })
+      const response = await serveMcp(request, 'http://localhost', surface, true)
+      expect(response.status).toBe(200)
+      const result = ((await response.json()) as { result: { structuredContent: Record<string, unknown> } })
+        .result
+      return result.structuredContent
+    }
+    const before = await db.select().from(deskTask)
+    const errors = await db.select().from(workError)
+    const submissions = await db.select().from(workSubmission)
+    const n1 = await app({ legiarti: id, role: 'analyser', formulaire: { segments: [] } })
+    expect(n1).toMatchObject({ etat: 'a_corriger', sans_bail: true })
+    expect(n1.erreurs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: expect.any(String), message: expect.any(String) }),
+      ]),
+    )
+    expect(await db.select().from(deskTask)).toEqual(before)
+    expect(await db.select().from(workError)).toEqual(errors)
+    expect(await db.select().from(workSubmission)).toEqual(submissions)
+
+    const node = 'LEGIARTI000024579780'
+    const contrat = contratDe(node)
+    if (!contrat) throw new Error('Interface réelle de D7233-6 absente')
+    const loi =
+      "L'aide financière mentionnée à l'article L. 7233-4 peut financer des services à la personne au sein de l'entreprise au bénéfice de ses salariés."
+    const dateDebut = '2011-11-22'
+    const result = contrat.declaration.resultats[0]
+    if (!result) throw new Error('Résultat absent')
+    const inputs = contrat.declaration.entrees.filter((e) => e.nom !== 'date_d_application')
+    let compilations = 0
+    const service = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: () => {
+        compilations++
+        return Response.json({
+          exitCode: 1,
+          stdout: 'article.catala_fr:12.4-59 Constructor name is ambiguous',
+          stderr: '',
+          durationMs: 1,
+          timedOut: false,
+        })
+      },
+    })
+    const ancien = process.env.BUGDELOI_SANDBOX_URL
+    process.env.BUGDELOI_SANDBOX_URL = `http://127.0.0.1:${service.port}`
+    try {
+      await ecrire((tx) =>
+        tx.insert(legalArticle).values({
+          id: node,
+          textId: CODES.CT.id,
+          sectionId: section,
+          num: 'D7233-6',
+          etat: 'VIGUEUR',
+          type: 'AUTONOME',
+          dateDebut,
+          contentHtml: `<p>${loi}</p>`,
+          contentText: loi,
+          textSha256: sha256Hex(loi),
+        }),
+      )
+      const materiel = await app({ legiarti: node, role: 'traduire' })
+      expect(materiel).toMatchObject({
+        etat: 'materiel',
+        squelette: { programme: expect.stringContaining('DonnéeManquante') },
+        version: { texte: sha256Hex(loi), fiche: contrat.empreinte },
+      })
+      const blind = await app({ legiarti: node, role: 'tester' })
+      expect(blind).toMatchObject({ etat: 'materiel', squelette: null, tests_existants: [] })
+      expect(await app({ legiarti: node, role: 'tester', compiler: true })).toMatchObject({
+        etat: 'a_corriger',
+        erreurs: [{ code: 'PREVALIDATION_COMPILATION_INTERDITE', message: expect.any(String) }],
+      })
+      const signalement = {
+        alerte_fiche: {
+          genre: 'conclusion_contraire',
+          segment: 'A1',
+          citation: 'au bénéfice de ses salariés',
+          cas: 'Cas fictif de vérification technique.',
+          fiche: 'Résultat allégué à vérifier.',
+          texte: 'Conclusion attendue alléguée.',
+        },
+      }
+      expect(await app({ legiarti: node, role: 'traduire', formulaire: signalement })).toMatchObject({
+        etat: 'alerte_recevable',
+        erreurs: [],
+        compilation: 'non_executee',
+      })
+      expect(
+        await app({
+          legiarti: node,
+          role: 'traduire',
+          formulaire: {
+            alerte_fiche: { ...signalement.alerte_fiche, citation: 'citation inventée par le test' },
+          },
+        }),
+      ).toMatchObject({
+        etat: 'a_corriger',
+        erreurs: [expect.objectContaining({ code: 'ALERTE_SOURCE' })],
+      })
+      const code = {
+        regles: [
+          {
+            segments: ['A1'],
+            sens: 'Programme de test technique du guichet.',
+            code: `définition ${result.nom} égal à
+  si ${inputs.map((e) => e.nom + ' = Absent').join(' et ')} alors ${result.type}.DépenseÉligibleÀLAideFinancièreDonnéeManquante sinon ${result.type}.DépenseÉligibleÀLAideFinancièreDonnéeManquante`,
+          },
+        ],
+        tests: ['Absent', 'Présent contenu vrai', 'Présent contenu faux'].map((valeur, i) => ({
+          nom: ['Un', 'Deux', 'Trois'][i],
+          sens: 'Cas synthétique pour le transport.',
+          entrees: { [inputs[0]?.nom ?? '']: valeur },
+          resultats: { [result.nom]: `${result.type}.DépenseÉligibleÀLAideFinancièreDonnéeManquante` },
+        })),
+      }
+      // D7233-6 peut être publié pendant la vie du test : reprendre les cas publics réels si présents.
+      const fichierPublic = compiledCorpusArticles().get(node)?.file
+      if (fichierPublic) {
+        const publies = testsPublies(traductionPubliee(fichierPublic)).map(formulaireTestPublie)
+        if (publies.some((t) => !t)) throw new Error('Test public de la fixture non transcriptible')
+        const uniques = new Map(publies.flatMap((t) => (t ? [[nomType(t.nom), t] as const] : [])))
+        const reponse = [...uniques.values()]
+        // Le harnais de ce test simule le compilateur ; réutilise les vrais noms, entrées et sorties.
+        code.tests = reponse as typeof code.tests
+      }
+      expect(await app({ legiarti: node, role: 'traduire', formulaire: code })).toMatchObject({
+        etat: 'valide_statique',
+        compilation: 'non_executee',
+      })
+      expect(await app({ legiarti: node, role: 'traduire', formulaire: code, compiler: true })).toMatchObject(
+        {
+          etat: 'a_corriger',
+          compilation: 'echec',
+          erreurs: [
+            expect.objectContaining({
+              code: 'COMPILATION',
+              diagnostics: [
+                expect.objectContaining({
+                  code: 'CONSTRUCTEUR_AMBIGU',
+                  ligne: 12,
+                  colonne: 4,
+                  correction: expect.any(String),
+                }),
+              ],
+            }),
+          ],
+        },
+      )
+      expect(await app({ legiarti: node, role: 'traduire', formulaire: code, compiler: true })).toMatchObject(
+        { etat: 'occupe', compilation: 'non_executee' },
+      )
+      expect(compilations).toBe(1)
+      expect(await db.select().from(deskTask)).toEqual(before)
+      expect(await db.select().from(workError)).toEqual(errors)
+      expect(await db.select().from(workSubmission)).toEqual(submissions)
+    } finally {
+      service.stop(true)
+      if (ancien === undefined) delete process.env.BUGDELOI_SANDBOX_URL
+      else process.env.BUGDELOI_SANDBOX_URL = ancien
+      await ecrire((tx) => tx.delete(legalArticle).where(eq(legalArticle.id, node)))
     }
   })
 
@@ -1359,6 +1819,128 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     } finally {
       await ecrire(async (tx) => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, revisionId))
+        await tx.delete(event).where(eq(event.subject, revisionId))
+        await tx.delete(deskTask).where(eq(deskTask.id, revisionId))
+      })
+      await vider()
+    }
+  })
+
+  test('un nouveau constat retire l’admissibilité d’une révision en PR et doit être relu', async () => {
+    await vider()
+    await appeler('prendre_travail', { modele: 'a', role: 'analyser' })
+    const [initial] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+    if (!initial) throw new Error('Tâche absente')
+    const revisionId = `${taskId}-v2`
+    try {
+      expect(await ecrire((tx) => signalerFiche(tx, initial.payload, 'PREMIER CONSTAT'))).toBeTrue()
+      const auteur = await appeler('prendre_travail', { modele: 'claude-sonnet-5.5', role: 'analyser' })
+      expect(auteur.t).toContain('PREMIER CONSTAT')
+      await appeler('deposer_travail', { bail: auteur.bail, formulaire: form() })
+      const critique = await appeler('prendre_travail', { modele: 'gpt-6.3-astra', role: 'analyser' })
+      expect(critique.t).toContain('PREMIER CONSTAT')
+      // Une lecture en cours ne doit pas valider une révision dont le contexte a changé.
+      expect(await ecrire((tx) => signalerFiche(tx, initial.payload, 'SECOND CONSTAT'))).toBeTrue()
+      const ancien = await appeler('deposer_travail', {
+        bail: critique.bail,
+        formulaire: approuver(critique.t),
+      })
+      expect(ancien.t).toContain('Ce bail est clos')
+      const critique2 = await appeler('prendre_travail', { modele: 'gemini-4-neon', role: 'analyser' })
+      expect(critique2.t).toContain('SECOND CONSTAT')
+      await appeler('deposer_travail', { bail: critique2.bail, formulaire: approuver(critique2.t) })
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ status: 'en_pr', train: 'train/ancien', prNumber: 123 })
+          .where(and(eq(workSubmission.taskId, revisionId), eq(workSubmission.status, 'retenue'))),
+      )
+      expect(await ecrire((tx) => signalerFiche(tx, initial.payload, 'TROISIEME CONSTAT'))).toBeTrue()
+      const depots = await db.select().from(workSubmission).where(eq(workSubmission.taskId, revisionId))
+      expect(depots.filter((d) => d.status === 'en_pr' || d.status === 'retenue')).toEqual([])
+      expect(depots.find((d) => d.status === 'a_critiquer')).toMatchObject({
+        train: 'train/ancien',
+        prNumber: 123,
+      })
+      const [revision] = await db.select().from(deskTask).where(eq(deskTask.id, revisionId))
+      expect(revision).toMatchObject({ completedAt: null, priority: 25 })
+      const critique3 = await appeler('prendre_travail', { modele: 'muse', role: 'analyser' })
+      expect(critique3.t).toContain('TROISIEME CONSTAT')
+      expect(critique3.t).toContain('FICHE À CRITIQUER')
+      await appeler('deposer_travail', { bail: critique3.bail, formulaire: approuver(critique3.t) })
+      // Le site sert encore v1 mais v2 a réellement fusionné : un nouveau constat ouvre v3, ne réécrit pas v2.
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ status: 'integree', integratedAt: new Date() })
+          .where(and(eq(workSubmission.taskId, revisionId), eq(workSubmission.status, 'retenue'))),
+      )
+      expect(await ecrire((tx) => signalerFiche(tx, initial.payload, 'CONSTAT APRÈS FUSION'))).toBeTrue()
+      const [suivante] = await db
+        .select()
+        .from(deskTask)
+        .where(eq(deskTask.id, `${taskId}-v3`))
+      expect(suivante).toMatchObject({
+        priority: 15,
+        payload: { revision: { version: 3, motif: 'CONSTAT APRÈS FUSION' } },
+      })
+      expect(
+        (await db.select().from(workSubmission).where(eq(workSubmission.taskId, revisionId))).filter(
+          (d) => d.status === 'integree',
+        ),
+      ).toHaveLength(1)
+      const traductionId = `translate-${id}-v1`
+      try {
+        await ecrire((tx) =>
+          tx.insert(deskTask).values({
+            id: traductionId,
+            role: 'translate',
+            priority: -2,
+            payload: {
+              ...initial.payload,
+              interface: 'Essai@v1',
+              revisionAttendue: 3,
+              allowed_paths: ['ct/article_l1-1.catala_fr'],
+            },
+          }),
+        )
+        await examinerTraductions(db, {
+          spec: () => ({ interface: 'Essai@v2' }),
+          obstacle: () => null,
+          calcule: () => true,
+        })
+        expect((await db.select().from(deskTask).where(eq(deskTask.id, traductionId)))[0]?.priority).toBe(-2)
+        // Une version intermédiaire sans interface ne fait pas davantage disparaître la traduction.
+        await examinerTraductions(db, {
+          spec: () => undefined,
+          version: () => 2,
+          obstacle: () => null,
+          calcule: () => false,
+        })
+        expect((await db.select().from(deskTask).where(eq(deskTask.id, traductionId)))[0]?.priority).toBe(-2)
+        await examinerTraductions(db, {
+          spec: () => ({ interface: 'Essai@v3' }),
+          obstacle: () => null,
+          calcule: () => true,
+        })
+        expect(
+          (
+            await db
+              .select()
+              .from(deskTask)
+              .where(eq(deskTask.id, `translate-${id}-v3`))
+          )[0],
+        ).toMatchObject({ priority: 0, payload: { interface: 'Essai@v3' } })
+      } finally {
+        await ecrire((tx) =>
+          tx.delete(deskTask).where(inArray(deskTask.id, [traductionId, `translate-${id}-v3`])),
+        )
+      }
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(deskTask).where(eq(deskTask.id, `${taskId}-v3`))
+        await tx.delete(workSubmission).where(eq(workSubmission.taskId, revisionId))
+        await tx.delete(workError).where(eq(workError.taskId, revisionId))
         await tx.delete(event).where(eq(event.subject, revisionId))
         await tx.delete(deskTask).where(eq(deskTask.id, revisionId))
       })
@@ -2390,11 +2972,50 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         bail: sept.bail,
         formulaire: { alerte_fiche: 'plafond omis' },
       })
-      expect(vague.t).toContain('cite le passage')
-      const constat = 'A1 : le 3° vise une interdiction temporaire ou permanente, la fiche les confond.'
+      expect(vague.t).toContain('Cite le passage')
+      const constat = 'Le résultat vrai n’est pas représenté dans le contrat.'
+      const formulaireAlerte = {
+        alerte_fiche: {
+          genre: 'conclusion_contraire',
+          segment: 'A1',
+          citation: texteLoi,
+          cas: 'Cas du droit ouvert',
+          fiche: constat,
+          texte: 'Droit ouvert : vrai.',
+          amendement: [
+            {
+              cible: 'branche',
+              action: 'ajouter',
+              nom: 'droit_ouvert',
+              sens: 'Distinguer le droit ouvert du résultat inconnu.',
+              segment: 'A1',
+              citation: texteLoi,
+              exemple: 'Cas du droit ouvert : vrai.',
+            },
+          ],
+        },
+      }
+      const sourceInventee = await appeler('deposer_travail', {
+        bail: sept.bail,
+        formulaire: {
+          alerte_fiche: { ...formulaireAlerte.alerte_fiche, citation: 'Un délai de sept jours.' },
+        },
+      })
+      expect(sourceInventee.t).toContain('citation n’est pas un passage exact')
+      const codeMelange = await appeler('deposer_travail', {
+        bail: sept.bail,
+        formulaire: { ...formulaireAlerte, regles: code.regles },
+      })
+      expect(codeMelange.t).toContain('ni programme, ni test')
+      expect(
+        await db
+          .select()
+          .from(deskTask)
+          .where(like(deskTask.id, `analyst-${spec.legiarti}-v%`)),
+      ).toEqual([])
       const alerte = await appeler('deposer_travail', {
         bail: sept.bail,
-        formulaire: { alerte_fiche: constat },
+        formulaire: formulaireAlerte,
       })
       expect(alerte.t).toContain('ALERTE REÇUE')
       const [attend] = await db.select().from(deskTask).where(eq(deskTask.id, tache))
@@ -2407,9 +3028,16 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       const ouverte = revisions[0]
       expect(ouverte?.payload.revision?.motif).toContain(constat)
       expect(ouverte?.payload.revision?.publie).not.toContain(constat)
+      expect(ouverte?.priority).toBe(15)
+      expect(ouverte?.payload.revision?.motif).toContain('propositions d’amendement (non appliquées)')
+      expect(ouverte?.payload.revision?.publie).not.toContain('droit_ouvert')
       // Un second constat s'ajoute à la réécriture déjà ouverte, sans être publié non plus.
       if (!attend || !ouverte) throw new Error('Tâche absente')
-      await ecrire((tx) => signalerFiche(tx, attend.payload, 'SECOND CONSTAT'))
+      // Deux écritures concurrentes : la révision ne doit perdre aucun constat ni les empiler deux fois.
+      await Promise.all([
+        ecrire((tx) => signalerFiche(tx, attend.payload, 'SECOND CONSTAT')),
+        ecrire((tx) => signalerFiche(tx, attend.payload, 'SECOND CONSTAT')),
+      ])
       const [completee] = await db.select().from(deskTask).where(eq(deskTask.id, ouverte.id))
       expect(completee?.payload.revision).toEqual({
         version: ouverte.payload.revision?.version ?? 0,
