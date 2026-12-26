@@ -9,12 +9,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type ArticleSource, type Erreur, type Mesure, type Segment, TEMOINS } from '@bugdeloi/core/fiche'
-import { sha256Hex } from '@bugdeloi/core/legi'
+import { LEGI_OPEN_END, sha256Hex } from '@bugdeloi/core/legi'
 import {
   assembler,
   DEBUT_AVEUGLES,
   type Declaration,
   lireDeclaration,
+  minimumTests,
   type TestForm,
   type TestPublie,
   type TraductionForm,
@@ -290,6 +291,7 @@ const SYNTAXE = `CATALA EN BREF
   Argent.max de a, b ; Argent.plafond de montant, maximum ; Argent.plancher de montant, minimum ; Argent.positif de (a - b) ; Argent.arrondi_par_défaut de m, Argent.arrondi_par_excès de m (à l'euro).
   Décimal.troncature de d ; Décimal.arrondi_par_excès de d.
   Date.accès_année de d ; Date.dernier_jour_du_mois de d ; Date.soustraction_arrondi_inférieur de d, 1 mois ; Date.est_assez_âgé_arrondi_inférieur de naissance, 18 an, jour. Nombre de jours : entier de ((fin - début) / 1 jour).
+- Le type durée de Catala ne représente que les unités de calendrier (jour, mois, an), pas l'heure ni la minute. Ne transforme jamais 24 heures en un jour civil. Pour une durée infrajournalière, reçois une quantité exacte dans l'unité fixée par la fiche (p. ex. entier en minutes), ou des instants sur une même échelle de temps explicitée. Si l'interface ne permet pas de distinguer les instants qui changent le droit, utilise alerte_fiche.
 - Une durée négative s'écrit avec une soustraction de date. Il n'existe pas de calendrier des jours ouvrés : reçois la date ou la liste des jours en entrée.
 - Pas de fonction dans une règle : mets le calcul dans une variable interne, une par étape.
 - Commentaire : # texte. Aucune chaîne de caractères n'existe.`
@@ -311,7 +313,7 @@ const texteDeclaration = (d: Declaration) => [d.types, d.champ.join('\n')].filte
 
 const REGLES_TESTS = [
   '- tests : nom (court et unique), sens (pourquoi ce résultat), mesures (bornes essayées), entrees et resultats, avec des valeurs écrites en Catala entre guillemets.',
-  '  Une entrée optionnelle omise vaut Absent. La date d’application est ajoutée par le serveur.',
+  '  Une entrée optionnelle omise vaut Absent. Renommer les tests ou changer seulement la date_d_application ne crée pas une autre situation. Pour un domaine fini, écris les valeurs littérales (vrai, faux, Absent, Présent contenu …, variante).',
   '  Couvre : le cas courant, chaque borne (juste avant, exactement, juste après), une donnée inconnue, un cas hors champ et chaque exception.',
   '  Calcule le résultat attendu à la main depuis le texte, avant de regarder une règle.',
 ]
@@ -345,7 +347,10 @@ export function texteTraduction(
       ? `TÂCHE : écrire des tests pour l'article ${source.num ?? source.legiarti}. Un autre agent a écrit le programme ; tu ne le vois pas, exprès.`
       : `TÂCHE : écrire en Catala les règles de l'article ${source.num ?? source.legiarti}.`,
     source.sections.length ? `Place dans le code : ${source.sections.join(' > ')}` : '',
-    `Version du ${source.dateDebut}.`,
+    `Version LEGI ${source.legiarti}, du ${source.dateDebut}${source.dateFin && source.dateFin !== LEGI_OPEN_END ? ` au ${source.dateFin} exclu` : ', sans date de fin connue'}.`,
+    contrat.declaration.entrees.some((e) => e.nom === 'date_d_application')
+      ? `DATE DES TESTS : si date_d_application est omise, le serveur ajoute |${source.dateDebut}|. Pour tester une autre date d’application, écris-la explicitement dans entrees, au sein de cette version. La date d’observation, les faits datés et leurs heures sont des entrées distinctes ; ne suppose pas que le test s’exécute à la date du jour.`
+      : 'Cette ancienne interface ne déclare pas date_d_application : le serveur ne peut pas imposer sa borne de version dans le programme.',
     reprise
       ? `\nREPRISE : une traduction est déjà publiée, et la tienne la remplace.${reprise.motif ? ` Défaut signalé, à vérifier contre le texte : ${reprise.motif}` : ''}`
       : '',
@@ -369,7 +374,7 @@ export function texteTraduction(
   const demande =
     etape.genre === 'tester'
       ? [
-          'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire". "formulaire" contient "tests" (quatre au moins), sans programme :',
+          `RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire". "formulaire" contient "tests" (au moins ${minimumTests(contrat.declaration, true)} situations d’entrée différentes), sans programme :`,
           ...REGLES_TESTS,
           ALERTE,
         ]
@@ -381,6 +386,7 @@ export function texteTraduction(
           '  Suis la « Lecture des règles » de l’analyse quand elle est écrite : hors champ établi, puis réponse certaine, puis « donnée manquante », puis « à qualifier ». Écris un test pour chaque témoin qui a un équivalent dans cet article :',
           ...TEMOINS.map((t) => `  - ${t}`),
           '  Une donnée inconnue ne vaut jamais « non ». Si sa valeur peut changer l’issue, rends la variante « donnée manquante » de l’interface. Sinon, garde la réponse certaine.',
+          `- Au moins ${minimumTests(contrat.declaration, false)} situations d’entrée différentes pour les tests. Si le domaine est fini et plus petit que le seuil habituel, couvre-le en entier.`,
           ...REGLES_TESTS,
           ALERTE,
         ]

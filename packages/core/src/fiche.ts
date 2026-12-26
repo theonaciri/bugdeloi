@@ -7,7 +7,14 @@
  * erreur de compréhension reste possible : la seconde lecture et la relecture s'en chargent.
  */
 import { CODES, legifranceArticleUrl, normalizeLegalText } from './legi.ts'
-import { articlesNommes, type Cible, estCitee, resoudre, subdivisionTemporelleALire } from './renvois.ts'
+import {
+  articlesNommes,
+  type Cible,
+  citationsLitterales,
+  estCitee,
+  resoudre,
+  subdivisionTemporelleALire,
+} from './renvois.ts'
 
 /**
  * `effet` : le passage change le droit sans rien calculer (obligation, assimilation, extension à d'autres personnes…).
@@ -768,7 +775,7 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
       if (!estCitee(texte, a))
         refuse(
           'EFFET_INVALIDE',
-          `${ou} : « ${a} » n'est pas dans ${e.segment}. Recopie les dispositions visées telles que le texte les nomme.`,
+          `${ou} : « ${a} » n'est pas dans ${e.segment}. Recopie les dispositions visées telles que le texte les nomme, y compris la formule groupée. Formulations reconnues : ${JSON.stringify(citationsLitterales(texte))}.`,
         )
   }
   for (const s of form.segments)
@@ -782,7 +789,7 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
       if (oublies.length > 0)
         refuse(
           'EFFET_INCOMPLET',
-          `${s.id} nomme aussi ${oublies.join(', ')} : ajoute ces dispositions dans "articles" d'un effet, telles que le texte les écrit.`,
+          `${s.id} nomme aussi ${oublies.join(', ')} : ajoute ces dispositions dans "articles" d'un effet, telles que le texte les écrit. Formulations reconnues : ${JSON.stringify(citationsLitterales(texteSegment.get(s.id) ?? ''))}.`,
         )
     }
   return erreurs
@@ -840,11 +847,37 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
   for (const s of form.structures)
     if (s.champs.length === 0) refuse('STRUCTURE_VIDE', `La structure « ${s.nom} » n'a aucun champ.`)
   const choix = `booléen, argent, entier, décimal, date, durée, fait_date${connus.size ? `, ${[...connus].join(', ')}` : ''} (précédé de « liste » si besoin)`
-  const verifieType = (ou: string, type: string, interdit?: string) => {
+  const verifieType = (
+    ou: string,
+    type: string,
+    interdit?: string,
+    champ?: { nom: string; sens: string },
+  ) => {
     const lu = lireType(type, connus)
     if (!lu) refuse('TYPE_INVALIDE', `${ou} : type « ${type || '(vide)'} » inconnu. Choix : ${choix}.`)
     else if (interdit && lu.base === interdit)
       refuse('TYPE_RECURSIF', `${ou} : « ${interdit} » ne peut pas se contenir lui-même.`)
+    if (lu && champ) {
+      const infrajour = /(?:^|_)(?:heures?|minutes?|secondes?)(?:_|$)/iu.test(nomVariable(champ.nom))
+      const unite =
+        /^\s*(?:(?:le|la|un|une)\s+)?(?:nombre|quantité|durée)\s+(?:exacte?\s+)?(?:d['’]|en\s+)(?:heures?|minutes?|secondes?)\b/iu.test(
+          champ.sens,
+        )
+      if (lu.base === 'durée' && (infrajour || unite))
+        refuse(
+          'DUREE_INFRAJOUR',
+          `${ou} : le type durée Catala ne représente pas l’heure, la minute ni la seconde. Déclare une quantité entière ou décimale avec l’unité exacte dans sens ; ne convertis pas en jour civil.`,
+        )
+      if (
+        (lu.base === 'date' || lu.base === FAIT_DATE) &&
+        (/^\s*(?:la\s+)?date\s+et\s+heure/iu.test(champ.sens) ||
+          /(?:^|_)date_et_heure(?:_|$)/iu.test(nomVariable(champ.nom)))
+      )
+        refuse(
+          'DUREE_INFRAJOUR',
+          `${ou} : le type ${type} ne contient pas l’heure. Déclare les faits et instants sur une échelle commune, ou explicite une donnée d’appréciation si elle seule est légalement disponible.`,
+        )
+    }
   }
   const noms = new Set<string>()
   for (const [liste, champs] of [
@@ -857,7 +890,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
       else if (nomReserve(c.nom)) refuse('NOM_RESERVE', motReserve(c.nom))
       else if (noms.has(nom)) refuse('NOM_DOUBLE', `« ${nom} » est donné deux fois.`)
       noms.add(nom)
-      verifieType(`${liste} ${c.nom}`, c.type)
+      verifieType(`${liste} ${c.nom}`, c.type, undefined, c)
       if (c.sens.length < 10)
         refuse(
           'SENS_VIDE',
@@ -865,7 +898,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
         )
     }
   for (const e of form.enumerations)
-    for (const v of e.variantes) if (v.type) verifieType(`variante ${v.nom}`, v.type, nomType(e.nom))
+    for (const v of e.variantes) if (v.type) verifieType(`variante ${v.nom}`, v.type, nomType(e.nom), v)
   for (const s of form.structures) {
     const deja = new Set<string>()
     for (const c of s.champs) {
@@ -875,7 +908,7 @@ export function controler(form: FicheForm, segments: Segment[], mesures: Mesure[
       else if (deja.has(nom))
         refuse('NOM_DOUBLE', `Le champ « ${nom} » est donné deux fois dans la structure « ${s.nom} ».`)
       deja.add(nom)
-      verifieType(`champ ${s.nom}.${c.nom}`, c.type, nomType(s.nom))
+      verifieType(`champ ${s.nom}.${c.nom}`, c.type, nomType(s.nom), c)
     }
   }
 
@@ -1165,7 +1198,7 @@ export function rendre(
     provenance: string
     /** Fiche qui en remplace une autre : version à écrire et défaut corrigé. */
     revision?: { version: number; motif: string }
-    /** Tous les articles en vigueur que LEGI rattache à ce texte. Absent : aucune disposition visée n'est résolue. */
+    /** Les versions réellement visées par les liens LEGI. Absent : aucune disposition visée n’est résolue. */
     cibles?: Cible[]
   },
 ): FicheRendue {
@@ -1305,8 +1338,15 @@ export function rendre(
         const texte = segments.find((s) => s.id === e.segment)?.texte ?? ''
         const cibles = articlesNommes(a).map((n) => {
           const cible = resoudre(n, texte, source.textId, options.cibles ?? [])
-          if (cible && subdivisionTemporelleALire(n, texte, source.dateDebut, cible.dateDebut))
+          if (cible?.integriteIncertaine)
+            return `${n} : renvoi non résolu (empreinte ou texte de ${cible.legiarti} incohérent)`
+          if (
+            cible &&
+            subdivisionTemporelleALire(n, texte, source.dateDebut, cible.dateProjection ?? cible.dateDebut)
+          )
             return n + ' : renvoi non résolu (identité temporelle de subdivision à vérifier)'
+          if (cible?.horsProjection)
+            return `${n} : renvoi non résolu (lien LEGI vers ${cible.legiarti}, version du ${cible.dateDebut ?? 'jour inconnu'}, ${cible.projectionIncertaine ? 'validité à la projection inconnue' : 'non en vigueur à la projection'})`
           return cible
             ? `${cible.num} = ${cible.legiarti}${cible.dateDebut ? `, version du ${cible.dateDebut}` : ''}`
             : `${n} : renvoi non résolu`

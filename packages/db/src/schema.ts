@@ -352,7 +352,7 @@ export const DESK_RELEASE_REASONS = [
   'other',
 ] as const
 
-/** Article en vigueur dont dépend une analyse, en extrait. */
+/** Article lié à une analyse, en extrait ; une projection ne remplace jamais la version citée. */
 export interface ArticleLie {
   legiarti: string
   num: string
@@ -362,8 +362,15 @@ export interface ArticleLie {
   texte: string
   /** `cite` : l'article y renvoie. `voisin` : un article de la même section renvoie à lui. */
   lien: 'cite' | 'voisin'
-  /** Version que vise le lien LEGI, quand ce n'est pas celle en vigueur. */
+  /** Cible effective du lien LEGI lorsqu'elle diffère de l'extrait, notamment une projection. */
   vise?: string
+  dateFin?: string | null
+  enVigueur?: boolean | null
+  integriteIncertaine?: boolean
+  /** Cible officielle non chargée : aucune empreinte ni aucun extrait disponible. */
+  cibleNonChargee?: boolean
+  /** Présent uniquement pour un autre texte de même numéro ; pas nécessairement la même lignée. */
+  projection?: 'meme_lignee' | 'identite_incertaine'
 }
 
 export type DeskLeaseContext = {

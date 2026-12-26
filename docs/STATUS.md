@@ -47,6 +47,8 @@
 
 ## Journal des décisions
 
+- 25/12/2026 · OpenAI · Retours Antigravity au guichet : date d’application des tests annoncée, dates hors version refusées, minimum de tests borné par le domaine fini avec situations distinctes, listes littérales de renvois proposées par le parseur, heures/minutes/secondes traitées explicitement sans arrondi en jours. Les liens LEGI conservent la version visée et distinguent le contexte courant ; un renvoi historique reste à qualifier. Relecture indépendante et CI attendues.
+
 - Audit du corpus : [banc hors ligne à contexte borné](../replications/audit-corpus/README.md), index de l’export v12 et cas témoins séparés des oracles N3.
 
 - 25/12/2026 · OpenAI · Guichet universel proposé : aucun filtrage des tâches par nom de modèle, classement facultatif, critiques évaluées sur leurs résultats. Les propositions externes compilées peuvent être visibles en brouillon `reception/` non fusionnable ; l'admission au train reste conditionnée aux tests indépendants et à la relecture. Les baux de classement déjà remis restent lisibles. En attente de validation CI et de revue indépendante.

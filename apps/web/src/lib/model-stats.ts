@@ -145,6 +145,10 @@ export function summarize(rows: readonly ModelRow[], group: StepGroup | 'all'): 
 
 /** Ce que veut dire un refus, pour un lecteur qui ne connaît pas les codes internes. */
 export const ERROR_LABELS: Record<string, string> = {
+  DATE_TEST_HORS_VERSION: 'Date d’application du test hors version légale',
+  DUREE_INFRAJOUR: 'Durée ou instant infrajournalier incompatible avec le type déclaré',
+  TEST_PROGRAMME_INTERDIT: 'Programme déposé par un testeur à l’aveugle',
+  TESTS_INSUFFISANTS: 'Nombre de situations d’essai distinctes insuffisant',
   RELECTURE: 'Défaut trouvé par la relecture avant fusion',
   CRITIQUE: 'Défaut trouvé par une autre IA',
   CI: 'Contrôle automatique du dépôt en échec',

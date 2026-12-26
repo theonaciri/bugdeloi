@@ -122,7 +122,13 @@ import {
   texteTraduction,
   traductionPubliee,
 } from './travail-traduction.ts'
-import { CLASSE_CALCULABLE, CLASSES_SANS_CALCUL, texteClassement, texteTri } from './travail-tri.ts'
+import {
+  CLASSE_CALCULABLE,
+  CLASSES_SANS_CALCUL,
+  formulationsEffets,
+  texteClassement,
+  texteTri,
+} from './travail-tri.ts'
 
 const readWrite = { accessMode: 'read write' } as const
 const now = sql`statement_timestamp()`
@@ -333,11 +339,13 @@ export function texteTache(
     CLASSE_CALCULABLE,
     '  appreciation = dépend d’une notion non définie (« motif légitime ») : reçois-la dans une entrée dont le nom commence par « appréciation_ », et écris une règle qui cite ce segment. ',
     ...CLASSES_SANS_CALCUL,
+    ...formulationsEffets(segments),
     `- mesures : chaque mesure, avec son usage (${USAGES.join(' | ')}) et une explication.`,
     peutEtreSansCalcul
       ? '- Si aucun segment n’est calculable ou appreciation, segments, mesures et effets suffisent : laisse les autres listes vides, exemples compris.'
       : '',
     '- entrees et resultats : nom, type, sens. Types : booléen, argent, entier, décimal, date, durée, fait_date, « liste TYPE », ou un type que tu déclares.',
+    '  Une date est un jour civil, et une durée Catala ne représente que jour, mois, an. Pour les heures, minutes, secondes, reçois une quantité exacte (entier ou décimal) avec une unité fixe documentée ; ou des instants sur une échelle commune. Ne divise jamais silencieusement des heures par 24 et ne remplace pas un délai de 24 h par une date : distingue deux événements du même jour à des heures opposées et teste la borne exacte. S’il manque l’heure, rends donnée manquante ou à qualifier selon le texte.',
     '  fait_date = un événement daté : il gère seul quatre états, à traiter tous dans les règles : accompli à une date ; non accompli ; accompli, date inconnue ; on ignore s’il a eu lieu.',
     '  Un taux ou un pourcentage est un décimal en fraction : 80 % s’écrit 0,8. Écris l’unité de chaque nombre dans « sens ».',
     '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
@@ -1898,7 +1906,7 @@ async function controlerEtDeposer(database: Db, bail: string, formulaire: unknow
         ? []
         : publies
   const erreurs = [
-    ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle),
+    ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle, source),
     ...testsPerdus(form, attendus),
   ]
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))

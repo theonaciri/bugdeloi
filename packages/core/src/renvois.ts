@@ -40,6 +40,22 @@ export function articlesNommes(texte: string): string[] {
   ]
 }
 
+/** Formulations littérales admises par le même contrôle, en conservant les groupes et les plages.
+ * Elles aident à remplir articles sans inventer un préfixe ou développer une plage.
+ */
+export function citationsLitterales(texte: string): string[] {
+  const t = propre(texte)
+  const groupes = [...t.matchAll(LISTE), ...t.matchAll(SEUL)]
+  const separees = [...t.matchAll(PREFIXEE)].filter(
+    (m) => !groupes.some((g) => m.index >= g.index && m.index < g.index + g[0].length),
+  )
+  return [
+    ...new Set(
+      [...groupes.map((g) => g[1] ?? ''), ...separees.map((m) => m[0])].filter((v) => v && estCitee(t, v)),
+    ),
+  ]
+}
+
 const echapper = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** Même texte, aux espaces, points de préfixe, apostrophes et majuscules près. */
 const uniforme = (t: string) =>
@@ -59,13 +75,21 @@ export function estCitee(texte: string, citation: string): boolean {
   )
 }
 
-/** Article en vigueur que LEGI rattache au texte lu. */
+/** Version que LEGI rattache effectivement au texte lu. */
 export interface Cible {
   legiarti: string
   num: string
   textId: string
   code: string
   dateDebut: string | null
+  /** Le lien ne vise pas une version en vigueur : aucun remplacement de l’identité n’est affirmé. */
+  horsProjection?: boolean
+  projectionIncertaine?: boolean
+  integriteIncertaine?: boolean
+  /** Lien officiel vers une cible non chargée ; num éventuel provenant du lien, pas du texte. */
+  cibleNonChargee?: boolean
+  /** Date du texte courant uniquement lorsqu’un lien de versions le rattache sans ambiguïté à la cible. */
+  dateProjection?: string | null
 }
 
 /** Mots qui peuvent suivre le nom complet d'un code. Tout autre mot peut le prolonger : « code du travail maritime ». */
@@ -81,7 +105,17 @@ const TEXTE_PASSE = /rédaction|version|en vigueur (?:au|avant|jusqu)|antérieur
  * Une identité fausse serait pire qu'un renvoi non résolu.
  */
 export function resoudre(cle: string, texte: string, textId: string, cibles: Cible[]): Cible | null {
-  const lues = cibles.filter((c) => articlesNommes(c.num)[0] === cle)
+  // Sans numéro exploitable, une cible manquante peut désigner n'importe lequel des articles cités.
+  // Un numéro différent, explicitement fourni par le lien, ne rend pas ce renvoi ambigu.
+  if (
+    cibles.some((c) => {
+      if (!c.cibleNonChargee) return false
+      const nums = articlesNommes(c.num)
+      return nums.length !== 1 || nums.includes(cle)
+    })
+  )
+    return null
+  const lues = cibles.filter((c) => !c.cibleNonChargee && articlesNommes(c.num)[0] === cle)
   const [cible] = lues
   const t = propre(texte)
   const bas = t.toLowerCase()
