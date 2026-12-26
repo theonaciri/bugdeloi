@@ -1,0 +1,522 @@
+#### Article D423-16|LEGIARTI000018260991
+
+En l'absence de l'accord prévu à l'article L. 423-23, l'assistant maternel qui a plusieurs employeurs peut fixer lui-même quatre semaines de ses congés pendant la période du 1er mai au 31 octobre de l'année, et une semaine en hiver à condition d'en prévenir ses employeurs au plus tard le 1er mars de l'année considérée.
+
+Interface `CongésAssistantMaternelD423_16@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PréventionEmployeursD423_16:
+  -- PréventionFaiteLeD423_16 contenu date
+  -- PréventionNonFaiteD423_16
+  -- PréventionDateInconnueD423_16
+  -- PréventionExistenceInconnueD423_16
+
+déclaration énumération LectureConditionPréventionD423_16:
+  -- ConditionPréventionHiverSeulementD423_16
+  -- ConditionPréventionCinqSemainesD423_16
+
+déclaration énumération CongésÉtéD423_16:
+  -- CongésÉtéFixablesD423_16 contenu durée
+  -- CongésÉtéConditionNonRemplieD423_16
+  -- CongésÉtéHorsChampD423_16
+  -- CongésÉtéDonnéeInconnueD423_16
+  -- CongésÉtéÀQualifierD423_16
+
+déclaration énumération CongésHiverD423_16:
+  -- CongésHiverFixablesD423_16 contenu durée
+  -- CongésHiverConditionNonRemplieD423_16
+  -- CongésHiverHorsChampD423_16
+  -- CongésHiverDonnéeInconnueD423_16
+
+déclaration champ d'application CongésAssistantMaternelD423_16:
+  entrée date_d_application contenu date
+  entrée année_considerée contenu entier
+  entrée absence_accord_L423_23 contenu optionnel de booléen
+  entrée plusieurs_employeurs contenu optionnel de booléen
+  entrée prévention_des_employeurs contenu PréventionEmployeursD423_16
+  entrée appréciation_lecture_condition_de_prévention contenu optionnel de LectureConditionPréventionD423_16
+  résultat congés_d_été contenu CongésÉtéD423_16
+  résultat congés_d_hiver contenu CongésHiverD423_16
+  résultat début_période_d_été contenu optionnel de date
+  résultat fin_période_d_été contenu optionnel de date
+  résultat date_limite_de_prévention contenu optionnel de date
+  interne écart_années contenu entier
+  interne limite_prévention contenu date
+  interne portée_hors_champ contenu booléen
+  interne portée_inconnue contenu booléen
+  interne prévention_à_temps contenu booléen
+  interne prévention_tardive_ou_non_faite contenu booléen
+
+champ d'application CongésAssistantMaternelD423_16:
+  # Article D423-16, LEGIARTI000018260991 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-16, A1 : Écart entre l'année considérée et 2008, année de la version, pour construire les dates énoncées dans l'année considérée.
+  définition écart_années égal à
+    année_considerée - 2008
+
+  # Article D423-16, A1 : Prévenir au plus tard le 1er mars de l'année considérée.
+  définition limite_prévention égal à
+    Date.ajout_arrondi_inférieur de |2008-03-01|, (écart_années * 1 an)
+
+  # Article D423-16, A1 : Accord L423-23 établi ou employeur unique établi : la faculté ne s'applique pas, un seul de ces faits suffit.
+  définition portée_hors_champ égal à
+    absence_accord_L423_23 = Présent contenu faux ou plusieurs_employeurs = Présent contenu faux
+
+  # Article D423-16, A1 : Sans exclusion établie, absence d'accord ou pluralité inconnue laisse la portée indéterminée.
+  définition portée_inconnue égal à
+    non portée_hors_champ et (absence_accord_L423_23 = Absent ou plusieurs_employeurs = Absent)
+
+  # Article D423-16, A1 : Prévention faite au plus tard le 1er mars inclus.
+  définition prévention_à_temps égal à
+    selon prévention_des_employeurs sous forme
+    -- PréventionFaiteLeD423_16 contenu d : d <= limite_prévention
+    -- n'importe quel : faux
+
+  # Article D423-16, A1 : Prévention faite après le 1er mars ou établie non faite : condition non remplie.
+  définition prévention_tardive_ou_non_faite égal à
+    selon prévention_des_employeurs sous forme
+    -- PréventionFaiteLeD423_16 contenu d : d > limite_prévention
+    # Article D423-16, A1 : Prévention faite après le 1er mars ou établie non faite : condition non remplie.
+    -- PréventionNonFaiteD423_16 : vrai
+    -- n'importe quel : faux
+
+  # Article D423-16, A1 : Quatre semaines (28 jours) entre le 1er mai et le 31 octobre ; la condition de prévention ne les atteint que sous la lecture cinq semaines, et sans lecture choisie elles sont à qualifier dès que la prévention n'est pas établie à temps.
+  définition congés_d_été égal à
+    si portée_hors_champ alors CongésÉtéHorsChampD423_16
+    sinon si portée_inconnue alors CongésÉtéDonnéeInconnueD423_16
+    # Article D423-16, A1 : Quatre semaines (28 jours) entre le 1er mai et le 31 octobre ; la condition de prévention ne les atteint que sous la lecture cinq semaines, et sans lecture choisie elles sont à qualifier dès que la prévention n'est pas établie à temps.
+    sinon si appréciation_lecture_condition_de_prévention = Présent contenu ConditionPréventionHiverSeulementD423_16 alors CongésÉtéFixablesD423_16 contenu 28 jour
+    sinon si appréciation_lecture_condition_de_prévention = Présent contenu ConditionPréventionCinqSemainesD423_16 alors (si prévention_à_temps alors CongésÉtéFixablesD423_16 contenu 28 jour sinon si prévention_tardive_ou_non_faite alors CongésÉtéConditionNonRemplieD423_16 sinon CongésÉtéDonnéeInconnueD423_16)
+    sinon si prévention_à_temps alors CongésÉtéFixablesD423_16 contenu 28 jour
+    # Article D423-16, A1 : Quatre semaines (28 jours) entre le 1er mai et le 31 octobre ; la condition de prévention ne les atteint que sous la lecture cinq semaines, et sans lecture choisie elles sont à qualifier dès que la prévention n'est pas établie à temps.
+    sinon CongésÉtéÀQualifierD423_16
+
+  # Article D423-16, A1 : Une semaine (7 jours) en hiver à condition de prévenir au plus tard le 1er mars ; prévention inconnue, donnée inconnue, jamais condition non remplie par défaut.
+  définition congés_d_hiver égal à
+    si portée_hors_champ alors CongésHiverHorsChampD423_16
+    sinon si portée_inconnue alors CongésHiverDonnéeInconnueD423_16
+    # Article D423-16, A1 : Une semaine (7 jours) en hiver à condition de prévenir au plus tard le 1er mars ; prévention inconnue, donnée inconnue, jamais condition non remplie par défaut.
+    sinon si prévention_à_temps alors CongésHiverFixablesD423_16 contenu 7 jour
+    sinon si prévention_tardive_ou_non_faite alors CongésHiverConditionNonRemplieD423_16
+    sinon CongésHiverDonnéeInconnueD423_16
+
+  # Article D423-16, A1 : Début de la période d'été : 1er mai de l'année considérée, seulement si la portée est établie.
+  définition début_période_d_été égal à
+    si portée_hors_champ ou portée_inconnue alors Absent sinon Présent contenu (Date.ajout_arrondi_inférieur de |2008-05-01|, (écart_années * 1 an))
+
+  # Article D423-16, A1 : Fin de la période d'été : 31 octobre de l'année considérée, seulement si la portée est établie.
+  définition fin_période_d_été égal à
+    si portée_hors_champ ou portée_inconnue alors Absent sinon Présent contenu (Date.ajout_arrondi_inférieur de |2008-10-31|, (écart_années * 1 an))
+
+  # Article D423-16, A1 : Date limite de prévention : 1er mars de l'année considérée, seulement si la portée est établie.
+  définition date_limite_de_prévention égal à
+    si portée_hors_champ ou portée_inconnue alors Absent sinon Présent contenu limite_prévention
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16PréventionLe1erMarsLectureAbsente:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16PréventionLe1erMarsLectureAbsente:
+  # Cas d'essai synthétique (Article D423-16) : Au plus tard le 1er mars inclus : à temps, les deux lectures concordent, 28 jours et 7 jour fixables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-01|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverFixablesD423_16 contenu 7 jour))
+  assertion (cas.congés_d_été = (CongésÉtéFixablesD423_16 contenu 28 jour))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16Prévention28Février:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16Prévention28Février:
+  # Cas d'essai synthétique (Article D423-16) : La veille de la limite : à temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-02-28|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverFixablesD423_16 contenu 7 jour))
+  assertion (cas.congés_d_été = (CongésÉtéFixablesD423_16 contenu 28 jour))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16Prévention2MarsLectureAbsente:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16Prévention2MarsLectureAbsente:
+  # Cas d'essai synthétique (Article D423-16) : Tardive d'un jour : hiver condition non remplie, été à qualifier car les lectures divergent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-02|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverConditionNonRemplieD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéÀQualifierD423_16))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16Prévention2MarsHiverSeulement:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16Prévention2MarsHiverSeulement:
+  # Cas d'essai synthétique (Article D423-16) : Lecture hiver seulement : l'été reste fixable malgré la prévention tardive.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-02|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Présent contenu ConditionPréventionHiverSeulementD423_16
+  assertion (cas.congés_d_hiver = (CongésHiverConditionNonRemplieD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéFixablesD423_16 contenu 28 jour))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16Prévention2MarsCinqSemaines:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16Prévention2MarsCinqSemaines:
+  # Cas d'essai synthétique (Article D423-16) : Lecture cinq semaines : la tardiveté fait tomber aussi l'été.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-02|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Présent contenu ConditionPréventionCinqSemainesD423_16
+  assertion (cas.congés_d_hiver = (CongésHiverConditionNonRemplieD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéConditionNonRemplieD423_16))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16PréventionNonFaiteLectureAbsente:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16PréventionNonFaiteLectureAbsente:
+  # Cas d'essai synthétique (Article D423-16) : Prévention établie non faite : hiver non remplie, été à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionNonFaiteD423_16
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverConditionNonRemplieD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéÀQualifierD423_16))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16PréventionNonFaiteHiverSeulement:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16PréventionNonFaiteHiverSeulement:
+  # Cas d'essai synthétique (Article D423-16) : Lecture hiver seulement : été fixable sans prévention.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionNonFaiteD423_16
+  définition cas.appréciation_lecture_condition_de_prévention égal à Présent contenu ConditionPréventionHiverSeulementD423_16
+  assertion (cas.congés_d_hiver = (CongésHiverConditionNonRemplieD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéFixablesD423_16 contenu 28 jour))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16PréventionDateInconnue:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16PréventionDateInconnue:
+  # Cas d'essai synthétique (Article D423-16) : Prévention faite sans date : impossible de vérifier le 1er mars, hiver inconnue et été à qualifier sans lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionDateInconnueD423_16
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverDonnéeInconnueD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéÀQualifierD423_16))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16PréventionExistenceInconnueCinqSemaines:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16PréventionExistenceInconnueCinqSemaines:
+  # Cas d'essai synthétique (Article D423-16) : Lecture cinq semaines et prévention inconnue : les deux fractions sont en donnée inconnue, jamais non remplies par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionExistenceInconnueD423_16
+  définition cas.appréciation_lecture_condition_de_prévention égal à Présent contenu ConditionPréventionCinqSemainesD423_16
+  assertion (cas.congés_d_hiver = (CongésHiverDonnéeInconnueD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéDonnéeInconnueD423_16))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AccordExiste:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AccordExiste:
+  # Cas d'essai synthétique (Article D423-16) : Accord L423-23 établi : faculté hors champ, dates absentes, même si la pluralité est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu faux
+  définition cas.plusieurs_employeurs égal à Absent
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-01|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverHorsChampD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéHorsChampD423_16))
+  assertion (cas.fin_période_d_été = (Absent))
+  assertion (cas.début_période_d_été = (Absent))
+  assertion (cas.date_limite_de_prévention = (Absent))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16UnSeulEmployeur:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16UnSeulEmployeur:
+  # Cas d'essai synthétique (Article D423-16) : Pas plusieurs employeurs : hors champ même si l'absence d'accord est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Absent
+  définition cas.plusieurs_employeurs égal à Présent contenu faux
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-01|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverHorsChampD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéHorsChampD423_16))
+  assertion (cas.fin_période_d_été = (Absent))
+  assertion (cas.début_période_d_été = (Absent))
+  assertion (cas.date_limite_de_prévention = (Absent))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AbsenceAccordInconnue:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AbsenceAccordInconnue:
+  # Cas d'essai synthétique (Article D423-16) : Portée non établie : donnée inconnue pour les deux fractions, dates absentes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Absent
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-01|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverDonnéeInconnueD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéDonnéeInconnueD423_16))
+  assertion (cas.fin_période_d_été = (Absent))
+  assertion (cas.début_période_d_été = (Absent))
+  assertion (cas.date_limite_de_prévention = (Absent))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16PluralitéInconnue:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16PluralitéInconnue:
+  # Cas d'essai synthétique (Article D423-16) : Pluralité d'employeurs inconnue : portée indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Absent
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-01|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverDonnéeInconnueD423_16))
+  assertion (cas.congés_d_été = (CongésÉtéDonnéeInconnueD423_16))
+  assertion (cas.fin_période_d_été = (Absent))
+  assertion (cas.début_période_d_été = (Absent))
+  assertion (cas.date_limite_de_prévention = (Absent))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16Année2027DatesDécalées:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16Année2027DatesDécalées:
+  # Cas d'essai synthétique (Article D423-16) : Année considérée 2027 : période 1er mai au 31 octobre 2027, limite 1er mars 2027, prévention ce jour-là à temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2027
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2027-03-01|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_hiver = (CongésHiverFixablesD423_16 contenu 7 jour))
+  assertion (cas.congés_d_été = (CongésÉtéFixablesD423_16 contenu 28 jour))
+  assertion (cas.fin_période_d_été = (Présent contenu |2027-10-31|))
+  assertion (cas.début_période_d_été = (Présent contenu |2027-05-01|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2027-03-01|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveuglePreventionATempsFractionFixable:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveuglePreventionATempsFractionFixable:
+  # Cas d'essai synthétique (Article D423-16) : Accord absent, plusieurs employeurs, prévention le 2026-02-20 (avant le 1er mars) : été et hiver fixables, dates de l'année 2026. Quatre semaines = 28 jours, une semaine = 7 jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-02-20|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_été = (CongésÉtéFixablesD423_16 contenu 28 jour))
+  assertion (cas.congés_d_hiver = (CongésHiverFixablesD423_16 contenu 7 jour))
+  assertion (cas.début_période_d_été = (Présent contenu |2026-05-01|))
+  assertion (cas.fin_période_d_été = (Présent contenu |2026-10-31|))
+  assertion (cas.date_limite_de_prévention = (Présent contenu |2026-03-01|))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveuglePreventionLe1erMarsBorne:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveuglePreventionLe1erMarsBorne:
+  # Cas d'essai synthétique (Article D423-16) : Prévention le 1er mars : limite incluse, à temps, été et hiver fixables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-01|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_été = (CongésÉtéFixablesD423_16 contenu 28 jour))
+  assertion (cas.congés_d_hiver = (CongésHiverFixablesD423_16 contenu 7 jour))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveuglePrevention2MarsLectureHiverSeulement:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveuglePrevention2MarsLectureHiverSeulement:
+  # Cas d'essai synthétique (Article D423-16) : Prévention le 2 mars, tardive ; lecture « hiver seulement » : été fixable, hiver non rempli.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-02|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Présent contenu ConditionPréventionHiverSeulementD423_16
+  assertion (cas.congés_d_été = (CongésÉtéFixablesD423_16 contenu 28 jour))
+  assertion (cas.congés_d_hiver = (CongésHiverConditionNonRemplieD423_16))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveuglePrevention2MarsLectureCinqSemaines:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveuglePrevention2MarsLectureCinqSemaines:
+  # Cas d'essai synthétique (Article D423-16) : Prévention le 2 mars, tardive ; lecture « cinq semaines » : été et hiver non remplis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-02|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Présent contenu ConditionPréventionCinqSemainesD423_16
+  assertion (cas.congés_d_été = (CongésÉtéConditionNonRemplieD423_16))
+  assertion (cas.congés_d_hiver = (CongésHiverConditionNonRemplieD423_16))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveuglePrevention2MarsSansLecture:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveuglePrevention2MarsSansLecture:
+  # Cas d'essai synthétique (Article D423-16) : Prévention le 2 mars sans lecture choisie : l'été reste à qualifier, l'hiver n'est pas rempli.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-03-02|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_été = (CongésÉtéÀQualifierD423_16))
+  assertion (cas.congés_d_hiver = (CongésHiverConditionNonRemplieD423_16))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveugleAccordExisteHorsChamp:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveugleAccordExisteHorsChamp:
+  # Cas d'essai synthétique (Article D423-16) : Un accord L. 423-23 existe : hors champ de la faculté, toutes les dates sont absentes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu faux
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionNonFaiteD423_16
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_été = (CongésÉtéHorsChampD423_16))
+  assertion (cas.congés_d_hiver = (CongésHiverHorsChampD423_16))
+  assertion (cas.début_période_d_été = (Absent))
+  assertion (cas.fin_période_d_été = (Absent))
+  assertion (cas.date_limite_de_prévention = (Absent))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveugleEmployeurUniqueHorsChamp:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveugleEmployeurUniqueHorsChamp:
+  # Cas d'essai synthétique (Article D423-16) : Un seul employeur : hors champ, même si l'absence d'accord n'est pas reçue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Absent
+  définition cas.plusieurs_employeurs égal à Présent contenu faux
+  définition cas.prévention_des_employeurs égal à PréventionNonFaiteD423_16
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_été = (CongésÉtéHorsChampD423_16))
+  assertion (cas.congés_d_hiver = (CongésHiverHorsChampD423_16))
+  assertion (cas.début_période_d_été = (Absent))
+  assertion (cas.fin_période_d_été = (Absent))
+  assertion (cas.date_limite_de_prévention = (Absent))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveuglePorteeNonRecue:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveuglePorteeNonRecue:
+  # Cas d'essai synthétique (Article D423-16) : Absence d'accord non reçue, plusieurs employeurs : portée inconnue, données inconnues pour l'été et l'hiver.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Absent
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionFaiteLeD423_16 contenu |2026-02-20|
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_été = (CongésÉtéDonnéeInconnueD423_16))
+  assertion (cas.congés_d_hiver = (CongésHiverDonnéeInconnueD423_16))
+  assertion (cas.début_période_d_été = (Absent))
+  assertion (cas.fin_période_d_été = (Absent))
+  assertion (cas.date_limite_de_prévention = (Absent))
+
+#[test]
+déclaration champ d'application TestCongésAssistantMaternelD423_16AveugleExistencePreventionInconnue:
+  cas champ d'application CongésAssistantMaternelD423_16
+
+champ d'application TestCongésAssistantMaternelD423_16AveugleExistencePreventionInconnue:
+  # Cas d'essai synthétique (Article D423-16) : Prévention dont l'existence est inconnue : hiver inconnu, été à qualifier faute de lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.année_considerée égal à 2026
+  définition cas.absence_accord_L423_23 égal à Présent contenu vrai
+  définition cas.plusieurs_employeurs égal à Présent contenu vrai
+  définition cas.prévention_des_employeurs égal à PréventionExistenceInconnueD423_16
+  définition cas.appréciation_lecture_condition_de_prévention égal à Absent
+  assertion (cas.congés_d_été = (CongésÉtéÀQualifierD423_16))
+  assertion (cas.congés_d_hiver = (CongésHiverDonnéeInconnueD423_16))
+
+```
