@@ -52,3 +52,11 @@ Pas commencées.
 20 pièges fabriqués le 26/12/2026, chacun compilé et prouvé différent par un essai du fichier d'origine. La clé reste privée jusqu'à la fin
 des deux lectures ; son empreinte SHA-256 est `29338d4fb5ee991e1feb9561f0df8f26fcb74db3fb9b0136bff181b404fe8679`.
 Première lecture (Anthropic) lancée après l'inscription de cette empreinte. Seconde lecture (OpenAI) à suivre.
+
+**Première lecture terminée le 26/12/2026 (Claude Opus 5.6, effort faible), 6,15 $ au prix public pour 120 programmes.** Elle trouve 19 pièges sur 20.
+Dans l'échantillon, elle annonce une réponse fausse pour 14 traductions sur 100, une abstention de trop pour 3, un manque de couverture pour 6.
+Dix-neuf situations, dans 12 de ces 14 traductions, ont été rejouées avec Catala (`executer.ts`) : le programme répond chaque fois ce que le
+lecteur annonçait. Les deux autres demandent un essai écrit à la main.
+
+**Ce n'est pas encore un taux d'erreur.** L'exécution établit ce que répond le programme, pas ce que le texte exige. La seconde lecture,
+puis l'examen de chaque cas, décident. Certains cas annoncés sont discutables, par exemple une heure que l'interface ne reçoit pas.
