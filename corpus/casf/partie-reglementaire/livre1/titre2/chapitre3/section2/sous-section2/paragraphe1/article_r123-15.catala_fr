@@ -1,0 +1,106 @@
+#### Article R123-15|LEGIARTI000006904998
+
+Ne peuvent siéger au conseil d'administration les personnes qui sont fournisseurs de biens ou de services au centre d'action sociale.
+
+Interface `SiegeConseilAdministrationFournisseur@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération IssueSiegeFournisseur:
+  -- SiegeInterditParCetArticle
+  -- SiegeNonInterditParCetArticle
+  -- StatutFournisseurInconnu
+
+déclaration champ d'application SiegeConseilAdministrationFournisseur:
+  entrée date_d_application contenu date
+  entrée personne_est_fournisseur_de_biens_ou_de_services_au_centre contenu optionnel de booléen
+  résultat issue_siege contenu IssueSiegeFournisseur
+
+champ d'application SiegeConseilAdministrationFournisseur:
+  # Article R123-15, LEGIARTI000006904998 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R123-15, A1 : Fournisseur actuel de biens ou de services au centre : siège interdit par cet article ; non-fournisseur : non interdit par cet article ; statut inconnu : inconnu.
+  définition issue_siege égal à
+    si date_d_application < |2004-10-26| alors SiegeNonInterditParCetArticle
+    sinon (selon personne_est_fournisseur_de_biens_ou_de_services_au_centre sous forme
+      -- Présent contenu f : si f alors SiegeInterditParCetArticle sinon SiegeNonInterditParCetArticle
+      -- Absent : StatutFournisseurInconnu)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSiegeConseilAdministrationFournisseurFournisseurActuel:
+  cas champ d'application SiegeConseilAdministrationFournisseur
+
+champ d'application TestSiegeConseilAdministrationFournisseurFournisseurActuel:
+  # Cas d'essai synthétique (Article R123-15) : Biens ou services, l'un suffit : interdiction.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.personne_est_fournisseur_de_biens_ou_de_services_au_centre égal à Présent contenu vrai
+  assertion (cas.issue_siege = (SiegeInterditParCetArticle))
+
+#[test]
+déclaration champ d'application TestSiegeConseilAdministrationFournisseurNonFournisseur:
+  cas champ d'application SiegeConseilAdministrationFournisseur
+
+champ d'application TestSiegeConseilAdministrationFournisseurNonFournisseur:
+  # Cas d'essai synthétique (Article R123-15) : Ni biens ni services : cet article ne fait pas obstacle.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.personne_est_fournisseur_de_biens_ou_de_services_au_centre égal à Présent contenu faux
+  assertion (cas.issue_siege = (SiegeNonInterditParCetArticle))
+
+#[test]
+déclaration champ d'application TestSiegeConseilAdministrationFournisseurStatutInconnu:
+  cas champ d'application SiegeConseilAdministrationFournisseur
+
+champ d'application TestSiegeConseilAdministrationFournisseurStatutInconnu:
+  # Cas d'essai synthétique (Article R123-15) : Inconnu ne vaut ni interdiction ni absence d'interdiction.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.personne_est_fournisseur_de_biens_ou_de_services_au_centre égal à Absent
+  assertion (cas.issue_siege = (StatutFournisseurInconnu))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestSiegeConseilAdministrationFournisseurAveugleFournisseurPresent:
+  cas champ d'application SiegeConseilAdministrationFournisseur
+
+champ d'application TestSiegeConseilAdministrationFournisseurAveugleFournisseurPresent:
+  # Cas d'essai synthétique (Article R123-15) : La personne fournit des biens ou des services au centre (ou les deux) : le texte lui interdit de siéger.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.personne_est_fournisseur_de_biens_ou_de_services_au_centre égal à Présent contenu vrai
+  assertion (cas.issue_siege = (SiegeInterditParCetArticle))
+
+#[test]
+déclaration champ d'application TestSiegeConseilAdministrationFournisseurAveugleNonFournisseur:
+  cas champ d'application SiegeConseilAdministrationFournisseur
+
+champ d'application TestSiegeConseilAdministrationFournisseurAveugleNonFournisseur:
+  # Cas d'essai synthétique (Article R123-15) : La personne n'est fournisseur ni de biens ni de services : cet article ne fait pas obstacle au siège.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.personne_est_fournisseur_de_biens_ou_de_services_au_centre égal à Présent contenu faux
+  assertion (cas.issue_siege = (SiegeNonInterditParCetArticle))
+
+#[test]
+déclaration champ d'application TestSiegeConseilAdministrationFournisseurAveugleStatutAbsentExplicite:
+  cas champ d'application SiegeConseilAdministrationFournisseur
+
+champ d'application TestSiegeConseilAdministrationFournisseurAveugleStatutAbsentExplicite:
+  # Cas d'essai synthétique (Article R123-15) : Statut reçu comme absent : inconnu, ni interdiction ni absence d'interdiction.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.personne_est_fournisseur_de_biens_ou_de_services_au_centre égal à Absent
+  assertion (cas.issue_siege = (StatutFournisseurInconnu))
+
+#[test]
+déclaration champ d'application TestSiegeConseilAdministrationFournisseurAveugleStatutOmis:
+  cas champ d'application SiegeConseilAdministrationFournisseur
+
+champ d'application TestSiegeConseilAdministrationFournisseurAveugleStatutOmis:
+  # Cas d'essai synthétique (Article R123-15) : Entrée omise : vaut Absent, donc statut inconnu, même résultat que ci-dessus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.personne_est_fournisseur_de_biens_ou_de_services_au_centre égal à Absent
+  assertion (cas.issue_siege = (StatutFournisseurInconnu))
+
+```
