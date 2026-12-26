@@ -103,7 +103,8 @@ case "$GITHUB_EVENT_NAME" in
   pull_request)
     BASE_SHA=$(bash scripts/check-pr-base.sh "$PR_HEAD_SHA" 2> "$log") || finish FAULT 'base de la PR' "$?"
     ;;
-  push) BASE_SHA=$(git rev-parse --verify HEAD^1 2> "$log") || finish FAULT 'premier parent de main' "$?" ;;
+  # Sans dernier contrôle réussi connu, main est contrôlée en entier.
+  push) BASE_SHA=$(bash scripts/check-main-base.sh 2> "$log") || BASE_SHA=$(git rev-parse --verify HEAD) ;;
   *) BASE_SHA=$(git rev-parse --verify HEAD 2> "$log") || finish FAULT 'instantané de corpus' "$?" ;;
 esac
 

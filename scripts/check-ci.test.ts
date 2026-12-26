@@ -171,3 +171,52 @@ test('le contrôle complet de main reste programmé, et n’est jamais réduit a
     false,
   ])
 })
+
+test('sur main, la base est le dernier contrôle réussi de ce dépôt ; sans elle, tout est contrôlé', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'base-main-'))
+  try {
+    const tete = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: import.meta.dir })
+      .stdout.toString()
+      .trim()
+    const run = (event: string, sha: string, depot = 'moi/depot') => ({
+      event,
+      head_sha: sha,
+      head_repository: { full_name: depot },
+    })
+    const base = (reponse: unknown, code = 0) => {
+      writeFileSync(join(d, 'reponse.json'), JSON.stringify(reponse))
+      // Le faux `gh` applique le vrai filtre jq du script.
+      writeFileSync(
+        join(d, 'gh'),
+        `#!/bin/bash\n[ ${code} = 0 ] || exit ${code}\njq -r "\${@: -1}" '${join(d, 'reponse.json')}'\n`,
+        { mode: 0o755 },
+      )
+      const p = Bun.spawnSync(['bash', join(import.meta.dir, 'check-main-base.sh')], {
+        cwd: import.meta.dir,
+        env: { ...process.env, PATH: `${d}:${process.env.PATH}`, GITHUB_REPOSITORY: 'moi/depot' },
+      })
+      return p.success ? p.stdout.toString().trim() : null
+    }
+    const autre = 'f'.repeat(40)
+    expect(base({ workflow_runs: [run('push', tete)] })).toBe(tete)
+    // Une branche « main » d'un dépôt dérivé, ou une PR, ne donne jamais la base.
+    expect(
+      base({
+        workflow_runs: [run('pull_request', autre), run('push', autre, 'x/depot'), run('schedule', tete)],
+      }),
+    ).toBe(tete)
+    expect(base({ workflow_runs: [] })).toBeNull()
+    expect(base({ workflow_runs: [run('push', 'main; rm -rf x')] })).toBeNull()
+    expect(base({}, 1)).toBeNull()
+  } finally {
+    rmSync(d, { recursive: true, force: true })
+  }
+  const lire = (f: string) => Bun.file(join(import.meta.dir, f)).text()
+  expect(await lire('check-corpus-ci.sh')).toContain(
+    'check-main-base.sh 2> "$log") || BASE_SHA=$(git rev-parse --verify HEAD)',
+  )
+  // Une fusion en attente peut en remplacer une autre, jamais interrompre celle qui tourne ni le contrôle complet.
+  const w = await lire('../.github/workflows/corpus-check.yml')
+  expect(w).toContain('group: corpus-check-${{ github.event.pull_request.number || github.event_name }}')
+  expect(w).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}")
+})
