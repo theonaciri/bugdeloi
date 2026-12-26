@@ -1,0 +1,583 @@
+#### Article L3132-10|LEGIARTI000006902589
+
+Dans les établissements industriels fonctionnant en continu, les repos hebdomadaires des salariés affectés aux travaux en continu peuvent être en partie différés dans les conditions suivantes : 1° Chaque salarié bénéficie, dans une période de travail donnée, d'un nombre de repos de vingt-quatre heures consécutives au moins égal au nombre de semaines comprises dans cette période ; 2° Chaque salarié bénéficie le plus possible de repos le dimanche. Un décret en Conseil d'Etat détermine les conditions d'application du repos hebdomadaire aux salariés intéressés, les travaux auxquels s'appliquent cette dérogation et pour chacun de ces travaux, la durée maximale de la période de travail mentionnée au 1°.
+
+Interface `ReposHebdomadaireContinu@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ReposContinuSemaines:
+  -- SemainesEntières
+  -- TouteSemaineEntamée
+
+déclaration énumération ReposContinuDérogation:
+  -- HorsChamp
+  -- ÀQualifier
+  -- Régulière
+  -- Irrégulière
+
+déclaration champ d'application ReposHebdomadaireContinu:
+  entrée date_d_application contenu date
+  entrée appréciation_établissement_industriel_fonctionnant_en_continu contenu booléen
+  entrée appréciation_salarié_affecté_aux_travaux_en_continu contenu booléen
+  entrée date_debut_période_de_travail contenu date
+  entrée date_fin_période_de_travail contenu date
+  entrée appréciation_lecture_des_semaines contenu optionnel de ReposContinuSemaines
+  entrée nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés contenu entier
+  entrée appréciation_repos_du_dimanche_accordé_le_plus_possible contenu booléen
+  résultat nombre_de_repos_minimal_requis contenu optionnel de entier
+  résultat repos_de_vingt_quatre_heures_suffisant contenu optionnel de booléen
+  résultat dérogation contenu ReposContinuDérogation
+  interne jours contenu entier
+  interne semaines_entieres contenu entier
+  interne semaines_entamees contenu entier
+  interne lecture_entieres contenu booléen
+  interne lecture_entamee contenu booléen
+
+champ d'application ReposHebdomadaireContinu:
+  # Article L3132-10, LEGIARTI000006902589 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3132-10, A2 : Jours calendaires de la période, bornes comprises.
+  définition jours égal à
+    entier de ((date_fin_période_de_travail - date_debut_période_de_travail) / 1 jour) + 1
+
+  # Article L3132-10, A2 : Semaines entières comprises dans la période.
+  définition semaines_entieres égal à
+    entier de (décimal de jours / 7,0)
+
+  # Article L3132-10, A2 : Semaines en comptant toute semaine entamée.
+  définition semaines_entamees égal à
+    si semaines_entieres * 7 = jours alors semaines_entieres sinon semaines_entieres + 1
+
+  # Article L3132-10, A2 : Lecture semaines entières retenue.
+  définition lecture_entieres égal à
+    appréciation_lecture_des_semaines = Présent contenu SemainesEntières
+
+  # Article L3132-10, A2 : Lecture toute semaine entamée retenue.
+  définition lecture_entamee égal à
+    appréciation_lecture_des_semaines = Présent contenu TouteSemaineEntamée
+
+  # Article L3132-10, A2 : Minimum requis selon la lecture ; sans lecture, absent si les lectures divergent.
+  définition nombre_de_repos_minimal_requis égal à
+    si lecture_entieres alors Présent contenu semaines_entieres
+    sinon si lecture_entamee alors Présent contenu semaines_entamees
+    sinon si semaines_entieres = semaines_entamees alors Présent contenu semaines_entieres
+    sinon Absent
+
+  # Article L3132-10, A2 : Suffisance : comparaison au minimum ; sans lecture, ferme hors de l'intervalle entre les deux nombres.
+  définition repos_de_vingt_quatre_heures_suffisant égal à
+    si lecture_entieres alors Présent contenu (nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés >= semaines_entieres)
+    sinon si lecture_entamee alors Présent contenu (nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés >= semaines_entamees)
+    sinon si nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés >= semaines_entamees alors Présent contenu vrai
+    sinon si nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés < semaines_entieres alors Présent contenu faux
+    sinon Absent
+
+  # Article L3132-10, A1, A2, A3 : Dérogation : hors champ d'abord, irrégulière si manquement établi, à qualifier si suffisance indéterminée, sinon régulière.
+  définition dérogation égal à
+    si non appréciation_établissement_industriel_fonctionnant_en_continu ou non appréciation_salarié_affecté_aux_travaux_en_continu alors HorsChamp
+    sinon si repos_de_vingt_quatre_heures_suffisant = Présent contenu faux ou non appréciation_repos_du_dimanche_accordé_le_plus_possible alors Irrégulière
+    sinon si repos_de_vingt_quatre_heures_suffisant = Absent alors ÀQualifier
+    sinon Régulière
+```
+
+```catala
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuN35Jours5Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuN35Jours5Repos:
+  # Cas d'essai synthétique (Article L3132-10) : 5 semaines exactes, 5 repos : suffisant, régulière sans lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-08|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (Régulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 5))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuN35Jours4Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuN35Jours4Repos:
+  # Cas d'essai synthétique (Article L3132-10) : 5 semaines, 4 repos : insuffisant, irrégulière.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-08|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 4
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (Irrégulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 5))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuN37JoursSemainesEntieres:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuN37JoursSemainesEntieres:
+  # Cas d'essai synthétique (Article L3132-10) : 37 jours lecture entières : 5 requis, 5 accordés suffisant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Présent contenu SemainesEntières
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (Régulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 5))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuN37JoursSemaineEntamee:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuN37JoursSemaineEntamee:
+  # Cas d'essai synthétique (Article L3132-10) : 37 jours lecture entamée : 6 requis, 5 insuffisant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Présent contenu TouteSemaineEntamée
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (Irrégulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 6))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuN37JoursSansLecture4Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuN37JoursSansLecture4Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Sans lecture, 4 repos sous les deux nombres : insuffisant ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 4
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (Irrégulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Absent))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuN37JoursSansLecture5Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuN37JoursSansLecture5Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Sans lecture, 5 repos entre les deux nombres : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (ÀQualifier))
+  assertion (cas.nombre_de_repos_minimal_requis = (Absent))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Absent))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuN37JoursSansLecture6Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuN37JoursSansLecture6Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Sans lecture, 6 repos au niveau haut : suffisant ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 6
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (Régulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Absent))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuDimanchePasLePlusPossible:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuDimanchePasLePlusPossible:
+  # Cas d'essai synthétique (Article L3132-10) : Repos suffisants mais dimanche non accordé le plus possible : irrégulière.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-08|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à faux
+  assertion (cas.dérogation = (Irrégulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 5))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuDimancheFauxPrimeDivergence:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuDimancheFauxPrimeDivergence:
+  # Cas d'essai synthétique (Article L3132-10) : Dimanche faux et divergence : irrégulière prime sur à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à faux
+  assertion (cas.dérogation = (Irrégulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Absent))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Absent))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuHorsChampEtablissement:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuHorsChampEtablissement:
+  # Cas d'essai synthétique (Article L3132-10) : Établissement non continu : hors champ, résultats élémentaires calculés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à faux
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-08|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (HorsChamp))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 5))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuHorsChampSalarie:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuHorsChampSalarie:
+  # Cas d'essai synthétique (Article L3132-10) : Salarié non affecté aux travaux en continu : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à faux
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-08|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 4
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (HorsChamp))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 5))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuMoinsDeSeptJoursSansLectureZeroRepos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuMoinsDeSeptJoursSansLectureZeroRepos:
+  # Cas d'essai synthétique (Article L3132-10) : 3 jours : 0 semaine entière, 1 entamée, 0 repos entre les deux : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-01-07|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 0
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (ÀQualifier))
+  assertion (cas.nombre_de_repos_minimal_requis = (Absent))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Absent))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuMoinsDeSeptJoursLectureEntieres:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuMoinsDeSeptJoursLectureEntieres:
+  # Cas d'essai synthétique (Article L3132-10) : 3 jours lecture entières : 0 requis, 0 repos suffisant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-01-07|
+  définition cas.appréciation_lecture_des_semaines égal à Présent contenu SemainesEntières
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 0
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (Régulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 0))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuUnJourLectureEntamee:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuUnJourLectureEntamee:
+  # Cas d'essai synthétique (Article L3132-10) : 1 jour lecture entamée : 1 repos requis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-01-05|
+  définition cas.appréciation_lecture_des_semaines égal à Présent contenu TouteSemaineEntamée
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 1
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (Régulière))
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 1))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleCourant28Jours4Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleCourant28Jours4Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Période de 4 semaines exactes, lecture non choisie (les deux lectures concordent à 4), 5 repos accordés : suffisant, dimanche accordé, régulier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-01|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 4))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+  assertion (cas.dérogation = (Régulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleBorneEgale4Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleBorneEgale4Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Exactement autant de repos que de semaines : suffisant (au moins égal).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-01|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 4
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+  assertion (cas.dérogation = (Régulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleJusteSousLaBorne3Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleJusteSousLaBorne3Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Un repos de moins que de semaines dans une période de 28 jours : insuffisant, donc irrégulier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-01|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 3
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu faux))
+  assertion (cas.dérogation = (Irrégulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleDimancheNonAccorde:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleDimancheNonAccorde:
+  # Cas d'essai synthétique (Article L3132-10) : Repos suffisants mais repos du dimanche non accordé le plus possible : irrégulier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-01|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à faux
+  assertion (cas.dérogation = (Irrégulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleHorsChampEtablissement:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleHorsChampEtablissement:
+  # Cas d'essai synthétique (Article L3132-10) : Établissement qui ne fonctionne pas en continu : la dérogation ne s'applique pas, quel que soit le nombre de repos.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à faux
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-01|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 0
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à faux
+  assertion (cas.dérogation = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleHorsChampSalarie:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleHorsChampSalarie:
+  # Cas d'essai synthétique (Article L3132-10) : Salarié non affecté aux travaux en continu : hors champ, même si les repos sont insuffisants.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à faux
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-01|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 0
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.dérogation = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleLectureSemainesEntieres37Jours:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleLectureSemainesEntieres37Jours:
+  # Cas d'essai synthétique (Article L3132-10) : Période de 37 jours (5 semaines entières et 2 jours) lue en semaines entières : 5 repos exigés ; 5 accordés suffisent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Présent contenu SemainesEntières
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 5))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+  assertion (cas.dérogation = (Régulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleLectureSemaineEntamee37Jours:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleLectureSemaineEntamee37Jours:
+  # Cas d'essai synthétique (Article L3132-10) : Même période de 37 jours lue en comptant toute semaine entamée : 6 repos exigés ; 5 accordés ne suffisent pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Présent contenu TouteSemaineEntamée
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 6))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu faux))
+  assertion (cas.dérogation = (Irrégulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleSansLecture37Jours4Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleSansLecture37Jours4Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Lectures divergentes (5 ou 6 exigés), 4 accordés : insuffisant sous les deux lectures, donc irrégulier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 4
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.nombre_de_repos_minimal_requis = (Absent))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu faux))
+  assertion (cas.dérogation = (Irrégulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleSansLecture37Jours5Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleSansLecture37Jours5Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Lectures divergentes, 5 accordés : suffisant selon une lecture seulement, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 5
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.nombre_de_repos_minimal_requis = (Absent))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Absent))
+  assertion (cas.dérogation = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleSansLecture37Jours6Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleSansLecture37Jours6Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Lectures divergentes, 6 accordés : suffisant sous les deux lectures, donc régulier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-10|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 6
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+  assertion (cas.dérogation = (Régulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveugleExactement35Jours4Repos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveugleExactement35Jours4Repos:
+  # Cas d'essai synthétique (Article L3132-10) : Période de 5 semaines exactes sans lecture (les deux concordent) : 4 repos insuffisants, irrégulier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-02-08|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 4
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 5))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu faux))
+  assertion (cas.dérogation = (Irrégulière))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveuglePeriodeDUnJourZeroRepos:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveuglePeriodeDUnJourZeroRepos:
+  # Cas d'essai synthétique (Article L3132-10) : Période d'un seul jour, sans lecture : 0 semaine entière, 1 semaine entamée ; aucun repos accordé ne suffit ni ne tranche, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-01-05|
+  définition cas.appréciation_lecture_des_semaines égal à Absent
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 0
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Absent))
+  assertion (cas.dérogation = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestReposHebdomadaireContinuAveuglePeriodeDUnJourLueSemainesEntieres:
+  cas champ d'application ReposHebdomadaireContinu
+
+champ d'application TestReposHebdomadaireContinuAveuglePeriodeDUnJourLueSemainesEntieres:
+  # Cas d'essai synthétique (Article L3132-10) : Période d'un seul jour lue en semaines entières : 0 repos exigé, 0 accordé suffit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_établissement_industriel_fonctionnant_en_continu égal à vrai
+  définition cas.appréciation_salarié_affecté_aux_travaux_en_continu égal à vrai
+  définition cas.date_debut_période_de_travail égal à |2026-01-05|
+  définition cas.date_fin_période_de_travail égal à |2026-01-05|
+  définition cas.appréciation_lecture_des_semaines égal à Présent contenu SemainesEntières
+  définition cas.nombre_de_repos_de_vingt_quatre_heures_consécutives_accordés égal à 0
+  définition cas.appréciation_repos_du_dimanche_accordé_le_plus_possible égal à vrai
+  assertion (cas.nombre_de_repos_minimal_requis = (Présent contenu 0))
+  assertion (cas.repos_de_vingt_quatre_heures_suffisant = (Présent contenu vrai))
+  assertion (cas.dérogation = (Régulière))
+
+```

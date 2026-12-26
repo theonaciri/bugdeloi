@@ -1,0 +1,445 @@
+#### Article L2524-8|LEGIARTI000006902424
+
+La cour supérieure d'arbitrage est présidée par le vice-président du Conseil d'Etat ou par un président de section au Conseil d'Etat en activité ou honoraire, président. Elle est composée de manière paritaire de conseillers d'Etat en activité ou honoraires et de hauts magistrats de l'ordre judiciaire en activité ou honoraires.
+
+Interface `CourSupérieureArbitrageL2524_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L2524_8QualitéPrésident:
+  -- L2524_8VicePrésidentConseilÉtat
+  -- L2524_8PrésidentDeSectionConseilÉtat
+  -- L2524_8AutreQualité
+
+déclaration énumération L2524_8Statut:
+  -- L2524_8EnActivité
+  -- L2524_8Honoraire
+  -- L2524_8AutreStatut
+
+déclaration énumération L2524_8Groupe:
+  -- L2524_8GroupeConseilÉtat
+  -- L2524_8GroupeOrdreJudiciaire
+
+déclaration énumération L2524_8Parité:
+  -- L2524_8Paritaire
+  -- L2524_8NonParitaire
+
+déclaration énumération L2524_8ParitéRetenue:
+  -- L2524_8ParitaireRetenue
+  -- L2524_8NonParitaireRetenue
+  -- L2524_8ÀQualifier
+
+déclaration structure L2524_8Membre:
+  donnée groupe contenu L2524_8Groupe
+  donnée statut contenu L2524_8Statut
+
+déclaration champ d'application CourSupérieureArbitrageL2524_8:
+  entrée date_d_application contenu date
+  entrée qualité_du_président contenu L2524_8QualitéPrésident
+  entrée statut_du_président contenu L2524_8Statut
+  entrée membres contenu liste de L2524_8Membre
+  entrée appréciation_le_président_est_compté_dans_la_parité contenu optionnel de booléen
+  résultat présidence_conforme contenu booléen
+  résultat statuts_des_membres_admis contenu booléen
+  résultat parité_si_président_compté contenu L2524_8Parité
+  résultat parité_si_président_non_compté contenu L2524_8Parité
+  résultat parité_retenue contenu L2524_8ParitéRetenue
+  interne effectif_conseil_état contenu entier
+  interne effectif_ordre_judiciaire contenu entier
+  interne président_qualité_nommée contenu booléen
+  interne parité_avec_président contenu booléen
+  interne parité_sans_président contenu booléen
+
+champ d'application CourSupérieureArbitrageL2524_8:
+  # Article L2524-8, LEGIARTI000006902424 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2524-8, A2 : Effectif des conseillers d'État parmi les membres hors président.
+  définition effectif_conseil_état égal à
+    nombre de (liste de x parmi membres tel que x.groupe = L2524_8GroupeConseilÉtat)
+
+  # Article L2524-8, A2 : Effectif des hauts magistrats de l'ordre judiciaire parmi les membres hors président.
+  définition effectif_ordre_judiciaire égal à
+    nombre de (liste de x parmi membres tel que x.groupe = L2524_8GroupeOrdreJudiciaire)
+
+  # Article L2524-8, A1 : Le président relève du Conseil d'État s'il a l'une des deux qualités nommées.
+  définition président_qualité_nommée égal à
+    qualité_du_président = L2524_8VicePrésidentConseilÉtat ou qualité_du_président = L2524_8PrésidentDeSectionConseilÉtat
+
+  # Article L2524-8, A1 : Présidence conforme : qualité nommée et statut en activité ou honoraire.
+  définition présidence_conforme égal à
+    président_qualité_nommée et (statut_du_président = L2524_8EnActivité ou statut_du_président = L2524_8Honoraire)
+
+  # Article L2524-8, A2 : Chaque membre doit être en activité ou honoraire.
+  définition statuts_des_membres_admis égal à
+    pour tout x parmi membres on a (x.statut = L2524_8EnActivité ou x.statut = L2524_8Honoraire)
+
+  # Article L2524-8, A2 : Lecture A : le président de qualité nommée compte dans l'effectif du Conseil d'État ; parité si égalité des effectifs.
+  définition parité_avec_président égal à
+    (si président_qualité_nommée alors effectif_conseil_état + 1 sinon effectif_conseil_état) = effectif_ordre_judiciaire
+
+  # Article L2524-8, A2 : Lecture B : le siège du président reste à part ; parité si égalité des effectifs des membres.
+  définition parité_sans_président égal à effectif_conseil_état = effectif_ordre_judiciaire
+
+  # Article L2524-8, A2 : Parité selon la lecture A.
+  définition parité_si_président_compté égal à
+    si parité_avec_président alors L2524_8Paritaire sinon L2524_8NonParitaire
+
+  # Article L2524-8, A2 : Parité selon la lecture B.
+  définition parité_si_président_non_compté égal à
+    si parité_sans_président alors L2524_8Paritaire sinon L2524_8NonParitaire
+
+  # Article L2524-8, A2 : Lecture choisie si elle l'est ; sans choix, valeur commune si les lectures concordent, à qualifier si elles divergent.
+  définition parité_retenue égal à
+    si appréciation_le_président_est_compté_dans_la_parité = Présent contenu vrai alors
+      (si parité_avec_président alors L2524_8ParitaireRetenue sinon L2524_8NonParitaireRetenue)
+    sinon si appréciation_le_président_est_compté_dans_la_parité = Présent contenu faux alors
+      # Article L2524-8, A2 : Lecture choisie si elle l'est ; sans choix, valeur commune si les lectures concordent, à qualifier si elles divergent.
+      (si parité_sans_président alors L2524_8ParitaireRetenue sinon L2524_8NonParitaireRetenue)
+    sinon si parité_avec_président = parité_sans_président alors
+      (si parité_sans_président alors L2524_8ParitaireRetenue sinon L2524_8NonParitaireRetenue)
+    # Article L2524-8, A2 : Lecture choisie si elle l'est ; sans choix, valeur commune si les lectures concordent, à qualifier si elles divergent.
+    sinon L2524_8ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8LecturesDivergentesSansChoix:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8LecturesDivergentesSansChoix:
+  # Cas d'essai synthétique (Article L2524-8) : 3 conseillers et 3 magistrats hors président : paritaire sans le président, non paritaire avec (4 contre 3) ; sans lecture choisie, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.parité_retenue = (L2524_8ÀQualifier))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8PrésidentComptéChoisi:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8PrésidentComptéChoisi:
+  # Cas d'essai synthétique (Article L2524-8) : Même composition, lecture A choisie : 4 contre 3, non paritaire retenue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Présent contenu vrai
+  assertion (cas.parité_retenue = (L2524_8NonParitaireRetenue))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8PrésidentNonComptéChoisi:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8PrésidentNonComptéChoisi:
+  # Cas d'essai synthétique (Article L2524-8) : Même composition, lecture B choisie : 3 contre 3, paritaire retenue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Présent contenu faux
+  assertion (cas.parité_retenue = (L2524_8ParitaireRetenue))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8PrésidentDeSectionHonoraire:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8PrésidentDeSectionHonoraire:
+  # Cas d'essai synthétique (Article L2524-8) : Président de section honoraire admis ; 2 conseillers (dont un honoraire) et 3 magistrats : paritaire seulement président compté, donc à qualifier sans choix.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8PrésidentDeSectionConseilÉtat
+  définition cas.statut_du_président égal à L2524_8Honoraire
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8Honoraire }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8Honoraire }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8Honoraire }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8Honoraire }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.parité_retenue = (L2524_8ÀQualifier))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8Paritaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8NonParitaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8LecturesConcordantesNonParitaires:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8LecturesConcordantesNonParitaires:
+  # Cas d'essai synthétique (Article L2524-8) : 1 conseiller contre 3 magistrats : non paritaire dans les deux lectures (2/3 et 1/3), retenue sans choix.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.parité_retenue = (L2524_8NonParitaireRetenue))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8NonParitaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AutreQualitéDePrésident:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AutreQualitéDePrésident:
+  # Cas d'essai synthétique (Article L2524-8) : Président d'une qualité non nommée : présidence non conforme ; il n'entre dans aucun effectif, 2 contre 2 paritaire dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8AutreQualité
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.parité_retenue = (L2524_8ParitaireRetenue))
+  assertion (cas.présidence_conforme = (faux))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8Paritaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8StatutDuPrésidentNonAdmis:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8StatutDuPrésidentNonAdmis:
+  # Cas d'essai synthétique (Article L2524-8) : Qualité nommée mais statut ni en activité ni honoraire : présidence non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8AutreStatut
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Présent contenu faux
+  assertion (cas.parité_retenue = (L2524_8ParitaireRetenue))
+  assertion (cas.présidence_conforme = (faux))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8MembreAuStatutNonAdmis:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8MembreAuStatutNonAdmis:
+  # Cas d'essai synthétique (Article L2524-8) : Un membre ni en activité ni honoraire rend les statuts non admis, sans changer le calcul de parité 2 contre 2.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8PrésidentDeSectionConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8AutreStatut }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Présent contenu faux
+  assertion (cas.parité_retenue = (L2524_8ParitaireRetenue))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (faux))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AucunMembreHorsPrésident:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AucunMembreHorsPrésident:
+  # Cas d'essai synthétique (Article L2524-8) : Liste vide : 0 contre 0 sans le président, 1 contre 0 avec ; lectures divergentes, à qualifier ; aucun statut de membre à exclure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à []
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.parité_retenue = (L2524_8ÀQualifier))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8DéséquilibreDansLesDeuxLectures:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8DéséquilibreDansLesDeuxLectures:
+  # Cas d'essai synthétique (Article L2524-8) : 4 conseillers contre 3 magistrats : non paritaire président compté ou non.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8PrésidentDeSectionConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.parité_retenue = (L2524_8NonParitaireRetenue))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8NonParitaire))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8UnMagistratAucunConseiller:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8UnMagistratAucunConseiller:
+  # Cas d'essai synthétique (Article L2524-8) : Président compté : 1 contre 1 paritaire ; non compté : 0 contre 1 non paritaire ; à qualifier sans choix.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8PrésidentDeSectionConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.parité_retenue = (L2524_8ÀQualifier))
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8Paritaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8NonParitaire))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveugleCourantSansChoix:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveugleCourantSansChoix:
+  # Cas d'essai synthétique (Article L2524-8) : Président VP en activité, trois conseillers d'État et trois magistrats en activité. Avec le président compté : 4 contre 3. Sans lui : 3 contre 3. Les deux lectures divergent, donc sans choix la parité retenue est à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+  assertion (cas.parité_retenue = (L2524_8ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveugleChoixComptéVrai:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveugleChoixComptéVrai:
+  # Cas d'essai synthétique (Article L2524-8) : Même cour que le cas courant. Si le président est compté, la parité retenue est non paritaire (4 contre 3).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Présent contenu vrai
+  assertion (cas.parité_retenue = (L2524_8NonParitaireRetenue))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveugleChoixComptéFaux:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveugleChoixComptéFaux:
+  # Cas d'essai synthétique (Article L2524-8) : Même cour. Si le président n'est pas compté, la parité retenue est paritaire (3 contre 3).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Présent contenu faux
+  assertion (cas.parité_retenue = (L2524_8ParitaireRetenue))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveugleConcordanceNonParitaireSansChoix:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveugleConcordanceNonParitaireSansChoix:
+  # Cas d'essai synthétique (Article L2524-8) : Président de section en activité, un conseiller d'État et trois magistrats. Compté : 2 contre 3 ; non compté : 1 contre 3. Les deux lectures concordent (non paritaire), donc la parité est retenue sans choix.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8PrésidentDeSectionConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_retenue = (L2524_8NonParitaireRetenue))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveugleÉgalitéAvecPrésidentCompté:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveugleÉgalitéAvecPrésidentCompté:
+  # Cas d'essai synthétique (Article L2524-8) : Deux conseillers d'État et trois magistrats, président VP. Compté : 3 contre 3, donc paritaire. Non compté : 2 contre 3, non paritaire. Avec le choix vrai, la parité retenue est paritaire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Présent contenu vrai
+  assertion (cas.parité_si_président_compté = (L2524_8Paritaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_retenue = (L2524_8ParitaireRetenue))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveugleListeDeMembresVide:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveugleListeDeMembresVide:
+  # Cas d'essai synthétique (Article L2524-8) : Président VP seul. Compté : 1 contre 0, non paritaire. Non compté : 0 contre 0, paritaire. Divergence sans choix, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à []
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+  assertion (cas.parité_si_président_compté = (L2524_8NonParitaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+  assertion (cas.parité_retenue = (L2524_8ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveuglePrésidentHorsQualité:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveuglePrésidentHorsQualité:
+  # Cas d'essai synthétique (Article L2524-8) : Le président n'a ni la qualité de vice-président ni celle de président de section : la présidence n'est pas conforme. Il n'entre dans aucun effectif, donc les deux lectures concordent (3 contre 3).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8AutreQualité
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.présidence_conforme = (faux))
+  assertion (cas.parité_si_président_compté = (L2524_8Paritaire))
+  assertion (cas.parité_si_président_non_compté = (L2524_8Paritaire))
+  assertion (cas.parité_retenue = (L2524_8ParitaireRetenue))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveuglePrésidentStatutAutre:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveuglePrésidentStatutAutre:
+  # Cas d'essai synthétique (Article L2524-8) : Vice-président dont le statut n'est ni en activité ni honoraire : la présidence n'est pas conforme. Les membres sont admis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8AutreStatut
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8EnActivité } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.présidence_conforme = (faux))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveuglePrésidentHonoraire:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveuglePrésidentHonoraire:
+  # Cas d'essai synthétique (Article L2524-8) : Président de section honoraire : le texte admet le statut honoraire, la présidence est conforme. Membres honoraires admis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8PrésidentDeSectionConseilÉtat
+  définition cas.statut_du_président égal à L2524_8Honoraire
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8Honoraire } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8Honoraire }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (vrai))
+
+#[test]
+déclaration champ d'application TestCourSupérieureArbitrageL2524_8AveugleMembreStatutAutre:
+  cas champ d'application CourSupérieureArbitrageL2524_8
+
+champ d'application TestCourSupérieureArbitrageL2524_8AveugleMembreStatutAutre:
+  # Cas d'essai synthétique (Article L2524-8) : Un conseiller d'État avec un statut autre que en activité ou honoraire : le composition n'est pas admise. Le président est conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_président égal à L2524_8VicePrésidentConseilÉtat
+  définition cas.statut_du_président égal à L2524_8EnActivité
+  définition cas.membres égal à [L2524_8Membre { -- groupe: L2524_8GroupeConseilÉtat -- statut: L2524_8AutreStatut } ; L2524_8Membre { -- groupe: L2524_8GroupeOrdreJudiciaire -- statut: L2524_8EnActivité }]
+  définition cas.appréciation_le_président_est_compté_dans_la_parité égal à Absent
+  assertion (cas.présidence_conforme = (vrai))
+  assertion (cas.statuts_des_membres_admis = (faux))
+
+```
