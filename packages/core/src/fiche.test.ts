@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { sheetErrors } from '../../../scripts/check-sheets.ts'
 import {
   type ArticleSource,
+  autoritesDeTutelle,
   controler,
   decouper,
   enParties,
@@ -884,4 +885,51 @@ test('Une date civile et une heure séparée restent possibles dans le même for
     },
   ]
   expect(codes({ ...juste, entrees })).not.toContain('DUREE_INFRAJOUR')
+})
+
+test('une tutelle nomme chaque ministre dans les personnes visées (#1535)', () => {
+  const industrie =
+    "Le laboratoire national de métrologie et d'essais est placé sous la tutelle du ministre chargé de l'industrie."
+  const fonds =
+    "Le Fonds national des aides à la pierre est un établissement public national à caractère administratif placé sous la tutelle des ministres chargés du logement, de l'économie et du budget."
+  expect(autoritesDeTutelle(industrie)).toEqual(['industrie'])
+  expect(autoritesDeTutelle(fonds)).toEqual(['logement', 'économie', 'budget'])
+  expect(
+    autoritesDeTutelle(
+      'La caisse est placée sous la tutelle conjointe du ministre chargé du logement et du ministre chargé de l’économie. La caisse doit agir.',
+    ),
+  ).toEqual(['logement', 'économie'])
+  // Passé, transfert, condition, autre autorité : rien n'est exigé.
+  for (const t of [
+    "L'institut, auparavant placé sous la tutelle du ministre chargé du travail, est dissous.",
+    "Si l'agence est placée sous la tutelle du ministre chargé du budget, elle lui rend compte.",
+    "L'agence placée sous la tutelle du ministre chargé du travail est transférée au ministre chargé du budget.",
+    "L'établissement est placé sous la tutelle de l'Etat et contribue à l'action extérieure.",
+  ])
+    expect(autoritesDeTutelle(t)).toEqual([])
+
+  const refus = (genre: string, personnes: string) =>
+    controler(
+      lireFormulaire({
+        segments: [{ id: 'A1', classe: 'effet', raison: 'Place le Fonds sous une tutelle.' }],
+        effets: [
+          {
+            segment: 'A1',
+            genre,
+            personnes,
+            condition: '',
+            effet: 'Le Fonds est un établissement public placé sous leur tutelle.',
+            articles: [],
+          },
+        ],
+      }),
+      decouper(`<p>${fonds}</p>`),
+      [],
+    ).map((e) => e.code)
+  const tous =
+    "Le Fonds national des aides à la pierre ; les ministres chargés du logement, de l'économie et du budget"
+  expect(refus('affectation', tous)).toEqual([])
+  // La fiche d'origine : le Fonds seul, sous « autre ». Puis un ministre oublié.
+  expect(refus('autre', 'Le Fonds national des aides à la pierre')).toEqual(['TUTELLE_INCOMPLETE'])
+  expect(refus('affectation', tous.replace(' et du budget', ''))).toEqual(['TUTELLE_INCOMPLETE'])
 })

@@ -749,6 +749,31 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
   return erreurs
 }
 
+/**
+ * Autorités d'une tutelle actuelle et sans condition : « placé sous la tutelle des ministres chargés du logement et du budget »
+ * donne « logement » et « budget ». Une phrase historique, conditionnelle ou d'une autre forme ne donne rien.
+ */
+export function autoritesDeTutelle(texte: string): string[] {
+  const autorites = new Set<string>()
+  for (const phrase of texte.split(/(?<=[.;])\s+(?=\p{Lu}|\d+°)/u)) {
+    const m = /placée?s? sous la tutelle (?:conjointe )?(?:du|des) (ministres? chargée?s? .+)/iu.exec(phrase)
+    if (
+      !m?.[1] ||
+      /(?<!\p{L})(?:si|s'il|lorsqu\p{L}*|était|étaient|auparavant|anciennement|jusqu\p{L}*|transf\p{L}+|cess\p{L}+)(?!\p{L})/iu.test(
+        phrase.replace(/[’‘]/g, "'"),
+      )
+    )
+      continue
+    const liste = m[1].replace(/[’‘]/g, "'").replace(/(?:(?:du|des) )?ministres? chargée?s? /giu, '')
+    for (const portefeuille of liste.split(/\s*,\s*(?:et )?|\s+et\s+/u)) {
+      const mot = /^(?:du |des |de la |de l'|d')([\p{L}-]{4,})/u.exec(portefeuille)?.[1]
+      if (!mot) break
+      autorites.add(mot)
+    }
+  }
+  return [...autorites]
+}
+
 function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
   const erreurs: Erreur[] = []
   const refuse = (code: string, message: string) => erreurs.push({ code, message })
@@ -782,6 +807,15 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
     if (s.classe === 'effet' && texteSegment.has(s.id) && !effets.some((e) => e.segment === s.id))
       refuse('EFFET_ABSENT', `${s.id} est classé « effet » : décris cet effet dans la liste "effets".`)
     else if (s.classe === 'effet') {
+      const tutelle = autoritesDeTutelle(texteSegment.get(s.id) ?? '')
+      const affectes = effets
+        .filter((e) => e.segment === s.id && e.genre === 'affectation')
+        .map((e) => e.personnes.toLowerCase())
+      if (tutelle.some((a) => !affectes.some((p) => p.includes(a.toLowerCase()))))
+        refuse(
+          'TUTELLE_INCOMPLETE',
+          `${s.id} place un organisme sous une tutelle : décris-la par un effet de genre « affectation » dont "personnes" nomme l'organisme et chaque ministre (${tutelle.join(', ')}), avec les mots du texte. Si le texte dit « conjointe », garde ce mot dans "effet".`,
+        )
       const cites = new Set(
         effets.filter((e) => e.segment === s.id).flatMap((e) => e.articles.flatMap(articlesNommes)),
       )
