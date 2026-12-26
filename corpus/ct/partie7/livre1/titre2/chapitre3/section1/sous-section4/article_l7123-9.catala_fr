@@ -1,0 +1,277 @@
+#### Article L7123-9|LEGIARTI000006904605
+
+Les frais avancés par l'agence de mannequins pour la promotion et le déroulement de la carrière du mannequin ne peuvent faire l'objet d'un remboursement qu'au moyen de retenues successives ne dépassant pas un pourcentage du montant des salaires et rémunérations exigibles. Ce pourcentage est déterminé par décret en Conseil d'Etat.
+
+Interface `RetenuesFraisAgenceL7123_9@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération RetenuesFraisAgenceL7123_9Issue:
+  -- RetenuesFraisAgenceRetenueMaximale contenu argent
+  -- RetenuesFraisAgenceRetenueDonnéeManquante
+
+déclaration champ d'application RetenuesFraisAgenceL7123_9:
+  entrée date_d_application contenu date
+  entrée frais_avancés_restant_à_rembourser contenu optionnel de argent
+  entrée salaires_et_rémunérations_exigibles_de_la_période contenu optionnel de argent
+  entrée pourcentage_maximal_fixé_par_décret contenu optionnel de décimal
+  résultat retenue_maximale_de_la_période contenu RetenuesFraisAgenceL7123_9Issue
+  interne plafond_pourcentage contenu optionnel de argent
+
+champ d'application RetenuesFraisAgenceL7123_9:
+  # Article L7123-9, LEGIARTI000006904605 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7123-9, A1.1, A1.2 : Plafond de chaque retenue successive : pourcentage fixé par décret des salaires exigibles ; nul certain si salaires ou pourcentage nuls, inconnu sinon si une donnée manque.
+  définition plafond_pourcentage égal à
+    selon salaires_et_rémunérations_exigibles_de_la_période sous forme
+    -- Présent contenu s :
+       # Article L7123-9, A1.1, A1.2 : Plafond de chaque retenue successive : pourcentage fixé par décret des salaires exigibles ; nul certain si salaires ou pourcentage nuls, inconnu sinon si une donnée manque.
+       si s <= 0 € alors Présent contenu 0 €
+       sinon (selon pourcentage_maximal_fixé_par_décret sous forme
+         -- Présent contenu p : Présent contenu (Argent.positif de (s * p))
+         -- Absent : Absent)
+    -- Absent :
+       (selon pourcentage_maximal_fixé_par_décret sous forme
+         # Article L7123-9, A1.1, A1.2 : Plafond de chaque retenue successive : pourcentage fixé par décret des salaires exigibles ; nul certain si salaires ou pourcentage nuls, inconnu sinon si une donnée manque.
+         -- Présent contenu p : si p <= 0,0 alors Présent contenu 0 € sinon Absent
+         -- Absent : Absent)
+
+  # Article L7123-9, A1.1 : Retenue maximale = plus petite borne entre solde des frais restant et plafond en pourcentage ; 0 certain si l'une des bornes est nulle même si l'autre donnée manque ; donnée manquante si l'inconnue peut changer l'issue.
+  définition retenue_maximale_de_la_période égal à
+    selon plafond_pourcentage sous forme
+    -- Présent contenu pl :
+       # Article L7123-9, A1.1 : Retenue maximale = plus petite borne entre solde des frais restant et plafond en pourcentage ; 0 certain si l'une des bornes est nulle même si l'autre donnée manque ; donnée manquante si l'inconnue peut changer l'issue.
+       si pl <= 0 € alors RetenuesFraisAgenceRetenueMaximale contenu 0 €
+       sinon (selon frais_avancés_restant_à_rembourser sous forme
+         -- Présent contenu f : RetenuesFraisAgenceRetenueMaximale contenu (Argent.plafond de (Argent.positif de f), pl)
+         -- Absent : RetenuesFraisAgenceRetenueDonnéeManquante)
+    -- Absent :
+       (selon frais_avancés_restant_à_rembourser sous forme
+         # Article L7123-9, A1.1 : Retenue maximale = plus petite borne entre solde des frais restant et plafond en pourcentage ; 0 certain si l'une des bornes est nulle même si l'autre donnée manque ; donnée manquante si l'inconnue peut changer l'issue.
+         -- Présent contenu f : si f <= 0 € alors RetenuesFraisAgenceRetenueMaximale contenu 0 € sinon RetenuesFraisAgenceRetenueDonnéeManquante
+         -- Absent : RetenuesFraisAgenceRetenueDonnéeManquante)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9PlafondPourcentageMord:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9PlafondPourcentageMord:
+  # Cas d'essai synthétique (Article L7123-9) : 10 % de 1 000 € = 100 €, inférieur au solde 500 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 500 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 1 000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,10
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 100 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9SoldeMord:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9SoldeMord:
+  # Cas d'essai synthétique (Article L7123-9) : Solde 50 € inférieur au plafond 100 € : on ne rembourse pas plus que les frais.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 50 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 1 000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,10
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 50 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9BornesÉgales:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9BornesÉgales:
+  # Cas d'essai synthétique (Article L7123-9) : Solde 100 € = plafond 100 € : retenue 100 € permise, ne dépasse pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 100 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 1 000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,10
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 100 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9UnCentimeAuDessusDuPlafond:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9UnCentimeAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article L7123-9) : Solde 100,01 €, plafond 100 € : retenue plafonnée à 100 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 100,01 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 1 000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,10
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 100 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9SoldeNulDonnéesAbsentes:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9SoldeNulDonnéesAbsentes:
+  # Cas d'essai synthétique (Article L7123-9) : Plus rien à rembourser : 0 certain même sans salaires ni pourcentage.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 0 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Absent
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Absent
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9SalairesNulsPourcentageAbsent:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9SalairesNulsPourcentageAbsent:
+  # Cas d'essai synthétique (Article L7123-9) : Pourcentage de 0 € = 0 quel que soit le décret : certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 500 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 0 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Absent
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9PourcentageNulSalairesAbsents:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9PourcentageNulSalairesAbsents:
+  # Cas d'essai synthétique (Article L7123-9) : 0 % de tout salaire = 0 : certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 500 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Absent
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,0
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9FraisAbsentsPlafondNul:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9FraisAbsentsPlafondNul:
+  # Cas d'essai synthétique (Article L7123-9) : Plafond nul : retenue 0 même si le solde est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Absent
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 0 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,10
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9FraisAbsentsDéterminants:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9FraisAbsentsDéterminants:
+  # Cas d'essai synthétique (Article L7123-9) : Solde inconnu, plafond 100 € : l'inconnue change l'issue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Absent
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 1 000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,10
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9SalairesAbsentsDéterminants:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9SalairesAbsentsDéterminants:
+  # Cas d'essai synthétique (Article L7123-9) : Solde positif, salaires inconnus : donnée manquante, jamais 0.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 500 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Absent
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,10
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9PourcentageAbsentDéterminant:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9PourcentageAbsentDéterminant:
+  # Cas d'essai synthétique (Article L7123-9) : Le décret n'est pas reproduit : sans pourcentage, pas de plafond inventé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 500 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 1 000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Absent
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9ToutAbsent:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9ToutAbsent:
+  # Cas d'essai synthétique (Article L7123-9) : Aucune donnée : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Absent
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Absent
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Absent
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9AveugleSoldeSuperieurAuPourcentage:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9AveugleSoldeSuperieurAuPourcentage:
+  # Cas d'essai synthétique (Article L7123-9) : Solde de 500 €, salaires de 2 000 €, pourcentage de 10 % (0,1) : le plafond des salaires, 200 €, est plus petit que le solde, donc la retenue maximale est 200 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 500 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 2000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,1
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 200 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9AveugleSoldeInferieurAuPourcentage:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9AveugleSoldeInferieurAuPourcentage:
+  # Cas d'essai synthétique (Article L7123-9) : Solde de 150 €, plafond des salaires de 200 € : le solde restant est plus petit, donc la retenue maximale est 150 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 150 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 2000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,1
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 150 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9AveugleSoldeEgalAuPourcentage:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9AveugleSoldeEgalAuPourcentage:
+  # Cas d'essai synthétique (Article L7123-9) : Solde égal au plafond : 200 € dans les deux bornes, la retenue maximale est 200 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 200 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 2000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,1
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 200 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9AveugleSoldeNulRetenueNulle:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9AveugleSoldeNulRetenueNulle:
+  # Cas d'essai synthétique (Article L7123-9) : Plus rien à rembourser : la retenue maximale est 0 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 0 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 2000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,1
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueMaximale contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9AveuglePourcentageInconnuDonneeManquante:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9AveuglePourcentageInconnuDonneeManquante:
+  # Cas d'essai synthétique (Article L7123-9) : Le décret fixant le pourcentage n'est pas reçu : la retenue maximale n'est pas déterminable, elle est « donnée manquante », et non zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 500 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Présent contenu 2000 €
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Absent
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestRetenuesFraisAgenceL7123_9AveugleSalairesInconnusDonneeManquante:
+  cas champ d'application RetenuesFraisAgenceL7123_9
+
+champ d'application TestRetenuesFraisAgenceL7123_9AveugleSalairesInconnusDonneeManquante:
+  # Cas d'essai synthétique (Article L7123-9) : Les salaires exigibles de la période ne sont pas reçus : le plafond ne peut pas être calculé, la retenue est « donnée manquante ».
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.frais_avancés_restant_à_rembourser égal à Présent contenu 500 €
+  définition cas.salaires_et_rémunérations_exigibles_de_la_période égal à Absent
+  définition cas.pourcentage_maximal_fixé_par_décret égal à Présent contenu 0,1
+  assertion (cas.retenue_maximale_de_la_période = (RetenuesFraisAgenceRetenueDonnéeManquante))
+
+```
