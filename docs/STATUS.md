@@ -1077,3 +1077,8 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 
 - 22/12/2026 — Guichet MCP, rôle explicite `proposer` (openai). Baux et hypothèses isolés dans `kernel_proposal`. Le service en lecture seule nécessite le binaire Z3 épinglé en cache avant les dépôts.
 - 22/12/2026 — Propositions du noyau (openai). Quota et classement par empreinte et motif d’abstention, historique conservé. Refus des mesures dont le signe moins est omis.
+
+### 26/12/2026 — Inconnues sans effet (#1459, openai)
+
+- Sonde locale sans intégration CI, Catala 1.3.2 par le runner. [Situations et sorties](audits/2026-12-26-inconnues.md).
+- 14 alertes sur quatre traductions dont L5422-11 dans le tirage de dix. Les assertions excluent les valeurs refusées. Une corrélation absente du programme reste à examiner.
