@@ -1,0 +1,337 @@
+#### Article L7213-6|LEGIARTI000006904686
+
+L'employeur déclare, dans un délai déterminé par voie réglementaire, s'il accepte le remplaçant que lui propose le salarié.
+
+Interface `CtL7213_6@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération CtL7213_6DéclarationDEmp:
+  -- DéclarationFaite contenu CtL7213_6DéclarationFaite
+  -- DéclarationNonFaite
+  -- DateDeDéclarationInconnue
+
+déclaration structure CtL7213_6DéclarationFaite:
+  donnée date_de_déclaration contenu date
+  donnée accepte_le_remplaçant contenu optionnel de booléen
+
+déclaration énumération CtL7213_6DateLimite:
+  -- DateLimiteConnue contenu date
+  -- DateLimiteInconnue
+
+déclaration énumération CtL7213_6ÉtatDéclaration:
+  -- SansRemplacementProposé
+  -- DéclarationDansLeDélai
+  -- DéclarationHorsDélai
+  -- DélaiEnCours
+  -- DélaiExpiréSansDéclaration
+  -- ÀQualifier
+
+déclaration champ d'application CtL7213_6:
+  entrée date_d_application contenu date
+  entrée remplaçant_proposé_par_le_salarié contenu booléen
+  entrée déclaration_de_l_employeur contenu CtL7213_6DéclarationDEmp
+  entrée date_limite_de_déclaration contenu CtL7213_6DateLimite
+  entrée date_d_évaluation contenu date
+  résultat état_de_la_déclaration contenu CtL7213_6ÉtatDéclaration
+
+champ d'application CtL7213_6:
+  # Article L7213-6, LEGIARTI000006904686 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7213-6, A1 : Sans remplaçant proposé, aucune déclaration n'est réglée ; sinon la déclaration est comparée à la date limite reçue, inclusive, et à défaut de déclaration le jour d'évaluation départage délai en cours et expiré ; date de déclaration ou date limite …
+  définition état_de_la_déclaration égal à
+    si non remplaçant_proposé_par_le_salarié alors SansRemplacementProposé
+    sinon selon déclaration_de_l_employeur sous forme
+    -- DateDeDéclarationInconnue : ÀQualifier
+    -- DéclarationNonFaite :
+      (selon date_limite_de_déclaration sous forme
+       -- DateLimiteInconnue : ÀQualifier
+       -- DateLimiteConnue contenu limite :
+         si date_d_évaluation <= limite alors DélaiEnCours sinon DélaiExpiréSansDéclaration)
+    -- DéclarationFaite contenu decl_reçue :
+      (selon date_limite_de_déclaration sous forme
+       -- DateLimiteInconnue : ÀQualifier
+       -- DateLimiteConnue contenu limite :
+         si decl_reçue.date_de_déclaration <= limite alors DéclarationDansLeDélai sinon DéclarationHorsDélai)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCtL7213_6DéclarationAvantLimite:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6DéclarationAvantLimite:
+  # Cas d'essai synthétique (Article L7213-6) : Déclaration le 9 mars pour limite le 10 : dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-03-09| -- accepte_le_remplaçant: Présent contenu vrai }
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (DéclarationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestCtL7213_6DéclarationAuDernierJour:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6DéclarationAuDernierJour:
+  # Cas d'essai synthétique (Article L7213-6) : La date limite est inclusive : le 10 mars est encore dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-03-10| -- accepte_le_remplaçant: Présent contenu vrai }
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (DéclarationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestCtL7213_6DéclarationLeLendemain:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6DéclarationLeLendemain:
+  # Cas d'essai synthétique (Article L7213-6) : Le 11 mars dépasse la limite du 10.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-03-11| -- accepte_le_remplaçant: Présent contenu vrai }
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (DéclarationHorsDélai))
+
+#[test]
+déclaration champ d'application TestCtL7213_6RefusDansLeDélai:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6RefusDansLeDélai:
+  # Cas d'essai synthétique (Article L7213-6) : Accepter ou refuser ne change pas le respect du délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-03-10| -- accepte_le_remplaçant: Présent contenu faux }
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (DéclarationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestCtL7213_6RéponseInconnueDansLeDélai:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6RéponseInconnueDansLeDélai:
+  # Cas d'essai synthétique (Article L7213-6) : Réponse absente : seule la date compte pour le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-03-10| -- accepte_le_remplaçant: Absent }
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (DéclarationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestCtL7213_6NonFaiteDélaiEnCours:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6NonFaiteDélaiEnCours:
+  # Cas d'essai synthétique (Article L7213-6) : Évaluation le 9 mars, limite le 10 : délai en cours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-09|
+  assertion (cas.état_de_la_déclaration = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestCtL7213_6NonFaiteAuDernierJour:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6NonFaiteAuDernierJour:
+  # Cas d'essai synthétique (Article L7213-6) : Évaluation le jour limite : le délai court encore.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  assertion (cas.état_de_la_déclaration = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestCtL7213_6NonFaiteAprèsLimite:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6NonFaiteAprèsLimite:
+  # Cas d'essai synthétique (Article L7213-6) : Évaluation le 11 mars sans déclaration : délai expiré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-11|
+  assertion (cas.état_de_la_déclaration = (DélaiExpiréSansDéclaration))
+
+#[test]
+déclaration champ d'application TestCtL7213_6SansRemplaçantProposé:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6SansRemplaçantProposé:
+  # Cas d'essai synthétique (Article L7213-6) : Aucun remplaçant proposé : l'article ne règle aucune déclaration.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à faux
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (SansRemplacementProposé))
+
+#[test]
+déclaration champ d'application TestCtL7213_6SansRemplaçantDéclarationReçue:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6SansRemplaçantDéclarationReçue:
+  # Cas d'essai synthétique (Article L7213-6) : Sans proposition, cette variante est prioritaire même si une déclaration est reçue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à faux
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-03-20| -- accepte_le_remplaçant: Présent contenu vrai }
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (SansRemplacementProposé))
+
+#[test]
+déclaration champ d'application TestCtL7213_6DateDeDéclarationInconnue:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6DateDeDéclarationInconnue:
+  # Cas d'essai synthétique (Article L7213-6) : Impossible de situer la déclaration par rapport à la limite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DateDeDéclarationInconnue
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCtL7213_6DateLimiteInconnueFaite:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6DateLimiteInconnueFaite:
+  # Cas d'essai synthétique (Article L7213-6) : Sans date limite, impossible de dire si la déclaration est à temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-03-09| -- accepte_le_remplaçant: Présent contenu vrai }
+  définition cas.date_limite_de_déclaration égal à DateLimiteInconnue
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCtL7213_6DateLimiteInconnueNonFaite:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6DateLimiteInconnueNonFaite:
+  # Cas d'essai synthétique (Article L7213-6) : Sans date limite, impossible de dire si le délai est expiré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteInconnue
+  définition cas.date_d_évaluation égal à |2026-03-15|
+  assertion (cas.état_de_la_déclaration = (ÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCtL7213_6AveugleDeclarationDernierJourInclus:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6AveugleDeclarationDernierJourInclus:
+  # Cas d'essai synthétique (Article L7213-6) : Déclaration faite le dernier jour du délai, limite incluse : dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-01-08| -- accepte_le_remplaçant: Absent }
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-01-08|
+  définition cas.date_d_évaluation égal à |2026-01-20|
+  assertion (cas.état_de_la_déclaration = (DéclarationDansLeDélai))
+
+#[test]
+déclaration champ d'application TestCtL7213_6AveugleDeclarationLendemainLimite:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6AveugleDeclarationLendemainLimite:
+  # Cas d'essai synthétique (Article L7213-6) : Déclaration le lendemain de la limite : hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationFaite contenu CtL7213_6DéclarationFaite { -- date_de_déclaration: |2026-01-09| -- accepte_le_remplaçant: Absent }
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-01-08|
+  définition cas.date_d_évaluation égal à |2026-01-20|
+  assertion (cas.état_de_la_déclaration = (DéclarationHorsDélai))
+
+#[test]
+déclaration champ d'application TestCtL7213_6AveugleNonFaiteLeJourLimite:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6AveugleNonFaiteLeJourLimite:
+  # Cas d'essai synthétique (Article L7213-6) : Pas de déclaration, évaluation le jour de la limite : délai en cours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-01-08|
+  définition cas.date_d_évaluation égal à |2026-01-08|
+  assertion (cas.état_de_la_déclaration = (DélaiEnCours))
+
+#[test]
+déclaration champ d'application TestCtL7213_6AveugleNonFaiteLendemainLimite:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6AveugleNonFaiteLendemainLimite:
+  # Cas d'essai synthétique (Article L7213-6) : Pas de déclaration, évaluation le lendemain de la limite : délai expiré sans déclaration.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-01-08|
+  définition cas.date_d_évaluation égal à |2026-01-09|
+  assertion (cas.état_de_la_déclaration = (DélaiExpiréSansDéclaration))
+
+#[test]
+déclaration champ d'application TestCtL7213_6AveugleSansRemplacantPropose:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6AveugleSansRemplacantPropose:
+  # Cas d'essai synthétique (Article L7213-6) : Aucun remplaçant proposé par le salarié : l'article ne règle aucune déclaration.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à faux
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-01-08|
+  définition cas.date_d_évaluation égal à |2026-01-20|
+  assertion (cas.état_de_la_déclaration = (SansRemplacementProposé))
+
+#[test]
+déclaration champ d'application TestCtL7213_6AveugleDateDeDeclarationInconnue:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6AveugleDateDeDeclarationInconnue:
+  # Cas d'essai synthétique (Article L7213-6) : Une déclaration intervenue sans date connue ne permet pas de dire si elle est dans le délai : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DateDeDéclarationInconnue
+  définition cas.date_limite_de_déclaration égal à DateLimiteConnue contenu |2026-01-08|
+  définition cas.date_d_évaluation égal à |2026-01-20|
+  assertion (cas.état_de_la_déclaration = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCtL7213_6AveugleLimiteInconnueAvecRemplacant:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6AveugleLimiteInconnueAvecRemplacant:
+  # Cas d'essai synthétique (Article L7213-6) : Date limite inconnue, remplaçant proposé : l'état du délai n'est pas établi, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à vrai
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteInconnue
+  définition cas.date_d_évaluation égal à |2026-01-20|
+  assertion (cas.état_de_la_déclaration = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestCtL7213_6AveugleLimiteInconnueSansRemplacant:
+  cas champ d'application CtL7213_6
+
+champ d'application TestCtL7213_6AveugleLimiteInconnueSansRemplacant:
+  # Cas d'essai synthétique (Article L7213-6) : Date limite inconnue mais aucun remplaçant proposé : sans remplacement, l'article ne règle rien.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplaçant_proposé_par_le_salarié égal à faux
+  définition cas.déclaration_de_l_employeur égal à DéclarationNonFaite
+  définition cas.date_limite_de_déclaration égal à DateLimiteInconnue
+  définition cas.date_d_évaluation égal à |2026-01-20|
+  assertion (cas.état_de_la_déclaration = (SansRemplacementProposé))
+
+```

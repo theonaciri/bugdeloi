@@ -1,0 +1,280 @@
+#### Article L7213-5|LEGIARTI000006904684
+
+Lorsque le remplacement du salarié pendant la durée du congé payé implique l'occupation totale ou partielle du logement du salarié par son remplaçant, le salarié a le choix de ne pas user de son droit à congé. Dans ce cas, le salarié perçoit une indemnité égale au montant de l'indemnité représentative du salaire qui serait versée à son remplaçant.
+
+Interface `RemplacementPendantCongéConcierge@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération RemplacementPendantCongéConciergeLectureDansCeCas:
+  -- LectureDansCeCasNonTranchée
+  -- DansCeCasRenonciation
+  -- DansCeCasOccupationDuLogement
+
+déclaration énumération RemplacementPendantCongéConciergeIndemnité:
+  -- IndemnitéNonDue
+  -- IndemnitéDue contenu argent
+  -- IndemnitéÀQualifier contenu argent
+
+déclaration champ d'application RemplacementPendantCongéConcierge:
+  entrée date_d_application contenu date
+  entrée remplacement_pendant_le_congé_payé contenu booléen
+  entrée occupation_du_logement_par_le_remplaçant contenu booléen
+  entrée le_salarié_n_use_pas_de_son_droit_à_congé contenu booléen
+  entrée indemnité_représentative_du_salaire_du_remplaçant contenu argent
+  entrée lecture_du_cas contenu RemplacementPendantCongéConciergeLectureDansCeCas
+  résultat droit_de_renoncer_au_congé contenu booléen
+  résultat indemnité contenu RemplacementPendantCongéConciergeIndemnité
+  interne droit_ouvert contenu booléen
+
+champ d'application RemplacementPendantCongéConcierge:
+  # Article L7213-5, LEGIARTI000006904684 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7213-5, A1 : Choix de ne pas user du congé seulement si remplacement pendant le congé payé impliquant occupation totale ou partielle du logement par le remplaçant.
+  définition droit_ouvert égal à
+    remplacement_pendant_le_congé_payé et occupation_du_logement_par_le_remplaçant
+
+  # Article L7213-5, A1 : Droit de renoncer au congé ouvert dans ce seul cas.
+  définition droit_de_renoncer_au_congé égal à droit_ouvert
+
+  # Article L7213-5, A2 : Indemnité égale à l'indemnité représentative du salaire du remplaçant. Lecture renonciation : due seulement si le salarié n'use pas de son congé. Lecture occupation : due dès remplacement avec occupation, usage du congé indifférent. Lecture non tranchée : …
+  définition indemnité égal à
+    si non droit_ouvert alors IndemnitéNonDue
+    sinon selon lecture_du_cas sous forme
+    -- DansCeCasRenonciation : si le_salarié_n_use_pas_de_son_droit_à_congé alors IndemnitéDue contenu indemnité_représentative_du_salaire_du_remplaçant sinon IndemnitéNonDue
+    -- DansCeCasOccupationDuLogement : IndemnitéDue contenu indemnité_représentative_du_salaire_du_remplaçant
+    -- LectureDansCeCasNonTranchée : si le_salarié_n_use_pas_de_son_droit_à_congé alors IndemnitéDue contenu indemnité_représentative_du_salaire_du_remplaçant sinon IndemnitéÀQualifier contenu indemnité_représentative_du_salaire_du_remplaçant
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeRenonciationIndemnitéDue:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeRenonciationIndemnitéDue:
+  # Cas d'essai synthétique (Article L7213-5) : Remplacement avec occupation, salarié renonce : droit ouvert, indemnité du remplaçant due, lectures concordent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à vrai
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à LectureDansCeCasNonTranchée
+  assertion (cas.indemnité = (IndemnitéDue contenu 1 200 €))
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeUsageCongéLectureRenonciation:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeUsageCongéLectureRenonciation:
+  # Cas d'essai synthétique (Article L7213-5) : Salarié use de son congé, lecture renonciation : non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à faux
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à DansCeCasRenonciation
+  assertion (cas.indemnité = (IndemnitéNonDue))
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeUsageCongéLectureOccupation:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeUsageCongéLectureOccupation:
+  # Cas d'essai synthétique (Article L7213-5) : Salarié use de son congé, lecture occupation : due malgré tout.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à faux
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à DansCeCasOccupationDuLogement
+  assertion (cas.indemnité = (IndemnitéDue contenu 1 200 €))
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeUsageCongéLectureNonTranchée:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeUsageCongéLectureNonTranchée:
+  # Cas d'essai synthétique (Article L7213-5) : Lectures divergentes sans choix : à qualifier avec le montant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à faux
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à LectureDansCeCasNonTranchée
+  assertion (cas.indemnité = (IndemnitéÀQualifier contenu 1 200 €))
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeSansOccupationPasDeDroit:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeSansOccupationPasDeDroit:
+  # Cas d'essai synthétique (Article L7213-5) : Remplacement sans occupation du logement : pas de choix, pas d'indemnité même si renonciation déclarée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à faux
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à vrai
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à DansCeCasOccupationDuLogement
+  assertion (cas.indemnité = (IndemnitéNonDue))
+  assertion (cas.droit_de_renoncer_au_congé = (faux))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeSansRemplacementPasDeDroit:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeSansRemplacementPasDeDroit:
+  # Cas d'essai synthétique (Article L7213-5) : Occupation sans remplacement pendant le congé : hors cas du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à faux
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à vrai
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à LectureDansCeCasNonTranchée
+  assertion (cas.indemnité = (IndemnitéNonDue))
+  assertion (cas.droit_de_renoncer_au_congé = (faux))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeIndemnitéRemplaçantZéro:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeIndemnitéRemplaçantZéro:
+  # Cas d'essai synthétique (Article L7213-5) : Montant du remplaçant nul : due à zéro, pas non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à vrai
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 0 €
+  définition cas.lecture_du_cas égal à DansCeCasRenonciation
+  assertion (cas.indemnité = (IndemnitéDue contenu 0 €))
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeAveugleOccupationRenonciationLectureRenonciation:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeAveugleOccupationRenonciationLectureRenonciation:
+  # Cas d'essai synthétique (Article L7213-5) : A1 : remplacement pendant le congé avec occupation du logement, le salarié ne prend pas son congé : droit de renoncer vrai. A2 : indemnité égale à celle du remplaçant, due dans la lecture « renonciation » puisque le salarié n'use pas de son congé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à vrai
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à DansCeCasRenonciation
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+  assertion (cas.indemnité = (IndemnitéDue contenu 1 200 €))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeAveugleRenonciationNonChoisieSansNUse:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeAveugleRenonciationNonChoisieSansNUse:
+  # Cas d'essai synthétique (Article L7213-5) : Occupation, mais le salarié prend son congé ; lecture « renonciation » : pas d'indemnité due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à faux
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à DansCeCasRenonciation
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+  assertion (cas.indemnité = (IndemnitéNonDue))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeAveugleOccupationSansNUseLectureOccupation:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeAveugleOccupationSansNUseLectureOccupation:
+  # Cas d'essai synthétique (Article L7213-5) : Même cas, lecture « occupation du logement » : l'indemnité est due dès que le remplacement implique l'occupation, que le salarié use ou non de son congé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à faux
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à DansCeCasOccupationDuLogement
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+  assertion (cas.indemnité = (IndemnitéDue contenu 1 200 €))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeAveugleNonChoisieSalariePrendConge:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeAveugleNonChoisieSalariePrendConge:
+  # Cas d'essai synthétique (Article L7213-5) : Lecture non choisie, le salarié prend son congé : les deux lectures divergent, indemnité à qualifier avec le même montant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à faux
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à LectureDansCeCasNonTranchée
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+  assertion (cas.indemnité = (IndemnitéÀQualifier contenu 1 200 €))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeAveugleNonChoisieSalarieNUsePas:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeAveugleNonChoisieSalarieNUsePas:
+  # Cas d'essai synthétique (Article L7213-5) : Lecture non choisie, le salarié renonce à son congé : les deux lectures donnent la même indemnité due, sans choix.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à vrai
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à LectureDansCeCasNonTranchée
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+  assertion (cas.indemnité = (IndemnitéDue contenu 1 200 €))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeAveugleHorsChampSansOccupation:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeAveugleHorsChampSansOccupation:
+  # Cas d'essai synthétique (Article L7213-5) : Pas d'occupation du logement : le droit de renoncer est faux quel que soit le choix du salarié ; aucune indemnité du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à faux
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à vrai
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à LectureDansCeCasNonTranchée
+  assertion (cas.droit_de_renoncer_au_congé = (faux))
+  assertion (cas.indemnité = (IndemnitéNonDue))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeAveugleHorsChampSansRemplacement:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeAveugleHorsChampSansRemplacement:
+  # Cas d'essai synthétique (Article L7213-5) : Pas de remplacement pendant le congé : hors champ, pas de droit de renoncer, pas d'indemnité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à faux
+  définition cas.occupation_du_logement_par_le_remplaçant égal à faux
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à faux
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 1 200 €
+  définition cas.lecture_du_cas égal à DansCeCasOccupationDuLogement
+  assertion (cas.droit_de_renoncer_au_congé = (faux))
+  assertion (cas.indemnité = (IndemnitéNonDue))
+
+#[test]
+déclaration champ d'application TestRemplacementPendantCongéConciergeAveugleMontantDuRemplacantNul:
+  cas champ d'application RemplacementPendantCongéConcierge
+
+champ d'application TestRemplacementPendantCongéConciergeAveugleMontantDuRemplacantNul:
+  # Cas d'essai synthétique (Article L7213-5) : Indemnité du remplaçant à zéro : valeur connue, l'indemnité due est de 0 €, pas non due.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.remplacement_pendant_le_congé_payé égal à vrai
+  définition cas.occupation_du_logement_par_le_remplaçant égal à vrai
+  définition cas.le_salarié_n_use_pas_de_son_droit_à_congé égal à vrai
+  définition cas.indemnité_représentative_du_salaire_du_remplaçant égal à 0 €
+  définition cas.lecture_du_cas égal à DansCeCasRenonciation
+  assertion (cas.droit_de_renoncer_au_congé = (vrai))
+  assertion (cas.indemnité = (IndemnitéDue contenu 0 €))
+
+```

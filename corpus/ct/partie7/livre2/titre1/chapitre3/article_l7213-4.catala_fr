@@ -1,0 +1,245 @@
+#### Article L7213-4|LEGIARTI000006904683
+
+Le salaire de la période de congé annuel payé est majoré d'une indemnité représentative du logement et de tous les autres avantages en nature accordés par l'employeur en application du contrat de travail ou de tout contrat qui en est l'accessoire.
+
+Interface `MajorationSalaireCongéL7213_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssueMajorationSalaireCongé:
+  -- MajorationÉtablie
+  -- MajorationÀQualifier
+
+déclaration champ d'application MajorationSalaireCongéL7213_4:
+  entrée date_d_application contenu date
+  entrée salaire_de_la_période_de_congé_annuel_payé contenu argent
+  entrée indemnité_représentative_du_logement contenu optionnel de argent
+  entrée autres_avantages_en_nature contenu optionnel de argent
+  résultat issue_majoration contenu IssueMajorationSalaireCongé
+  résultat salaire_majoré contenu optionnel de argent
+
+champ d'application MajorationSalaireCongéL7213_4:
+  # Article L7213-4, LEGIARTI000006904683 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7213-4, A1 : Majoration établie seulement si l'indemnité de logement et les autres avantages sont tous deux connus ; une absence n'est jamais zéro.
+  définition issue_majoration égal à
+    selon indemnité_représentative_du_logement sous forme
+    -- Présent contenu logement :
+      (selon autres_avantages_en_nature sous forme
+       -- Présent contenu autres : MajorationÉtablie
+       -- Absent : MajorationÀQualifier)
+    -- Absent : MajorationÀQualifier
+
+  # Article L7213-4, A1 : Salaire majoré = salaire de la période + indemnité représentative du logement + tous les autres avantages en nature ; absent si l'une des majorations est inconnue.
+  définition salaire_majoré égal à
+    selon indemnité_représentative_du_logement sous forme
+    -- Présent contenu logement :
+      (selon autres_avantages_en_nature sous forme
+       -- Présent contenu autres :
+         Présent contenu (salaire_de_la_période_de_congé_annuel_payé + logement + autres)
+       -- Absent : Absent)
+    -- Absent : Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4CasCourant:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4CasCourant:
+  # Cas d'essai synthétique (Article L7213-4) : 1 500 + 300 + 50 = 1 850 €.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 500 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 300 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 50 €
+  assertion (cas.salaire_majoré = (Présent contenu 1 850 €))
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AucunAvantage:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AucunAvantage:
+  # Cas d'essai synthétique (Article L7213-4) : Logement 0 et autres 0 : salaire inchangé mais majoration établie, zéro n'est pas absent.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 500 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 0 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 0 €
+  assertion (cas.salaire_majoré = (Présent contenu 1 500 €))
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4LogementSeul:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4LogementSeul:
+  # Cas d'essai synthétique (Article L7213-4) : Autres avantages 0 : 1 500 + 300 = 1 800 €.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 500 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 300 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 0 €
+  assertion (cas.salaire_majoré = (Présent contenu 1 800 €))
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AutresSeuls:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AutresSeuls:
+  # Cas d'essai synthétique (Article L7213-4) : Logement 0 : 1 500 + 50 = 1 550 €.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 500 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 0 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 50 €
+  assertion (cas.salaire_majoré = (Présent contenu 1 550 €))
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4LogementInconnu:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4LogementInconnu:
+  # Cas d'essai synthétique (Article L7213-4) : Indemnité de logement absente : à qualifier, pas de somme partielle.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 500 €
+  définition cas.indemnité_représentative_du_logement égal à Absent
+  définition cas.autres_avantages_en_nature égal à Présent contenu 50 €
+  assertion (cas.salaire_majoré = (Absent))
+  assertion (cas.issue_majoration = (MajorationÀQualifier))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AutresInconnus:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AutresInconnus:
+  # Cas d'essai synthétique (Article L7213-4) : Autres avantages absents : à qualifier.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 500 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 300 €
+  définition cas.autres_avantages_en_nature égal à Absent
+  assertion (cas.salaire_majoré = (Absent))
+  assertion (cas.issue_majoration = (MajorationÀQualifier))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4DeuxInconnus:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4DeuxInconnus:
+  # Cas d'essai synthétique (Article L7213-4) : Les deux majorations absentes : à qualifier.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 500 €
+  définition cas.indemnité_représentative_du_logement égal à Absent
+  définition cas.autres_avantages_en_nature égal à Absent
+  assertion (cas.salaire_majoré = (Absent))
+  assertion (cas.issue_majoration = (MajorationÀQualifier))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4CentimesExacts:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4CentimesExacts:
+  # Cas d'essai synthétique (Article L7213-4) : 1 234,56 + 78,90 + 0,54 = 1 314,00 €, somme exacte au centime sans arrondi.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 234,56 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 78,90 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 0,54 €
+  assertion (cas.salaire_majoré = (Présent contenu 1 314 €))
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4SalaireNul:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4SalaireNul:
+  # Cas d'essai synthétique (Article L7213-4) : Salaire de période 0, majorations connues : 350 €.
+  définition cas.date_d_application égal à |2026-07-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 0 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 300 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 50 €
+  assertion (cas.salaire_majoré = (Présent contenu 350 €))
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AveugleDeuxMajorationsPresentes:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AveugleDeuxMajorationsPresentes:
+  # Cas d'essai synthétique (Article L7213-4) : Salaire de 1 000 €, logement 200 €, autres avantages 50 € : la majoration est la somme, 1 250 €, établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 000 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 200 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 50 €
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+  assertion (cas.salaire_majoré = (Présent contenu 1 250 €))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AveugleZeroEstUneValeurNonUneAbsence:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AveugleZeroEstUneValeurNonUneAbsence:
+  # Cas d'essai synthétique (Article L7213-4) : Un avantage nul, donné à 0 €, n'est pas une absence : la majoration est établie et vaut zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 000 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 0 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 0 €
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+  assertion (cas.salaire_majoré = (Présent contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AveugleLogementInconnu:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AveugleLogementInconnu:
+  # Cas d'essai synthétique (Article L7213-4) : Indemnité de logement non connue : aucune somme n'est produite, la majoration reste à qualifier et l'absence n'est pas traitée comme zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 000 €
+  définition cas.indemnité_représentative_du_logement égal à Absent
+  définition cas.autres_avantages_en_nature égal à Présent contenu 50 €
+  assertion (cas.issue_majoration = (MajorationÀQualifier))
+  assertion (cas.salaire_majoré = (Absent))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AveugleAutresAvantagesInconnus:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AveugleAutresAvantagesInconnus:
+  # Cas d'essai synthétique (Article L7213-4) : Montant des autres avantages inconnu, logement connu : même règle, à qualifier et sans salaire majoré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 000 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 200 €
+  définition cas.autres_avantages_en_nature égal à Absent
+  assertion (cas.issue_majoration = (MajorationÀQualifier))
+  assertion (cas.salaire_majoré = (Absent))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AveugleDeuxMajorationsInconnues:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AveugleDeuxMajorationsInconnues:
+  # Cas d'essai synthétique (Article L7213-4) : Aucun des deux montants n'est connu : à qualifier, pas de salaire majoré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 000 €
+  définition cas.indemnité_représentative_du_logement égal à Absent
+  définition cas.autres_avantages_en_nature égal à Absent
+  assertion (cas.issue_majoration = (MajorationÀQualifier))
+  assertion (cas.salaire_majoré = (Absent))
+
+#[test]
+déclaration champ d'application TestMajorationSalaireCongéL7213_4AveugleCentimesExacts:
+  cas champ d'application MajorationSalaireCongéL7213_4
+
+champ d'application TestMajorationSalaireCongéL7213_4AveugleCentimesExacts:
+  # Cas d'essai synthétique (Article L7213-4) : Somme exacte au centime : 1 000,01 € + 200,50 € + 49,99 € = 1 250,50 €, sans arrondi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_de_la_période_de_congé_annuel_payé égal à 1 000,01 €
+  définition cas.indemnité_représentative_du_logement égal à Présent contenu 200,50 €
+  définition cas.autres_avantages_en_nature égal à Présent contenu 49,99 €
+  assertion (cas.issue_majoration = (MajorationÉtablie))
+  assertion (cas.salaire_majoré = (Présent contenu 1 250,50 €))
+
+```
