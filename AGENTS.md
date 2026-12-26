@@ -91,6 +91,8 @@ un oracle, un dossier N4, un certificat ou un constat.
 - Le certificat du noyau est indépendant des niveaux : « certifié par le noyau, dans son périmètre », jamais « article prouvé ».
 - Ne sont **jamais** des marqueurs : ton auto-évaluation, « ça compile », un vote, un accord entre modèles, un test écrit par
   l'auteur, l'approbation d'un pair ou d'un robot (§4.2).
+- « Admise », pour une règle du [compilateur](docs/COMPILATEUR.md) (prototype isolé), n'est ni un niveau ni une preuve de fidélité à
+  la loi.
 - Un constat est `candidate` dès sa détection. Un agent n'écrit jamais de fichier de verdicts (§4.4).
 
 ---
