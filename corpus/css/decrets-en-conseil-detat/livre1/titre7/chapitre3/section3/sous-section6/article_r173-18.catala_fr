@@ -1,0 +1,543 @@
+#### Article R173-18|LEGIARTI000006747888
+
+Lorsqu'un assuré a relevé, successivement ou simultanément, du régime général de sécurité sociale et d'un ou plusieurs autres régimes mentionnés au cinquième alinéa de l'article L. 161-21, le régime compétent pour valider les périodes définies au premier alinéa dudit article est celui auquel incombe l'assimilation des périodes de mobilisation ou de captivité prévu à l'article L. 161-19 ou à défaut, celui auquel était affilié l'intéressé antérieurement à l'attribution de l'indemnité de soins aux tuberculeux prévue à l'article L. 41 du code des pensions militaires d'invalidité et des victimes de la guerre. Lorsqu'il y a concurrence entre plusieurs régimes de retraite, le régime compétent est celui auprès duquel l'intéressé justifie de la plus longue durée d'assurance.
+
+Interface `CssR173_18@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration structure CssR173_18RégimeAssurance:
+  donnée identifiant contenu optionnel de entier
+  donnée durée_assurance contenu optionnel de durée
+
+déclaration énumération CssR173_18IssueRégimeDésignéA11:
+  -- RégimeDésignéA11Déterminé contenu entier
+  -- RégimeDésignéA11HorsChamp
+  -- RégimeDésignéA11DonnéeManquante
+  -- RégimeDésignéA11ÀQualifier
+
+déclaration énumération CssR173_18IssueRégimeCompétentConcurrence:
+  -- RégimeCompétentConcurrenceDéterminé contenu entier
+  -- RégimeCompétentConcurrenceHorsChamp
+  -- RégimeCompétentConcurrenceDonnéeManquante
+  -- RégimeCompétentConcurrenceÀQualifier
+
+déclaration énumération CssR173_18IssueRégimeCompétentValidation:
+  -- RégimeCompétentValidationDéterminé contenu entier
+  -- RégimeCompétentValidationHorsChamp
+  -- RégimeCompétentValidationDonnéeManquante
+  -- RégimeCompétentValidationÀQualifier
+
+déclaration champ d'application CssR173_18:
+  entrée date_d_application contenu date
+  entrée périodes_l161_21 contenu optionnel de booléen
+  entrée relève_régime_général contenu optionnel de booléen
+  entrée relève_autre_régime_l161_21 contenu optionnel de booléen
+  entrée régime_assimilation_applicable contenu optionnel de booléen
+  entrée régime_assimilation_mobilisation contenu optionnel de entier
+  entrée régime_affiliation_avant_indemnité contenu optionnel de entier
+  entrée concurrence_entre_régimes_retraite contenu optionnel de booléen
+  entrée régimes_concurrents_retraite contenu optionnel de liste de CssR173_18RégimeAssurance
+  entrée régimes_concurrents_retraite_est_complète contenu optionnel de booléen
+  résultat régime_désigné_a11 contenu CssR173_18IssueRégimeDésignéA11
+  résultat régime_compétent_concurrence contenu CssR173_18IssueRégimeCompétentConcurrence
+  résultat régime_compétent_validation contenu CssR173_18IssueRégimeCompétentValidation
+  interne exclusion contenu booléen
+  interne champ_vrai contenu booléen
+  interne désigné_état contenu entier
+  interne désigné_id contenu entier
+  interne liste_présente contenu booléen
+  interne nb_lignes contenu entier
+  interne durée_manquante contenu booléen
+  interne durée_max contenu durée
+  interne nb_max contenu entier
+  interne gagnant_id contenu entier
+  interne gagnant_id_présent contenu booléen
+  interne concurrence_état contenu entier
+
+champ d'application CssR173_18:
+  # Article R173-18, LEGIARTI000006747888 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article R173-18, A1.1 : Périodes ou affiliations exclues.
+  définition exclusion égal à
+    (selon périodes_l161_21 sous forme -- Présent contenu v : non v -- Absent : faux) ou (selon relève_régime_général sous forme -- Présent contenu v : non v -- Absent : faux) ou (selon relève_autre_régime_l161_21 sous forme -- Présent contenu v : non v -- Absent : faux)
+
+  # Article R173-18, A1.1 : Périodes et deux affiliations établies.
+  définition champ_vrai égal à
+    (selon périodes_l161_21 sous forme -- Présent contenu v : v -- Absent : faux) et (selon relève_régime_général sous forme -- Présent contenu v : v -- Absent : faux) et (selon relève_autre_régime_l161_21 sous forme -- Présent contenu v : v -- Absent : faux)
+
+  # Article R173-18, A1.1 : Identifiant désigné par A1.1, repli technique si inconnu.
+  définition désigné_id égal à
+    si (selon régime_assimilation_applicable sous forme -- Présent contenu v : v -- Absent : faux) alors (selon régime_assimilation_mobilisation sous forme -- Présent contenu i : i -- Absent : 0) sinon si (selon régime_assimilation_applicable sous forme -- Présent contenu v : non v -- Absent : faux) alors (selon régime_affiliation_avant_indemnité sous forme -- Présent contenu i : i -- Absent : 0) sinon (selon régime_assimilation_mobilisation sous forme -- Présent contenu i : i -- Absent : 0)
+
+  # Article R173-18, A1.1 : État de la désignation A1.1 : priorité assimilation, à défaut affiliation antérieure.
+  définition désigné_état égal à
+    si exclusion alors 0 sinon si non champ_vrai alors 2
+     sinon si (selon régime_assimilation_applicable sous forme -- Présent contenu v : v -- Absent : faux) et (selon régime_assimilation_mobilisation sous forme -- Présent contenu i : vrai -- Absent : faux) alors 1
+     # Article R173-18, A1.1 : État de la désignation A1.1 : priorité assimilation, à défaut affiliation antérieure.
+     sinon si (selon régime_assimilation_applicable sous forme -- Présent contenu v : non v -- Absent : faux) et (selon régime_affiliation_avant_indemnité sous forme -- Présent contenu i : vrai -- Absent : faux) alors 1
+     sinon si (selon régime_assimilation_applicable sous forme -- Présent contenu x : faux -- Absent : vrai) et (selon régime_assimilation_mobilisation sous forme -- Présent contenu i : (selon régime_affiliation_avant_indemnité sous forme -- Présent contenu j : i = j -- Absent : faux) -- Absent : faux) alors 1
+     sinon 2
+
+  # Article R173-18, A1.2 : Liste des concurrents reçue.
+  définition liste_présente égal à
+    selon régimes_concurrents_retraite sous forme -- Présent contenu l : vrai -- Absent : faux
+
+  # Article R173-18, A1.2 : Nombre de régimes concurrents reçus.
+  définition nb_lignes égal à
+    selon régimes_concurrents_retraite sous forme -- Présent contenu l : nombre de l -- Absent : 0
+
+  # Article R173-18, A1.2 : Une durée d'assurance manque dans la liste.
+  définition durée_manquante égal à
+    selon régimes_concurrents_retraite sous forme -- Présent contenu l : existe r parmi l tel que (selon r.durée_assurance sous forme -- Présent contenu d : faux -- Absent : vrai) -- Absent : faux
+
+  # Article R173-18, A1.2 : Plus longue durée d'assurance reçue.
+  définition durée_max égal à
+    selon régimes_concurrents_retraite sous forme -- Présent contenu l : combine tout r parmi l dans acc initialement 0 jour avec (selon r.durée_assurance sous forme -- Présent contenu d : si d > acc alors d sinon acc -- Absent : acc) -- Absent : 0 jour
+
+  # Article R173-18, A1.2 : Nombre de régimes à la durée maximale.
+  définition nb_max égal à
+    selon régimes_concurrents_retraite sous forme -- Présent contenu l : nombre de (transforme chaque r parmi l tel que (selon r.durée_assurance sous forme -- Présent contenu d : d = durée_max -- Absent : faux) en 1) -- Absent : 0
+
+  # Article R173-18, A1.2 : Identifiant du régime de durée maximale, repli technique si absent ou égalité.
+  définition gagnant_id égal à
+    selon régimes_concurrents_retraite sous forme -- Présent contenu l : combine tout r parmi l dans acc initialement 0 avec (si (selon r.durée_assurance sous forme -- Présent contenu d : d = durée_max -- Absent : faux) alors (selon r.identifiant sous forme -- Présent contenu i : i -- Absent : acc) sinon acc) -- Absent : 0
+
+  # Article R173-18, A1.2 : Le régime de durée maximale a un identifiant connu.
+  définition gagnant_id_présent égal à
+    selon régimes_concurrents_retraite sous forme -- Présent contenu l : existe r parmi l tel que ((selon r.durée_assurance sous forme -- Présent contenu d : d = durée_max -- Absent : faux) et (selon r.identifiant sous forme -- Présent contenu i : vrai -- Absent : faux)) -- Absent : faux
+
+  # Article R173-18, A1.2 : État de la concurrence : hors champ, plus longue durée, donnée manquante ou égalité à qualifier.
+  définition concurrence_état égal à
+    si exclusion alors 0
+     sinon si (selon concurrence_entre_régimes_retraite sous forme -- Présent contenu v : non v -- Absent : faux) et non (liste_présente et nb_lignes >= 2) alors 0
+     # Article R173-18, A1.2 : État de la concurrence : hors champ, plus longue durée, donnée manquante ou égalité à qualifier.
+     sinon si (selon concurrence_entre_régimes_retraite sous forme -- Présent contenu x : faux -- Absent : vrai) et liste_présente et (selon régimes_concurrents_retraite_est_complète sous forme -- Présent contenu v : v -- Absent : faux) et nb_lignes < 2 alors 0
+     sinon si non champ_vrai alors 2
+     sinon si (selon concurrence_entre_régimes_retraite sous forme -- Présent contenu v : v -- Absent : faux) et liste_présente et (selon régimes_concurrents_retraite_est_complète sous forme -- Présent contenu v : v -- Absent : faux) et nb_lignes < 2 alors 2
+     # Article R173-18, A1.2 : État de la concurrence : hors champ, plus longue durée, donnée manquante ou égalité à qualifier.
+     sinon si (selon concurrence_entre_régimes_retraite sous forme -- Présent contenu v : non v -- Absent : faux) et liste_présente et nb_lignes >= 2 alors 2
+     sinon si non liste_présente ou non (selon régimes_concurrents_retraite_est_complète sous forme -- Présent contenu v : v -- Absent : faux) alors 2
+     sinon si nb_lignes < 2 alors 2
+     # Article R173-18, A1.2 : État de la concurrence : hors champ, plus longue durée, donnée manquante ou égalité à qualifier.
+     sinon si durée_manquante alors 2
+     sinon si nb_max >= 2 alors 3
+     sinon si non gagnant_id_présent alors 2
+     # Article R173-18, A1.2 : État de la concurrence : hors champ, plus longue durée, donnée manquante ou égalité à qualifier.
+     sinon 1
+
+  # Article R173-18, A1.1 : Régime désigné par A1.1 selon le code calculé.
+  définition régime_désigné_a11 égal à
+    si désigné_état = 0 alors RégimeDésignéA11HorsChamp sinon si désigné_état = 1 alors RégimeDésignéA11Déterminé contenu désigné_id sinon RégimeDésignéA11DonnéeManquante
+
+  # Article R173-18, A1.2 : Régime compétent en concurrence selon le code calculé.
+  définition régime_compétent_concurrence égal à
+    si concurrence_état = 0 alors RégimeCompétentConcurrenceHorsChamp sinon si concurrence_état = 1 alors RégimeCompétentConcurrenceDéterminé contenu gagnant_id sinon si concurrence_état = 3 alors RégimeCompétentConcurrenceÀQualifier sinon RégimeCompétentConcurrenceDonnéeManquante
+
+  # Article R173-18, A1.1, A1.2 : Validation : la concurrence prévaut, sinon désignation A1.1.
+  définition régime_compétent_validation égal à
+    si exclusion alors RégimeCompétentValidationHorsChamp sinon si concurrence_état = 1 alors RégimeCompétentValidationDéterminé contenu gagnant_id sinon si concurrence_état = 3 alors RégimeCompétentValidationÀQualifier sinon si concurrence_état = 2 alors RégimeCompétentValidationDonnéeManquante sinon si désigné_état = 1 alors RégimeCompétentValidationDéterminé contenu désigné_id sinon RégimeCompétentValidationDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssR173_18AssimilationPrioritaireSansConcurrence:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AssimilationPrioritaireSansConcurrence:
+  # Cas d'essai synthétique (Article R173-18) : Régime d'assimilation 12, pas de concurrence.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDéterminé contenu 12))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR173_18AffiliationAntérieureÀDéfaut:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AffiliationAntérieureÀDéfaut:
+  # Cas d'essai synthétique (Article R173-18) : Aucun régime d'assimilation : régime 7.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu faux
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 7))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDéterminé contenu 7))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR173_18ConcurrencePlusLongueDurée:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18ConcurrencePlusLongueDurée:
+  # Cas d'essai synthétique (Article R173-18) : 12 avec 90 trimestres, 9 avec 120 trimestres : 9 prévaut.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 12 -- durée_assurance: Présent contenu 270 mois } ; CssR173_18RégimeAssurance { -- identifiant: Présent contenu 9 -- durée_assurance: Présent contenu 360 mois }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDéterminé contenu 9))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDéterminé contenu 9))
+
+#[test]
+déclaration champ d'application TestCssR173_18TroisConcurrents:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18TroisConcurrents:
+  # Cas d'essai synthétique (Article R173-18) : 80, 120 et 40 trimestres : régime 9.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 3 -- durée_assurance: Présent contenu 240 mois } ; CssR173_18RégimeAssurance { -- identifiant: Présent contenu 9 -- durée_assurance: Présent contenu 360 mois } ; CssR173_18RégimeAssurance { -- identifiant: Présent contenu 5 -- durée_assurance: Présent contenu 120 mois }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDéterminé contenu 9))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDéterminé contenu 9))
+
+#[test]
+déclaration champ d'application TestCssR173_18ÉgalitéDeDuréeMaximale:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18ÉgalitéDeDuréeMaximale:
+  # Cas d'essai synthétique (Article R173-18) : 100 trimestres chacun : à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 3 -- durée_assurance: Présent contenu 300 mois } ; CssR173_18RégimeAssurance { -- identifiant: Présent contenu 9 -- durée_assurance: Présent contenu 300 mois }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationÀQualifier))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR173_18DuréeInconnueChezUnConcurrent:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18DuréeInconnueChezUnConcurrent:
+  # Cas d'essai synthétique (Article R173-18) : 80 trimestres contre durée inconnue : donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 3 -- durée_assurance: Présent contenu 240 mois } ; CssR173_18RégimeAssurance { -- identifiant: Présent contenu 9 -- durée_assurance: Absent }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDonnéeManquante))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR173_18ListeIncomplète:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18ListeIncomplète:
+  # Cas d'essai synthétique (Article R173-18) : Un seul régime reçu, liste incomplète : donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 3 -- durée_assurance: Présent contenu 240 mois }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu faux
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDonnéeManquante))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR173_18ListeNonReçueEnConcurrence:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18ListeNonReçueEnConcurrence:
+  # Cas d'essai synthétique (Article R173-18) : Concurrence établie sans liste : donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDonnéeManquante))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR173_18ComplétudeInconnue:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18ComplétudeInconnue:
+  # Cas d'essai synthétique (Article R173-18) : Liste reçue, complétude inconnue : donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 3 -- durée_assurance: Présent contenu 240 mois } ; CssR173_18RégimeAssurance { -- identifiant: Présent contenu 9 -- durée_assurance: Présent contenu 120 mois }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDonnéeManquante))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR173_18MaximumSansIdentifiant:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18MaximumSansIdentifiant:
+  # Cas d'essai synthétique (Article R173-18) : 120 trimestres sans identifiant : donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 3 -- durée_assurance: Présent contenu 240 mois } ; CssR173_18RégimeAssurance { -- identifiant: Absent -- durée_assurance: Présent contenu 360 mois }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDonnéeManquante))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR173_18PériodesHorsL16121:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18PériodesHorsL16121:
+  # Cas d'essai synthétique (Article R173-18) : Les trois résultats sont hors champ.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu faux
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11HorsChamp))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationHorsChamp))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR173_18AssimilationInconnueMêmeIdentifiant:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AssimilationInconnueMêmeIdentifiant:
+  # Cas d'essai synthétique (Article R173-18) : Applicabilité inconnue, deux identifiants à 12 : désignation 12.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Absent
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 12
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDéterminé contenu 12))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR173_18AutreAffiliationInconnueListeVide:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AutreAffiliationInconnueListeVide:
+  # Cas d'essai synthétique (Article R173-18) : Concurrence hors champ, autres résultats inconnus.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Absent
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Présent contenu []
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11DonnéeManquante))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDonnéeManquante))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssR173_18ConcurrenceContrediteParListeDUnRégime:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18ConcurrenceContrediteParListeDUnRégime:
+  # Cas d'essai synthétique (Article R173-18) : Concurrence vraie mais liste complète d'une ligne : donnée manquante.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 3 -- durée_assurance: Présent contenu 240 mois }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDonnéeManquante))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssR173_18AveugleAssimilationPrioritaire:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AveugleAssimilationPrioritaire:
+  # Cas d'essai synthétique (Article R173-18) : Le régime d'assimilation prévaut sans concurrence.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 12))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceHorsChamp))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDéterminé contenu 12))
+
+#[test]
+déclaration champ d'application TestCssR173_18AveugleAffiliationSubsidiaire:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AveugleAffiliationSubsidiaire:
+  # Cas d'essai synthétique (Article R173-18) : À défaut d'assimilation le régime d'affiliation est retenu.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu faux
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11Déterminé contenu 7))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDéterminé contenu 7))
+
+#[test]
+déclaration champ d'application TestCssR173_18AveugleConcurrenceMaximum:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AveugleConcurrenceMaximum:
+  # Cas d'essai synthétique (Article R173-18) : Le régime de plus longue durée est retenu.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 12 -- durée_assurance: Présent contenu 9 an }; CssR173_18RégimeAssurance { -- identifiant: Présent contenu 9 -- durée_assurance: Présent contenu 12 an }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceDéterminé contenu 9))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationDéterminé contenu 9))
+
+#[test]
+déclaration champ d'application TestCssR173_18AveugleÉgalité:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AveugleÉgalité:
+  # Cas d'essai synthétique (Article R173-18) : Le texte ne départage pas deux durées égales.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu vrai
+  définition cas.régimes_concurrents_retraite égal à Présent contenu [CssR173_18RégimeAssurance { -- identifiant: Présent contenu 12 -- durée_assurance: Présent contenu 10 an }; CssR173_18RégimeAssurance { -- identifiant: Présent contenu 9 -- durée_assurance: Présent contenu 10 an }]
+  définition cas.régimes_concurrents_retraite_est_complète égal à Présent contenu vrai
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceÀQualifier))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssR173_18AveugleIdentitéInconnue:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AveugleIdentitéInconnue:
+  # Cas d'essai synthétique (Article R173-18) : Le régime prioritaire n'est pas connu.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.périodes_l161_21 égal à Présent contenu vrai
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Absent
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssR173_18AveugleHorsChamp:
+  cas champ d'application CssR173_18
+
+champ d'application TestCssR173_18AveugleHorsChamp:
+  # Cas d'essai synthétique (Article R173-18) : Les périodes ne sont pas celles visées.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.périodes_l161_21 égal à Présent contenu faux
+  définition cas.relève_régime_général égal à Présent contenu vrai
+  définition cas.relève_autre_régime_l161_21 égal à Présent contenu vrai
+  définition cas.régime_assimilation_applicable égal à Présent contenu vrai
+  définition cas.régime_assimilation_mobilisation égal à Présent contenu 12
+  définition cas.régime_affiliation_avant_indemnité égal à Présent contenu 7
+  définition cas.concurrence_entre_régimes_retraite égal à Présent contenu faux
+  définition cas.régimes_concurrents_retraite égal à Absent
+  définition cas.régimes_concurrents_retraite_est_complète égal à Absent
+  assertion (cas.régime_désigné_a11 = (RégimeDésignéA11HorsChamp))
+  assertion (cas.régime_compétent_concurrence = (RégimeCompétentConcurrenceHorsChamp))
+  assertion (cas.régime_compétent_validation = (RégimeCompétentValidationHorsChamp))
+
+```
