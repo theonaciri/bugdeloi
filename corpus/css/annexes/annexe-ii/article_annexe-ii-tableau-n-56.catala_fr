@@ -1,0 +1,542 @@
+#### Article Annexe II : Tableau n° 56|LEGIARTI000006746367
+
+RAGE PROFESSIONNELLE Date de création : 9 novembre 1972. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Toutes manifestations de la rage. 6 mois Travaux susceptibles de mettre en contact avec des animaux atteints ou suspects de rage ou avec leurs dépouilles. Affections imputables à la séro ou vaccinothérapie antirabique. 2 mois Travaux de laboratoire de diagnostic de la rage.
+
+Interface `PriseEnChargeTableau56Rage@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération PriseEnChargeTableau56Forme:
+  -- Rage
+  -- AffectionsImputablesÀLaSéroOuVaccinothérapieAntirabique
+
+déclaration énumération PriseEnChargeTableau56Statut:
+  -- MaladieNonDésignée
+  -- FormeÀQualifier
+  -- ExpositionNonÉtablie
+  -- DélaiExpiré
+  -- DélaiÀQualifier
+  -- DateInconnue
+  -- ConditionsDuTableauRéunies
+
+déclaration champ d'application PriseEnChargeTableau56Rage:
+  entrée date_d_application contenu date
+  entrée appréciation_maladie_correspondant_à_une_désignation_du_tableau contenu booléen
+  entrée forme_constatée contenu optionnel de PriseEnChargeTableau56Forme
+  entrée appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles contenu booléen
+  entrée appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage contenu booléen
+  entrée origine_du_délai contenu optionnel de date
+  entrée date_de_première_constatation_médicale contenu optionnel de date
+  résultat délai_de_prise_en_charge contenu optionnel de durée
+  résultat statut contenu PriseEnChargeTableau56Statut
+  interne forme_rage contenu booléen
+  interne délai_interne contenu optionnel de durée
+  interne forme_inconnue contenu booléen
+  interne exposition_établie contenu booléen
+  interne terme_tardif contenu optionnel de date
+
+champ d'application PriseEnChargeTableau56Rage:
+  # Article Annexe II : Tableau n° 56, LEGIARTI000006746367 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article Annexe II : Tableau n° 56, A6, A9 : La forme rage est retenue quand la forme constatée est la rage.
+  définition forme_rage égal à
+    selon forme_constatée sous forme
+    -- Présent contenu forme : (selon forme sous forme
+      -- Rage : vrai
+      -- n'importe quel : faux)
+    -- Absent : faux
+
+  # Article Annexe II : Tableau n° 56, A6, A9 : La forme est inconnue quand elle est absente.
+  définition forme_inconnue égal à
+    selon forme_constatée sous forme
+    -- Présent contenu forme : faux
+    -- Absent : vrai
+
+  # Article Annexe II : Tableau n° 56, A6, A7, A9, A10 : Six mois pour la rage, deux mois pour les affections imputables, absent si la forme est inconnue.
+  définition délai_interne égal à
+    si forme_inconnue alors Absent
+    sinon si forme_rage alors Présent contenu 6 mois
+    # Article Annexe II : Tableau n° 56, A6, A7, A9, A10 : Six mois pour la rage, deux mois pour les affections imputables, absent si la forme est inconnue.
+    sinon Présent contenu 2 mois
+
+  # Article Annexe II : Tableau n° 56, A8, A11 : L'exposition exigée dépend de la ligne : contact animaux pour la rage, laboratoire de diagnostic pour les affections imputables.
+  définition exposition_établie égal à
+    si forme_rage alors appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles
+    sinon appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage
+
+  # Article Annexe II : Tableau n° 56, A7, A10 : Le terme le plus tardif des deux décomptes est l'origine augmentée du délai ; absent si l'origine ou le délai manque.
+  définition terme_tardif égal à
+    selon origine_du_délai sous forme
+    -- Présent contenu origine : (selon délai_interne sous forme
+      -- Présent contenu délai : Présent contenu (Date.ajout_arrondi_inférieur de origine, délai)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article Annexe II : Tableau n° 56, A7, A10 : Le délai de prise en charge reprend le délai de la forme constatée.
+  définition délai_de_prise_en_charge égal à délai_interne
+
+  # Article Annexe II : Tableau n° 56, A6, A7, A8, A9, A10, A11 : Priorité : maladie non désignée, forme à qualifier, exposition non établie, date inconnue, puis comparaison au terme : avant le terme tardif les deux décomptes réunissent les conditions, exactement au terme ils divergent, après le délai est expiré dans …
+  définition statut égal à
+    si non appréciation_maladie_correspondant_à_une_désignation_du_tableau alors PriseEnChargeTableau56Statut.MaladieNonDésignée
+    sinon si forme_inconnue alors PriseEnChargeTableau56Statut.FormeÀQualifier
+    # Article Annexe II : Tableau n° 56, A6, A7, A8, A9, A10, A11 : Priorité : maladie non désignée, forme à qualifier, exposition non établie, date inconnue, puis comparaison au terme : avant le terme tardif les deux décomptes réunissent les conditions, exactement au terme ils divergent, après le délai est expiré dans …
+    sinon si non exposition_établie alors PriseEnChargeTableau56Statut.ExpositionNonÉtablie
+    sinon (selon terme_tardif sous forme
+      -- Présent contenu terme : (selon date_de_première_constatation_médicale sous forme
+        # Article Annexe II : Tableau n° 56, A6, A7, A8, A9, A10, A11 : Priorité : maladie non désignée, forme à qualifier, exposition non établie, date inconnue, puis comparaison au terme : avant le terme tardif les deux décomptes réunissent les conditions, exactement au terme ils divergent, après le délai est expiré dans …
+        -- Présent contenu constatation : (si constatation < terme alors PriseEnChargeTableau56Statut.ConditionsDuTableauRéunies sinon si constatation = terme alors PriseEnChargeTableau56Statut.DélaiÀQualifier sinon PriseEnChargeTableau56Statut.DélaiExpiré)
+        -- Absent : PriseEnChargeTableau56Statut.DateInconnue)
+      -- Absent : PriseEnChargeTableau56Statut.DateInconnue)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageRageCasCourant:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageRageCasCourant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Rage, contact établi, constatation 1er mars pour origine 1er janvier : dans les six mois.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageRageVeilleTermeTardif:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageRageVeilleTermeTardif:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Constatation 30 juin, veille du terme tardif 1er juillet : réunies dans les deux décomptes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-06-30|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageRageTermeExact:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageRageTermeExact:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Constatation 1er juillet : les décomptes divergent, délai à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-07-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.DélaiÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageRageLendemainTerme:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageRageLendemainTerme:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Constatation 2 juillet : expiré dans les deux décomptes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-07-02|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.DélaiExpiré))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageRageSansContact:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageRageSansContact:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Sans contact avec animaux atteints ou suspects ni dépouilles : exposition non établie.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à faux
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageRageLaboratoireSeulInsuffisant:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageRageLaboratoireSeulInsuffisant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Le laboratoire de diagnostic relève de l'autre ligne, pas de la rage : exposition non établie.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à faux
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAffectionsCasCourant:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAffectionsCasCourant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Affections imputables, laboratoire de diagnostic, constatation 15 février : dans les deux mois.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.AffectionsImputablesÀLaSéroOuVaccinothérapieAntirabique
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à faux
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-02-15|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 2 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAffectionsVeilleTerme:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAffectionsVeilleTerme:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Constatation 28 février, veille du terme tardif 1er mars : réunies.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.AffectionsImputablesÀLaSéroOuVaccinothérapieAntirabique
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-02-28|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 2 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAffectionsTermeExactCandidat:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAffectionsTermeExactCandidat:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Origine 1er janvier 2020, constatation 1er mars 2020 : décomptes divergents selon le candidat d'ambiguïté.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.AffectionsImputablesÀLaSéroOuVaccinothérapieAntirabique
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.DélaiÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 2 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAffectionsLendemainTerme:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAffectionsLendemainTerme:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Constatation 2 mars 2020 : expiré dans les deux lectures.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.AffectionsImputablesÀLaSéroOuVaccinothérapieAntirabique
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-02|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.DélaiExpiré))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 2 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAffectionsSansLaboratoire:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAffectionsSansLaboratoire:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Contact animal seul, sans laboratoire de diagnostic : exposition non établie pour cette ligne.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.AffectionsImputablesÀLaSéroOuVaccinothérapieAntirabique
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 2 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageMaladieNonDésignée:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageMaladieNonDésignée:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Pathologie hors désignations : maladie non désignée malgré contact et dates.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à faux
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageMaladieNonDésignéeFormeAbsente:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageMaladieNonDésignéeFormeAbsente:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Hors champ établi avant forme inconnue : maladie non désignée, délai absent.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à faux
+  définition cas.forme_constatée égal à Absent
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (Absent))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageFormeÀQualifier:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageFormeÀQualifier:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Désignation retenue, forme absente : forme à qualifier, délai absent.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Absent
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.FormeÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (Absent))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageFormeAbsenteDatesInconnues:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageFormeAbsenteDatesInconnues:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Forme absente et dates inconnues : forme à qualifier d'abord.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Absent
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.FormeÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (Absent))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageOrigineInconnue:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageOrigineInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Origine absente, autres conditions remplies : date inconnue.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2026-03-01|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.DateInconnue))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageConstatationInconnue:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageConstatationInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Constatation absente : date inconnue.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.DateInconnue))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageExpositionAbsenteDatesInconnues:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageExpositionAbsenteDatesInconnues:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Exposition non établie et dates inconnues : l'exclusion décide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à faux
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageConstatationAvantOrigine:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageConstatationAvantOrigine:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Constatation antérieure à l'origine donc avant tout terme : conditions réunies sur le seul délai maximal.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu PriseEnChargeTableau56Forme.Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2026-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2025-12-15|
+  assertion (cas.statut = (PriseEnChargeTableau56Statut.ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleCourant:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleCourant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Comparaison aux deux lectures du délai de six mois.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-04-01|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleVeille:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleVeille:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Comparaison aux deux lectures du délai de six mois.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-06-30|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleLimite:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleLimite:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Comparaison aux deux lectures du délai de six mois.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-07-01|
+  assertion (cas.statut = (DélaiÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleApres:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleApres:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Comparaison aux deux lectures du délai de six mois.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-07-02|
+  assertion (cas.statut = (DélaiExpiré))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 6 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleInconnu:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleInconnu:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : La date de constatation manque.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (DateInconnue))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleMaladieAutre:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleMaladieAutre:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : La maladie ne correspond pas au tableau.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à faux
+  définition cas.forme_constatée égal à Présent contenu Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (MaladieNonDésignée))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleExpositionAbsente:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleExpositionAbsente:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Les travaux requis ne sont pas établis.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu Rage
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à faux
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (ExpositionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleVaccin:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleVaccin:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Affection imputable au traitement et travaux de laboratoire : deux mois.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu AffectionsImputablesÀLaSéroOuVaccinothérapieAntirabique
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-02-01|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (Présent contenu 2 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau56RageAveugleVaccinLimite:
+  cas champ d'application PriseEnChargeTableau56Rage
+
+champ d'application TestPriseEnChargeTableau56RageAveugleVaccinLimite:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 56) : Les deux décomptes divergent à la borne.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_maladie_correspondant_à_une_désignation_du_tableau égal à vrai
+  définition cas.forme_constatée égal à Présent contenu AffectionsImputablesÀLaSéroOuVaccinothérapieAntirabique
+  définition cas.appréciation_contact_avec_des_animaux_atteints_ou_suspects_de_rage_ou_leurs_dépouilles égal à vrai
+  définition cas.appréciation_travaux_de_laboratoire_de_diagnostic_de_la_rage égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-01|
+  assertion (cas.statut = (DélaiÀQualifier))
+
+```
