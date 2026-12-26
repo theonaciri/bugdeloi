@@ -60,3 +60,12 @@ lecteur annonçait. Les deux autres demandent un essai écrit à la main.
 
 **Ce n'est pas encore un taux d'erreur.** L'exécution établit ce que répond le programme, pas ce que le texte exige. La seconde lecture,
 puis l'examen de chaque cas, décident. Certains cas annoncés sont discutables, par exemple une heure que l'interface ne reçoit pas.
+
+**Indépendance des lecteurs.** Relevé après cette lecture : un commit Anthropic touche 59 des 100 traductions, un commit OpenAI 40, les deux 36.
+Beaucoup sont des retouches de masse, pas la rédaction. Le protocole est strict : la lecture d'une famille ne compte pas pour un fichier
+qu'elle a modifié. Une troisième lecture (Google) sera donc faite après l'épreuve du compilateur, qui a besoin de ce quota. Chaque fichier
+aura au moins une lecture recevable.
+
+**Hypothèse née des résultats, à ne pas prendre pour une mesure.** Douze des 14 cas annoncés sont dans le code de la route : 12 sur 36, contre
+2 sur 64 ailleurs. Ce code compte 1 020 des 3 386 traductions, écrites par lots le 11/12/2026. Un tirage neuf, limité à ce code, doit le
+confirmer ou l'infirmer avant toute action.
