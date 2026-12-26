@@ -1,0 +1,293 @@
+#### Article L2222-6|LEGIARTI000006901668
+
+La convention ou l'accord prévoit les conditions dans lesquelles il peut être dénoncé, et notamment la durée du préavis qui doit précéder la dénonciation.
+
+Interface `ContenuDenonciationConvention@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération EtatPreavisDenonciation:
+  -- PreavisFixeParLAccord
+  -- PreavisParRenvoi
+  -- PreavisAbsent
+
+déclaration énumération EtatContenuDenonciation:
+  -- ContenuConforme
+  -- ContenuNonConforme
+  -- ContenuAQualifier
+
+déclaration énumération MotifContenuNonConforme:
+  -- ConditionsDeDenonciationAbsentes
+  -- PreavisDeDenonciationAbsent
+  -- RenvoiAuPreavisNonConforme
+
+déclaration champ d'application ContenuDenonciationConvention:
+  entrée date_d_application contenu date
+  entrée conditions_de_denonciation_prevues contenu booléen
+  entrée etat_du_preavis contenu EtatPreavisDenonciation
+  entrée appréciation_renvoi_suffit_pour_le_preavis contenu optionnel de booléen
+  résultat etat_du_contenu contenu EtatContenuDenonciation
+  résultat motifs contenu liste de MotifContenuNonConforme
+  interne preavis_fixe contenu booléen
+  interne preavis_renvoi contenu booléen
+  interne preavis_absent contenu booléen
+  interne renvoi_suffit_vrai contenu booléen
+  interne renvoi_suffit_faux contenu booléen
+  interne preavis_rempli contenu booléen
+  interne preavis_non_rempli contenu booléen
+
+champ d'application ContenuDenonciationConvention:
+  # Article L2222-6, LEGIARTI000006901668 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2222-6, A1 : L'accord fixe-t-il lui-même la durée du préavis qui précède la dénonciation ?
+  définition preavis_fixe égal à
+    (selon etat_du_preavis sous forme -- PreavisFixeParLAccord : vrai -- n'importe quel : faux)
+
+  # Article L2222-6, A1 : L'accord renvoie-t-il à une autre disposition pour la durée du préavis ?
+  définition preavis_renvoi égal à
+    (selon etat_du_preavis sous forme -- PreavisParRenvoi : vrai -- n'importe quel : faux)
+
+  # Article L2222-6, A1 : L'accord ne prévoit-il aucune durée de préavis avant la dénonciation ?
+  définition preavis_absent égal à
+    (selon etat_du_preavis sous forme -- PreavisAbsent : vrai -- n'importe quel : faux)
+
+  # Article L2222-6, A1 : La lecture retenue admet-elle qu'un renvoi prévoie la durée du préavis ?
+  définition renvoi_suffit_vrai égal à
+    (selon appréciation_renvoi_suffit_pour_le_preavis sous forme -- Présent contenu b : b -- Absent : faux)
+
+  # Article L2222-6, A1 : La lecture retenue exige-t-elle que la durée figure dans l'accord même ?
+  définition renvoi_suffit_faux égal à
+    (selon appréciation_renvoi_suffit_pour_le_preavis sous forme -- Présent contenu b : non b -- Absent : faux)
+
+  # Article L2222-6, A1 : L'exigence de durée du préavis est-elle remplie selon la lecture retenue ?
+  définition preavis_rempli égal à
+    preavis_fixe ou (preavis_renvoi et renvoi_suffit_vrai)
+
+  # Article L2222-6, A1 : L'exigence de durée du préavis est-elle établie comme non remplie ici ?
+  définition preavis_non_rempli égal à
+    preavis_absent ou (preavis_renvoi et renvoi_suffit_faux)
+
+  # Article L2222-6, A1 : Contenu conforme si conditions et préavis sont prévus, à qualifier si le renvoi seul est indécis.
+  définition etat_du_contenu égal à
+    si non conditions_de_denonciation_prevues ou preavis_non_rempli alors ContenuNonConforme sinon si preavis_rempli alors ContenuConforme sinon ContenuAQualifier
+
+  # Article L2222-6, A1 : Motifs de non-conformité, vides si conforme ou à qualifier, conditions absentes décidant malgré un renvoi indécis.
+  définition motifs égal à
+    si non conditions_de_denonciation_prevues et preavis_absent alors [ConditionsDeDenonciationAbsentes; PreavisDeDenonciationAbsent] sinon si non conditions_de_denonciation_prevues et preavis_renvoi et renvoi_suffit_faux alors [ConditionsDeDenonciationAbsentes; RenvoiAuPreavisNonConforme] sinon si non conditions_de_denonciation_prevues alors [ConditionsDeDenonciationAbsentes] sinon si preavis_absent alors [PreavisDeDenonciationAbsent] sinon si preavis_renvoi et renvoi_suffit_faux alors [RenvoiAuPreavisNonConforme] sinon []
+```
+
+```catala
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionContenuConforme:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionContenuConforme:
+  # Cas d'essai synthétique (Article L2222-6) : Conditions et préavis fixés par l'accord.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisFixeParLAccord
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.motifs = ([]))
+  assertion (cas.etat_du_contenu = (ContenuConforme))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionConditionsAbsentes:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionConditionsAbsentes:
+  # Cas d'essai synthétique (Article L2222-6) : Préavis fixé mais conditions absentes : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à faux
+  définition cas.etat_du_preavis égal à PreavisFixeParLAccord
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.motifs = ([ConditionsDeDenonciationAbsentes]))
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionPréavisAbsent:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionPréavisAbsent:
+  # Cas d'essai synthétique (Article L2222-6) : Conditions prévues, aucun préavis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisAbsent
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.motifs = ([PreavisDeDenonciationAbsent]))
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionToutAbsent:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionToutAbsent:
+  # Cas d'essai synthétique (Article L2222-6) : Deux motifs cumulés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à faux
+  définition cas.etat_du_preavis égal à PreavisAbsent
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.motifs = ([ConditionsDeDenonciationAbsentes; PreavisDeDenonciationAbsent]))
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionRenvoiLectureLarge:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionRenvoiLectureLarge:
+  # Cas d'essai synthétique (Article L2222-6) : Renvoi admis : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Présent contenu vrai
+  assertion (cas.motifs = ([]))
+  assertion (cas.etat_du_contenu = (ContenuConforme))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionRenvoiLectureStricte:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionRenvoiLectureStricte:
+  # Cas d'essai synthétique (Article L2222-6) : Renvoi insuffisant : motif de renvoi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Présent contenu faux
+  assertion (cas.motifs = ([RenvoiAuPreavisNonConforme]))
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionRenvoiNonTranché:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionRenvoiNonTranché:
+  # Cas d'essai synthétique (Article L2222-6) : Rien d'autre ne décide : à qualifier, motifs vides.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.motifs = ([]))
+  assertion (cas.etat_du_contenu = (ContenuAQualifier))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionConditionsAbsentesRenvoiIndécis:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionConditionsAbsentesRenvoiIndécis:
+  # Cas d'essai synthétique (Article L2222-6) : Les conditions absentes décident malgré le renvoi non tranché.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à faux
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.motifs = ([ConditionsDeDenonciationAbsentes]))
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionConditionsAbsentesRenvoiStrict:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionConditionsAbsentesRenvoiStrict:
+  # Cas d'essai synthétique (Article L2222-6) : Deux motifs : conditions et renvoi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à faux
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Présent contenu faux
+  assertion (cas.motifs = ([ConditionsDeDenonciationAbsentes; RenvoiAuPreavisNonConforme]))
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionAppréciationSansEffetSiPréavisFixé:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionAppréciationSansEffetSiPréavisFixé:
+  # Cas d'essai synthétique (Article L2222-6) : Lecture stricte indifférente quand l'accord fixe la durée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisFixeParLAccord
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Présent contenu faux
+  assertion (cas.motifs = ([]))
+  assertion (cas.etat_du_contenu = (ContenuConforme))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionAveuglePréavisFixé:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionAveuglePréavisFixé:
+  # Cas d'essai synthétique (Article L2222-6) : La durée et les conditions sont prévues.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisFixeParLAccord
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.etat_du_contenu = (ContenuConforme))
+  assertion (cas.motifs = ([]))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionAveuglePréavisAbsent:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionAveuglePréavisAbsent:
+  # Cas d'essai synthétique (Article L2222-6) : La durée manque.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisAbsent
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+  assertion (cas.motifs = ([PreavisDeDenonciationAbsent]))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionAveugleRenvoiIndécis:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionAveugleRenvoiIndécis:
+  # Cas d'essai synthétique (Article L2222-6) : La lecture du renvoi reste ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.etat_du_contenu = (ContenuAQualifier))
+  assertion (cas.motifs = ([]))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionAveugleRenvoiAccepté:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionAveugleRenvoiAccepté:
+  # Cas d'essai synthétique (Article L2222-6) : La lecture retenue accepte le renvoi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Présent contenu vrai
+  assertion (cas.etat_du_contenu = (ContenuConforme))
+  assertion (cas.motifs = ([]))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionAveugleRenvoiRefusé:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionAveugleRenvoiRefusé:
+  # Cas d'essai synthétique (Article L2222-6) : La lecture retenue exige une durée fixée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à vrai
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Présent contenu faux
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+  assertion (cas.motifs = ([RenvoiAuPreavisNonConforme]))
+
+#[test]
+déclaration champ d'application TestContenuDenonciationConventionAveugleConditionsAbsentes:
+  cas champ d'application ContenuDenonciationConvention
+
+champ d'application TestContenuDenonciationConventionAveugleConditionsAbsentes:
+  # Cas d'essai synthétique (Article L2222-6) : Les conditions manquent même si le renvoi est incertain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.conditions_de_denonciation_prevues égal à faux
+  définition cas.etat_du_preavis égal à PreavisParRenvoi
+  définition cas.appréciation_renvoi_suffit_pour_le_preavis égal à Absent
+  assertion (cas.etat_du_contenu = (ContenuNonConforme))
+  assertion (cas.motifs = ([ConditionsDeDenonciationAbsentes]))
+
+```
