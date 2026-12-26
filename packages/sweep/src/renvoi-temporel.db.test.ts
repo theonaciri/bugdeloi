@@ -1,6 +1,6 @@
 /** Rejeu d'une vraie lignée LEGI dans la base jetable de CI, sans écriture en production. */
 import { expect, test } from 'bun:test'
-import { sha256Hex } from '@bugdeloi/core/legi'
+import { normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import {
   createSql,
   type Db,
@@ -112,6 +112,33 @@ test.skipIf(!reachable)(
         const second = await runSweep(t, { codes: ['CSS'], detectors: [detector.name] })
         expect(second.outcomes[0]?.alreadyKnown).toBe(1)
         expect(second.outcomes[0]?.new).toBe(0)
+        // HTML seule : deux alinéas fusionnés gardent les mêmes mots et la même empreinte LEGI.
+        const source = fixture.rows.find((row) => row.id === 'LEGIARTI000006752540')!
+        const added = '<p>Une autre disposition.</p>'
+        const splitHtml = added + source.contentHtml
+        const splitText = normalizeLegalText(splitHtml)
+        await tx
+          .update(legalArticle)
+          .set({
+            contentHtml: splitHtml,
+            contentText: splitText,
+            textSha256: sha256Hex(splitText),
+          })
+          .where(eq(legalArticle.id, source.id))
+        const splitCtx = await loadContext(t)
+        expect((await prepare(splitCtx)).plan.plans).toHaveLength(1)
+        const joinedHtml = '<p>Une autre disposition. ' + source.contentText + '</p>'
+        expect(normalizeLegalText(joinedHtml)).toBe(splitText)
+        await tx.update(legalArticle).set({ contentHtml: joinedHtml }).where(eq(legalArticle.id, source.id))
+        await expect(prepare(splitCtx)).rejects.toThrow('alinéas de la source modifiés')
+        await tx
+          .update(legalArticle)
+          .set({
+            contentHtml: source.contentHtml,
+            contentText: source.contentText,
+            textSha256: source.textSha256,
+          })
+          .where(eq(legalArticle.id, source.id))
         // Mutation du contenu/état après le contexte : ne pas mêler les deux snapshots.
         await tx
           .update(legalArticle)

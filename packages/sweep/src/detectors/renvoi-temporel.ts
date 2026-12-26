@@ -12,7 +12,13 @@ import { normalizeNum } from '../citations.ts'
 import { dbOf } from '../context.ts'
 import { ordinalReferencesIn } from '../ordinal-refs.ts'
 import { lineagesWithNum } from '../resolve.ts'
-import { excerptAround, paragraphsOf, paragraphsOutsideQuotes, paragraphsWithQuoteState } from '../text.ts'
+import {
+  excerptAround,
+  paragraphsOf,
+  paragraphsOutsideQuotes,
+  paragraphsWithQuoteState,
+  sentenceParagraphsOf,
+} from '../text.ts'
 import type { Candidate, Detector, ScanOptions, ScanResult, SweepContext, Version } from '../types.ts'
 import { isConcordanceTable, targetTextId } from './ref-morte-texte.ts'
 
@@ -61,6 +67,10 @@ export interface Prepared {
 }
 
 const versionEligible = (v: Version) => !NEVER.has(v.etat ?? '')
+// Une version connue mais non datée pourrait recouvrir n’importe quelle partie de l’intervalle.
+// Sans bornes exploitables, on ne peut pas prouver qu’elle est hors de la chaîne examinée.
+const datedVersions = (versions: readonly Version[]) =>
+  versions.every((v) => !versionEligible(v) || (v.dateDebut && v.dateFin && v.dateFin > v.dateDebut))
 const sameNum = (v: Version, num: string) => v.num !== null && normalizeNum(v.num) === num
 const allKnown = (ctx: SweepContext, versions: readonly Version[]) =>
   versions.every((v) => v.versionIds.length > 0 && v.versionIds.every((id) => ctx.versions.has(id)))
@@ -74,7 +84,12 @@ function historyAt(ctx: SweepContext, textId: string, num: string, from: string,
   // une identité artificielle de deux articles. Même si une seule lignée est encore en vigueur.
   if (lineages.length !== 1) return null
   const [lineage] = lineages
-  if (!lineage || !allKnown(ctx, lineage.versions) || lineage.versions.some((v) => v.textId !== textId))
+  if (
+    !lineage ||
+    !allKnown(ctx, lineage.versions) ||
+    !datedVersions(lineage.versions) ||
+    lineage.versions.some((v) => v.textId !== textId)
+  )
     return null
   const atSource = lineage.versions.filter((v) => sameNum(v, num) && isInForce(v, from))
   const atProjection = lineage.versions.filter((v) => sameNum(v, num) && isInForce(v, asOf))
@@ -158,6 +173,7 @@ export function planReferences(ctx: SweepContext, options: ScanOptions = {}): Pl
         if (
           !sourceLineage ||
           !allKnown(ctx, sourceLineage.versions) ||
+          !datedVersions(sourceLineage.versions) ||
           sourceLineage.versions.filter((v) => versionEligible(v) && v.dateDebut && v.dateDebut <= date)
             .length !== 1 ||
           hasTemporal(source.contentText)
@@ -192,6 +208,19 @@ const meta = (
   v: Pick<Version, 'id' | 'textId' | 'num' | 'etat' | 'dateDebut' | 'dateFin' | 'versionIds' | 'textSha256'>,
 ) => [v.id, v.textId, v.num, v.etat, v.dateDebut, v.dateFin, [...v.versionIds].sort(), v.textSha256]
 
+/** Même vue des alinéas que buildContext. L'empreinte du texte normalisé ne suffit pas :
+ * fusionner deux balises p peut déplacer le rang de la citation sans changer les mots. */
+function sourceParagraphsMatch(source: Version, html: string) {
+  const paragraphs = paragraphsOf(html)
+  const sentences = /<p\b/i.test(html) && /<br\b/i.test(html) ? sentenceParagraphsOf(html) : undefined
+  const breaks = /<br\s+[^\s/>]/i.test(html) ? paragraphsOf(html, true) : undefined
+  return (
+    canonicalJson(paragraphs) === canonicalJson(source.paragraphs) &&
+    canonicalJson(sentences ?? null) === canonicalJson(source.sentenceParagraphs ?? null) &&
+    canonicalJson(breaks ?? null) === canonicalJson(source.paragraphsWithBreaks ?? null)
+  )
+}
+
 /** Le contexte ne stocke que les textes en vigueur. La lecture historique s'effectue en RR,
  * après vérification de chaque état d'ingestion (xmin compris), puis de chaque métadonnée lue.
  * Un changement depuis loadContext fait échouer le relevé : aucun ancien constat n'est retiré.
@@ -201,6 +230,7 @@ export async function prepare(ctx: SweepContext, options: ScanOptions = {}): Pro
   const plan = planReferences(ctx, options)
   const ids = [...new Set(plan.plans.flatMap((p) => [p.source.id, ...p.versions.map((v) => v.id)]))].sort()
   const texts = new Map<string, HistoricalText>()
+  const sourceIds = new Set(plan.plans.map((p) => p.source.id))
   if (!ids.length) return { plan, texts }
   const db = dbOf(ctx)
   if (!db) throw new Error(NAME + ' : historique LEGI indisponible hors contexte DB.')
@@ -247,6 +277,8 @@ export async function prepare(ctx: SweepContext, options: ScanOptions = {}): Pro
           const previous = ctx.versions.get(row.id)
           if (!previous || canonicalJson(meta(row)) !== canonicalJson(meta(previous)))
             throw new Error(NAME + ' : version LEGI modifiée depuis le contexte : ' + row.id)
+          if (sourceIds.has(row.id) && !sourceParagraphsMatch(previous, row.contentHtml))
+            throw new Error(NAME + ' : alinéas de la source modifiés depuis le contexte : ' + row.id)
           texts.set(row.id, {
             contentText: row.contentText,
             contentHtml: row.contentHtml,
@@ -370,6 +402,7 @@ export function scan(ctx: SweepContext, options: ScanOptions = {}, prepared?: un
       source.contentText !== p.source.contentText ||
       sha256Hex(source.contentText) !== p.source.textSha256 ||
       normalizeLegalText(source.contentHtml) !== source.contentText ||
+      !sourceParagraphsMatch(p.source, source.contentHtml) ||
       hasTemporal(normalizeLegalText(source.notaHtml ?? ''))
     ) {
       incomplete.add(p.source.id)

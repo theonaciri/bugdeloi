@@ -64,6 +64,32 @@ test('lit les listes d’alinéas en préfixe et après le numéro, y compris le
   expect(ordinalReferencesIn("D'après l'article R. 1-1 (7e alinéa).", () => true).references).toEqual([])
 })
 
+test('les plages ordinales en préfixe ne deviennent pas des rangs isolés', () => {
+  for (const range of [
+    'entre le deuxième et le septième alinéa',
+    'entre les deuxième et septième alinéas',
+    'du deuxième alinéa au septième alinéa',
+    'de la deuxième à la septième alinéa',
+    'du 2e au 7e alinéa',
+  ]) {
+    expect(ordinalReferencesIn(`Les dispositions comprises ${range} de l'article R. 1-2.`)).toEqual({
+      references: [],
+      incomplete: true,
+    })
+  }
+  const result = run(
+    context(
+      sample(
+        undefined,
+        undefined,
+        "Les dispositions comprises entre le premier et le deuxième alinéa de l'article R. 1-2 sont applicables.",
+      ),
+    ),
+  )
+  expect(result.candidates).toHaveLength(0)
+  expect(result.incomplete).toContain(SOURCE)
+})
+
 test('R742-21-4 : quatre versions réelles de R742-6, le rang 7 devient 8 en janvier 2019', () => {
   const { ctx, texts } = context(fixture.rows)
   const sourceId = 'LEGIARTI000006752540'
@@ -216,6 +242,28 @@ test('un trou, un chevauchement, un texte absent ou une empreinte différente re
   altered.texts.set(PREVIOUS, { ...previous, contentText: 'Texte modifié.' })
   expect(run(altered).incomplete).toContain(SOURCE)
   expect(run(altered).candidates).toHaveLength(0)
+})
+test('une version éligible supplémentaire sans bornes ne peut être ignorée (source ou cible)', () => {
+  for (const inSource of [false, true]) {
+    for (const missing of [{ dateDebut: null }, { dateFin: null }]) {
+      const rows = sample()
+      const lineage = inSource ? [SOURCE, OTHER] : [PREVIOUS, CURRENT, OTHER]
+      for (const r of rows.filter((r) => lineage.includes(r.id))) r.versionIds = lineage
+      rows.push(
+        row(
+          OTHER,
+          inSource ? 'R1-1' : 'R1-2',
+          '2015-01-01',
+          '2016-01-01',
+          ['Version connue dont la datation est incomplète.'],
+          { versionIds: lineage, ...missing },
+        ),
+      )
+      const result = run(context(rows))
+      expect(result.candidates).toHaveLength(0)
+      expect(result.incomplete).toContain(SOURCE)
+    }
+  }
 })
 test('pas de rapprochement entre deux lignées, y compris un autre code portant le même numéro', () => {
   const rows = sample()

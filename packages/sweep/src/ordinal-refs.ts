@@ -98,8 +98,13 @@ export function ordinalReferencesIn(text: string, isQuoted: (offset: number) => 
     }
     if (prefix && !parenthesis) {
       const start = Math.max(0, citation.matchStart - 512) + prefix.index
-      // « du 2e au 7e alinéa » n'est pas un renvoi au seul 7e.
-      if (new RegExp(ORDINAL + '$', 'iu').test(prefixText.slice(0, prefix.index).trim())) {
+      // Ne jamais isoler le dernier rang d’une plage (« du 2e au 7e »,
+      // « entre le deuxième et le septième », « entre les 2e et 7e »).
+      const preceding = prefixText.slice(0, prefix.index).trim()
+      if (
+        /\bentre$/iu.test(preceding) ||
+        new RegExp(ORDINAL + '(?: alinéas?)?(?: (?:et|ou|à))?$', 'iu').test(preceding)
+      ) {
         incomplete = true
         continue
       }
