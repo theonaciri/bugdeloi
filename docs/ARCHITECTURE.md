@@ -15,24 +15,24 @@ bilan de [l'épreuve](../replications/compilateur-pilote/EPREUVE.md). Rien ici n
 
 ## Ce qu'un certificat dit, en trois parties séparées
 
-| Partie          | Contenu                                                                              | Nature                        |
-| --------------- | ------------------------------------------------------------------------------------ | ----------------------------- |
-| **Provenance**  | version LEGI, citations, constantes, dates, renvois                                  | vérifiée sans IA              |
-| **Propriétés**  | exclusivité, couverture, bornes, cohérence des dates, réponses malgré les inconnues   | prouvées sur la formalisation |
-| **Fidélité**    | questions aveugles d'une autre famille, cas réservés, valeurs officielles si elles existent | **indices**, jamais une preuve |
+| Partie         | Contenu                                                                                     | Nature                         |
+| -------------- | ------------------------------------------------------------------------------------------- | ------------------------------ |
+| **Provenance** | version LEGI, citations, constantes, dates, renvois                                         | vérifiée sans IA               |
+| **Propriétés** | exclusivité, couverture, bornes, cohérence des dates, réponses malgré les inconnues         | prouvées sur la formalisation  |
+| **Fidélité**   | questions aveugles d'une autre famille, cas réservés, valeurs officielles si elles existent | **indices**, jamais une preuve |
 
 Une règle admise peut être juridiquement fausse. La troisième partie le dit à chaque affichage, avec les familles et les cas utilisés.
 
 ## Écart avec l'existant, au 26/12/2026
 
-| Sujet                         | Aujourd'hui                                                                                      | Cible |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ | ----- |
-| Noyaux                        | **deux** : `packages/noyau` (138 certificats sur 37 860 articles) et `packages/compilateur`       | un seul format, un seul vérificateur |
-| Contradictions                | entre règles d'un même article, si l'effet cite le même passage                                  | entre règles liées de plusieurs articles |
-| Concepts                      | rapprochés par les mots cités                                                                    | registre typé, contextualisé, daté |
-| Calculs                       | `+ - × min max`, dates ; ni liste, ni somme sur plusieurs éléments                                | barème par tranches, sommes, listes |
-| File                          | persistante, clé par empreinte, reprise sans doublon                                             | gardée, dans un seul service Bun et PostgreSQL |
-| Corpus sur GitHub             | trains de PR                                                                                     | registre en base, instantané signé chaque jour |
+| Sujet             | Aujourd'hui                                                                                 | Cible                                          |
+| ----------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Noyaux            | **deux** : `packages/noyau` (138 certificats sur 37 860 articles) et `packages/compilateur` | un seul format, un seul vérificateur           |
+| Contradictions    | entre règles d'un même article, si l'effet cite le même passage                             | entre règles liées de plusieurs articles       |
+| Concepts          | rapprochés par les mots cités                                                               | registre typé, contextualisé, daté             |
+| Calculs           | `+ - × min max`, dates ; ni liste, ni somme sur plusieurs éléments                          | barème par tranches, sommes, listes            |
+| File              | persistante, clé par empreinte, reprise sans doublon                                        | gardée, dans un seul service Bun et PostgreSQL |
+| Corpus sur GitHub | trains de PR                                                                                | registre en base, instantané signé chaque jour |
 
 ## Précisions nécessaires à la construction
 
@@ -66,6 +66,7 @@ Un instantané se télécharge en entier et se vérifie sans nos serveurs, sans 
 
 Une empreinte seule ne suffit pas : elle prouve qu'un fichier n'a pas changé, pas qu'il est juste. Publier d'abord les données, puis la
 signature. Une version du noyau qui change réévalue les certificats concernés.
+
 - **Résultats historiques.** Séparés des résultats certifiés, dans les données comme à l'écran. Aucun n'est converti.
 
 ## Ordre de construction
