@@ -1,6 +1,6 @@
 /** Texte source : article épinglé, segments exacts, constantes et mots qui posent une condition. Aucune interprétation. */
 import { decouper, relever } from '@bugdeloi/core/fiche'
-import { normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
+import { CODES, normalizeLegalText, sha256Hex } from '@bugdeloi/core/legi'
 import { citationsLitterales } from '@bugdeloi/core/renvois'
 import { lireMesure } from '../../noyau/src/nombres.ts'
 import type { Citation } from './contrat.ts'
@@ -152,7 +152,7 @@ export function lireConstante(texte: string): Constante | null {
 const DATE = String.raw`((?:1er|\d{1,2}) \p{L}+ \d{4})`
 /** La note entière, et rien d'autre : un texte qui fixe la date d'effet de tout l'article, sans personne ni situation à part. */
 const ENTREE_EN_VIGUEUR = new RegExp(
-  String.raw`^Conformément (?:à|au|aux) [^;]{3,160}?, (?:ces|les présentes) dispositions(?:, dans leur rédaction (?:résultant|issue) d[^,]{3,80},)? (?:entrent en vigueur (?:le|au|à compter du)|entrent en vigueur immédiatement, soit le|sont applicables à compter du) ${DATE}\.?$`,
+  String.raw`^Conformément (?:à|au|aux) [^,;:.]{3,160}?, (?:ces|les présentes) dispositions(?:, dans leur rédaction (?:résultant|issue) d[^,]{3,80},)? (?:entrent en vigueur (?:le|au|à compter du)|entrent en vigueur immédiatement, soit le|sont applicables à compter du) ${DATE}\.?$`,
   'u',
 )
 /**
@@ -162,20 +162,28 @@ const ENTREE_EN_VIGUEUR = new RegExp(
 export function noteALire(html: string | null | undefined, date_debut: string): boolean {
   const t = normalizeLegalText(html ?? '')
   if (!t) return false
+  if (/(?<![\p{L}])(?:sauf|réserves?|dérogation|exception|toutefois|hormis)(?![\p{L}])/iu.test(t)) return true
   const d = lireConstante(ENTREE_EN_VIGUEUR.exec(t)?.[1] ?? '')
   const debut = jourDe(date_debut)
   return !(d?.unite === 'date' && debut !== null && d.n <= BigInt(debut))
 }
 
-const CODE =
-  /code (?:de|du|des|de la|de l'|général|monétaire|civil|pénal|rural|électoral)[^,;.()]*?(?= (?:et|ou|à|au|aux|est|sont|ne|qui|que|pour|dans|par|en)(?![\p{L}])|[,;.()]|$)/gu
-/** « Du même code » : remplacé par le nom du code cité avant, s'il n'y en a qu'un. Au moindre doute, le texte est rendu tel quel. */
+const simple = (t: string) => t.toLowerCase().replace(/’/g, "'")
+const TITRES = Object.values(CODES).map((c) => simple(c.title))
+/** Ce qui prolonge un nom de code : « code du travail maritime », « code de la route et du … ». */
+const PROLONGE = /^(?:[\p{L}-]| (?:et )?(?:de|du|des|d'|maritime|applicable)(?![\p{L}]))/u
+/**
+ * « Du même code » : remplacé par le code cité avant. Chaque mention d'un code qui précède doit être le titre entier d'un code
+ * suivi, et toutes doivent être le même. Un code inconnu, « le présent code » ou deux codes : le texte est rendu tel quel.
+ */
 export function memeCode(t: string): string {
   return t.replace(/du même code/g, (mots, i: number) => {
-    const noms = new Set(
-      [...t.slice(0, i).replaceAll('du même code', '').matchAll(CODE)].map((m) => m[0].trim()),
-    )
-    return noms.size === 1 ? `du ${[...noms][0]}` : mots
+    const avant = simple(t.slice(0, i)).replaceAll('du même code', '')
+    const noms = [...avant.matchAll(/(?<![\p{L}])codes?(?![\p{L}])/gu)].map((m) => {
+      const suite = avant.slice(m.index)
+      return TITRES.find((x) => suite.startsWith(x) && !PROLONGE.test(suite.slice(x.length)))
+    })
+    return noms.length && noms.every((x) => x && x === noms[0]) ? `du ${noms[0]}` : mots
   })
 }
 

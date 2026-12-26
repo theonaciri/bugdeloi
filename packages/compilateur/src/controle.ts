@@ -92,6 +92,15 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
           break
         }
       }
+    if (r.calcul && r.borne && r.borne !== 'exacte') {
+      const z = zone(mesuresDe({ ...r, si: null, sauf: [] })[0] ?? r.effet, segments)
+      const t = z
+        ? (segments.find((s) => s.id === z.s)?.texte ?? '').slice(Math.max(0, z.debut - 40), z.fin + 30)
+        : ''
+      const [bas, haut] = [MINIMUM.test(t), MAXIMUM.test(t)]
+      if (bas !== haut && (r.borne === 'minimum') !== bas)
+        dire('BORNE', `« ${t} » pose un ${bas ? 'minimum' : 'maximum'}, pas un ${r.borne}`, ou)
+    }
     try {
       typerFormule(garde(r), faits)
       if (r.calcul) typer(r.calcul, faits)

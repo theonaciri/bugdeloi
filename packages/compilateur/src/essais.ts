@@ -3,10 +3,13 @@
  * sert de repère commun : un essai et une règle se rejoignent par les mots qu'ils citent, jamais par des noms.
  */
 import {
+  BORNES,
   type Citation,
   essayer,
   type Fait,
   faitsDe,
+  GENRES,
+  type Genre,
   type Lu,
   lireCitation,
   mesuresDe,
@@ -31,7 +34,16 @@ export interface Essai {
   attendu: 'applicable' | 'non_applicable'
   /** Montant, taux, durée ou date que le texte donne dans ce cas. */
   resultat: string | null
+  /** Lecture indépendante du genre de l'effet, de la personne qu'il vise et, pour une valeur, de la limite posée. */
+  genre?: Genre | null
+  personne?: Citation | null
+  borne?: (typeof BORNES)[number] | null
   pourquoi: string
+}
+
+const lireOu = (x: unknown): Citation | null => {
+  const lu = x ? essayer(() => lireCitation(x, 'personne')) : null
+  return lu?.ok ? lu.valeur : null
 }
 
 export const lireEssais = (x: unknown): Lu<Essai[]> =>
@@ -60,6 +72,9 @@ export const lireEssais = (x: unknown): Lu<Essai[]> =>
           ...lu.valeur,
           attendu: u.attendu,
           resultat: typeof r === 'string' || typeof r === 'number' ? String(r) : null,
+          genre: GENRES.find((g) => g === u.genre) ?? null,
+          borne: BORNES.find((b) => b === u.borne) ?? null,
+          personne: lireOu(u.personne),
           pourquoi: typeof u.pourquoi === 'string' ? u.pourquoi.slice(0, 400) : '',
         },
       ]
@@ -87,6 +102,31 @@ export interface Resultat {
   regles: string[]
   detail: string
   donnees: Donnees
+  /** Ce que cet accord établit en plus de la réponse. */
+  confirme: ('valeur' | 'genre' | 'personne')[]
+}
+
+const PERMIS: Genre[] = ['faculte', 'droit']
+/** Deux genres qui disent l'inverse. « Statut » et « obligation » décrivent souvent la même phrase : ce n'est pas un désaccord. */
+const opposes = (a: Genre, b: Genre) =>
+  a !== b &&
+  (a === 'interdiction' ||
+    b === 'interdiction' ||
+    (a === 'obligation' && PERMIS.includes(b)) ||
+    (b === 'obligation' && PERMIS.includes(a)))
+
+/** « Le salarié licencié » restreint la personne ; « le comité d'entreprise » la nomme seulement. */
+const ARTICLES = new Set(
+  'le la les l un une tout toute tous toutes chaque au aux ce cet cette ces son sa ses leur leurs'.split(' '),
+)
+const restreint = (t: string) => {
+  const mots = t
+    .toLowerCase()
+    .split(/[^\p{L}-]+/u)
+    .filter(Boolean)
+  // Un complément de nom (« d'entreprise », « de la caisse ») nomme la personne, il ne la restreint pas.
+  const i = mots.findIndex((m, j) => j > 0 && ['de', 'du', 'des', 'd'].includes(m))
+  return (i < 0 ? mots : mots.slice(0, i)).filter((m) => !ARTICLES.has(m)).length > 1
 }
 
 const NEGATION = /(?<![\p{L}])(?:ne|n'|non|pas|sans|aucune?|ni|absence|défaut)(?![\p{L}])/iu
@@ -102,9 +142,8 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
   const place = (c: Citation) => {
     const z = situer(c, segments)
     if (typeof z !== 'string') return { ...z, s: c.s }
-    // Un mot répété sans rang : la première occurrence suffit à situer un essai, elle ne prouve rien.
-    const premier = situer({ ...c, n: 1 }, segments)
-    return typeof premier === 'string' ? null : { ...premier, s: c.s }
+    // Un mot répété sans rang ne désigne aucun passage : choisir le premier créerait de faux désaccords.
+    return null
   }
   const score = (a: Citation, b: Citation) => {
     const [x, y] = [place(a), place(b)]
@@ -116,7 +155,9 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     return x && y ? chevauchement(x, y) / Math.max(x.fin - x.debut, y.fin - y.debut) : 0
   }
   return essais.map((e, i) => {
+    const confirme: Resultat['confirme'] = []
     const rendre = (verdict: Verdict, regles: string[], detail: string, donnees: Donnees = {}): Resultat => ({
+      confirme: verdict === 'accord' ? confirme : [],
       essai: i,
       sens: e.attendu,
       verdict,
@@ -124,9 +165,11 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       detail,
       donnees,
     })
-    if (!place(e.effet)) return rendre('invalide', [], `« ${e.effet.t} » n'est pas dans ${e.effet.s}`)
+    if (!place(e.effet))
+      return rendre('invalide', [], `« ${e.effet.t} » n'est pas dans ${e.effet.s}, ou y est répété`)
     const faux = e.situation.find((d) => !place(d.cite))
-    if (faux) return rendre('invalide', [], `« ${faux.cite.t} » n'est pas dans ${faux.cite.s}`)
+    if (faux)
+      return rendre('invalide', [], `« ${faux.cite.t} » n'est pas dans ${faux.cite.s}, ou y est répété`)
     const proches = p.regles
       .map((r) => ({ r, n: score(r.effet, e.effet), l: largeur(r.effet, e.effet) }))
       .filter((x) => x.n >= 0.3)
@@ -136,6 +179,32 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     if (!regles.length)
       return rendre('regle_absente', [], `« ${e.effet.t} » (${e.effet.s}) n'est l'effet d'aucune règle`)
     const cles = regles.map((r) => r.cle)
+    // Ces trois lectures ne dépendent d'aucune situation : elles se comparent d'abord.
+    const genre = e.genre
+    if (genre) {
+      const autre = regles.find((r) => opposes(r.genre, genre))
+      if (autre)
+        return rendre('contraire', cles, `effet lu comme « ${genre} », décrit comme « ${autre.genre} »`)
+      confirme.push('genre')
+    }
+    const personne = e.personne && place(e.personne) ? e.personne : null
+    if (personne) {
+      const vises = regles.map((r) => r.destinataire).filter((c) => c !== null)
+      const ailleurs = vises.find((c) => c.s === personne.s && place(c) && score(c, personne) === 0)
+      if (ailleurs)
+        return rendre('contraire', cles, `personne lue : « ${personne.t} », décrite : « ${ailleurs.t} »`)
+      if (vises.length === regles.length && vises.every((c) => score(c, personne) > 0))
+        confirme.push('personne')
+    }
+    if (e.borne) {
+      const autre = regles.find((r) => r.calcul && (r.borne ?? 'exacte') !== e.borne)
+      if (autre)
+        return rendre(
+          'contraire',
+          cles,
+          `limite lue comme « ${e.borne} », décrite comme « ${autre.borne ?? 'exacte'} »`,
+        )
+    }
     const utiles = p.faits.filter((f) => regles.some((r) => faitsDe(r).includes(f.id)))
     const donnees: Donnees = {}
     const orphelins: { cite: Citation; valeur: Donnee }[] = []
@@ -181,6 +250,7 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
           return rendre('non_concluant', cles, `résultat « ${e.resultat} » non comparable`, donnees)
         if (compare(v, x.valeur) !== 0)
           return rendre('contraire', cles, `valeur attendue ${e.resultat}`, donnees)
+        confirme.push('valeur')
       }
       return rendre('accord', cles, '', donnees)
     }
@@ -192,7 +262,8 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       // condition ne cache pas la sienne dans les mots de son effet.
       const portes = regles.flatMap((r) => [
         ...(r.si || r.sauf.length ? [r.effet] : []),
-        ...(r.destinataire ? [r.destinataire] : []),
+        // L'essayeur ne nie la personne que si le texte la restreint : « le salarié licencié » cache alors une condition.
+        ...(r.destinataire && !restreint(r.destinataire.t) ? [r.destinataire] : []),
       ])
       // Un fait que porte aussi, avec la même valeur, un essai où l'effet s'applique n'est pas ce qui l'écarte.
       const freres = essais.filter((x) => x.attendu === 'applicable' && score(x.effet, e.effet) >= 0.5)

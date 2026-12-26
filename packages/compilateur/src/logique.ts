@@ -62,7 +62,7 @@ export function lireDonnee(f: Fait, x: Donnee): boolean | Valeur | null {
     const j = jourDe(x)
     return j === null ? null : { unite: 'date', n: BigInt(j), d: 1n }
   }
-  const m = /^(-?)(\d+)(?:[.,](\d{1,8}))?(%?)$/.exec(x.replace(/[ €]/g, ''))
+  const m = /^(-?)(\d+)(?:[.,](\d{1,8}))?(%?)$/.exec(x.replace(/[\s€]/g, ''))
   if (!m) return null
   const ech = 10n ** BigInt((m[3] ?? '').length)
   const n = BigInt((m[1] ?? '') + (m[2] ?? '') + (m[3] ?? ''))

@@ -57,6 +57,7 @@ const essai = (
   ],
   attendu,
   resultat,
+  genre: 'valeur',
   pourquoi: '',
 })
 const src = source(TEXTE)
@@ -401,7 +402,7 @@ describe('essais à l’aveugle et états', () => {
   test('admise seulement si chaque élément est mis en jeu', async () => {
     expect(await etat(base, [])).toBe('a_eprouver')
     expect(await etat(base, [essai('200', false, 'applicable')])).toBe('a_eprouver')
-    const paire = [essai('200', false, 'applicable'), essai('199', false, 'non_applicable')]
+    const paire = [essai('200', false, 'applicable', '100'), essai('199', false, 'non_applicable')]
     // Rien n'a encore montré que la faute grave écarte la prime.
     expect(await etat(base, paire)).toBe('a_eprouver')
     const complet = [...paire, essai('200', true, 'non_applicable')]
@@ -428,6 +429,160 @@ describe('essais à l’aveugle et états', () => {
     expect(await etat(p, [essai('200', false, 'applicable'), essai('199', false, 'non_applicable')])).toBe(
       'ambigue',
     )
+  })
+})
+
+describe('règles fausses trouvées par la revue adverse du 26/12/2026', () => {
+  const juger1 = async (t: string, r: Partial<Regle>, faits: Fait[], essais: Partial<Essai>[]) => {
+    const s = source(t)
+    const g = segmenter(s)
+    const regle: Regle = { ...prime, cle: 'r', si: null, sauf: [], calcul: null, ...r }
+    const p: Proposition = { segments: [{ s: 'A1', statut: 'regle', motif: '' }], faits, regles: [regle] }
+    const l = essais.map(
+      (e): Essai => ({
+        effet: regle.effet,
+        situation: [],
+        attendu: 'applicable',
+        resultat: null,
+        pourquoi: '',
+        ...e,
+      }),
+    )
+    return juger(regle, {
+      proposition: p,
+      diagnostics: controler(p, s, g),
+      analyse: await analyser(p),
+      resultats: confronter(p, l, g),
+      catala: new Set(['r']),
+      rejete: rejeter(p, l, g, []),
+    })
+  }
+  const c = (t: string, n?: number) => ({ s: 'A1', t, ...(n ? { n } : {}) })
+  test('une interdiction décrite comme une obligation, ou visant la mauvaise personne', async () => {
+    const t = "Il est interdit à l'employeur de sanctionner le salarié."
+    const effet = c('interdit')
+    const juste: Partial<Essai>[] = [{ genre: 'interdiction', personne: c("l'employeur") }]
+    expect(
+      (await juger1(t, { genre: 'interdiction', effet, destinataire: c("l'employeur") }, [], juste)).etat,
+    ).toBe('admise')
+    expect(
+      (await juger1(t, { genre: 'obligation', effet, destinataire: c("l'employeur") }, [], juste)).etat,
+    ).toBe('contestee')
+    expect(
+      (await juger1(t, { genre: 'interdiction', effet, destinataire: c('le salarié') }, [], juste)).etat,
+    ).toBe('contestee')
+    // Sans lecture indépendante du genre ni de la personne, rien n'est établi.
+    expect(
+      (await juger1(t, { genre: 'interdiction', effet, destinataire: c("l'employeur") }, [], [{}])).etat,
+    ).toBe('a_eprouver')
+  })
+  test('un calcul que nul essai ne chiffre, ou inversé', async () => {
+    const t = 'La somme due est égale au salaire augmenté de 50 euros.'
+    const f = [fait('salaire', 'salaire', 'montant')]
+    const r = (op: 'plus' | 'moins'): Partial<Regle> => ({
+      genre: 'valeur',
+      effet: c('La somme due'),
+      calcul: { [op]: [{ fait: 'salaire' }, { mesure: c('50 euros') }] } as unknown as Regle['calcul'],
+    })
+    const e = (resultat: string | null): Partial<Essai> => ({
+      genre: 'valeur',
+      situation: [{ cite: c('salaire'), valeur: '100' }],
+      resultat,
+    })
+    expect((await juger1(t, r('plus'), f, [e(null)])).etat).toBe('a_eprouver')
+    expect((await juger1(t, r('plus'), f, [e('150')])).etat).toBe('admise')
+    expect((await juger1(t, r('moins'), f, [e('150')])).etat).toBe('contestee')
+  })
+  test('un maximum décrit comme un minimum', async () => {
+    const t = 'La durée du séjour est au plus de trente jours.'
+    const r = (borne: Regle['borne']): Partial<Regle> => ({
+      genre: 'valeur',
+      effet: c('La durée du séjour'),
+      calcul: { mesure: c('trente jours') },
+      borne,
+    })
+    const e: Partial<Essai>[] = [{ genre: 'valeur', resultat: '30 jours', borne: 'maximum' }]
+    expect((await juger1(t, r('maximum'), [], e)).etat).toBe('admise')
+    expect((await juger1(t, r('minimum'), [], e)).etat).not.toBe('admise')
+    // Le contrôle sans modèle le voit seul.
+    expect((await juger1(t, r('minimum'), [], [{ genre: 'valeur', resultat: '30 jours' }])).etat).toBe(
+      'refusee',
+    )
+  })
+  test('une condition cachée dans la personne visée', async () => {
+    const t = 'Une indemnité est versée au salarié licencié.'
+    const r: Partial<Regle> = {
+      genre: 'droit',
+      effet: c('Une indemnité est versée'),
+      destinataire: c('salarié licencié'),
+    }
+    const e: Partial<Essai>[] = [
+      { genre: 'droit', personne: c('salarié licencié') },
+      { genre: 'droit', attendu: 'non_applicable', situation: [{ cite: c('licencié'), valeur: false }] },
+    ]
+    expect((await juger1(t, r, [], e)).etat).toBe('contestee')
+  })
+  test('une égalité doit être essayée de part et d’autre', async () => {
+    const t = 'Le régime est ouvert si le nombre de parts est égal à 200.'
+    const r: Partial<Regle> = {
+      genre: 'statut',
+      effet: c('Le régime est ouvert'),
+      si: { cmp: '=', a: { fait: 'parts' }, b: { mesure: c('200') } },
+    }
+    const e = (v: string, attendu: Essai['attendu']): Partial<Essai> => ({
+      genre: 'statut',
+      attendu,
+      situation: [{ cite: c('le nombre de parts'), valeur: v }],
+    })
+    const f = [fait('parts', 'nombre de parts', 'nombre', 'parts')]
+    expect((await juger1(t, r, f, [e('200', 'applicable'), e('199', 'non_applicable')])).etat).toBe(
+      'a_eprouver',
+    )
+    expect(
+      (
+        await juger1(t, r, f, [
+          e('200', 'applicable'),
+          e('199', 'non_applicable'),
+          e('201', 'non_applicable'),
+        ])
+      ).etat,
+    ).toBe('admise')
+  })
+  test('un mot répété sans rang ne crée pas de faux désaccord', () => {
+    const t = 'Le dossier est instruit si la demande est complète, sauf si la demande est tardive.'
+    const s = source(t)
+    const p: Proposition = {
+      segments: [],
+      faits: [],
+      regles: [{ ...prime, effet: c('Le dossier est instruit'), si: null, sauf: [], calcul: null }],
+    }
+    const e = (n?: number): Essai => ({
+      effet: c('Le dossier est instruit'),
+      situation: [{ cite: c('la demande', n), valeur: false }],
+      attendu: 'non_applicable',
+      resultat: null,
+      pourquoi: '',
+    })
+    expect(confronter(p, [e(), e(2)], segmenter(s)).map((x) => x.verdict)).toEqual([
+      'invalide',
+      'condition_absente',
+    ])
+  })
+  test('notes et codes : au moindre doute, à lire', () => {
+    for (const x of [
+      "Conformément à l'article 1er du décret n° 2021-1, sauf en Guyane, ces dispositions entrent en vigueur le 1er janvier 2023.",
+      "Conformément à l'article 1er du décret n° 2021-1, sous réserve du II, ces dispositions entrent en vigueur le 1er janvier 2023.",
+      "Conformément à l'article 1er du décret n° 2021-1. Par dérogation, ces dispositions entrent en vigueur le 1er janvier 2023.",
+    ])
+      expect(noteALire(x, '2023-01-01')).toBe(true)
+    for (const x of [
+      "l'article L. 1 du code du travail, l'article 2 du Code civil et l'article L. 3 du même code",
+      "l'article L. 1 du code du travail, l'article 2 du code forestier et l'article L. 3 du même code",
+      "l'article L. 1 du code de l'entrée et du séjour des étrangers et l'article L. 3 du même code",
+      "l'article L. 1 du code du travail maritime et l'article L. 3 du même code",
+      "l'article L. 1 du présent code et l'article L. 3 du même code",
+    ])
+      expect(memeCode(x)).toBe(x)
   })
 })
 

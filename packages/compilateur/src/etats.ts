@@ -77,13 +77,18 @@ export function juger(r: Regle, x: Pieces): Jugement {
   const renvois = lire(['RENVOI'], true)
   if (renvois.length) return rendre('dependance', renvois)
   if (!x.catala) return rendre('a_eprouver', ['Catala non exécuté'])
-  const sens = new Set(
-    essais.filter((e) => e.verdict === 'accord' && !x.reveles?.includes(e.essai)).map((e) => e.sens),
-  )
+  const accords = essais.filter((e) => e.verdict === 'accord' && !x.reveles?.includes(e.essai))
+  const sens = new Set(accords.map((e) => e.sens))
+  const confirme = new Set(accords.flatMap((e) => e.confirme))
   const manque = [
     ...(sens.has('applicable') ? [] : ['aucun essai indépendant ne la voit s’appliquer']),
     ...((r.si || r.sauf.length) && !sens.has('non_applicable')
       ? ['aucun essai indépendant ne la voit écartée']
+      : []),
+    ...(r.calcul && !confirme.has('valeur') ? ['aucun essai indépendant ne donne sa valeur'] : []),
+    ...(confirme.has('genre') ? [] : ['aucun essai indépendant ne confirme le genre de l’effet']),
+    ...(r.destinataire && !confirme.has('personne')
+      ? ['aucun essai indépendant ne confirme la personne visée']
       : []),
   ]
   if (!manque.length)

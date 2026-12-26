@@ -20,6 +20,7 @@ FAITS. Ce que l'appelant doit fournir. id et cle : minuscules sans accent et _. 
 
 REGLES. Une par effet. Deux effets coordonnés avec des conditions différentes font deux règles.
 - genre : obligation, interdiction, faculte (peut), droit, statut (est considéré comme, est applicable, est nul, est composé de…), sanction, valeur (le texte fixe un montant, un taux, une durée ou une date à calculer).
+- destinataire : celui qui doit, peut, a droit ou à qui c'est interdit, jamais celui qui subit l'effet. Une restriction (« le salarié licencié ») est une condition : déclare-la aussi dans si.
 - effet : le verbe et son objet ; pour "valeur", la grandeur fixée.
 - si : la condition, ou null si le texte n'en pose pas. Formes : {"vrai":"fait"} {"non":F} {"et":[F…]} {"ou":[F…]} {"cmp":"<|<=|>|>=|=","a":T,"b":T}.
 - sauf : [{"cite","si":F}] pour chaque exception (sauf, toutefois, à moins que, à l'exception de).
@@ -38,7 +39,7 @@ Exemple. A1 : « L'aide est versée au salarié dont la formation dure au moins 
 export const EPROUVER = `Tu écris des cas d'essai pour un article de loi français. Une autre personne a déjà décrit cet article ; tu ne vois pas son travail et tu cherches à la prendre en défaut. Tu ne lis que le texte.
 ${CITER}
 Réponds par un seul objet JSON, sans autre mot :
-{"essais":[{"effet":citation,"situation":[{"cite":citation,"valeur":…}],"attendu":"applicable"|"non_applicable","resultat":…,"pourquoi":"…"}]}
+{"essais":[{"effet":citation,"situation":[{"cite":citation,"valeur":…}],"attendu":"applicable"|"non_applicable","resultat":…,"genre":"…","personne":citation|null,"borne":"…"|null,"pourquoi":"…"}]}
 
 - Relève d'abord chaque effet que le texte pose : obligation, interdiction, faculté, droit, statut, sanction, montant, taux, durée ou date fixée. "effet" cite le verbe et son objet, ou la grandeur fixée.
 - Pour chaque effet : deux essais où il s'applique et, si le texte pose une condition ou une exception, au moins deux où il ne s'applique pas, chacun pour une raison différente. Chaque condition et chaque exception du texte doit être, au moins une fois, la seule chose qui change et qui écarte l'effet ; pour des conditions reliées par « ou », donne aussi un cas où une seule est remplie. Au plus 60 essais au total.
@@ -47,6 +48,9 @@ Réponds par un seul objet JSON, sans autre mot :
 - Pour un seuil, cite la quantité et donne un nombre : la valeur exacte du seuil, puis juste à côté. Pour un délai entre deux événements, cite chaque événement et donne deux dates : le dernier jour, puis le lendemain.
 - "resultat" : si l'effet fixe un montant, un taux, une durée ou une date, la valeur attendue dans ce cas ; sinon null.
 - La personne visée par l'effet (« l'employeur ») est supposée présente : ne la mets pas dans la situation, sauf si le texte la restreint.
+- "genre" : obligation, interdiction, faculte, droit, statut, sanction ou valeur (le texte fixe un montant, un taux, une durée ou une date). « Ne peut » et « il est interdit » sont des interdictions.
+- "personne" : citation de celle qui doit, peut, a droit ou à qui c'est interdit ; null si le texte n'en nomme pas. Jamais celle qui subit l'effet.
+- "borne" : pour une valeur, "exacte", "minimum" (« au moins ») ou "maximum" (« ne peut excéder », « au plus ») ; sinon null.
 - N'essaie pas un cas que le texte laisse incertain.`
 
 /** Complément : seuls des mots de la loi désignent les effets à essayer. Ni condition, ni réponse, ni proposition. */

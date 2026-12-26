@@ -2,21 +2,23 @@
  * Règles voisines et fausses : une condition ou une exception perdue, une borne incluse au lieu d'exclue. Tant que les essais
  * indépendants ne rejettent pas chacune, ils n'établissent pas que l'élément retiré est bien dans la loi.
  */
-import type { Fait, Formule, Regle } from './contrat.ts'
+import type { Fait, Formule, Regle, Terme } from './contrat.ts'
 
 const dire = (f: Formule, faits: Fait[]): string => {
   const ids = [...JSON.stringify(f).matchAll(/"(?:vrai|fait)":"([a-z0-9_]+)"/g)].map((m) => m[1])
   return [...new Set(ids)].map((id) => `« ${faits.find((x) => x.id === id)?.cite.t ?? id} »`).join(', ')
 }
 
-const VOISINE = { '<': '<=', '<=': '<', '>': '>=', '>=': '>', '=': null } as const
+const VOISINES = { '<': ['<='], '<=': ['<'], '>': ['>='], '>=': ['>'], '=': ['<=', '>='] } as const
 
 function voisines(f: Formule, faits: Fait[]): { quoi: string; formule: Formule }[] {
   if ('vrai' in f) return []
   if ('non' in f) return voisines(f.non, faits).map((v) => ({ ...v, formule: { non: v.formule } }))
   if ('cmp' in f) {
-    const cmp = VOISINE[f.cmp]
-    return cmp ? [{ quoi: `la borne exacte de ${dire(f, faits)}`, formule: { ...f, cmp } }] : []
+    return VOISINES[f.cmp].map((cmp) => ({
+      quoi: `la borne exacte de ${dire(f, faits)}`,
+      formule: { ...f, cmp },
+    }))
   }
   const l = 'et' in f ? f.et : f.ou
   const refaire = (x: Formule[]): Formule => ('et' in f ? { et: x } : { ou: x })
@@ -30,8 +32,35 @@ function voisines(f: Formule, faits: Fait[]): { quoi: string; formule: Formule }
   ]
 }
 
+/** Calculs voisins : opération échangée, terme perdu, date décalée dans l'autre sens. */
+function calculs(t: Terme): Terme[] {
+  if ('fait' in t || 'mesure' in t) return []
+  if ('decale' in t)
+    return [
+      { ...t, sens: t.sens === 1 ? -1 : 1 },
+      t.decale,
+      ...calculs(t.decale).map((decale): Terme => ({ ...t, decale })),
+    ]
+  const [op, [a, b]] = Object.entries(t)[0] as [string, [Terme, Terme]]
+  const refaire = (o: string, x: Terme, y: Terme) => ({ [o]: [x, y] }) as unknown as Terme
+  const autre = { plus: 'moins', moins: 'plus', min: 'max', max: 'min' }[op]
+  return [
+    ...(autre ? [refaire(autre, a, b)] : []),
+    // Retirer un facteur change l'unité : seules les opérations entre termes de même nature perdent un terme.
+    ...(op === 'fois' ? [] : [a, b]),
+    ...calculs(a).map((x) => refaire(op, x, b)),
+    ...calculs(b).map((x) => refaire(op, a, x)),
+  ]
+}
+
 export function mutants(r: Regle, faits: Fait[]): { quoi: string; regle: Regle }[] {
   return [
+    ...(r.calcul
+      ? calculs(r.calcul).map((calcul) => ({
+          quoi: 'chaque opération de son calcul',
+          regle: { ...r, calcul },
+        }))
+      : []),
     ...(r.si ? [{ quoi: dire(r.si, faits), regle: { ...r, si: null } }] : []),
     ...(r.si ? voisines(r.si, faits).map((v) => ({ quoi: v.quoi, regle: { ...r, si: v.formule } })) : []),
     ...r.sauf.map((e, i) => ({

@@ -3,7 +3,7 @@
  * les mots de la loi et le motif, jamais par une interprétation.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { type Rapport, verifier } from './chaine.ts'
 import { type Citation, citationsDe, type Proposition, type Regle, VERSION } from './contrat.ts'
 import { controler } from './controle.ts'
@@ -24,6 +24,18 @@ export interface Dossier {
   familles: { auteur: string; essais: string }
   programme: string
 }
+/** Familles déclarables, écrites d'une seule façon : « OpenAI » et « openai » ne font pas deux familles. */
+const FAMILLES = [
+  'anthropic',
+  'openai',
+  'google',
+  'mistral',
+  'meta',
+  'deepseek',
+  'qwen',
+  'local-autre',
+  'humain',
+]
 interface Manifeste {
   version: string
   articles: Record<string, { dossier: string; programme: string; admises: string[] }>
@@ -139,6 +151,7 @@ export interface Controle {
  * modifiés sont recalculés ; les empreintes de tous les fichiers sont, elles, toujours relues.
  */
 export async function verifierLot(dossier: string, base?: string): Promise<Controle> {
+  if (base && resolve(base) === resolve(dossier)) throw new Error('Un lot ne se compare pas à lui-même.')
   const c: Controle = { rejoues: [], inchanges: [], ecarts: [] }
   const m = lireManifeste(dossier)
   const avant = base && existsSync(join(base, 'manifeste.json')) ? lireManifeste(base) : null
@@ -164,8 +177,14 @@ export async function verifierLot(dossier: string, base?: string): Promise<Contr
         c.inchanges.push(article)
         continue
       }
-      if (d.source.legiarti !== article || d.familles.auteur === d.familles.essais)
+      if (
+        d.source.legiarti !== article ||
+        !FAMILLES.includes(d.familles.auteur) ||
+        !FAMILLES.includes(d.familles.essais) ||
+        d.familles.auteur === d.familles.essais
+      )
         c.ecarts.push(`${article} : dossier incohérent`)
+      if (d.version !== m.version) c.ecarts.push(`${article} : dossier de version ${d.version}`)
       const r = await rejouer(d)
       if (r.programme !== programme) c.ecarts.push(`${article} : programme différent de celui qu'on régénère`)
       if (canonique(r.admises) !== canonique(e.admises) || r.admises.length !== d.proposition.regles.length)
