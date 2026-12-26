@@ -1,0 +1,450 @@
+#### Article R222-1|LEGIARTI000006905416
+
+Les frais d'intervention d'un technicien ou d'une technicienne de l'intervention sociale et familiale, ainsi que les frais d'intervention d'une aide ménagère, sont, sur demande, assumés en tout ou partie par le service de l'aide sociale à l'enfance, dans la mesure où ils ne sont pas pris en charge par un organisme de sécurité sociale ou tout autre service ou lorsque cette prise en charge est insuffisante.
+
+Interface `PriseEnChargeFraisInterventionASE@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération PriseEnChargeFraisInterventionASEIssue:
+  -- PasDeDemande
+  -- AucunFraisÀAssumer
+  -- AucunResteÀCouvrir
+  -- AssumableParASEJusquÀ contenu argent
+  -- IssueÀQualifier
+
+déclaration champ d'application PriseEnChargeFraisInterventionASE:
+  entrée date_d_application contenu date
+  entrée demande_formée contenu optionnel de booléen
+  entrée frais_technicien_intervention_sociale_et_familiale contenu optionnel de argent
+  entrée frais_aide_menagere contenu optionnel de argent
+  entrée prise_en_charge_securite_sociale contenu optionnel de argent
+  entrée prise_en_charge_autre_service contenu optionnel de argent
+  résultat frais_totaux contenu optionnel de argent
+  résultat prise_en_charge_totale contenu optionnel de argent
+  résultat reste_à_couvrir contenu optionnel de argent
+  résultat issue contenu PriseEnChargeFraisInterventionASEIssue
+  interne total_frais contenu optionnel de argent
+  interne total_prise_en_charge contenu optionnel de argent
+  interne reste contenu optionnel de argent
+
+champ d'application PriseEnChargeFraisInterventionASE:
+  # Article R222-1, LEGIARTI000006905416 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R222-1, A1 : Frais totaux : technicien de l'intervention sociale et familiale plus aide ménagère ; absent si une ligne manque, jamais zéro par défaut.
+  définition total_frais égal à
+    selon frais_technicien_intervention_sociale_et_familiale sous forme
+    -- Présent contenu montant_a :
+      (selon frais_aide_menagere sous forme
+       -- Présent contenu montant_b : Présent contenu (montant_a + montant_b)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R222-1, A1 : Prise en charge totale : organisme de sécurité sociale plus tout autre service ; absente si une source manque.
+  définition total_prise_en_charge égal à
+    selon prise_en_charge_securite_sociale sous forme
+    -- Présent contenu montant_a :
+      (selon prise_en_charge_autre_service sous forme
+       -- Présent contenu montant_b : Présent contenu (montant_a + montant_b)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R222-1, A1 : Reste à couvrir : frais moins prise en charge, plancher zéro quand la couverture atteint ou dépasse les frais ; absent si un total manque.
+  définition reste égal à
+    selon total_frais sous forme
+    -- Présent contenu frais :
+      (selon total_prise_en_charge sous forme
+       -- Présent contenu prise :
+         # Article R222-1, A1 : Reste à couvrir : frais moins prise en charge, plancher zéro quand la couverture atteint ou dépasse les frais ; absent si un total manque.
+         Présent contenu (Argent.max de (frais - prise), 0 €)
+       -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R222-1, A1 : Résultat frais totaux.
+  définition frais_totaux égal à total_frais
+
+  # Article R222-1, A1 : Résultat prise en charge totale.
+  définition prise_en_charge_totale égal à total_prise_en_charge
+
+  # Article R222-1, A1 : Résultat reste à couvrir.
+  définition reste_à_couvrir égal à reste
+
+  # Article R222-1, A1 : Issue : aucun frais établi conclut d'abord, puis absence de demande établie, puis données manquantes à qualifier, puis reste nul, sinon assumable par l'ASE jusqu'au reste (plafond, quotité discrétionnaire).
+  définition issue égal à
+    si total_frais = Présent contenu 0 € alors AucunFraisÀAssumer
+    sinon si demande_formée = Présent contenu faux alors PasDeDemande
+    sinon (selon reste sous forme
+           -- Absent : IssueÀQualifier
+           -- Présent contenu montant_reste :
+             (selon demande_formée sous forme
+              -- Absent : IssueÀQualifier
+              -- Présent contenu demande :
+                # Article R222-1, A1 : Issue : aucun frais établi conclut d'abord, puis absence de demande établie, puis données manquantes à qualifier, puis reste nul, sinon assumable par l'ASE jusqu'au reste (plafond, quotité discrétionnaire).
+                si montant_reste = 0 € alors AucunResteÀCouvrir
+                sinon AssumableParASEJusquÀ contenu montant_reste))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEResteAssumable:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEResteAssumable:
+  # Cas d'essai synthétique (Article R222-1) : Frais 1 000, prise en charge 400, demande formée : assumable jusqu'à 600 €.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Présent contenu 400 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 300 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 100 €
+  assertion (cas.issue = (AssumableParASEJusquÀ contenu 600 €))
+  assertion (cas.frais_totaux = (Présent contenu 1 000 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 600 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 400 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAucunePriseEnCharge:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAucunePriseEnCharge:
+  # Cas d'essai synthétique (Article R222-1) : Prises en charge à zéro : tout le reste, 1 000 €, est assumable.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Présent contenu 400 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 0 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.issue = (AssumableParASEJusquÀ contenu 1 000 €))
+  assertion (cas.frais_totaux = (Présent contenu 1 000 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 1 000 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASECouvertureExacte:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASECouvertureExacte:
+  # Cas d'essai synthétique (Article R222-1) : Prise en charge égale aux frais : aucun reste.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Présent contenu 400 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 700 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 300 €
+  assertion (cas.issue = (AucunResteÀCouvrir))
+  assertion (cas.frais_totaux = (Présent contenu 1 000 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 0 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 1 000 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASECouvertureExcédentaire:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASECouvertureExcédentaire:
+  # Cas d'essai synthétique (Article R222-1) : Prise en charge supérieure aux frais : reste plancher zéro, pas négatif.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Présent contenu 400 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 900 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 300 €
+  assertion (cas.issue = (AucunResteÀCouvrir))
+  assertion (cas.frais_totaux = (Présent contenu 1 000 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 0 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 1 200 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAucunFrais:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAucunFrais:
+  # Cas d'essai synthétique (Article R222-1) : Deux lignes de frais à zéro : aucun frais à assumer, même sans demande connue.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Absent
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 0 €
+  définition cas.frais_aide_menagere égal à Présent contenu 0 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 300 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 100 €
+  assertion (cas.issue = (AucunFraisÀAssumer))
+  assertion (cas.frais_totaux = (Présent contenu 0 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 0 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 400 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEPasDeDemande:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEPasDeDemande:
+  # Cas d'essai synthétique (Article R222-1) : Frais et reste établis mais aucune demande : pas de demande, sur demande seulement.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu faux
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Présent contenu 400 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 300 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 100 €
+  assertion (cas.issue = (PasDeDemande))
+  assertion (cas.frais_totaux = (Présent contenu 1 000 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 600 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 400 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEPasDeDemandeFraisInconnus:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEPasDeDemandeFraisInconnus:
+  # Cas d'essai synthétique (Article R222-1) : Absence de demande établie conclut avant les frais manquants.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu faux
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Absent
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 300 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 100 €
+  assertion (cas.issue = (PasDeDemande))
+  assertion (cas.frais_totaux = (Absent))
+  assertion (cas.reste_à_couvrir = (Absent))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 400 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEFraisAideMénagèreInconnus:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEFraisAideMénagèreInconnus:
+  # Cas d'essai synthétique (Article R222-1) : Une ligne de frais absente : totaux et reste absents, issue à qualifier.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Absent
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 300 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 100 €
+  assertion (cas.issue = (IssueÀQualifier))
+  assertion (cas.frais_totaux = (Absent))
+  assertion (cas.reste_à_couvrir = (Absent))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 400 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEPriseEnChargeInconnue:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEPriseEnChargeInconnue:
+  # Cas d'essai synthétique (Article R222-1) : Une source de prise en charge absente : reste inconnu, à qualifier, pas assimilé à zéro.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Présent contenu 400 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 300 €
+  définition cas.prise_en_charge_autre_service égal à Absent
+  assertion (cas.issue = (IssueÀQualifier))
+  assertion (cas.frais_totaux = (Présent contenu 1 000 €))
+  assertion (cas.reste_à_couvrir = (Absent))
+  assertion (cas.prise_en_charge_totale = (Absent))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEDemandeInconnue:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEDemandeInconnue:
+  # Cas d'essai synthétique (Article R222-1) : Demande absente avec reste établi : à qualifier.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Absent
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 600 €
+  définition cas.frais_aide_menagere égal à Présent contenu 400 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 300 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 100 €
+  assertion (cas.issue = (IssueÀQualifier))
+  assertion (cas.frais_totaux = (Présent contenu 1 000 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 600 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 400 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEUneSeuleCatégorieDeFrais:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEUneSeuleCatégorieDeFrais:
+  # Cas d'essai synthétique (Article R222-1) : Technicien 0, aide ménagère 400, prise en charge 400 : aucun reste.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 0 €
+  définition cas.frais_aide_menagere égal à Présent contenu 400 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 300 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 100 €
+  assertion (cas.issue = (AucunResteÀCouvrir))
+  assertion (cas.frais_totaux = (Présent contenu 400 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 0 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 400 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASECentimes:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASECentimes:
+  # Cas d'essai synthétique (Article R222-1) : Frais 100,10 + 0,05, prise en charge 0,15 + 0 : reste 100,00 €.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 100,10 €
+  définition cas.frais_aide_menagere égal à Présent contenu 0,05 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 0,15 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.issue = (AssumableParASEJusquÀ contenu 100 €))
+  assertion (cas.frais_totaux = (Présent contenu 100,15 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 100 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 0,15 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveugleCasCourantResteAAssumer:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveugleCasCourantResteAAssumer:
+  # Cas d'essai synthétique (Article R222-1) : Frais 300 € + 200 € = 500 € ; prises en charge 100 € + 0 € ; reste 400 € ; demande formée : plafond de 400 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 300 €
+  définition cas.frais_aide_menagere égal à Présent contenu 200 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 100 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.frais_totaux = (Présent contenu 500 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 100 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 400 €))
+  assertion (cas.issue = (AssumableParASEJusquÀ contenu 400 €))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveugleAucunFrais:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveugleAucunFrais:
+  # Cas d'essai synthétique (Article R222-1) : Aucun frais d'intervention (0 € et 0 €) : l'issue est aucun frais à assumer, avant toute question de demande.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 0 €
+  définition cas.frais_aide_menagere égal à Présent contenu 0 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 0 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.frais_totaux = (Présent contenu 0 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 0 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 0 €))
+  assertion (cas.issue = (AucunFraisÀAssumer))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveuglePasDeDemande:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveuglePasDeDemande:
+  # Cas d'essai synthétique (Article R222-1) : Frais 500 €, prises en charge 100 €, mais aucune demande formée : pas de demande, sans plafond.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Présent contenu faux
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 300 €
+  définition cas.frais_aide_menagere égal à Présent contenu 200 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 100 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.frais_totaux = (Présent contenu 500 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 100 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 400 €))
+  assertion (cas.issue = (PasDeDemande))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveugleCouvertureExacte:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveugleCouvertureExacte:
+  # Cas d'essai synthétique (Article R222-1) : Prises en charge 400 € + 100 € = frais 500 € : reste 0, aucun reste à couvrir (borne exacte).
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 300 €
+  définition cas.frais_aide_menagere égal à Présent contenu 200 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 400 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 100 €
+  assertion (cas.frais_totaux = (Présent contenu 500 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 500 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 0 €))
+  assertion (cas.issue = (AucunResteÀCouvrir))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveugleCouvertureDepassee:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveugleCouvertureDepassee:
+  # Cas d'essai synthétique (Article R222-1) : Prises en charge 600 € pour 500 € de frais : le reste est borné à 0, aucun reste à couvrir.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 300 €
+  définition cas.frais_aide_menagere égal à Présent contenu 200 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 600 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.frais_totaux = (Présent contenu 500 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 600 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 0 €))
+  assertion (cas.issue = (AucunResteÀCouvrir))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveugleDemandeInconnue:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveugleDemandeInconnue:
+  # Cas d'essai synthétique (Article R222-1) : Demande non connue, montants connus : issue à qualifier, les montants restent calculés.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Absent
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 300 €
+  définition cas.frais_aide_menagere égal à Présent contenu 200 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 100 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.frais_totaux = (Présent contenu 500 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 100 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 400 €))
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveuglePriseEnChargeInconnue:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveuglePriseEnChargeInconnue:
+  # Cas d'essai synthétique (Article R222-1) : Prise en charge de la sécurité sociale inconnue : totaux et reste absents, issue à qualifier ; le montant inconnu n'est pas zéro.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 300 €
+  définition cas.frais_aide_menagere égal à Présent contenu 200 €
+  définition cas.prise_en_charge_securite_sociale égal à Absent
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.frais_totaux = (Présent contenu 500 €))
+  assertion (cas.prise_en_charge_totale = (Absent))
+  assertion (cas.reste_à_couvrir = (Absent))
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveugleFraisInconnusPasZero:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveugleFraisInconnusPasZero:
+  # Cas d'essai synthétique (Article R222-1) : Frais de technicien inconnus : total absent, issue à qualifier, jamais traité comme 0 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Absent
+  définition cas.frais_aide_menagere égal à Présent contenu 200 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 0 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.frais_totaux = (Absent))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 0 €))
+  assertion (cas.reste_à_couvrir = (Absent))
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeFraisInterventionASEAveuglePlafondUnEuro:
+  cas champ d'application PriseEnChargeFraisInterventionASE
+
+champ d'application TestPriseEnChargeFraisInterventionASEAveuglePlafondUnEuro:
+  # Cas d'essai synthétique (Article R222-1) : Un euro de frais non couvert : le plafond assumable est de 1 € (borne basse, reste strictement positif).
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.demande_formée égal à Présent contenu vrai
+  définition cas.frais_technicien_intervention_sociale_et_familiale égal à Présent contenu 1 €
+  définition cas.frais_aide_menagere égal à Présent contenu 0 €
+  définition cas.prise_en_charge_securite_sociale égal à Présent contenu 0 €
+  définition cas.prise_en_charge_autre_service égal à Présent contenu 0 €
+  assertion (cas.frais_totaux = (Présent contenu 1 €))
+  assertion (cas.prise_en_charge_totale = (Présent contenu 0 €))
+  assertion (cas.reste_à_couvrir = (Présent contenu 1 €))
+  assertion (cas.issue = (AssumableParASEJusquÀ contenu 1 €))
+
+```

@@ -1,0 +1,394 @@
+#### Article R211-11|LEGIARTI000006905370
+
+Les montants de chacune des parts du fonds spécial mentionnées aux a et b du 1° de l'article L. 211-10 sont fixés chaque année avant le 30 juin par un arrêté des ministres chargés de la famille et de la sécurité sociale.
+
+Interface `ArreteMontantsFondsSpecialR211_11@v1`. Version applicable à compter du 2005-12-30, sans date de fin connue.
+
+```catala
+déclaration énumération ArreteMontantsFondsSpecialR211_11Arrêté:
+  -- ArrêtéNonPris
+  -- ArrêtéPrisLe contenu date
+  -- DateDeLArrêtéInconnue
+
+déclaration énumération ArreteMontantsFondsSpecialR211_11LectureDu30Juin:
+  -- StrictementAvantLe30Juin
+  -- JusquAu30JuinInclus
+  -- LectureNonChoisie
+
+déclaration énumération ArreteMontantsFondsSpecialR211_11Issue:
+  -- PrisDansLeDélai
+  -- PrisHorsDélai
+  -- NonPrisDélaiNonÉchu
+  -- NonPrisHorsDélai
+  -- IssueÀQualifier
+  -- IssueInconnue
+
+déclaration champ d'application ArreteMontantsFondsSpecialR211_11:
+  entrée date_d_application contenu date
+  entrée année_concernée contenu entier
+  entrée date_d_évaluation contenu date
+  entrée arrêté_de_l_année contenu ArreteMontantsFondsSpecialR211_11Arrêté
+  entrée appréciation_lecture_du_30_juin contenu ArreteMontantsFondsSpecialR211_11LectureDu30Juin
+  résultat échéance_annuelle contenu date
+  résultat issue_de_l_arrêté contenu ArreteMontantsFondsSpecialR211_11Issue
+
+champ d'application ArreteMontantsFondsSpecialR211_11:
+  # Article R211-11, LEGIARTI000006905370 : début de validité de la version.
+  assertion date_d_application >= |2005-12-30|
+
+  # Article R211-11, A1 : L'échéance annuelle est le 30 juin de l'année concernée ; la lecture stricte ou inclusive décide du sort du 30 juin même.
+  définition échéance_annuelle égal à
+    Date.depuis_année_mois_jour de année_concernée, 6, 30
+
+  # Article R211-11, A1 : Arrêté pris avant le 30 juin : dans le délai ; après : hors délai ; le 30 juin même selon la lecture reçue ; non pris jugé à la date d'évaluation de la même façon ; date inconnue ou arrêté postérieur à l'évaluation : issue inconnue.
+  définition issue_de_l_arrêté égal à
+    selon arrêté_de_l_année sous forme
+    -- DateDeLArrêtéInconnue : IssueInconnue
+    -- ArrêtéPrisLe contenu d :
+      (si d > date_d_évaluation alors IssueInconnue
+       sinon si d < échéance_annuelle alors PrisDansLeDélai
+       sinon si d > échéance_annuelle alors PrisHorsDélai
+       # Article R211-11, A1 : Arrêté pris avant le 30 juin : dans le délai ; après : hors délai ; le 30 juin même selon la lecture reçue ; non pris jugé à la date d'évaluation de la même façon ; date inconnue ou arrêté postérieur à l'évaluation : issue inconnue.
+       sinon selon appréciation_lecture_du_30_juin sous forme
+         -- StrictementAvantLe30Juin : PrisHorsDélai
+         -- JusquAu30JuinInclus : PrisDansLeDélai
+         -- LectureNonChoisie : IssueÀQualifier)
+    -- ArrêtéNonPris :
+      (si date_d_évaluation < échéance_annuelle alors NonPrisDélaiNonÉchu
+       sinon si date_d_évaluation > échéance_annuelle alors NonPrisHorsDélai
+       # Article R211-11, A1 : Arrêté pris avant le 30 juin : dans le délai ; après : hors délai ; le 30 juin même selon la lecture reçue ; non pris jugé à la date d'évaluation de la même façon ; date inconnue ou arrêté postérieur à l'évaluation : issue inconnue.
+       sinon selon appréciation_lecture_du_30_juin sous forme
+         -- StrictementAvantLe30Juin : NonPrisHorsDélai
+         -- JusquAu30JuinInclus : NonPrisDélaiNonÉchu
+         -- LectureNonChoisie : IssueÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe29Juin:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe29Juin:
+  # Cas d'essai synthétique (Article R211-11) : Avant le 30 juin, dans le délai quelle que soit la lecture.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-29|
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.issue_de_l_arrêté = (PrisDansLeDélai))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe30JuinLectureStricte:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe30JuinLectureStricte:
+  # Cas d'essai synthétique (Article R211-11) : « avant le 30 juin » strict exclut le 30 juin.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-30|
+  définition cas.appréciation_lecture_du_30_juin égal à StrictementAvantLe30Juin
+  assertion (cas.issue_de_l_arrêté = (PrisHorsDélai))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe30JuinLectureInclusive:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe30JuinLectureInclusive:
+  # Cas d'essai synthétique (Article R211-11) : Échéance atteinte le jour même : dans le délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-30|
+  définition cas.appréciation_lecture_du_30_juin égal à JusquAu30JuinInclus
+  assertion (cas.issue_de_l_arrêté = (PrisDansLeDélai))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe30JuinLectureNonChoisie:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe30JuinLectureNonChoisie:
+  # Cas d'essai synthétique (Article R211-11) : Les deux lectures divergent : à qualifier, pas de certitude inventée.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-30|
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.issue_de_l_arrêté = (IssueÀQualifier))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe1erJuillet:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11PrisLe1erJuillet:
+  # Cas d'essai synthétique (Article R211-11) : Après le 30 juin : hors délai même en lecture inclusive.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-07-01|
+  définition cas.appréciation_lecture_du_30_juin égal à JusquAu30JuinInclus
+  assertion (cas.issue_de_l_arrêté = (PrisHorsDélai))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe29Juin:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe29Juin:
+  # Cas d'essai synthétique (Article R211-11) : Délai non échu la veille de l'échéance.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-29|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à StrictementAvantLe30Juin
+  assertion (cas.issue_de_l_arrêté = (NonPrisDélaiNonÉchu))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe30JuinStrict:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe30JuinStrict:
+  # Cas d'essai synthétique (Article R211-11) : En lecture stricte, le 30 juin le délai est déjà dépassé.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-30|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à StrictementAvantLe30Juin
+  assertion (cas.issue_de_l_arrêté = (NonPrisHorsDélai))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe30JuinInclus:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe30JuinInclus:
+  # Cas d'essai synthétique (Article R211-11) : En lecture inclusive, il reste le jour même.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-30|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à JusquAu30JuinInclus
+  assertion (cas.issue_de_l_arrêté = (NonPrisDélaiNonÉchu))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe30JuinNonChoisi:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe30JuinNonChoisi:
+  # Cas d'essai synthétique (Article R211-11) : Divergence des lectures : à qualifier.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-30|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.issue_de_l_arrêté = (IssueÀQualifier))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe1erJuillet:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11NonPrisÉvaluéLe1erJuillet:
+  # Cas d'essai synthétique (Article R211-11) : Après l'échéance sans arrêté : hors délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-01|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à JusquAu30JuinInclus
+  assertion (cas.issue_de_l_arrêté = (NonPrisHorsDélai))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11DateDeLArrêtéInconnue:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11DateDeLArrêtéInconnue:
+  # Cas d'essai synthétique (Article R211-11) : On ne sait pas si l'arrêté existe : issue inconnue, jamais assimilée à non pris.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à DateDeLArrêtéInconnue
+  définition cas.appréciation_lecture_du_30_juin égal à JusquAu30JuinInclus
+  assertion (cas.issue_de_l_arrêté = (IssueInconnue))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11ArrêtéPostérieurÀLÉvaluation:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11ArrêtéPostérieurÀLÉvaluation:
+  # Cas d'essai synthétique (Article R211-11) : Évalué le 1er juin, un arrêté daté du 20 juin n'a pas encore eu lieu : pas de réponse ferme.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-01|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-20|
+  définition cas.appréciation_lecture_du_30_juin égal à JusquAu30JuinInclus
+  assertion (cas.issue_de_l_arrêté = (IssueInconnue))
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AnnéeBissextileÉchéance:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AnnéeBissextileÉchéance:
+  # Cas d'essai synthétique (Article R211-11) : L'échéance suit l'année concernée, 2028.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2028
+  définition cas.date_d_évaluation égal à |2028-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2028-06-29|
+  définition cas.appréciation_lecture_du_30_juin égal à StrictementAvantLe30Juin
+  assertion (cas.issue_de_l_arrêté = (PrisDansLeDélai))
+  assertion (cas.échéance_annuelle = (|2028-06-30|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLaVeilleDu30Juin:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLaVeilleDu30Juin:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté pris le 29 juin 2026 : avant l'échéance, dans le délai quelle que soit la lecture.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-29|
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (PrisDansLeDélai))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLe30JuinLectureInclusive:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLe30JuinLectureInclusive:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté pris le 30 juin, lecture « jusqu'au 30 juin inclus » : dans le délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-30|
+  définition cas.appréciation_lecture_du_30_juin égal à JusquAu30JuinInclus
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (PrisDansLeDélai))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLe30JuinLectureStricte:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLe30JuinLectureStricte:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté pris le 30 juin, lecture « strictement avant le 30 juin » : hors délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-30|
+  définition cas.appréciation_lecture_du_30_juin égal à StrictementAvantLe30Juin
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (PrisHorsDélai))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLe30JuinSansLecture:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLe30JuinSansLecture:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté pris le 30 juin, lecture non choisie : les deux lectures divergent, à qualifier.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-06-30|
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLe1erJuillet:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleArreteLe1erJuillet:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté pris le lendemain du 30 juin : hors délai, quelle que soit la lecture.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à ArrêtéPrisLe contenu |2026-07-01|
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (PrisHorsDélai))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleNonPrisAvantEcheance:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleNonPrisAvantEcheance:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté non pris, évaluation la veille du 30 juin : délai non échu.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-29|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (NonPrisDélaiNonÉchu))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleNonPris30JuinLectureInclusive:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleNonPris30JuinLectureInclusive:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté non pris, évaluation le 30 juin, lecture inclusive : le délai n'est pas encore échu.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-30|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à JusquAu30JuinInclus
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (NonPrisDélaiNonÉchu))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleNonPris30JuinLectureStricte:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleNonPris30JuinLectureStricte:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté non pris, évaluation le 30 juin, lecture stricte : hors délai.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-06-30|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à StrictementAvantLe30Juin
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (NonPrisHorsDélai))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleNonPrisApresEcheance:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleNonPrisApresEcheance:
+  # Cas d'essai synthétique (Article R211-11) : Arrêté toujours non pris le 1er juillet : hors délai, quelle que soit la lecture.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-01|
+  définition cas.arrêté_de_l_année égal à ArrêtéNonPris
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (NonPrisHorsDélai))
+
+#[test]
+déclaration champ d'application TestArreteMontantsFondsSpecialR211_11AveugleDateDeLArreteInconnue:
+  cas champ d'application ArreteMontantsFondsSpecialR211_11
+
+champ d'application TestArreteMontantsFondsSpecialR211_11AveugleDateDeLArreteInconnue:
+  # Cas d'essai synthétique (Article R211-11) : On ne sait pas si l'arrêté a été pris : issue inconnue.
+  définition cas.date_d_application égal à |2005-12-30|
+  définition cas.année_concernée égal à 2026
+  définition cas.date_d_évaluation égal à |2026-07-15|
+  définition cas.arrêté_de_l_année égal à DateDeLArrêtéInconnue
+  définition cas.appréciation_lecture_du_30_juin égal à LectureNonChoisie
+  assertion (cas.échéance_annuelle = (|2026-06-30|))
+  assertion (cas.issue_de_l_arrêté = (IssueInconnue))
+
+```

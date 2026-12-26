@@ -1,0 +1,508 @@
+#### Article R215-4|LEGIARTI000006905404
+
+La carte est valable : 1° Pour les femmes enceintes, pendant toute la durée de la grossesse ; 2° Pour les cas mentionnés aux 2° et 3° de l'article R. 215-3, pour une durée de trois ans, avec renouvellement pour la même période si les conditions continuent d'être remplies ; 3° Pour les personnes décorées de la médaille de la famille, pour une durée illimitée.
+
+Interface `ValiditeCartePrioriteFamille@v2`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération ValiditeCartePrioriteFamilleSituation:
+  -- FemmeEnceinte
+  -- CasR2153Deux
+  -- CasR2153Trois
+  -- MedailleFamille
+  -- PlusieursFondementsApplicables
+  -- AutreSituation
+
+déclaration énumération ValiditeCartePrioriteFamilleFin:
+  -- FinDeGrossesseConnue contenu date
+  -- FinDeGrossesseInconnue
+  -- FinDansTroisAns contenu date
+  -- FinDansTroisAnsÀQualifier
+  -- SansFin
+  -- FinÀQualifier
+  -- FinHorsChamp
+
+déclaration énumération ValiditeCartePrioriteFamilleRenouvellement:
+  -- RenouvellementNonPrévu
+  -- RenouvellementAccordéFinConnue contenu date
+  -- RenouvellementAccordéFinInconnue
+  -- RenouvellementAccordéFinÀQualifier
+  -- RenouvellementÉcarté
+  -- RenouvellementÀQualifier
+  -- RenouvellementHorsChamp
+
+déclaration énumération ValiditeCartePrioriteFamilleLecture29Février:
+  -- Lecture29FévrierRamenéAu28
+  -- Lecture29FévrierReportéAu1erMars
+
+déclaration champ d'application ValiditeCartePrioriteFamille:
+  entrée date_d_application contenu date
+  entrée situation_du_titulaire contenu ValiditeCartePrioriteFamilleSituation
+  entrée date_de_début_de_validité contenu date
+  entrée date_de_fin_de_grossesse contenu optionnel de date
+  entrée conditions_r215_3_continues_remplies contenu optionnel de booléen
+  entrée date_d_effet_du_renouvellement contenu optionnel de date
+  entrée appréciation_lecture_du_29_février contenu optionnel de ValiditeCartePrioriteFamilleLecture29Février
+  résultat fin_de_validité contenu ValiditeCartePrioriteFamilleFin
+  résultat renouvellement contenu ValiditeCartePrioriteFamilleRenouvellement
+  interne début_29_février contenu booléen
+  interne fin_trois_ans_basse contenu date
+  interne effet_29_février contenu booléen
+  interne fin_renouvellement_basse contenu date
+
+champ d'application ValiditeCartePrioriteFamille:
+  # Article R215-4, LEGIARTI000006905404 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R215-4, A3 : Le début de validité est un 29 février quand le mois est février et le jour le 29.
+  définition début_29_février égal à Date.accès_mois de date_de_début_de_validité = 2 et Date.accès_jour de date_de_début_de_validité = 29
+
+  # Article R215-4, A3 : Fin des trois ans ramenée au 28 février quand le départ est un 29 février.
+  définition fin_trois_ans_basse égal à Date.ajout_arrondi_inférieur de date_de_début_de_validité, 3 an
+
+  # Article R215-4, A2, A3, A4 : Validité pendant la grossesse pour le 1°, trois ans pour le 2° avec lecture du 29 février, illimitée pour le 3°, à qualifier si plusieurs fondements, hors champ sinon.
+  définition fin_de_validité égal à
+    selon situation_du_titulaire sous forme
+    -- FemmeEnceinte : (selon date_de_fin_de_grossesse sous forme -- Présent contenu d : FinDeGrossesseConnue contenu d -- Absent : FinDeGrossesseInconnue)
+    # Article R215-4, A2, A3, A4 : Validité pendant la grossesse pour le 1°, trois ans pour le 2° avec lecture du 29 février, illimitée pour le 3°, à qualifier si plusieurs fondements, hors champ sinon.
+    -- CasR2153Deux : (si début_29_février et appréciation_lecture_du_29_février = Absent alors FinDansTroisAnsÀQualifier sinon si début_29_février et appréciation_lecture_du_29_février = Présent contenu Lecture29FévrierReportéAu1erMars alors FinDansTroisAns contenu (Date.ajout_arrondi_inférieur de fin_trois_ans_basse, 1 jour) sinon FinDansTroisAns contenu fin_trois_ans_basse)
+    -- CasR2153Trois : (si début_29_février et appréciation_lecture_du_29_février = Absent alors FinDansTroisAnsÀQualifier sinon si début_29_février et appréciation_lecture_du_29_février = Présent contenu Lecture29FévrierReportéAu1erMars alors FinDansTroisAns contenu (Date.ajout_arrondi_inférieur de fin_trois_ans_basse, 1 jour) sinon FinDansTroisAns contenu fin_trois_ans_basse)
+    -- MedailleFamille : SansFin
+    -- PlusieursFondementsApplicables : FinÀQualifier
+    -- AutreSituation : FinHorsChamp
+
+  # Article R215-4, A3 : La date d'effet du renouvellement est un 29 février quand elle existe et tombe ce jour.
+  définition effet_29_février égal à
+    selon date_d_effet_du_renouvellement sous forme
+    -- Présent contenu d : Date.accès_mois de d = 2 et Date.accès_jour de d = 29
+    -- Absent : faux
+
+  # Article R215-4, A3 : Fin de la période renouvelée ramenée au 28 février quand l'effet est un 29 février.
+  définition fin_renouvellement_basse égal à
+    selon date_d_effet_du_renouvellement sous forme
+    -- Présent contenu d : Date.ajout_arrondi_inférieur de d, 3 an
+    -- Absent : date_de_début_de_validité
+
+  # Article R215-4, A3 : Renouvellement pour la même période de trois ans si les conditions continuent d'être remplies, seulement pour le 2° ; conditions inconnues, à qualifier ; non remplies, écarté.
+  définition renouvellement égal à
+    selon situation_du_titulaire sous forme
+    -- FemmeEnceinte : RenouvellementNonPrévu
+    -- MedailleFamille : RenouvellementNonPrévu
+    -- PlusieursFondementsApplicables : RenouvellementÀQualifier
+    -- AutreSituation : RenouvellementHorsChamp
+    -- n'importe quel :
+      # Article R215-4, A3 : Renouvellement pour la même période de trois ans si les conditions continuent d'être remplies, seulement pour le 2° ; conditions inconnues, à qualifier ; non remplies, écarté.
+      (si conditions_r215_3_continues_remplies = Présent contenu faux alors RenouvellementÉcarté
+       sinon si conditions_r215_3_continues_remplies = Absent alors RenouvellementÀQualifier
+       sinon si date_d_effet_du_renouvellement = Absent alors RenouvellementAccordéFinInconnue
+       # Article R215-4, A3 : Renouvellement pour la même période de trois ans si les conditions continuent d'être remplies, seulement pour le 2° ; conditions inconnues, à qualifier ; non remplies, écarté.
+       sinon si effet_29_février et appréciation_lecture_du_29_février = Absent alors RenouvellementAccordéFinÀQualifier
+       sinon si effet_29_février et appréciation_lecture_du_29_février = Présent contenu Lecture29FévrierReportéAu1erMars alors RenouvellementAccordéFinConnue contenu (Date.ajout_arrondi_inférieur de fin_renouvellement_basse, 1 jour)
+       sinon RenouvellementAccordéFinConnue contenu fin_renouvellement_basse)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleGrossesseFinConnue:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleGrossesseFinConnue:
+  # Cas d'essai synthétique (Article R215-4) : 1° : valable pendant la grossesse, fin à la date fournie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à FemmeEnceinte
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Présent contenu |2026-09-01|
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementNonPrévu))
+  assertion (cas.fin_de_validité = (FinDeGrossesseConnue contenu |2026-09-01|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleGrossesseFinInconnue:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleGrossesseFinInconnue:
+  # Cas d'essai synthétique (Article R215-4) : Fin de grossesse inconnue : jamais une date inventée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à FemmeEnceinte
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementNonPrévu))
+  assertion (cas.fin_de_validité = (FinDeGrossesseInconnue))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleTroisAnsCas2:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleTroisAnsCas2:
+  # Cas d'essai synthétique (Article R215-4) : 2° : début 2026-01-15, fin trois ans après ; renouvellement non apprécié.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2029-01-15|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleTroisAnsCas3:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleTroisAnsCas3:
+  # Cas d'essai synthétique (Article R215-4) : 3° de R215-3 : même durée de trois ans.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Trois
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2029-01-15|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleMédailleIllimitée:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleMédailleIllimitée:
+  # Cas d'essai synthétique (Article R215-4) : 3° : durée illimitée, pas de renouvellement.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à MedailleFamille
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementNonPrévu))
+  assertion (cas.fin_de_validité = (SansFin))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamillePlusieursFondements:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamillePlusieursFondements:
+  # Cas d'essai synthétique (Article R215-4) : Le texte ne classe pas les branches cumulées : à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à PlusieursFondementsApplicables
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+  assertion (cas.fin_de_validité = (FinÀQualifier))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAutreSituation:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAutreSituation:
+  # Cas d'essai synthétique (Article R215-4) : Aucun fondement : hors champ.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à AutreSituation
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementHorsChamp))
+  assertion (cas.fin_de_validité = (FinHorsChamp))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleN29FévrierNonTranché:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleN29FévrierNonTranché:
+  # Cas d'essai synthétique (Article R215-4) : Départ 2024-02-29 : fin 2027-02-28 ou 2027-03-01 non tranchée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2024-02-29|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+  assertion (cas.fin_de_validité = (FinDansTroisAnsÀQualifier))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleN29FévrierRamenéAu28:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleN29FévrierRamenéAu28:
+  # Cas d'essai synthétique (Article R215-4) : Lecture ramenée au 28 février 2027.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2024-02-29|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Présent contenu Lecture29FévrierRamenéAu28
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2027-02-28|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleN29FévrierReportéAu1erMars:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleN29FévrierReportéAu1erMars:
+  # Cas d'essai synthétique (Article R215-4) : Lecture reportée au 1er mars 2027.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2024-02-29|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Présent contenu Lecture29FévrierReportéAu1erMars
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2027-03-01|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleRenouvellementAccordé:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleRenouvellementAccordé:
+  # Cas d'essai synthétique (Article R215-4) : Conditions remplies, effet 2029-01-15 : fin renouvelée 2032-01-15.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Présent contenu vrai
+  définition cas.date_d_effet_du_renouvellement égal à Présent contenu |2029-01-15|
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementAccordéFinConnue contenu |2032-01-15|))
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2029-01-15|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleRenouvellementEffetInconnu:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleRenouvellementEffetInconnu:
+  # Cas d'essai synthétique (Article R215-4) : Conditions remplies mais date d'effet inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Présent contenu vrai
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementAccordéFinInconnue))
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2029-01-15|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleRenouvellementÉcarté:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleRenouvellementÉcarté:
+  # Cas d'essai synthétique (Article R215-4) : Conditions non remplies : écarté même sans date d'effet.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Présent contenu faux
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementÉcarté))
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2029-01-15|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleRenouvellement29Février:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleRenouvellement29Février:
+  # Cas d'essai synthétique (Article R215-4) : Effet 2028-02-29 sans lecture : fin renouvelée à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2026-01-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Présent contenu vrai
+  définition cas.date_d_effet_du_renouvellement égal à Présent contenu |2028-02-29|
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.renouvellement = (RenouvellementAccordéFinÀQualifier))
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2029-01-15|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleFemmeEnceinteFinConnue:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleFemmeEnceinteFinConnue:
+  # Cas d'essai synthétique (Article R215-4) : Femme enceinte, fin de grossesse connue le 10 septembre 2026 : la carte est valable jusqu'à cette date, aucun renouvellement prévu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à FemmeEnceinte
+  définition cas.date_de_début_de_validité égal à |2026-03-01|
+  définition cas.date_de_fin_de_grossesse égal à Présent contenu |2026-09-10|
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (FinDeGrossesseConnue contenu |2026-09-10|))
+  assertion (cas.renouvellement = (RenouvellementNonPrévu))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleFemmeEnceinteFinInconnue:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleFemmeEnceinteFinInconnue:
+  # Cas d'essai synthétique (Article R215-4) : Femme enceinte, fin de grossesse encore inconnue : la fin reste inconnue, jamais une date inventée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à FemmeEnceinte
+  définition cas.date_de_début_de_validité égal à |2026-03-01|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (FinDeGrossesseInconnue))
+  assertion (cas.renouvellement = (RenouvellementNonPrévu))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleDeuxAnsEtDemiCasCourant:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleDeuxAnsEtDemiCasCourant:
+  # Cas d'essai synthétique (Article R215-4) : Cas du 2°, début le 15 mars 2024, conditions remplies, date d'effet le 15 mars 2024 : fin le 15 mars 2027, renouvellement accordé jusqu'au 15 mars 2027.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2024-03-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Présent contenu vrai
+  définition cas.date_d_effet_du_renouvellement égal à Présent contenu |2024-03-15|
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2027-03-15|))
+  assertion (cas.renouvellement = (RenouvellementAccordéFinConnue contenu |2027-03-15|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleCasTroisConditionsInconnues:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleCasTroisConditionsInconnues:
+  # Cas d'essai synthétique (Article R215-4) : Cas du 3° de R. 215-3, début le 15 mars 2024, conditions non encore appréciées : la fin de trois ans est connue, le renouvellement reste à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Trois
+  définition cas.date_de_début_de_validité égal à |2024-03-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2027-03-15|))
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleConditionsFaussesRenouvellementEcarte:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleConditionsFaussesRenouvellementEcarte:
+  # Cas d'essai synthétique (Article R215-4) : Conditions connues comme non remplies : le renouvellement est écarté, la fin de trois ans reste celle de la période en cours, même sans date d'effet.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2024-03-15|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Présent contenu faux
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2027-03-15|))
+  assertion (cas.renouvellement = (RenouvellementÉcarté))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleN29FevrierRameneAu28:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleN29FevrierRameneAu28:
+  # Cas d'essai synthétique (Article R215-4) : Début le 29 février 2024, lecture ramenée au 28 : fin le 28 février 2027. Conditions inconnues : renouvellement à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2024-02-29|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Présent contenu Lecture29FévrierRamenéAu28
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2027-02-28|))
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleN29FevrierReporteAu1erMars:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleN29FevrierReporteAu1erMars:
+  # Cas d'essai synthétique (Article R215-4) : Début le 29 février 2024, lecture reportée au 1er mars : fin le 1er mars 2027.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2024-02-29|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Présent contenu Lecture29FévrierReportéAu1erMars
+  assertion (cas.fin_de_validité = (FinDansTroisAns contenu |2027-03-01|))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleN29FevrierSansLecture:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleN29FevrierSansLecture:
+  # Cas d'essai synthétique (Article R215-4) : Début le 29 février 2024, lecture non choisie : fin à qualifier, entre le 28 février et le 1er mars.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à CasR2153Deux
+  définition cas.date_de_début_de_validité égal à |2024-02-29|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (FinDansTroisAnsÀQualifier))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleMedailleSansFin:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleMedailleSansFin:
+  # Cas d'essai synthétique (Article R215-4) : Médaille de la famille : durée illimitée, aucune fin, aucun renouvellement prévu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à MedailleFamille
+  définition cas.date_de_début_de_validité égal à |2010-06-01|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (SansFin))
+  assertion (cas.renouvellement = (RenouvellementNonPrévu))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveugleHorsChampAutreSituation:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveugleHorsChampAutreSituation:
+  # Cas d'essai synthétique (Article R215-4) : Aucun fondement de l'article : aucune durée fixée, hors champ dans les deux sorties.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à AutreSituation
+  définition cas.date_de_début_de_validité égal à |2026-03-01|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (FinHorsChamp))
+  assertion (cas.renouvellement = (RenouvellementHorsChamp))
+
+#[test]
+déclaration champ d'application TestValiditeCartePrioriteFamilleAveuglePlusieursFondements:
+  cas champ d'application ValiditeCartePrioriteFamille
+
+champ d'application TestValiditeCartePrioriteFamilleAveuglePlusieursFondements:
+  # Cas d'essai synthétique (Article R215-4) : Plusieurs fondements applicables : le texte ne classe pas les branches, fin et renouvellement à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.situation_du_titulaire égal à PlusieursFondementsApplicables
+  définition cas.date_de_début_de_validité égal à |2026-03-01|
+  définition cas.date_de_fin_de_grossesse égal à Absent
+  définition cas.conditions_r215_3_continues_remplies égal à Absent
+  définition cas.date_d_effet_du_renouvellement égal à Absent
+  définition cas.appréciation_lecture_du_29_février égal à Absent
+  assertion (cas.fin_de_validité = (FinÀQualifier))
+  assertion (cas.renouvellement = (RenouvellementÀQualifier))
+
+```
