@@ -54,7 +54,6 @@
   compatibles sans amorcer de nouveaux articles). Aucun changement des conditions de preuve ; mesure du délai
   d’admission à suivre en production, pas d'estimation. Voir [reprise et pause](GUICHET.md#reprise-après-une-coupure-pause-et-admission-chargée).
 
-
 - 26/12/2026 · #1470 · Sous-type expérimental `organisme_dissous` hors registre nocturne et sans écriture. [Mesure](notes/sweep.md#organismes-dissous-1470-expérimental).
 
 - 26/12/2026 · Anthropic · PR fusionnées : #1467 (62124044, conteneurs figés et trains bloqués), #1471 (cadc3373, verrou local et déploiements groupés), #1472 (97c13577, openai, contrôle d'un formulaire sans bail), #1474 (4c8f6e1d, openai, 37 assertions d'entrée).
@@ -1090,7 +1089,6 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - 22/12/2026 — Guichet MCP, rôle explicite `proposer` (openai). Baux et hypothèses isolés dans `kernel_proposal`. Le service en lecture seule nécessite le binaire Z3 épinglé en cache avant les dépôts.
 - 22/12/2026 — Propositions du noyau (openai). Quota et classement par empreinte et motif d’abstention, historique conservé. Refus des mesures dont le signe moins est omis.
 - 26/12/2026 — Prévalidation MCP sans bail : formulaires complets N1/N2, diagnostics structurés, tests publics de reprise et squelette de données manquantes sans décision juridique. Compilation à sec facultative et bornée dans le sandbox commun ; aucun écrit ni accès aux soumissions privées.
-
 
 ### 26/12/2026 — Inconnues sans effet (#1459, openai)
 
