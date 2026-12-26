@@ -1,0 +1,354 @@
+#### Article R132-12|LEGIARTI000006905085
+
+Le recouvrement sur la succession du bénéficiaire, prévu à l'article L. 132-8, des sommes versées au titre de l'aide sociale à domicile, de l'aide médicale à domicile, de la prestation spécifique dépendance ou de la prise en charge du forfait journalier prévu à l'article L. 174-4 du code de la sécurité sociale s'exerce sur la partie de l'actif net successoral qui excède 46 000 Euros. Seules les dépenses supérieures à 760 Euros, et pour la part excédant ce montant, peuvent donner lieu à ce recouvrement.
+
+Interface `RécupérationSuccessionAideSociale@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération RécupérationSuccessionAideSocialeLectureSeuil:
+  -- LectureSeuilNonTranchée
+  -- SeuilParDépense
+  -- SeuilGlobal
+
+déclaration structure RécupérationSuccessionAideSocialeBornes:
+  donnée minimum_possible contenu argent
+  donnée maximum_possible contenu argent
+
+déclaration énumération RécupérationSuccessionAideSocialeMontant:
+  -- MontantDéterminé contenu argent
+  -- MontantÀQualifier contenu RécupérationSuccessionAideSocialeBornes
+
+déclaration champ d'application RécupérationSuccessionAideSociale:
+  entrée date_d_application contenu date
+  entrée actif_net_successoral contenu argent
+  entrée dépenses_versées contenu liste de argent
+  entrée lecture_du_seuil_des_dépenses contenu RécupérationSuccessionAideSocialeLectureSeuil
+  résultat assiette_successorale contenu argent
+  résultat base_des_dépenses_par_dépense contenu argent
+  résultat base_des_dépenses_globale contenu argent
+  résultat montant_recouvrable contenu RécupérationSuccessionAideSocialeMontant
+  interne recouvrable_par_dépense contenu argent
+  interne recouvrable_global contenu argent
+
+champ d'application RécupérationSuccessionAideSociale:
+  # Article R132-12, LEGIARTI000006905085 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R132-12, A1.1 : Le recouvrement s'exerce sur la partie de l'actif net successoral qui excède 46 000 €, sous la version en vigueur depuis le 2004-10-26 ; à 46 000 € exactement, l'excédent est nul.
+  # Source : R. 132-12, alinéa A1.1 : seuil de 46 000 Euros
+  définition assiette_successorale égal à
+    si date_d_application >= |2004-10-26|
+    # Article R132-12, A1.1 : Le recouvrement s'exerce sur la partie de l'actif net successoral qui excède 46 000 €, sous la version en vigueur depuis le 2004-10-26 ; à 46 000 € exactement, l'excédent est nul.
+    alors Argent.max de 0 €, (actif_net_successoral - 46 000 €)
+    sinon 0 €
+
+  # Article R132-12, A1.2 : Lecture par dépense : seules les dépenses supérieures à 760 € comptent, pour la part excédant ce montant ; une dépense de 760 € exactement ne donne rien.
+  # Source : R. 132-12, alinéa A1.2 : seuil de 760 Euros
+  définition base_des_dépenses_par_dépense égal à
+    si date_d_application >= |2004-10-26|
+    # Article R132-12, A1.2 : Lecture par dépense : seules les dépenses supérieures à 760 € comptent, pour la part excédant ce montant ; une dépense de 760 € exactement ne donne rien.
+    alors Argent.somme de (transforme chaque dépense parmi dépenses_versées en Argent.max de 0 €, (dépense - 760 €))
+    sinon 0 €
+
+  # Article R132-12, A1.2 : Lecture globale : le total des dépenses est comparé au seuil de 760 € et seule la part du total excédant ce montant compte.
+  # Source : R. 132-12, alinéa A1.2 : seuil de 760 Euros
+  définition base_des_dépenses_globale égal à
+    si date_d_application >= |2004-10-26|
+    # Article R132-12, A1.2 : Lecture globale : le total des dépenses est comparé au seuil de 760 € et seule la part du total excédant ce montant compte.
+    alors Argent.max de 0 €, (Argent.somme de dépenses_versées - 760 €)
+    sinon 0 €
+
+  # Article R132-12, A1.1, A1.2 : Montant plafonné par l'assiette successorale dans la lecture par dépense.
+  définition recouvrable_par_dépense égal à
+    Argent.plafond de assiette_successorale, base_des_dépenses_par_dépense
+
+  # Article R132-12, A1.1, A1.2 : Montant plafonné par l'assiette successorale dans la lecture globale.
+  définition recouvrable_global égal à
+    Argent.plafond de assiette_successorale, base_des_dépenses_globale
+
+  # Article R132-12, A1.1, A1.2 : Si une lecture du seuil est retenue, le montant est déterminé ; si aucune ne l'est et que les deux lectures divergent, le montant est à qualifier entre leurs bornes ; si elles convergent, il est déterminé.
+  définition montant_recouvrable égal à
+    selon lecture_du_seuil_des_dépenses sous forme
+    -- SeuilParDépense : MontantDéterminé contenu recouvrable_par_dépense
+    -- SeuilGlobal : MontantDéterminé contenu recouvrable_global
+    -- LectureSeuilNonTranchée :
+      si recouvrable_par_dépense = recouvrable_global
+      alors MontantDéterminé contenu recouvrable_par_dépense
+      sinon MontantÀQualifier contenu RécupérationSuccessionAideSocialeBornes {
+        -- minimum_possible: Argent.plafond de recouvrable_par_dépense, recouvrable_global
+        -- maximum_possible: Argent.max de recouvrable_par_dépense, recouvrable_global
+      }
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeActifExactementAuSeuil:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeActifExactementAuSeuil:
+  # Cas d'essai synthétique (Article R132-12) : Actif net de 46 000 € : aucun excédent, montant nul même avec une dépense de 1 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 46 000 €
+  définition cas.dépenses_versées égal à [1 000 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 0 €))
+  assertion (cas.assiette_successorale = (0 €))
+  assertion (cas.base_des_dépenses_globale = (240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (240 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeDépenseExactementAuSeuil:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeDépenseExactementAuSeuil:
+  # Cas d'essai synthétique (Article R132-12) : Dépense de 760 € exactement : pas supérieure au seuil, base nulle dans les deux lectures.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 50 000 €
+  définition cas.dépenses_versées égal à [760 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 0 €))
+  assertion (cas.assiette_successorale = (4 000 €))
+  assertion (cas.base_des_dépenses_globale = (0 €))
+  assertion (cas.base_des_dépenses_par_dépense = (0 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeDeuxPetitesDépensesNonTranché:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeDeuxPetitesDépensesNonTranché:
+  # Cas d'essai synthétique (Article R132-12) : 500 € et 500 €, actif 47 000 € : par dépense 0 €, globale 240 €, donc à qualifier de 0 à 240 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [500 €; 500 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantÀQualifier contenu RécupérationSuccessionAideSocialeBornes { -- minimum_possible: 0 € -- maximum_possible: 240 € }))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (0 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeDeuxPetitesDépensesParDépense:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeDeuxPetitesDépensesParDépense:
+  # Cas d'essai synthétique (Article R132-12) : Même cas, lecture par dépense retenue : montant déterminé nul.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [500 €; 500 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilParDépense
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 0 €))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (0 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeDeuxPetitesDépensesGlobale:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeDeuxPetitesDépensesGlobale:
+  # Cas d'essai synthétique (Article R132-12) : Même cas, lecture globale retenue : 1 000 - 760 = 240 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [500 €; 500 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilGlobal
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 240 €))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (0 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeUneDépenseLecturesConvergentes:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeUneDépenseLecturesConvergentes:
+  # Cas d'essai synthétique (Article R132-12) : Une seule dépense de 1 000 € : les deux lectures donnent 240 €, déterminé sans trancher.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [1 000 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 240 €))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (240 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialePlafonnementSuccessoralDivergent:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialePlafonnementSuccessoralDivergent:
+  # Cas d'essai synthétique (Article R132-12) : 500 € et 1 500 €, actif 47 000 € : par dépense 740 €, globale 1 240 € plafonnée à 1 000 €, à qualifier de 740 à 1 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [500 €; 1 500 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantÀQualifier contenu RécupérationSuccessionAideSocialeBornes { -- minimum_possible: 740 € -- maximum_possible: 1 000 € }))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (1 240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (740 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeUnEuroAuDessusDesSeuils:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeUnEuroAuDessusDesSeuils:
+  # Cas d'essai synthétique (Article R132-12) : Actif 46 001 € et dépense 761 € : assiette et bases de 1 €, montant 1 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 46 001 €
+  définition cas.dépenses_versées égal à [761 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 1 €))
+  assertion (cas.assiette_successorale = (1 €))
+  assertion (cas.base_des_dépenses_globale = (1 €))
+  assertion (cas.base_des_dépenses_par_dépense = (1 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeAucuneDépense:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeAucuneDépense:
+  # Cas d'essai synthétique (Article R132-12) : Liste vide : bases nulles, montant nul malgré un actif de 100 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 100 000 €
+  définition cas.dépenses_versées égal à []
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 0 €))
+  assertion (cas.assiette_successorale = (54 000 €))
+  assertion (cas.base_des_dépenses_globale = (0 €))
+  assertion (cas.base_des_dépenses_par_dépense = (0 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeDeuxDépensesAuSeuil:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeDeuxDépensesAuSeuil:
+  # Cas d'essai synthétique (Article R132-12) : 760 € et 760 € : par dépense 0 €, globale 1 520 - 760 = 760 €, à qualifier de 0 à 760 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [760 €; 760 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantÀQualifier contenu RécupérationSuccessionAideSocialeBornes { -- minimum_possible: 0 € -- maximum_possible: 760 € }))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (760 €))
+  assertion (cas.base_des_dépenses_par_dépense = (0 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeActifEgalSeuil:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeActifEgalSeuil:
+  # Cas d'essai synthétique (Article R132-12) : Actif net exactement égal à 46 000 € : aucune partie n'excède le seuil, assiette nulle, montant nul.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 46 000 €
+  définition cas.dépenses_versées égal à [1 000 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilGlobal
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 0 €))
+  assertion (cas.assiette_successorale = (0 €))
+  assertion (cas.base_des_dépenses_globale = (240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (240 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeActifUnEuroAuDessus:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeActifUnEuroAuDessus:
+  # Cas d'essai synthétique (Article R132-12) : Actif net de 46 001 € : l'assiette vaut 1 €, le montant recouvrable est borné par elle.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 46 001 €
+  définition cas.dépenses_versées égal à [1 000 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilGlobal
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 1 €))
+  assertion (cas.assiette_successorale = (1 €))
+  assertion (cas.base_des_dépenses_globale = (240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (240 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeDepenseEgaleSeuil:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeDepenseEgaleSeuil:
+  # Cas d'essai synthétique (Article R132-12) : Une dépense exactement égale à 760 € n'est pas supérieure au seuil : base nulle, montant nul.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [760 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilParDépense
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 0 €))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (0 €))
+  assertion (cas.base_des_dépenses_par_dépense = (0 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeDepenseUnEuroAuDessus:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeDepenseUnEuroAuDessus:
+  # Cas d'essai synthétique (Article R132-12) : Une dépense de 761 € : seule la part excédant 760 € est recouvrable, 1 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [761 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilParDépense
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 1 €))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (1 €))
+  assertion (cas.base_des_dépenses_par_dépense = (1 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeLectureGlobaleCasChiffre:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeLectureGlobaleCasChiffre:
+  # Cas d'essai synthétique (Article R132-12) : Actif de 47 000 €, dépenses de 500 € et 1 500 €, lecture globale : base globale 1 240 €, montant plafonné par l'assiette à 1 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [500 €; 1 500 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilGlobal
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 1 000 €))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (1 240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (740 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeLectureParDepenseMemeFaits:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeLectureParDepenseMemeFaits:
+  # Cas d'essai synthétique (Article R132-12) : Mêmes faits, lecture par dépense : base 740 €, montant plafonné à 1 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [500 €; 1 500 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilParDépense
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 740 €))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (1 240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (740 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeLectureNonTrancheeBornes:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeLectureNonTrancheeBornes:
+  # Cas d'essai synthétique (Article R132-12) : Mêmes faits sans lecture choisie : par dépense 740 €, globale 1 240 € plafonnée à 1 000 € ; les deux montants divergent, le montant est à qualifier entre 740 € et 1 000 €.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à [500 €; 1 500 €]
+  définition cas.lecture_du_seuil_des_dépenses égal à LectureSeuilNonTranchée
+  assertion (cas.montant_recouvrable = (MontantÀQualifier contenu RécupérationSuccessionAideSocialeBornes { -- minimum_possible: 740 € -- maximum_possible: 1 000 € }))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (1 240 €))
+  assertion (cas.base_des_dépenses_par_dépense = (740 €))
+
+#[test]
+déclaration champ d'application TestRécupérationSuccessionAideSocialeListeDepensesVide:
+  cas champ d'application RécupérationSuccessionAideSociale
+
+champ d'application TestRécupérationSuccessionAideSocialeListeDepensesVide:
+  # Cas d'essai synthétique (Article R132-12) : Aucune dépense : les deux bases sont nulles, le montant recouvrable est nul malgré une assiette positive.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.actif_net_successoral égal à 47 000 €
+  définition cas.dépenses_versées égal à []
+  définition cas.lecture_du_seuil_des_dépenses égal à SeuilGlobal
+  assertion (cas.montant_recouvrable = (MontantDéterminé contenu 0 €))
+  assertion (cas.assiette_successorale = (1 000 €))
+  assertion (cas.base_des_dépenses_globale = (0 €))
+  assertion (cas.base_des_dépenses_par_dépense = (0 €))
+
+```
