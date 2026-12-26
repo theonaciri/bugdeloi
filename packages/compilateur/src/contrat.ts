@@ -4,7 +4,7 @@
  */
 
 /** À changer dès que le sens d'une règle, d'un contrôle ou du Catala engendré change : tout est alors recalculé. */
-export const VERSION = '1'
+export const VERSION = '3'
 
 /** Mots exacts du segment `s`. Un passage répété se distingue par `n`, son rang à partir de 1. */
 export interface Citation {
@@ -59,6 +59,8 @@ export const GENRES = [
 ] as const
 export type Genre = (typeof GENRES)[number]
 
+export const BORNES = ['exacte', 'minimum', 'maximum'] as const
+
 export interface Regle {
   cle: string
   genre: Genre
@@ -70,6 +72,8 @@ export interface Regle {
   sauf: { cite: Citation; si: Formule }[]
   /** Seulement pour `valeur`. */
   calcul: Terme | null
+  /** Ce que vaut `calcul` : la valeur elle-même, ou la limite que le texte pose (« au moins », « ne peut excéder »). */
+  borne?: (typeof BORNES)[number]
   /** Deux lectures du texte qui changent la réponse. Une règle incertaine n'est jamais admise. */
   incertitudes: { cite: Citation; lectures: [string, string] }[]
 }
@@ -170,7 +174,17 @@ function lireFormule(x: unknown, ou: string, p = 0): Formule {
 }
 
 function lireRegle(x: unknown, ou: string): Regle {
-  const o = objet(x, ou, ['cle', 'genre', 'effet', 'destinataire', 'si', 'sauf', 'calcul', 'incertitudes'])
+  const o = objet(x, ou, [
+    'cle',
+    'genre',
+    'effet',
+    'destinataire',
+    'si',
+    'sauf',
+    'calcul',
+    'borne',
+    'incertitudes',
+  ])
   const genre = parmi(o.genre, GENRES, `${ou}.genre`)
   const calcul = o.calcul === null || o.calcul === undefined ? null : lireTerme(o.calcul, `${ou}.calcul`)
   if ((genre === 'valeur') !== (calcul !== null))
@@ -189,6 +203,7 @@ function lireRegle(x: unknown, ou: string): Regle {
       }
     }),
     calcul,
+    ...(calcul ? { borne: parmi(o.borne ?? 'exacte', BORNES, `${ou}.borne`) } : {}),
     incertitudes: liste(o.incertitudes ?? [], `${ou}.incertitudes`, 8).map((e, i) => {
       const u = objet(e, `${ou}.incertitudes[${i}]`, ['cite', 'lectures'])
       const l = liste(u.lectures, `${ou}.incertitudes[${i}].lectures`, 2)

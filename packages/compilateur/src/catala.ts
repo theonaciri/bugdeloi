@@ -114,6 +114,7 @@ export function champDe(r: Regle, liste: Fait[]): string {
       ? []
       : ['  # Le texte ne pose aucune condition.', '  entrée sans_condition contenu booléen']),
     '  résultat issue contenu Issue',
+    ...(type && r.borne && r.borne !== 'exacte' ? [`  # Limite posée par le texte : ${r.borne}.`] : []),
     ...(type ? [`  résultat valeur contenu optionnel de ${type}`] : []),
     '',
     `champ d'application ${nom(r.cle)}:`,

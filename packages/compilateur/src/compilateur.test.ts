@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { sha256Hex } from '@bugdeloi/core/legi'
 import { programme } from './catala.ts'
+import { dependants, transposer } from './chaine.ts'
 import { type Fait, lireProposition, type Proposition, type Regle } from './contrat.ts'
 import { controler } from './controle.ts'
 import { confronter, type Essai } from './essais.ts'
@@ -105,6 +106,61 @@ describe('contrôles', () => {
     expect(codes(base, source(TEXTE, { renvois: [{ segment: 'A1', texte: 'L. 1', cibles: [] }] }))).toContain(
       'RENVOI',
     ))
+  test('« cinq jours ouvrables » ne devient pas « cinq jours »', () => {
+    const p = (t: string): string[] =>
+      codes(
+        {
+          segments: [{ s: 'A1', statut: 'regle', motif: '' }],
+          faits: [],
+          regles: [
+            {
+              ...prime,
+              effet: { s: 'A1', t: 'La convocation est faite' },
+              si: null,
+              sauf: [],
+              calcul: { mesure: { s: 'A1', t: 'cinq jours' } },
+            },
+          ],
+        },
+        source(t),
+      )
+    expect(p("La convocation est faite cinq jours ouvrables à l'avance.")).toEqual(['UNITE'])
+    expect(p("La convocation est faite cinq jours à l'avance.")).toEqual([])
+    expect(p("La convocation est faite cinq jours au moins à l'avance.")).toEqual(['BORNE'])
+  })
+  test('une faculté n’est pas un fait, et « après » ne se perd pas', () => {
+    const p = (t: string, effet: string, f: string | null) =>
+      codes(
+        {
+          segments: [{ s: 'A1', statut: 'regle', motif: '' }],
+          faits: f ? [fait('x', f, 'oui_non')] : [],
+          regles: [
+            {
+              ...prime,
+              genre: 'statut',
+              effet: { s: 'A1', t: effet },
+              si: f ? { vrai: 'x' } : null,
+              sauf: [],
+              calcul: null,
+            },
+          ],
+        },
+        source(t),
+      )
+    expect(
+      p(
+        'Le règlement peut prévoir que les absents sont réputés présents.',
+        'sont réputés présents',
+        'Le règlement peut prévoir',
+      ),
+    ).toEqual(['FACULTE'])
+    expect(p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés', null)).toEqual([
+      'NUANCE_OUBLIEE',
+    ])
+    expect(
+      p('Les statuts sont modifiés après agrément.', 'Les statuts sont modifiés après agrément', null),
+    ).toEqual([])
+  })
   test('un champ inconnu est refusé', () =>
     expect(lireProposition({ ...base, statut: 'certifié' }).ok).toBe(false))
 })
@@ -341,4 +397,55 @@ describe('essais à l’aveugle et états', () => {
       'ambigue',
     )
   })
+})
+
+describe('invalidation', () => {
+  const deux = (a: string, b: string, plus: Partial<Source> = {}) =>
+    source(`${a}<br/>${b}`, { sha256: sha256Hex(`${a} ${b}`), ...plus })
+  const A = "L'aide est versée si le salarié est présent."
+  const B = 'La demande est écrite.'
+  const p: Proposition = {
+    segments: [
+      { s: 'A1', statut: 'regle', motif: '' },
+      { s: 'A2', statut: 'regle', motif: '' },
+    ],
+    faits: [fait('present', 'le salarié est présent', 'oui_non')],
+    regles: [
+      {
+        ...prime,
+        cle: 'aide',
+        genre: 'droit',
+        effet: { s: 'A1', t: "L'aide est versée" },
+        si: { vrai: 'present' },
+        sauf: [],
+        calcul: null,
+      },
+      {
+        ...prime,
+        cle: 'forme',
+        genre: 'obligation',
+        effet: { s: 'A2', t: 'La demande est écrite' },
+        si: null,
+        sauf: [],
+        calcul: null,
+      },
+    ],
+  }
+  test('un alinéa modifié ne touche que ses règles', () =>
+    expect(transposer(p, deux(A, B), deux(A, 'La demande est orale.')).touchees).toEqual(['forme']))
+  test('un alinéa déplacé garde ses règles, citations comprises', () => {
+    const t = transposer(p, deux(A, B), deux(B, A))
+    expect(t.touchees).toEqual([])
+    expect(t.gardees.regles.map((r) => r.effet.s)).toEqual(['A2', 'A1'])
+    expect(t.gardees.faits[0]?.cite.s).toBe('A2')
+  })
+  test('une nouvelle version visée touche les règles du segment, et elles seules', () => {
+    const v = (sha256: string) => ({
+      renvois: [{ segment: 'A1', texte: 'L. 1', cibles: [{ legiarti: 'LEGIARTI000000000002', sha256 }] }],
+    })
+    expect(transposer(p, deux(A, B, v('a')), deux(A, B, v('b'))).touchees).toEqual(['aide'])
+    expect(dependants([deux(A, B, v('a')), deux(A, B)], 'LEGIARTI000000000002', 'b')).toHaveLength(1)
+  })
+  test('une nouvelle date d’effet touche tout', () =>
+    expect(transposer(p, deux(A, B), deux(A, B, { date_debut: '2027-01-01' })).touchees).toHaveLength(2))
 })

@@ -151,6 +151,12 @@ const OUVERTURE =
 const EXCEPTION =
   /(?<![\p{L}])(?:sauf|toutefois|à moins qu[e']|à l'exception d[eu']|à l'exclusion d[eu']|hormis|par dérogation|nonobstant)(?![\p{L}])/giu
 
+/** Mots de temps et de restriction : ils peuvent rester dans l'effet cité, mais une règle doit les porter quelque part. */
+const NUANCE =
+  /(?<![\p{L}])(?:après|avant|préalablement|préalable|uniquement|exclusivement|seulement)(?![\p{L}])/giu
+export const nuances = (t: string): (Zone & { mot: string })[] =>
+  [...t.matchAll(NUANCE)].map((m) => ({ mot: m[0], debut: m.index, fin: m.index + m[0].length }))
+
 export const ouvertures = (t: string): (Zone & { mot: string; exception: boolean })[] =>
   [
     ...[...t.matchAll(OUVERTURE)].map((m) => ({

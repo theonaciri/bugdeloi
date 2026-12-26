@@ -14,6 +14,7 @@ import {
   chevauchement,
   constantesDuTexte,
   lireConstante,
+  nuances,
   ouvertures,
   type Segment,
   type Source,
@@ -25,6 +26,13 @@ const zone = (c: Citation, s: Segment[]): (Zone & { s: string }) | null => {
   const z = situer(c, s)
   return typeof z === 'string' ? null : { ...z, s: c.s }
 }
+
+/** Un jour ouvrable n'est pas un jour : cette unité, que rien ne calcule encore, n'est jamais simplifiée en silence. */
+const QUALIFIE = /^\s*(?:ouvrables?|ouvrés?|francs?|révolus?)(?![\p{L}])/iu
+const MINIMUM =
+  /(?<![\p{L}])(?:au moins|au minimum|minimum|minimale?|ne peu(?:t|vent)[^.;]{0,40} inférieure?s?|pas inférieure?s?)(?![\p{L}])/iu
+const MAXIMUM =
+  /(?<![\p{L}])(?:au plus|au maximum|maximum|maximale?|excéder|dépasser|dans la limite|jusqu'à|ne peu(?:t|vent)[^.;]{0,40} supérieure?s?|pas supérieure?s?)(?![\p{L}])/iu
 
 export function segmentsDe(r: Regle, p: Proposition): string[] {
   return [...new Set(citationsDe(r, p.faits).map((c) => c.s))]
@@ -38,6 +46,18 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
 
   for (const r of p.regles) {
     const ou = { regle: r.cle }
+    for (const id of faitsDe(r)) {
+      const f = faits.get(id)
+      if (
+        f?.nature === 'oui_non' &&
+        /(?<![\p{L}])(?:peut|peuvent|pourra|pourront)(?![\p{L}])/iu.test(f.cite.t)
+      )
+        dire(
+          'FACULTE',
+          `« ${f.cite.t} » est une faculté, toujours vraie : cite le fait lui-même, ou fais-en une règle`,
+          ou,
+        )
+    }
     const inconnus = faitsDe(r).filter((id) => !faits.has(id))
     for (const id of inconnus) dire('FAIT', `fait « ${id} » non déclaré`, ou)
     if (inconnus.length) continue
@@ -48,6 +68,30 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
     for (const c of mesuresDe(r))
       if (!lireConstante(c.t))
         dire('CONSTANTE', `« ${c.t} » : cite le nombre et son unité, sans autre mot`, ou)
+    for (const c of mesuresDe(r)) {
+      const z = zone(c, segments)
+      const suite = z && segments.find((s) => s.id === c.s)?.texte.slice(z.fin)
+      if (suite && QUALIFIE.test(suite))
+        dire(
+          'UNITE',
+          `« ${c.t}${QUALIFIE.exec(suite)?.[0]} » : cette unité n'est pas prise en charge, le segment est non_formalisable pour cette règle`,
+          ou,
+        )
+    }
+    if (r.calcul && r.borne !== 'minimum' && r.borne !== 'maximum')
+      for (const c of [r.effet, ...mesuresDe({ ...r, si: null, sauf: [] })]) {
+        const z = zone(c, segments)
+        const t = segments.find((s) => s.id === c.s)?.texte ?? ''
+        const autour = z ? t.slice(Math.max(0, z.debut - 40), z.fin + 30) : ''
+        if (MINIMUM.test(autour) || MAXIMUM.test(autour)) {
+          dire(
+            'BORNE',
+            `« ${autour} » pose une limite : écris "borne":"minimum" ou "maximum", ou explique la condition`,
+            ou,
+          )
+          break
+        }
+      }
     try {
       typerFormule(garde(r), faits)
       if (r.calcul) typer(r.calcul, faits)
@@ -98,6 +142,10 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
     const exceptions = zones(regles.flatMap((r) => r.sauf.map((e) => e.cite)))
     // Une dérogation peut aussi être une règle à part, dont l'effet suit le mot.
     const effets = zones(regles.map((r) => r.effet))
+    const portees = zones(regles.flatMap((r) => citationsDe(r, p.faits)))
+    for (const o of nuances(s.texte))
+      if (!portees.some((z) => z.debut < o.fin + 3 && z.fin > o.debut))
+        dire('NUANCE_OUBLIEE', `« ${s.texte.slice(o.debut, o.fin + 50)}… » n'est porté par aucune règle`, ou)
     for (const o of ouvertures(s.texte)) {
       const proche = (z: Zone) =>
         (z.debut >= o.debut && z.debut <= o.fin + 90) || (z.debut < o.fin && z.fin > o.debut)

@@ -119,6 +119,16 @@ for (const v of [...vivier].sort((a, b) => (ordre(a.id) < ordre(b.id) ? -1 : 1))
   if (calibrage.filter((c) => c.strate === categoriser(source)).length < 3)
     calibrage.push({ strate: categoriser(source), source })
 }
+// Second lot de réglage : les plus longs articles restants, plus proches des cas difficiles.
+const longs: typeof liste = []
+const dehors = [...lignes.values()].filter(
+  (l) => !choisis.has(l.id) && !calibrage.some((c) => c.source.legiarti === l.id),
+)
+for (const l of dehors.sort((a, b) => b.html.length - a.html.length || (a.id < b.id ? -1 : 1)).slice(0, 14)) {
+  const source = await epingler(l)
+  longs.push({ strate: categoriser(source), source })
+}
+await Bun.write(new URL('calibrage-long.json', import.meta.url), `${JSON.stringify(longs, null, 1)}\n`)
 await sql.end()
 await Bun.write(new URL('calibrage.json', import.meta.url), `${JSON.stringify(calibrage, null, 1)}\n`)
 await Bun.write(new URL('sources.json', import.meta.url), `${JSON.stringify(liste, null, 1)}\n`)

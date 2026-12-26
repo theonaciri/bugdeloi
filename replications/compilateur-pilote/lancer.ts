@@ -11,17 +11,20 @@ const url = process.env.PILOTE_DATABASE_URL
 if (!url) throw new Error('PILOTE_DATABASE_URL manque : une base vide, propre au pilote.')
 if (/\/bugdeloi(?:\?|$)/.test(url)) throw new Error('Le pilote refuse la base de production.')
 const m = await ouvrir(url)
+const profil = (nom: string) => PROFILS[nom as keyof typeof PROFILS]
+const [AUTEUR, ESSAYEUR] = [profil(process.env.AUTEUR ?? 'astra'), profil(process.env.ESSAYEUR ?? 'helium')]
 const debut = performance.now()
 for (const x of liste.slice(0, Number(nombre ?? liste.length))) await soumettre(m, x.source)
-await tourner(
+const arret = await tourner(
   m,
   {
-    auteur: () => PROFILS.sonnet,
-    essayeur: () => PROFILS.neon,
+    auteur: () => AUTEUR,
+    essayeur: () => ESSAYEUR,
     appeler: clients(mkdtempSync(join(tmpdir(), 'bdl-agent-'))),
   },
   { agents: 8, machines: 2, plafond: 12 },
 )
+if (arret) console.log('ARRÊT :', arret)
 await m.noter('passage', '*', null, {
   duree_ms: Math.round(performance.now() - debut),
   agents: 8,

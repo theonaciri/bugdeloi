@@ -27,8 +27,11 @@ export const canonique = (x: unknown): string =>
   )
 export const empreinte = (x: unknown) => sha256Hex(canonique(x))
 
-export async function ouvrir(url: string) {
-  const sql = postgres(url, { max: 12, onnotice: () => {} })
+/** Tout vit dans son propre schéma : une base partagée ne mélange jamais candidats et tables publiques. */
+export async function ouvrir(url: string, schema = 'compilateur') {
+  if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error('Nom de schéma refusé')
+  const sql = postgres(url, { max: 12, onnotice: () => {}, connection: { search_path: schema } })
+  await sql`create schema if not exists ${sql(schema)}`
   await sql.unsafe(await Bun.file(new URL('../migration.sql', import.meta.url)).text())
   const json = (x: unknown) => sql.json(x as postgres.JSONValue)
 
@@ -82,6 +85,13 @@ export async function ouvrir(url: string) {
     await noter('echec', t.article, t.genre, { message: message.slice(0, 500), abandon: Boolean(r?.fini) })
   }
 
+  /** Panne extérieure : le travail attend et garde tous ses essais. */
+  const reporter = async (t: Travail, message: string, attenteMs = 300_000) => {
+    await sql`update travail set bail = now() + ${attenteMs} * interval '1 millisecond', jeton = null, tentatives = tentatives - 1
+      where cle = ${t.cle} and jeton = ${t.jeton} and fini is null`
+    await noter('report', t.article, t.genre, { message: message.slice(0, 200) })
+  }
+
   /** Un changement d'état et son écriture au journal sont une seule transaction. */
   const etablir = (article: string, rapport: string, l: (Jugement & { empreinte: string })[]) =>
     sql.begin(async (tx) => {
@@ -117,6 +127,7 @@ export async function ouvrir(url: string) {
     prendre,
     finir,
     echouer,
+    reporter,
     etablir,
     perimer,
     fermer: () => sql.end(),

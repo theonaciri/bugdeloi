@@ -3,10 +3,18 @@ import { chmodSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runInSandbox } from '@bugdeloi/runner'
-import { type Appeler, extraire, type Profil } from './agents.ts'
+import { type Appeler, extraire, Indisponible, type Profil } from './agents.ts'
 import { programme } from './catala.ts'
-import { EPROUVER, PROPOSER, questionArticle, questionReprise, REPRENDRE } from './consignes.ts'
 import {
+  EPROUVER,
+  PROPOSER,
+  questionArticle,
+  questionComplement,
+  questionReprise,
+  REPRENDRE,
+} from './consignes.ts'
+import {
+  type Citation,
   citationsDe,
   type Diagnostic,
   faitsDe,
@@ -19,7 +27,7 @@ import { controler, renvoisDe, segmentsDe } from './controle.ts'
 import { confronter, type Essai, lireEssais, type Resultat } from './essais.ts'
 import { type Jugement, juger, type Pieces } from './etats.ts'
 import { type Analyse, analyser, type Donnees, situations } from './logique.ts'
-import { empreinte, type Magasin, type Travail } from './magasin.ts'
+import { canonique, empreinte, type Magasin, type Travail } from './magasin.ts'
 import { constantesDuTexte, ouvertures, type Source, segmenter } from './source.ts'
 
 export const REPRISES = 2
@@ -117,9 +125,16 @@ export interface Rapport {
   duree_ms: number
 }
 
-export async function verifier(source: Source, p: Proposition, essais: Essai[], reveles: number[]) {
+/** `connus` : diagnostics d'une représentation plus large, dont `p` est la partie admise (lots publiés). */
+export async function verifier(
+  source: Source,
+  p: Proposition,
+  essais: Essai[],
+  reveles: number[],
+  connus?: Diagnostic[],
+) {
   const segments = segmenter(source)
-  const diagnostics = controler(p, source, segments)
+  const diagnostics = connus ?? controler(p, source, segments)
   const s = saines(p, diagnostics)
   const analyse = await analyser(s)
   const code = engendrer(source, s, analyse)
@@ -171,7 +186,9 @@ interface Entree extends Record<string, unknown> {
   essais?: string
   reveles?: number[]
   defauts?: Diagnostic[]
-  brut?: string | null
+  /** Complément d'essais : effets que le premier cahier n'a pas confirmés, désignés par les mots de la loi. */
+  effets?: Citation[]
+  complete?: boolean
 }
 interface Depot {
   proposition: Proposition | null
@@ -197,7 +214,7 @@ export async function soumettre(m: Magasin, source: Source): Promise<boolean> {
 /** La vérification part dès que la proposition et les essais du même texte existent, dans n'importe quel ordre. */
 async function reunir(m: Magasin, t: Travail, e: Entree, proposition: string | null) {
   const [cahier] =
-    await m.sql`select sortie from travail where article = ${t.article} and genre = 'eprouver' and entree->>'source' = ${e.source} and sortie is not null`
+    await m.sql`select sortie from travail where article = ${t.article} and genre = 'eprouver' and entree->>'source' = ${e.source} and sortie is not null order by fini desc limit 1`
   const [depot] = proposition
     ? [{ sortie: proposition, entree: e }]
     : await m.sql`select sortie, entree from travail where article = ${t.article} and genre in ('proposer', 'reparer') and entree->>'source' = ${e.source} and sortie is not null order by fini desc limit 1`
@@ -209,6 +226,7 @@ async function reunir(m: Magasin, t: Travail, e: Entree, proposition: string | n
     essais: cahier.sortie,
     tour: d.tour ?? 0,
     reveles: d.reveles ?? [],
+    complete: d.complete ?? false,
     version: VERSION,
   })
 }
@@ -251,13 +269,34 @@ async function eprouver(m: Magasin, q: Equipe, t: Travail) {
   const e = t.entree as unknown as Entree
   const source = await m.lire<Source>(e.source)
   const profil = q.essayeur(t.categorie)
-  const { texte, mesure } = await q.appeler(profil, EPROUVER, questionArticle(source.num, segmenter(source)))
+  const segments = segmenter(source)
+  const question = e.effets
+    ? questionComplement(source.num, segments, e.effets)
+    : questionArticle(source.num, segments)
+  const { texte, mesure } = await q.appeler(profil, EPROUVER, question)
   await m.noter('appel', t.article, t.genre, { ...mesure, categorie: t.categorie, tour: 0 })
   const x = extraire(texte)
   if (!Array.isArray((x as { essais?: unknown })?.essais)) throw new Error('essais illisibles')
   const lu = lireEssais(x)
-  const cahier: Cahier = { essais: lu.ok ? lu.valeur : [], famille: profil.famille }
-  if (await m.finir(t, await m.deposer('essais', cahier))) await reunir(m, t, e, null)
+  const avant = e.essais ? await m.lire<Cahier>(e.essais) : null
+  if (avant && avant.famille !== profil.famille) throw new Error('un cahier n’a qu’une famille')
+  // Les anciens rangs ne bougent pas : un essai déjà montré le reste.
+  const cahier: Cahier = {
+    essais: [...(avant?.essais ?? []), ...(lu.ok ? lu.valeur : [])],
+    famille: profil.famille,
+  }
+  const sha = await m.deposer('essais', cahier)
+  if (!(await m.finir(t, sha))) return
+  if (!e.effets) return await reunir(m, t, e, null)
+  await m.demander('verifier', t.article, t.categorie, {
+    source: e.source,
+    proposition: e.proposition,
+    essais: sha,
+    tour: e.tour,
+    reveles: e.reveles,
+    complete: true,
+    version: VERSION,
+  })
 }
 
 async function controlerDepot(m: Magasin, t: Travail) {
@@ -295,7 +334,7 @@ async function controlerDepot(m: Magasin, t: Travail) {
     duree_ms: rapport.duree_ms,
     situations: rapport.situations,
   })
-  if (!(await m.finir(t, sha)) || e.tour >= REPRISES) return
+  if (!(await m.finir(t, sha))) return
   // Seuls les essais qui contredisent sont montrés ; les autres gardent leur valeur.
   const contraires = v.resultats.filter((r) => r.verdict === 'contraire' || r.verdict === 'condition_absente')
   // Pour un effet oublié, on ne montre que ses mots : la situation et la réponse attendue restent cachées.
@@ -319,13 +358,30 @@ async function controlerDepot(m: Magasin, t: Travail) {
       }
     }),
   ]
-  if (defauts.length)
+  if (defauts.length && e.tour < REPRISES) {
     await m.demander('reparer', t.article, t.categorie, {
       source: e.source,
       proposition: e.proposition,
       tour: e.tour + 1,
       defauts,
       reveles: [...new Set([...e.reveles, ...contraires.map((r) => r.essai)])],
+      complete: e.complete ?? false,
+      version: VERSION,
+    })
+    return
+  }
+  // La proposition ne bougera plus : les effets sans verdict reçoivent un seul complément d'essais.
+  const effets = v.jugements
+    .filter((j) => j.etat === 'a_eprouver')
+    .map((j) => p.regles.find((r) => r.cle === j.cle)?.effet as Citation)
+  if (effets.length && !e.complete)
+    await m.demander('eprouver', t.article, t.categorie, {
+      source: e.source,
+      proposition: e.proposition,
+      essais: e.essais,
+      tour: e.tour,
+      reveles: e.reveles,
+      effets,
       version: VERSION,
     })
 }
@@ -336,9 +392,15 @@ export async function tourner(
   q: Equipe,
   o: { agents: number; machines: number; plafond: number },
 ) {
+  let arret: string | null = null
+  const pauses = new Map<string, number>()
   const boucle = async (genres: Travail['genre'][]) => {
     for (;;) {
-      const t = await m.prendre(genres, o.plafond)
+      if (arret) return
+      const t = await m.prendre(
+        genres.filter((g) => (pauses.get(g) ?? 0) < Date.now()),
+        o.plafond,
+      )
       if (!t) {
         const [r] = await m.sql`select count(*)::int as n from travail where fini is null`
         if (!r?.n) return
@@ -350,7 +412,15 @@ export async function tourner(
         else if (t.genre === 'eprouver') await eprouver(m, q, t)
         else await rediger(m, q, t)
       } catch (x) {
-        await m.echouer(t, x instanceof Error ? x.message : String(x))
+        if (x instanceof Indisponible) {
+          await m.reporter(t, x.message, x.attenteMs)
+          // Seul le travail de ce fournisseur attend ; au-delà d'un quart d'heure, un prochain passage reprendra la file.
+          if (x.attenteMs > 900_000) arret = x.message
+          for (const g of t.genre === 'eprouver'
+            ? (['eprouver'] as const)
+            : (['proposer', 'reparer'] as const))
+            pauses.set(g, Date.now() + x.attenteMs)
+        } else await m.echouer(t, x instanceof Error ? x.message : String(x))
       }
     }
   }
@@ -358,17 +428,56 @@ export async function tourner(
     ...Array.from({ length: o.agents }, () => boucle(['proposer', 'eprouver', 'reparer'])),
     ...Array.from({ length: o.machines }, () => boucle(['verifier'])),
   ])
+  return arret
 }
 
 /**
- * Nouveau texte d'un article, ou d'un article qu'il vise. Une règle survit si chaque segment qu'elle cite, et chaque renvoi
- * de ces segments, est inchangé. Rend les clés touchées ; les autres gardent leur preuve.
+ * Nouveau texte d'un article, ou nouvelle version d'un article qu'il vise. Une règle survit si les mots de chaque segment
+ * qu'elle cite, et chaque renvoi de ces segments, sont inchangés, même si un alinéa inséré les a déplacés.
  */
-export function touchees(p: Proposition, avant: Source, apres: Source): string[] {
-  return p.regles
-    .filter(
-      (r) =>
-        empreinteRegle(r, p, avant) !== empreinteRegle(r, p, apres) || citationsDe(r, p.faits).length === 0,
+export function transposer(
+  p: Proposition,
+  avant: Source,
+  apres: Source,
+): { gardees: Proposition; touchees: string[] } {
+  const [a, b] = [segmenter(avant), segmenter(apres)]
+  const pris = new Set<string>()
+  const lieu = new Map<string, string>()
+  for (const s of a) {
+    const jumeaux = b.filter((x) => x.sha256 === s.sha256 && !pris.has(x.id))
+    const j = jumeaux.find((x) => x.id === s.id) ?? jumeaux[0]
+    if (!j) continue
+    pris.add(j.id)
+    lieu.set(s.id, j.id)
+  }
+  const renvois = (x: Source, s: string) =>
+    canonique(x.renvois.filter((r) => r.segment === s).map((r) => [r.texte, r.cibles]))
+  const intact = (s: string) => {
+    const n = lieu.get(s)
+    return n !== undefined && renvois(avant, s) === renvois(apres, n)
+  }
+  // Une date d'effet nouvelle change la période où la règle vaut, même à texte égal.
+  const memeDate = avant.date_debut === apres.date_debut && avant.note === apres.note
+  const garde = p.regles.filter((r) => memeDate && segmentsDe(r, p).every(intact))
+  const deplacer = <T>(x: T): T =>
+    JSON.parse(JSON.stringify(x), (_, v) =>
+      v && typeof v === 'object' && typeof v.s === 'string' && typeof v.t === 'string'
+        ? { ...v, s: lieu.get(v.s) ?? v.s }
+        : v,
     )
-    .map((r) => r.cle)
+  const utiles = new Set(garde.flatMap(faitsDe))
+  return {
+    gardees: {
+      segments: p.segments.filter((x) => intact(x.s)).map((x) => ({ ...x, s: lieu.get(x.s) as string })),
+      faits: p.faits.filter((f) => utiles.has(f.id)).map(deplacer),
+      regles: garde.map(deplacer),
+    },
+    touchees: p.regles.filter((r) => !garde.includes(r)).map((r) => r.cle),
+  }
 }
+
+/** Articles dont un renvoi vise une version qui n'est plus celle lue : à relire, eux seuls. */
+export const dependants = (sources: Source[], legiarti: string, sha256: string) =>
+  sources.filter((s) =>
+    s.renvois.some((r) => r.cibles.some((c) => c.legiarti === legiarti && c.sha256 !== sha256)),
+  )

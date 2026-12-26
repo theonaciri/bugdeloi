@@ -20,9 +20,27 @@ export interface Appel {
 }
 export type Appeler = (p: Profil, consigne: string, question: string) => Promise<Appel>
 
+/** Le fournisseur ne répond pas ou le quota est atteint : ce n'est la faute ni du texte ni du modèle, aucun essai n'est compté. */
+export class Indisponible extends Error {
+  constructor(
+    message: string,
+    /** Attente annoncée par le fournisseur, cinq minutes sinon. */
+    readonly attenteMs = 300_000,
+  ) {
+    super(message)
+  }
+}
+export function attente(t: string): number | undefined {
+  const m = /resets? in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/i.exec(t)
+  const s = m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0
+  return s ? (s + 5) * 1000 : undefined
+}
+const QUOTA = /usage[_ ]limit|rate_limit|quota|RESOURCE_EXHAUSTED|overloaded|\b(?:429|503|529)\b/i
+
 export const PROFILS = {
   sonnet: { nom: 'sonnet', famille: 'anthropic', modele: 'claude-sonnet-5-6', effort: 'low' },
   neon: { nom: 'neon', famille: 'google', modele: 'gemini-4-neon-low', effort: 'low' },
+  helium: { nom: 'helium', famille: 'google', modele: 'gemini-helium-low', effort: 'low' },
   hydrogen: { nom: 'hydrogen', famille: 'google', modele: 'gemini-4-hydrogen-medium', effort: 'medium' },
   astra: { nom: 'astra', famille: 'openai', modele: 'gpt-6.3-astra', effort: 'low' },
 } as const satisfies Record<string, Profil>
@@ -42,6 +60,8 @@ async function lancer(cmd: string[], cwd: string, entree?: string) {
       new Response(p.stderr).text(),
       p.exited,
     ])
+    if (code !== 0 && QUOTA.test(err + out))
+      throw new Indisponible(`${cmd[0]} : quota atteint`, attente(err + out))
     if (code !== 0) throw new Error(`${cmd[0]} : code ${code}, ${(err || out).slice(-400)}`)
     return out
   } finally {
@@ -112,6 +132,8 @@ export const clients =
         dossier,
       )
       const r = JSON.parse(out)
+      if (r.status !== 'SUCCESS' && QUOTA.test(out))
+        throw new Indisponible('agy : quota atteint', attente(out))
       if (r.status !== 'SUCCESS') throw new Error(`agy : ${out.slice(0, 300)}`)
       return { texte: r.response, mesure: mesure(r.usage.input_tokens, r.usage.output_tokens, null) }
     }
@@ -138,6 +160,7 @@ export const clients =
       .map((x) => JSON.parse(x))
     const texte = l.filter((x) => x.item?.type === 'agent_message').at(-1)?.item.text
     const u = l.find((x) => x.type === 'turn.completed')?.usage
+    if ((!texte || !u) && QUOTA.test(out)) throw new Indisponible('codex : quota atteint')
     if (!texte || !u) throw new Error(`codex : ${out.slice(-300)}`)
     return { texte, mesure: mesure(u.input_tokens, u.output_tokens, null) }
   }
