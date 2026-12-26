@@ -46,3 +46,19 @@ terminées n'en est pas un.
 L'épreuve du compilateur (`../compilateur-pilote/EPREUVE.md`) garde ses seuils. Une réussite ouvre le mode ombre, pas la bascule. La
 bascule demande un nouveau lot aveugle : davantage de réponses justes que l'ancien circuit, coût total inférieur, erreurs non
 augmentées. Une catégorie où le compilateur semble bon sur 40 articles est une hypothèse, à confirmer sur un autre tirage.
+
+## C. Fiches sans interface (ajouté le 26/12/2026 à 19:15 UTC, avant toute lecture)
+
+**Question.** Les 6 295 fiches sans interface de calcul sont-elles bien classées ? `fiches-sans-interface.json` en tire 100 par empreinte.
+
+Le lecteur reçoit le texte officiel **sans la fiche**, puis classe l'article :
+
+| Classe       | Sens                                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `calcul`     | le texte fixe lui-même un montant, un taux, un seuil, un délai ou une quantité que l'on peut calculer ou comparer |
+| `decision`   | le texte pose des conditions vérifiables et un effet, sans rien chiffrer                                          |
+| `obligation` | il impose, interdit ou permet quelque chose sans condition à combiner                                             |
+| `rien`       | il ne fait que renvoyer, habiliter, organiser, nommer ou définir                                                  |
+
+Seule la classe `calcul` contredit la fiche dans l'ancien circuit. Les classes `decision` et `obligation` mesurent ce que le nouveau format,
+qui traite aussi les règles sans calcul, pourrait reprendre. Chaque `calcul` annoncé est relu à la main.
