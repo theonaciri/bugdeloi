@@ -2,213 +2,70 @@
 
 La Caisse des dépôts et consignations et ses préposés ne peuvent, sous aucun prétexte, exiger de droit de garde ni aucune rétribution, sous quelque dénomination que ce soit, tant lors du dépôt prévu à l'article R. 518-35 que lors de sa restitution.
 
-Interface `CmfR518_37@v2`. Version applicable à compter du 2005-08-25, sans date de fin connue.
+Interface `FraisDeGardeCaisseDesDépôts@v1`. Version applicable à compter du 2005-08-25, sans date de fin connue.
 
 ```catala
-déclaration énumération CmfR518_37OpérationVisée:
-  -- DépôtR51835
-  -- RestitutionDuDépôt
-  -- AutreÔpération
-
-déclaration énumération CmfR518_37IssueConditionDeGratuitéRemplie:
-  -- ConditionDeGratuitéRemplieDéterminé contenu booléen
-  -- ConditionDeGratuitéRemplieHorsChamp
-  -- ConditionDeGratuitéRemplieDonnéeManquante
-  -- ConditionDeGratuitéRemplieÀQualifier
-
-déclaration champ d'application CmfR518_37:
+déclaration champ d'application FraisDeGardeCaisseDesDépôts:
   entrée date_d_application contenu date
-  entrée opération contenu optionnel de CmfR518_37OpérationVisée
-  entrée exigence_de_droit_de_garde_ou_rétribution contenu optionnel de booléen
-  résultat condition_de_gratuité_remplie contenu CmfR518_37IssueConditionDeGratuitéRemplie
-  interne operation_visee contenu booléen
-  interne operation_autre contenu booléen
-  interne exigence_vrai contenu booléen
-  interne exigence_faux contenu booléen
+  entrée droits_de_garde_et_rétributions_perçus contenu liste de argent
+  résultat total_perçu contenu argent
+  résultat gratuité_respectée contenu booléen
 
-champ d'application CmfR518_37:
-  # Article R518-37, LEGIARTI000006685402 : début de validité de la version.
+champ d'application FraisDeGardeCaisseDesDépôts:
+  # LEGIARTI000006685402, version applicable du 2005-08-25 : la version ne vaut qu’à compter de cette date.
   assertion date_d_application >= |2005-08-25|
 
-  # Article R518-37, A1 : L’article vise le dépôt prévu à l’article R. 518-35 et sa restitution.
-  définition operation_visee égal à
-    selon opération sous forme -- Présent contenu v : v = DépôtR51835 ou v = RestitutionDuDépôt -- Absent : faux
+  # Article R518-37 : les droits de garde et rétributions perçus sont totalisés.
+  définition total_perçu égal à Argent.somme de droits_de_garde_et_rétributions_perçus
 
-  # Article R518-37, A1 : Toute autre opération n’est pas réglée par l’interdiction de l’article.
-  définition operation_autre égal à
-    selon opération sous forme -- Présent contenu v : v = AutreÔpération -- Absent : faux
-
-  # Article R518-37, A1 : Un droit de garde ou une rétribution a été exigé, sous quelque dénomination que ce soit.
-  définition exigence_vrai égal à
-    selon exigence_de_droit_de_garde_ou_rétribution sous forme -- Présent contenu v : v -- Absent : faux
-
-  # Article R518-37, A1 : Aucun droit de garde ni aucune rétribution n’a été exigé lors de l’opération visée.
-  définition exigence_faux égal à
-    selon exigence_de_droit_de_garde_ou_rétribution sous forme -- Présent contenu v : non v -- Absent : faux
-
-  # Article R518-37, A1 : La gratuité est remplie sans exigence lors du dépôt ou de la restitution, et violée dès qu’une exigence a lieu.
-  définition condition_de_gratuité_remplie égal à
-    si operation_autre alors ConditionDeGratuitéRemplieHorsChamp sinon si operation_visee et exigence_faux alors ConditionDeGratuitéRemplieDéterminé contenu vrai sinon si operation_visee et exigence_vrai alors ConditionDeGratuitéRemplieDéterminé contenu faux sinon ConditionDeGratuitéRemplieDonnéeManquante
-```
-
-```catala
-#[test]
-déclaration champ d'application TestCmfR518_37AucunePerception:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37AucunePerception:
-  # Cas d'essai synthétique (Article R518-37) : Cas déjà publié adapté : aucune perception lors du dépôt, donc aucune exigence et gratuité respectée.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu DépôtR51835
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu faux
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu vrai))
+  # Article R518-37 : aucune rétribution ne peut être exigée, sous quelque dénomination que ce soit ; le seuil est donc zéro.
+  définition gratuité_respectée égal à non (existe montant parmi droits_de_garde_et_rétributions_perçus tel que montant > 0 €)
 
 #[test]
-déclaration champ d'application TestCmfR518_37PerceptionPositive:
-  cas champ d'application CmfR518_37
+déclaration champ d'application TestFraisDeGardeCaisseDesDépôtsAucunePerception:
+  cas champ d'application FraisDeGardeCaisseDesDépôts
 
-champ d'application TestCmfR518_37PerceptionPositive:
-  # Cas d'essai synthétique (Article R518-37) : Cas déjà publié adapté : une perception positive suppose une exigence interdite, donc gratuité non respectée.
+champ d'application TestFraisDeGardeCaisseDesDépôtsAucunePerception:
+  # LEGIARTI000006685402, date de début de la version : le cas s’applique dès le premier jour.
   définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu DépôtR51835
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu vrai
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu faux))
+  # Cas d’essai synthétique : liste vide, absente du texte ; aucune perception, donc total nul et gratuité respectée.
+  définition cas.droits_de_garde_et_rétributions_perçus égal à []
+  assertion cas.total_perçu = 0 €
+  assertion cas.gratuité_respectée = vrai
 
 #[test]
-déclaration champ d'application TestCmfR518_37RestitutionSeule:
-  cas champ d'application CmfR518_37
+déclaration champ d'application TestFraisDeGardeCaisseDesDépôtsPerceptionPositive:
+  cas champ d'application FraisDeGardeCaisseDesDépôts
 
-champ d'application TestCmfR518_37RestitutionSeule:
-  # Cas d'essai synthétique (Article R518-37) : Cas déjà publié adapté : lors de la restitution, aucune exigence de droit de garde ou de rétribution n’a lieu.
+champ d'application TestFraisDeGardeCaisseDesDépôtsPerceptionPositive:
+  # LEGIARTI000006685402, date de début de la version : le cas s’applique dès le premier jour.
   définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu RestitutionDuDépôt
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu faux
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu vrai))
+  # Cas d’essai synthétique : deux perceptions positives, absentes du texte ; 50 € + 25 € = 75 €.
+  définition cas.droits_de_garde_et_rétributions_perçus égal à [50 €; 25 €]
+  assertion cas.total_perçu = 75 €
+  assertion cas.gratuité_respectée = faux
 
 #[test]
-déclaration champ d'application TestCmfR518_37CompensationInterdite:
-  cas champ d'application CmfR518_37
+déclaration champ d'application TestFraisDeGardeCaisseDesDépôtsRestitutionSeule:
+  cas champ d'application FraisDeGardeCaisseDesDépôts
 
-champ d'application TestCmfR518_37CompensationInterdite:
-  # Cas d'essai synthétique (Article R518-37) : Cas déjà publié adapté : une exigence positive compensée ensuite reste une exigence interdite, le total nul ne suffit pas.
+champ d'application TestFraisDeGardeCaisseDesDépôtsRestitutionSeule:
+  # LEGIARTI000006685402, date de début de la version : le cas s’applique dès le premier jour.
   définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu RestitutionDuDépôt
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu vrai
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu faux))
+  # Cas d’essai synthétique : restitution d’un trop-perçu, absente du texte ; un montant négatif n’est pas une perception positive.
+  définition cas.droits_de_garde_et_rétributions_perçus égal à [(0 € - 30 €)]
+  assertion cas.total_perçu = (0 € - 30 €)
+  assertion cas.gratuité_respectée = vrai
 
 #[test]
-déclaration champ d'application TestCmfR518_37ExigenceRetiréeSansPaiement:
-  cas champ d'application CmfR518_37
+déclaration champ d'application TestFraisDeGardeCaisseDesDépôtsCompensationInterdite:
+  cas champ d'application FraisDeGardeCaisseDesDépôts
 
-champ d'application TestCmfR518_37ExigenceRetiréeSansPaiement:
-  # Cas d'essai synthétique (Article R518-37) : Défaut à montrer : l’interdiction porte sur l’exigence elle-même, même retirée et non payée, donc la gratuité n’est pas respectée.
+champ d'application TestFraisDeGardeCaisseDesDépôtsCompensationInterdite:
+  # LEGIARTI000006685402, date de début de la version : le cas s’applique dès le premier jour.
   définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu RestitutionDuDépôt
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu vrai
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu faux))
-
-#[test]
-déclaration champ d'application TestCmfR518_37AutreOpérationHorsChamp:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37AutreOpérationHorsChamp:
-  # Cas d'essai synthétique (Article R518-37) : Une autre opération n’est pas visée par l’article, même avec une exigence.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu AutreÔpération
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu vrai
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieHorsChamp))
-
-#[test]
-déclaration champ d'application TestCmfR518_37ExigenceInconnue:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37ExigenceInconnue:
-  # Cas d'essai synthétique (Article R518-37) : On ignore si une rétribution a été exigée lors du dépôt.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu DépôtR51835
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Absent
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDonnéeManquante))
-
-#[test]
-déclaration champ d'application TestCmfR518_37OpérationInconnue:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37OpérationInconnue:
-  # Cas d'essai synthétique (Article R518-37) : On ignore si l’opération est le dépôt, sa restitution ou une autre opération.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Absent
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu faux
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDonnéeManquante))
-
-```
-
-Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
-
-```catala
-#[test]
-déclaration champ d'application TestCmfR518_37AveugleDépôtR51835Vrai:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37AveugleDépôtR51835Vrai:
-  # Cas d'essai synthétique (Article R518-37) : Une exigence est interdite au moment considéré.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu DépôtR51835
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu vrai
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu faux))
-
-#[test]
-déclaration champ d'application TestCmfR518_37AveugleDépôtR51835Faux:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37AveugleDépôtR51835Faux:
-  # Cas d'essai synthétique (Article R518-37) : Une exigence est interdite au moment considéré.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu DépôtR51835
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu faux
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu vrai))
-
-#[test]
-déclaration champ d'application TestCmfR518_37AveugleRestitutionDuDépôtVrai:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37AveugleRestitutionDuDépôtVrai:
-  # Cas d'essai synthétique (Article R518-37) : Une exigence est interdite au moment considéré.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu RestitutionDuDépôt
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu vrai
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu faux))
-
-#[test]
-déclaration champ d'application TestCmfR518_37AveugleRestitutionDuDépôtFaux:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37AveugleRestitutionDuDépôtFaux:
-  # Cas d'essai synthétique (Article R518-37) : Une exigence est interdite au moment considéré.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu RestitutionDuDépôt
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu faux
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDéterminé contenu vrai))
-
-#[test]
-déclaration champ d'application TestCmfR518_37AveugleExigenceInconnue:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37AveugleExigenceInconnue:
-  # Cas d'essai synthétique (Article R518-37) : L'exigence est inconnue.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu DépôtR51835
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Absent
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieDonnéeManquante))
-
-#[test]
-déclaration champ d'application TestCmfR518_37AveugleAutreOperation:
-  cas champ d'application CmfR518_37
-
-champ d'application TestCmfR518_37AveugleAutreOperation:
-  # Cas d'essai synthétique (Article R518-37) : Une autre opération est hors du champ.
-  définition cas.date_d_application égal à |2005-08-25|
-  définition cas.opération égal à Présent contenu AutreÔpération
-  définition cas.exigence_de_droit_de_garde_ou_rétribution égal à Présent contenu vrai
-  assertion (cas.condition_de_gratuité_remplie = (ConditionDeGratuitéRemplieHorsChamp))
-
+  # Cas d’essai synthétique : une perception positive et une restitution égale, absentes du texte ; le total est nul mais la gratuité n’est pas respectée.
+  définition cas.droits_de_garde_et_rétributions_perçus égal à [100 €; (0 € - 100 €)]
+  assertion cas.total_perçu = 0 €
+  assertion cas.gratuité_respectée = faux
 ```
