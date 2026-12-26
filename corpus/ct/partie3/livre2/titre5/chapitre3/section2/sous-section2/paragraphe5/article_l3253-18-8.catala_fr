@@ -1,0 +1,466 @@
+#### Article L3253-18-8|LEGIARTI000018050529
+
+Lorsque le syndic étranger ou toute personne exerçant une fonction similaire à celle du mandataire judiciaire, de l'administrateur judiciaire ou du liquidateur a cessé ses fonctions ou dans le cas mentionné au 2° de l'article L. 3253-18-2, les institutions de garantie versent les sommes dues au salarié sur présentation, par celui-ci, des pièces justifiant du montant de sa créance. Dans ce cas, les dispositions relatives aux relevés des créances ne sont pas applicables.
+
+Interface `VersementGarantieL3253_18_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération CessationFonctionsSyndicL3253_18_8:
+  -- FonctionsCessées
+  -- FonctionsNonCessées
+  -- CessationInconnue
+
+déclaration énumération Cas2L3253_18_2:
+  -- Cas2Établi
+  -- Cas2NonÉtabli
+  -- Cas2Inconnu
+
+déclaration énumération JustificationCréanceL3253_18_8:
+  -- CréanceJustifiée contenu argent
+  -- CréanceNonJustifiée
+  -- JustificationInconnue
+
+déclaration énumération VersementL3253_18_8:
+  -- VersementDû
+  -- VersementNonDû
+  -- VersementÀQualifier
+
+déclaration énumération RelevésCréancesL3253_18_8:
+  -- RelevésApplicables
+  -- RelevésNonApplicables
+  -- RelevésÀQualifier
+
+déclaration énumération PortéeDansCeCasL3253_18_8:
+  -- PortéeSituation
+  -- PortéeVersement
+
+déclaration champ d'application VersementGarantieL3253_18_8:
+  entrée date_d_application contenu date
+  entrée cessation_fonctions_syndic contenu CessationFonctionsSyndicL3253_18_8
+  entrée cas_2_article_L3253_18_2 contenu Cas2L3253_18_2
+  entrée justification_créance contenu JustificationCréanceL3253_18_8
+  entrée appréciation_portée_de_dans_ce_cas contenu optionnel de PortéeDansCeCasL3253_18_8
+  résultat versement contenu VersementL3253_18_8
+  résultat montant_versé contenu optionnel de argent
+  résultat relevés_créances contenu RelevésCréancesL3253_18_8
+  interne ouverture_établie contenu booléen
+  interne ouverture_écartée contenu booléen
+  interne relevés_situation contenu RelevésCréancesL3253_18_8
+  interne relevés_versement contenu RelevésCréancesL3253_18_8
+
+champ d'application VersementGarantieL3253_18_8:
+  # Article L3253-18-8, LEGIARTI000018050529 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3253-18-8, A1.1 : Ouverture établie si cessation des fonctions ou cas du 2° établi, l'autre inconnu ne change rien.
+  définition ouverture_établie égal à
+    (selon cessation_fonctions_syndic sous forme
+    -- FonctionsCessées : vrai
+    # Article L3253-18-8, A1.1 : Ouverture établie si cessation des fonctions ou cas du 2° établi, l'autre inconnu ne change rien.
+    -- n'importe quel : faux) ou (selon cas_2_article_L3253_18_2 sous forme
+    -- Cas2Établi : vrai
+    -- n'importe quel : faux)
+
+  # Article L3253-18-8, A1.1 : Ouverture écartée si ni cessation ni cas du 2°.
+  définition ouverture_écartée égal à
+    (selon cessation_fonctions_syndic sous forme
+    -- FonctionsNonCessées : vrai
+    # Article L3253-18-8, A1.1 : Ouverture écartée si ni cessation ni cas du 2°.
+    -- n'importe quel : faux) et (selon cas_2_article_L3253_18_2 sous forme
+    -- Cas2NonÉtabli : vrai
+    -- n'importe quel : faux)
+
+  # Article L3253-18-8, A1.1 : Versement non dû si créance non justifiée ou ouverture écartée ; dû si ouverture établie et créance justifiée ; sinon à qualifier.
+  définition versement égal à
+    selon justification_créance sous forme
+    -- CréanceNonJustifiée : VersementNonDû
+    -- CréanceJustifiée contenu m : (si ouverture_établie alors VersementDû sinon (si ouverture_écartée alors VersementNonDû sinon VersementÀQualifier))
+    -- JustificationInconnue : (si ouverture_écartée alors VersementNonDû sinon VersementÀQualifier)
+
+  # Article L3253-18-8, A1.1 : Montant versé : montant justifié si versement dû, absent sinon, zéro justifié vaut présent zéro.
+  définition montant_versé égal à
+    selon versement sous forme
+    -- VersementDû : (selon justification_créance sous forme
+      -- CréanceJustifiée contenu m : Présent contenu m
+      -- n'importe quel : Absent)
+    -- n'importe quel : Absent
+
+  # Article L3253-18-8, A1.2 : Lecture situation : relevés non applicables si ouverture établie, applicables si écartée, à qualifier si inconnue.
+  définition relevés_situation égal à
+    si ouverture_établie alors RelevésNonApplicables sinon (si ouverture_écartée alors RelevésApplicables sinon RelevésÀQualifier)
+
+  # Article L3253-18-8, A1.2 : Lecture versement : relevés non applicables si versement dû, applicables si non dû, à qualifier sinon.
+  définition relevés_versement égal à
+    selon versement sous forme
+    -- VersementDû : RelevésNonApplicables
+    -- VersementNonDû : RelevésApplicables
+    -- VersementÀQualifier : RelevésÀQualifier
+
+  # Article L3253-18-8, A1.2 : Fusion des lectures selon l'appréciation reçue ; sans appréciation, valeur commune si concordance, sinon à qualifier.
+  définition relevés_créances égal à
+    selon appréciation_portée_de_dans_ce_cas sous forme
+    -- Présent contenu p : (selon p sous forme
+      -- PortéeSituation : relevés_situation
+      -- PortéeVersement : relevés_versement)
+    -- Absent : (si relevés_situation = relevés_versement alors relevés_situation sinon RelevésÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CessationEtCréanceJustifiée:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CessationEtCréanceJustifiée:
+  # Cas d'essai synthétique (Article L3253-18-8) : Ouverture par cessation, créance justifiée 1000 : versement dû, relevés non applicables dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceJustifiée contenu 1000 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 1000 €))
+  assertion (cas.relevés_créances = (RelevésNonApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CasDeuxSeul:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CasDeuxSeul:
+  # Cas d'essai synthétique (Article L3253-18-8) : Cas du 2° établi sans cessation : ouverture établie, versement dû.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsNonCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Établi
+  définition cas.justification_créance égal à CréanceJustifiée contenu 500 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 500 €))
+  assertion (cas.relevés_créances = (RelevésNonApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CessationCréanceNonJustifiéeSansLecture:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CessationCréanceNonJustifiéeSansLecture:
+  # Cas d'essai synthétique (Article L3253-18-8) : Lectures divergentes sur les relevés : à qualifier ; versement non dû.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceNonJustifiée
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésÀQualifier))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CessationNonJustifiéeLectureSituation:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CessationNonJustifiéeLectureSituation:
+  # Cas d'essai synthétique (Article L3253-18-8) : Lecture situation : relevés non applicables malgré l'absence de versement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceNonJustifiée
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Présent contenu PortéeSituation
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésNonApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CessationNonJustifiéeLectureVersement:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CessationNonJustifiéeLectureVersement:
+  # Cas d'essai synthétique (Article L3253-18-8) : Lecture versement : pas de versement dû, relevés applicables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceNonJustifiée
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Présent contenu PortéeVersement
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8OuvertureÉcartéeJustificationInconnue:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8OuvertureÉcartéeJustificationInconnue:
+  # Cas d'essai synthétique (Article L3253-18-8) : Ni cessation ni cas 2° : versement non dû et relevés applicables dans les deux lectures, justification inconnue sans effet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsNonCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à JustificationInconnue
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8OuvertureÉcartéeCréanceJustifiée:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8OuvertureÉcartéeCréanceJustifiée:
+  # Cas d'essai synthétique (Article L3253-18-8) : Créance justifiée mais ouverture écartée : pas de versement à ce titre, montant absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsNonCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceJustifiée contenu 1000 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CessationInconnueCasDeuxInconnuJustifiée:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CessationInconnueCasDeuxInconnuJustifiée:
+  # Cas d'essai synthétique (Article L3253-18-8) : Ouverture inconnue, créance justifiée : versement et relevés à qualifier, montant absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à CessationInconnue
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Inconnu
+  définition cas.justification_créance égal à CréanceJustifiée contenu 1000 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementÀQualifier))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésÀQualifier))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CessationÉtablieAutreInconnu:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CessationÉtablieAutreInconnu:
+  # Cas d'essai synthétique (Article L3253-18-8) : A ou B : cessation établie suffit même si cas 2° inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Inconnu
+  définition cas.justification_créance égal à CréanceJustifiée contenu 1000 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 1000 €))
+  assertion (cas.relevés_créances = (RelevésNonApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CessationInconnueCasDeuxNonÉtabli:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CessationInconnueCasDeuxNonÉtabli:
+  # Cas d'essai synthétique (Article L3253-18-8) : Aucun terme établi, un inconnu : ouverture inconnue, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à CessationInconnue
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceJustifiée contenu 1000 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementÀQualifier))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésÀQualifier))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8OuvertureÉtablieJustificationInconnue:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8OuvertureÉtablieJustificationInconnue:
+  # Cas d'essai synthétique (Article L3253-18-8) : Ouverture établie mais justification inconnue : versement à qualifier ; relevés à qualifier sans lecture (situation non applicables, versement à qualifier).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à JustificationInconnue
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementÀQualifier))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésÀQualifier))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8CréanceJustifiéeZéro:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8CréanceJustifiéeZéro:
+  # Cas d'essai synthétique (Article L3253-18-8) : Montant justifié zéro : versement dû, montant présent zéro jamais absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceJustifiée contenu 0 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 0 €))
+  assertion (cas.relevés_créances = (RelevésNonApplicables))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCasCourantCessationCreanceJustifiee:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCasCourantCessationCreanceJustifiee:
+  # Cas d'essai synthétique (Article L3253-18-8) : Syndic ayant cessé ses fonctions, cas du 2° non établi, créance justifiée de 1 000 € : versement dû pour 1 000 € ; les deux lectures de « dans ce cas » donnent relevés non applicables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceJustifiée contenu 1 000 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 1 000 €))
+  assertion (cas.relevés_créances = (RelevésNonApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCreanceJustifieeZero:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCreanceJustifieeZero:
+  # Cas d'essai synthétique (Article L3253-18-8) : Créance justifiée de zéro euro : le versement est dû pour 0 €, et ce montant n'est pas absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceJustifiée contenu 0 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCas2EtabliSeul:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCas2EtabliSeul:
+  # Cas d'essai synthétique (Article L3253-18-8) : Le cas du 2° est établi alors que le syndic n'a pas cessé : l'ouverture est établie, versement dû pour 500 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsNonCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Établi
+  définition cas.justification_créance égal à CréanceJustifiée contenu 500 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 500 €))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleOuvertureEcarteeCreanceJustifiee:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleOuvertureEcarteeCreanceJustifiee:
+  # Cas d'essai synthétique (Article L3253-18-8) : Ni cessation ni cas du 2° : l'ouverture est écartée, versement non dû, même si la créance est justifiée ; relevés applicables dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsNonCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceJustifiée contenu 1 000 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCreanceNonJustifieePorteeAbsente:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCreanceNonJustifieePorteeAbsente:
+  # Cas d'essai synthétique (Article L3253-18-8) : Créance non justifiée, lectures non choisies : versement non dû ; les lectures divergent sur les relevés, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceNonJustifiée
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésÀQualifier))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCreanceNonJustifieePorteeSituation:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCreanceNonJustifieePorteeSituation:
+  # Cas d'essai synthétique (Article L3253-18-8) : Même cas, lecture de la situation retenue : relevés non applicables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceNonJustifiée
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Présent contenu PortéeSituation
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.relevés_créances = (RelevésNonApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCreanceNonJustifieePorteeVersement:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCreanceNonJustifieePorteeVersement:
+  # Cas d'essai synthétique (Article L3253-18-8) : Même cas, lecture du versement retenue : aucun versement dû, donc relevés applicables.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2NonÉtabli
+  définition cas.justification_créance égal à CréanceNonJustifiée
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Présent contenu PortéeVersement
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.relevés_créances = (RelevésApplicables))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleOuvertureEtCreanceInconnues:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleOuvertureEtCreanceInconnues:
+  # Cas d'essai synthétique (Article L3253-18-8) : Ouverture inconnue et justification inconnue : versement à qualifier, montant absent, relevés à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à CessationInconnue
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Inconnu
+  définition cas.justification_créance égal à JustificationInconnue
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementÀQualifier))
+  assertion (cas.montant_versé = (Absent))
+  assertion (cas.relevés_créances = (RelevésÀQualifier))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCas2EtabliCessationInconnue:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCas2EtabliCessationInconnue:
+  # Cas d'essai synthétique (Article L3253-18-8) : La cessation est inconnue mais le cas du 2° est établi : la disjonction est vraie, ouverture établie, versement dû pour 800 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à CessationInconnue
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Établi
+  définition cas.justification_créance égal à CréanceJustifiée contenu 800 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 800 €))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCreanceJustifieeOuvertureInconnueSeule:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCreanceJustifieeOuvertureInconnueSeule:
+  # Cas d'essai synthétique (Article L3253-18-8) : Créance justifiée mais le cas du 2° est inconnu sans cessation établie : versement dû pour 800 € car la cessation est établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Inconnu
+  définition cas.justification_créance égal à CréanceJustifiée contenu 800 €
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementDû))
+  assertion (cas.montant_versé = (Présent contenu 800 €))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleJustificationInconnueOuvertureEtablie:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleJustificationInconnueOuvertureEtablie:
+  # Cas d'essai synthétique (Article L3253-18-8) : Ouverture établie mais pièces non reçues : versement à qualifier, aucun montant versé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à FonctionsCessées
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Inconnu
+  définition cas.justification_créance égal à JustificationInconnue
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementÀQualifier))
+  assertion (cas.montant_versé = (Absent))
+
+#[test]
+déclaration champ d'application TestVersementGarantieL3253_18_8AveugleCreanceNonJustifieeOuvertureInconnue:
+  cas champ d'application VersementGarantieL3253_18_8
+
+champ d'application TestVersementGarantieL3253_18_8AveugleCreanceNonJustifieeOuvertureInconnue:
+  # Cas d'essai synthétique (Article L3253-18-8) : Créance non justifiée : le versement n'est pas dû quelle que soit l'ouverture, même inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cessation_fonctions_syndic égal à CessationInconnue
+  définition cas.cas_2_article_L3253_18_2 égal à Cas2Inconnu
+  définition cas.justification_créance égal à CréanceNonJustifiée
+  définition cas.appréciation_portée_de_dans_ce_cas égal à Absent
+  assertion (cas.versement = (VersementNonDû))
+  assertion (cas.montant_versé = (Absent))
+
+```

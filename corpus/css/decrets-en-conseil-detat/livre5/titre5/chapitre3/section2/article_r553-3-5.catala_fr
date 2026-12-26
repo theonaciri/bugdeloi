@@ -1,0 +1,265 @@
+#### Article R553-3-5|LEGIARTI000018052222
+
+Si le montant du train de vie évalué forfaitairement en application de l'article R. 553-3-1 est supérieur ou égal à une somme correspondant au double du plafond de ressources applicable à la prestation familiale concernée, augmentée des revenus perçus, pour la période de référence, au titre des prestations et rémunérations exclues en tout ou en partie, pour l'appréciation des ressources déclarées, en application des articles R. 532-3 à R. 532-8, la disproportion marquée entre le train de vie et les ressources déclarées est constatée. Dans ce cas, l'évaluation forfaitaire des éléments du train de vie est prise en compte pour la détermination du droit à la prestation.
+
+Interface `SeuilDisproportionR553_3_5@v1`. Version applicable à compter du 2008-01-31, sans date de fin connue.
+
+```catala
+déclaration énumération ConstatDisproportionR553_3_5:
+  -- DisproportionConstatée
+  -- DisproportionNonConstatée
+  -- DisproportionÀQualifier
+
+déclaration énumération PriseEnCompteR553_3_5:
+  -- ForfaitPrisEnCompte
+  -- ForfaitNonPrisEnCompte
+  -- PriseEnCompteÀQualifier
+
+déclaration champ d'application SeuilDisproportionR553_3_5:
+  entrée date_d_application contenu date
+  entrée train_de_vie_évalué_forfaitairement contenu optionnel de argent
+  entrée plafond_de_ressources_applicable contenu optionnel de argent
+  entrée revenus_exclus_perçus contenu optionnel de argent
+  résultat seuil_de_comparaison contenu optionnel de argent
+  résultat disproportion_marquée contenu ConstatDisproportionR553_3_5
+  résultat évaluation_forfaitaire_prise_en_compte contenu PriseEnCompteR553_3_5
+
+champ d'application SeuilDisproportionR553_3_5:
+  # Article R553-3-5, LEGIARTI000018052222 : début de validité de la version.
+  assertion date_d_application >= |2008-01-31|
+
+  # Article R553-3-5, A1.1 : Le seuil est le double du plafond de ressources applicable, augmenté des revenus exclus perçus ; absent si le plafond ou les revenus manquent.
+  définition seuil_de_comparaison égal à
+    selon plafond_de_ressources_applicable sous forme
+    -- Absent : Absent
+    -- Présent contenu plafond :
+      (selon revenus_exclus_perçus sous forme
+       -- Absent : Absent
+       -- Présent contenu revenus : Présent contenu (plafond + plafond + revenus))
+
+  # Article R553-3-5, A1.1 : La disproportion marquée est constatée si le train de vie forfaitaire est supérieur ou égal au seuil, l'égalité suffisant ; non constatée en dessous ; à qualifier si le train de vie ou le seuil manque.
+  définition disproportion_marquée égal à
+    selon train_de_vie_évalué_forfaitairement sous forme
+    -- Absent : DisproportionÀQualifier
+    -- Présent contenu train_de_vie :
+      (selon seuil_de_comparaison sous forme
+       -- Absent : DisproportionÀQualifier
+       -- Présent contenu seuil : (si train_de_vie >= seuil alors DisproportionConstatée sinon DisproportionNonConstatée))
+
+  # Article R553-3-5, A1.2 : Dans le cas de la disproportion constatée, l'évaluation forfaitaire est prise en compte ; sinon elle ne l'est pas ; à qualifier si la disproportion l'est.
+  définition évaluation_forfaitaire_prise_en_compte égal à
+    selon disproportion_marquée sous forme
+    -- DisproportionConstatée : ForfaitPrisEnCompte
+    -- DisproportionNonConstatée : ForfaitNonPrisEnCompte
+    -- DisproportionÀQualifier : PriseEnCompteÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5ÉgalitéAuSeuil:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5ÉgalitéAuSeuil:
+  # Cas d'essai synthétique (Article R553-3-5) : Plafond 10 000, revenus exclus 2 000 : seuil 22 000. Train de vie 22 000, égalité suffisante : disproportion constatée, forfait pris en compte.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 22 000 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 10 000 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 2 000 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 22 000 €))
+  assertion (cas.disproportion_marquée = (DisproportionConstatée))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (ForfaitPrisEnCompte))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5JusteSousLeSeuil:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5JusteSousLeSeuil:
+  # Cas d'essai synthétique (Article R553-3-5) : Train de vie 21 999,99, un centime sous le seuil de 22 000 : non constatée.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 21 999,99 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 10 000 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 2 000 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 22 000 €))
+  assertion (cas.disproportion_marquée = (DisproportionNonConstatée))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (ForfaitNonPrisEnCompte))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5RevenusNonDoublés:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5RevenusNonDoublés:
+  # Cas d'essai synthétique (Article R553-3-5) : Les revenus augmentent le double du plafond sans être doublés : seuil 22 000 et non 24 000, train de vie 23 000 constaté.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 23 000 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 10 000 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 2 000 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 22 000 €))
+  assertion (cas.disproportion_marquée = (DisproportionConstatée))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (ForfaitPrisEnCompte))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5RevenusExclusNulsConnus:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5RevenusExclusNulsConnus:
+  # Cas d'essai synthétique (Article R553-3-5) : Revenus exclus connus à 0 : seuil 20 000, train de vie 20 000 constaté ; zéro n'est pas un manque.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 20 000 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 10 000 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 0 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 20 000 €))
+  assertion (cas.disproportion_marquée = (DisproportionConstatée))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (ForfaitPrisEnCompte))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5TrainDeVieInconnu:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5TrainDeVieInconnu:
+  # Cas d'essai synthétique (Article R553-3-5) : Train de vie absent : seuil calculable mais disproportion à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Absent
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 10 000 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 2 000 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 22 000 €))
+  assertion (cas.disproportion_marquée = (DisproportionÀQualifier))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (PriseEnCompteÀQualifier))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5PlafondInconnu:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5PlafondInconnu:
+  # Cas d'essai synthétique (Article R553-3-5) : Plafond absent : seuil absent, disproportion à qualifier même avec un train de vie élevé.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 99 000 €
+  définition cas.plafond_de_ressources_applicable égal à Absent
+  définition cas.revenus_exclus_perçus égal à Présent contenu 2 000 €
+  assertion (cas.seuil_de_comparaison = (Absent))
+  assertion (cas.disproportion_marquée = (DisproportionÀQualifier))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (PriseEnCompteÀQualifier))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5RevenusInconnus:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5RevenusInconnus:
+  # Cas d'essai synthétique (Article R553-3-5) : Revenus exclus absents : seuil absent, à qualifier, jamais traités comme zéro.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 99 000 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 10 000 €
+  définition cas.revenus_exclus_perçus égal à Absent
+  assertion (cas.seuil_de_comparaison = (Absent))
+  assertion (cas.disproportion_marquée = (DisproportionÀQualifier))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (PriseEnCompteÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5AveugleCasCourantConstate:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5AveugleCasCourantConstate:
+  # Cas d'essai synthétique (Article R553-3-5) : Plafond 500 €, revenus exclus 100 € : seuil = 2 x 500 + 100 = 1 100 €. Train de vie 1 200 €, au-dessus du seuil : disproportion constatée, forfait pris en compte.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 1 200 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 500 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 100 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 1 100 €))
+  assertion (cas.disproportion_marquée = (DisproportionConstatée))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (ForfaitPrisEnCompte))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5AveugleEgaliteAuSeuil:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5AveugleEgaliteAuSeuil:
+  # Cas d'essai synthétique (Article R553-3-5) : Train de vie égal au seuil (1 100 €) : le texte dit supérieur ou égal, la disproportion est constatée.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 1 100 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 500 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 100 €
+  assertion (cas.disproportion_marquée = (DisproportionConstatée))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5AveugleJusteSousLeSeuil:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5AveugleJusteSousLeSeuil:
+  # Cas d'essai synthétique (Article R553-3-5) : Train de vie 1 099,99 €, juste en dessous du seuil de 1 100 € : disproportion non constatée, forfait non pris en compte.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 1 099,99 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 500 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 100 €
+  assertion (cas.disproportion_marquée = (DisproportionNonConstatée))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (ForfaitNonPrisEnCompte))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5AveugleRevenusAjoutesAuDouble:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5AveugleRevenusAjoutesAuDouble:
+  # Cas d'essai synthétique (Article R553-3-5) : Train de vie 1 000 €, plafond 500 €, revenus 100 € : les revenus s'ajoutent au double du plafond (seuil 1 100 €), non au plafond seul ; disproportion non constatée.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 1 000 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 500 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 100 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 1 100 €))
+  assertion (cas.disproportion_marquée = (DisproportionNonConstatée))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5AveugleRevenusNulsEgalite:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5AveugleRevenusNulsEgalite:
+  # Cas d'essai synthétique (Article R553-3-5) : Revenus exclus nuls (0 €, montant connu) : seuil = 2 x 500 = 1 000 €, train de vie 1 000 € : égalité, constatée.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 1 000 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 500 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 0 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 1 000 €))
+  assertion (cas.disproportion_marquée = (DisproportionConstatée))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5AveugleTrainDeVieInconnu:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5AveugleTrainDeVieInconnu:
+  # Cas d'essai synthétique (Article R553-3-5) : Train de vie non évalué : la disproportion est à qualifier, le seuil reste calculable (1 100 €).
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Absent
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 500 €
+  définition cas.revenus_exclus_perçus égal à Présent contenu 100 €
+  assertion (cas.seuil_de_comparaison = (Présent contenu 1 100 €))
+  assertion (cas.disproportion_marquée = (DisproportionÀQualifier))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5AveuglePlafondInconnu:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5AveuglePlafondInconnu:
+  # Cas d'essai synthétique (Article R553-3-5) : Plafond inconnu : le seuil ne se calcule pas, la disproportion est à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 1 200 €
+  définition cas.plafond_de_ressources_applicable égal à Absent
+  définition cas.revenus_exclus_perçus égal à Présent contenu 100 €
+  assertion (cas.seuil_de_comparaison = (Absent))
+  assertion (cas.disproportion_marquée = (DisproportionÀQualifier))
+
+#[test]
+déclaration champ d'application TestSeuilDisproportionR553_3_5AveugleRevenusExclusInconnus:
+  cas champ d'application SeuilDisproportionR553_3_5
+
+champ d'application TestSeuilDisproportionR553_3_5AveugleRevenusExclusInconnus:
+  # Cas d'essai synthétique (Article R553-3-5) : Revenus exclus inconnus : le seuil ne se calcule pas, la prise en compte du forfait reste à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.train_de_vie_évalué_forfaitairement égal à Présent contenu 1 200 €
+  définition cas.plafond_de_ressources_applicable égal à Présent contenu 500 €
+  définition cas.revenus_exclus_perçus égal à Absent
+  assertion (cas.seuil_de_comparaison = (Absent))
+  assertion (cas.évaluation_forfaitaire_prise_en_compte = (PriseEnCompteÀQualifier))
+
+```

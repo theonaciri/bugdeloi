@@ -1,0 +1,197 @@
+#### Article D245-44|LEGIARTI000018087412
+
+Le montant de la prestation de sécurité sociale pris en compte est le montant perçu au cours du mois au titre duquel la prestation de compensation est due.
+
+Interface `MontantPrestationSecuriteSocialeD245_44@v1`. Version applicable à compter du 2005-12-20, sans date de fin connue.
+
+```catala
+déclaration structure PerceptionPrestationSecuriteSocialeD245_44:
+  donnée date_de_perception contenu date
+  donnée montant_perçu contenu argent
+
+déclaration énumération MoisPchDueD245_44:
+  -- PchDuePourUnMois contenu date
+  -- PchNonDue
+  -- MoisPchDueInconnu
+
+déclaration énumération PerceptionsPrestationSecuriteSocialeD245_44:
+  -- PerceptionsReçues contenu liste de PerceptionPrestationSecuriteSocialeD245_44
+  -- PerceptionsInconnues
+
+déclaration énumération MontantPrisEnCompteD245_44:
+  -- MontantPrisEnCompteConnu contenu argent
+  -- MontantPrisEnCompteHorsChamp
+  -- MontantPrisEnCompteInconnu
+
+déclaration champ d'application MontantPrestationSecuriteSocialeD245_44:
+  entrée date_d_application contenu date
+  entrée mois_au_titre_duquel_la_prestation_de_compensation_est_due contenu MoisPchDueD245_44
+  entrée perceptions_de_la_prestation_de_sécurité_sociale contenu PerceptionsPrestationSecuriteSocialeD245_44
+  résultat montant_de_la_prestation_de_sécurité_sociale_pris_en_compte contenu MontantPrisEnCompteD245_44
+
+champ d'application MontantPrestationSecuriteSocialeD245_44:
+  # Article D245-44, LEGIARTI000018087412 : début de validité de la version.
+  assertion date_d_application >= |2005-12-20|
+
+  # Article D245-44, A1 : Le montant pris en compte est la somme des montants perçus au cours du mois au titre duquel la prestation de compensation est due, premier et dernier jour compris ; hors champ si elle n'est due pour aucun mois, inconnu si le mois ou les perceptions manquent.
+  définition montant_de_la_prestation_de_sécurité_sociale_pris_en_compte égal à
+    selon mois_au_titre_duquel_la_prestation_de_compensation_est_due sous forme
+    -- PchNonDue : MontantPrisEnCompteHorsChamp
+    -- MoisPchDueInconnu : MontantPrisEnCompteInconnu
+    -- PchDuePourUnMois contenu mois_dû :
+      (selon perceptions_de_la_prestation_de_sécurité_sociale sous forme
+       -- PerceptionsInconnues : MontantPrisEnCompteInconnu
+       -- PerceptionsReçues contenu perceptions :
+         MontantPrisEnCompteConnu contenu (Argent.somme de (transforme chaque perception parmi (liste de candidate parmi perceptions tel que Date.dernier_jour_du_mois de candidate.date_de_perception = Date.dernier_jour_du_mois de mois_dû) en perception.montant_perçu)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44PerceptionsDuMoisDûSeulement:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44PerceptionsDuMoisDûSeulement:
+  # Cas d'essai synthétique (Article D245-44) : Mois dû mars 2026 : 28 février et 1er avril exclus, 1er et 31 mars inclus, somme 100 + 250 = 350.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchDuePourUnMois contenu |2026-03-15|
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu [PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-02-28| -- montant_perçu: 999 € }; PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-03-01| -- montant_perçu: 100 € }; PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-03-31| -- montant_perçu: 250 € }; PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-04-01| -- montant_perçu: 888 € }]
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteConnu contenu 350 €))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44ListeVide:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44ListeVide:
+  # Cas d'essai synthétique (Article D245-44) : Aucune perception reçue, liste exhaustive vide : montant connu 0, pas inconnu.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchDuePourUnMois contenu |2026-03-15|
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu []
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteConnu contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44AucunePerceptionDansLeMois:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44AucunePerceptionDansLeMois:
+  # Cas d'essai synthétique (Article D245-44) : Perceptions seulement hors du mois dû : somme vide, 0 connu.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchDuePourUnMois contenu |2026-03-15|
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu [PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-02-15| -- montant_perçu: 100 € }; PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-04-15| -- montant_perçu: 100 € }]
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteConnu contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44FévrierBissextile:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44FévrierBissextile:
+  # Cas d'essai synthétique (Article D245-44) : Mois dû février 2024 : le 29 février est dans le mois, le 1er mars non.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchDuePourUnMois contenu |2024-02-10|
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu [PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2024-02-29| -- montant_perçu: 70 € }; PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2024-03-01| -- montant_perçu: 30 € }]
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteConnu contenu 70 €))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44PchNonDue:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44PchNonDue:
+  # Cas d'essai synthétique (Article D245-44) : Prestation de compensation non due : hors champ, même perceptions inconnues.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchNonDue
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsInconnues
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteHorsChamp))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44MoisDûInconnu:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44MoisDûInconnu:
+  # Cas d'essai synthétique (Article D245-44) : Mois dû inconnu : montant inconnu malgré des perceptions reçues.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à MoisPchDueInconnu
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu [PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-03-05| -- montant_perçu: 100 € }]
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteInconnu))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44PerceptionsInconnues:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44PerceptionsInconnues:
+  # Cas d'essai synthétique (Article D245-44) : Mois connu mais perceptions inconnues : montant inconnu, jamais zéro.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchDuePourUnMois contenu |2026-03-15|
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsInconnues
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteInconnu))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44AveugleCasChiffreMarsBornes:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44AveugleCasChiffreMarsBornes:
+  # Cas d'essai synthétique (Article D245-44) : Pch due pour mars 2026 : seules les perceptions du 1er au 31 mars comptent (300 + 200 = 500 €) ; celles du 28 février et du 1er avril sont exclues.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchDuePourUnMois contenu |2026-03-15|
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu ([PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-02-28| -- montant_perçu: 400 € } ; PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-03-01| -- montant_perçu: 300 € } ; PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-03-31| -- montant_perçu: 200 € } ; PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-04-01| -- montant_perçu: 400 € }])
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteConnu contenu 500 €))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44AveuglePerceptionHorsMoisZero:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44AveuglePerceptionHorsMoisZero:
+  # Cas d'essai synthétique (Article D245-44) : Seule une perception de février : aucune perception au cours de mars, le montant connu vaut 0 €, et non un montant inconnu.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchDuePourUnMois contenu |2026-03-15|
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu ([PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-02-28| -- montant_perçu: 400 € }])
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteConnu contenu 0 €))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44AveuglePchNonDueHorsChamp:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44AveuglePchNonDueHorsChamp:
+  # Cas d'essai synthétique (Article D245-44) : Aucun mois au titre duquel la prestation de compensation est due : hors champ, ni zéro ni inconnu.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchNonDue
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu ([PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-03-10| -- montant_perçu: 300 € }])
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteHorsChamp))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44AveuglePerceptionsInconnuesMoisConnu:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44AveuglePerceptionsInconnuesMoisConnu:
+  # Cas d'essai synthétique (Article D245-44) : Mois dû connu mais perceptions non reçues : le montant est inconnu, ni zéro ni hors champ.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchDuePourUnMois contenu |2026-03-15|
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsInconnues
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteInconnu))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44AveugleMoisDuDroitInconnu:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44AveugleMoisDuDroitInconnu:
+  # Cas d'essai synthétique (Article D245-44) : Mois au titre duquel la prestation est due non reçu : montant inconnu, même si les perceptions sont reçues.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à MoisPchDueInconnu
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsReçues contenu ([PerceptionPrestationSecuriteSocialeD245_44 { -- date_de_perception: |2026-03-10| -- montant_perçu: 300 € }])
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteInconnu))
+
+#[test]
+déclaration champ d'application TestMontantPrestationSecuriteSocialeD245_44AveugleHorsChampLEmporteSurInconnu:
+  cas champ d'application MontantPrestationSecuriteSocialeD245_44
+
+champ d'application TestMontantPrestationSecuriteSocialeD245_44AveugleHorsChampLEmporteSurInconnu:
+  # Cas d'essai synthétique (Article D245-44) : Aucun mois dû et perceptions inconnues : le hors champ l'emporte sur l'inconnu.
+  définition cas.date_d_application égal à |2005-12-20|
+  définition cas.mois_au_titre_duquel_la_prestation_de_compensation_est_due égal à PchNonDue
+  définition cas.perceptions_de_la_prestation_de_sécurité_sociale égal à PerceptionsInconnues
+  assertion (cas.montant_de_la_prestation_de_sécurité_sociale_pris_en_compte = (MontantPrisEnCompteHorsChamp))
+
+```

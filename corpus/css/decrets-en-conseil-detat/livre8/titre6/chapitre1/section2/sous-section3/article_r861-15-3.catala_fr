@@ -1,0 +1,279 @@
+#### Article R861-15-3|LEGIARTI000018052335
+
+Les biens et services énumérés à l'article R. 861-15-1 ne sont pas pris en compte lorsqu'ils ont été détenus ou utilisés à usage professionnel. En cas d'usage mixte, l'évaluation est effectuée au prorata de l'utilisation à usage privé ou personnel.
+
+Interface `ÉvaluationUsageR861_15_3@v1`. Version applicable à compter du 2008-01-31, sans date de fin connue.
+
+```catala
+déclaration énumération UsageDuBienR861_15_3:
+  -- UsageProfessionnel
+  -- UsagePrivéEtPersonnel
+  -- UsageMixte
+  -- UsageInconnu
+
+déclaration énumération ValeurRetenueR861_15_3:
+  -- ValeurExclue
+  -- ValeurRetenue contenu argent
+  -- ValeurÀQualifier
+
+déclaration champ d'application ÉvaluationUsageR861_15_3:
+  entrée date_d_application contenu date
+  entrée valeur_évaluée_du_bien contenu optionnel de argent
+  entrée usage_du_bien contenu UsageDuBienR861_15_3
+  entrée part_usage_privé contenu optionnel de décimal
+  résultat valeur_retenue_dans_le_train_de_vie contenu ValeurRetenueR861_15_3
+
+champ d'application ÉvaluationUsageR861_15_3:
+  # Article R861-15-3, LEGIARTI000018052335 : début de validité de la version.
+  assertion date_d_application >= |2008-01-31|
+
+  # Article R861-15-3, A1.1, A1.2 : Usage professionnel pur : bien non pris en compte, même valeur inconnue. Usage privé : valeur entière retenue. Usage mixte : prorata de la part privée. Usage, valeur ou part inconnus : à qualifier, jamais zéro ni exclusion par défaut.
+  définition valeur_retenue_dans_le_train_de_vie égal à
+    selon usage_du_bien sous forme
+    -- UsageProfessionnel : ValeurExclue
+    -- UsageInconnu : ValeurÀQualifier
+    -- UsagePrivéEtPersonnel : (selon valeur_évaluée_du_bien sous forme
+        -- Présent contenu v : ValeurRetenue contenu v
+        -- Absent : ValeurÀQualifier)
+    -- UsageMixte : (selon valeur_évaluée_du_bien sous forme
+        -- Présent contenu v : (selon part_usage_privé sous forme
+            -- Présent contenu f : ValeurRetenue contenu (v * f)
+            -- Absent : ValeurÀQualifier)
+        -- Absent : ValeurÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3ProfessionnelExclu:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3ProfessionnelExclu:
+  # Cas d'essai synthétique (Article R861-15-3) : Bien détenu à usage professionnel : non pris en compte, quelle que soit sa valeur.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 10 000 €
+  définition cas.usage_du_bien égal à UsageProfessionnel
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurExclue))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3ProfessionnelValeurInconnue:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3ProfessionnelValeurInconnue:
+  # Cas d'essai synthétique (Article R861-15-3) : L'exclusion professionnelle ne dépend pas de la valeur : elle décide même si elle est inconnue.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Absent
+  définition cas.usage_du_bien égal à UsageProfessionnel
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurExclue))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3PrivéValeurEntière:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3PrivéValeurEntière:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage privé ou personnel : la valeur évaluée est retenue en entier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 3 000 €
+  définition cas.usage_du_bien égal à UsagePrivéEtPersonnel
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurRetenue contenu 3 000 €))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3PrivéValeurInconnue:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3PrivéValeurInconnue:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage privé mais valeur manquante : à qualifier, jamais zéro.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Absent
+  définition cas.usage_du_bien égal à UsagePrivéEtPersonnel
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3MixteProrata40PourCent:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3MixteProrata40PourCent:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage mixte, part privée 0,4 de 10 000 : 4 000 retenus.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 10 000 €
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Présent contenu 0,4
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurRetenue contenu 4 000 €))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3MixtePartNulle:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3MixtePartNulle:
+  # Cas d'essai synthétique (Article R861-15-3) : Part privée nulle : valeur retenue de 0, connue et distincte de l'exclusion.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 10 000 €
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Présent contenu 0,0
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurRetenue contenu 0 €))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3MixtePartTotale:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3MixtePartTotale:
+  # Cas d'essai synthétique (Article R861-15-3) : Part privée de 1 : toute la valeur est retenue malgré l'étiquette mixte.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 10 000 €
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Présent contenu 1,0
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurRetenue contenu 10 000 €))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3MixtePartInconnue:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3MixtePartInconnue:
+  # Cas d'essai synthétique (Article R861-15-3) : Prorata impossible sans la fraction privée : à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 10 000 €
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3MixteValeurInconnuePartConnue:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3MixteValeurInconnuePartConnue:
+  # Cas d'essai synthétique (Article R861-15-3) : Fraction connue mais valeur manquante : le produit est indéterminé.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Absent
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Présent contenu 0,4
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3UsageInconnu:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3UsageInconnu:
+  # Cas d'essai synthétique (Article R861-15-3) : On ignore si le bien est professionnel, privé ou mixte : à qualifier, jamais exclu par défaut.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 10 000 €
+  définition cas.usage_du_bien égal à UsageInconnu
+  définition cas.part_usage_privé égal à Présent contenu 0,4
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleUsagePriveValeurRetenue:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleUsagePriveValeurRetenue:
+  # Cas d'essai synthétique (Article R861-15-3) : Bien à usage privé ou personnel uniquement : sa valeur (5 000 €) est retenue telle quelle.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 5 000 €
+  définition cas.usage_du_bien égal à UsagePrivéEtPersonnel
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurRetenue contenu 5 000 €))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleUsageProfessionnelExclu:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleUsageProfessionnelExclu:
+  # Cas d'essai synthétique (Article R861-15-3) : Bien détenu ou utilisé à usage professionnel : exclu du train de vie, quelle que soit la valeur (5 000 €).
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 5 000 €
+  définition cas.usage_du_bien égal à UsageProfessionnel
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurExclue))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleUsageProfessionnelValeurInconnueExclu:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleUsageProfessionnelValeurInconnueExclu:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage professionnel avec valeur inconnue : l'exclusion ne dépend pas de la valeur, le bien reste exclu.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Absent
+  définition cas.usage_du_bien égal à UsageProfessionnel
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurExclue))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleUsageMixteProrata40PourCent:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleUsageMixteProrata40PourCent:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage mixte, part privée 0,4 : 5 000 € × 0,4 = 2 000 €.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 5 000 €
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Présent contenu 0,4
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurRetenue contenu 2 000 €))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleUsageMixtePartNulleValeurConnue:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleUsageMixtePartNulleValeurConnue:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage mixte, part privée nulle : la valeur retenue est 0 €, distincte de l'exclusion.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 5 000 €
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Présent contenu 0,0
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurRetenue contenu 0 €))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleUsageMixtePartTotale:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleUsageMixtePartTotale:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage mixte, part privée 1 : le prorata donne la valeur entière, 5 000 €.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 5 000 €
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Présent contenu 1,0
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurRetenue contenu 5 000 €))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleUsageMixtePartInconnue:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleUsageMixtePartInconnue:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage mixte sans fraction connue : le prorata ne peut être calculé, à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 5 000 €
+  définition cas.usage_du_bien égal à UsageMixte
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleUsageInconnuAQualifier:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleUsageInconnuAQualifier:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage du bien inconnu : ni exclu ni retenu, à qualifier.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Présent contenu 5 000 €
+  définition cas.usage_du_bien égal à UsageInconnu
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurÀQualifier))
+
+#[test]
+déclaration champ d'application TestÉvaluationUsageR861_15_3AveugleValeurInconnuePriveAQualifier:
+  cas champ d'application ÉvaluationUsageR861_15_3
+
+champ d'application TestÉvaluationUsageR861_15_3AveugleValeurInconnuePriveAQualifier:
+  # Cas d'essai synthétique (Article R861-15-3) : Usage privé mais valeur inconnue : à qualifier, aucune valeur n'est retenue.
+  définition cas.date_d_application égal à |2008-01-31|
+  définition cas.valeur_évaluée_du_bien égal à Absent
+  définition cas.usage_du_bien égal à UsagePrivéEtPersonnel
+  définition cas.part_usage_privé égal à Absent
+  assertion (cas.valeur_retenue_dans_le_train_de_vie = (ValeurÀQualifier))
+
+```
