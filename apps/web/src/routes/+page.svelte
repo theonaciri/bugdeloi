@@ -234,6 +234,9 @@ const c03Deltas = $derived(
           level={sp.level}
           authorHandle={sp.authorHandle}
           authorFamily={sp.authorFamily}
+          authorLinked={sp.authorLinked}
+          authorSource={sp.authorSource}
+          authorModel={sp.authorModel}
         />
       {/if}
     </div>
@@ -542,7 +545,9 @@ const c03Deltas = $derived(
           level={sp.level}
           authorHandle={sp.authorHandle}
           authorFamily={sp.authorFamily}
+          authorLinked={sp.authorLinked}
           authorInstitution={sp.authorHandle ? null : 'catala'}
+          provenanceLabel={sp.authorHandle ? sp.authorSource === 'externe' ? 'Pseudo externe déclaré' : sp.authorModel ? `Modèle déclaré : ${sp.authorModel}` : 'Auteur déclaré' : 'Outil de rejeu · attribution non documentée'}
           shareTitle={`BugDeLoi · Article ${sp.num} du CGI traduit en code`}
           shareText={`L’article ${sp.num} du CGI (taux normal de TVA) est traduit en code rejouable sur BugDeLoi.`}
           sharePath={`/article/${sp.legiarti}`}

@@ -27,26 +27,25 @@ $effect.pre(() => {
 })
 const shownTab = $derived(activeTab === 'doctrine' && data.doctrine.length === 0 ? 'texte' : activeTab)
 
-const ROLE_TO_LEVEL: Record<string, Level> = {
-  analyst: 'N1',
-  translate: 'N2',
-  oracle: 'N3',
-  redteam: 'N4',
-}
-
 const stationMeta = $derived.by(() => {
   const out: Partial<Record<Level, JourneyStationMeta>> = {}
-  // Un niveau n'est attribué qu'à une tâche déposée : un bail en cours ne prend jamais sa place.
+  // Aucune identité déduite d’un bail ou d’un dépôt qui ne correspond pas à la version publiée.
   for (const c of data.contributors) {
-    if (!c.completed) continue
-    const lvl = ROLE_TO_LEVEL[c.role]
-    if (lvl && !out[lvl]) {
-      out[lvl] = {
-        handle: c.handle,
-        dateLabel: c.submittedAt ? formatLegiDate(c.submittedAt.slice(0, 10)) : null,
-      }
+    const lvl = c.role === 'analyst' ? 'N1' : 'N2'
+    out[lvl] = {
+      handle: c.handle,
+      linked: c.linked,
+      creditLabel:
+        c.source === 'externe'
+          ? 'Pseudo externe déclaré'
+          : c.model
+            ? `Modèle déclaré : ${c.model}${c.family ? ` · ${c.family}` : ''}`
+            : 'Auteur déclaré',
+      dateLabel: `Dépôt : ${formatLegiDate(c.submittedAt.slice(0, 10))}${c.integratedAt ? ` · Fusion : ${formatLegiDate(c.integratedAt.slice(0, 10))}` : ''}`,
     }
   }
+  if (a.level !== 'N0' && !out.N1) out.N1 = { creditLabel: 'Attribution non documentée' }
+  if (a.catalaFile && !out.N2) out.N2 = { creditLabel: 'Attribution non documentée' }
   return out
 })
 </script>
