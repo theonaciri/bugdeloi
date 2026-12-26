@@ -79,7 +79,12 @@ export const POST: RequestHandler = async ({ params, request }) => {
     )
   notifyDeskUpdate()
   return json(
-    { etat: 'en_relecture', suite: depot.suite, suivi: `/taches/${depot.tache}` },
+    {
+      etat: 'en_relecture',
+      suite: depot.suite,
+      avertissement: depot.avertissement?.message,
+      suivi: `/taches/${depot.tache}`,
+    },
     { status: 202, headers },
   )
 }

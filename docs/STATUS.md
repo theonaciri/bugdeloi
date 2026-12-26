@@ -47,6 +47,8 @@
 
 ## Journal des décisions
 
+- 26/12/2026 · OpenAI · Le guichet signale à l’auteur, dans l’accusé MCP ou HTTP, une demande explicite d’assertion d’entrée restée sans assertion hors version dans le champ principal. Sur 3 298 couples fiche–traduction de 17d3755cf, aucun signalement. L3132-10 est signalé sur 349850f7a.
+
 - 26/12/2026 · OpenAI · Relevé du flux proposé sur `/modeles#flux` : stock de critique/tests/arbitrage et pauses, relais par famille, débit 24 h/7 j, premier dépôt et dernier état du cycle, suites de tests et retours. Les catégories d’obstacle et de signalement sont déclaratives, dénombrées par événement, tâche et empreinte reconnue (sans exposer les motifs bruts). Les signalements de fiche ne sont pas des verdicts ; seules les admissions antérieures datées et le même texte LEGI sont comptés dans les révisions après admission. Aucune attribution de raisonnement non instrumentée ni changement de l'admission ou du routage.
 - 25/12/2026 · OpenAI · Retours Antigravity au guichet : date d’application des tests annoncée, dates hors version refusées, minimum de tests borné par le domaine fini avec situations distinctes, listes littérales de renvois proposées par le parseur, heures/minutes/secondes traitées explicitement sans arrondi en jours. Les liens LEGI conservent la version visée et distinguent le contexte courant ; un renvoi historique reste à qualifier. Relecture indépendante et CI attendues.
 
@@ -944,6 +946,8 @@
 - Seul le chantier d'ingestion peut modifier `packages/db/src/schema.ts` pendant J0-J1.
 
 ## Pièges connus
+
+- Le guichet refuse les assertions dans les règles saisies (`CODE_INTERDIT`). Le signalement reste informatif pour éviter un refus impossible à corriger. Une assertion hors version suffit à le lever, quelle que soit sa portée.
 
 - Le refus « subdivision abrogée » du noyau couvre aussi « sans objet ». Le détecteur exige la mention « Abrogé » dans la subdivision citée.
 

@@ -3,6 +3,7 @@ import { decouper, relever } from './fiche.ts'
 import {
   accorder,
   assembler,
+  assertionEntreeManquante,
   contenuDuTest,
   controlerTraduction,
   lireAlerte,
@@ -307,4 +308,37 @@ test('Une borne datée peut varier selon la date d’application dans la version
   expect(controlerTraduction(doublons, d, segments, mesures, false, version).map((e) => e.code)).toContain(
     'BORNE_SANS_TEST',
   )
+})
+
+test('les assertions des tests, commentaires et bornes de version ne couvrent pas les entrées', () => {
+  const fichier = `champ d'application Calcul:
+  assertion date_d_application >= |2008-05-01|
+  assertion date_d_application < |2026-01-01|
+  # assertion fin >= début
+champ d'application Autre:
+  assertion vrai
+#[test]
+champ d'application TestCalcul:
+  assertion cas.total = 0`
+  for (const phrase of [
+    "Assertion à écrire dans la traduction : la fin n'est pas antérieure au début.",
+    'Cohérence des entrées (assertions de la traduction) : D <= E.',
+    'Assertion de concordance : exiger d ≤ E.',
+    'Les dates antérieures sont rejetées par assertion de traduction.',
+    'La date n’est pas postérieure à la demande (assertion de cohérence).',
+    'Une durée négative reçue est une entrée invalide (assertion).',
+    'Assertions à écrire dans la traduction : montant ≥ 0.',
+  ]) {
+    const point = assertionEntreeManquante(`Avant. ${phrase} Après.`, fichier, 'Calcul')
+    expect(point?.message).toContain(`« ${phrase} »`)
+    expect(assertionEntreeManquante(phrase, fichier.replace('# assertion', 'assertion'), 'Calcul')).toBeNull()
+  }
+  for (const phrase of [
+    "Aucune autre assertion n'est nécessaire.",
+    "C'est la seule assertion, l'article ne fixe aucune durée à comparer.",
+    'L’assertion de version appartient au traducteur.',
+    'Assertions de concordance : date_d_application >= |2008-05-01|.',
+    'Pas d’assertion de cohérence sur les montants négatifs.',
+  ])
+    expect(assertionEntreeManquante(phrase, fichier, 'Calcul')).toBeNull()
 })

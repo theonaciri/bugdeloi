@@ -220,7 +220,9 @@ export function travailSurface(database: () => Db, apres: () => void = () => {})
       if (verdict.identite.role !== 'proposer') apres()
       const accuse =
         verdict.etat === 'accepte'
-          ? 'ACCEPTÉ.'
+          ? verdict.avertissement
+            ? `ACCEPTÉ. Point à relire : ${verdict.avertissement.message}\n`
+            : 'ACCEPTÉ.'
           : verdict.etat === 'deja_accepte'
             ? 'DÉJÀ ACCEPTÉ : ce dépôt était enregistré.'
             : verdict.etat === 'texte_change'

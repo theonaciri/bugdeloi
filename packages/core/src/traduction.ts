@@ -659,3 +659,40 @@ export function assembler(
     '',
   ].join('\n')
 }
+
+/** Ne retenir que les demandes explicites de la fiche. Les tests et les champs auxiliaires
+ * ne garantissent rien sur les entrées du champ principal. */
+export function assertionEntreeManquante(analyse: string, fichier: string, scope: string): Erreur | null {
+  const demande =
+    /assertions? (?:à écrire dans la traduction|de concordance|de cohérence|de la traduction)|rejetées? par assertion de traduction|entrée invalide \(assertion\)/i
+  const phrase = analyse
+    .split(/\n|(?<=[.!?])\s+/)
+    .find(
+      (p) =>
+        demande.test(p) &&
+        !/aucune|seule assertion|pas d['’]assertion|facultativ|optionnell/i.test(p) &&
+        /[<>≤≥]|antérieur|postérieur|négati|positi|entrée invalide/i.test(
+          p.replace(/date_d_application\s*(?:>=|<)\s*\|[\d-]+\|/g, ''),
+        ),
+    )
+  if (!phrase) return null
+
+  let principal = false
+  let trouve = false
+  for (const ligne of fichier.split('\n')) {
+    if (ligne.startsWith('```') || ligne.startsWith('#[test]')) principal = false
+    const code = ligne.replace(/#.*/, '').trim()
+    const champ = /^(déclaration )?champ d'application (\S+)\s*:$/.exec(code)
+    if (champ) principal = !champ[1] && champ[2] === scope
+    if (!principal) continue
+    trouve = true
+    if (/^assertion\b/.test(code) && !/^assertion\s+date_d_application\s*(?:>=|<)\s*\|[\d-]+\|$/.test(code))
+      return null
+  }
+  return trouve
+    ? {
+        code: 'ASSERTION_ENTREE_MANQUANTE',
+        message: `Le champ ${scope} ne contient aucune assertion d’entrée en dehors des bornes de version. La fiche demande « ${phrase.trim()} »`,
+      }
+    : null
+}
