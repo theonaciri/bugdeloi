@@ -1,0 +1,783 @@
+#### Article L7124-17|LEGIARTI000006904652
+
+Il est interdit aux père, mère, tuteurs ou employeurs, et généralement à toute personne ayant autorité sur un enfant ou en ayant la garde, de confier, à titre gratuit ou onéreux, leurs enfants, pupilles ou apprentis âgés de moins de seize ans aux personnes exerçant les professions mentionnées à l'article L. 7124-16. Il est également interdit aux intermédiaires ou agents de confier ou de faire confier ces enfants. Il est interdit à toute personne d'inciter des enfants âgés de moins de seize ans à quitter le domicile de leurs parents ou tuteurs pour suivre les personnes des activités et professions mentionnées à l'article L. 7124-16.
+
+Interface `InterdictionsConfiageEnfantsL7124_17@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IssueInterdictionL7124_17:
+  -- InterdictionÉtablie
+  -- InterdictionNonÉtablie
+  -- InterdictionÀQualifier
+
+déclaration énumération AnniversaireDu29FévrierL7124_17:
+  -- AnniversaireLe28Février
+  -- AnniversaireLe1erMars
+
+déclaration énumération LectureDestinataireIntermédiairesL7124_17:
+  -- ConditionDeDestinataireRequise
+  -- ConditionDeDestinataireNonRequise
+
+déclaration champ d'application InterdictionsConfiageEnfantsL7124_17:
+  entrée date_d_application contenu date
+  entrée date_de_naissance_de_l_enfant contenu optionnel de date
+  entrée appréciation_anniversaire_du_29_février contenu optionnel de AnniversaireDu29FévrierL7124_17
+  entrée auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant contenu booléen
+  entrée appréciation_autorité_sur_l_enfant_ou_garde contenu optionnel de booléen
+  entrée acte_de_confier_accompli contenu booléen
+  entrée destinataire_exerce_profession_l7124_16 contenu optionnel de booléen
+  entrée auteur_est_intermédiaire_ou_agent contenu booléen
+  entrée acte_de_confier_ou_faire_confier_accompli contenu booléen
+  entrée appréciation_condition_de_destinataire_pour_les_intermédiaires contenu optionnel de LectureDestinataireIntermédiairesL7124_17
+  entrée acte_d_incitation_à_quitter_le_domicile_accompli contenu booléen
+  entrée but_de_suivre_les_personnes_l7124_16 contenu optionnel de booléen
+  résultat issue_première_interdiction contenu IssueInterdictionL7124_17
+  résultat issue_deuxième_interdiction contenu IssueInterdictionL7124_17
+  résultat issue_troisième_interdiction contenu IssueInterdictionL7124_17
+  interne seuil_seize_ans_bas contenu date
+  interne seuil_seize_ans_haut contenu date
+  interne condition_auteur_première contenu optionnel de booléen
+  interne condition_moins_de_seize_ans contenu optionnel de booléen
+  interne condition_destinataire_intermédiaires contenu optionnel de booléen
+
+champ d'application InterdictionsConfiageEnfantsL7124_17:
+  # Article L7124-17, LEGIARTI000006904652 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7124-17, A1, A3 : Seize ans révolus : seuil bas (arrondi inférieur, anniversaire le 28 février pour un né un 29 février) et seuil haut (arrondi supérieur, 1er mars). Hors naissance bissextile les deux seuils coïncident avec le seizième anniversaire.
+  définition seuil_seize_ans_bas égal à
+    selon date_de_naissance_de_l_enfant sous forme
+    -- Présent contenu naissance : Date.ajout_arrondi_inférieur de naissance, 16 an
+    -- Absent : date_d_application
+
+  # Article L7124-17, A1, A3 : Seuil haut du seizième anniversaire (lecture 1er mars pour un né un 29 février).
+  définition seuil_seize_ans_haut égal à
+    selon date_de_naissance_de_l_enfant sous forme
+    -- Présent contenu naissance : Date.ajout_arrondi_supérieur de naissance, 16 an
+    -- Absent : date_d_application
+
+  # Article L7124-17, A1 : Auteur père, mère, tuteur ou employeur, ou généralement toute personne ayant autorité sur l'enfant ou en ayant la garde : A vrai suffit, A faux et appréciation inconnue laisse la condition inconnue.
+  définition condition_auteur_première égal à
+    si auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant alors Présent contenu vrai
+    sinon appréciation_autorité_sur_l_enfant_ou_garde
+
+  # Article L7124-17, A1, A2, A3 : Moins de seize ans à la date des faits ; naissance inconnue = condition inconnue ; sans lecture choisie pour un né un 29 février, le 28 février de l'année des seize ans reste à qualifier, les autres jours sont certains.
+  définition condition_moins_de_seize_ans égal à
+    selon date_de_naissance_de_l_enfant sous forme
+    -- Absent : Absent
+    -- Présent contenu naissance :
+      # Article L7124-17, A1, A2, A3 : Moins de seize ans à la date des faits ; naissance inconnue = condition inconnue ; sans lecture choisie pour un né un 29 février, le 28 février de l'année des seize ans reste à qualifier, les autres jours sont certains.
+      (selon appréciation_anniversaire_du_29_février sous forme
+       -- Présent contenu lecture :
+         (selon lecture sous forme
+          # Article L7124-17, A1, A2, A3 : Moins de seize ans à la date des faits ; naissance inconnue = condition inconnue ; sans lecture choisie pour un né un 29 février, le 28 février de l'année des seize ans reste à qualifier, les autres jours sont certains.
+          -- AnniversaireLe28Février : Présent contenu (date_d_application < seuil_seize_ans_bas)
+          -- AnniversaireLe1erMars : Présent contenu (date_d_application < seuil_seize_ans_haut))
+       -- Absent :
+         si date_d_application < seuil_seize_ans_bas alors Présent contenu vrai
+         sinon si date_d_application >= seuil_seize_ans_haut alors Présent contenu faux
+         sinon Absent)
+
+  # Article L7124-17, A2 : Condition de destinataire pour les intermédiaires : lecture non requise = condition retenue ; lecture requise = comme la première interdiction ; sans lecture, seul un destinataire exerçant une profession L7124-16 fait concorder les lectures.
+  définition condition_destinataire_intermédiaires égal à
+    selon appréciation_condition_de_destinataire_pour_les_intermédiaires sous forme
+    -- Présent contenu lecture :
+      (selon lecture sous forme
+       -- ConditionDeDestinataireNonRequise : Présent contenu vrai
+       # Article L7124-17, A2 : Condition de destinataire pour les intermédiaires : lecture non requise = condition retenue ; lecture requise = comme la première interdiction ; sans lecture, seul un destinataire exerçant une profession L7124-16 fait concorder les lectures.
+       -- ConditionDeDestinataireRequise : destinataire_exerce_profession_l7124_16)
+    -- Absent :
+      (selon destinataire_exerce_profession_l7124_16 sous forme
+       -- Présent contenu v : si v alors Présent contenu vrai sinon Absent
+       -- n'importe quel : Absent)
+
+  # Article L7124-17, A1 : Première interdiction : établie si auteur visé, acte de confier, moins de seize ans et destinataire L7124-16 sont tous établis ; non établie si l'un est écarté ; à qualifier sinon.
+  définition issue_première_interdiction égal à
+    si (non acte_de_confier_accompli)
+       ou condition_auteur_première = Présent contenu faux
+       ou condition_moins_de_seize_ans = Présent contenu faux
+       # Article L7124-17, A1 : Première interdiction : établie si auteur visé, acte de confier, moins de seize ans et destinataire L7124-16 sont tous établis ; non établie si l'un est écarté ; à qualifier sinon.
+       ou destinataire_exerce_profession_l7124_16 = Présent contenu faux
+    alors InterdictionNonÉtablie
+    sinon si acte_de_confier_accompli
+       et condition_auteur_première = Présent contenu vrai
+       et condition_moins_de_seize_ans = Présent contenu vrai
+       # Article L7124-17, A1 : Première interdiction : établie si auteur visé, acte de confier, moins de seize ans et destinataire L7124-16 sont tous établis ; non établie si l'un est écarté ; à qualifier sinon.
+       et destinataire_exerce_profession_l7124_16 = Présent contenu vrai
+    alors InterdictionÉtablie
+    sinon InterdictionÀQualifier
+
+  # Article L7124-17, A2 : Deuxième interdiction : intermédiaire ou agent, confier ou faire confier, moins de seize ans, et condition de destinataire selon la lecture retenue.
+  définition issue_deuxième_interdiction égal à
+    si (non auteur_est_intermédiaire_ou_agent)
+       ou (non acte_de_confier_ou_faire_confier_accompli)
+       ou condition_moins_de_seize_ans = Présent contenu faux
+       ou condition_destinataire_intermédiaires = Présent contenu faux
+    alors InterdictionNonÉtablie
+    sinon si auteur_est_intermédiaire_ou_agent
+       et acte_de_confier_ou_faire_confier_accompli
+       et condition_moins_de_seize_ans = Présent contenu vrai
+       et condition_destinataire_intermédiaires = Présent contenu vrai
+    alors InterdictionÉtablie
+    sinon InterdictionÀQualifier
+
+  # Article L7124-17, A3 : Troisième interdiction : inciter un enfant de moins de seize ans à quitter le domicile pour suivre les personnes L7124-16 ; but inconnu = à qualifier, but écarté = non établie.
+  définition issue_troisième_interdiction égal à
+    si (non acte_d_incitation_à_quitter_le_domicile_accompli)
+       ou condition_moins_de_seize_ans = Présent contenu faux
+       # Article L7124-17, A3 : Troisième interdiction : inciter un enfant de moins de seize ans à quitter le domicile pour suivre les personnes L7124-16 ; but inconnu = à qualifier, but écarté = non établie.
+       ou but_de_suivre_les_personnes_l7124_16 = Présent contenu faux
+    alors InterdictionNonÉtablie
+    sinon si acte_d_incitation_à_quitter_le_domicile_accompli
+       et condition_moins_de_seize_ans = Présent contenu vrai
+       # Article L7124-17, A3 : Troisième interdiction : inciter un enfant de moins de seize ans à quitter le domicile pour suivre les personnes L7124-16 ; but inconnu = à qualifier, but écarté = non établie.
+       et but_de_suivre_les_personnes_l7124_16 = Présent contenu vrai
+    alors InterdictionÉtablie
+    sinon InterdictionÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17TroisInterdictionsÉtablies:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17TroisInterdictionsÉtablies:
+  # Cas d'essai synthétique (Article L7124-17) : Enfant de 14 ans, tous les faits établis, destinataire L7124-16 : les deux lectures de la phrase 2 concordent.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17VeilleDesSeizeAns:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17VeilleDesSeizeAns:
+  # Cas d'essai synthétique (Article L7124-17) : Né le 2010-06-02, faits le 2026-06-01 : 15 ans révolus, encore moins de seize ans.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2010-06-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17JourDesSeizeAns:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17JourDesSeizeAns:
+  # Cas d'essai synthétique (Article L7124-17) : Né le 2010-06-01, faits le 2026-06-01 : seize ans révolus, borne franchie, aucune interdiction malgré des actes accomplis.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2010-06-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17LendemainDesSeizeAns:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17LendemainDesSeizeAns:
+  # Cas d'essai synthétique (Article L7124-17) : Né le 2010-05-31 : plus de seize ans.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2010-05-31|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17NaissanceInconnue:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17NaissanceInconnue:
+  # Cas d'essai synthétique (Article L7124-17) : Date de naissance absente, tout le reste établi : à qualifier, jamais établi.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÀQualifier))
+  assertion (cas.issue_première_interdiction = (InterdictionÀQualifier))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÀQualifier))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17NaissanceInconnueActesAbsents:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17NaissanceInconnueActesAbsents:
+  # Cas d'essai synthétique (Article L7124-17) : Aucun acte accompli : non établie malgré la naissance inconnue, l'exclusion décide.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à faux
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à faux
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à faux
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AutoritéInconnue:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AutoritéInconnue:
+  # Cas d'essai synthétique (Article L7124-17) : Ni père ni tuteur ni employeur, autorité ou garde inconnue : première à qualifier.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à faux
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionÀQualifier))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AutoritéÉcartée:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AutoritéÉcartée:
+  # Cas d'essai synthétique (Article L7124-17) : Ni père ni autorité ni garde : première non établie.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à faux
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Présent contenu faux
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AutoritéSeule:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AutoritéSeule:
+  # Cas d'essai synthétique (Article L7124-17) : Non père mais autorité établie : première établie (toute personne ayant autorité).
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à faux
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Présent contenu vrai
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17DestinataireHorsL712416LectureAbsente:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17DestinataireHorsL712416LectureAbsente:
+  # Cas d'essai synthétique (Article L7124-17) : Destinataire n'exerçant pas ces professions : première non établie ; deuxième à qualifier faute de lecture choisie.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu faux
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÀQualifier))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17DestinataireNonRequis:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17DestinataireNonRequis:
+  # Cas d'essai synthétique (Article L7124-17) : Lecture ConditionDeDestinataireNonRequise : deuxième établie même si le destinataire est hors L7124-16.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu faux
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Présent contenu ConditionDeDestinataireNonRequise
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17DestinataireRequisÉcarté:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17DestinataireRequisÉcarté:
+  # Cas d'essai synthétique (Article L7124-17) : Lecture ConditionDeDestinataireRequise et destinataire hors L7124-16 : deuxième non établie.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu faux
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Présent contenu ConditionDeDestinataireRequise
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17DestinataireInconnu:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17DestinataireInconnu:
+  # Cas d'essai synthétique (Article L7124-17) : Profession du destinataire inconnue : première et deuxième à qualifier.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Absent
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÀQualifier))
+  assertion (cas.issue_première_interdiction = (InterdictionÀQualifier))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17ButInconnu:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17ButInconnu:
+  # Cas d'essai synthétique (Article L7124-17) : Incitation établie mais but de suivre inconnu : troisième à qualifier.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÀQualifier))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17ButÉcarté:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17ButÉcarté:
+  # Cas d'essai synthétique (Article L7124-17) : But de suivre écarté : troisième non établie malgré l'incitation.
+  définition cas.date_d_application égal à |2026-06-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2012-03-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu faux
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29Février28Février2100SansLecture:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29Février28Février2100SansLecture:
+  # Cas d'essai synthétique (Article L7124-17) : Né le 2084-02-29, faits le 2100-02-28 (2100 non bissextile), sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2100-02-28|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2084-02-29|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÀQualifier))
+  assertion (cas.issue_première_interdiction = (InterdictionÀQualifier))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÀQualifier))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29FévrierLecture28Février:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29FévrierLecture28Février:
+  # Cas d'essai synthétique (Article L7124-17) : Même cas, anniversaire le 28 février : seize ans révolus, non établie.
+  définition cas.date_d_application égal à |2100-02-28|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2084-02-29|
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireLe28Février
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29FévrierLecture1erMars:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29FévrierLecture1erMars:
+  # Cas d'essai synthétique (Article L7124-17) : Même cas, anniversaire le 1er mars : encore 15 ans le 28 février, établie.
+  définition cas.date_d_application égal à |2100-02-28|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2084-02-29|
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu AnniversaireLe1erMars
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29FévrierVeilleCommune:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29FévrierVeilleCommune:
+  # Cas d'essai synthétique (Article L7124-17) : Le 2100-02-27 les deux lectures donnent 15 ans : établie sans lecture choisie.
+  définition cas.date_d_application égal à |2100-02-27|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2084-02-29|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29Février1erMarsCommun:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17NéUn29Février1erMarsCommun:
+  # Cas d'essai synthétique (Article L7124-17) : Le 2100-03-01 les deux lectures donnent 16 ans : non établie sans lecture choisie.
+  définition cas.date_d_application égal à |2100-03-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |2084-02-29|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_deuxième_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_première_interdiction = (InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (InterdictionNonÉtablie))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveuglePremiereEtablieMineur:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveuglePremiereEtablieMineur:
+  # Cas d'essai synthétique (Article L7124-17) : Père, acte de confier, enfant de 15 ans au 2008-05-01, destinataire exerçant une profession : première interdiction établie ; deuxième et troisième non établies faute d'intermédiaire et d'incitation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à faux
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à faux
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à faux
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionÉtablie))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleSeizeAnsRevolusBorne:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleSeizeAnsRevolusBorne:
+  # Cas d'essai synthétique (Article L7124-17) : Né le 1992-05-01 : seize ans révolus au 2008-05-01, plus mineur : la première interdiction n'est pas établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-01|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à faux
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à faux
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à faux
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDestinataireNonExercant:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDestinataireNonExercant:
+  # Cas d'essai synthétique (Article L7124-17) : Destinataire n'exerçant pas une profession de L. 7124-16 : la première interdiction n'est pas établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu faux
+  définition cas.auteur_est_intermédiaire_ou_agent égal à faux
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à faux
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à faux
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDestinataireInconnu:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDestinataireInconnu:
+  # Cas d'essai synthétique (Article L7124-17) : Destinataire inconnu, les autres conditions de la première interdiction établies : à qualifier, jamais non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à vrai
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Absent
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Absent
+  définition cas.auteur_est_intermédiaire_ou_agent égal à faux
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à faux
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à faux
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionÀQualifier))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDeuxiemeNonRequiseEtablie:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDeuxiemeNonRequiseEtablie:
+  # Cas d'essai synthétique (Article L7124-17) : Intermédiaire qui confie un enfant de 15 ans, lecture sans condition de destinataire : deuxième interdiction établie ; l'auteur n'est pas parent, première non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à faux
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Présent contenu faux
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Absent
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Présent contenu LectureDestinataireIntermédiairesL7124_17.ConditionDeDestinataireNonRequise
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à faux
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDeuxiemeRequiseDestinataireFaux:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDeuxiemeRequiseDestinataireFaux:
+  # Cas d'essai synthétique (Article L7124-17) : Lecture avec condition de destinataire, destinataire n'exerçant pas : deuxième interdiction non établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à faux
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Présent contenu faux
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu faux
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Présent contenu LectureDestinataireIntermédiairesL7124_17.ConditionDeDestinataireRequise
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à faux
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDeuxiemeRequiseDestinataireVrai:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleDeuxiemeRequiseDestinataireVrai:
+  # Cas d'essai synthétique (Article L7124-17) : Lecture avec condition de destinataire, destinataire exerçant : deuxième interdiction établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à faux
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Présent contenu faux
+  définition cas.acte_de_confier_accompli égal à vrai
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Présent contenu vrai
+  définition cas.auteur_est_intermédiaire_ou_agent égal à vrai
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à vrai
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Présent contenu LectureDestinataireIntermédiairesL7124_17.ConditionDeDestinataireRequise
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à faux
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleTroisiemeEtablie:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleTroisiemeEtablie:
+  # Cas d'essai synthétique (Article L7124-17) : Incitation à quitter le domicile d'un enfant de 15 ans pour suivre des personnes de L. 7124-16 : troisième interdiction établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à faux
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Présent contenu faux
+  définition cas.acte_de_confier_accompli égal à faux
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Absent
+  définition cas.auteur_est_intermédiaire_ou_agent égal à faux
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à faux
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Présent contenu vrai
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionÉtablie))
+
+#[test]
+déclaration champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleTroisiemeButInconnu:
+  cas champ d'application InterdictionsConfiageEnfantsL7124_17
+
+champ d'application TestInterdictionsConfiageEnfantsL7124_17AveugleTroisiemeButInconnu:
+  # Cas d'essai synthétique (Article L7124-17) : Incitation accomplie et enfant mineur, but inconnu : troisième interdiction à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_naissance_de_l_enfant égal à Présent contenu |1992-05-02|
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  définition cas.auteur_est_père_mère_tuteur_ou_employeur_de_l_enfant égal à faux
+  définition cas.appréciation_autorité_sur_l_enfant_ou_garde égal à Présent contenu faux
+  définition cas.acte_de_confier_accompli égal à faux
+  définition cas.destinataire_exerce_profession_l7124_16 égal à Absent
+  définition cas.auteur_est_intermédiaire_ou_agent égal à faux
+  définition cas.acte_de_confier_ou_faire_confier_accompli égal à faux
+  définition cas.appréciation_condition_de_destinataire_pour_les_intermédiaires égal à Absent
+  définition cas.acte_d_incitation_à_quitter_le_domicile_accompli égal à vrai
+  définition cas.but_de_suivre_les_personnes_l7124_16 égal à Absent
+  assertion (cas.issue_première_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_deuxième_interdiction = (IssueInterdictionL7124_17.InterdictionNonÉtablie))
+  assertion (cas.issue_troisième_interdiction = (IssueInterdictionL7124_17.InterdictionÀQualifier))
+
+```

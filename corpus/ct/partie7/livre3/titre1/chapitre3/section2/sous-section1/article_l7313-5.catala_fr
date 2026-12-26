@@ -1,0 +1,147 @@
+#### Article L7313-5|LEGIARTI000006904724
+
+Le contrat de travail peut comporter une période d'essai dont la durée ne peut être supérieure à trois mois.
+
+Interface `PériodeEssaiVRP@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PériodeEssaiVRPConformité:
+  -- PériodeEssaiAbsente
+  -- PériodeEssaiConforme
+  -- PériodeEssaiExcessive
+
+déclaration champ d'application PériodeEssaiVRP:
+  entrée date_d_application contenu date
+  entrée durée_de_la_période_d_essai contenu optionnel de durée
+  résultat durée_maximale contenu durée
+  résultat conformité contenu PériodeEssaiVRPConformité
+
+champ d'application PériodeEssaiVRP:
+  # Article L7313-5, LEGIARTI000006904724 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7313-5, A1 : La durée maximale de la période d'essai est de trois mois.
+  définition durée_maximale égal à 3 mois
+
+  # Article L7313-5, A1 : Pas de période d'essai stipulée : absente. Durée au plus égale à trois mois : conforme, l'égalité étant permise car le texte interdit seulement une durée supérieure. Durée strictement supérieure à trois mois : excessive.
+  définition conformité égal à
+    selon durée_de_la_période_d_essai sous forme
+    -- Absent : PériodeEssaiAbsente
+    -- Présent contenu durée_stipulée :
+      # Article L7313-5, A1 : Pas de période d'essai stipulée : absente. Durée au plus égale à trois mois : conforme, l'égalité étant permise car le texte interdit seulement une durée supérieure. Durée strictement supérieure à trois mois : excessive.
+      si durée_stipulée <= 3 mois alors PériodeEssaiConforme sinon PériodeEssaiExcessive
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPAucunePériodeDEssai:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPAucunePériodeDEssai:
+  # Cas d'essai synthétique (Article L7313-5) : Le contrat peut ne pas comporter de période d'essai : absente, maximum trois mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_la_période_d_essai égal à Absent
+  assertion (cas.conformité = (PériodeEssaiAbsente))
+  assertion (cas.durée_maximale = (3 mois))
+
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPUnMois:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPUnMois:
+  # Cas d'essai synthétique (Article L7313-5) : Un mois est inférieur au maximum de trois mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_la_période_d_essai égal à Présent contenu 1 mois
+  assertion (cas.conformité = (PériodeEssaiConforme))
+  assertion (cas.durée_maximale = (3 mois))
+
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPDeuxMois:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPDeuxMois:
+  # Cas d'essai synthétique (Article L7313-5) : Deux mois sont sous le maximum de trois mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_la_période_d_essai égal à Présent contenu 2 mois
+  assertion (cas.conformité = (PériodeEssaiConforme))
+
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPExactementTroisMois:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPExactementTroisMois:
+  # Cas d'essai synthétique (Article L7313-5) : Le texte interdit une durée supérieure à trois mois : l'égalité est permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_la_période_d_essai égal à Présent contenu 3 mois
+  assertion (cas.conformité = (PériodeEssaiConforme))
+
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPQuatreMois:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPQuatreMois:
+  # Cas d'essai synthétique (Article L7313-5) : Quatre mois dépassent le maximum de trois mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_la_période_d_essai égal à Présent contenu 4 mois
+  assertion (cas.conformité = (PériodeEssaiExcessive))
+
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPDuréeNulleStipulée:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPDuréeNulleStipulée:
+  # Cas d'essai synthétique (Article L7313-5) : Une durée stipulée de zéro jour n'excède pas le maximum ; elle se distingue de l'absence.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.durée_de_la_période_d_essai égal à Présent contenu 0 jour
+  assertion (cas.conformité = (PériodeEssaiConforme))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPAveugleSansPeriodeDEssai:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPAveugleSansPeriodeDEssai:
+  # Cas d'essai synthétique (Article L7313-5) : Le contrat ne comporte pas de période d'essai : l'article n'a rien à contrôler, la conformité est « absente ».
+  définition cas.date_d_application égal à |2024-01-01|
+  définition cas.durée_de_la_période_d_essai égal à Absent
+  assertion (cas.durée_maximale = (3 mois))
+  assertion (cas.conformité = (PériodeEssaiAbsente))
+
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPAveugleDeuxMoisConforme:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPAveugleDeuxMoisConforme:
+  # Cas d'essai synthétique (Article L7313-5) : Une période de deux mois ne dépasse pas trois mois : conforme.
+  définition cas.date_d_application égal à |2024-01-01|
+  définition cas.durée_de_la_période_d_essai égal à Présent contenu 2 mois
+  assertion (cas.durée_maximale = (3 mois))
+  assertion (cas.conformité = (PériodeEssaiConforme))
+
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPAveugleTroisMoisExactementConforme:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPAveugleTroisMoisExactementConforme:
+  # Cas d'essai synthétique (Article L7313-5) : Une période de trois mois est égale au maximum : « ne peut être supérieure » laisse la borne permise, donc conforme.
+  définition cas.date_d_application égal à |2024-01-01|
+  définition cas.durée_de_la_période_d_essai égal à Présent contenu 3 mois
+  assertion (cas.durée_maximale = (3 mois))
+  assertion (cas.conformité = (PériodeEssaiConforme))
+
+#[test]
+déclaration champ d'application TestPériodeEssaiVRPAveugleQuatreMoisExcessive:
+  cas champ d'application PériodeEssaiVRP
+
+champ d'application TestPériodeEssaiVRPAveugleQuatreMoisExcessive:
+  # Cas d'essai synthétique (Article L7313-5) : Une période de quatre mois dépasse le maximum de trois mois : excessive.
+  définition cas.date_d_application égal à |2024-01-01|
+  définition cas.durée_de_la_période_d_essai égal à Présent contenu 4 mois
+  assertion (cas.durée_maximale = (3 mois))
+  assertion (cas.conformité = (PériodeEssaiExcessive))
+
+```

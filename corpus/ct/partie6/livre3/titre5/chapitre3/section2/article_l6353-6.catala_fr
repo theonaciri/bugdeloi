@@ -1,0 +1,773 @@
+#### Article L6353-6|LEGIARTI000006904416
+
+Aucune somme ne peut être exigée du stagiaire avant l'expiration du délai de rétractation prévu à l'article L. 6353-5. Il ne peut être payé à l'expiration de ce délai une somme supérieure à 30 % du prix convenu. Le solde donne lieu à échelonnement des paiements au fur et à mesure du déroulement de l'action de formation.
+
+Interface `PaiementsContratFormationL6353_6@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PaiementsContratFormationL6353_6NatureDeLaSomme:
+  -- Exigence
+  -- Paiement
+
+déclaration structure PaiementsContratFormationL6353_6SommeAuStagiaire:
+  donnée identifiant contenu entier
+  donnée date_de_la_somme contenu date
+  donnée montant contenu argent
+  donnée nature contenu PaiementsContratFormationL6353_6NatureDeLaSomme
+
+déclaration énumération PaiementsContratFormationL6353_6BaseDuPlafond:
+  -- PlafondSurLeCumulPayé
+  -- PlafondSurChaqueSommePayée
+  -- LectureNonQualifiée
+
+déclaration énumération PaiementsContratFormationL6353_6AppréciationÉchelonnement:
+  -- ConformeAuDéroulement
+  -- NonConformeAuDéroulement
+  -- NonQualifiée
+
+déclaration énumération PaiementsContratFormationL6353_6Issue:
+  -- ExigenceAvantExpiration
+  -- DépassementDuPlafondInitial
+  -- PlafondÀQualifier
+  -- ÉchelonnementNonConforme
+  -- ÉchelonnementÀQualifier
+  -- Conforme
+
+déclaration champ d'application PaiementsContratFormationL6353_6:
+  entrée date_d_application contenu date
+  entrée prix_convenu contenu argent
+  entrée date_d_expiration_du_délai_de_rétractation contenu date
+  entrée sommes contenu liste de PaiementsContratFormationL6353_6SommeAuStagiaire
+  entrée lecture_du_plafond_initial contenu PaiementsContratFormationL6353_6BaseDuPlafond
+  entrée appréciation_échelonnement_du_solde contenu PaiementsContratFormationL6353_6AppréciationÉchelonnement
+  résultat plafond_initial contenu argent
+  résultat cumul_payé_à_l_expiration contenu argent
+  résultat dépassement_du_plafond_initial contenu optionnel de argent
+  résultat solde_à_l_expiration contenu argent
+  résultat solde_restant_dû contenu argent
+  résultat exigences_avant_expiration contenu liste de entier
+  résultat issue contenu PaiementsContratFormationL6353_6Issue
+  interne plus_grande_somme_payée contenu argent
+  interne dépassement_cumul contenu argent
+  interne dépassement_chaque_somme contenu argent
+  interne total_payé contenu argent
+
+champ d'application PaiementsContratFormationL6353_6:
+  # Article L6353-6, LEGIARTI000006904416 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6353-6, A2 : Plafond initial de 30 % du prix convenu.
+  définition plafond_initial égal à
+    prix_convenu * 0,30
+
+  # Article L6353-6, A2 : Cumul des paiements datés au plus tard le jour de l'expiration du délai.
+  définition cumul_payé_à_l_expiration égal à
+    Argent.somme de (transforme chaque s parmi sommes en (si s.nature = Paiement et s.date_de_la_somme <= date_d_expiration_du_délai_de_rétractation alors s.montant sinon 0 €))
+
+  # Article L6353-6, A2 : Plus grande somme payée au plus tard à l'expiration, pour la lecture par somme.
+  définition plus_grande_somme_payée égal à
+    Argent.somme de (transforme chaque s parmi sommes en
+      (si s.nature = Paiement et s.date_de_la_somme <= date_d_expiration_du_délai_de_rétractation
+          et non (existe t parmi sommes tel que t.nature = Paiement et t.date_de_la_somme <= date_d_expiration_du_délai_de_rétractation
+            et (t.montant > s.montant ou (t.montant = s.montant et t.identifiant < s.identifiant)))
+       # Article L6353-6, A2 : Plus grande somme payée au plus tard à l'expiration, pour la lecture par somme.
+       alors s.montant sinon 0 €))
+
+  # Article L6353-6, A2 : Dépassement sous la lecture du cumul payé, planché à zéro.
+  définition dépassement_cumul égal à
+    Argent.positif de (cumul_payé_à_l_expiration - plafond_initial)
+
+  # Article L6353-6, A2 : Dépassement sous la lecture de chaque somme payée, planché à zéro.
+  définition dépassement_chaque_somme égal à
+    Argent.positif de (plus_grande_somme_payée - plafond_initial)
+
+  # Article L6353-6, A2 : Dépassement selon la lecture choisie ; lecture non qualifiée, valeur commune si les lectures concordent, absent si elles divergent.
+  définition dépassement_du_plafond_initial égal à
+    si lecture_du_plafond_initial = PlafondSurLeCumulPayé alors Présent contenu dépassement_cumul
+    sinon si lecture_du_plafond_initial = PlafondSurChaqueSommePayée alors Présent contenu dépassement_chaque_somme
+    sinon si dépassement_cumul = dépassement_chaque_somme alors Présent contenu dépassement_cumul
+    sinon Absent
+
+  # Article L6353-6, A3 : Solde à l'expiration : prix moins cumul payé, planché à zéro.
+  définition solde_à_l_expiration égal à
+    Argent.positif de (prix_convenu - cumul_payé_à_l_expiration)
+
+  # Article L6353-6, A3 : Total de tous les paiements, toutes dates.
+  définition total_payé égal à
+    Argent.somme de (transforme chaque s parmi sommes en (si s.nature = Paiement alors s.montant sinon 0 €))
+
+  # Article L6353-6, A3 : Solde restant dû : prix moins total payé, planché à zéro.
+  définition solde_restant_dû égal à
+    Argent.positif de (prix_convenu - total_payé)
+
+  # Article L6353-6, A1 : Aucune somme exigée avant l'expiration du délai de rétractation, dernier jour inclus : identifiants des exigences datées au plus tard ce jour.
+  définition exigences_avant_expiration égal à
+    transforme chaque s parmi (liste de s parmi sommes tel que s.nature = Exigence et s.date_de_la_somme <= date_d_expiration_du_délai_de_rétractation) en s.identifiant
+
+  # Article L6353-6, A1, A2, A3 : Issue par priorité : exigence avant expiration, dépassement établi, plafond à qualifier, échelonnement du solde non conforme ou à qualifier, sinon conforme.
+  définition issue égal à
+    si nombre de exigences_avant_expiration > 0 alors ExigenceAvantExpiration
+    sinon si (selon dépassement_du_plafond_initial sous forme -- Présent contenu m : m > 0 € -- Absent : faux) alors DépassementDuPlafondInitial
+    sinon si dépassement_du_plafond_initial = Absent alors PlafondÀQualifier
+    # Article L6353-6, A1, A2, A3 : Issue par priorité : exigence avant expiration, dépassement établi, plafond à qualifier, échelonnement du solde non conforme ou à qualifier, sinon conforme.
+    sinon si solde_à_l_expiration > 0 € et appréciation_échelonnement_du_solde = NonConformeAuDéroulement alors ÉchelonnementNonConforme
+    sinon si solde_à_l_expiration > 0 € et appréciation_échelonnement_du_solde = NonQualifiée alors ÉchelonnementÀQualifier
+    sinon Conforme
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6ListeVideConforme:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6ListeVideConforme:
+  # Cas d'essai synthétique (Article L6353-6) : Aucune somme : plafond 300, solde entier, conforme si échelonnement conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à []
+  définition cas.lecture_du_plafond_initial égal à LectureNonQualifiée
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (Conforme))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (1 000 €))
+  assertion (cas.solde_à_l_expiration = (1 000 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (0 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6ListeVideÉchelonnementInconnu:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6ListeVideÉchelonnementInconnu:
+  # Cas d'essai synthétique (Article L6353-6) : Solde positif et échelonnement non qualifié : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à []
+  définition cas.lecture_du_plafond_initial égal à LectureNonQualifiée
+  définition cas.appréciation_échelonnement_du_solde égal à NonQualifiée
+  assertion (cas.issue = (ÉchelonnementÀQualifier))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (1 000 €))
+  assertion (cas.solde_à_l_expiration = (1 000 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (0 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6ExigenceAvantExpiration:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6ExigenceAvantExpiration:
+  # Cas d'essai synthétique (Article L6353-6) : Exigence la veille du dernier jour : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-29| -- montant: 300 € -- nature: Exigence }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (ExigenceAvantExpiration))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (1 000 €))
+  assertion (cas.solde_à_l_expiration = (1 000 €))
+  assertion (cas.exigences_avant_expiration = ([1]))
+  assertion (cas.cumul_payé_à_l_expiration = (0 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6ExigenceDernierJourDuDélai:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6ExigenceDernierJourDuDélai:
+  # Cas d'essai synthétique (Article L6353-6) : Exigence le dernier jour du délai : encore avant l'expiration, interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 7 -- date_de_la_somme: |2024-03-01| -- montant: 300 € -- nature: Exigence }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (ExigenceAvantExpiration))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (1 000 €))
+  assertion (cas.solde_à_l_expiration = (1 000 €))
+  assertion (cas.exigences_avant_expiration = ([7]))
+  assertion (cas.cumul_payé_à_l_expiration = (0 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6ExigenceLendemainEt30PourCentExact:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6ExigenceLendemainEt30PourCentExact:
+  # Cas d'essai synthétique (Article L6353-6) : Exigence après expiration licite ; paiement exactement 30 % : pas de dépassement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 3 -- date_de_la_somme: |2024-03-02| -- montant: 700 € -- nature: Exigence }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 4 -- date_de_la_somme: |2024-03-01| -- montant: 300 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (Conforme))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (700 €))
+  assertion (cas.solde_à_l_expiration = (700 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (300 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6Paiement301Dépassement1:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6Paiement301Dépassement1:
+  # Cas d'essai synthétique (Article L6353-6) : Un euro au-dessus du plafond : dépassement d'un euro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 301 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (DépassementDuPlafondInitial))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (699 €))
+  assertion (cas.solde_à_l_expiration = (699 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (301 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 1 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6DeuxPaiementsLectureCumul:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6DeuxPaiementsLectureCumul:
+  # Cas d'essai synthétique (Article L6353-6) : 200+200 en cumul dépassent 300 de 100.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 200 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-03-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (DépassementDuPlafondInitial))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (600 €))
+  assertion (cas.solde_à_l_expiration = (600 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (400 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 100 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6DeuxPaiementsLectureChaqueSomme:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6DeuxPaiementsLectureChaqueSomme:
+  # Cas d'essai synthétique (Article L6353-6) : Chaque somme sous 300 : aucun dépassement sous cette lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 200 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-03-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurChaqueSommePayée
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (Conforme))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (600 €))
+  assertion (cas.solde_à_l_expiration = (600 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (400 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6DeuxPaiementsLectureNonQualifiée:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6DeuxPaiementsLectureNonQualifiée:
+  # Cas d'essai synthétique (Article L6353-6) : Lectures divergentes sans choix : dépassement absent, plafond à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 200 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-03-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à LectureNonQualifiée
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (PlafondÀQualifier))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (600 €))
+  assertion (cas.solde_à_l_expiration = (600 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (400 €))
+  assertion (cas.dépassement_du_plafond_initial = (Absent))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6PaiementAnticipéCompteAuCumul:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6PaiementAnticipéCompteAuCumul:
+  # Cas d'essai synthétique (Article L6353-6) : Paiement avant expiration compté dans le cumul à l'expiration ; lectures concordantes à zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-15| -- montant: 100 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-03-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à LectureNonQualifiée
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (Conforme))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (700 €))
+  assertion (cas.solde_à_l_expiration = (700 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (300 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6PaiementAprèsExpirationHorsPlafond:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6PaiementAprèsExpirationHorsPlafond:
+  # Cas d'essai synthétique (Article L6353-6) : Paiement du solde après expiration : hors plafond, réduit le solde restant.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 300 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-03-15| -- montant: 500 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (Conforme))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (200 €))
+  assertion (cas.solde_à_l_expiration = (700 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (300 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6TropPayéSoldeZéro:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6TropPayéSoldeZéro:
+  # Cas d'essai synthétique (Article L6353-6) : Paiements au-delà du prix : solde restant planché à zéro.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 300 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-03-15| -- montant: 900 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (Conforme))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (0 €))
+  assertion (cas.solde_à_l_expiration = (700 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (300 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6ÉchelonnementNonConforme:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6ÉchelonnementNonConforme:
+  # Cas d'essai synthétique (Article L6353-6) : Solde positif échelonné non conformément au déroulement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 300 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à NonConformeAuDéroulement
+  assertion (cas.issue = (ÉchelonnementNonConforme))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (700 €))
+  assertion (cas.solde_à_l_expiration = (700 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (300 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6PrixNul:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6PrixNul:
+  # Cas d'essai synthétique (Article L6353-6) : Prix nul : aucun solde, échelonnement sans objet, conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 0 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à []
+  définition cas.lecture_du_plafond_initial égal à LectureNonQualifiée
+  définition cas.appréciation_échelonnement_du_solde égal à NonQualifiée
+  assertion (cas.issue = (Conforme))
+  assertion (cas.plafond_initial = (0 €))
+  assertion (cas.solde_restant_dû = (0 €))
+  assertion (cas.solde_à_l_expiration = (0 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (0 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6ExigenceEtDépassementPriorité:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6ExigenceEtDépassementPriorité:
+  # Cas d'essai synthétique (Article L6353-6) : Exigence avant expiration et dépassement : l'exigence l'emporte dans l'issue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-02-20| -- montant: 400 € -- nature: Exigence }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 400 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (ExigenceAvantExpiration))
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.solde_restant_dû = (600 €))
+  assertion (cas.solde_à_l_expiration = (600 €))
+  assertion (cas.exigences_avant_expiration = ([2]))
+  assertion (cas.cumul_payé_à_l_expiration = (400 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 100 €))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6PlafondPrix333:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6PlafondPrix333:
+  # Cas d'essai synthétique (Article L6353-6) : 30 % de 333 € vaut 99,90 €, payé exactement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 333 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 99,90 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.issue = (Conforme))
+  assertion (cas.plafond_initial = (99,90 €))
+  assertion (cas.solde_restant_dû = (233,10 €))
+  assertion (cas.solde_à_l_expiration = (233,10 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.cumul_payé_à_l_expiration = (99,90 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleCourantConforme:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleCourantConforme:
+  # Cas d'essai synthétique (Article L6353-6) : Un paiement de 200 € avant expiration sur 1 000 € : plafond 300 €, pas de dépassement, solde 800 € à échelonner, conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.plafond_initial = (300 €))
+  assertion (cas.cumul_payé_à_l_expiration = (200 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+  assertion (cas.solde_à_l_expiration = (800 €))
+  assertion (cas.solde_restant_dû = (800 €))
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.issue = (Conforme))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveuglePlafondExact30Pourcent:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveuglePlafondExact30Pourcent:
+  # Cas d'essai synthétique (Article L6353-6) : Paiement égal à 30 % du prix : l'égalité n'est pas un dépassement, issue conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 300 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+  assertion (cas.solde_à_l_expiration = (700 €))
+  assertion (cas.issue = (Conforme))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveuglePlafondUnCentimeAuDessus:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveuglePlafondUnCentimeAuDessus:
+  # Cas d'essai synthétique (Article L6353-6) : Paiement supérieur de 1 centime au plafond : dépassement établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 300,01 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0,01 €))
+  assertion (cas.issue = (DépassementDuPlafondInitial))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveuglePaiementJourExpirationCompte:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveuglePaiementJourExpirationCompte:
+  # Cas d'essai synthétique (Article L6353-6) : Un paiement daté du jour de l'expiration compte dans le paiement à l'expiration : 400 €, dépassement de 100 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 400 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.cumul_payé_à_l_expiration = (400 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 100 €))
+  assertion (cas.issue = (DépassementDuPlafondInitial))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveuglePaiementLendemainExclu:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveuglePaiementLendemainExclu:
+  # Cas d'essai synthétique (Article L6353-6) : Un paiement daté du lendemain de l'expiration n'est pas un paiement à l'expiration : cumul nul, il reste dû après.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-02| -- montant: 400 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.cumul_payé_à_l_expiration = (0 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+  assertion (cas.solde_restant_dû = (600 €))
+  assertion (cas.issue = (Conforme))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleLectureCumulDeuxPaiements:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleLectureCumulDeuxPaiements:
+  # Cas d'essai synthétique (Article L6353-6) : Deux paiements de 200 € : lecture du cumul, 400 € pour un plafond de 300 €, dépassement de 100 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 100 €))
+  assertion (cas.issue = (DépassementDuPlafondInitial))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleLectureChaqueSommeDeuxPaiements:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleLectureChaqueSommeDeuxPaiements:
+  # Cas d'essai synthétique (Article L6353-6) : Mêmes deux paiements de 200 €, lecture « chaque somme » : aucun paiement isolé ne dépasse 300 €, conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurChaqueSommePayée
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+  assertion (cas.issue = (Conforme))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleLectureNonChoisieDivergente:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleLectureNonChoisieDivergente:
+  # Cas d'essai synthétique (Article L6353-6) : Deux paiements de 200 €, lecture non choisie : les lectures divergent (100 € contre 0 €), donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à LectureNonQualifiée
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.dépassement_du_plafond_initial = (Absent))
+  assertion (cas.issue = (PlafondÀQualifier))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleLectureNonChoisieConcordante:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleLectureNonChoisieConcordante:
+  # Cas d'essai synthétique (Article L6353-6) : Un seul paiement de 200 €, lecture non choisie : les deux lectures donnent 0 €, le résultat est ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à LectureNonQualifiée
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+  assertion (cas.issue = (Conforme))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleExigenceJourExpiration:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleExigenceJourExpiration:
+  # Cas d'essai synthétique (Article L6353-6) : Une exigence de 300 € datée du dernier jour du délai est faite avant l'expiration : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-01| -- montant: 300 € -- nature: Exigence }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.exigences_avant_expiration = ([1]))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+  assertion (cas.issue = (ExigenceAvantExpiration))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleExigenceLendemain:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleExigenceLendemain:
+  # Cas d'essai synthétique (Article L6353-6) : Une exigence datée du lendemain de l'expiration n'est pas avant l'expiration : pas d'exigence fautive, issue conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-03-02| -- montant: 300 € -- nature: Exigence }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.exigences_avant_expiration = ([]))
+  assertion (cas.issue = (Conforme))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleExigenceVeille:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleExigenceVeille:
+  # Cas d'essai synthétique (Article L6353-6) : Une exigence datée de la veille de l'expiration est faite avant l'expiration : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-29| -- montant: 300 € -- nature: Exigence }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.exigences_avant_expiration = ([1]))
+  assertion (cas.issue = (ExigenceAvantExpiration))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleExigencesOrdreDeListe:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleExigencesOrdreDeListe:
+  # Cas d'essai synthétique (Article L6353-6) : Deux exigences fautives : les identifiants suivent l'ordre de la liste, pas celui des dates.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 7 -- date_de_la_somme: |2024-02-20| -- montant: 100 € -- nature: Exigence }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 3 -- date_de_la_somme: |2024-02-10| -- montant: 100 € -- nature: Exigence }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.exigences_avant_expiration = ([7; 3]))
+  assertion (cas.issue = (ExigenceAvantExpiration))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleSoldeNulDepassement:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleSoldeNulDepassement:
+  # Cas d'essai synthétique (Article L6353-6) : Un paiement de 1 000 € à l'expiration : le solde est nul, le dépassement de 700 € l'emporte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 1 000 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.solde_à_l_expiration = (0 €))
+  assertion (cas.solde_restant_dû = (0 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 700 €))
+  assertion (cas.issue = (DépassementDuPlafondInitial))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleTropPaye:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleTropPaye:
+  # Cas d'essai synthétique (Article L6353-6) : Un paiement de 1 200 € sur 1 000 € : le reste dû reste à 0 €, le dépassement est de 900 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 1 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.solde_restant_dû = (0 €))
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 900 €))
+  assertion (cas.issue = (DépassementDuPlafondInitial))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveuglePrixNulListeVide:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveuglePrixNulListeVide:
+  # Cas d'essai synthétique (Article L6353-6) : Prix nul, aucune somme : plafond et solde nuls, rien n'est exigé ni dû, issue conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 0 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à []
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.plafond_initial = (0 €))
+  assertion (cas.solde_à_l_expiration = (0 €))
+  assertion (cas.issue = (Conforme))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleListeVideEchelonnementNonQualifie:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleListeVideEchelonnementNonQualifie:
+  # Cas d'essai synthétique (Article L6353-6) : Aucune somme, prix de 1 000 €, échelonnement non qualifié : le solde de 1 000 € est à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à []
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à NonQualifiée
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 0 €))
+  assertion (cas.solde_à_l_expiration = (1 000 €))
+  assertion (cas.issue = (ÉchelonnementÀQualifier))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleEchelonnementNonConforme:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleEchelonnementNonConforme:
+  # Cas d'essai synthétique (Article L6353-6) : Paiement de 200 €, plafond respecté, solde de 800 € échelonné hors du déroulement : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à NonConformeAuDéroulement
+  assertion (cas.issue = (ÉchelonnementNonConforme))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleDepassementPrimeSurEchelonnement:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleDepassementPrimeSurEchelonnement:
+  # Cas d'essai synthétique (Article L6353-6) : Paiement de 400 € : le dépassement établi l'emporte sur un échelonnement non qualifié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 400 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à NonQualifiée
+  assertion (cas.dépassement_du_plafond_initial = (Présent contenu 100 €))
+  assertion (cas.issue = (DépassementDuPlafondInitial))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveuglePlafondAQualifierPrimeSurEchelonnement:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveuglePlafondAQualifierPrimeSurEchelonnement:
+  # Cas d'essai synthétique (Article L6353-6) : Lectures divergentes et échelonnement non qualifié : le plafond à qualifier l'emporte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-02-01| -- montant: 200 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à LectureNonQualifiée
+  définition cas.appréciation_échelonnement_du_solde égal à NonQualifiée
+  assertion (cas.dépassement_du_plafond_initial = (Absent))
+  assertion (cas.issue = (PlafondÀQualifier))
+
+#[test]
+déclaration champ d'application TestPaiementsContratFormationL6353_6AveugleExigencePrimeSurDepassement:
+  cas champ d'application PaiementsContratFormationL6353_6
+
+champ d'application TestPaiementsContratFormationL6353_6AveugleExigencePrimeSurDepassement:
+  # Cas d'essai synthétique (Article L6353-6) : Une exigence fautive et un dépassement établi : l'exigence l'emporte, première condition du tableau.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.prix_convenu égal à 1 000 €
+  définition cas.date_d_expiration_du_délai_de_rétractation égal à |2024-03-01|
+  définition cas.sommes égal à [PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 1 -- date_de_la_somme: |2024-02-10| -- montant: 300 € -- nature: Exigence }; PaiementsContratFormationL6353_6SommeAuStagiaire { -- identifiant: 2 -- date_de_la_somme: |2024-02-01| -- montant: 1 000 € -- nature: Paiement }]
+  définition cas.lecture_du_plafond_initial égal à PlafondSurLeCumulPayé
+  définition cas.appréciation_échelonnement_du_solde égal à ConformeAuDéroulement
+  assertion (cas.exigences_avant_expiration = ([1]))
+  assertion (cas.issue = (ExigenceAvantExpiration))
+
+```
