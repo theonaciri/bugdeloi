@@ -1,0 +1,336 @@
+#### Article Annexe II : Tableau n° 55|LEGIARTI000006746366
+
+AFFECTIONS PROFESSIONNELLES DUES AUX AMIBES. Date de création : 9 novembre 1972. Dernière mise à jour : 26 juin 1984. DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Manifestations aiguës de l'amibiase, notamment hépatite amibienne, confirmées par la présence d'amibes du type Entamœba histolytica ou de kystes amibiens dans les selles ou par les résultats positifs d'une méthode immunologique reconnue par l'OMS. 3 mois Travaux effectués, même à titre occasionnel, dans les laboratoires de bactériologie ou de parasitologie. Travaux comportant le transport avec manipulation de produits pathologiques. Travaux mettant en contact avec les prélèvements de produits pathologiques et travaux impliqués par l'élimination des selles contaminantes, accomplis en milieu d'hospitalisation.
+
+Interface `PriseEnChargeTableau55Amibiase@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération PriseEnChargeTableau55Statut:
+  -- MaladieNonDésignée
+  -- ExpositionNonÉtablie
+  -- DélaiExpiré
+  -- DélaiÀQualifier
+  -- DateInconnue
+  -- ConditionsDuTableauRéunies
+
+déclaration champ d'application PriseEnChargeTableau55Amibiase:
+  entrée date_d_application contenu date
+  entrée appréciation_manifestations_aiguës_de_l_amibiase contenu booléen
+  entrée appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms contenu booléen
+  entrée appréciation_exposition_aux_travaux_listés contenu booléen
+  entrée origine_du_délai contenu optionnel de date
+  entrée date_de_première_constatation_médicale contenu optionnel de date
+  résultat délai_de_prise_en_charge contenu durée
+  résultat statut contenu PriseEnChargeTableau55Statut
+
+champ d'application PriseEnChargeTableau55Amibiase:
+  # Article Annexe II : Tableau n° 55, LEGIARTI000006746366 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article Annexe II : Tableau n° 55, A8 : Délai de prise en charge : 3 mois.
+  définition délai_de_prise_en_charge égal à 3 mois
+
+  # Article Annexe II : Tableau n° 55, A7, A8, A9, A10, A11 : Maladie désignée et confirmée, exposition aux travaux listés, constatation dans les 3 mois ; jour charnière entre les deux décomptes à qualifier ; date manquante signalée.
+  définition statut égal à
+    si non appréciation_manifestations_aiguës_de_l_amibiase ou non appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms alors MaladieNonDésignée
+    sinon si non appréciation_exposition_aux_travaux_listés alors ExpositionNonÉtablie
+    sinon (selon origine_du_délai sous forme
+      -- Absent : DateInconnue
+      -- Présent contenu origine : (selon date_de_première_constatation_médicale sous forme
+        -- Absent : DateInconnue
+        # Article Annexe II : Tableau n° 55, A7, A8, A9, A10, A11 : Maladie désignée et confirmée, exposition aux travaux listés, constatation dans les 3 mois ; jour charnière entre les deux décomptes à qualifier ; date manquante signalée.
+        -- Présent contenu constatation : si constatation < Date.ajout_arrondi_inférieur de origine, 3 mois alors ConditionsDuTableauRéunies sinon si constatation = Date.ajout_arrondi_inférieur de origine, 3 mois alors DélaiÀQualifier sinon DélaiExpiré))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseVeilleDuTermeRéunies:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseVeilleDuTermeRéunies:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Origine 1er janv, constatation 31 mars : dans les deux décomptes.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-31|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseJourCharnièreÀQualifier:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseJourCharnièreÀQualifier:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Constatation 1er avril = origine + 3 mois : décomptes divergents.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-04-01|
+  assertion (cas.statut = (DélaiÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseLendemainTermeExpiré:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseLendemainTermeExpiré:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : 2 avril : après le terme dans les deux lectures.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-04-02|
+  assertion (cas.statut = (DélaiExpiré))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseManifestationsAbsentes:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseManifestationsAbsentes:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Pas de manifestations aiguës : maladie non désignée.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à faux
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-31|
+  assertion (cas.statut = (MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseConfirmationAbsente:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseConfirmationAbsente:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Manifestations sans confirmation biologique/OMS : non désignée.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à faux
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-31|
+  assertion (cas.statut = (MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseExpositionNonÉtablie:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseExpositionNonÉtablie:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Travaux hors liste limitative.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-31|
+  assertion (cas.statut = (ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseOrigineInconnue:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseOrigineInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Origine du délai non reçue : DateInconnue, pas expiré.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-31|
+  assertion (cas.statut = (DateInconnue))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseConstatationInconnue:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseConstatationInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Date de constatation non reçue : DateInconnue.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (DateInconnue))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseExclusionCertaineDatesAbsentes:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseExclusionCertaineDatesAbsentes:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Maladie non désignée malgré dates absentes : l'exclusion décide.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à faux
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Absent
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseFinDeMoisVeille:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseFinDeMoisVeille:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Origine 31 janv, terme 30 avr ; 29 avr réunies.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-31|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-04-29|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseFinDeMoisCharnière:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseFinDeMoisCharnière:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : 30 avril = 31 janv + 3 mois arrondi inférieur : à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-31|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-04-30|
+  assertion (cas.statut = (DélaiÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseFinDeMoisExpiré:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseFinDeMoisExpiré:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : 1er mai après le terme du 30 avril : expiré.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-31|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-05-01|
+  assertion (cas.statut = (DélaiExpiré))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseAveugleAvantBorne:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseAveugleAvantBorne:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Deux lectures concordent avant le terme.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-31|
+  assertion (cas.statut = (ConditionsDuTableauRéunies))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseAveugleBorne:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseAveugleBorne:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Les lectures du terme divergent.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-04-01|
+  assertion (cas.statut = (DélaiÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseAveugleAprèsBorne:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseAveugleAprèsBorne:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Les deux lectures ont expiré.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-04-02|
+  assertion (cas.statut = (DélaiExpiré))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseAveugleDateManquante:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseAveugleDateManquante:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : La date de constatation manque.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Absent
+  assertion (cas.statut = (DateInconnue))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseAveugleMaladieNonDésignée:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseAveugleMaladieNonDésignée:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Les manifestations aiguës manquent.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à faux
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-01|
+  assertion (cas.statut = (MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseAveugleConfirmationAbsente:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseAveugleConfirmationAbsente:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : La confirmation exigée manque.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à faux
+  définition cas.appréciation_exposition_aux_travaux_listés égal à vrai
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-01|
+  assertion (cas.statut = (MaladieNonDésignée))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+#[test]
+déclaration champ d'application TestPriseEnChargeTableau55AmibiaseAveugleExpositionNonÉtablie:
+  cas champ d'application PriseEnChargeTableau55Amibiase
+
+champ d'application TestPriseEnChargeTableau55AmibiaseAveugleExpositionNonÉtablie:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 55) : Aucun travail de la liste n'est établi.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.appréciation_manifestations_aiguës_de_l_amibiase égal à vrai
+  définition cas.appréciation_confirmation_par_amibes_kystes_ou_méthode_immunologique_oms égal à vrai
+  définition cas.appréciation_exposition_aux_travaux_listés égal à faux
+  définition cas.origine_du_délai égal à Présent contenu |2020-01-01|
+  définition cas.date_de_première_constatation_médicale égal à Présent contenu |2020-03-01|
+  assertion (cas.statut = (ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (3 mois))
+
+```
