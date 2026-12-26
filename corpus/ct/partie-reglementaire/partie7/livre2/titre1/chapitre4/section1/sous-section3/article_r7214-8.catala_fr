@@ -1,0 +1,205 @@
+#### Article R7214-8|LEGIARTI000018521360
+
+Le temps passé par le salarié pour satisfaire aux obligations de la surveillance médicale est assimilé à une période de travail. Ce temps ne peut justifier une réduction de la rémunération.
+
+Interface `SurveillanceMedicaleR7214_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération StatutSalarieR7214_8:
+  -- Salarié
+  -- PersonneNonSalariée
+  -- StatutInconnu
+
+déclaration énumération TempsSurveillanceMedicaleR7214_8:
+  -- TempsPasséPourSurveillanceMédicale
+  -- AucunTempsPasséPourSurveillanceMédicale
+  -- TempsPasséInconnu
+
+déclaration énumération IssueSurveillanceMedicaleR7214_8:
+  -- TempsAssimiléSansRéductionJustifiée
+  -- SalariéSansTempsPassé
+  -- NonSalarié
+  -- IssueÀQualifier
+
+déclaration champ d'application SurveillanceMedicaleR7214_8:
+  entrée date_d_application contenu date
+  entrée statut_salarié contenu StatutSalarieR7214_8
+  entrée temps_passé_surveillance_médicale contenu TempsSurveillanceMedicaleR7214_8
+  résultat issue contenu IssueSurveillanceMedicaleR7214_8
+
+champ d'application SurveillanceMedicaleR7214_8:
+  # Article R7214-8, LEGIARTI000018521360 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article R7214-8, A1.1, A1.2 : Temps passé par le salarié pour la surveillance médicale assimilé à une période de travail et ne pouvant justifier une réduction de rémunération ; non salarié hors article ; salarié sans temps, rien à assimiler ; donnée inconnue déterminante ou version …
+  définition issue égal à
+    si date_d_application < |2008-05-01| alors IssueÀQualifier
+    sinon si statut_salarié = PersonneNonSalariée alors NonSalarié
+    sinon si statut_salarié = StatutInconnu alors IssueÀQualifier
+    sinon selon temps_passé_surveillance_médicale sous forme
+      -- TempsPasséPourSurveillanceMédicale : TempsAssimiléSansRéductionJustifiée
+      -- AucunTempsPasséPourSurveillanceMédicale : SalariéSansTempsPassé
+      -- TempsPasséInconnu : IssueÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8SalariéTempsPassé:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8SalariéTempsPassé:
+  # Cas d'essai synthétique (Article R7214-8) : Salarié ayant passé du temps pour la surveillance médicale : temps assimilé à une période de travail, sans pouvoir justifier une réduction de rémunération.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à Salarié
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (TempsAssimiléSansRéductionJustifiée))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8SalariéSansTempsPassé:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8SalariéSansTempsPassé:
+  # Cas d'essai synthétique (Article R7214-8) : Salarié sans temps passé pour ces obligations : rien à assimiler.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à Salarié
+  définition cas.temps_passé_surveillance_médicale égal à AucunTempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (SalariéSansTempsPassé))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8SalariéTempsInconnu:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8SalariéTempsInconnu:
+  # Cas d'essai synthétique (Article R7214-8) : Salarié, temps passé non établi : à qualifier, l'inconnu ne vaut pas absence de temps.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à Salarié
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséInconnu
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8NonSalariéTempsPassé:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8NonSalariéTempsPassé:
+  # Cas d'essai synthétique (Article R7214-8) : Personne non salariée : l'article vise le salarié, issue non salarié même avec temps passé allégué.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à PersonneNonSalariée
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (NonSalarié))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8NonSalariéTempsInconnu:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8NonSalariéTempsInconnu:
+  # Cas d'essai synthétique (Article R7214-8) : Non salarié établi : l'exclusion décide, temps inconnu indifférent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à PersonneNonSalariée
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséInconnu
+  assertion (cas.issue = (NonSalarié))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8StatutInconnuTempsPassé:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8StatutInconnuTempsPassé:
+  # Cas d'essai synthétique (Article R7214-8) : Statut non établi avec temps passé : à qualifier, car non salarié et salarié assimilé divergent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à StatutInconnu
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8StatutInconnuSansTemps:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8StatutInconnuSansTemps:
+  # Cas d'essai synthétique (Article R7214-8) : Statut inconnu et aucun temps : salarié sans temps ou non salarié divergent, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à StatutInconnu
+  définition cas.temps_passé_surveillance_médicale égal à AucunTempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (IssueÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8AveugleSalarieTempsPasse:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8AveugleSalarieTempsPasse:
+  # Cas d'essai synthétique (Article R7214-8) : Salarié ayant passé du temps pour la surveillance médicale : le temps est assimilé à une période de travail, sans réduction justifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à Salarié
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (TempsAssimiléSansRéductionJustifiée))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8AveugleSalarieAucunTempsPasse:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8AveugleSalarieAucunTempsPasse:
+  # Cas d'essai synthétique (Article R7214-8) : Salarié n'ayant passé aucun temps pour la surveillance médicale : rien à assimiler, cas distinct du non-salarié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à Salarié
+  définition cas.temps_passé_surveillance_médicale égal à AucunTempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (SalariéSansTempsPassé))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8AveugleSalarieTempsInconnu:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8AveugleSalarieTempsInconnu:
+  # Cas d'essai synthétique (Article R7214-8) : Salarié dont le temps passé est inconnu : la sortie reste à qualifier, sans conclure ni à l'assimilation ni à son absence.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à Salarié
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséInconnu
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8AveugleNonSalarieTempsPasse:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8AveugleNonSalarieTempsPasse:
+  # Cas d'essai synthétique (Article R7214-8) : Personne non salariée : hors du champ de l'article, même si un temps est déclaré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à PersonneNonSalariée
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (NonSalarié))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8AveugleNonSalarieTempsInconnu:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8AveugleNonSalarieTempsInconnu:
+  # Cas d'essai synthétique (Article R7214-8) : Personne non salariée avec temps inconnu : le statut non salarié l'emporte, l'issue est NonSalarié et non à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à PersonneNonSalariée
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséInconnu
+  assertion (cas.issue = (NonSalarié))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8AveugleStatutInconnuTempsPasse:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8AveugleStatutInconnuTempsPasse:
+  # Cas d'essai synthétique (Article R7214-8) : Statut inconnu avec temps passé : donnée manquante, l'issue reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à StatutInconnu
+  définition cas.temps_passé_surveillance_médicale égal à TempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (IssueÀQualifier))
+
+#[test]
+déclaration champ d'application TestSurveillanceMedicaleR7214_8AveugleStatutInconnuAucunTemps:
+  cas champ d'application SurveillanceMedicaleR7214_8
+
+champ d'application TestSurveillanceMedicaleR7214_8AveugleStatutInconnuAucunTemps:
+  # Cas d'essai synthétique (Article R7214-8) : Statut inconnu sans temps passé : donnée manquante, l'issue reste à qualifier et ne vaut ni SalariéSansTempsPassé ni NonSalarié.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.statut_salarié égal à StatutInconnu
+  définition cas.temps_passé_surveillance_médicale égal à AucunTempsPasséPourSurveillanceMédicale
+  assertion (cas.issue = (IssueÀQualifier))
+
+```
