@@ -1,5 +1,7 @@
 # Du guichet au compilateur : audit et bascule
 
+Direction d'ensemble : [ARCHITECTURE.md](ARCHITECTURE.md), décision du 26/12/2026. En cas d'écart, elle prévaut sur ce plan.
+
 Voir [l'architecture](COMPILATEUR.md) et [les résultats du pilote](COMPILATEUR-PILOTE.md).
 
 ## Où part le temps aujourd'hui
