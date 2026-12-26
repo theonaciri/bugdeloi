@@ -113,7 +113,10 @@ const lireBilan = (): Bilan | null => {
 }
 
 function actualiser() {
-  if (!existsSync(CLONE)) lancer(['git', 'clone', '-q', `https://github.com/${REPO}.git`, CLONE], ETAT)
+  // Par SSH, comme l'intégrateur : en HTTPS le service n'a aucun identifiant, et chaque envoi échouait depuis le 23/12.
+  const adresse = `git@github.com:${REPO}.git`
+  if (!existsSync(CLONE)) lancer(['git', 'clone', '-q', adresse, CLONE], ETAT)
+  else lancer(['git', 'remote', 'set-url', 'origin', adresse])
   lancer(['git', 'fetch', '-q', '--prune', 'origin'])
   lancer(['git', 'checkout', '-q', '--force', '-B', BRANCHE, 'origin/main'])
   lancer(['git', 'clean', '-fdq', '--', 'certificats'])
