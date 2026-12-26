@@ -95,6 +95,9 @@ export function juger(r: Regle, x: Pieces): Jugement {
       ? ['aucun essai indépendant ne confirme la personne visée']
       : []),
   ]
+  const ignores = [...new Set(essais.flatMap((e) => (e.verdict === 'accord' ? e.ignores : [])))]
+  if (ignores.length)
+    manque.push(`un essai fait dépendre sa réponse de mots que la règle ignore : ${ignores.join(' ; ')}`)
   if (!manque.length)
     for (const v of mutants(r, x.proposition.faits))
       if (!x.rejete(v.regle)) manque.push(`aucun essai indépendant ne met en jeu ${v.quoi}`)

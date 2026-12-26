@@ -88,6 +88,9 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
 - Un lot se rejoue à l'identique, octet pour octet. Une règle non admise n'y figure que par les mots de la loi et son motif.
 - Ce que Z3 dit impossible est confronté à l'évaluateur sur 1 200 règles tirées au hasard (`logique.hasard.test.ts`). Ce test a
   montré que la version 8 déclarait mortes des règles valables (dates avant 2020, montants au-delà de 10 millions d'euros).
+- Un essai concordant qui repose sur un fait que la règle ignore empêche l'admission. Chaque mot de condition, et chaque cas joint
+  par « ou », « et » ou une virgule, doit être repris par une règle.
+- Dans un lot, l'état et les motifs d'une règle en attente sont annoncés, pas rejoués : seules les règles admises se rejouent.
 - Changer le sens d'un contrôle ou du Catala engendré change `VERSION` : tout est alors recalculé.
 
 ## Commandes

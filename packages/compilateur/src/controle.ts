@@ -156,9 +156,13 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
     for (const o of nuances(s.texte))
       if (!portees.some((z) => z.debut < o.fin + 3 && z.fin > o.debut))
         dire('NUANCE_OUBLIEE', `« ${s.texte.slice(o.debut, o.fin + 50)}… » n'est porté par aucune règle`, ou)
-    for (const o of ouvertures(s.texte)) {
+    const portes = ouvertures(s.texte)
+    for (const [i, o] of portes.entries()) {
+      // Chaque mot de condition répond de ce qui le suit, jusqu'au prochain : « si A et lorsque B » pose deux conditions.
+      const suivante = portes.slice(i + 1).find((x) => /\p{L}{3}/u.test(s.texte.slice(o.fin, x.debut)))
+      const borne = Math.min(o.fin + 90, suivante ? suivante.debut - 1 : Number.POSITIVE_INFINITY)
       const proche = (z: Zone) =>
-        (z.debut >= o.debut && z.debut <= o.fin + 90) || (z.debut < o.fin && z.fin > o.debut)
+        (z.debut >= o.debut && z.debut <= borne) || (z.debut < o.fin && z.fin > o.debut)
       const ok = conditions.some(proche) || exceptions.some(proche) || (o.exception && effets.some(proche))
       if (!ok)
         dire(
@@ -167,8 +171,35 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
           ou,
         )
     }
+    for (const z of [...conditions, ...exceptions])
+      for (const v of coordonnes(s.texte, z))
+        if (!portees.some((x) => chevauchement(x, v) > 0))
+          dire(
+            'CONDITION_OUBLIEE',
+            `« ${s.texte.slice(v.debut, v.fin)} », joint à « ${s.texte.slice(z.debut, z.fin)} », n'est repris par aucune règle`,
+            ou,
+          )
   }
   return out
+}
+
+const APRES =
+  /^\s*(?:,?\s*(?:et\/ou|ou bien|ou|et|ni)(?![\p{L}])|,(?=\s*(?:de|du|des)\s|\s*d'))\s*([^,;.:]*[\p{L}\d])/iu
+const AVANT =
+  /(?<![\p{L}])(?:ou|et|ni)\s+(?:(?:de|du|des|la|le|les|un|une|par|à|au|aux|pour|en cas de)\s+|[dl]')*$/iu
+/** Ce que « ou », « et » ou une énumération joint à une condition citée : « faute grave ou de fraude » nomme deux cas. */
+function coordonnes(t: string, z: Zone): Zone[] {
+  const l: Zone[] = []
+  const a = APRES.exec(t.slice(z.fin))
+  if (a?.[1]) l.push({ debut: z.fin + a[0].length - a[1].length, fin: z.fin + a[0].length })
+  const tete = t.slice(0, z.debut)
+  const b = AVANT.exec(tete)
+  if (b) {
+    const phrase = Math.max(...[',', ';', '.', ':'].map((x) => tete.lastIndexOf(x, b.index - 1) + 1))
+    const debut = Math.max(phrase, ...ouvertures(tete.slice(0, b.index)).map((o) => o.fin))
+    if (/\p{L}/u.test(tete.slice(debut, b.index))) l.push({ debut, fin: b.index })
+  }
+  return l
 }
 
 /** Renvois des segments dont une règle dépend. Le texte les donne : l'agent ne peut ni en oublier ni en ajouter. */

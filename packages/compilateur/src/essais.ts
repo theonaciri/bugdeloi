@@ -104,6 +104,8 @@ export interface Resultat {
   donnees: Donnees
   /** Ce que cet accord établit en plus de la réponse. */
   confirme: ('valeur' | 'genre' | 'personne' | 'borne')[]
+  /** Faits dont l'essai fait dépendre sa réponse et que la règle ignore, même quand les deux réponses concordent. */
+  ignores: string[]
 }
 
 /**
@@ -161,8 +163,10 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
   }
   return essais.map((e, i) => {
     const confirme: Resultat['confirme'] = []
+    let ignores: string[] = []
     const rendre = (verdict: Verdict, regles: string[], detail: string, donnees: Donnees = {}): Resultat => ({
       confirme: verdict === 'accord' ? confirme : [],
+      ignores,
       essai: i,
       sens: e.attendu,
       verdict,
@@ -246,6 +250,15 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
         discordants.push(d.cite.t)
       else donnees[f.id] = d.valeur
     }
+    // Nier la personne visée, ou un mot de l'effet, ne dit rien d'une condition oubliée. Mais une règle annoncée sans
+    // condition ne cache pas la sienne dans les mots de son effet.
+    const portes = regles.flatMap((r) => [
+      ...(r.si || r.sauf.length ? [r.effet] : []),
+      // L'essayeur ne nie la personne que si le texte la restreint : « le salarié licencié » cache alors une condition.
+      ...(r.destinataire && !restreint(r.destinataire.t) ? [r.destinataire] : []),
+    ])
+    const candidats = orphelins.filter((o) => !portes.some((c) => score(c, o.cite) >= 0.5))
+    ignores = candidats.map((o) => o.cite.t)
     const m = monde(p.faits, donnees)
     const rendus = regles.map((r) => ({ r, ...appliquer(r, m) }))
     const issue = rendus.some((x) => x.issue === 'applicable')
@@ -272,18 +285,10 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       return rendre('non_concluant', cles, 'une donnée que la règle demande manque à l’essai', donnees)
     // L'essai repose sur un fait que la règle ne connaît pas : c'est lui qui explique l'écart.
     if (e.attendu === 'non_applicable' && orphelins.length) {
-      // Nier la personne visée, ou un mot de l'effet, ne dit rien d'une condition oubliée. Mais une règle annoncée sans
-      // condition ne cache pas la sienne dans les mots de son effet.
-      const portes = regles.flatMap((r) => [
-        ...(r.si || r.sauf.length ? [r.effet] : []),
-        // L'essayeur ne nie la personne que si le texte la restreint : « le salarié licencié » cache alors une condition.
-        ...(r.destinataire && !restreint(r.destinataire.t) ? [r.destinataire] : []),
-      ])
       // Un fait que porte aussi, avec la même valeur, un essai où l'effet s'applique n'est pas ce qui l'écarte.
       const freres = essais.filter((x) => x.attendu === 'applicable' && score(x.effet, e.effet) >= 0.5)
       const porte = (x: Essai, o: (typeof orphelins)[number]) =>
         x.situation.some((d) => d.valeur === o.valeur && score(d.cite, o.cite) >= 0.8)
-      const candidats = orphelins.filter((o) => !portes.some((c) => score(c, o.cite) >= 0.5))
       // Tous ensemble, pas un par un : « ni âgé ni invalide » écarte l'effet même si chacun des deux, seul, ne l'écarte pas.
       if (!candidats.length || freres.some((x) => candidats.every((o) => porte(x, o))))
         return rendre('non_concluant', cles, 'l’essai ne change que la personne visée ou l’effet', donnees)

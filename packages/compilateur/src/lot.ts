@@ -8,6 +8,7 @@ import { type Rapport, verifier } from './chaine.ts'
 import { type Citation, citationsDe, type Proposition, type Regle, VERSION } from './contrat.ts'
 import { controler } from './controle.ts'
 import type { Essai } from './essais.ts'
+import { ETATS } from './etats.ts'
 import { canonique, empreinte, type Magasin } from './magasin.ts'
 import { type Source, segmenter } from './source.ts'
 
@@ -52,6 +53,18 @@ const bouchon = (a: Dossier['attente'][number], i: number): Regle => ({
   calcul: null,
   incertitudes: a.citations.map((cite) => ({ cite, lectures: ['non admise', a.etat] })),
 })
+
+/** États et motifs qu'une règle en attente peut déclarer. Ils sont annoncés, pas rejoués : leurs essais ne sont pas publiés. */
+const EN_ATTENTE = ETATS.filter((e) => e !== 'admise')
+const MOTIF =
+  /^(?:[A-Z][A-Z_]{2,30}|CONFLIT avec [a-z0-9_,]+|essai \d+|Catala non exécuté|(?:aucun essai indépendant|un essai fait dépendre) .{5,}|à relire)$/u
+const attenteLisible = (l: Dossier['attente']) =>
+  l.every(
+    (a) =>
+      EN_ATTENTE.some((e) => e === a.etat) &&
+      a.motifs.every((x) => typeof x === 'string' && MOTIF.test(x)) &&
+      Object.keys(a).every((k) => ['effet', 'citations', 'etat', 'motifs'].includes(k)),
+  )
 
 async function rejouer(d: Omit<Dossier, 'programme'>) {
   const complete: Proposition = {
@@ -184,6 +197,8 @@ export async function verifierLot(dossier: string, base?: string): Promise<Contr
         d.familles.auteur === d.familles.essais
       )
         c.ecarts.push(`${article} : dossier incohérent`)
+      if (!attenteLisible(d.attente))
+        c.ecarts.push(`${article} : règle en attente dont l'état ou le motif n'existe pas`)
       if (d.version !== m.version) c.ecarts.push(`${article} : dossier de version ${d.version}`)
       const r = await rejouer(d)
       if (r.programme !== programme) c.ecarts.push(`${article} : programme différent de celui qu'on régénère`)

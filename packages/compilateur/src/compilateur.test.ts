@@ -1,13 +1,18 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { sha256Hex } from '@bugdeloi/core/legi'
 import { programme } from './catala.ts'
 import { dependants, rejeter, transposer } from './chaine.ts'
-import { type Fait, lireProposition, type Proposition, type Regle } from './contrat.ts'
+import { type Fait, lireProposition, type Proposition, type Regle, VERSION } from './contrat.ts'
 import { controler } from './controle.ts'
 import { confronter, type Essai } from './essais.ts'
 import { juger } from './etats.ts'
 import { analyser, appliquer, decaler, monde, situations } from './logique.ts'
-import { lireConstante, memeCode, noteALire, type Source, segmenter } from './source.ts'
+import { verifierLot } from './lot.ts'
+import { empreinte } from './magasin.ts'
+import { lireConstante, memeCode, noteALire, ouvertures, type Source, segmenter } from './source.ts'
 
 const source = (html: string, plus: Partial<Source> = {}): Source => ({
   legiarti: 'LEGIARTI000000000001',
@@ -436,6 +441,66 @@ describe('essais à l’aveugle et états', () => {
     ).toBe('a_eprouver')
     expect(await etat(base, [...complet, essai('199', false, 'applicable')])).toBe('contestee')
   })
+  // Contre-exemples de la relecture openai du 26/12/2026 (SHA 6ee5753eb) : tous trois étaient admis ou refusés à tort.
+  test('une seconde condition jointe par « et » ne se cache pas derrière la première', async () => {
+    const t = source(TEXTE.replace('lorsque', 'si le salarié est titulaire et lorsque'))
+    expect(codes(base, t)).toContain('CONDITION_OUBLIEE')
+    const titulaire = (e: Essai): Essai => ({
+      ...e,
+      situation: [...e.situation, { cite: { s: 'A1', t: 'le salarié est titulaire' }, valeur: true }],
+    })
+    const g = segmenter(t)
+    const l = [
+      essai('200', false, 'applicable', '100'),
+      essai('199', false, 'non_applicable'),
+      essai('200', true, 'non_applicable'),
+    ].map(titulaire)
+    // Même sans le contrôle du texte, une donnée que la règle ignore empêche l'admission.
+    const j = juger(prime, {
+      proposition: base,
+      diagnostics: [],
+      analyse: await analyser(base),
+      resultats: confronter(base, l, g),
+      catala: new Set(['prime']),
+      rejete: rejeter(base, l, g, []),
+    })
+    expect(j.etat).toBe('a_eprouver')
+    expect(j.motifs.join()).toContain('titulaire')
+  })
+  test('une exception jointe par « ou », « et » ou une virgule est relevée, avant comme après', () => {
+    for (const x of ['faute grave ou de fraude', 'faute grave, de fraude', 'fraude ou de faute grave'])
+      expect(codes(base, source(TEXTE.replace('faute grave', x)))).toContain('CONDITION_OUBLIEE')
+    const deux: Proposition = {
+      ...base,
+      faits: [...base.faits, fait('fraude', 'fraude', 'oui_non')],
+      regles: [
+        { ...prime, sauf: [...prime.sauf, { cite: { s: 'A1', t: 'fraude' }, si: { vrai: 'fraude' } }] },
+      ],
+    }
+    expect(codes(deux, source(TEXTE.replace('faute grave', 'faute grave ou de fraude')))).toEqual([])
+  })
+  test('« lorsqu’il », « en cas d’absence » et « à moins qu’il » ouvrent une condition', () => {
+    for (const x of [
+      "lorsqu'il est présent",
+      "en cas d'absence",
+      "à moins qu'il refuse",
+      "dès lors qu'elle dure",
+    ])
+      expect(ouvertures(`La prime est due ${x}.`).length).toBe(1)
+  })
+  test('entre 200 et 201 heures, la règle s’applique : elle n’est pas morte', async () => {
+    const h = (t: string) => ({ mesure: { s: 'A1', t } })
+    const r: Regle = {
+      ...prime,
+      si: {
+        et: [
+          { cmp: '>', a: { fait: 'duree' }, b: h('200 heures') },
+          { cmp: '<', a: { fait: 'duree' }, b: h('201 heures') },
+        ],
+      },
+    }
+    expect((await analyser({ ...base, regles: [r] })).mortes).toEqual([])
+  })
   test('une incertitude déclarée interdit l’admission', async () => {
     const p = {
       ...base,
@@ -746,4 +811,41 @@ describe('invalidation', () => {
   })
   test('une nouvelle date d’effet touche tout', () =>
     expect(transposer(p, deux(A, B), deux(A, B, { date_debut: '2027-01-01' })).touchees).toHaveLength(2))
+})
+
+describe('lot', () => {
+  test('une règle en attente ne peut ni se dire admise ni inventer un motif', async () => {
+    const dossier = mkdtempSync(join(tmpdir(), 'bdl-lot-'))
+    const ou = join(dossier, src.legiarti)
+    mkdirSync(ou)
+    const controle = async (attente: unknown[]) => {
+      const programme = ''
+      const d = {
+        version: VERSION,
+        source: src,
+        proposition: { ...base, regles: [], faits: [] },
+        attente,
+        essais: [],
+        reveles: [],
+        familles: { auteur: 'anthropic', essais: 'google' },
+      }
+      writeFileSync(join(ou, 'dossier.json'), JSON.stringify(d))
+      writeFileSync(join(ou, 'programme.catala_fr'), programme)
+      const e = { dossier: empreinte(d), programme: empreinte(programme), admises: [] }
+      writeFileSync(
+        join(dossier, 'manifeste.json'),
+        JSON.stringify({ version: VERSION, articles: { [src.legiarti]: e } }),
+      )
+      return (await verifierLot(dossier)).ecarts.filter((x) => x.includes('en attente'))
+    }
+    const a = { effet: prime.effet, citations: [prime.effet], etat: 'refusee', motifs: ['CONDITION_OUBLIEE'] }
+    try {
+      expect(await controle([a])).toEqual([])
+      expect(await controle([{ ...a, etat: 'admise' }])).toHaveLength(1)
+      expect(await controle([{ ...a, motifs: ['inventé'] }])).toHaveLength(1)
+      expect(await controle([{ ...a, verdict: 'admise' }])).toHaveLength(1)
+    } finally {
+      rmSync(dossier, { recursive: true, force: true })
+    }
+  })
 })

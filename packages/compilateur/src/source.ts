@@ -192,9 +192,9 @@ export function memeCode(t: string): string {
 
 /** Mots qui ouvrent une condition ou une exception : un fait utilisé par une règle doit suivre chacun. */
 const OUVERTURE =
-  /(?<![\p{L}])(?:lorsqu[e']|si|s'il|s'ils|en cas d[e']|sous (?:la |les )?réserves?|dans la limite|sans préjudice|à défaut|à (?:la )?condition|dès lors qu[e']|pour autant qu[e']|dans la mesure où)(?![\p{L}])/giu
+  /(?<![\p{L}])(?:(?:lorsqu|dès lors qu|pour autant qu|en cas d)'|(?:lorsque|quand|au cas où|si|s'ils?|en cas d[eu]|sous (?:la |les )?réserves?|dans la limite|sans préjudice|à défaut|à (?:la )?condition|dès lors que|pour autant que|dans la mesure où)(?![\p{L}]))/giu
 const EXCEPTION =
-  /(?<![\p{L}])(?:sauf|toutefois|à moins qu[e']|à l'exception d[eu']|à l'exclusion d[eu']|hormis|par dérogation|nonobstant)(?![\p{L}])/giu
+  /(?<![\p{L}])(?:(?:à moins qu|à l'exception d|à l'exclusion d)'|(?:sauf|toutefois|à moins que|à l'exception d(?:e|u|es)|à l'exclusion d(?:e|u|es)|hormis|par dérogation|nonobstant)(?![\p{L}]))/giu
 
 /** Mots de temps et de restriction : ils peuvent rester dans l'effet cité, mais une règle doit les porter quelque part. */
 const NUANCE =

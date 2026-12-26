@@ -283,8 +283,8 @@ export async function interroger(questions: Question[], liste: Fait[]): Promise<
       const v = `|${id}|`
       if (f.nature === 'oui_non') return `(declare-const ${v} Bool)`
       if (f.nature === 'date') return `(declare-const ${v} Int)\n(assert (<= ${JOURS[0]} ${v} ${JOURS[1]}))`
-      // Un compte est entier ; un montant est en centimes entiers ; un taux est libre.
-      const entier = f.nature === 'taux' ? '' : `\n(assert (is_int ${v}))`
+      // Un montant est en centimes entiers. Un nombre peut être fractionnaire, comme pour l'évaluateur : « 200,5 heures ».
+      const entier = f.nature !== 'montant' ? '' : `\n(assert (is_int ${v}))`
       return `(declare-const ${v} Real)\n(assert (<= 0.0 ${v} ${MAXIMUM}.0))${entier}`
     })
     const lire = x.faits.length ? `(get-value (${x.faits.map((f) => `|${f}|`).join(' ')}))` : ''
@@ -324,7 +324,7 @@ export async function interroger(questions: Question[], liste: Fait[]): Promise<
               ? (x / 100).toFixed(2)
               : f.nature === 'taux'
                 ? String(Number((x * 100).toFixed(6)))
-                : String(x)
+                : String(Number(x.toFixed(6)))
       }
     }
     sortie.set(x.id, { etat, donnees })
