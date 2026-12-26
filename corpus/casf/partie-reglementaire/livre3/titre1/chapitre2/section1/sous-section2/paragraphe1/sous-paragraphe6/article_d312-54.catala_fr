@@ -1,0 +1,295 @@
+#### Article D312-54|LEGIARTI000006906387
+
+L'établissement ou le service contracte une assurance garantissant les accidents survenant à l'enfant ou à l'adolescent ou provoqués par lui.
+
+Interface `AssuranceAccidentsD312_54@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+```catala
+déclaration énumération AssuranceD312_54ÉtatAssurance:
+  -- AssuranceContractée
+  -- AssuranceNonContractée
+  -- AssuranceÉtatInconnu
+
+déclaration énumération AssuranceD312_54AccidentsSubis:
+  -- AssuranceAccidentsSubisRégulière
+  -- AssuranceAccidentsSubisIrrégulière
+  -- AssuranceAccidentsSubisÀQualifier
+
+déclaration énumération AssuranceD312_54AccidentsProvoqués:
+  -- AssuranceAccidentsProvoquésRégulière
+  -- AssuranceAccidentsProvoquésIrrégulière
+  -- AssuranceAccidentsProvoquésÀQualifier
+
+déclaration énumération AssuranceD312_54Conformité:
+  -- AssuranceD31254Conforme
+  -- AssuranceD31254NonConforme
+  -- AssuranceD31254ÀQualifier
+
+déclaration champ d'application AssuranceAccidentsD312_54:
+  entrée date_d_application contenu date
+  entrée état_de_l_assurance contenu AssuranceD312_54ÉtatAssurance
+  entrée appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent contenu optionnel de booléen
+  entrée appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent contenu optionnel de booléen
+  résultat régularité_des_accidents_survenant_à_l_enfant contenu AssuranceD312_54AccidentsSubis
+  résultat régularité_des_accidents_provoqués_par_l_enfant contenu AssuranceD312_54AccidentsProvoqués
+  résultat conformité_de_l_assurance contenu AssuranceD312_54Conformité
+
+champ d'application AssuranceAccidentsD312_54:
+  # Article D312-54, LEGIARTI000006906387 : début de validité de la version.
+  assertion date_d_application >= |2005-01-08|
+
+  # Article D312-54, A1 : Accidents survenant à l'enfant : irrégulière si non contractée ou garantie fausse, à qualifier si appréciation absente ou état inconnu, régulière sinon.
+  définition régularité_des_accidents_survenant_à_l_enfant égal à
+    si état_de_l_assurance = AssuranceNonContractée alors AssuranceAccidentsSubisIrrégulière
+    sinon selon appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent sous forme
+    # Article D312-54, A1 : Accidents survenant à l'enfant : irrégulière si non contractée ou garantie fausse, à qualifier si appréciation absente ou état inconnu, régulière sinon.
+    -- Présent contenu g1 : si non g1 alors AssuranceAccidentsSubisIrrégulière sinon si état_de_l_assurance = AssuranceÉtatInconnu alors AssuranceAccidentsSubisÀQualifier sinon AssuranceAccidentsSubisRégulière
+    -- Absent : AssuranceAccidentsSubisÀQualifier
+
+  # Article D312-54, A1 : Accidents provoqués par l'enfant : même construction sur sa propre branche.
+  définition régularité_des_accidents_provoqués_par_l_enfant égal à
+    si état_de_l_assurance = AssuranceNonContractée alors AssuranceAccidentsProvoquésIrrégulière
+    sinon selon appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent sous forme
+    # Article D312-54, A1 : Accidents provoqués par l'enfant : même construction sur sa propre branche.
+    -- Présent contenu g1 : si non g1 alors AssuranceAccidentsProvoquésIrrégulière sinon si état_de_l_assurance = AssuranceÉtatInconnu alors AssuranceAccidentsProvoquésÀQualifier sinon AssuranceAccidentsProvoquésRégulière
+    -- Absent : AssuranceAccidentsProvoquésÀQualifier
+
+  # Article D312-54, A1 : Conformité globale : non conforme dès qu'une branche est irrégulière, conforme si les deux sont régulières, à qualifier sinon.
+  définition conformité_de_l_assurance égal à
+    si régularité_des_accidents_survenant_à_l_enfant = AssuranceAccidentsSubisIrrégulière ou régularité_des_accidents_provoqués_par_l_enfant = AssuranceAccidentsProvoquésIrrégulière alors AssuranceD31254NonConforme
+    sinon si régularité_des_accidents_survenant_à_l_enfant = AssuranceAccidentsSubisRégulière et régularité_des_accidents_provoqués_par_l_enfant = AssuranceAccidentsProvoquésRégulière alors AssuranceD31254Conforme
+    # Article D312-54, A1 : Conformité globale : non conforme dès qu'une branche est irrégulière, conforme si les deux sont régulières, à qualifier sinon.
+    sinon AssuranceD31254ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AssuranceConformeDeuxBranches:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AssuranceConformeDeuxBranches:
+  # Cas d'essai synthétique (Article D312-54) : Assurance contractée garantissant les deux catégories : conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254Conforme))
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisRégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésRégulière))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AssuranceNonContractee:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AssuranceNonContractee:
+  # Cas d'essai synthétique (Article D312-54) : Aucune assurance : deux branches irrégulières, non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceNonContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisIrrégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésIrrégulière))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54GarantieSubisAbsente:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54GarantieSubisAbsente:
+  # Cas d'essai synthétique (Article D312-54) : Garantie des accidents subis reçue fausse : branche irrégulière, autre régulière, non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu faux
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisIrrégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésRégulière))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54GarantieProvoquesAbsente:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54GarantieProvoquesAbsente:
+  # Cas d'essai synthétique (Article D312-54) : Garantie des accidents provoqués reçue fausse : branche irrégulière, non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu faux
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisRégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésIrrégulière))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AppreciationSubisInconnue:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AppreciationSubisInconnue:
+  # Cas d'essai synthétique (Article D312-54) : Appréciation subis absente : branche à qualifier, conformité à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Absent
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254ÀQualifier))
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisÀQualifier))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésRégulière))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54EtatAssuranceInconnuGarantiesVraies:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54EtatAssuranceInconnuGarantiesVraies:
+  # Cas d'essai synthétique (Article D312-54) : État inconnu sans appréciation fausse : à qualifier, jamais irrégulière.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceÉtatInconnu
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254ÀQualifier))
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisÀQualifier))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésÀQualifier))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54EtatInconnuAppreciationFausse:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54EtatInconnuAppreciationFausse:
+  # Cas d'essai synthétique (Article D312-54) : Appréciation fausse établit le manquement de sa branche même si l'état est inconnu.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceÉtatInconnu
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu faux
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisÀQualifier))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésIrrégulière))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54NonContracteeAppreciationsVraies:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54NonContracteeAppreciationsVraies:
+  # Cas d'essai synthétique (Article D312-54) : Non contractée prime sur des appréciations vraies reçues : irrégulières.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceNonContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisIrrégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésIrrégulière))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AveugleContracteeGarantiesVraies:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AveugleContracteeGarantiesVraies:
+  # Cas d'essai synthétique (Article D312-54) : Assurance contractée, garantie reconnue pour les deux catégories : chaque branche est régulière, la conformité est acquise.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisRégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésRégulière))
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254Conforme))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AveugleNonContractee:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AveugleNonContractee:
+  # Cas d'essai synthétique (Article D312-54) : Aucune assurance contractée : les deux branches sont irrégulières, sans appréciation de garantie.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceNonContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Absent
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Absent
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisIrrégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésIrrégulière))
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AveugleNonContracteeGarantiesVraies:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AveugleNonContracteeGarantiesVraies:
+  # Cas d'essai synthétique (Article D312-54) : Le texte exige une assurance contractée : une garantie reconnue ne rend pas conforme une assurance non contractée.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceNonContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisIrrégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésIrrégulière))
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AveugleEtatInconnuSansAppreciation:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AveugleEtatInconnuSansAppreciation:
+  # Cas d'essai synthétique (Article D312-54) : État de l'assurance inconnu et aucune appréciation reçue : aucune irrégularité n'est établie, tout reste à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceÉtatInconnu
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Absent
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Absent
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisÀQualifier))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésÀQualifier))
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254ÀQualifier))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AveugleSubiNonGarantiSeul:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AveugleSubiNonGarantiSeul:
+  # Cas d'essai synthétique (Article D312-54) : Assurance contractée, garantie refusée pour les accidents subis seulement : seule cette branche est irrégulière, la conformité globale n'est pas acquise.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu faux
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu vrai
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisIrrégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésRégulière))
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AveugleProvoqueNonGarantiSeul:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AveugleProvoqueNonGarantiSeul:
+  # Cas d'essai synthétique (Article D312-54) : Assurance contractée, garantie refusée pour les accidents provoqués par l'enfant seulement : seule la seconde branche est irrégulière.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Présent contenu faux
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisRégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésIrrégulière))
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AveugleAppreciationAbsenteUneBranche:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AveugleAppreciationAbsenteUneBranche:
+  # Cas d'essai synthétique (Article D312-54) : Assurance contractée, une branche garantie, l'autre pas encore qualifiée : la conformité reste à qualifier, aucune irrégularité n'est établie.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceContractée
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu vrai
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Absent
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisRégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésÀQualifier))
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254ÀQualifier))
+
+#[test]
+déclaration champ d'application TestAssuranceAccidentsD312_54AveugleEtatInconnuAppreciationFausse:
+  cas champ d'application AssuranceAccidentsD312_54
+
+champ d'application TestAssuranceAccidentsD312_54AveugleEtatInconnuAppreciationFausse:
+  # Cas d'essai synthétique (Article D312-54) : État inconnu, mais une appréciation reçue fausse établit le manquement de sa seule branche ; l'autre reste à qualifier.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.état_de_l_assurance égal à AssuranceÉtatInconnu
+  définition cas.appréciation_garantie_des_accidents_survenant_à_l_enfant_ou_à_l_adolescent égal à Présent contenu faux
+  définition cas.appréciation_garantie_des_accidents_provoqués_par_l_enfant_ou_l_adolescent égal à Absent
+  assertion (cas.régularité_des_accidents_survenant_à_l_enfant = (AssuranceAccidentsSubisIrrégulière))
+  assertion (cas.régularité_des_accidents_provoqués_par_l_enfant = (AssuranceAccidentsProvoquésÀQualifier))
+  assertion (cas.conformité_de_l_assurance = (AssuranceD31254NonConforme))
+
+```
