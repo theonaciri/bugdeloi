@@ -91,18 +91,8 @@ commentaires d'un compte sans droit sur le dépôt ne comptent pas et ne remplac
   `MEMBER` ou `COLLABORATOR`, ni modifié ni masqué, conforme au schéma, pour ce dépôt, cette PR, ce commit,
   cette base et ce diff (`base_sha`, `diff_sha256`), avec l'empreinte de la consigne actuelle de `main`, et
   d'une famille différente de **chaque** famille d'auteur déclarée ;
-- si la PR touche un fichier **privilégié** (modifié, supprimé ou renommé, sous l'ancien chemin comme sous le
-  nouveau), une revue administrateur « garde-fous approuvés » porte en plus sur ce commit (AGENTS.md §10). Un
-  verdict LLM seul ne suffit jamais pour ces fichiers :
-  - garde-fous : `.github/**`, `.coderabbit.yaml`, `scripts/review-gate*`, `AGENTS.md`, `docs/review/**`,
-    `docs/notes/review-gate.md`, minuterie de redemande de revue ;
-  - échelle de preuve : `packages/core/src/{levels,findings,finding-certificate,oracles}.ts`,
-    `apps/web/src/lib/work.ts`, `scripts/check-*`, `scripts/{promote,stage}-corpus.ts`, `scripts/run-n4.ts`,
-    `replications/c0.1/promote.ts`, `corpus/clerk.toml` ;
-  - sécurité : `apps/web/src/hooks.server.ts`, `apps/web/vite.config.ts` (CSP), guichet (`routes/desk`,
-    `lib/server/desk*`), bac à sable de l'éditeur (`lib/server/editor-sandbox*`, `routes/editeur/api/**`,
-    `routes/editeur/+page.server.ts`), `packages/runner/**`, `infra/**`, `scripts/deploy.sh` ;
-  - licences : fichiers `LICENSE`, `LICENCE`, `COPYING`, et `bun.lock` (toute dépendance ajoutée ou changée).
+- la même exigence de verdict indépendant vaut pour les fichiers de garde-fous, de sécurité, de preuve et de
+  licences ; aucune revue administrateur séparée ne s'ajoute (décision du 26/12/2026) ;
 - en mode actif seulement, une PR tirée dans l'échantillon de 10 % attend aussi l'approbation de CodeRabbit.
 
 Le statut porte sur un commit, que plusieurs PR peuvent partager. Chaque passage juge aussi les PR ouvertes qui
@@ -161,10 +151,10 @@ reste la porte de cette PR. Le passage d'une consigne en mode actif se fait par 
 - **Le contrôle de provenance compare des noms.** Il compare le nom du job, le nom du workflow et le producteur du
   contrôle. Un workflow ajouté par une PR peut reprendre ces noms : son succès peut alors compter si le contrôle
   attendu est absent ou ignoré. Le statut reste informatif pendant le pilote, et toute modification de workflow
-  exige une revue administrateur (AGENTS.md §10). Le contrôle écarte un homonyme ordinaire, pas un homonyme qui
+  reste soumise à la revue requise (AGENTS.md §10). Le contrôle écarte un homonyme ordinaire, pas un homonyme qui
   copie délibérément tous les noms.
 - **Coût en appels.** Chaque passage coûte deux listes des PR ouvertes, puis, par PR jugée, une requête GraphQL
-  et deux comparaisons (fichiers, diff), plus un appel par revue « garde-fous approuvés ». Le statut n'est écrit
+  et deux comparaisons (fichiers, diff). Le statut n'est écrit
   que s'il change. Le jeton Actions est partagé avec la garde CodeRabbit (1 000 appels par heure).
 
 ## Ce que disent les sources

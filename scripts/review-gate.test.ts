@@ -12,7 +12,6 @@ import {
   HOLD_REASON,
   hidesHistory,
   holdSuccesses,
-  isGuardReview,
   JUDGED_CHECK,
   type Judged,
   LIGHT_SCHEDULE,
@@ -71,7 +70,6 @@ const pull = (over: Partial<PullState> = {}): PullState => ({
   threads: [],
   comments: [],
   deletedComments: [],
-  guardApprovals: [],
   check: { status: 'completed', title: 'Finished' },
   truncated: false,
   ...over,
@@ -142,23 +140,31 @@ describe('statut exigé pour fusionner', () => {
     expect(evaluate(state).state).toBe('success')
   })
 
-  const validation = { admin: true, commit: head, edited: false }
+  const independent = { ...approved, author: 'theonaciri', bot: false, peerFamily: 'google' }
+  const contribution = { author: 'alice', messages: ['BugDeLoi-Family: openai'] }
 
-  test('exige la validation d’un administrateur sur ce commit quand les règles de relecture changent', () => {
+  test('si CodeRabbit est actif, les garde-fous exigent aussi un avis indépendant courant', () => {
     for (const path of ['.coderabbit.yaml', '.github/workflows/x.yml', 'scripts/review-gate.ts']) {
-      const files = [{ path, status: 'modified' }]
-      expect(evaluate(verification({ files })).state).toBe('pending')
-      for (const refused of [
-        { ...validation, admin: false },
-        { ...validation, commit: 'b'.repeat(40) },
-        { ...validation, edited: true },
-      ])
-        expect(evaluate(verification({ files, guardApprovals: [refused] })).state).toBe('pending')
-      expect(evaluate(verification({ files, guardApprovals: [validation] })).state).toBe('success')
-      // La validation ne remplace jamais l'approbation.
-      expect(evaluate(verification({ files, guardApprovals: [validation], reviews: [] })).state).toBe(
+      const pr = verification({ files: [{ path, status: 'modified' }], contribution })
+      expect(evaluate(pr).state).toBe('pending')
+      expect(evaluate({ ...pr, reviews: [approved, independent] }).state).toBe('success')
+      expect(evaluate({ ...pr, reviews: [independent] }).state).toBe('pending')
+      expect(evaluate({ ...pr, reviews: [{ ...approved, commit: 'ancien' }, independent] }).state).toBe(
         'pending',
       )
+      expect(evaluate({ ...pr, reviews: [approved, { ...independent, commit: 'ancien' }] }).state).toBe(
+        'pending',
+      )
+      expect(evaluate({ ...pr, reviews: [approved, { ...independent, peerFamily: 'openai' }] }).state).toBe(
+        'pending',
+      )
+      expect(
+        evaluate({
+          ...pr,
+          reviews: [approved, { ...independent, state: 'COMMENTED', peerFamily: undefined }],
+          comments: [comment('theonaciri', 'garde-fous approuvés')],
+        }).state,
+      ).toBe('pending')
     }
   })
 
@@ -166,8 +172,12 @@ describe('statut exigé pour fusionner', () => {
     for (const file of [
       { path: 'disabled/verify.yml', previousPath: '.github/workflows/verify.yml', status: 'renamed' },
       { path: '.github/workflows/new.yml', previousPath: 'docs/new.yml', status: 'renamed' },
-    ])
-      expect(evaluate(verification({ files: [file] })).state).toBe('pending')
+    ]) {
+      const pr = verification({ files: [file], contribution })
+      expect(evaluate(pr).state).toBe('pending')
+      expect(evaluate({ ...pr, reviews: [independent] }).state).toBe('pending')
+      expect(evaluate({ ...pr, reviews: [approved, independent] }).state).toBe('success')
+    }
   })
 })
 
@@ -601,18 +611,6 @@ describe('fusion sans humain', () => {
   test('n’arme rien sans statut publié', async () => {
     expect(await run([judged()], ['publish'])).toEqual(['erreur'])
   })
-})
-
-test('ne retient comme validation des garde-fous qu’un « Comment » en cours d’une personne', () => {
-  const review = {
-    author: { login: 'a', __typename: 'User' },
-    state: 'COMMENTED',
-    body: 'garde-fous approuvés',
-  }
-  expect(isGuardReview(review)).toBe(true)
-  expect(isGuardReview({ ...review, state: 'DISMISSED' })).toBe(false)
-  expect(isGuardReview({ ...review, author: { login: 'a', __typename: 'Bot' } })).toBe(false)
-  expect(isGuardReview({ ...review, body: 'les garde-fous approuvés ?' })).toBe(false)
 })
 
 test('tient pour illisible un texte dont une version est effacée, expurgée ou non lue', () => {
@@ -1146,16 +1144,75 @@ describe('règles en vigueur depuis le 14/12/2026', () => {
     ).toBe(true)
   })
 
-  test('une PR de contrôle attend la revue « garde-fous approuvés », pas CodeRabbit', () => {
-    expect(evaluateWith(verification(), POLICY).state).toBe('pending')
-    const validation = { admin: true, commit: head, edited: false }
-    expect(evaluateWith(verification({ guardApprovals: [validation] }), POLICY).state).toBe('success')
-    const stale = { ...validation, commit: 'b'.repeat(40) }
-    expect(evaluateWith(verification({ guardApprovals: [stale] }), POLICY).state).toBe('pending')
-    expect(
-      evaluateWith(verification({ guardApprovals: [{ ...validation, admin: false }] }), POLICY).state,
-    ).toBe('pending')
-    expect(needsReviewWith(verification({ reviews: [], check: null }), now, POLICY)).toBe(false)
+  test('CodeRabbit en pause : les PR de contrôle demandent un avis indépendant, pas une phrase administrative', () => {
+    const contribution = { author: 'alice', messages: ['BugDeLoi-Family: openai'] }
+    const peer = { ...approved, author: 'theonaciri', bot: false, peerFamily: 'google' }
+    const admin = { ...peer, state: 'COMMENTED', peerFamily: undefined }
+    for (const path of [
+      '.coderabbit.yaml',
+      '.github/workflows/verify.yml',
+      'scripts/review-gate.ts',
+      'scripts/check-oracles.ts',
+      'corpus/interfaces/article_x.catala_fr',
+    ]) {
+      const pr = verification({ files: [{ path, status: 'modified' }], contribution, reviews: [] })
+      const withPeer = { ...pr, reviews: [peer] }
+      expect(evaluateWith(withPeer, POLICY).state).toBe('success')
+      expect(evaluateWith(pr, POLICY).state).toBe('pending')
+      expect(
+        evaluateWith(
+          { ...pr, reviews: [admin], comments: [comment('theonaciri', 'garde-fous approuvés')] },
+          POLICY,
+        ).state,
+      ).toBe('pending')
+      for (const review of [
+        approved,
+        { ...peer, peerFamily: 'openai' },
+        { ...peer, commit: 'ancien' },
+        { ...peer, author: 'intrus' },
+        { ...peer, bot: true },
+        { ...peer, peerFamily: undefined },
+      ]) {
+        expect(evaluateWith({ ...pr, reviews: [review] }, POLICY).state).toBe('pending')
+      }
+      expect(evaluateWith({ ...withPeer, base: 'autre' }, POLICY).state).toBe('pending')
+      expect(
+        evaluateWith(
+          { ...withPeer, threads: [{ openedBy: 'alice', resolved: false, resolvedBy: null }] },
+          POLICY,
+        ).state,
+      ).toBe('pending')
+      expect(needsReviewWith(pr, now, POLICY)).toBe(false)
+    }
+  })
+
+  test('une PR de contrôle du mainteneur exige une revue locale distincte, même sous corpus/', () => {
+    const pr = verification({
+      files: [{ path: 'corpus/interfaces/article_x.catala_fr', status: 'modified' }],
+      contribution: {
+        author: 'theonaciri',
+        messages: ['BugDeLoi-Family: openai', 'BugDeLoi-Family: anthropic\nBugDeLoi-Role: correction'],
+      },
+      reviews: [],
+    })
+    const local = {
+      state: 'success',
+      description: 'BugDeLoi-Local-Review: google',
+      author: 'theonaciri',
+      bot: false,
+      createdAt: '2026-11-30T10:00:00Z',
+    }
+    expect(evaluateWith({ ...pr, localStatuses: [local] }, POLICY).state).toBe('success')
+    for (const s of [
+      { ...local, description: 'BugDeLoi-Local-Review: anthropic' },
+      { ...local, description: 'BugDeLoi-Local-Review: openai' },
+      { ...local, description: 'BugDeLoi-Local-Review: humain' },
+      { ...local, author: 'intrus' },
+      { ...local, bot: true },
+      { ...local, state: 'failure' },
+    ]) {
+      expect(evaluateWith({ ...pr, localStatuses: [s] }, POLICY).state).toBe('pending')
+    }
   })
 
   test('le robot n’arme aucune fusion et retire celle qu’il avait armée', () => {

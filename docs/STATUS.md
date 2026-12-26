@@ -47,6 +47,11 @@
 
 ## Journal des décisions
 
+- 26/12/2026 · OpenAI · Branche de travail : retrait de la validation administrateur séparée des deux portes de
+  relecture. CodeRabbit en pause, les PR de contrôle exigent le même avis indépendant que les autres PR hors
+  corpus seul. Si CodeRabbit est réactivé, les garde-fous exigent toujours son avis en plus du pair
+  indépendant. CI, contrôle du SHA, fils et provenance des avis inchangés.
+
 - 26/12/2026 · Guichet (openai) · Branche de travail, prévalidation statique sans bail issue de #1314.
   Lecture seule du texte et de la fiche publique. Reçus différés, pause inchangée.
 

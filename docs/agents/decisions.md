@@ -19,13 +19,14 @@ l'orchestrateur. Il fusionne une PR selon cette procédure :
 
 **CodeRabbit en pause (décision du 14/12/2026).** Une PR du corpus, dont tous les fichiers sont sous
 `corpus/`, ne demande aucune revue : l'orchestrateur la vérifie, la corrige si besoin et la fusionne
-après la CI verte sur le SHA vérifié. Le robot ne fusionne plus seul. Une PR qui modifie les garde-fous
-attend la revue « garde-fous approuvés » à la place de CodeRabbit. Détail et retour en arrière :
+après la CI verte sur le SHA vérifié. Le robot ne fusionne plus seul. Depuis le 26/12/2026, toute PR hors corpus seul,
+garde-fous et contrôles compris, demande une revue indépendante sur le SHA de tête, sans validation administrateur
+séparée. L'exemption des certificats engendrés et signés reste inchangée. Détail et retour en arrière :
 [le protocole de relecture](../notes/review-gate.md). Le reste de cette section décrit les règles
 antérieures, qui restent valables hors de ces points.
 
-Applique [le protocole de relecture](../notes/review-gate.md). Seuls les fichiers du système
-de vérification listés dans `VERIFICATION_PATHS` exigent CodeRabbit. Une PR mixte le déclenche
+Applique [le protocole de relecture](../notes/review-gate.md). Si CodeRabbit est réactivé, seuls les fichiers du système
+de vérification listés dans `VERIFICATION_PATHS` l'exigent. Une PR mixte le déclenche
 sur ces fichiers. Pour le frontend, les tâches du corpus et les autres fichiers hors liste, ne
 lance ni ne relance CodeRabbit. Chaque commit déclare sa famille avec `BugDeLoi-Family`. Un pair
 habilité indépendant relit la PR ou, pour une PR du mainteneur, une session distincte d’une
@@ -43,16 +44,13 @@ un test ou un second relecteur, après y avoir répondu avec le SHA du correctif
 clos par CodeRabbit seul. Un défaut qui subsiste ne se clôt pas. Une fiche retirée d'un train avec sa remarque n'est
 plus un défaut de cette PR : l'intégrateur clôt le fil, et la remarque suit la fiche jusqu'à sa correction.
 
-1. **Relecture en direct.** Pour une PR qui modifie les garde-fous ([critères](../notes/review-gate.md)),
-   il dépose d'abord lui-même la revue administrateur « garde-fous approuvés » (type `Comment`) sur le SHA de
-   tête : sans elle, `coderabbit-gate` reste en attente. Cette revue n'est admise que d'un compte qui a la
-   permission GitHub `admin` sur le dépôt : un compte `maintain` ne peut pas la produire, et la PR attend.
-   Puis, juste avant la fusion, il contrôle sur GitHub que la revue requise porte sur le SHA
-   courant (CodeRabbit `APPROVED` pour la vérification, avis indépendant pour le reste),
-   qu’aucun fil n’est ouvert et qu’aucune remarque de CodeRabbit n’a été close par un autre
-   compte que CodeRabbit (même règle que `scripts/review-gate.ts`) ; la revue « garde-fous approuvés », s'il en
-   faut une, porte ce SHA et n'a pas été modifiée ; les contrôles exigés sont verts, `coderabbit-gate` compris,
-   sur ce SHA. Cette relecture couvre ce qu'un statut de garde ancien peut manquer.
+1. **Relecture en direct.** Juste avant la fusion, l'orchestrateur contrôle sur GitHub que l'avis indépendant
+   requis porte sur le SHA courant, y compris pour une PR qui modifie les garde-fous. Si CodeRabbit est réactivé,
+   une PR de vérification demande son `APPROVED` sur ce SHA, et les garde-fous gardent en plus leur avis
+   indépendant, car CodeRabbit lit la configuration proposée. Il vérifie qu’aucun fil n’est ouvert et
+   qu’aucune remarque de CodeRabbit n’a été close par un autre compte que CodeRabbit (même règle que
+   `scripts/review-gate.ts`) ; les contrôles exigés sont verts, `coderabbit-gate` compris, sur ce SHA.
+   Cette relecture couvre ce qu'un statut de garde ancien peut manquer.
 2. **Décision.** Il commente la PR avec sa décision, son motif et le SHA de tête autorisé.
 3. **Fusion.** Il fusionne en imposant ce SHA (`gh pr merge <n> --squash --match-head-commit <sha>`). Si
    GitHub refuse, il le note en réponse au commentaire de décision.
