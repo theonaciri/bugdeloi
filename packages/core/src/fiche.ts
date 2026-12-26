@@ -749,6 +749,58 @@ export function controlerClassement(form: FicheForm, segments: Segment[], mesure
   return erreurs
 }
 
+const PORTEFEUILLES = new Set(
+  'action affaires agriculture aménagement artisanat budget collectivités commerce communication consommation construction culture défense développement droits écologie économie éducation égalité emploi énergie enseignement environnement équipement famille finances fonction forêt formation industrie innovation intégration intérieur jeunesse justice logement mer mines outre-mer pêche personnes postes recherche santé sécurité solidarité solidarités sport sports télécommunications tourisme transports travail urbanisme vieillesse ville'.split(
+    ' ',
+  ),
+)
+
+/** Seuls mots admis derrière un portefeuille : « sécurité sociale », « formation professionnelle ». */
+const PRECISIONS = new Set(
+  'sociale sociales professionnelle supérieur publics publique étrangères territoriales maritimes alimentaire nationale civile durable familiales locales âgées handicapées'.split(
+    ' ',
+  ),
+)
+
+/**
+ * Autorités d'une tutelle actuelle et sans condition : « est placé sous la tutelle des ministres chargés du logement et du
+ * budget » donne « logement » et « budget ». Seule cette forme compte : au présent, des portefeuilles connus, et la phrase finit
+ * avec la liste. Une date, une condition ou un mot inconnu font s'abstenir.
+ */
+export function autoritesDeTutelle(texte: string): string[] {
+  const autorites = new Set<string>()
+  const propre = texte.replace(/[’‘]/g, "'").replace(/\s+/g, ' ')
+  for (const phrase of propre.split(/(?<=[.;]) (?=\p{Lu}|\d+°)/u)) {
+    const [avant, apres, ...reste] = phrase.split(' sous la tutelle ')
+    if (!avant || !apres || reste.length > 0) continue
+    // La phrase commence par l'organisme : « En cas de… », « De 1990 à 2000, … » ou « Si… » font s'abstenir.
+    if (
+      avant.length > 600 ||
+      !/^(?:(?:[IVX]+|\d+)[.°)] ?-? ?)?(?:l'|le |la |les |elle |elles |il |ils |cet |cette |ce )/iu.test(
+        avant,
+      )
+    )
+      continue
+    const present =
+      /(?<!\p{L})(?:est|sont) (?:[^:]*(?:administratif|commercial|publi(?:c|que)|nationale?),? )?placée?s?$/iu
+    if (!present.test(avant)) continue
+    const circonstance =
+      /(?<!\p{L})(?:si|s'il|s'ils|lorsqu\p{L}*|quand|en cas|à compter|à titre|avant|après|depuis|pendant|durant|auparavant|anciennement|autrefois|été|était|étaient|fut|furent|sera|seront|serait|jusqu\p{L}*|transf\p{L}+|cess\p{L}+|dissou\p{L}+|peut|peuvent|sauf|(?:18|19|20)\d\d)(?![\p{L}\d])/iu
+    if (circonstance.test(avant)) continue
+    const liste = /^(?:conjointe )?(?:du|des) (ministres? chargée?s? [\p{L}' ,-]+)[.;]?\s*$/iu.exec(
+      apres,
+    )?.[1]
+    if (!liste) continue
+    const mots = liste
+      .replace(/(?:(?:du|des) )?ministres? chargée?s? /giu, '')
+      .split(/, et |, | et /u)
+      .map((p) => /^(?:du |des |de la |de l'|d')([\p{L}-]+)(?: ([\p{L}-]+))?$/u.exec(p.trim()))
+      .map((m) => (m && (!m[2] || PRECISIONS.has(m[2])) ? (m[1] ?? '').toLowerCase() : ''))
+    if (mots.every((m) => PORTEFEUILLES.has(m))) for (const m of mots) autorites.add(m)
+  }
+  return [...autorites]
+}
+
 function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
   const erreurs: Erreur[] = []
   const refuse = (code: string, message: string) => erreurs.push({ code, message })
@@ -782,6 +834,15 @@ function controlerEffets(form: FicheForm, segments: Segment[]): Erreur[] {
     if (s.classe === 'effet' && texteSegment.has(s.id) && !effets.some((e) => e.segment === s.id))
       refuse('EFFET_ABSENT', `${s.id} est classé « effet » : décris cet effet dans la liste "effets".`)
     else if (s.classe === 'effet') {
+      const tutelle = autoritesDeTutelle(texteSegment.get(s.id) ?? '')
+      const affectes = effets
+        .filter((e) => e.segment === s.id && e.genre === 'affectation')
+        .map((e) => e.personnes.toLowerCase())
+      if (tutelle.some((a) => !affectes.some((p) => p.includes(a.toLowerCase()))))
+        refuse(
+          'TUTELLE_INCOMPLETE',
+          `${s.id} place un organisme sous une tutelle : décris-la par un effet de genre « affectation » dont "personnes" nomme l'organisme et chaque ministre (${tutelle.join(', ')}), avec les mots du texte. Si le texte dit « conjointe », garde ce mot dans "effet".`,
+        )
       const cites = new Set(
         effets.filter((e) => e.segment === s.id).flatMap((e) => e.articles.flatMap(articlesNommes)),
       )
