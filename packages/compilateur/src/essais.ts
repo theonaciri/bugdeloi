@@ -335,10 +335,10 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
       else if (!compatible(f, d.valeur)) discordants.push(d.cite.t)
       else donnees[f.id] = d.valeur
     }
-    // Nier la personne visée, ou un mot de l'effet, ne dit rien d'une condition oubliée. Mais une règle annoncée sans
-    // condition ne cache pas la sienne dans les mots de son effet.
+    // Nier la personne visée, ou un mot de l'effet que l'essai cite lui-même, ne dit rien d'une condition oubliée. Mais un mot
+    // que seule la règle met dans son effet (« au salarié ayant accompli le stage ») est une condition qu'elle ne pose pas.
     const portes = regles.flatMap((r) => [
-      ...(r.si || r.sauf.length ? [r.effet] : []),
+      ...(r.si || r.sauf.length ? [e.effet] : []),
       // L'essayeur ne nie la personne que si le texte la restreint : « le salarié licencié » cache alors une condition.
       ...(r.destinataire && !restreint(r.destinataire.t) ? [r.destinataire] : []),
     ])

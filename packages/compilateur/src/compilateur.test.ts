@@ -626,6 +626,58 @@ describe('essais à l’aveugle et états', () => {
         expect(codes(p, source(texte))).toContain(effet === 'doit agir' ? 'CONDITION_OUBLIEE' : 'EFFET_LARGE')
       }
     })
+    // Relecture openai de 510abde4e.
+    for (const x of [
+      ' qui en fait la demande',
+      ' ayant accompli le stage',
+      ' dont le contrat est suspendu',
+      ' licencié',
+      ', titulaire du permis,',
+    ])
+      test(`« salarié${x} » dans l'effet : la restriction est une condition`, () => {
+        const texte = `L'employeur doit verser une prime au salarié${x} si la convention le prévoit.`
+        const F = 'la convention le prévoit'
+        const X = x.replace(/^[ ,]+|,$/g, '')
+        const employeur = c("L'employeur")
+        const p: Proposition = {
+          ...base,
+          faits: [fait('f', F, 'oui_non')],
+          regles: [
+            {
+              ...prime,
+              genre: 'obligation',
+              destinataire: employeur,
+              effet: c(`doit verser une prime au salarié${x.replace(/,$/, '')}`),
+              si: { vrai: 'f' },
+              sauf: [],
+              calcul: null,
+            },
+          ],
+        }
+        const l = (
+          [
+            [true, true],
+            [false, true],
+            [true, false],
+          ] as const
+        ).map(
+          ([f, y]): Essai => ({
+            ...essai(null, null, f && y ? 'applicable' : 'non_applicable'),
+            effet: c('doit verser une prime'),
+            genre: 'obligation',
+            borne: null,
+            personne: employeur,
+            situation: [
+              { cite: c(F), valeur: f },
+              { cite: c(X), valeur: y },
+            ],
+          }),
+        )
+        const g = segmenter(source(texte))
+        const r = confronter(p, l, g)
+        expect(r.map((y) => y.verdict)).toEqual(['accord', 'accord', 'condition_absente'])
+        expect(r[0]?.ignores).toContain(X)
+      })
     test('genre seulement voisin', async () => {
       expect(
         await admise('Le maire doit agir.', { ...maire, genre: 'statut', effet: c('doit agir') }, agir),
