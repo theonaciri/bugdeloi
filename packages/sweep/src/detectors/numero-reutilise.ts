@@ -45,28 +45,48 @@ export function motsCommuns(a: string, b: string): number {
   return petit === 0 ? 1 : [...x].filter((m) => y.has(m)).length / petit
 }
 
-/** Histoire d'un numéro : version visée à `debut`, sa dernière suite sans interruption, et le premier jour de réemploi. */
-export function histoire(versions: readonly Version[], num: string, debut: string) {
-  const datees = versions
-    .filter((v) => v.num !== null && normalizeNum(v.num) === num && !NEVER.has(v.etat ?? '') && v.dateDebut)
-    .sort((a, b) => (a.dateDebut ?? '').localeCompare(b.dateDebut ?? ''))
-  const fin = (v: Version) => v.dateFin ?? '2999-01-01'
-  const visees = datees.filter((v) => (v.dateDebut ?? '') <= debut && debut < fin(v))
-  const vise = visees[0]
-  if (!vise || visees.length !== 1) return null
-  let derniere = vise
-  for (;;) {
-    // Une suite qui se chevauche ou touche la version précédente n'est pas une interruption.
-    const suite = datees.filter(
-      (v) => v !== derniere && (v.dateDebut ?? '') <= fin(derniere) && fin(v) > fin(derniere),
+/**
+ * Histoire d'un numéro : version visée à `debut`, sa dernière suite sans interruption, et le premier jour de réemploi. `null` dès que
+ * l'histoire est incomplète ou incohérente : une version manquante pourrait combler l'interruption.
+ */
+export function histoire(
+  versions: readonly Version[],
+  num: string,
+  debut: string,
+  connue: (id: string) => boolean = () => true,
+) {
+  const reelles = versions.filter((v) => !NEVER.has(v.etat ?? ''))
+  // Une version liée mais non chargée, sans numéro, sans dates ou à l'envers laisse un trou dont on ignore le contenu.
+  if (
+    reelles.some(
+      (v) =>
+        !v.num ||
+        !v.etat ||
+        !v.dateDebut ||
+        !v.dateFin ||
+        v.dateFin <= v.dateDebut ||
+        !v.versionIds.every(connue),
     )
-    if (suite.length === 0) break
-    if (suite.length > 1) return null
-    derniere = suite[0] as Version
-  }
-  const apres = datees.find((v) => (v.dateDebut ?? '') > fin(derniere))
-  if (!apres?.dateDebut || !FINIE.has(derniere.etat ?? '')) return null
-  return { vise, fin: derniere, reprise: apres.dateDebut }
+  )
+    return null
+  const datees = reelles
+    .filter((v) => normalizeNum(v.num ?? '') === num)
+    .sort((a, b) => (a.dateDebut ?? '').localeCompare(b.dateDebut ?? ''))
+  // Deux versions du même numéro ne coexistent jamais.
+  if (datees.some((v, i) => i > 0 && (v.dateDebut ?? '') < (datees[i - 1]?.dateFin ?? ''))) return null
+  const rang = datees.findIndex((v) => (v.dateDebut ?? '') <= debut && debut < (v.dateFin ?? ''))
+  const vise = datees[rang]
+  if (!vise) return null
+  let k = rang
+  while (datees[k + 1]?.dateDebut === datees[k]?.dateFin) k++
+  const [derniere, apres] = [datees[k], datees[k + 1]]
+  // Seule la dernière version de l'ancien article porte sa fin ; une version close au milieu de la suite contredit LEGI.
+  if (datees.slice(rang, k).some((v) => FINIE.has(v.etat ?? ''))) return null
+  if (!derniere || !apres?.dateDebut || !FINIE.has(derniere.etat ?? '')) return null
+  // Depuis le réemploi, le numéro ne doit plus s'interrompre : sinon le texte actuel n'est pas celui du réemploi.
+  const suite = datees.slice(k + 1)
+  if (suite.some((v, i) => i > 0 && v.dateDebut !== suite[i - 1]?.dateFin)) return null
+  return { vise, fin: derniere, reprise: apres.dateDebut, suite }
 }
 
 export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
@@ -95,13 +115,25 @@ export function planifier(ctx: SweepContext, options: ScanOptions = {}) {
         const actuels = versions.filter((v) => v.inForce && v.num && normalizeNum(v.num) === c.num)
         const actuel = actuels[0]
         if (!actuel || actuels.length !== 1 || actuel.id === source.id) continue
-        const h = histoire(versions, c.num, source.dateDebut)
+        const h = histoire(versions, c.num, source.dateDebut, (id) => ctx.versions.has(id))
         if (!h) continue
+        // Le texte en vigueur doit venir de ce réemploi. Une version future déjà annoncée ne change rien.
+        if (!h.suite.some((v) => v.id === actuel.id)) continue
         const citation = excerptAround(text, c.start, c.end)
         const autour = text.slice(Math.max(0, c.start - 160), c.end + 160)
         if (hintsAround(text, c.start, c.end).length || TEMPORAL.test(autour)) continue
         const cle = `${source.id}|${h.vise.textId}|${c.num}`
-        if (!plans.has(cle)) plans.set(cle, { source, alinea: i + 1, citation, ...h, actuel, date })
+        if (!plans.has(cle))
+          plans.set(cle, {
+            source,
+            alinea: i + 1,
+            citation,
+            vise: h.vise,
+            fin: h.fin,
+            reprise: h.reprise,
+            actuel,
+            date,
+          })
       }
     }
   }

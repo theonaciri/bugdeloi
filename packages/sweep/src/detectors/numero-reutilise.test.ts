@@ -83,7 +83,7 @@ test('un texte ancien absent ou altéré ne donne aucun constat', () => {
 
 test('histoire : suit les versions contiguës et refuse les chevauchements', () => {
   const v = (id: string, dateDebut: string, dateFin: string, etat: string) =>
-    ({ id, num: 'L1', dateDebut, dateFin, etat }) as Version
+    ({ id, num: 'L1', dateDebut, dateFin, etat, versionIds: [id] }) as unknown as Version
   const suite = [
     v('a', '2000-01-01', '2005-01-01', 'MODIFIE'),
     v('b', '2005-01-01', '2010-01-01', 'ABROGE'),
@@ -102,4 +102,36 @@ test('mots communs : un texte vide ne prouve aucune différence', () => {
   expect(motsCommuns('', actuel)).toBe(1)
   expect(motsCommuns(ancien, ancien)).toBe(1)
   expect(motsCommuns(ancien, actuel)).toBeLessThan(0.3)
+})
+
+test('relecture de #1647 : une histoire incomplète ou incohérente ne donne aucun constat', () => {
+  const troisieme = ligne('LEGIARTI000000000004', 'L423-6', 'MODIFIE', '1990-01-01', '1995-01-01', ancien)
+  const cas: [string, Ligne[]][] = [
+    [
+      'version liée mais non chargée',
+      avec(0, { versionIds: ['LEGIARTI000000000001', 'LEGIARTI000000000099'] }),
+    ],
+    ['fin absente sur une version abrogée', avec(0, { dateFin: null })],
+    ['fin avant le début', avec(0, { dateFin: '1970-01-01' })],
+    ['état inconnu', [...base, { ...troisieme, etat: null as unknown as string }]],
+    ['début inconnu', [...base, { ...troisieme, dateDebut: null as unknown as string }]],
+    ['deux versions qui se chevauchent', [...base, { ...troisieme, dateDebut: '1980-01-01' }]],
+    ['interruption après le réemploi', [...base, { ...troisieme, dateDebut: '1990-01-01' }]],
+    [
+      'version abrogée au milieu de la suite',
+      [
+        ...avec(0, { dateFin: '1980-01-01' }),
+        { ...troisieme, etat: 'ABROGE', dateDebut: '1980-01-01', dateFin: '1983-11-03' },
+      ],
+    ],
+  ]
+  for (const [nom, lignes] of cas) expect([nom, lire(lignes).candidates.length]).toEqual([nom, 0])
+})
+
+test('une version future déjà annoncée ne fait pas perdre le constat (L161-24 du code de la sécurité sociale)', () => {
+  const lignes = [
+    ...avec(1, { etat: 'ABROGE_DIFF', dateFin: '2028-01-01' }),
+    ligne('LEGIARTI000000000005', 'L423-6', 'VIGUEUR_DIFF', '2028-01-01', '2999-01-01', actuel),
+  ]
+  expect(lire(lignes).candidates).toHaveLength(1)
 })
