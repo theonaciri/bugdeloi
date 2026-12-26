@@ -121,6 +121,7 @@ test('un article pénal rappelle que ses faits matériels ne font pas une culpab
     'Le fait de refuser est passible de 3 750 euros d’amende.',
     'Le fait de refuser est également puni d’une amende de 3 750 euros.',
     "L'auteur des faits, passible d'une amende, est entendu.",
+    'Les personnes physiques encourent une peine d’amende.',
   ])
     expect(consigne(t)).toBe(true)
   for (const t of [
@@ -128,6 +129,8 @@ test('un article pénal rappelle que ses faits matériels ne font pas une culpab
     'Une amende administrative peut être prononcée.',
     'Le tribunal correctionnel connaît des délits.',
     'Les inspecteurs constatent les contraventions par procès-verbal.',
+    'Le tribunal de police connaît des contraventions de la cinquième classe.',
+    'Le contrevenant est passible d’une amende administrative.',
   ])
     expect(consigne(t)).toBe(false)
 })

@@ -323,7 +323,7 @@ const EXEMPLE = `{
  * d'une amende ne suffit pas : un texte de compétence ou une sanction administrative ne punit rien par lui-même.
  */
 const PENAL =
-  /(?<![\p{L}])(?:(?:(?:est|sont|sera|seront|serait|seraient|soit|soient|être)\s+(?:\p{L}+\s+)?punie?s?|(?:punie?s?|passibles?)\s+(?:de|des|par)|emprisonnement|réclusion|contraventions? de (?:la )?\p{L}+ classe)(?![\p{L}])|(?:punie?s?|passibles?)\s+d['’])/iu
+  /(?<![\p{L}])(?:(?:est|sont|sera|seront|serait|seraient|soit|soient|être)\s+(?:\p{L}+\s+)?punie?s?(?![\p{L}])|punie?s?\s+(?:de |des |par |d['’])|passibles?\s+(?:de |des |d['’])(?![^.;]{0,60}(?:administrative|disciplinaire|fiscale|contractuelle))|encour(?:t|ent|ir|ues?)\s+(?:\p{L}+\s+)?peines?(?![\p{L}])|(?:emprisonnement|réclusion)(?![\p{L}]))/iu
 const CONSIGNE_PENALE =
   '- PÉNAL : ce texte punit un comportement. Il en décrit souvent les seuls faits matériels ; l’intention et les causes d’irresponsabilité relèvent d’autres textes. Nomme les résultats par ce que l’article établit (« faits_décrits_réunis », « peine_prévue_par_le_texte »), jamais « infraction constituée » ni la peine d’une personne. Si le texte pose lui-même l’intention (« sciemment »), reçois-la comme entrée ; sinon ne l’ajoute pas, et dis dans « sens » que le résultat n’en dit rien.'
 
