@@ -37,7 +37,8 @@ Une règle admise peut être juridiquement fausse. La troisième partie le dit �
 ## Précisions nécessaires à la construction
 
 - **L'unification conserve les garanties, pas seulement les réponses.** Le nouveau format tient les mêmes obligations et refuse les mêmes
-  altérations que le noyau actuel. La référence est figée : `replications/noyau/CONSERVATION.md`.
+  altérations que le noyau actuel. La référence est proposée par la PR #1638 (`replications/noyau/CONSERVATION.md`),
+  à fusionner avant celle-ci.
 - **Un graphe sémantique minimal dès le format commun.** Avant l'impôt sur le revenu : foyer, revenu imposable, parts, année d'imposition,
   exceptions, chacun avec sa définition légale, sa période et ses unités. Il s'étend ensuite avec les domaines.
 - **Concepts distincts par défaut.** Deux mentions ne sont identiques que par une définition légale, un renvoi explicite ou une justification
@@ -56,13 +57,38 @@ Une règle admise peut être juridiquement fausse. La troisième partie le dit �
 
 Un instantané se télécharge en entier et se vérifie sans nos serveurs, sans IA et sans notre base. Il contient :
 
-1. les textes LEGI utilisés, avec leurs versions et empreintes ;
+1. les textes LEGI utilisés, avec leurs versions, leurs empreintes et de quoi les authentifier (ci-dessous) ;
 2. la représentation canonique, le graphe sémantique et chaque identité supposée ;
 3. les questions posées au solveur, la preuve de chaque « impossible » et un témoin pour chaque « possible » ;
 4. les programmes Catala engendrés et leurs essais ;
 5. les indices de fidélité : questions, réponses, familles, cas déjà montrés à l'auteur ;
 6. l'état et le motif de chaque règle, abstentions comprises ;
 7. les versions du noyau et des outils, le manifeste des empreintes et sa signature.
+
+### Authenticité des textes, hors ligne
+
+Pour chaque version utilisée : le fichier XML d'origine de la DILA, octet pour octet, le nom et l'empreinte SHA-256 de l'archive qui le
+contenait, son adresse et la date du téléchargement. Un vérificateur sans réseau refait le texte normalisé, les alinéas, les dates et l'état
+depuis ce XML, puis les compare à ceux du certificat. Un texte sans XML d'origine n'est pas authentifié, et ses règles ne sont pas admises.
+
+**Ce que cela établit.** Le texte n'a pas changé depuis son téléchargement, et il vient du fichier annoncé. **Ce que cela n'établit pas :**
+que la DILA l'a publié. Relevé du 26/12/2026 : elle ne publie ni signature, ni empreinte de ses archives. Deux compléments, sans autorité
+officielle : la liste datée des empreintes d'archives, publiée chaque jour et conservée hors de nos serveurs ; la possibilité pour chacun de
+télécharger la même archive et de comparer. L'instantané dit lequel de ces contrôles a été fait.
+
+### Règles périmées
+
+Chaque règle porte la période où toutes ses sources sont en vigueur ensemble, et la date de LEGI à laquelle elle a été contrôlée.
+
+| Événement                                                      | Effet                                                                               |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Une source, un renvoi ou une définition a une nouvelle version | règle `périmée` à partir de cette date ; elle reste valable pour la période d'avant |
+| Un texte d'une version passée est corrigé par LEGI             | règle `périmée` pour toute sa période, jusqu'à un nouvel examen                     |
+| Le noyau, un outil ou une identité du graphe change            | certificat à refaire ; l'ancien reste daté de sa version                            |
+| La date demandée est après la dernière date de LEGI contrôlée  | aucune réponse certaine : « droit non contrôlé à cette date »                       |
+
+Une règle périmée n'est ni effacée ni servie comme actuelle, et tout ce qui dépend d'elle est périmé avec elle. L'instantané contient les
+périmées et leur motif. Le vérificateur refuse une réponse dont une source ne couvre pas la date demandée.
 
 Une empreinte seule ne suffit pas : elle prouve qu'un fichier n'a pas changé, pas qu'il est juste. Publier d'abord les données, puis la
 signature. Une version du noyau qui change réévalue les certificats concernés.
