@@ -1,0 +1,520 @@
+#### Article R131-18|LEGIARTI000006678873
+
+Les injonctions prévues par le présent paragraphe sont adressées par le tiré au titulaire de compte alors même que le compte sur lequel le chèque ou les chèques ont été tirés a été clôturé. Cette obligation cesse à l'issue d'un délai d'un an à compter de la date de clôture de compte.
+
+Interface `CmfR131_18@v2`. Version applicable à compter du 2006-09-07, sans date de fin connue.
+
+```catala
+déclaration énumération CmfR131_18FaitDaté:
+  -- FaitLe contenu date
+  -- FaitNonAccompli
+  -- FaitÀDateInconnue
+  -- FaitNonRenseigné
+
+déclaration énumération CmfR131_18IssueObligationDAdresserLesInjonctionsActive:
+  -- ObligationDAdresserLesInjonctionsActiveDéterminé contenu booléen
+  -- ObligationDAdresserLesInjonctionsActiveHorsChamp
+  -- ObligationDAdresserLesInjonctionsActiveDonnéeManquante
+  -- ObligationDAdresserLesInjonctionsActiveÀQualifier
+
+déclaration énumération CmfR131_18Lecture1:
+  -- JourAnniversaireInclus
+  -- JourAnniversaireExclu
+
+déclaration énumération CmfR131_18Lecture2:
+  -- Anniversaire28Février
+  -- Anniversaire1erMars
+
+déclaration champ d'application CmfR131_18:
+  entrée date_d_application contenu date
+  entrée clôture_du_compte contenu CmfR131_18FaitDaté
+  entrée date_d_évaluation contenu optionnel de date
+  entrée injonction_du_paragraphe contenu optionnel de booléen
+  entrée appréciation_lecture_1 contenu optionnel de CmfR131_18Lecture1
+  entrée appréciation_lecture_2 contenu optionnel de CmfR131_18Lecture2
+  résultat obligation_d_adresser_les_injonctions_active contenu CmfR131_18IssueObligationDAdresserLesInjonctionsActive
+  interne anniversaire_bas contenu optionnel de date
+  interne anniversaire_haut contenu optionnel de date
+
+champ d'application CmfR131_18:
+  # Article R131-18, LEGIARTI000006678873 : début de validité de la version.
+  assertion date_d_application >= |2006-09-07|
+
+  # Article R131-18, A1.2 : Anniversaire un an après la clôture, lecture 28 février.
+  définition anniversaire_bas égal à
+    selon clôture_du_compte sous forme
+    -- FaitLe contenu jour_clôture : Présent contenu (Date.ajout_arrondi_inférieur de jour_clôture, 1 an)
+    -- n'importe quel : Absent
+
+  # Article R131-18, A1.2 : Anniversaire un an après la clôture, lecture 1er mars.
+  définition anniversaire_haut égal à
+    selon clôture_du_compte sous forme
+    -- FaitLe contenu jour_clôture : Présent contenu (Date.ajout_arrondi_supérieur de jour_clôture, 1 an)
+    -- n'importe quel : Absent
+
+  # Article R131-18, A1.1, A1.2 : Obligation active tant que le compte est ouvert et jusqu'à un an après la clôture ; jour anniversaire et 29 février selon les lectures.
+  définition obligation_d_adresser_les_injonctions_active égal à
+    si injonction_du_paragraphe = Présent contenu faux
+    alors ObligationDAdresserLesInjonctionsActiveHorsChamp
+    sinon si injonction_du_paragraphe = Absent
+    alors ObligationDAdresserLesInjonctionsActiveDonnéeManquante
+    sinon
+      (selon clôture_du_compte sous forme
+       -- FaitNonAccompli : ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai
+       -- FaitÀDateInconnue : ObligationDAdresserLesInjonctionsActiveDonnéeManquante
+       -- FaitNonRenseigné : ObligationDAdresserLesInjonctionsActiveDonnéeManquante
+       -- FaitLe contenu jour_clôture :
+         (selon date_d_évaluation sous forme
+          -- Absent : ObligationDAdresserLesInjonctionsActiveDonnéeManquante
+          -- Présent contenu e :
+            (selon anniversaire_bas sous forme
+             -- Absent : ObligationDAdresserLesInjonctionsActiveDonnéeManquante
+             -- Présent contenu b :
+               (selon anniversaire_haut sous forme
+                -- Absent : ObligationDAdresserLesInjonctionsActiveDonnéeManquante
+                -- Présent contenu h :
+                  si e < b alors ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai
+                  sinon si e > h alors ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux
+                  sinon si b = h alors
+                    # Article R131-18, A1.1, A1.2 : Obligation active tant que le compte est ouvert et jusqu'à un an après la clôture ; jour anniversaire et 29 février selon les lectures.
+                    (selon appréciation_lecture_1 sous forme
+                     -- Absent : ObligationDAdresserLesInjonctionsActiveÀQualifier
+                     -- Présent contenu borne :
+                       (selon borne sous forme
+                        -- JourAnniversaireInclus : ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai
+                        -- JourAnniversaireExclu : ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux))
+                  sinon si e = b alors
+                    # Article R131-18, A1.1, A1.2 : Obligation active tant que le compte est ouvert et jusqu'à un an après la clôture ; jour anniversaire et 29 février selon les lectures.
+                    si appréciation_lecture_2 = Présent contenu Anniversaire1erMars ou
+                       appréciation_lecture_1 = Présent contenu JourAnniversaireInclus
+                    alors ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai
+                    # Article R131-18, A1.1, A1.2 : Obligation active tant que le compte est ouvert et jusqu'à un an après la clôture ; jour anniversaire et 29 février selon les lectures.
+                    sinon si appréciation_lecture_2 = Présent contenu Anniversaire28Février et
+                             appréciation_lecture_1 = Présent contenu JourAnniversaireExclu
+                    alors ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux
+                    sinon ObligationDAdresserLesInjonctionsActiveÀQualifier
+                  sinon
+                    # Article R131-18, A1.1, A1.2 : Obligation active tant que le compte est ouvert et jusqu'à un an après la clôture ; jour anniversaire et 29 février selon les lectures.
+                    si appréciation_lecture_2 = Présent contenu Anniversaire28Février ou
+                       appréciation_lecture_1 = Présent contenu JourAnniversaireExclu
+                    alors ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux
+                    # Article R131-18, A1.1, A1.2 : Obligation active tant que le compte est ouvert et jusqu'à un an après la clôture ; jour anniversaire et 29 février selon les lectures.
+                    sinon si appréciation_lecture_2 = Présent contenu Anniversaire1erMars et
+                             appréciation_lecture_1 = Présent contenu JourAnniversaireInclus
+                    alors ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai
+                    sinon ObligationDAdresserLesInjonctionsActiveÀQualifier))))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCmfR131_18Courant:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18Courant:
+  # Cas d'essai synthétique (Article R131-18) : Clôture 01/07/2019, évaluation 01/01/2020 : vrai.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-01-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18VeilleAnniversaire:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18VeilleAnniversaire:
+  # Cas d'essai synthétique (Article R131-18) : Évaluation 30/06/2020 : vrai.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-06-30|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AnniversaireInclus:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AnniversaireInclus:
+  # Cas d'essai synthétique (Article R131-18) : Jour anniversaire inclus : vrai.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AnniversaireExclu:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AnniversaireExclu:
+  # Cas d'essai synthétique (Article R131-18) : Jour anniversaire exclu : faux.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AnniversaireSansLecture:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AnniversaireSansLecture:
+  # Cas d'essai synthétique (Article R131-18) : À qualifier.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestCmfR131_18LendemainAnniversaire:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18LendemainAnniversaire:
+  # Cas d'essai synthétique (Article R131-18) : Évaluation 02/07/2020 : faux.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-02|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_18CompteOuvert:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18CompteOuvert:
+  # Cas d'essai synthétique (Article R131-18) : Pas de clôture : vrai.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2020-01-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18ClôtureFuture:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18ClôtureFuture:
+  # Cas d'essai synthétique (Article R131-18) : Évaluation avant la clôture : vrai.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2019-01-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18ClôtureDateInconnue:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18ClôtureDateInconnue:
+  # Cas d'essai synthétique (Article R131-18) : Donnée manquante.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitÀDateInconnue
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfR131_18ClôtureNonRenseignée:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18ClôtureNonRenseignée:
+  # Cas d'essai synthétique (Article R131-18) : Donnée manquante.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitNonRenseigné
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfR131_18InjonctionHorsParagraphe:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18InjonctionHorsParagraphe:
+  # Cas d'essai synthétique (Article R131-18) : Hors champ.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-01-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfR131_18InjonctionInconnue:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18InjonctionInconnue:
+  # Cas d'essai synthétique (Article R131-18) : Donnée manquante, même compte ouvert.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitNonAccompli
+  définition cas.date_d_évaluation égal à Présent contenu |2020-01-01|
+  définition cas.injonction_du_paragraphe égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfR131_18ÉvaluationInconnue:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18ÉvaluationInconnue:
+  # Cas d'essai synthétique (Article R131-18) : Clôture datée, évaluation inconnue : donnée manquante.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Absent
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfR131_18N29FévrierVeille:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18N29FévrierVeille:
+  # Cas d'essai synthétique (Article R131-18) : Clôture 29/02/2020, évaluation 27/02/2021 : vrai.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-02-27|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18N29Février28FévrierInclus:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18N29Février28FévrierInclus:
+  # Cas d'essai synthétique (Article R131-18) : Jour inclus, anniversaire non choisi : vrai.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-02-28|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18N29Février28FévrierExclu:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18N29Février28FévrierExclu:
+  # Cas d'essai synthétique (Article R131-18) : Anniversaire 28 faux, 1er mars vrai : à qualifier.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-02-28|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestCmfR131_18N29Février1erMarsExclu:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18N29Février1erMarsExclu:
+  # Cas d'essai synthétique (Article R131-18) : Faux sous les deux anniversaires.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_18N29Février1erMarsSansLecture:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18N29Février1erMarsSansLecture:
+  # Cas d'essai synthétique (Article R131-18) : À qualifier.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestCmfR131_18N29Février2Mars:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18N29Février2Mars:
+  # Cas d'essai synthétique (Article R131-18) : Après les deux anniversaires : faux.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-02|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_18N29FévrierAnniversaire28Exclu:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18N29FévrierAnniversaire28Exclu:
+  # Cas d'essai synthétique (Article R131-18) : Anniversaire 28/02/2021 exclu, évaluation ce jour : faux.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-02-28|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireExclu
+  définition cas.appréciation_lecture_2 égal à Présent contenu Anniversaire28Février
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_18N29FévrierAnniversaire1erMarsInclus:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18N29FévrierAnniversaire1erMarsInclus:
+  # Cas d'essai synthétique (Article R131-18) : Anniversaire 01/03/2021 inclus, évaluation ce jour : vrai.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_lecture_2 égal à Présent contenu Anniversaire1erMars
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCmfR131_18AveugleAvant:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AveugleAvant:
+  # Cas d'essai synthétique (Article R131-18) : Moins d'un an après clôture.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-06-30|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AveugleAnniversaireInclus:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AveugleAnniversaireInclus:
+  # Cas d'essai synthétique (Article R131-18) : Lecture incluant le jour anniversaire.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AveugleAnniversaireExclu:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AveugleAnniversaireExclu:
+  # Cas d'essai synthétique (Article R131-18) : Lecture excluant le jour anniversaire.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu JourAnniversaireExclu
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AveugleAnniversaireIncertain:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AveugleAnniversaireIncertain:
+  # Cas d'essai synthétique (Article R131-18) : Les lectures divergent.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveÀQualifier))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AveugleApres:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AveugleApres:
+  # Cas d'essai synthétique (Article R131-18) : Plus d'un an après clôture.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-02|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AveugleDateInconnue:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AveugleDateInconnue:
+  # Cas d'essai synthétique (Article R131-18) : La date de clôture manque.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitÀDateInconnue
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AveugleHorsChamp:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AveugleHorsChamp:
+  # Cas d'essai synthétique (Article R131-18) : Injonction étrangère au paragraphe.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2019-07-01|
+  définition cas.date_d_évaluation égal à Présent contenu |2020-07-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveHorsChamp))
+
+#[test]
+déclaration champ d'application TestCmfR131_18AveugleBissextile:
+  cas champ d'application CmfR131_18
+
+champ d'application TestCmfR131_18AveugleBissextile:
+  # Cas d'essai synthétique (Article R131-18) : Les lectures de l'anniversaire divergent.
+  définition cas.date_d_application égal à |2006-09-07|
+  définition cas.clôture_du_compte égal à FaitLe contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à Présent contenu |2021-03-01|
+  définition cas.injonction_du_paragraphe égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  définition cas.appréciation_lecture_2 égal à Absent
+  assertion (cas.obligation_d_adresser_les_injonctions_active = (ObligationDAdresserLesInjonctionsActiveÀQualifier))
+
+```
