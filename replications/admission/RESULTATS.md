@@ -25,7 +25,25 @@ a montré de fausses alertes : la réponse commune était elle-même « Données
 essai ont été corrigés, puis les 39 ont été rejouées : 27 restent. Cinq échecs techniques, dus à une machine surchargée, ont aussi été
 rejoués.
 
-## B. Étapes 2 et 3 : relecture et corrections
+## B. Étape 2 : relecture, premier relevé
+
+Le 26/12/2026 à 18:10 UTC, 23 traductions ont été relues par la famille OpenAI dans les trains. **Les 23 sont refusées, aucune n'est encore
+fusionnée** ([détail](relectures.json)). Ce ne sont pas les 23 premières d'un tirage au hasard : ce sont les plus anciennes, presque toutes sur
+les établissements sociaux. Ce taux ne vaut donc pas pour les 571.
+
+Classe donnée ici, après lecture de chaque motif, selon les définitions du protocole. Aucun cas n'a encore été exécuté.
+
+| Motif principal                                                                                          | Traductions |
+| -------------------------------------------------------------------------------------------------------- | ----------: |
+| Réponse fausse, ou dont le nom affirme plus que le texte (« autorisé » pour une seule condition remplie) |          10 |
+| Obligation ou renvoi du texte, classé hors périmètre par la fiche                                        |           6 |
+| Donnée impossible acceptée (heures négatives, 33 enfants examinés sur 32)                                |           4 |
+| Abstention de trop                                                                                       |           3 |
+
+Presque tous les motifs visent la **fiche** : la traduction applique fidèlement une interface défectueuse. Retraduire à l'identique ne
+corrigerait rien. Une donnée impossible n'est pas une réponse fausse au sens du protocole ; elle demande une assertion.
+
+## B. Étape 3 : corrections
 
 Pas commencées.
 
