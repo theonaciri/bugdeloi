@@ -22,6 +22,8 @@ import { createSql } from '../../packages/db/src/client.ts'
 const m = await ouvrir(process.env.PILOTE_DATABASE_URL ?? '')
 const ancien = process.env.ANCIEN_DATABASE_URL ? createSql(process.env.ANCIEN_DATABASE_URL) : null
 const appeler = clients(mkdtempSync(join(tmpdir(), 'bdl-juge-')))
+/** Une famille qui n'a ni écrit les règles ni écrit leurs essais. */
+const JUGE = PROFILS[(process.env.JUGE ?? 'astra') as keyof typeof PROFILS]
 const consigne = `Tu cherches des erreurs dans une description de règles juridiques, face au texte officiel. Tu ne juges ni le style, ni ce qui n'est pas décrit : seulement ce que chaque règle affirme.
 Une règle est infidèle si tu peux donner une situation précise où elle répond autrement que le texte : borne, condition ajoutée ou perdue, exception perdue, mauvaise personne, unité, date, montant, effet. Si le texte admet deux lectures et que la règle en choisit une sans le dire, donne la situation où elles divergent.
 Réponds par un seul objet JSON : {"regles":nombre de règles lues,"defauts":[{"regle":"nom","situation":"…","texte":"mots exacts du texte","dit":"ce que répond la règle","attendu":"ce que dit le texte","gravite":"fausse|lecture_choisie"}]}
@@ -74,7 +76,7 @@ await Promise.all(
   Array.from({ length: 6 }, async () => {
     for (let t = file.shift(); t; t = file.shift()) {
       const { texte, mesure } = await appeler(
-        PROFILS.sonnet,
+        JUGE,
         consigne,
         `<texte>\n${t.texte}\n</texte>\n<regles>\n${t.regles}\n</regles>`,
       )
