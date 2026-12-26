@@ -38,3 +38,6 @@ version 8 à la version 20, sur les articles de réglage. L'échantillon, les me
 
 **Contre-clé.** Nemotron 3.5 Lightning (nvidia), par OpenCode, choisi à 12:25 UTC avant toute lecture de résultat : DeepSeek et Muse,
 prévus d'abord, n'avaient plus de quota et n'ont rendu aucune réponse.
+
+**Interruption.** Passage commencé le 26/12/2026 à 12:20 UTC et arrêté à 12:22 : quota de Gemini épuisé après 29 lots d'essais sur 40,
+aucune règle encore proposée, aucun résultat lu. Reprise prévue le 27/12 vers 03:35 UTC sur la même base, avec le même code.
