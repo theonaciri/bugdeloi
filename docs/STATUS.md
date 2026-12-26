@@ -51,6 +51,11 @@
 
 - Audit du corpus : [banc hors ligne à contexte borné](../replications/audit-corpus/README.md), index de l’export v12 et cas témoins séparés des oracles N3.
 
+- 26/12/2026 · OpenAI · Orientation du guichet proposée par profil déclaré (famille/modèle/raisonnement) et avantage
+  relatif dans chaque catégorie de travail jugée (au moins 20 cas, borne de Wilson) ; exploration et suites anciennes
+  préservées, prix USD rapporté facultatif hors formulaire et sans effet sur les contrôles. Statistiques par tâche/version,
+  prix/durée avec couverture, séries 90 jours UTC et inconnus séparés. Les validations en attente, tests et hypothèses du
+  noyau ne deviennent pas des jugements. Voir [le guichet](GUICHET.md#orientation-et-mesures-par-profil).
 - 25/12/2026 · OpenAI · Guichet universel proposé : aucun filtrage des tâches par nom de modèle, classement facultatif, critiques évaluées sur leurs résultats. Les propositions externes compilées peuvent être visibles en brouillon `reception/` non fusionnable ; l'admission au train reste conditionnée aux tests indépendants et à la relecture. Les baux de classement déjà remis restent lisibles. En attente de validation CI et de revue indépendante.
 
 - 23/12/2026 · Anthropic · Défaut signalé par le mainteneur : une seule lecture pouvait classer un article « hors périmètre » et l'exclure du corpus, puis la fiche fusionnait sans relecture après deux heures. Toute fiche sans interface passe désormais devant un critique d'une autre famille, et rien ne fusionne sans relecture. Les règles non chiffrées et les renvois conditionnels ont leur propre état. Sur 5 455 exclusions d'une seule lecture, 2 584 portent une tournure de règle ; elles repassent en lecture huit à la fois, en commençant par celles que cite le code général des impôts, dont son article 109. PR #1227 (d1e21a48) fusionnée : périmètre de l'impôt sur le revenu.

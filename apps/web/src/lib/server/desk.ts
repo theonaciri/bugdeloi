@@ -25,6 +25,7 @@ import {
   taskLabel,
 } from './desk-catalog.ts'
 import { catalaPath, compiledCorpusArticles, frozenInterfaces, sectionTitles } from './interfaces.ts'
+import type { RoutingStage } from './work-routing.ts'
 
 type TaskRow = typeof deskTask.$inferSelect
 type Assignment = {
@@ -37,6 +38,11 @@ type Assignment = {
   context?: DeskLeaseContext
   /** Droit de tenter une critique selon les validations observées, jamais selon le nom du modèle. */
   critique?: boolean
+  /** Une recommandation par étape n'est essayée que si la tâche est disponible ; toutes les protections restent. */
+  stage?: RoutingStage
+  /** Service des suites anciennes, avant une recommandation qui commencerait un nouveau travail. */
+  urgentOnly?: boolean
+  staleOnly?: boolean
 }
 type BatchAssignment = {
   handle: string
@@ -112,7 +118,40 @@ export const depotDuCycle = sql`${workSubmission.createdAt} > coalesce((
 ), '-infinity')`
 
 /** Suite d'un travail commencé, à servir avant tout autre, jamais à une session qui a déjà travaillé sur l'article. */
-async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, critique: boolean, family: string) {
+const prioriteEtape = (stage?: RoutingStage) => {
+  switch (stage) {
+    case 'redaction':
+      return and(eq(deskTask.priority, FICHE_RELUE), sql`not (${deskTask.payload} ? 'revision')`)
+    case 'correction':
+      return and(
+        gt(deskTask.priority, 0),
+        ne(deskTask.priority, PRIORITE_CRITIQUE),
+        or(ne(deskTask.priority, FICHE_RELUE), sql`${deskTask.payload} ? 'revision'`),
+      )
+    case 'relecture':
+      return eq(deskTask.priority, PRIORITE_CRITIQUE)
+    case 'traduction':
+      return eq(deskTask.priority, FICHE_RELUE) // traité par le chemin normal
+    case 'tests':
+      return eq(deskTask.priority, 10)
+    case 'arbitrage':
+      return eq(deskTask.priority, 20)
+    case 'correction_traduction':
+      return and(gt(deskTask.priority, FICHE_RELUE), ne(deskTask.priority, 10), ne(deskTask.priority, 20))
+    default:
+      return undefined
+  }
+}
+
+async function urgentTask(
+  tx: Tx,
+  role: TaskRow['role'],
+  session: string,
+  critique: boolean,
+  family: string,
+  stage?: RoutingStage,
+  staleOnly = false,
+) {
   const [row] = await tx
     .select({ id: deskTask.id })
     .from(deskTask)
@@ -120,6 +159,10 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, critiq
       and(
         eq(deskTask.role, role),
         gt(deskTask.priority, role === 'translate' ? FICHE_RELUE : 0),
+        prioriteEtape(stage),
+        staleOnly
+          ? or(isNull(deskTask.touchedAt), lte(deskTask.touchedAt, sql`${time} - interval '30 minutes'`))
+          : undefined,
         isNull(deskTask.completedAt),
         or(isNull(deskTask.leaseExpiresAt), lte(deskTask.leaseExpiresAt, time)),
         currentDeskTask,
@@ -140,6 +183,7 @@ async function urgentTask(tx: Tx, role: TaskRow['role'], session: string, critiq
     )
     // Une fiche écrite passe devant une fiche à reprendre : finir avant de commencer.
     .orderBy(
+      ...(staleOnly ? [sql`${deskTask.touchedAt} asc nulls last`] : []),
       desc(sql`${deskTask.priority} = ${PRIORITE_CRITIQUE}`),
       desc(deskTask.priority),
       asc(deskTask.touchedAt),
@@ -181,16 +225,23 @@ export async function nouvelleTraductionRelue(tx: Tx) {
 
 async function reserveInTx(
   tx: Tx,
-  { handle, role, family, context, critique, node }: Assignment,
+  { handle, role, family, context, critique, node, stage, urgentOnly, staleOnly }: Assignment,
 ): Promise<ClaimedTask | null> {
   // Le classement est une tâche explicite et facultative, accessible à tous les modèles.
   const tri = context?.tri === true
   const urgent =
     context && !tri && !node
-      ? await urgentTask(tx, role, context.session, critique ?? true, family)
+      ? await urgentTask(tx, role, context.session, critique ?? true, family, stage, staleOnly)
       : undefined
+  // Une révision peut être prioritaire (30), mais aussi remise à zéro après un nouveau contrat de traduction,
+  // ou laissée à zéro lors de la reprise d'une ancienne exclusion. Cherche donc ces tâches existantes également.
+  const reprise = stage === 'correction' || stage === 'correction_traduction'
+  if (!urgent && (urgentOnly || (stage && stage !== 'redaction' && stage !== 'traduction' && !reprise)))
+    return null
   let relue =
-    !urgent && !node && context && role === 'translate' ? await nouvelleTraductionRelue(tx) : undefined
+    !urgent && !node && context && role === 'translate' && !reprise
+      ? await nouvelleTraductionRelue(tx)
+      : undefined
   const [available] =
     urgent || relue
       ? [urgent]
@@ -202,6 +253,10 @@ async function reserveInTx(
               eq(deskTask.role, role),
               node ? sql`${deskTask.payload}->>'node' = ${node}` : undefined,
               role === 'translate' ? inArray(deskTask.priority, [0, FICHE_RELUE]) : eq(deskTask.priority, 0),
+              stage === 'redaction' ? sql`not (${deskTask.payload} ? 'revision')` : undefined,
+              stage === 'correction' ? sql`${deskTask.payload} ? 'revision'` : undefined,
+              stage === 'traduction' ? sql`not (${deskTask.payload} ? 'retraduction')` : undefined,
+              stage === 'correction_traduction' ? sql`${deskTask.payload} ? 'retraduction'` : undefined,
               currentDeskTask,
               neededDeskTask,
               context ? pasRenoncee(context.session) : undefined,
@@ -278,7 +333,7 @@ async function reserveInTx(
       : row.payload
     return { task: { ...payload, id: row.id, role }, lease, expires_at: row.expires_at }
   }
-  if (role !== 'analyst' && role !== 'translate' && role !== 'oracle') return null
+  if (reprise || (role !== 'analyst' && role !== 'translate' && role !== 'oracle')) return null
 
   for (;;) {
     const [article] = relue

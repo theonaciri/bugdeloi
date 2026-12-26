@@ -6,6 +6,7 @@ import type { Db } from '@bugdeloi/db'
 import { sql } from 'drizzle-orm'
 import { MODEL_PATTERN } from '#lib/agent-stats.ts'
 import type { CostRow, DirectiveRow, ErrorRow, ModelRow, PassageRow, WorkStats } from '#lib/model-stats.ts'
+import { performanceQuery, performanceRows, routingQuery, routingRows } from './model-performance.ts'
 
 /**
  * Un texte déposé, son auteur et son sort. Le même contenu recopié par une validation reste un seul texte : son sort
@@ -166,6 +167,9 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
         where d.status <> 'retiree'
         group by d.id order by d.id`)
 
+      const performance = performanceRows(await lire(performanceQuery))
+      const routing = routingRows(await lire(routingQuery))
+
       // Avec des dates en moins, le compte du jour serait trop bas : il n'est pas affiché.
       const complet = entier(total?.sans_date) === 0
       const rows: ModelRow[] = [...textes, ...validations]
@@ -199,6 +203,8 @@ export async function computeWorkStats(database: Db): Promise<WorkStats> {
           .filter((r) => MODEL_PATTERN.test(String(r.model)))
           .map((r) => ({ family: String(r.family), model: String(r.model), agents: entier(r.agents) })),
         rows,
+        ...performance,
+        routing,
         passages: passages.map(
           (r): PassageRow => ({
             passage: entier(r.rang),

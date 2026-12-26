@@ -26,11 +26,13 @@ import { articlesLies, ciblesDe, texteLies } from './articles-lies.ts'
 import { claimTask, nouvelleTraductionRelue } from './desk.ts'
 import { alreadyTranslatedTask, neededDeskTask } from './desk-catalog.ts'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
+import { computeWorkStats } from './model-stats.ts'
 import {
   accesCritique,
   consignesExternes,
   DEPOTS_PAR_SESSION,
   deposerExterne,
+  deposerTravail,
   envoi,
   examinerTraductions,
   lireIdentite,
@@ -56,6 +58,7 @@ import {
   traductionPubliee,
 } from './travail-traduction.ts'
 import { CLASSE_CALCULABLE, texteTri } from './travail-tri.ts'
+import { explorer } from './work-routing.ts'
 
 // Un client MCP peut retirer les champs que le schéma ne déclare pas : ceux que les consignes demandent y figurent.
 test('le schéma de dépôt déclare les champs demandés par les consignes', async () => {
@@ -381,6 +384,251 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         .where(eq(workSubmission.taskId, taskId))
         .orderBy(workSubmission.id)
     ).map(({ s }) => s)
+
+  test('routage du profil déclaré via MCP, sans affamer une critique ancienne', async () => {
+    const autre = 'LEGIARTI999100000010'
+    const prefix = 'essai-routage'
+    const model = 'gpt-6.3-astra-routage'
+    const session = () => {
+      for (;;) {
+        const s = crypto.randomUUID()
+        if (!explorer(s)) return s
+      }
+    }
+    try {
+      await ecrire(async (tx) => {
+        // Les cohortes jugées sont des versions indépendantes, pas des dépôts répétés du même article.
+        await tx.insert(workSubmission).values(
+          ['openai', 'anthropic'].flatMap((famille) =>
+            Array.from({ length: 20 }, (_, i) => ({
+              taskId: `${prefix}-${famille}-${i}`,
+              node: `${prefix}-${famille}-${i}`,
+              role: 'analyst' as const,
+              textSha256: 'x',
+              session: prefix,
+              handle: 'essai',
+              family: famille as 'openai' | 'anthropic',
+              model: famille === 'openai' ? model : 'claude-sonnet-5-5-routage',
+              step: 'lecture' as const,
+              status: famille === 'openai' ? ('integree' as const) : ('refusee' as const),
+              form: {},
+              path: '',
+              content: 'test',
+              startedAt: new Date(0),
+              prNumber: 9876,
+              telemetry: { reasoning: 'high' as const },
+            })),
+          ),
+        )
+        await tx.insert(legalArticle).values({
+          id: autre,
+          textId: CODES.CT.id,
+          sectionId: section,
+          num: 'L1-10',
+          etat: 'VIGUEUR',
+          type: 'AUTONOME',
+          dateDebut: '2020-01-01',
+          contentHtml: html,
+          contentText: text,
+          textSha256: sha256Hex(text),
+        })
+      })
+      // Crée une fiche qui attend son critique, et conserve un article vierge.
+      const initial = await appeler('prendre_travail', { modele: 'a', role: 'analyser', pseudo: 'premier' })
+      expect(initial.t).toContain(id)
+      expect((await deposerTravail(db, initial.bail, form())).etat).toBe('accepte')
+      const prise = await appeler('prendre_travail', {
+        modele: model,
+        raisonnement: 'high',
+        session: session(),
+        pseudo: 'route',
+      })
+      expect(prise.t).toContain('Préférence statistique (redaction)')
+      expect(prise.t).toContain(autre)
+      expect(prise.t).not.toContain('FICHE À CRITIQUER')
+      // La fiche précédente devient ancienne ; la préférence ne l'écarte plus, et la famille reste différente.
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({ touchedAt: new Date(Date.now() - 31 * 60_000) })
+          .where(eq(deskTask.id, taskId)),
+      )
+      const suite = await appeler('prendre_travail', {
+        modele: model,
+        raisonnement: 'high',
+        session: session(),
+        pseudo: 'route-suite',
+      })
+      expect(suite.t).toContain('Suite ancienne')
+      expect(suite.t).toContain('FICHE À CRITIQUER')
+      expect(suite.t).toContain(id)
+    } finally {
+      await ecrire(async (tx) => {
+        await tx.delete(workSubmission).where(like(workSubmission.taskId, `${prefix}%`))
+        await tx.delete(deskTask).where(eq(deskTask.id, `analyst-${autre}`))
+        await tx.delete(legalArticle).where(eq(legalArticle.id, autre))
+      })
+      await vider()
+    }
+  })
+
+  test('Une révision sortie du classement (priorité 5) ou remise à zéro reste une reprise de fiche', async () => {
+    try {
+      const contexte = {
+        session: crypto.randomUUID(),
+        model: 'semence',
+        directives: [],
+        refusals: 0,
+        tri: false,
+      }
+      const assignation = {
+        role: 'analyst' as const,
+        family: 'google' as const,
+        handle: 'route-reprise',
+        context: contexte,
+      }
+      const initial = await claimTask(db, assignation)
+      if (!initial) throw new Error('Article absent')
+      const revision = { version: 2, motif: 'Correction après classement' }
+      const libre = { leaseDigest: null, leaseExpiresAt: null, leaseContext: null, leaseHandle: null }
+      const [original] = await db.select().from(deskTask).where(eq(deskTask.id, taskId))
+      if (!original) throw new Error('Tâche absente')
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({
+            ...libre,
+            priority: 5,
+            payload: { ...original.payload, revision },
+          })
+          .where(eq(deskTask.id, taskId)),
+      )
+      expect(await claimTask(db, { ...assignation, stage: 'redaction' })).toBeNull()
+      expect((await claimTask(db, { ...assignation, stage: 'correction' }))?.task.id).toBe(taskId)
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({ ...libre, priority: 0 })
+          .where(eq(deskTask.id, taskId)),
+      )
+      expect(await claimTask(db, { ...assignation, stage: 'redaction' })).toBeNull()
+      expect((await claimTask(db, { ...assignation, stage: 'correction' }))?.task.id).toBe(taskId)
+    } finally {
+      await vider()
+    }
+  })
+
+  test('Le bail, le rejeu et la validation gardent le profil et le coût déclarés, sans double dépôt', async () => {
+    try {
+      const un = await appeler('prendre_travail', {
+        modele: 'a',
+        raisonnement: 'high',
+        role: 'analyser',
+        pseudo: 'auteur',
+      })
+      const fautif = await appeler('prendre_travail', {
+        modele: 'a',
+        raisonnement: 'low',
+        role: 'analyser',
+        pseudo: 'auteur',
+        session: un.session,
+      })
+      expect(fautif.t).toContain('autre profil')
+      expect(fautif.bail).toBe('')
+      const reprise = await appeler('prendre_travail', {
+        modele: 'a',
+        raisonnement: 'high',
+        role: 'analyser',
+        pseudo: 'auteur',
+        session: un.session,
+      })
+      expect(reprise.bail).not.toBe(un.bail)
+      expect((await deposerTravail(db, un.bail, form())).etat).toBe('bail_clos')
+      const mauvaisPrix = await appeler('deposer_travail', {
+        bail: reprise.bail,
+        formulaire: form(),
+        cout_usd: -0.1,
+      })
+      expect(mauvaisPrix.t).toContain('coût USD facultatif est invalide')
+      expect(
+        (await appeler('deposer_travail', { bail: reprise.bail, formulaire: form(), cout_usd: 0.042 })).t,
+      ).toContain('ACCEPTÉ')
+      const doublon = await deposerTravail(db, reprise.bail, form(), 70000)
+      expect(doublon).toMatchObject({
+        etat: 'deja_accepte',
+        identite: { raisonnement: 'high', pseudo: 'auteur', role: 'analyst' },
+      })
+      const deux = await appeler('prendre_travail', {
+        modele: 'gpt-6.3-astra',
+        raisonnement: 'medium',
+        role: 'analyser',
+        pseudo: 'critique',
+      })
+      const forme = approuver(deux.t)
+      expect(
+        (await appeler('deposer_travail', { bail: deux.bail, formulaire: forme, cout_usd: 0 })).t,
+      ).toContain('ACCEPTÉ')
+      expect(await deposerTravail(db, deux.bail, forme)).toMatchObject({
+        etat: 'deja_accepte',
+        identite: {
+          famille: 'openai',
+          modele: 'gpt-6.3-astra',
+          raisonnement: 'medium',
+          pseudo: 'critique',
+          role: 'analyst',
+        },
+      })
+      const depots = await db
+        .select()
+        .from(workSubmission)
+        .where(eq(workSubmission.taskId, taskId))
+        .orderBy(workSubmission.id)
+      expect(depots).toHaveLength(2)
+      expect(depots.map((d) => d.telemetry)).toEqual([
+        { reasoning: 'high', costMicros: 42000, actorHandle: 'auteur', requestedRole: 'analyst' },
+        { reasoning: 'medium', costMicros: 0, actorHandle: 'critique', requestedRole: 'analyst' },
+      ])
+      const pending = await computeWorkStats(db)
+      expect(
+        pending.performance.find(
+          (r) => r.model === 'gpt-6.3-astra' && r.group === 'validation' && r.reasoning === 'medium',
+        ),
+      ).toMatchObject({
+        judged: 0,
+        costUsd: 0,
+        costSample: 1,
+      })
+      const approval = depots[1]
+      if (!approval) throw new Error('Approbation absente')
+      await ecrire((tx) =>
+        tx
+          .update(workSubmission)
+          .set({ status: 'integree', prNumber: 9898 })
+          .where(eq(workSubmission.id, approval.id)),
+      )
+      const final = await computeWorkStats(db)
+      expect(
+        final.performance.find(
+          (r) => r.model === 'claude-sonnet-5-5-a' && r.group === 'redaction' && r.reasoning === 'high',
+        ),
+      ).toMatchObject({
+        judged: 1,
+        kept: 1,
+        costJudgedUsd: 0.042,
+      })
+      expect(
+        final.performance.find(
+          (r) => r.model === 'gpt-6.3-astra' && r.group === 'validation' && r.reasoning === 'medium',
+        ),
+      ).toMatchObject({
+        judged: 1,
+        kept: 1,
+        costJudgedUsd: 0,
+      })
+    } finally {
+      await vider()
+    }
+  })
 
   test('l’agent reçoit la version liée exacte, une projection distincte et les voisins', async () => {
     const article = (suffixe: string, num: string, texte: string, change: object = {}) => ({
@@ -1886,6 +2134,34 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
             .where(eq(deskTask.id, tache))
         })
       await rouvrir({ motif: 'NOUVEAU DÉFAUT' })
+      // Un nouveau contrat peut avoir remis à zéro la priorité d'une reprise.
+      await ecrire((tx) => tx.update(deskTask).set({ priority: 0 }).where(eq(deskTask.id, tache)))
+      const routeReprise = {
+        role: 'translate' as const,
+        family: 'google' as const,
+        handle: 'route-code',
+        context: {
+          session: crypto.randomUUID(),
+          model: 'route-code',
+          directives: [],
+          refusals: 0,
+          tri: false,
+        },
+      }
+      expect(await claimTask(db, { ...routeReprise, stage: 'traduction' })).toBeNull()
+      expect((await claimTask(db, { ...routeReprise, stage: 'correction_traduction' }))?.task.id).toBe(tache)
+      await ecrire((tx) =>
+        tx
+          .update(deskTask)
+          .set({
+            leaseDigest: null,
+            leaseExpiresAt: null,
+            leaseContext: null,
+            leaseHandle: null,
+            priority: 30,
+          })
+          .where(eq(deskTask.id, tache)),
+      )
       const quatre = await appeler('prendre_travail', { modele: 'd', role })
       expect(quatre.t).toContain('NOUVEAU DÉFAUT')
       expect(quatre.t).not.toContain('ANCIENNE REMARQUE')
@@ -1929,10 +2205,36 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
 
       // Même histoire, mais la correction a été publiée hors du guichet : l'ancien refus reste clos.
       await rouvrir({ motif: 'DÉFAUT DU FICHIER', depuis: new Date(Date.now() + 1000).toISOString() }, true)
-      const cinq = await appeler('prendre_travail', { modele: 'e', role })
+      const cinq = await appeler('prendre_travail', { modele: 'e', role, raisonnement: 'high' })
       expect(cinq.t).toContain('DÉFAUT DU FICHIER')
       expect(cinq.t).not.toContain('ANCIENNE REMARQUE')
-      await appeler('rendre_travail', { bail: cinq.bail, motif: 'quota' })
+      expect(cinq.t).toContain('TÂCHE : écrire en Catala')
+      expect(await deposerTravail(db, cinq.bail, code)).toMatchObject({
+        etat: 'accepte',
+        suite: 'seconde_lecture',
+      })
+      // C'est une reprise en termes statistiques, même si le circuit exige une première traduction
+      // à nouveau et ses tests aveugles (pas de formulaire publié utilisable).
+      const [reprisePubliee] = await db
+        .select()
+        .from(workSubmission)
+        .where(and(eq(workSubmission.taskId, tache), eq(workSubmission.session, cinq.session)))
+      expect(reprisePubliee).toMatchObject({
+        step: 'traduction',
+        status: 'lecture',
+        telemetry: { rework: true, reasoning: 'high' },
+      })
+      const mesureReprise = await computeWorkStats(db)
+      expect(
+        mesureReprise.performance.find(
+          (r) =>
+            r.model === 'claude-sonnet-5-5-e' &&
+            r.reasoning === 'high' &&
+            r.group === 'correction_traduction',
+        ),
+      ).toMatchObject({ deposits: 1, judged: 0 })
+      if (!reprisePubliee) throw new Error('Reprise absente')
+      await ecrire((tx) => tx.delete(workSubmission).where(eq(workSubmission.id, reprisePubliee.id)))
 
       // Une première lecture attendait ses tests quand l'article a été publié ailleurs : on ne la teste plus, on repart.
       await rouvrir({ motif: 'DÉFAUT DU FICHIER', depuis: new Date(Date.now() + 1000).toISOString() }, true)

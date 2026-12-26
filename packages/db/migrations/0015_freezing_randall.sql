@@ -1,0 +1,1 @@
+ALTER TABLE "work_submission" ADD COLUMN "telemetry" jsonb;
