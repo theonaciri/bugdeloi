@@ -1,0 +1,528 @@
+#### Article L423-11|LEGIARTI000018052081
+
+En cas de licenciement pour un motif autre qu'une faute grave, l'assistant maternel ou l'assistant familial relevant de la présente section a droit : 1° A un préavis de quinze jours s'il justifie, au service du même employeur, d'une ancienneté comprise entre trois et six mois ; 2° A un préavis d'un mois s'il justifie d'une ancienneté comprise entre six mois et deux ans et à un préavis de deux mois s'il justifie d'une ancienneté d'au moins deux ans.
+
+Interface `PréavisLicenciementL423_11@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PréavisLicenciementL423_11LectureDesBornes:
+  -- BornesExcluses
+  -- BornesInclusesIntervalleInférieurPrévaut
+  -- BornesInclusesIntervalleSupérieurPrévaut
+
+déclaration énumération PréavisLicenciementL423_11Résultat:
+  -- QuinzeJours
+  -- UnMois
+  -- DeuxMois
+  -- AucunPréavisAuTitreDeCetArticle
+  -- DonnéeManquante
+  -- ÀQualifier
+
+déclaration champ d'application PréavisLicenciementL423_11:
+  entrée date_d_application contenu date
+  entrée date_de_début_de_l_ancienneté contenu optionnel de date
+  entrée date_du_licenciement contenu optionnel de date
+  entrée appréciation_faute_grave contenu optionnel de booléen
+  entrée appréciation_lecture_des_bornes contenu optionnel de PréavisLicenciementL423_11LectureDesBornes
+  résultat préavis_du_licenciement contenu PréavisLicenciementL423_11Résultat
+  interne préavis_sans_faute contenu PréavisLicenciementL423_11Résultat
+  interne lecture_exclues contenu booléen
+  interne lecture_inférieure contenu booléen
+  interne lecture_supérieure contenu booléen
+
+champ d'application PréavisLicenciementL423_11:
+  # Article L423-11, LEGIARTI000018052081 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L423-11, A2, A3 : Lecture bornes exclues reçue ou non.
+  définition lecture_exclues égal à
+    selon appréciation_lecture_des_bornes sous forme
+    -- Présent contenu l : (selon l sous forme
+      -- BornesExcluses : vrai
+      -- n'importe quel : faux)
+    -- Absent : faux
+
+  # Article L423-11, A2, A3 : Lecture bornes incluses intervalle inférieur prévaut reçue ou non.
+  définition lecture_inférieure égal à
+    selon appréciation_lecture_des_bornes sous forme
+    -- Présent contenu l : (selon l sous forme
+      -- BornesInclusesIntervalleInférieurPrévaut : vrai
+      -- n'importe quel : faux)
+    -- Absent : faux
+
+  # Article L423-11, A2, A3 : Lecture bornes incluses intervalle supérieur prévaut reçue ou non.
+  définition lecture_supérieure égal à
+    selon appréciation_lecture_des_bornes sous forme
+    -- Présent contenu l : (selon l sous forme
+      -- BornesInclusesIntervalleSupérieurPrévaut : vrai
+      -- n'importe quel : faux)
+    -- Absent : faux
+
+  # Article L423-11, A2, A3 : Préavis selon l'ancienneté : moins de trois mois aucun ; entre trois et six mois quinze jours ; entre six mois et deux ans un mois ; au moins deux ans deux mois ; aux bornes exactes selon la lecture reçue, à qualifier sans lecture ; dates inconnues donnée …
+  définition préavis_sans_faute égal à
+    selon date_de_début_de_l_ancienneté sous forme
+    -- Absent : DonnéeManquante
+    -- Présent contenu e : (selon date_du_licenciement sous forme
+      -- Absent : DonnéeManquante
+      # Article L423-11, A2, A3 : Préavis selon l'ancienneté : moins de trois mois aucun ; entre trois et six mois quinze jours ; entre six mois et deux ans un mois ; au moins deux ans deux mois ; aux bornes exactes selon la lecture reçue, à qualifier sans lecture ; dates inconnues donnée …
+      -- Présent contenu l : (si l < Date.ajout_arrondi_inférieur de e, 3 mois alors AucunPréavisAuTitreDeCetArticle sinon (si l = Date.ajout_arrondi_inférieur de e, 3 mois alors (si lecture_exclues alors AucunPréavisAuTitreDeCetArticle sinon (si lecture_inférieure ou lecture_supérieure alors QuinzeJours sinon ÀQualifier)) sinon (si l < Date.ajout_arrondi_inférieur de e, 6 mois alors QuinzeJours sinon (si l = Date.ajout_arrondi_inférieur de e, 6 mois alors (si lecture_exclues alors AucunPréavisAuTitreDeCetArticle sinon (si lecture_inférieure alors QuinzeJours sinon (si lecture_supérieure alors UnMois sinon ÀQualifier))) sinon (si l < Date.ajout_arrondi_inférieur de e, 2 an alors UnMois sinon (si l = Date.ajout_arrondi_inférieur de e, 2 an alors (si lecture_inférieure alors UnMois sinon (si lecture_exclues ou lecture_supérieure alors DeuxMois sinon ÀQualifier)) sinon DeuxMois)))))))
+
+  # Article L423-11, A1 : Faute grave retenue : aucun préavis au titre de cet article. Faute écartée : préavis selon l'ancienneté. Faute non qualifiée : aucun préavis ferme ou donnée manquante reste, préavis ferme devient à qualifier.
+  définition préavis_du_licenciement égal à
+    selon appréciation_faute_grave sous forme
+    -- Présent contenu f : (si f alors AucunPréavisAuTitreDeCetArticle sinon préavis_sans_faute)
+    -- Absent : (selon préavis_sans_faute sous forme
+      -- AucunPréavisAuTitreDeCetArticle : AucunPréavisAuTitreDeCetArticle
+      -- DonnéeManquante : DonnéeManquante
+      -- n'importe quel : ÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11FauteGraveRetenue:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11FauteGraveRetenue:
+  # Cas d'essai synthétique (Article L423-11) : Licenciement pour faute grave, un an d'ancienneté : aucun préavis au titre de cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2025-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu vrai
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11FauteGraveDatesInconnues:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11FauteGraveDatesInconnues:
+  # Cas d'essai synthétique (Article L423-11) : Faute grave retenue décide même si les dates sont inconnues.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Absent
+  définition cas.date_du_licenciement égal à Absent
+  définition cas.appréciation_faute_grave égal à Présent contenu vrai
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11FauteNonQualifiéePréavisFerme:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11FauteNonQualifiéePréavisFerme:
+  # Cas d'essai synthétique (Article L423-11) : Un an d'ancienneté mais faute grave non qualifiée : à qualifier, jamais un mois certain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2025-01-15|
+  définition cas.appréciation_faute_grave égal à Absent
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11MoinsDeTroisMois:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11MoinsDeTroisMois:
+  # Cas d'essai synthétique (Article L423-11) : Licenciement la veille des trois mois : aucun préavis au titre de cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-04-14|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11TroisMoisExactementBornesExclues:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11TroisMoisExactementBornesExclues:
+  # Cas d'essai synthétique (Article L423-11) : Trois mois exactement, bornes exclues : aucune disposition.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-04-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11TroisMoisExactementBornesIncluses:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11TroisMoisExactementBornesIncluses:
+  # Cas d'essai synthétique (Article L423-11) : Trois mois exactement, bornes incluses : quinze jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-04-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleInférieurPrévaut
+  assertion (cas.préavis_du_licenciement = (QuinzeJours))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11TroisMoisExactementSansLecture:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11TroisMoisExactementSansLecture:
+  # Cas d'essai synthétique (Article L423-11) : Trois mois exactement sans lecture choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-04-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11QuatreMoisAncienneté:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11QuatreMoisAncienneté:
+  # Cas d'essai synthétique (Article L423-11) : Entre trois et six mois : quinze jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-05-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (QuinzeJours))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11SixMoisExactementBornesExclues:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11SixMoisExactementBornesExclues:
+  # Cas d'essai synthétique (Article L423-11) : Six mois exactement, intervalles ouverts : aucun préavis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11SixMoisExactementInférieurPrévaut:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11SixMoisExactementInférieurPrévaut:
+  # Cas d'essai synthétique (Article L423-11) : Six mois exactement, intervalle inférieur prévaut : quinze jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleInférieurPrévaut
+  assertion (cas.préavis_du_licenciement = (QuinzeJours))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11SixMoisExactementSupérieurPrévaut:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11SixMoisExactementSupérieurPrévaut:
+  # Cas d'essai synthétique (Article L423-11) : Six mois exactement, intervalle supérieur prévaut : un mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleSupérieurPrévaut
+  assertion (cas.préavis_du_licenciement = (UnMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11SixMoisExactementSansLecture:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11SixMoisExactementSansLecture:
+  # Cas d'essai synthétique (Article L423-11) : Six mois exactement sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11UnAnAncienneté:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11UnAnAncienneté:
+  # Cas d'essai synthétique (Article L423-11) : Entre six mois et deux ans : un mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2025-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (UnMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11DeuxAnsExactementBornesExclues:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11DeuxAnsExactementBornesExclues:
+  # Cas d'essai synthétique (Article L423-11) : Deux ans exactement : au moins deux ans s'applique seul, deux mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2026-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (DeuxMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11DeuxAnsExactementInférieurPrévaut:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11DeuxAnsExactementInférieurPrévaut:
+  # Cas d'essai synthétique (Article L423-11) : Deux ans exactement, intervalle inférieur prévaut : un mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2026-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleInférieurPrévaut
+  assertion (cas.préavis_du_licenciement = (UnMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11DeuxAnsExactementSupérieurPrévaut:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11DeuxAnsExactementSupérieurPrévaut:
+  # Cas d'essai synthétique (Article L423-11) : Deux ans exactement, intervalle supérieur prévaut : deux mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2026-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleSupérieurPrévaut
+  assertion (cas.préavis_du_licenciement = (DeuxMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11DeuxAnsExactementSansLecture:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11DeuxAnsExactementSansLecture:
+  # Cas d'essai synthétique (Article L423-11) : Deux ans exactement sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2026-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11PlusDeDeuxAns:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11PlusDeDeuxAns:
+  # Cas d'essai synthétique (Article L423-11) : Lendemain des deux ans : deux mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2026-01-16|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (DeuxMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11DébutAnciennetéInconnu:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11DébutAnciennetéInconnu:
+  # Cas d'essai synthétique (Article L423-11) : Date de début inconnue : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Absent
+  définition cas.date_du_licenciement égal à Présent contenu |2025-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11DateLicenciementInconnue:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11DateLicenciementInconnue:
+  # Cas d'essai synthétique (Article L423-11) : Date du licenciement inconnue : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Absent
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (DonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleTroisMoisExactementBornesExclues:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleTroisMoisExactementBornesExclues:
+  # Cas d'essai synthétique (Article L423-11) : Ancienneté de trois mois exactement (15 janvier au 15 avril 2024) : sous la lecture exclue, aucune disposition ne vise cette ancienneté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-04-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleTroisMoisExactementBornesIncluses:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleTroisMoisExactementBornesIncluses:
+  # Cas d'essai synthétique (Article L423-11) : Même ancienneté de trois mois exactement, bornes incluses : quinze jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-04-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleInférieurPrévaut
+  assertion (cas.préavis_du_licenciement = (QuinzeJours))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleTroisMoisMoinsUnJour:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleTroisMoisMoinsUnJour:
+  # Cas d'essai synthétique (Article L423-11) : Ancienneté de trois mois moins un jour (14 avril 2024) : aucune disposition, quelle que soit la lecture incluse.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-04-14|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleInférieurPrévaut
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleSixMoisExactementBornesExclues:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleSixMoisExactementBornesExclues:
+  # Cas d'essai synthétique (Article L423-11) : Ancienneté de six mois exactement (15 juillet 2024) : les deux intervalles sont ouverts, aucune disposition.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleSixMoisExactementIntervalleInférieurPrévaut:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleSixMoisExactementIntervalleInférieurPrévaut:
+  # Cas d'essai synthétique (Article L423-11) : Six mois exactement, bornes incluses, l'intervalle commencé le plus tôt (trois à six mois) l'emporte : quinze jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleInférieurPrévaut
+  assertion (cas.préavis_du_licenciement = (QuinzeJours))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleSixMoisExactementIntervalleSupérieurPrévaut:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleSixMoisExactementIntervalleSupérieurPrévaut:
+  # Cas d'essai synthétique (Article L423-11) : Six mois exactement, bornes incluses, l'intervalle commencé le plus tard (six mois à deux ans) l'emporte : un mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleSupérieurPrévaut
+  assertion (cas.préavis_du_licenciement = (UnMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleSixMoisMoinsUnJour:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleSixMoisMoinsUnJour:
+  # Cas d'essai synthétique (Article L423-11) : Ancienneté de six mois moins un jour (14 juillet 2024) : quinze jours, quelle que soit la lecture incluse retenue ici.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-14|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleSupérieurPrévaut
+  assertion (cas.préavis_du_licenciement = (QuinzeJours))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleSixMoisPlusUnJour:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleSixMoisPlusUnJour:
+  # Cas d'essai synthétique (Article L423-11) : Ancienneté de six mois plus un jour (16 juillet 2024) : un mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-07-16|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleSupérieurPrévaut
+  assertion (cas.préavis_du_licenciement = (UnMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleDeuxAnsExactementBornesExclues:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleDeuxAnsExactementBornesExclues:
+  # Cas d'essai synthétique (Article L423-11) : Ancienneté de deux ans exactement (15 janvier 2026) : seule la disposition 'au moins deux ans' s'applique : deux mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2026-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (DeuxMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleDeuxAnsExactementIntervalleInférieurPrévaut:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleDeuxAnsExactementIntervalleInférieurPrévaut:
+  # Cas d'essai synthétique (Article L423-11) : Deux ans exactement, bornes incluses, l'intervalle commencé le plus tôt (six mois à deux ans) l'emporte : un mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2026-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesInclusesIntervalleInférieurPrévaut
+  assertion (cas.préavis_du_licenciement = (UnMois))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleFauteGraveRetenue:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleFauteGraveRetenue:
+  # Cas d'essai synthétique (Article L423-11) : Ancienneté de plus de deux ans, mais faute grave retenue : l'article n'ouvre aucun droit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2026-06-01|
+  définition cas.appréciation_faute_grave égal à Présent contenu vrai
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (AucunPréavisAuTitreDeCetArticle))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleFauteGraveNonQualifiée:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleFauteGraveNonQualifiée:
+  # Cas d'essai synthétique (Article L423-11) : Faute grave non qualifiée : un préavis ferme (un mois, six mois à deux ans) devient à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2025-01-15|
+  définition cas.appréciation_faute_grave égal à Absent
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleDateDeDébutDeLAnciennetéInconnue:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleDateDeDébutDeLAnciennetéInconnue:
+  # Cas d'essai synthétique (Article L423-11) : Point de départ de l'ancienneté non reçu : donnée manquante, non une absence de préavis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Absent
+  définition cas.date_du_licenciement égal à Présent contenu |2025-01-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Présent contenu BornesExcluses
+  assertion (cas.préavis_du_licenciement = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestPréavisLicenciementL423_11AveugleLectureNonChoisieAuBord:
+  cas champ d'application PréavisLicenciementL423_11
+
+champ d'application TestPréavisLicenciementL423_11AveugleLectureNonChoisieAuBord:
+  # Cas d'essai synthétique (Article L423-11) : Ancienneté de trois mois exactement, lecture des bornes non choisie : la sortie reste à qualifier, elle n'est ni tranchée ni vide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_de_début_de_l_ancienneté égal à Présent contenu |2024-01-15|
+  définition cas.date_du_licenciement égal à Présent contenu |2024-04-15|
+  définition cas.appréciation_faute_grave égal à Présent contenu faux
+  définition cas.appréciation_lecture_des_bornes égal à Absent
+  assertion (cas.préavis_du_licenciement = (ÀQualifier))
+
+```

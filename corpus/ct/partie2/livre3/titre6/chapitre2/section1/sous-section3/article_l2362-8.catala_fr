@@ -1,0 +1,411 @@
+#### Article L2362-8|LEGIARTI000018050483
+
+Les documents communiqués aux représentants des salariés comportent au moins une version en français.
+
+Interface `DocumentsRepresentantsL2362_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération DocumentsRepresentantsL2362_8Destinataire:
+  -- ReprésentantsDesSalariés
+  -- AutreDestinataire
+  -- DestinataireInconnu
+
+déclaration énumération DocumentsRepresentantsL2362_8ÉtatLinguistiqueVersion:
+  -- EnFrançais
+  -- PartiellementEnFrançais
+  -- AutreLangue
+  -- LangueInconnue
+
+déclaration énumération DocumentsRepresentantsL2362_8Conformité:
+  -- HorsChamp
+  -- Conforme
+  -- NonConforme
+  -- DonnéeManquante
+  -- ÀQualifier
+
+déclaration champ d'application DocumentsRepresentantsL2362_8:
+  entrée date_d_application contenu date
+  entrée destinataire_du_document contenu DocumentsRepresentantsL2362_8Destinataire
+  entrée états_linguistiques_des_versions_du_document contenu liste de DocumentsRepresentantsL2362_8ÉtatLinguistiqueVersion
+  entrée appréciation_version_partielle_compte_comme_française contenu optionnel de booléen
+  résultat conformité_du_document contenu DocumentsRepresentantsL2362_8Conformité
+  interne a_version_française contenu booléen
+  interne a_version_partielle contenu booléen
+  interne a_version_inconnue contenu booléen
+  interne appréciation_vraie contenu booléen
+  interne appréciation_fausse contenu booléen
+  interne appréciation_absente contenu booléen
+
+champ d'application DocumentsRepresentantsL2362_8:
+  # Article L2362-8, LEGIARTI000018050483 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2362-8, A1 : Au moins une version intégralement en français existe.
+  définition a_version_française égal à existe version parmi états_linguistiques_des_versions_du_document tel que version = EnFrançais
+
+  # Article L2362-8, A1 : Au moins une version partiellement en français existe.
+  définition a_version_partielle égal à existe version parmi états_linguistiques_des_versions_du_document tel que version = PartiellementEnFrançais
+
+  # Article L2362-8, A1 : Au moins une version de langue inconnue existe : donnée manquante potentielle, jamais une absence de version française.
+  définition a_version_inconnue égal à existe version parmi états_linguistiques_des_versions_du_document tel que version = LangueInconnue
+
+  # Article L2362-8, A1 : Appréciation reçue sur la version partielle.
+  définition appréciation_vraie égal à
+    selon appréciation_version_partielle_compte_comme_française sous forme
+    -- Présent contenu x : x
+    -- Absent : faux
+
+  # Article L2362-8, A1 : Appréciation reçue sur la version partielle.
+  définition appréciation_fausse égal à
+    selon appréciation_version_partielle_compte_comme_française sous forme
+    -- Présent contenu x : non x
+    -- Absent : faux
+
+  # Article L2362-8, A1 : Lecture sur la version partielle non choisie.
+  définition appréciation_absente égal à
+    selon appréciation_version_partielle_compte_comme_française sous forme
+    -- Absent : vrai
+    -- n'importe quel : faux
+
+  # Article L2362-8, A1 : Hors champ si non communiqué aux représentants ; destinataire inconnu, donnée manquante ; sinon une version française suffit ; à défaut version partielle selon l'appréciation reçue, absente elle laisse à qualifier ; sinon langue inconnue donne donnée …
+  définition conformité_du_document égal à
+    selon destinataire_du_document sous forme
+    -- AutreDestinataire : HorsChamp
+    -- DestinataireInconnu : DonnéeManquante
+    -- ReprésentantsDesSalariés : (si a_version_française alors Conforme
+      sinon si a_version_partielle alors (si appréciation_vraie alors Conforme sinon si appréciation_absente alors ÀQualifier sinon si a_version_inconnue alors DonnéeManquante sinon NonConforme)
+      sinon si a_version_inconnue alors DonnéeManquante
+      sinon NonConforme)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8UneVersionFrançaise:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8UneVersionFrançaise:
+  # Cas d'essai synthétique (Article L2362-8) : Au moins une version en français : conforme, borne M1 atteinte exactement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [EnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8FrançaiseParmiÉtrangères:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8FrançaiseParmiÉtrangères:
+  # Cas d'essai synthétique (Article L2362-8) : Une version française parmi d'autres langues suffit : au moins une.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [AutreLangue; EnFrançais; AutreLangue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8FrançaiseEtInconnue:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8FrançaiseEtInconnue:
+  # Cas d'essai synthétique (Article L2362-8) : Réfutation : une version française connue suffit même si une autre est de langue inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [LangueInconnue; EnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AucuneVersionFrançaise:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AucuneVersionFrançaise:
+  # Cas d'essai synthétique (Article L2362-8) : Que des versions en autre langue : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [AutreLangue; AutreLangue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (NonConforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8ListeVide:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8ListeVide:
+  # Cas d'essai synthétique (Article L2362-8) : Aucune version, donc aucune en français : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à []
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (NonConforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8LangueInconnueSeule:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8LangueInconnueSeule:
+  # Cas d'essai synthétique (Article L2362-8) : Version de langue inconnue : elle pourrait être française, donnée manquante, jamais non conforme d'office.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [LangueInconnue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8ÉtrangèreEtInconnue:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8ÉtrangèreEtInconnue:
+  # Cas d'essai synthétique (Article L2362-8) : Une étrangère et une inconnue : donnée manquante l'emporte sur non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [AutreLangue; LangueInconnue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8PartielleSansAppréciation:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8PartielleSansAppréciation:
+  # Cas d'essai synthétique (Article L2362-8) : Version partiellement en français, lecture non choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8PartielleCompteCommeFrançaise:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8PartielleCompteCommeFrançaise:
+  # Cas d'essai synthétique (Article L2362-8) : Appréciation vraie reçue : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Présent contenu vrai
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8PartielleNeComptePas:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8PartielleNeComptePas:
+  # Cas d'essai synthétique (Article L2362-8) : Appréciation fausse reçue, aucune inconnue : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais; AutreLangue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Présent contenu faux
+  assertion (cas.conformité_du_document = (NonConforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8PartielleRejetéeMaisInconnue:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8PartielleRejetéeMaisInconnue:
+  # Cas d'essai synthétique (Article L2362-8) : Appréciation fausse mais une version inconnue pourrait être française : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais; LangueInconnue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Présent contenu faux
+  assertion (cas.conformité_du_document = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8PartielleEtFrançaiseEntière:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8PartielleEtFrançaiseEntière:
+  # Cas d'essai synthétique (Article L2362-8) : Réfutation : version entière française présente, l'appréciation sur la partielle est sans objet, conforme même appréciation fausse.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais; EnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Présent contenu faux
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AutreDestinataireHorsChamp:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AutreDestinataireHorsChamp:
+  # Cas d'essai synthétique (Article L2362-8) : Non communiqué aux représentants : hors champ même sans version française.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à AutreDestinataire
+  définition cas.états_linguistiques_des_versions_du_document égal à [AutreLangue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AutreDestinataireAvecFrançaise:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AutreDestinataireAvecFrançaise:
+  # Cas d'essai synthétique (Article L2362-8) : Hors champ l'emporte sur tout, même avec version française.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à AutreDestinataire
+  définition cas.états_linguistiques_des_versions_du_document égal à [EnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8DestinataireInconnu:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8DestinataireInconnu:
+  # Cas d'essai synthétique (Article L2362-8) : Destinataire inconnu : donnée manquante même avec version française, la conclusion pourrait changer de champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à DestinataireInconnu
+  définition cas.états_linguistiques_des_versions_du_document égal à [EnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (DonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveugleUneVersionFrancaiseParmiDAutres:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveugleUneVersionFrancaiseParmiDAutres:
+  # Cas d'essai synthétique (Article L2362-8) : Document communiqué aux représentants avec une version française et une version étrangère : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [EnFrançais; AutreLangue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveugleVersionFrancaiseMalgreLangueInconnue:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveugleVersionFrancaiseMalgreLangueInconnue:
+  # Cas d'essai synthétique (Article L2362-8) : Une version française connue suffit, même si une autre version a une langue inconnue : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [LangueInconnue; EnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleIgnoreeSiVersionFrancaise:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleIgnoreeSiVersionFrancaise:
+  # Cas d'essai synthétique (Article L2362-8) : Une version entièrement française existe : la version partielle n'est pas lue, appréciation absente sans effet : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [EnFrançais; PartiellementEnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleLectureVraie:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleLectureVraie:
+  # Cas d'essai synthétique (Article L2362-8) : Seule une version partiellement en français, comptée comme française par l'appréciation : conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Présent contenu vrai
+  assertion (cas.conformité_du_document = (Conforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleLectureFausseSansInconnue:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleLectureFausseSansInconnue:
+  # Cas d'essai synthétique (Article L2362-8) : Seule une version partielle, non comptée, aucune langue inconnue : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais; AutreLangue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Présent contenu faux
+  assertion (cas.conformité_du_document = (NonConforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleLectureFausseLangueInconnue:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleLectureFausseLangueInconnue:
+  # Cas d'essai synthétique (Article L2362-8) : Version partielle non comptée et une langue inconnue : la conclusion pourrait changer, donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais; LangueInconnue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Présent contenu faux
+  assertion (cas.conformité_du_document = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleAppreciationNonChoisie:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveuglePartielleAppreciationNonChoisie:
+  # Cas d'essai synthétique (Article L2362-8) : Deux lectures divergent sur une version partielle : tant que l'appréciation n'est pas choisie, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [PartiellementEnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveugleAucuneVersionFrancaiseLangueInconnue:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveugleAucuneVersionFrancaiseLangueInconnue:
+  # Cas d'essai synthétique (Article L2362-8) : Aucune version en français et une langue inconnue : donnée manquante, et non non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [AutreLangue; LangueInconnue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (DonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveugleAucuneVersionFrancaiseConnue:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveugleAucuneVersionFrancaiseConnue:
+  # Cas d'essai synthétique (Article L2362-8) : Toutes les langues connues et aucune française : non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à [AutreLangue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (NonConforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveugleListeDeVersionsVide:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveugleListeDeVersionsVide:
+  # Cas d'essai synthétique (Article L2362-8) : Aucune version : aucune version en français, donc non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à ReprésentantsDesSalariés
+  définition cas.états_linguistiques_des_versions_du_document égal à []
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (NonConforme))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveugleAutreDestinataireHorsChamp:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveugleAutreDestinataireHorsChamp:
+  # Cas d'essai synthétique (Article L2362-8) : Document non communiqué aux représentants : hors champ, quelle que soit la langue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à AutreDestinataire
+  définition cas.états_linguistiques_des_versions_du_document égal à [AutreLangue]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestDocumentsRepresentantsL2362_8AveugleDestinataireInconnu:
+  cas champ d'application DocumentsRepresentantsL2362_8
+
+champ d'application TestDocumentsRepresentantsL2362_8AveugleDestinataireInconnu:
+  # Cas d'essai synthétique (Article L2362-8) : Destinataire non établi : donnée manquante, même si une version est française.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.destinataire_du_document égal à DestinataireInconnu
+  définition cas.états_linguistiques_des_versions_du_document égal à [EnFrançais]
+  définition cas.appréciation_version_partielle_compte_comme_française égal à Absent
+  assertion (cas.conformité_du_document = (DonnéeManquante))
+
+```

@@ -1,0 +1,384 @@
+#### Article L2363-13|LEGIARTI000018050432
+
+Si, après immatriculation d'une société coopérative européenne, au moins un tiers des salariés de la société coopérative européenne et de ses filiales et établissements, employés dans au moins deux Etats membres, le demandent ou si le seuil de cinquante salariés employés dans au moins deux Etats membres est atteint ou dépassé, un groupe spécial de négociation est institué et une négociation est organisée conformément aux dispositions du chapitre II du présent titre.
+
+Interface `GroupeSpécialNégociationSceL2363_13@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L2363_13Institution:
+  -- GroupeSpécialÀInstituer
+  -- GroupeSpécialNonRequis
+  -- InstitutionNonApplicable
+  -- InstitutionÀQualifier
+
+déclaration champ d'application GroupeSpécialNégociationSceL2363_13:
+  entrée date_d_application contenu date
+  entrée société_immatriculée contenu booléen
+  entrée salariés_employés_dans_au_moins_deux_États_membres contenu optionnel de booléen
+  entrée nombre_total_de_salariés contenu optionnel de entier
+  entrée nombre_de_salariés_demandeurs contenu optionnel de entier
+  entrée nombre_de_salariés_employés_dans_les_États_membres contenu optionnel de entier
+  résultat institution_du_groupe_spécial contenu L2363_13Institution
+  interne demande_tiers_vraie contenu booléen
+  interne demande_tiers_fausse contenu booléen
+  interne seuil_cinquante_vrai contenu booléen
+  interne seuil_cinquante_faux contenu booléen
+  interne deux_états_vrai contenu booléen
+  interne deux_états_faux contenu booléen
+
+champ d'application GroupeSpécialNégociationSceL2363_13:
+  # Article L2363-13, LEGIARTI000018050432 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2363-13, A1 : Au moins un tiers des salariés demande : trois fois les demandeurs atteint le total, borne incluse ; nombres inconnus, rien n'est établi.
+  définition demande_tiers_vraie égal à
+    (selon nombre_de_salariés_demandeurs sous forme
+     -- Présent contenu d : (selon nombre_total_de_salariés sous forme
+        # Article L2363-13, A1 : Au moins un tiers des salariés demande : trois fois les demandeurs atteint le total, borne incluse ; nombres inconnus, rien n'est établi.
+        -- Présent contenu t : 3 * d >= t
+        -- Absent : faux)
+     -- Absent : faux)
+
+  # Article L2363-13, A1 : Demande d'un tiers établie fausse seulement si les deux nombres sont connus et trois fois les demandeurs reste sous le total.
+  définition demande_tiers_fausse égal à
+    (selon nombre_de_salariés_demandeurs sous forme
+     -- Présent contenu d : (selon nombre_total_de_salariés sous forme
+        # Article L2363-13, A1 : Demande d'un tiers établie fausse seulement si les deux nombres sont connus et trois fois les demandeurs reste sous le total.
+        -- Présent contenu t : 3 * d < t
+        -- Absent : faux)
+     -- Absent : faux)
+
+  # Article L2363-13, A1 : Seuil de cinquante salariés atteint ou dépassé, borne de cinquante incluse.
+  définition seuil_cinquante_vrai égal à
+    (selon nombre_de_salariés_employés_dans_les_États_membres sous forme
+     -- Présent contenu n : n >= 50
+     -- Absent : faux)
+
+  # Article L2363-13, A1 : Seuil de cinquante établi non atteint seulement si le nombre est connu et inférieur à cinquante.
+  définition seuil_cinquante_faux égal à
+    (selon nombre_de_salariés_employés_dans_les_États_membres sous forme
+     -- Présent contenu n : n < 50
+     -- Absent : faux)
+
+  # Article L2363-13, A1 : Salariés employés dans au moins deux États membres : fait reçu, vrai seulement s'il est présent et vrai.
+  définition deux_états_vrai égal à
+    (selon salariés_employés_dans_au_moins_deux_États_membres sous forme
+     -- Présent contenu b : b
+     -- Absent : faux)
+
+  # Article L2363-13, A1 : Condition des deux États membres établie fausse seulement si le fait reçu est présent et faux ; absent, elle reste inconnue.
+  définition deux_états_faux égal à
+    (selon salariés_employés_dans_au_moins_deux_États_membres sous forme
+     -- Présent contenu b : non b
+     -- Absent : faux)
+
+  # Article L2363-13, A1 : Après immatriculation, groupe spécial institué si les salariés sont employés dans au moins deux États membres et si au moins un tiers le demande ou si le seuil de cinquante est atteint ou dépassé. Non immatriculée : non applicable. Condition des deux …
+  définition institution_du_groupe_spécial égal à
+    si non société_immatriculée alors InstitutionNonApplicable
+    sinon si deux_états_faux alors GroupeSpécialNonRequis
+    sinon si demande_tiers_fausse et seuil_cinquante_faux alors GroupeSpécialNonRequis
+    sinon si deux_états_vrai et (demande_tiers_vraie ou seuil_cinquante_vrai) alors GroupeSpécialÀInstituer
+    sinon InstitutionÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13TiersExact:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13TiersExact:
+  # Cas d'essai synthétique (Article L2363-13) : 30 demandeurs sur 90 : exactement un tiers, borne incluse ; seuil de cinquante non atteint mais les déclencheurs sont alternatifs.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 90
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 30
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 40
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialÀInstituer))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13SousLesDeuxSeuils:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13SousLesDeuxSeuils:
+  # Cas d'essai synthétique (Article L2363-13) : 29 demandeurs sur 90 (moins d'un tiers) et 49 salariés : aucun déclencheur, non requis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 90
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 29
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 49
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialNonRequis))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13SeuilCinquanteExact:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13SeuilCinquanteExact:
+  # Cas d'essai synthétique (Article L2363-13) : 50 salariés dans au moins deux États : seuil atteint, borne incluse, malgré une demande insuffisante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 300
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 10
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 50
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialÀInstituer))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13SeuilDepasse:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13SeuilDepasse:
+  # Cas d'essai synthétique (Article L2363-13) : 51 salariés : seuil dépassé, groupe à instituer.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 300
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 10
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 51
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialÀInstituer))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13NonImmatriculee:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13NonImmatriculee:
+  # Cas d'essai synthétique (Article L2363-13) : Avant immatriculation, le texte ne s'applique pas même si les seuils sont atteints.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à faux
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 90
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 30
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 60
+  assertion (cas.institution_du_groupe_spécial = (InstitutionNonApplicable))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13UnSeulEtatMembre:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13UnSeulEtatMembre:
+  # Cas d'essai synthétique (Article L2363-13) : Salariés dans un seul État membre : condition commune fausse, non requis malgré les seuils atteints.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu faux
+  définition cas.nombre_total_de_salariés égal à Présent contenu 90
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 30
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 60
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialNonRequis))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13DeuxEtatsInconnusSeuilAtteint:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13DeuxEtatsInconnusSeuilAtteint:
+  # Cas d'essai synthétique (Article L2363-13) : Seuil atteint mais répartition dans deux États inconnue : à qualifier, jamais institué d'office.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Absent
+  définition cas.nombre_total_de_salariés égal à Présent contenu 300
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 10
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 50
+  assertion (cas.institution_du_groupe_spécial = (InstitutionÀQualifier))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13DemandeInconnueSeuilNonAtteint:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13DemandeInconnueSeuilNonAtteint:
+  # Cas d'essai synthétique (Article L2363-13) : Seuil non atteint et demande inconnue : l'alternative inconnue peut déclencher, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 90
+  définition cas.nombre_de_salariés_demandeurs égal à Absent
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 49
+  assertion (cas.institution_du_groupe_spécial = (InstitutionÀQualifier))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13TiersAtteintSeuilInconnu:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13TiersAtteintSeuilInconnu:
+  # Cas d'essai synthétique (Article L2363-13) : Tiers atteint et seuil inconnu : l'alternative vraie suffit, groupe à instituer.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 90
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 30
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Absent
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialÀInstituer))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13DeclencheursFauxEtatsInconnus:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13DeclencheursFauxEtatsInconnus:
+  # Cas d'essai synthétique (Article L2363-13) : Les deux déclencheurs sont établis faux : non requis quelle que soit la répartition inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Absent
+  définition cas.nombre_total_de_salariés égal à Présent contenu 90
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 29
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 49
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialNonRequis))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13TotalInconnu:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13TotalInconnu:
+  # Cas d'essai synthétique (Article L2363-13) : Demandeurs connus mais total et seuil inconnus : le tiers ne peut pas être situé, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Absent
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 30
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Absent
+  assertion (cas.institution_du_groupe_spécial = (InstitutionÀQualifier))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13NonImmatriculeeToutInconnu:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13NonImmatriculeeToutInconnu:
+  # Cas d'essai synthétique (Article L2363-13) : Non immatriculée : non applicable, les inconnus sont indifférents.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à faux
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Absent
+  définition cas.nombre_total_de_salariés égal à Absent
+  définition cas.nombre_de_salariés_demandeurs égal à Absent
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Absent
+  assertion (cas.institution_du_groupe_spécial = (InstitutionNonApplicable))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleTiersDesSalariesAtteint:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleTiersDesSalariesAtteint:
+  # Cas d'essai synthétique (Article L2363-13) : Dix salariés demandeurs sur trente (un tiers exact), deux États, seuil de cinquante non atteint : un groupe est à instituer.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 30
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 10
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 10
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialÀInstituer))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleTiersJusteEnDessous:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleTiersJusteEnDessous:
+  # Cas d'essai synthétique (Article L2363-13) : Dix demandeurs sur trente-et-un, moins d'un tiers, seuil non atteint : pas de groupe requis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 31
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 10
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 10
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialNonRequis))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleSeuilDeCinquanteAtteint:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleSeuilDeCinquanteAtteint:
+  # Cas d'essai synthétique (Article L2363-13) : Cinquante salariés employés dans deux États, seuil atteint : un groupe est à instituer, sans demande.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 100
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 0
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 50
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialÀInstituer))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleSeuilJusteEnDessous:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleSeuilJusteEnDessous:
+  # Cas d'essai synthétique (Article L2363-13) : Quarante-neuf salariés employés dans deux États, aucune demande : pas de groupe requis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 100
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 0
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 49
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialNonRequis))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleDeuxEtatsNonRemplis:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleDeuxEtatsNonRemplis:
+  # Cas d'essai synthétique (Article L2363-13) : Salariés non employés dans deux États : aucun déclencheur, quels que soient les nombres.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu faux
+  définition cas.nombre_total_de_salariés égal à Présent contenu 100
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 50
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 60
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialNonRequis))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleSocieteNonImmatriculee:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleSocieteNonImmatriculee:
+  # Cas d'essai synthétique (Article L2363-13) : Société non immatriculée : le texte vise la situation après immatriculation, donc hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à faux
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 30
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 10
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 60
+  assertion (cas.institution_du_groupe_spécial = (InstitutionNonApplicable))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleDeuxEtatsInconnuDemandeAtteinte:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleDeuxEtatsInconnuDemandeAtteinte:
+  # Cas d'essai synthétique (Article L2363-13) : Répartition dans deux États non établie, tiers atteint : le déclencheur n'est pas établi, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Absent
+  définition cas.nombre_total_de_salariés égal à Présent contenu 100
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 50
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 10
+  assertion (cas.institution_du_groupe_spécial = (InstitutionÀQualifier))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleTiersInconnuSeuilAtteint:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleTiersInconnuSeuilAtteint:
+  # Cas d'essai synthétique (Article L2363-13) : Nombre de demandeurs inconnu mais seuil de cinquante atteint, deux États : un groupe est à instituer.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 100
+  définition cas.nombre_de_salariés_demandeurs égal à Absent
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Présent contenu 50
+  assertion (cas.institution_du_groupe_spécial = (GroupeSpécialÀInstituer))
+
+#[test]
+déclaration champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleSeuilInconnuPasDeDemande:
+  cas champ d'application GroupeSpécialNégociationSceL2363_13
+
+champ d'application TestGroupeSpécialNégociationSceL2363_13AveugleSeuilInconnuPasDeDemande:
+  # Cas d'essai synthétique (Article L2363-13) : Seuil de cinquante non établi et aucune demande : le déclencheur ne peut pas être exclu, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.société_immatriculée égal à vrai
+  définition cas.salariés_employés_dans_au_moins_deux_États_membres égal à Présent contenu vrai
+  définition cas.nombre_total_de_salariés égal à Présent contenu 100
+  définition cas.nombre_de_salariés_demandeurs égal à Présent contenu 0
+  définition cas.nombre_de_salariés_employés_dans_les_États_membres égal à Absent
+  assertion (cas.institution_du_groupe_spécial = (InstitutionÀQualifier))
+
+```
