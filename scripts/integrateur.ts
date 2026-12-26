@@ -110,6 +110,7 @@ export function fichiersRelus({ body, commit }: { body: string; commit: { oid: s
   return /^\d+$/.test(nombre) ? Number(nombre) : EN_LETTRES.indexOf(nombre.toLowerCase()) + 1
 }
 const ATTEND_RELECTURE = 'relecture en cours'
+const CONTROLE_ECHOUE = 'un contrôle exigé a échoué'
 
 /** Que faire d'un train ouvert. Pure : toutes les branches sont testées. */
 export function decider(train: Train): Decision {
@@ -135,7 +136,7 @@ export function decider(train: Train): Decision {
   if (train.remarques.length > 0) return { action: 'clore' }
   if (train.bloque) return { action: 'examiner', raison: 'une revue demande des changements' }
   const etats = EXIGES.map((name) => train.checks[name] ?? 'pending')
-  if (etats.includes('failure')) return { action: 'examiner', raison: 'un contrôle exigé a échoué' }
+  if (etats.includes('failure')) return { action: 'examiner', raison: CONTROLE_ECHOUE }
   if (etats.includes('pending')) return { action: 'attendre', raison: 'contrôles en cours' }
   if (train.relectures.length > 0) return { action: 'fusionner' }
   return { action: 'attendre', raison: ATTEND_RELECTURE }
@@ -250,6 +251,7 @@ type NoeudPr = {
             status?: string
             conclusion?: string | null
             state?: string
+            checkSuite?: { workflowRun: { databaseId: number } | null } | null
           }>
         } | null
       }
@@ -273,7 +275,7 @@ type NoeudPr = {
 
 const CHAMPS = `number state headRefOid mergedAt headRefName baseRefName isCrossRepository createdAt
   commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
-    ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}
+    ... on CheckRun{name status conclusion checkSuite{workflowRun{databaseId}}} ... on StatusContext{context state}}}}}}}
   files(first:100){totalCount nodes{path changeType}}
   reviews(first:100){totalCount nodes{body state authorAssociation author{login} commit{oid}}}
   reviewThreads(first:100){totalCount nodes{id isResolved path comments(first:1){nodes{body author{login}}}}}`
@@ -317,6 +319,7 @@ function branchesOuvertes(prefixe = BRANCHE): string[] {
  */
 export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []): Train {
   const checks: Train['checks'] = {}
+  const executions: Record<string, number> = {}
   const contextes = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts
   for (const c of contextes?.nodes ?? []) {
     const nom = c.name ?? c.context ?? ''
@@ -332,9 +335,15 @@ export function lireTrain(pr: NoeudPr, attendus: string[], rendus: string[] = []
           : c.state === 'PENDING' || c.state === 'EXPECTED'
             ? 'pending'
             : 'failure'
-    // Un même contrôle peut tourner deux fois (push et PR) : tous doivent réussir.
+    // Rouvrir une PR relance la CI sur le même commit, avec le `main` du moment : seule compte l'exécution créée en dernier.
+    // Relancer une ancienne la date d'aujourd'hui mais garde son vieux `main` ; son numéro, lui, ne change pas.
+    const execution = c.checkSuite?.workflowRun?.databaseId ?? 0
+    const connue = executions[nom]
+    if (connue !== undefined && execution < connue) continue
+    // Même exécution, ou contrôles sans exécution : tous doivent réussir.
     const pire = { success: 0, pending: 1, failure: 2 }
-    const deja = checks[nom]
+    const deja = execution === connue ? checks[nom] : undefined
+    executions[nom] = execution
     checks[nom] = deja && pire[deja] > pire[etat] ? deja : etat
   }
   const duDepot = pr.reviews.nodes.filter((r) =>
@@ -771,14 +780,28 @@ export interface Execution {
   conclusion: string | null
   run_attempt: number
   head_branch: string
+  workflow_id?: number
 }
 
-/** Exécutions à relancer : un premier échec sur la branche du train. Un second échec n'est plus un hasard. */
+/**
+ * Exécutions à relancer : un premier échec, ou un premier arrêt faute de temps, sur la branche du train. Un second n'est plus un
+ * hasard. Une exécution remplacée par une plus récente ne se relance jamais : elle annulerait la bonne.
+ */
 export function aRelancer(executions: Execution[], branche: string): number[] {
-  return executions
-    .filter((e) => e.head_branch === branche && e.conclusion === 'failure' && e.run_attempt === 1)
+  const duTrain = executions.filter((e) => e.head_branch === branche)
+  return duTrain
+    .filter(
+      (e) =>
+        ['failure', 'cancelled', 'timed_out'].includes(e.conclusion ?? '') &&
+        e.run_attempt === 1 &&
+        !duTrain.some((x) => x.workflow_id === e.workflow_id && x.id > e.id),
+    )
     .map((e) => e.id)
 }
+
+/** Une branche se met à jour une seule fois : si son dernier commit est déjà une fusion de `main`, l'échec est réel. */
+export const aMettreAJour = (parents: string, enRetard: number): boolean =>
+  enRetard > 0 && parents.trim().split(/\s+/).length === 1
 
 /**
  * Aucune fiche n'est en cause : l'échec peut venir de la machine (navigateur qui ne démarre pas, réseau). Chaque contrôle est
@@ -791,7 +814,7 @@ function relancerControles(train: Train): boolean {
       'api',
       `repos/${REPO}/actions/runs?head_sha=${train.head}&per_page=100`,
       '--jq',
-      '[.workflow_runs[]|{id,conclusion,run_attempt,head_branch}]',
+      '[.workflow_runs[]|{id,conclusion,run_attempt,head_branch,workflow_id}]',
     ],
     RACINE,
   )
@@ -838,21 +861,41 @@ function rouvrirAilleurs(train: Train) {
   log(`train #${train.number} rouvert ailleurs : relecture jamais venue`)
 }
 
+/**
+ * Relancer ou mettre à jour sans regard humain : seulement pour un contrôle en échec, sur un train lu en entier qui ne porte que des
+ * fiches. Une PR tronquée, un fichier hors du corpus, un contenu changé ou une revue bloquante restent à examiner à la main.
+ */
+export const reprisePermise = (train: Train): boolean => {
+  const d = decider(train)
+  return (
+    d.action === 'examiner' &&
+    d.raison === CONTROLE_ECHOUE &&
+    train.fichiers.length > 0 &&
+    train.fichiers.every((f) => FICHE.test(f))
+  )
+}
+
 /** La CI a refusé : retrouver les fiches en cause avec les mêmes contrôles qu'elle, LEGI et Catala compris. */
 async function examiner(train: Train, raison: string) {
-  if (Object.values(train.checks).includes('failure') && train.fichiers.every((f) => FICHE.test(f))) {
-    placer(train.branch, `origin/${train.branch}`)
-    // Même arbre que la CI : le train fusionné avec main du moment. Ce commit local n'est jamais envoyé.
-    git('merge', '--quiet', '--no-edit', 'origin/main')
-    const enErreur = controlerDepot(train.fichiers)
-    if (enErreur.size > 0) {
-      const depots = (await depotsDuTrain(train.branch)).filter((d) => enErreur.has(d.path))
-      await rendreAuGuichet(depots, enErreur, 'ci')
-      return retirerDeLaBranche(train, [...enErreur.keys()], 'Ces fiches échouent aux contrôles.')
-    }
+  const aLaMain = () => log(`train #${train.number} à examiner à la main : ${raison}`)
+  if (!reprisePermise(train)) return aLaMain()
+  placer(train.branch, `origin/${train.branch}`)
+  // Même arbre que la CI : le train fusionné avec main du moment. Ce commit local n'est jamais envoyé.
+  git('merge', '--quiet', '--no-edit', 'origin/main')
+  const enErreur = controlerDepot(train.fichiers)
+  if (enErreur.size > 0) {
+    const depots = (await depotsDuTrain(train.branch)).filter((d) => enErreur.has(d.path))
+    await rendreAuGuichet(depots, enErreur, 'ci')
+    return retirerDeLaBranche(train, [...enErreur.keys()], 'Ces fiches échouent aux contrôles.')
   }
-  if (Object.values(train.checks).includes('failure') && relancerControles(train)) return
-  log(`train #${train.number} à examiner à la main : ${raison}`)
+  if (relancerControles(train)) return
+  // Les fiches passent avec le `main` du moment et la CI reste rouge : elle a jugé un `main` plus ancien, ou un garde-fou
+  // corrigé depuis. Un nouveau commit repart sans les anciens résultats, et demande une nouvelle relecture.
+  const parents = git('show', '-s', '--format=%P', train.head)
+  if (!aMettreAJour(parents, Number(git('rev-list', '--count', `${train.head}..origin/main`))))
+    return aLaMain()
+  commande(['gh', 'pr', 'update-branch', String(train.number), '--repo', REPO], RACINE)
+  log(`train #${train.number} : branche mise à jour avec main, à relire`)
 }
 
 /** Contrôles de la CI sur les fiches seules : intégrité, texte LEGI en ligne, types Catala. */
