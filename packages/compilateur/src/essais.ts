@@ -167,8 +167,9 @@ function comparerPersonnes(a: string, ailleursA: string[], b: string, ailleursB:
     : 'incertaine'
 }
 
+/** Mots sans contenu propre. « Avant », « sans », « ou », « présent » n'en sont pas : les perdre change la règle. */
 const OUTILS = new Set(
-  'en cas si lorsque lorsqu est sont a ont été être par pour à dans sur que qu qui il elle ils elles et ou ni sauf ne n pas non se s y sous dont avec sans quand après avant doit doivent devra devront peut peuvent pourra pourront présent présente code mentionné mentionnée mentionnés mentionnées ledit ladite lesdits lesdites'
+  'en cas si lorsque lorsqu quand est sont a ont été être par pour à dans sur que qu qui il elle ils elles ne n se s y doit doivent devra devront peut peuvent pourra pourront'
     .split(' ')
     .map(nu),
 )
@@ -339,12 +340,29 @@ export function confronter(p: Proposition, essais: Essai[], segments: Segment[])
     ])
     const candidats = orphelins.filter((o) => !portes.some((c) => score(c, o.cite) >= 0.5))
     const dits = regles.flatMap((r) => citationsDe(r, p.faits)).flatMap((c) => place(c) ?? [])
-    const lus = [e.effet, ...(personne ? [personne] : []), ...e.situation.map((d) => d.cite)]
-    const perdu = (c: Citation) => {
+    // Un fait de l'essai se compare aux seules conditions : un effet cité trop large ne reprend pas ce que la condition a perdu.
+    const conditions = regles
+      .flatMap((r) => [
+        ...faitsDe(r).flatMap((id) => p.faits.find((f) => f.id === id)?.cite ?? []),
+        ...r.sauf.map((x) => x.cite),
+        ...mesuresDe(r),
+        ...(r.destinataire ? [r.destinataire] : []),
+      ])
+      .flatMap((c) => place(c) ?? [])
+    const perdu = (par: Place[]) => (c: Citation) => {
       const z = place(c)
-      return z !== null && decouverts(z, texteDe(c.s), dits).length > 0
+      return z !== null && decouverts(z, texteDe(c.s), par).length > 0
     }
-    ignores = [...new Set([...candidats.map((o) => o.cite), ...lus.filter(perdu)].map((c) => c.t))]
+    const compris = e.situation.filter((d) => !orphelins.includes(d)).map((d) => d.cite)
+    ignores = [
+      ...new Set(
+        [
+          ...candidats.map((o) => o.cite),
+          ...compris.filter(perdu(conditions)),
+          ...[e.effet, ...(personne ? [personne] : []), ...orphelins.map((d) => d.cite)].filter(perdu(dits)),
+        ].map((c) => c.t),
+      ),
+    ]
     const m = monde(p.faits, donnees)
     const rendus = regles.map((r) => ({ r, ...appliquer(r, m) }))
     const issue = rendus.some((x) => x.issue === 'applicable')

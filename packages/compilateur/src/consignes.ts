@@ -24,7 +24,8 @@ FAITS. Ce que l'appelant doit fournir. id et cle : minuscules sans accent et _. 
 REGLES. Une par effet. Deux effets coordonnés avec des conditions différentes font deux règles.
 - genre : ${GENRES_LUS}
 - destinataire : celui qui doit, peut, a droit ou à qui c'est interdit, jamais celui qui subit l'effet. Une restriction (« le salarié licencié ») est une condition : déclare-la aussi dans si.
-- effet : le verbe et son objet ; pour "valeur", la grandeur fixée.
+- effet : le verbe et son objet ; pour "valeur", la grandeur fixée. Sans destinataire, l'effet cite aussi son sujet (« Les décisions de refus sont transmises au préfet », pas « sont transmises »).
+- Rien ne se perd : dans la proposition qui porte l'effet, chaque mot plein est repris par une citation, soit dans l'effet lui-même, soit comme destinataire, fait ou mesure (« titres à revenu fixe », « antérieurement », « aussi souvent que »).
 - si : la condition, ou null si le texte n'en pose pas. Formes : {"vrai":"fait"} {"non":F} {"et":[F…]} {"ou":[F…]} {"cmp":"<|<=|>|>=|=","a":T,"b":T}.
 - sauf : [{"cite","si":F}] pour chaque exception (sauf, toutefois, à moins que, à l'exception de).
 - Termes T : {"fait":"id"} {"mesure":citation du nombre avec son unité, rien d'autre} {"plus":[T,T]} {"moins":[T,T]} {"fois":[T,T]} {"min":[T,T]} {"max":[T,T]} {"decale":T date,"de":citation d'une durée,"sens":1 ou -1}.

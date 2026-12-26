@@ -93,7 +93,10 @@ Un essai montré à l'auteur pour une reprise peut encore le contredire ; il ne 
 - Un essai plus précis que la règle ne la confirme pas : chaque mot plein qu'il cite doit être couvert, à sa place dans le texte,
   par une citation de la règle. « Faute grave du tuteur » ne confirme pas « faute grave ». La personne se compare par son nom et ses
   compléments, le genre par égalité, et une négation présente d'un seul côté interdit l'accord.
-- Une règle sous une réserve énoncée dans un autre texte reste réservée.
+- Rien ne se perd dans la proposition qui porte l'effet : un mot plein qu'aucune citation ne reprend fait refuser la règle
+  (« sont transmises » sans dire quoi). Ce contrôle ne dépend pas des essais.
+- Une règle sous réserve reste réservée. `replications/compilateur-pilote/tronquer.ts` retire un mot à chaque citation d'une règle
+  admise et compte celles qui survivent.
 - Dans un lot, l'état et les motifs d'une règle en attente sont annoncés, pas rejoués : seules les règles admises se rejouent.
 - Changer le sens d'un contrôle ou du Catala engendré change `VERSION` : tout est alors recalculé.
 

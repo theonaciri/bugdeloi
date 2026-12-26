@@ -34,8 +34,7 @@ const MINIMUM =
 const MAXIMUM =
   /(?<![\p{L}])(?:au plus|au maximum|maximum|maximale?|excéder|dépasser|dans la limite|jusqu'à|ne peu(?:t|vent)[^.;]{0,40} supérieure?s?|pas supérieure?s?)(?![\p{L}])/iu
 
-const RESERVE =
-  /(?<![\p{L}])sous (?:la |les )?réserves?[^.;]{0,60}(?:articles?|dispositions?|décrets?|arrêtés?|règlements?|conventions?)(?![\p{L}])/iu
+const RESERVE = /(?<![\p{L}])sous (?:la |les |toutes? )?réserves?(?![\p{L}])/iu
 
 export function segmentsDe(r: Regle, p: Proposition): string[] {
   return [...new Set(citationsDe(r, p.faits).map((c) => c.s))]
@@ -58,6 +57,7 @@ export const CODES = [
   'CONSTANTE_OUBLIEE',
   'NUANCE_OUBLIEE',
   'CONDITION_OUBLIEE',
+  'MOT_OUBLIE',
 ] as const
 
 export function controler(p: Proposition, source: Source, segments: Segment[]): Diagnostic[] {
@@ -131,10 +131,10 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
       dire('TYPE', e.message, ou)
     }
     for (const i of r.incertitudes) dire('AMBIGU', `« ${i.cite.t} » : ${i.lectures.join(' / ')}`, ou)
-    // Une réserve énoncée ailleurs peut adapter la règle sans l'écarter : tant qu'elle n'est pas lue, son effet est inconnu.
+    // Une réserve peut adapter la règle sans l'écarter, et renvoie presque toujours à un autre texte : son effet est inconnu.
     for (const s of segments)
       if (segmentsDe(r, p).includes(s.id) && RESERVE.test(s.texte))
-        dire('RENVOI', 'réserve énoncée ailleurs, dont le contenu n’est pas lu', ou)
+        dire('RENVOI', 'une réserve accompagne cette règle, et son effet n’est pas établi', ou)
     if (source.note) dire('RENVOI', 'LEGI joint à cette version une note qui n’est pas lue', ou)
     for (const v of renvoisDe(r, p, source))
       if (!v.cibles.length) dire('RENVOI', `« ${v.texte} » ne mène à aucune version de LEGI lue`, ou)
@@ -197,6 +197,17 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
           ou,
         )
     }
+    for (const r of regles) {
+      const z = zone(r.effet, segments)
+      if (z?.s !== s.id) continue
+      const l = motsOublies(s.texte, z, portees)
+      if (l.length)
+        dire(
+          'MOT_OUBLIE',
+          `« ${l.join(' ')} », dans la même proposition que « ${r.effet.t} », n'est repris par aucune citation : condition, personne, objet ou effet plus long`,
+          { regle: r.cle },
+        )
+    }
     for (const z of [...conditions, ...exceptions])
       for (const v of coordonnes(s.texte, z))
         if (!portees.some((x) => chevauchement(x, v) > 0))
@@ -207,6 +218,30 @@ export function controler(p: Proposition, source: Source, segments: Segment[]): 
           )
   }
   return out
+}
+
+/** Mots de liaison, numéros et renvois : les renvois sont suivis par LEGI, pas par les citations. */
+const LIAISON = new Set(
+  'le la les l un une tout toute tous toutes chaque au aux ce cet cette ces son sa ses leur leurs de du des d en cas si lorsque lorsqu quand est sont a ont été être par pour à dans sur que qu qui il elle ils elles et ou ne n se s y doit doivent peut peuvent dont ainsi notamment également moins plus égal égale égaux égales augmenté augmentée diminué diminuée supérieur supérieure inférieur inférieure toutefois celui celle ceux celles ci là prévu prévue prévus prévues mentionné mentionnée mentionnés mentionnées visé visée visés visées défini définie définis définies présent présente article articles alinéa alinéas premier deuxième troisième quatrième code chapitre titre section livre'.split(
+    ' ',
+  ),
+)
+/** Mots pleins de la proposition où se trouve l'effet, qu'aucune règle ne cite. La virgule et le deux-points la bornent. */
+function motsOublies(t: string, z: Zone, portees: Zone[]): string[] {
+  const debut = Math.max(...[',', ';', ':', '. '].map((x) => t.lastIndexOf(x, z.debut - 1) + 1), 0)
+  const suite = t.slice(z.fin).search(/[,;:]|\.(?:\s|$)/u)
+  const fin = suite < 0 ? t.length : z.fin + suite
+  return [...t.slice(debut, fin).matchAll(/[\p{L}\d]+(?:-[\p{L}\d]+)*/gu)]
+    .filter((m) => {
+      const a = debut + m.index
+      const b = a + m[0].length
+      return (
+        !LIAISON.has(m[0].toLowerCase()) &&
+        !/^(?:[IVX]+|[A-Z]|[a-z]|(?:[LRDA]-?)?\d[\d-]*|\p{L}-\p{L})$/u.test(m[0]) &&
+        !portees.some((x) => x.debut < b && x.fin > a)
+      )
+    })
+    .map((m) => m[0])
 }
 
 const APRES =
