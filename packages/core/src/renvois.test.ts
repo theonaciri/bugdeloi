@@ -88,3 +88,11 @@ test('Les formulations proposées correspondent au validateur et conservent les 
   expect([...new Set(cites.flatMap(articlesNommes))].sort()).toEqual(articlesNommes(texte).sort())
   expect(estCitee(texte, 'L. 123-2')).toBe(false)
 })
+
+test('une subdivision numérique vise un rang de l’article, pas toutes les références du segment', () => {
+  const text =
+    "Les articles R. 731-4 à R. 731-7 ne sont pas applicables aux institutions mentionnées au 3° de l'article R. 731-2."
+  expect(subdivisionTemporelleALire('R731-2', text, '1987-12-19', '1988-05-08')).toBeTrue()
+  expect(subdivisionTemporelleALire('R731-4', text, '1987-12-19', '1988-05-08')).toBeFalse()
+  expect(subdivisionTemporelleALire('R731-2', text, '1988-05-08', '1988-05-08')).toBeFalse()
+})
