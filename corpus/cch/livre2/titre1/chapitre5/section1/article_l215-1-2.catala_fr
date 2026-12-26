@@ -1,0 +1,232 @@
+#### Article L215-1-2|LEGIARTI000006824460
+
+Toute société anonyme coopérative d'intérêt collectif pour l'accession à la propriété est tenue d'employer chaque année une somme au moins égale au tiers du bénéfice distribuable du dernier exercice au financement d'opérations qu'elle conçoit et réalise elle-même ou par ses filiales dans le domaine de l'habitat en faveur de personnes aux ressources modestes, selon des orientations définies par convention avec l'Etat. A cette fin, elle constitue au titre de chaque exercice, à concurrence de la somme ainsi calculée, une réserve de disponibilités dont l'utilisation doit être conforme aux prescriptions du premier alinéa. Une annexe au rapport de gestion de la société anonyme coopérative d'intérêt collectif pour l'accession à la propriété indique le montant de la réserve en fin d'exercice et détaille les opérations financées.
+
+Interface `RéserveDeDisponibilitésL215_1_2@v1`. Version applicable à compter du 2006-12-19, sans date de fin connue.
+
+```catala
+déclaration énumération LectureDuBénéficeNégatifL215_1_2:
+  -- TiersArithmétique
+  -- AssietteRamenéeÀZéro
+
+déclaration énumération SommeMinimaleL215_1_2:
+  -- SommeCalculée contenu argent
+  -- NonApplicableL215_1_2
+  -- BénéficeInconnu
+  -- SommeÀQualifier
+
+déclaration champ d'application RéserveDeDisponibilitésL215_1_2:
+  entrée date_d_application contenu date
+  entrée société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété contenu booléen
+  entrée bénéfice_distribuable_du_dernier_exercice contenu optionnel de argent
+  entrée appréciation_bénéfice_distribuable_négatif contenu optionnel de LectureDuBénéficeNégatifL215_1_2
+  résultat somme_minimale_à_employer_et_montant_de_la_réserve contenu SommeMinimaleL215_1_2
+
+champ d'application RéserveDeDisponibilitésL215_1_2:
+  # Article L215-1-2, LEGIARTI000006824460 : début de validité de la version.
+  assertion date_d_application >= |2006-12-19|
+
+  # Article L215-1-2, A1, A2 : Somme annuelle au moins égale au tiers du bénéfice distribuable du dernier exercice, montant de la réserve de disponibilités ; bénéfice négatif selon l'appréciation reçue, sinon à qualifier.
+  définition somme_minimale_à_employer_et_montant_de_la_réserve égal à
+    si non société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété alors NonApplicableL215_1_2
+    sinon selon bénéfice_distribuable_du_dernier_exercice sous forme
+    -- Absent : BénéficeInconnu
+    -- Présent contenu b :
+       # Article L215-1-2, A1, A2 : Somme annuelle au moins égale au tiers du bénéfice distribuable du dernier exercice, montant de la réserve de disponibilités ; bénéfice négatif selon l'appréciation reçue, sinon à qualifier.
+       si b >= 0 € alors SommeCalculée contenu (b / 3)
+       sinon selon appréciation_bénéfice_distribuable_négatif sous forme
+       -- Absent : SommeÀQualifier
+       -- Présent contenu lecture :
+          (selon lecture sous forme
+           # Article L215-1-2, A1, A2 : Somme annuelle au moins égale au tiers du bénéfice distribuable du dernier exercice, montant de la réserve de disponibilités ; bénéfice négatif selon l'appréciation reçue, sinon à qualifier.
+           -- TiersArithmétique : SommeCalculée contenu (b / 3)
+           -- AssietteRamenéeÀZéro : SommeCalculée contenu 0 €)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2TiersBénéficePositif:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2TiersBénéficePositif:
+  # Cas d'essai synthétique (Article L215-1-2) : Tiers de 90 000 € : 30 000 € à employer et en réserve.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu 90 000 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeCalculée contenu 30 000 €))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2AutreFormeSociété:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2AutreFormeSociété:
+  # Cas d'essai synthétique (Article L215-1-2) : Société d'une autre forme : article non applicable, même bénéfice connu.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à faux
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu 90 000 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (NonApplicableL215_1_2))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2AutreFormeBénéficeInconnu:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2AutreFormeBénéficeInconnu:
+  # Cas d'essai synthétique (Article L215-1-2) : Non-applicabilité établie décide même si le bénéfice est inconnu.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à faux
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Absent
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (NonApplicableL215_1_2))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2BénéficeInconnu:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2BénéficeInconnu:
+  # Cas d'essai synthétique (Article L215-1-2) : Bénéfice du dernier exercice non reçu : inconnu, jamais zéro par défaut.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Absent
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (BénéficeInconnu))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2BénéficeNul:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2BénéficeNul:
+  # Cas d'essai synthétique (Article L215-1-2) : Bénéfice nul : tiers nul dans les deux lectures.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu 0 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeCalculée contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2BénéficeNonDivisible:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2BénéficeNonDivisible:
+  # Cas d'essai synthétique (Article L215-1-2) : Tiers de 100 € : 33,33 €, division exacte de Catala au centime.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu 100 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeCalculée contenu 33,33 €))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2NégatifTiersArithmétique:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2NégatifTiersArithmétique:
+  # Cas d'essai synthétique (Article L215-1-2) : Bénéfice -90 000 €, lecture arithmétique : -30 000 €.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu -90 000 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Présent contenu TiersArithmétique
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeCalculée contenu -30 000 €))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2NégatifAssietteZéro:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2NégatifAssietteZéro:
+  # Cas d'essai synthétique (Article L215-1-2) : Bénéfice -90 000 €, assiette ramenée à zéro : 0 €.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu -90 000 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Présent contenu AssietteRamenéeÀZéro
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeCalculée contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2NégatifSansAppréciation:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2NégatifSansAppréciation:
+  # Cas d'essai synthétique (Article L215-1-2) : Bénéfice négatif sans lecture tranchée : somme à qualifier.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu -90 000 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeÀQualifier))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2AppréciationSansObjetPositif:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2AppréciationSansObjetPositif:
+  # Cas d'essai synthétique (Article L215-1-2) : L'appréciation du négatif ne change rien pour un bénéfice positif.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu 90 000 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Présent contenu AssietteRamenéeÀZéro
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeCalculée contenu 30 000 €))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleBénéficePositif:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleBénéficePositif:
+  # Cas d'essai synthétique (Article L215-1-2) : Le tiers de 90 000 euros est 30 000 euros.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu 90 000 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeCalculée contenu 30 000 €))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleNul:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleNul:
+  # Cas d'essai synthétique (Article L215-1-2) : Un tiers de zéro est zéro.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu 0 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeCalculée contenu 0 €))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleInconnu:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleInconnu:
+  # Cas d'essai synthétique (Article L215-1-2) : Le bénéfice n'est pas connu.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Absent
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (BénéficeInconnu))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleAutreSociété:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleAutreSociété:
+  # Cas d'essai synthétique (Article L215-1-2) : La société ne relève pas de la catégorie visée.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à faux
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Absent
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (NonApplicableL215_1_2))
+
+#[test]
+déclaration champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleLectureOuverte:
+  cas champ d'application RéserveDeDisponibilitésL215_1_2
+
+champ d'application TestRéserveDeDisponibilitésL215_1_2AveugleLectureOuverte:
+  # Cas d'essai synthétique (Article L215-1-2) : La fiche laisse ouverte la lecture d'une valeur négative.
+  définition cas.date_d_application égal à |2006-12-19|
+  définition cas.société_anonyme_coopérative_d_intérêt_collectif_pour_l_accession_à_la_propriété égal à vrai
+  définition cas.bénéfice_distribuable_du_dernier_exercice égal à Présent contenu -90 000 €
+  définition cas.appréciation_bénéfice_distribuable_négatif égal à Absent
+  assertion (cas.somme_minimale_à_employer_et_montant_de_la_réserve = (SommeÀQualifier))
+
+```
