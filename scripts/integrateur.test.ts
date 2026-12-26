@@ -551,7 +551,7 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
   type Revue = {
     body: string
     n?: number
-    commit?: string
+    commit?: string | null
     authorAssociation?: string
     lastEditedAt?: string
     submittedAt?: string | null
@@ -598,7 +598,7 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
             state: 'COMMENTED',
             authorAssociation,
             author: { login: 'theonaciri' },
-            commit: { oid: commit },
+            commit: commit === null ? null : { oid: commit },
             comments: { totalCount: n },
           }),
         ),
@@ -648,6 +648,21 @@ test('#1652 : seul le verdict authentifié et complet de la famille attendue aut
   const apres = { body: avis({ date: '2026-12-26T21:33:00Z' }), submittedAt: '2026-12-26T21:33:10Z' }
   expect(action(['meta'], { body: avis() }, contre, apres)).toBe('fusionner')
   expect(action(['meta'], { body: avis(), submittedAt: null })).toBe('attendre')
+  // Relevé par Dot : un refus signé, mais ancré sur un autre commit ou sur aucun, était ignoré.
+  const refus = {
+    body: avis({ avis: 'defavorable', date: '2026-12-26T21:00:00Z' }),
+    submittedAt: '2026-12-26T21:01:00Z',
+  }
+  for (const ou of [{}, { commit: 'b'.repeat(40) }, { commit: null }, { authorAssociation: 'NONE' }])
+    expect(action(['meta'], { body: avis() }, { ...refus, ...ou })).toBe('attendre')
+  // Un avis favorable mal ancré ne permet pas non plus de s'appuyer sur un plus ancien.
+  expect(
+    action(['meta'], { body: avis() }, { body: avis({ date: '2026-12-26T20:30:00Z' }), commit: null }),
+  ).toBe('attendre')
+  // Un inconnu sans clé ne bloque rien.
+  expect(
+    action(['meta'], { body: avis() }, { body: 'BugDeLoi-Local-Review: openai', authorAssociation: 'NONE' }),
+  ).toBe('fusionner')
   // Sans clé enregistrée, personne n'autorise rien.
   expect(lireTrain(pr({ body: avis() }), [a], [], ['meta'], {}).relectures).toEqual([])
 })

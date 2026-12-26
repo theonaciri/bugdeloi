@@ -91,7 +91,7 @@ const HORLOGE_MS = 2 * 60_000
 /**
  * Avis favorable en vigueur d'une famille sur une PR, ou null. Tous commits confondus : l'appelant contrôle le commit retenu.
  *
- * Toute revue qui révoque, ou qui a pu révoquer (défavorable, illisible, modifiée, sans date), pose une borne à l'heure de GitHub. Un avis
+ * Toute revue qui révoque, ou qui a pu révoquer (défavorable, illisible, modifiée, mal ancrée, sans date), pose une borne à l'heure de GitHub. Un avis
  * favorable ne compte que s'il a été signé après toutes les bornes, écart d'horloge déduit. Dans le doute, le train attend une nouvelle
  * signature. Le compte partagé peut réécrire le corps d'une revue, mais GitHub garde la date de modification et n'efface pas une revue
  * déposée.
@@ -118,12 +118,12 @@ export function avisEnVigueur<T extends Revue>(
     }
     if (verdict.depot !== cible.depot || verdict.pr !== cible.pr || verdict.famille !== cible.famille)
       continue
-    // Une revue GitHub porte sur un commit : l'avis signé doit viser le même.
-    if (revue.commit !== undefined && revue.commit?.oid !== verdict.commit) continue
     const signe = Date.parse(verdict.date)
-    if (verdict.avis === 'defavorable') borne = Math.max(borne, depot, signe)
+    // Une revue GitHub porte sur un commit : un avis favorable doit viser le même. Un refus signé compte toujours, où qu'il soit ancré.
+    const ancre = revue.commit === undefined || revue.commit?.oid === verdict.commit
     // Sans date de dépôt, ou signé dans le futur : l'heure de signature n'est pas fiable.
-    else if (!Number.isFinite(depot) || signe > depot + HORLOGE_MS) borne = Math.max(borne, depot, signe)
+    if (verdict.avis === 'defavorable' || !ancre || !Number.isFinite(depot) || signe > depot + HORLOGE_MS)
+      borne = Math.max(borne, depot, signe)
     else favorables.push({ verdict, revue, signe })
   }
   const dernier = favorables.sort((x, y) => y.signe - x.signe)[0]
