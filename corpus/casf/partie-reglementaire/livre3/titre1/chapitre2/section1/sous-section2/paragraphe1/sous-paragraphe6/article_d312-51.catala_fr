@@ -1,0 +1,429 @@
+#### Article D312-51|LEGIARTI000006906381
+
+Le centre s'assure le concours permanent d'un personnel qualifié. Il dispose d'un personnel technique comportant au moins un assistant de service social ou un éducateur. Des visites de la famille d'accueil sont prévues autant que de besoin et au minimum une fois par trimestre.
+
+Interface `PersonnelEtVisitesD312_51@v1`. Version applicable à compter du 2005-01-08, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatConformitéD312_51:
+  -- ConformeD312_51
+  -- NonConformeD312_51
+  -- ÀQualifierD312_51
+  -- DonnéeInconnueD312_51
+
+déclaration champ d'application PersonnelEtVisitesD312_51:
+  entrée date_d_application contenu date
+  entrée appréciation_concours_permanent_d_un_personnel_qualifié contenu optionnel de booléen
+  entrée nombre_d_assistants_de_service_social_du_personnel_technique contenu optionnel de entier
+  entrée nombre_d_éducateurs_du_personnel_technique contenu optionnel de entier
+  entrée nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre contenu optionnel de entier
+  résultat conformité_du_concours_permanent contenu ÉtatConformitéD312_51
+  résultat conformité_du_personnel_technique contenu ÉtatConformitéD312_51
+  résultat conformité_des_visites contenu ÉtatConformitéD312_51
+  résultat minimum_personnel_technique_requis contenu entier
+  résultat minimum_visites_par_trimestre contenu entier
+  interne assistant_suffisant contenu booléen
+  interne éducateur_suffisant contenu booléen
+  interne personnel_technique_insuffisant contenu booléen
+
+champ d'application PersonnelEtVisitesD312_51:
+  # Article D312-51, LEGIARTI000006906381 : début de validité de la version.
+  assertion date_d_application >= |2005-01-08|
+
+  # Article D312-51, A1.1 : Concours permanent d'un personnel qualifié : conforme, non conforme, ou à qualifier sans appréciation.
+  définition conformité_du_concours_permanent égal à
+    selon appréciation_concours_permanent_d_un_personnel_qualifié sous forme
+    -- Présent contenu qualifié : si qualifié alors ConformeD312_51 sinon NonConformeD312_51
+    # Article D312-51, A1.1 : Concours permanent d'un personnel qualifié : conforme, non conforme, ou à qualifier sans appréciation.
+    -- Absent : ÀQualifierD312_51
+
+  # Article D312-51, A1.2 : Au moins un assistant de service social reçu.
+  définition assistant_suffisant égal à
+    selon nombre_d_assistants_de_service_social_du_personnel_technique sous forme
+    -- Présent contenu effectif : effectif >= 1
+    -- Absent : faux
+
+  # Article D312-51, A1.2 : Au moins un éducateur reçu.
+  définition éducateur_suffisant égal à
+    selon nombre_d_éducateurs_du_personnel_technique sous forme
+    -- Présent contenu effectif : effectif >= 1
+    -- Absent : faux
+
+  # Article D312-51, A1.2 : Les deux nombres sont reçus et inférieurs à un.
+  définition personnel_technique_insuffisant égal à
+    selon nombre_d_assistants_de_service_social_du_personnel_technique sous forme
+    -- Présent contenu assistants :
+      (selon nombre_d_éducateurs_du_personnel_technique sous forme
+        # Article D312-51, A1.2 : Les deux nombres sont reçus et inférieurs à un.
+        -- Présent contenu éducateurs : assistants < 1 et éducateurs < 1
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article D312-51, A1.2 : Personnel technique comportant au moins un assistant de service social ou un éducateur ; donnée inconnue si le nombre manquant empêcherait d'établir la conformité.
+  définition conformité_du_personnel_technique égal à
+    si assistant_suffisant ou éducateur_suffisant alors ConformeD312_51
+    sinon si personnel_technique_insuffisant alors NonConformeD312_51
+    # Article D312-51, A1.2 : Personnel technique comportant au moins un assistant de service social ou un éducateur ; donnée inconnue si le nombre manquant empêcherait d'établir la conformité.
+    sinon DonnéeInconnueD312_51
+
+  # Article D312-51, A2 : Visites de la famille d'accueil prévues au minimum une fois par trimestre, sans plafond.
+  définition conformité_des_visites égal à
+    selon nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre sous forme
+    -- Présent contenu visites : si visites >= 1 alors ConformeD312_51 sinon NonConformeD312_51
+    # Article D312-51, A2 : Visites de la famille d'accueil prévues au minimum une fois par trimestre, sans plafond.
+    -- Absent : DonnéeInconnueD312_51
+
+  # Article D312-51, A1.2 : Minimum du personnel technique : au moins un.
+  définition minimum_personnel_technique_requis égal à 1
+
+  # Article D312-51, A2 : Minimum de visites : une fois par trimestre.
+  définition minimum_visites_par_trimestre égal à 1
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51MinimaExacts:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51MinimaExacts:
+  # Cas d'essai synthétique (Article D312-51) : Un assistant, une visite par trimestre, concours qualifié : conforme partout.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51UnÉducateurSuffit:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51UnÉducateurSuffit:
+  # Cas d'essai synthétique (Article D312-51) : Zéro assistant mais un éducateur : personnel technique conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AucunDesDeux:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AucunDesDeux:
+  # Cas d'essai synthétique (Article D312-51) : Zéro assistant et zéro éducateur : non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (NonConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AssistantInconnuÉducateurZéro:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AssistantInconnuÉducateurZéro:
+  # Cas d'essai synthétique (Article D312-51) : Nombre d'assistants inconnu, zéro éducateur : donnée inconnue, pas non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Absent
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (DonnéeInconnueD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AssistantUnÉducateurInconnu:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AssistantUnÉducateurInconnu:
+  # Cas d'essai synthétique (Article D312-51) : Un assistant suffit même si le nombre d'éducateurs est inconnu.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51DeuxNombresInconnus:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51DeuxNombresInconnus:
+  # Cas d'essai synthétique (Article D312-51) : Personnel technique entièrement inconnu : donnée inconnue.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Absent
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (DonnéeInconnueD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AucuneVisite:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AucuneVisite:
+  # Cas d'essai synthétique (Article D312-51) : Zéro visite par trimestre : non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 0
+  assertion (cas.conformité_des_visites = (NonConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51VisitesInconnues:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51VisitesInconnues:
+  # Cas d'essai synthétique (Article D312-51) : Nombre de visites inconnu : donnée inconnue.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Absent
+  assertion (cas.conformité_des_visites = (DonnéeInconnueD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51PlusieursVisites:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51PlusieursVisites:
+  # Cas d'essai synthétique (Article D312-51) : Quatre visites par trimestre, autant que de besoin : conforme, pas de plafond.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 4
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51ConcoursNonQualifié:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51ConcoursNonQualifié:
+  # Cas d'essai synthétique (Article D312-51) : Concours permanent non qualifié établi : non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu faux
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (NonConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51ConcoursÀQualifier:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51ConcoursÀQualifier:
+  # Cas d'essai synthétique (Article D312-51) : Appréciation du concours absente : à qualifier, distinct d'un manquement.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Absent
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+  assertion (cas.conformité_du_concours_permanent = (ÀQualifierD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveugleCasCourant:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveugleCasCourant:
+  # Cas d'essai synthétique (Article D312-51) : Concours qualifié reconnu, un assistant de service social présent, deux visites par trimestre : tout est conforme. Minima 1 et 1.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 2
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveugleSeulEducateurSuffit:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveugleSeulEducateurSuffit:
+  # Cas d'essai synthétique (Article D312-51) : Un seul éducateur suffit, sans assistant : le personnel technique est conforme. Une visite par trimestre est exactement le minimum.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveuglePersonnelTechniqueDeuxFoisZero:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveuglePersonnelTechniqueDeuxFoisZero:
+  # Cas d'essai synthétique (Article D312-51) : Aucun assistant ni éducateur, les deux effectifs étant connus : non conforme. Juste en dessous du minimum de 1.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (NonConformeD312_51))
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveuglePersonnelZeroEtEffectifManquant:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveuglePersonnelZeroEtEffectifManquant:
+  # Cas d'essai synthétique (Article D312-51) : Un effectif est connu à 0 et l'autre manque : la conformité ne peut pas être établie ni exclue, donnée inconnue.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 0
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (DonnéeInconnueD312_51))
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveuglePersonnelDeuxEffectifsAbsents:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveuglePersonnelDeuxEffectifsAbsents:
+  # Cas d'essai synthétique (Article D312-51) : Aucun effectif reçu : donnée inconnue, et non non-conformité.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Absent
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (DonnéeInconnueD312_51))
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveugleVisitesZeroNonConformes:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveugleVisitesZeroNonConformes:
+  # Cas d'essai synthétique (Article D312-51) : Zéro visite prévue par trimestre : juste en dessous du minimum d'une visite, donc non conforme. Personnel conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 0
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.conformité_des_visites = (NonConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveugleVisitesInconnues:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveugleVisitesInconnues:
+  # Cas d'essai synthétique (Article D312-51) : Nombre de visites absent : conformité des visites inconnue, pas non conforme.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu vrai
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Absent
+  assertion (cas.conformité_du_concours_permanent = (ConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.conformité_des_visites = (DonnéeInconnueD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveugleConcoursNonQualifieAQualifier:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveugleConcoursNonQualifieAQualifier:
+  # Cas d'essai synthétique (Article D312-51) : Qualification du concours non encore reçue : à qualifier, distinct d'un manquement établi.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Absent
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_du_concours_permanent = (ÀQualifierD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+#[test]
+déclaration champ d'application TestPersonnelEtVisitesD312_51AveugleConcoursNonConforme:
+  cas champ d'application PersonnelEtVisitesD312_51
+
+champ d'application TestPersonnelEtVisitesD312_51AveugleConcoursNonConforme:
+  # Cas d'essai synthétique (Article D312-51) : Qualification établie comme absente : non conforme, sans toucher aux autres constats.
+  définition cas.date_d_application égal à |2005-01-08|
+  définition cas.appréciation_concours_permanent_d_un_personnel_qualifié égal à Présent contenu faux
+  définition cas.nombre_d_assistants_de_service_social_du_personnel_technique égal à Présent contenu 1
+  définition cas.nombre_d_éducateurs_du_personnel_technique égal à Absent
+  définition cas.nombre_de_visites_de_la_famille_d_accueil_prévues_par_trimestre égal à Présent contenu 1
+  assertion (cas.conformité_du_concours_permanent = (NonConformeD312_51))
+  assertion (cas.conformité_du_personnel_technique = (ConformeD312_51))
+  assertion (cas.conformité_des_visites = (ConformeD312_51))
+  assertion (cas.minimum_personnel_technique_requis = (1))
+  assertion (cas.minimum_visites_par_trimestre = (1))
+
+```

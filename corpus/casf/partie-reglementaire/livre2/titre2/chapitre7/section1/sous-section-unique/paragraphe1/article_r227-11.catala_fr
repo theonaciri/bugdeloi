@@ -1,0 +1,656 @@
+#### Article R227-11|LEGIARTI000006905555
+
+Les personnes organisant l'accueil des mineurs ou leur représentant sont tenues d'informer sans délai le préfet du département du lieu d'accueil de tout accident grave ainsi que de toute situation présentant ou ayant présenté des risques graves pour la santé et la sécurité physique ou morale des mineurs. Elles informent également sans délai de tout accident ou maladie les représentants légaux du mineur concerné.
+
+Interface `InformationAccueilMineursR227_11@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération InformationMineursNature:
+  -- AccidentGrave
+  -- AccidentNonGrave
+  -- SituationDeRisquesGraves
+  -- MaladieGrave
+  -- MaladieNonGrave
+
+déclaration structure InformationMineursÉvénementDaté:
+  donnée nature contenu InformationMineursNature
+  donnée date_de_l_événement contenu date
+
+déclaration énumération InformationMineursÉvénement:
+  -- AucunÉvénement
+  -- ÉvénementSurvenu contenu InformationMineursÉvénementDaté
+  -- ÉvénementInconnu
+
+déclaration énumération InformationMineursActe:
+  -- InformationNonDonnée
+  -- InformationDonnéeLe contenu date
+  -- InformationInconnue
+
+déclaration énumération InformationMineursÉtat:
+  -- InformationSansObjet
+  -- InformationDonnéeSansDélai
+  -- InformationDonnéeTardivement
+  -- InformationDonnéeDélaiNonQualifié
+  -- InformationNonDonnéeDansLeDélai
+  -- InformationNonDonnéeHorsDélai
+  -- InformationNonDonnéeDélaiNonQualifié
+  -- InformationDonnéeInconnue
+  -- InformationÀQualifier
+
+déclaration champ d'application InformationAccueilMineursR227_11:
+  entrée date_d_application contenu date
+  entrée date_d_évaluation contenu date
+  entrée événement contenu InformationMineursÉvénement
+  entrée information_du_préfet contenu InformationMineursActe
+  entrée information_des_représentants_légaux contenu InformationMineursActe
+  entrée appréciation_délai_maximal_admis_pour_une_information_sans_délai contenu optionnel de durée
+  entrée appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves contenu optionnel de booléen
+  résultat information_du_préfet_requise contenu optionnel de booléen
+  résultat état_de_l_information_du_préfet contenu InformationMineursÉtat
+  résultat information_des_représentants_légaux_requise contenu optionnel de booléen
+  résultat état_de_l_information_des_représentants_légaux contenu InformationMineursÉtat
+  interne date_événement contenu date
+
+champ d'application InformationAccueilMineursR227_11:
+  # Article R227-11, LEGIARTI000006905555 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R227-11, A1, A2 : Date de l'événement, évaluation par défaut si aucun ou inconnu (les états ne l'utilisent alors pas).
+  définition date_événement égal à
+    selon événement sous forme
+    -- ÉvénementSurvenu contenu ev : ev.date_de_l_événement
+    -- n'importe quel : date_d_évaluation
+
+  # Article R227-11, A1 : Préfet : accident grave ou situation de risques graves ; maladie grave selon la lecture reçue ; événement inconnu : absent.
+  définition information_du_préfet_requise égal à
+    selon événement sous forme
+    -- AucunÉvénement : Présent contenu faux
+    -- ÉvénementInconnu : Absent
+    -- ÉvénementSurvenu contenu ev :
+      si ev.nature = AccidentGrave ou ev.nature = SituationDeRisquesGraves alors Présent contenu vrai
+      sinon si ev.nature = MaladieGrave alors appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves
+      sinon Présent contenu faux
+
+  # Article R227-11, A2 : Représentants légaux : tout accident ou toute maladie ; situation de risques graves seule : non requis.
+  définition information_des_représentants_légaux_requise égal à
+    selon événement sous forme
+    -- AucunÉvénement : Présent contenu faux
+    -- ÉvénementInconnu : Absent
+    -- ÉvénementSurvenu contenu ev :
+      si ev.nature = SituationDeRisquesGraves alors Présent contenu faux
+      sinon Présent contenu vrai
+
+  # Article R227-11, A1 : État de l'information du préfet : sans objet, à qualifier, inconnue, puis délai depuis l'événement.
+  définition état_de_l_information_du_préfet égal à
+    selon information_du_préfet_requise sous forme
+    -- Absent : InformationÀQualifier
+    -- Présent contenu requise_vraie :
+      si non requise_vraie alors InformationSansObjet
+      sinon selon information_du_préfet sous forme
+      -- InformationInconnue : InformationDonnéeInconnue
+      -- InformationNonDonnée : (selon appréciation_délai_maximal_admis_pour_une_information_sans_délai sous forme
+        -- Absent : InformationNonDonnéeDélaiNonQualifié
+        -- Présent contenu délai_max : si date_d_évaluation - date_événement <= délai_max alors InformationNonDonnéeDansLeDélai sinon InformationNonDonnéeHorsDélai)
+      -- InformationDonnéeLe contenu jour_acte :
+        si jour_acte > date_d_évaluation
+        alors (selon appréciation_délai_maximal_admis_pour_une_information_sans_délai sous forme
+          -- Absent : InformationNonDonnéeDélaiNonQualifié
+          -- Présent contenu délai_max : si date_d_évaluation - date_événement <= délai_max alors InformationNonDonnéeDansLeDélai sinon InformationNonDonnéeHorsDélai)
+        sinon si jour_acte <= date_événement alors InformationDonnéeSansDélai
+        sinon (selon appréciation_délai_maximal_admis_pour_une_information_sans_délai sous forme
+          -- Absent : InformationDonnéeDélaiNonQualifié
+          -- Présent contenu délai_max : si jour_acte - date_événement <= délai_max alors InformationDonnéeSansDélai sinon InformationDonnéeTardivement)
+
+  # Article R227-11, A2 : État de l'information des représentants légaux, même lecture du sans délai.
+  définition état_de_l_information_des_représentants_légaux égal à
+    selon information_des_représentants_légaux_requise sous forme
+    -- Absent : InformationÀQualifier
+    -- Présent contenu requise_vraie :
+      si non requise_vraie alors InformationSansObjet
+      sinon selon information_des_représentants_légaux sous forme
+      -- InformationInconnue : InformationDonnéeInconnue
+      -- InformationNonDonnée : (selon appréciation_délai_maximal_admis_pour_une_information_sans_délai sous forme
+        -- Absent : InformationNonDonnéeDélaiNonQualifié
+        -- Présent contenu délai_max : si date_d_évaluation - date_événement <= délai_max alors InformationNonDonnéeDansLeDélai sinon InformationNonDonnéeHorsDélai)
+      -- InformationDonnéeLe contenu jour_acte :
+        si jour_acte > date_d_évaluation
+        alors (selon appréciation_délai_maximal_admis_pour_une_information_sans_délai sous forme
+          -- Absent : InformationNonDonnéeDélaiNonQualifié
+          -- Présent contenu délai_max : si date_d_évaluation - date_événement <= délai_max alors InformationNonDonnéeDansLeDélai sinon InformationNonDonnéeHorsDélai)
+        sinon si jour_acte <= date_événement alors InformationDonnéeSansDélai
+        sinon (selon appréciation_délai_maximal_admis_pour_une_information_sans_délai sous forme
+          -- Absent : InformationDonnéeDélaiNonQualifié
+          -- Présent contenu délai_max : si jour_acte - date_événement <= délai_max alors InformationDonnéeSansDélai sinon InformationDonnéeTardivement)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AccidentGraveInforméÀTemps:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AccidentGraveInforméÀTemps:
+  # Cas d'essai synthétique (Article R227-11) : Accident grave le 1er mars, informations le 2, délai admis un jour : sans délai des deux côtés.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeSansDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11InformationTardive:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11InformationTardive:
+  # Cas d'essai synthétique (Article R227-11) : Informations le 3 mars pour délai admis un jour : tardives.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-03|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-03|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeTardivement))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeTardivement))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11InformationLeJourMême:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11InformationLeJourMême:
+  # Cas d'essai synthétique (Article R227-11) : Information le jour de l'événement : sans délai même délai non qualifié.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-01|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-01|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Absent
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeSansDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11DélaiNonQualifiéDonnée:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11DélaiNonQualifiéDonnée:
+  # Cas d'essai synthétique (Article R227-11) : Information donnée après l'événement, délai maximal non qualifié.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Absent
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeDélaiNonQualifié))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeDélaiNonQualifié))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11NonDonnéeDansLeDélai:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11NonDonnéeDansLeDélai:
+  # Cas d'essai synthétique (Article R227-11) : Évaluation le 2 mars, délai un jour : échéance non passée.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-02|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationNonDonnée
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationNonDonnéeDansLeDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationNonDonnéeDansLeDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11NonDonnéeHorsDélai:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11NonDonnéeHorsDélai:
+  # Cas d'essai synthétique (Article R227-11) : Évaluation le 10 mars sans information : hors délai.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationNonDonnée
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationNonDonnéeHorsDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationNonDonnéeHorsDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11NonDonnéeDélaiNonQualifié:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11NonDonnéeDélaiNonQualifié:
+  # Cas d'essai synthétique (Article R227-11) : Sans délai maximal qualifié, non donnée : délai non qualifié.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationNonDonnée
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Absent
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationNonDonnéeDélaiNonQualifié))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationNonDonnéeDélaiNonQualifié))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11ActeFuturTraitéNonDonné:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11ActeFuturTraitéNonDonné:
+  # Cas d'essai synthétique (Article R227-11) : Acte daté après l'évaluation : pas encore eu lieu, compté non donné à l'évaluation.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-20|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-20|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationNonDonnéeHorsDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationNonDonnéeHorsDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11ActeInconnu:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11ActeInconnu:
+  # Cas d'essai synthétique (Article R227-11) : Information inconnue : donnée inconnue, jamais tardive ni à temps.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationInconnue
+  définition cas.information_des_représentants_légaux égal à InformationInconnue
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeInconnue))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AccidentNonGrave:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AccidentNonGrave:
+  # Cas d'essai synthétique (Article R227-11) : Préfet non requis ; représentants requis pour tout accident.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentNonGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_du_préfet = (InformationSansObjet))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11SituationDeRisquesGraves:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11SituationDeRisquesGraves:
+  # Cas d'essai synthétique (Article R227-11) : Préfet requis ; représentants non requis par la seconde phrase.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: SituationDeRisquesGraves -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeSansDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationSansObjet))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11MaladieNonGrave:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11MaladieNonGrave:
+  # Cas d'essai synthétique (Article R227-11) : Préfet non requis ; représentants requis pour toute maladie.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: MaladieNonGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_du_préfet = (InformationSansObjet))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11MaladieGraveLectureOui:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11MaladieGraveLectureOui:
+  # Cas d'essai synthétique (Article R227-11) : Maladie grave rangée dans les risques graves : préfet requis, informé à temps.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: MaladieGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Présent contenu vrai
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeSansDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11MaladieGraveLectureNon:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11MaladieGraveLectureNon:
+  # Cas d'essai synthétique (Article R227-11) : Maladie grave hors risques graves : préfet sans objet.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: MaladieGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Présent contenu faux
+  assertion (cas.information_du_préfet_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_du_préfet = (InformationSansObjet))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11MaladieGraveLectureAbsente:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11MaladieGraveLectureAbsente:
+  # Cas d'essai synthétique (Article R227-11) : Lecture non choisie : requise absente, état à qualifier ; représentants fermes.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: MaladieGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Absent))
+  assertion (cas.état_de_l_information_du_préfet = (InformationÀQualifier))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AucunÉvénement:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AucunÉvénement:
+  # Cas d'essai synthétique (Article R227-11) : Aucune obligation.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à AucunÉvénement
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_du_préfet = (InformationSansObjet))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationSansObjet))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11ÉvénementInconnu:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11ÉvénementInconnu:
+  # Cas d'essai synthétique (Article R227-11) : Événement inconnu : requises absentes, états à qualifier.
+  définition cas.date_d_application égal à |2026-03-10|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementInconnu
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Absent))
+  assertion (cas.état_de_l_information_du_préfet = (InformationÀQualifier))
+  assertion (cas.information_des_représentants_légaux_requise = (Absent))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationÀQualifier))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleAccidentGraveInformationsDansLeDelai:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleAccidentGraveInformationsDansLeDelai:
+  # Cas d'essai synthétique (Article R227-11) : Accident grave le 1er mars 2026, préfet et représentants informés le 2 mars, délai admis un jour : les deux informations sont sans délai (borne incluse).
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeSansDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleInformationPrefetTropTardive:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleInformationPrefetTropTardive:
+  # Cas d'essai synthétique (Article R227-11) : Préfet informé le 3 mars, deux jours après l'accident, délai admis un jour : tardif, juste au-dessus de la borne.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-03|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeTardivement))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleInformationNonDonneeDansLeDelai:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleInformationNonDonneeDansLeDelai:
+  # Cas d'essai synthétique (Article R227-11) : Pas d'information, évaluation le 2 mars : l'échéance n'est pas encore passée (1 jour ecoulé, limite incluse).
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-02|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationNonDonnée
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.état_de_l_information_du_préfet = (InformationNonDonnéeDansLeDélai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationNonDonnéeDansLeDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleInformationNonDonneeHorsDelai:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleInformationNonDonneeHorsDelai:
+  # Cas d'essai synthétique (Article R227-11) : Pas d'information, évaluation le 3 mars : 2 jours écoulés, au-delà du délai admis d'un jour : hors délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-03|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.état_de_l_information_du_préfet = (InformationNonDonnéeHorsDélai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleDelaiNonQualifie:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleDelaiNonQualifie:
+  # Cas d'essai synthétique (Article R227-11) : Délai maximal non qualifié, information non donnée : l'état reste non qualifié du délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Absent
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.état_de_l_information_du_préfet = (InformationNonDonnéeDélaiNonQualifié))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleInformationInconnue:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleInformationInconnue:
+  # Cas d'essai synthétique (Article R227-11) : Acte inconnu : l'état de l'information est inconnu, jamais réduit à non donnée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: AccidentGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationInconnue
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleEvenementInconnu:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleEvenementInconnu:
+  # Cas d'essai synthétique (Article R227-11) : Événement inconnu : requises et états à qualifier, jamais faux.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementInconnu
+  définition cas.information_du_préfet égal à InformationInconnue
+  définition cas.information_des_représentants_légaux égal à InformationInconnue
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Absent
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Absent))
+  assertion (cas.état_de_l_information_du_préfet = (InformationÀQualifier))
+  assertion (cas.information_des_représentants_légaux_requise = (Absent))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationÀQualifier))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleAucunEvenement:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleAucunEvenement:
+  # Cas d'essai synthétique (Article R227-11) : Aucun événement : aucune information requise, états sans objet.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à AucunÉvénement
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationNonDonnée
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Absent
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_du_préfet = (InformationSansObjet))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationSansObjet))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleSituationRisquesGravesPasDeRepresentants:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleSituationRisquesGravesPasDeRepresentants:
+  # Cas d'essai synthétique (Article R227-11) : Situation de risques graves : le préfet est informé (sans délai), les représentants ne le sont pas dans ce cas.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: SituationDeRisquesGraves -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationNonDonnée
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeSansDélai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationSansObjet))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleMaladieGraveLectureOui:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleMaladieGraveLectureOui:
+  # Cas d'essai synthétique (Article R227-11) : Maladie grave, lecture retenue : elle relève des risques graves ; préfet et représentants informés le 2 mars, sans délai.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: MaladieGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Présent contenu vrai
+  assertion (cas.information_du_préfet_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_du_préfet = (InformationDonnéeSansDélai))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleMaladieGraveLectureNon:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleMaladieGraveLectureNon:
+  # Cas d'essai synthétique (Article R227-11) : Maladie grave, lecture non retenue : le préfet n'est pas concerné, les représentants le sont.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: MaladieGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Présent contenu faux
+  assertion (cas.information_du_préfet_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_du_préfet = (InformationSansObjet))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleMaladieGraveSansLecture:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleMaladieGraveSansLecture:
+  # Cas d'essai synthétique (Article R227-11) : Maladie grave, lecture non choisie : l'obligation envers le préfet reste à qualifier.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: MaladieGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Absent))
+  assertion (cas.état_de_l_information_du_préfet = (InformationÀQualifier))
+
+#[test]
+déclaration champ d'application TestInformationAccueilMineursR227_11AveugleMaladieNonGraveRepresentants:
+  cas champ d'application InformationAccueilMineursR227_11
+
+champ d'application TestInformationAccueilMineursR227_11AveugleMaladieNonGraveRepresentants:
+  # Cas d'essai synthétique (Article R227-11) : Maladie non grave : pas d'information au préfet, information due aux représentants.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.date_d_évaluation égal à |2026-03-10|
+  définition cas.événement égal à ÉvénementSurvenu contenu InformationMineursÉvénementDaté { -- nature: MaladieNonGrave -- date_de_l_événement: |2026-03-01| }
+  définition cas.information_du_préfet égal à InformationNonDonnée
+  définition cas.information_des_représentants_légaux égal à InformationDonnéeLe contenu |2026-03-02|
+  définition cas.appréciation_délai_maximal_admis_pour_une_information_sans_délai égal à Présent contenu 1 jour
+  définition cas.appréciation_la_maladie_grave_entre_dans_les_situations_de_risques_graves égal à Absent
+  assertion (cas.information_du_préfet_requise = (Présent contenu faux))
+  assertion (cas.état_de_l_information_du_préfet = (InformationSansObjet))
+  assertion (cas.information_des_représentants_légaux_requise = (Présent contenu vrai))
+  assertion (cas.état_de_l_information_des_représentants_légaux = (InformationDonnéeSansDélai))
+
+```
