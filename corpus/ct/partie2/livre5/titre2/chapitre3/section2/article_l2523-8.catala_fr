@@ -1,0 +1,529 @@
+#### Article L2523-8|LEGIARTI000006902410
+
+Lorsqu'une partie régulièrement convoquée dans les conditions prévues à l'article L. 2523-4 ne comparaît pas, sans motif légitime, devant le médiateur ou ne se fait pas représenter, le médiateur établit un rapport. Ce rapport est remis à l'autorité administrative qui le transmet au procureur de la République.
+
+Interface `MédiationL2523_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L2523_8LectureDuDéfaut:
+  -- BranchesIndépendantes
+  -- AbsenceNonExcuséeEtNonReprésentée
+  -- MotifExcuseLesDeuxBranches
+  -- DéfautNonTranché
+
+déclaration énumération L2523_8Décision:
+  -- RapportRequis
+  -- RapportNonRequis
+  -- DécisionÀQualifier
+
+déclaration énumération L2523_8ÉtatDuSuivi:
+  -- SuiviSansObjet
+  -- RapportNonÉtabli
+  -- RapportÉtabliNonRemis
+  -- RapportRemisNonTransmis
+  -- RapportTransmis
+  -- SuiviÀQualifier
+
+déclaration champ d'application MédiationL2523_8:
+  entrée date_d_application contenu date
+  entrée appréciation_convocation_régulière_l2523_4 contenu booléen
+  entrée partie_a_comparu contenu booléen
+  entrée partie_représentée contenu booléen
+  entrée appréciation_motif_légitime contenu booléen
+  entrée appréciation_lecture_du_défaut contenu L2523_8LectureDuDéfaut
+  entrée rapport_établi contenu booléen
+  entrée rapport_remis_à_l_autorité_administrative contenu booléen
+  entrée rapport_transmis_au_procureur contenu booléen
+  résultat rapport_obligatoire contenu L2523_8Décision
+  résultat suivi_du_rapport contenu L2523_8ÉtatDuSuivi
+  interne défaut_branches_indépendantes contenu booléen
+  interne défaut_absence_cumulée contenu booléen
+  interne défaut_motif_excuse contenu booléen
+
+champ d'application MédiationL2523_8:
+  # Article L2523-8, LEGIARTI000006902410 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2523-8, A1.1 : Lecture littérale : manquements indépendants, le motif ne qualifie que la non-comparution.
+  définition défaut_branches_indépendantes égal à (non partie_a_comparu et non appréciation_motif_légitime) ou non partie_représentée
+
+  # Article L2523-8, A1.1 : Lecture cumulée : défaut seulement si absence non excusée et absence de représentation.
+  définition défaut_absence_cumulée égal à non partie_a_comparu et non partie_représentée et non appréciation_motif_légitime
+
+  # Article L2523-8, A1.1 : Lecture où le motif légitime excuse les deux branches indépendantes.
+  définition défaut_motif_excuse égal à (non partie_a_comparu ou non partie_représentée) et non appréciation_motif_légitime
+
+  # Article L2523-8, A1.1 : Convocation irrégulière : rapport non requis. Lecture choisie : elle décide. Lecture non tranchée : requis si toutes les lectures retiennent un défaut, non requis si aucune, à qualifier si elles divergent.
+  définition rapport_obligatoire égal à
+    si non appréciation_convocation_régulière_l2523_4 alors RapportNonRequis
+    sinon selon appréciation_lecture_du_défaut sous forme
+    -- BranchesIndépendantes : (si défaut_branches_indépendantes alors RapportRequis sinon RapportNonRequis)
+    -- AbsenceNonExcuséeEtNonReprésentée : (si défaut_absence_cumulée alors RapportRequis sinon RapportNonRequis)
+    -- MotifExcuseLesDeuxBranches : (si défaut_motif_excuse alors RapportRequis sinon RapportNonRequis)
+    -- DéfautNonTranché : (si défaut_branches_indépendantes et défaut_absence_cumulée et défaut_motif_excuse alors RapportRequis
+        sinon si non défaut_branches_indépendantes et non défaut_absence_cumulée et non défaut_motif_excuse alors RapportNonRequis
+        sinon DécisionÀQualifier)
+
+  # Article L2523-8, A1.1, A1.2 : Suivi : étape la plus avancée accomplie ; sans acte, rapport non établi si requis, sans objet si non requis, à qualifier si la décision l'est.
+  définition suivi_du_rapport égal à
+    si rapport_transmis_au_procureur alors RapportTransmis
+    sinon si rapport_remis_à_l_autorité_administrative alors RapportRemisNonTransmis
+    sinon si rapport_établi alors RapportÉtabliNonRemis
+    sinon selon rapport_obligatoire sous forme
+    -- RapportRequis : RapportNonÉtabli
+    -- RapportNonRequis : SuiviSansObjet
+    -- DécisionÀQualifier : SuiviÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMédiationL2523_8AbsentNonReprésentéSansMotif:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AbsentNonReprésentéSansMotif:
+  # Cas d'essai synthétique (Article L2523-8) : Les trois lectures retiennent un défaut : rapport requis, pas encore établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (RapportNonÉtabli))
+  assertion (cas.rapport_obligatoire = (RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8AbsentReprésentéSansMotif:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AbsentReprésentéSansMotif:
+  # Cas d'essai synthétique (Article L2523-8) : Lecture cumulée sans défaut, autres avec défaut : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à vrai
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (SuiviÀQualifier))
+  assertion (cas.rapport_obligatoire = (DécisionÀQualifier))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8AbsentNonReprésentéMotifLégitime:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AbsentNonReprésentéMotifLégitime:
+  # Cas d'essai synthétique (Article L2523-8) : Lecture littérale avec défaut par la branche représentation, autres sans : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à vrai
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (SuiviÀQualifier))
+  assertion (cas.rapport_obligatoire = (DécisionÀQualifier))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8ComparuNonReprésentéSansMotif:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8ComparuNonReprésentéSansMotif:
+  # Cas d'essai synthétique (Article L2523-8) : Lecture cumulée sans défaut, autres avec défaut : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à vrai
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (SuiviÀQualifier))
+  assertion (cas.rapport_obligatoire = (DécisionÀQualifier))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8ComparuEtReprésenté:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8ComparuEtReprésenté:
+  # Cas d'essai synthétique (Article L2523-8) : Aucune lecture ne retient de défaut : rapport non requis, suivi sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à vrai
+  définition cas.partie_représentée égal à vrai
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8ComparuReprésentéMotif:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8ComparuReprésentéMotif:
+  # Cas d'essai synthétique (Article L2523-8) : Motif présent mais comparution et représentation : aucun défaut dans aucune lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à vrai
+  définition cas.partie_représentée égal à vrai
+  définition cas.appréciation_motif_légitime égal à vrai
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8ConvocationIrrégulière:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8ConvocationIrrégulière:
+  # Cas d'essai synthétique (Article L2523-8) : Convocation irrégulière : rapport non requis même absent non représenté sans motif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à faux
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8LectureLittéraleAbsentReprésenté:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8LectureLittéraleAbsentReprésenté:
+  # Cas d'essai synthétique (Article L2523-8) : Lecture littérale choisie, absent mais représenté sans motif : défaut par la non-comparution.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à vrai
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à BranchesIndépendantes
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (RapportNonÉtabli))
+  assertion (cas.rapport_obligatoire = (RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8LectureCumuléeAbsentReprésenté:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8LectureCumuléeAbsentReprésenté:
+  # Cas d'essai synthétique (Article L2523-8) : Lecture cumulée choisie, même cas : représentation vaut comparution, pas de défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à vrai
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à AbsenceNonExcuséeEtNonReprésentée
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8LectureMotifExcuseAvecMotif:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8LectureMotifExcuseAvecMotif:
+  # Cas d'essai synthétique (Article L2523-8) : Motif légitime excuse les deux branches : pas de défaut malgré absence et non-représentation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à vrai
+  définition cas.appréciation_lecture_du_défaut égal à MotifExcuseLesDeuxBranches
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8LectureLittéraleAvecMotif:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8LectureLittéraleAvecMotif:
+  # Cas d'essai synthétique (Article L2523-8) : Lecture littérale, motif présent mais non représentée : défaut par la seconde branche.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à vrai
+  définition cas.appréciation_lecture_du_défaut égal à BranchesIndépendantes
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (RapportNonÉtabli))
+  assertion (cas.rapport_obligatoire = (RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8RapportÉtabliNonRemis:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8RapportÉtabliNonRemis:
+  # Cas d'essai synthétique (Article L2523-8) : Rapport requis et établi, pas encore remis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à vrai
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (RapportÉtabliNonRemis))
+  assertion (cas.rapport_obligatoire = (RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8RapportRemisNonTransmis:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8RapportRemisNonTransmis:
+  # Cas d'essai synthétique (Article L2523-8) : Rapport remis à l'autorité administrative, pas encore transmis au procureur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à vrai
+  définition cas.rapport_remis_à_l_autorité_administrative égal à vrai
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (RapportRemisNonTransmis))
+  assertion (cas.rapport_obligatoire = (RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8RapportTransmis:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8RapportTransmis:
+  # Cas d'essai synthétique (Article L2523-8) : Chaîne complète jusqu'au procureur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à DéfautNonTranché
+  définition cas.rapport_établi égal à vrai
+  définition cas.rapport_remis_à_l_autorité_administrative égal à vrai
+  définition cas.rapport_transmis_au_procureur égal à vrai
+  assertion (cas.suivi_du_rapport = (RapportTransmis))
+  assertion (cas.rapport_obligatoire = (RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8ConvocationIrreguliere:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8ConvocationIrreguliere:
+  # Cas d'essai synthétique (Article L2523-8) : Sans convocation régulière (L. 2523-4), la phrase 1 ne s'applique pas : aucun rapport requis, aucun suivi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à faux
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.BranchesIndépendantes
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8AbsenceSansMotifSansRepresentation:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AbsenceSansMotifSansRepresentation:
+  # Cas d'essai synthétique (Article L2523-8) : Convocation régulière, partie absente, non représentée, sans motif : défaut retenu par les trois lectures, rapport requis, pas encore établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.AbsenceNonExcuséeEtNonReprésentée
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.RapportNonÉtabli))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8AbsenceExcuseeParMotifLegitime:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AbsenceExcuseeParMotifLegitime:
+  # Cas d'essai synthétique (Article L2523-8) : Partie absente, représentée, motif légitime : aucune lecture ne retient de défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à vrai
+  définition cas.appréciation_motif_légitime égal à vrai
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.BranchesIndépendantes
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8AbsenceMotifLegitimeNonRepresenteeBranches:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AbsenceMotifLegitimeNonRepresenteeBranches:
+  # Cas d'essai synthétique (Article L2523-8) : Lecture littérale : le manquement « ne se fait pas représenter » n'est pas excusé par le motif ; défaut retenu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à vrai
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.BranchesIndépendantes
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.RapportNonÉtabli))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8AbsenceMotifLegitimeMotifExcuseLesDeux:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AbsenceMotifLegitimeMotifExcuseLesDeux:
+  # Cas d'essai synthétique (Article L2523-8) : Lecture où le motif excuse les deux manquements : partie absente, non représentée, avec motif, aucun défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à vrai
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.MotifExcuseLesDeuxBranches
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8ComparuNonRepresenteSansMotif:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8ComparuNonRepresenteSansMotif:
+  # Cas d'essai synthétique (Article L2523-8) : Partie comparue en personne mais non représentée, sans motif : la branche « ne se fait pas représenter » suffit dans la lecture littérale.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à vrai
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.BranchesIndépendantes
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.RapportNonÉtabli))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8ComparuEnPersonneRepresenteInutile:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8ComparuEnPersonneRepresenteInutile:
+  # Cas d'essai synthétique (Article L2523-8) : Partie comparue en personne et représentée : ni absence ni défaut de représentation, aucun défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à vrai
+  définition cas.partie_représentée égal à vrai
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.BranchesIndépendantes
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.SuiviSansObjet))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportNonRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8LectureDuDefautNonTranchee:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8LectureDuDefautNonTranchee:
+  # Cas d'essai synthétique (Article L2523-8) : Convocation régulière, absence non représentée sans motif : les trois lectures retiennent un défaut, donc la décision est ferme (le choix de lecture n'a pas d'effet) : rapport requis, pas encore établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.DéfautNonTranché
+  définition cas.rapport_établi égal à faux
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.RapportNonÉtabli))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8AveugleRapportTransmis:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AveugleRapportTransmis:
+  # Cas d'essai synthétique (Article L2523-8) : La chaîne est complète : établi, remis, transmis au procureur ; l'état le plus avancé est RapportTransmis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.BranchesIndépendantes
+  définition cas.rapport_établi égal à vrai
+  définition cas.rapport_remis_à_l_autorité_administrative égal à vrai
+  définition cas.rapport_transmis_au_procureur égal à vrai
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.RapportTransmis))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8AveugleRapportRemisNonTransmis:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8AveugleRapportRemisNonTransmis:
+  # Cas d'essai synthétique (Article L2523-8) : Remis à l'autorité administrative, pas encore transmis : RapportRemisNonTransmis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.BranchesIndépendantes
+  définition cas.rapport_établi égal à vrai
+  définition cas.rapport_remis_à_l_autorité_administrative égal à vrai
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.RapportRemisNonTransmis))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportRequis))
+
+#[test]
+déclaration champ d'application TestMédiationL2523_8RapportEtabliNonRemis:
+  cas champ d'application MédiationL2523_8
+
+champ d'application TestMédiationL2523_8RapportEtabliNonRemis:
+  # Cas d'essai synthétique (Article L2523-8) : Établi mais pas encore remis : RapportÉtabliNonRemis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_convocation_régulière_l2523_4 égal à vrai
+  définition cas.partie_a_comparu égal à faux
+  définition cas.partie_représentée égal à faux
+  définition cas.appréciation_motif_légitime égal à faux
+  définition cas.appréciation_lecture_du_défaut égal à L2523_8LectureDuDéfaut.BranchesIndépendantes
+  définition cas.rapport_établi égal à vrai
+  définition cas.rapport_remis_à_l_autorité_administrative égal à faux
+  définition cas.rapport_transmis_au_procureur égal à faux
+  assertion (cas.suivi_du_rapport = (L2523_8ÉtatDuSuivi.RapportÉtabliNonRemis))
+  assertion (cas.rapport_obligatoire = (L2523_8Décision.RapportRequis))
+
+```
