@@ -608,6 +608,53 @@ export function testsPublies(fichier: string): TestPublie[] {
   return [...(premiers ?? []), ...sansHomonymes(premiers ?? [], seconds ?? [], cas)]
 }
 
+/** Convertit uniquement les tests dans la forme exacte que le guichet assemble.
+ * Une syntaxe historique ou manuelle non reconnue reste en texte, jamais réécrite partiellement.
+ * Les mesures ne sont pas encodées dans le fichier : l'agent doit les rattacher aux bornes.
+ */
+export function formulaireTestPublie(t: TestPublie): TestForm | null {
+  const entrees: Record<string, string> = {}
+  const resultats: Record<string, string> = {}
+  let nomTest: string | undefined
+  let cible: string | undefined
+  let corps = false
+  let assertions = false
+  for (const ligne of t.code.split('\n')) {
+    if (/^\s*#\[/.test(ligne)) return null
+    if (/^\s*$|^\s*#/.test(ligne)) continue
+    if (!nomTest) {
+      nomTest = /^déclaration champ d'application (Test[^\s:]+):$/.exec(ligne)?.[1]
+      if (!nomTest) return null
+      continue
+    }
+    if (!cible) {
+      cible = /^ {2}cas champ d'application ([^\s:]+)$/.exec(ligne)?.[1]
+      if (!cible || !nomTest.startsWith(`Test${cible}`)) return null
+      continue
+    }
+    if (!corps) {
+      if (ligne !== `champ d'application ${nomTest}:`) return null
+      corps = true
+      continue
+    }
+    const e = /^ {2}définition cas\.([^\s]+) égal à (.+)$/.exec(ligne)
+    if (!assertions && e?.[1] && e[2] && !Object.hasOwn(entrees, e[1])) {
+      Object.defineProperty(entrees, e[1], { value: e[2], enumerable: true })
+      continue
+    }
+    const r = /^ {2}assertion \(cas\.([^\s]+) = \((.+)\)\)$/.exec(ligne)
+    if (r?.[1] && r[2] && !Object.hasOwn(resultats, r[1])) {
+      assertions = true
+      Object.defineProperty(resultats, r[1], { value: r[2], enumerable: true })
+      continue
+    }
+    return null
+  }
+  return corps && Object.keys(resultats).length
+    ? { nom: t.nom, sens: t.sens, mesures: [], entrees, resultats }
+    : null
+}
+
 /** Empreinte d'un fichier publié, sans tenir compte des fins de ligne que Git réécrit. */
 export const empreinteFichier = (texte: string): string => sha256Hex(texte.replace(/\r/g, '').trim())
 

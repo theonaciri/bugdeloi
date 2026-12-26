@@ -450,6 +450,8 @@ export type DeskTaskPayload = {
   /** `publie` : motif écrit dans la fiche quand `motif` est un signalement non vérifié, réservé au rédacteur. */
   /** `exclusion` : relecture d'un ancien classement hors périmètre. Un petit modèle peut la commencer. */
   revision?: { version: number; motif: string; publie?: string; exclusion?: boolean }
+  /** Traduction suspendue : version minimale à servir avant de rouvrir, même si une version intermédiaire arrive. */
+  revisionAttendue?: number
   /**
    * Tâche `translate` dont l'article est déjà publié : la nouvelle traduction remplace l'ancienne. `depuis` : date de la
    * réouverture ; les dépôts antérieurs sont clos. `base` : empreinte du fichier publié dont la reprise est partie, écrite
@@ -578,6 +580,17 @@ export const workSubmission = pgTable(
     index('work_submission_train_idx').on(t.train),
   ],
 )
+
+/** Reçus privés et immuables des dépôts/rendus avec clé d'idempotence. Aucune capacité brute persistée. */
+export const workReceipt = pgTable('work_receipt', {
+  id: text('id').primaryKey(),
+  leaseDigest: text('lease_digest').notNull(),
+  fingerprint: text('fingerprint').notNull(),
+  verdict: jsonb('verdict').notNull(),
+  /** Remise suivante scellée (AES-GCM), dans la même transaction que le nouveau bail. */
+  continuation: text('continuation'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
 
 /** Registre des erreurs : un refus du guichet ou une remarque de relecture, sous un code stable. Append-only. */
 export const workError = pgTable(
