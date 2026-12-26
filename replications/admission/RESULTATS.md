@@ -31,4 +31,6 @@ Pas commencées.
 
 ## A. Échantillon des traductions intégrées
 
-Lectures pas commencées.
+20 pièges fabriqués le 26/12/2026, chacun compilé et prouvé différent par un essai du fichier d'origine. La clé reste privée jusqu'à la fin
+des deux lectures ; son empreinte SHA-256 est `29338d4fb5ee991e1feb9561f0df8f26fcb74db3fb9b0136bff181b404fe8679`.
+Première lecture (Anthropic) lancée après l'inscription de cette empreinte. Seconde lecture (OpenAI) à suivre.
