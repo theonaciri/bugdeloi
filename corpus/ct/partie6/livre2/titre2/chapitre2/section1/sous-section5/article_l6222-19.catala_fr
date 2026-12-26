@@ -1,0 +1,449 @@
+#### Article L6222-19|LEGIARTI000006904015
+
+En cas d'obtention du diplôme ou du titre préparé, le contrat d'apprentissage peut prendre fin, à l'initiative de l'apprenti, avant le terme fixé initialement, à condition d'en avoir informé l'employeur.
+
+Interface `TravailL6222_19RuptureAnticipéeApprenti@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL6222_19ObtentionDuDiplôme:
+  -- DiplômeOuTitreNonObtenu
+  -- DiplômeOuTitreObtenu contenu date
+  -- ObtentionNonReçue
+
+déclaration énumération TravailL6222_19InformationDeLEmployeur:
+  -- EmployeurNonInformé
+  -- EmployeurInformé contenu date
+  -- InformationNonReçue
+
+déclaration énumération TravailL6222_19IssueDeLaRupture:
+  -- RuptureOuverte
+  -- RuptureNonOuverte
+  -- RuptureDonnéeManquante
+  -- HorsChamp
+
+déclaration champ d'application TravailL6222_19RuptureAnticipéeApprenti:
+  entrée date_d_application contenu date
+  entrée initiative_de_l_apprenti contenu booléen
+  entrée date_de_rupture contenu optionnel de date
+  entrée date_fin_initiale_du_contrat contenu optionnel de date
+  entrée obtention_du_diplôme_ou_du_titre_préparé contenu TravailL6222_19ObtentionDuDiplôme
+  entrée information_de_l_employeur contenu TravailL6222_19InformationDeLEmployeur
+  résultat issue_de_la_rupture contenu TravailL6222_19IssueDeLaRupture
+  interne date_obtention contenu optionnel de date
+  interne date_information contenu optionnel de date
+  interne diplôme_non_obtenu contenu booléen
+  interne employeur_non_informé contenu booléen
+  interne obtention_non_reçue contenu booléen
+  interne information_non_reçue contenu booléen
+  interne obtention_postérieure contenu booléen
+  interne information_postérieure contenu booléen
+  interne rupture_pas_avant_terme contenu booléen
+  interne données_manquantes contenu booléen
+
+champ d'application TravailL6222_19RuptureAnticipéeApprenti:
+  # Article L6222-19, LEGIARTI000006904015 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L6222-19, A1 : Date d'obtention reçue le cas échéant.
+  définition date_obtention égal à
+    selon obtention_du_diplôme_ou_du_titre_préparé sous forme
+    -- DiplômeOuTitreObtenu contenu d : Présent contenu d
+    -- n'importe quel : Absent
+
+  # Article L6222-19, A1 : Date d'information de l'employeur reçue le cas échéant.
+  définition date_information égal à
+    selon information_de_l_employeur sous forme
+    -- EmployeurInformé contenu d : Présent contenu d
+    -- n'importe quel : Absent
+
+  # Article L6222-19, A1 : Non-obtention établie.
+  définition diplôme_non_obtenu égal à
+    selon obtention_du_diplôme_ou_du_titre_préparé sous forme
+    -- DiplômeOuTitreNonObtenu : vrai
+    -- n'importe quel : faux
+
+  # Article L6222-19, A1 : Employeur non informé, fait établi.
+  définition employeur_non_informé égal à
+    selon information_de_l_employeur sous forme
+    -- EmployeurNonInformé : vrai
+    -- n'importe quel : faux
+
+  # Article L6222-19, A1 : Obtention non reçue.
+  définition obtention_non_reçue égal à
+    selon obtention_du_diplôme_ou_du_titre_préparé sous forme
+    -- ObtentionNonReçue : vrai
+    -- n'importe quel : faux
+
+  # Article L6222-19, A1 : Information non reçue.
+  définition information_non_reçue égal à
+    selon information_de_l_employeur sous forme
+    -- InformationNonReçue : vrai
+    -- n'importe quel : faux
+
+  # Article L6222-19, A1 : Diplôme obtenu après le jour de rupture : condition non remplie ; le jour même est admis.
+  définition obtention_postérieure égal à
+    selon date_obtention sous forme
+    -- Présent contenu d_o : (selon date_de_rupture sous forme
+       -- Présent contenu d_r : d_o > d_r
+       -- Absent : faux)
+    -- Absent : faux
+
+  # Article L6222-19, A1 : Employeur informé après le jour de rupture : « à condition d'en avoir informé » non remplie ; le jour même est admis, aucun délai de prévenance n'est fixé.
+  définition information_postérieure égal à
+    selon date_information sous forme
+    -- Présent contenu d_i : (selon date_de_rupture sous forme
+       -- Présent contenu d_r : d_i > d_r
+       -- Absent : faux)
+    -- Absent : faux
+
+  # Article L6222-19, A1 : Rupture au terme initial ou après : pas « avant le terme fixé initialement ».
+  définition rupture_pas_avant_terme égal à
+    selon date_de_rupture sous forme
+    -- Présent contenu d_r : (selon date_fin_initiale_du_contrat sous forme
+       -- Présent contenu d_t : d_r >= d_t
+       -- Absent : faux)
+    -- Absent : faux
+
+  # Article L6222-19, A1 : Une donnée nécessaire manque.
+  définition données_manquantes égal à
+    obtention_non_reçue ou information_non_reçue ou
+    (selon date_de_rupture sous forme -- Absent : vrai -- n'importe quel : faux) ou
+    (selon date_fin_initiale_du_contrat sous forme -- Absent : vrai -- n'importe quel : faux)
+
+  # Article L6222-19, A1 : Hors initiative de l'apprenti : hors champ. Un échec certain (non-obtention, non-information, obtention ou information postérieure, rupture pas avant le terme) l'emporte sur une donnée manquante. Sinon donnée manquante, sinon rupture ouverte.
+  définition issue_de_la_rupture égal à
+    si non initiative_de_l_apprenti alors HorsChamp
+    sinon si diplôme_non_obtenu ou employeur_non_informé ou obtention_postérieure ou information_postérieure ou rupture_pas_avant_terme alors RuptureNonOuverte
+    sinon si données_manquantes alors RuptureDonnéeManquante
+    sinon RuptureOuverte
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiVeilleDuTermeOuverte:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiVeilleDuTermeOuverte:
+  # Cas d'essai synthétique (Article L6222-19) : Diplôme obtenu, employeur informé, rupture la veille du terme initial.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiJourDuTermeNonOuverte:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiJourDuTermeNonOuverte:
+  # Cas d'essai synthétique (Article L6222-19) : Rupture le jour du terme : pas avant le terme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-30|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAprèsLeTermeNonOuverte:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAprèsLeTermeNonOuverte:
+  # Cas d'essai synthétique (Article L6222-19) : Rupture après le terme initial.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-07-01|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiDiplômeLeJourMême:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiDiplômeLeJourMême:
+  # Cas d'essai synthétique (Article L6222-19) : Obtention le jour de la rupture : admise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-01-10|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-01-09|
+  assertion (cas.issue_de_la_rupture = (RuptureOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiRuptureAvantDiplôme:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiRuptureAvantDiplôme:
+  # Cas d'essai synthétique (Article L6222-19) : Rupture la veille de l'obtention : non ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-01-09|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-01-08|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiInformationLeJourMême:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiInformationLeJourMême:
+  # Cas d'essai synthétique (Article L6222-19) : Employeur informé le jour de la rupture : condition remplie, aucun délai fixé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-02-02|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiInformationAprèsRupture:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiInformationAprèsRupture:
+  # Cas d'essai synthétique (Article L6222-19) : Employeur informé le lendemain : non ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-02-01|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiNonObtenuMalgréDateAbsente:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiNonObtenuMalgréDateAbsente:
+  # Cas d'essai synthétique (Article L6222-19) : Échec certain l'emporte sur donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Absent
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreNonObtenu
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiObtentionInconnue:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiObtentionInconnue:
+  # Cas d'essai synthétique (Article L6222-19) : Obtention non reçue : donnée manquante, jamais non ouverte par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à ObtentionNonReçue
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiInformationInconnue:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiInformationInconnue:
+  # Cas d'essai synthétique (Article L6222-19) : Information non reçue : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à InformationNonReçue
+  assertion (cas.issue_de_la_rupture = (RuptureDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiTermeAbsent:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiTermeAbsent:
+  # Cas d'essai synthétique (Article L6222-19) : Terme initial non reçu : impossible de vérifier « avant le terme ».
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Absent
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiPasInitiativeApprenti:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiPasInitiativeApprenti:
+  # Cas d'essai synthétique (Article L6222-19) : Hors champ même si toutes les autres conditions sont réunies.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à faux
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiEmployeurNonInformé:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiEmployeurNonInformé:
+  # Cas d'essai synthétique (Article L6222-19) : Condition d'information non remplie : non ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurNonInformé
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleCasCourantOuverte:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleCasCourantOuverte:
+  # Cas d'essai synthétique (Article L6222-19) : Apprenti, diplôme obtenu le 10 janvier 2026, employeur informé le 2 février 2026, rupture le 29 juin 2026, terme initial le 30 juin 2026 : rupture ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleTermeExactNonOuverte:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleTermeExactNonOuverte:
+  # Cas d'essai synthétique (Article L6222-19) : Rupture le jour même du terme initial (30 juin 2026) : le contrat finit au terme, la rupture n'est pas anticipée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-30|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleApresLeTermeNonOuverte:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleApresLeTermeNonOuverte:
+  # Cas d'essai synthétique (Article L6222-19) : Rupture le 1er juillet 2026, après le terme initial : non ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-07-01|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleDiplomeApresRuptureNonOuverte:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleDiplomeApresRuptureNonOuverte:
+  # Cas d'essai synthétique (Article L6222-19) : Diplôme obtenu le 10 janvier, rupture le 9 janvier : le diplôme n'est pas encore obtenu à la rupture, non ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-01-09|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleMemeJourDiplomeOuvert:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleMemeJourDiplomeOuvert:
+  # Cas d'essai synthétique (Article L6222-19) : Diplôme obtenu le jour même de la rupture (10 janvier) : admis, la rupture prend effet à la fin de ce jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-01-10|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-01-01|
+  assertion (cas.issue_de_la_rupture = (RuptureOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleInformationApresRuptureNonOuverte:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleInformationApresRuptureNonOuverte:
+  # Cas d'essai synthétique (Article L6222-19) : Employeur informé le 2 février, rupture le 1er février : l'information n'est pas acquise à la rupture, non ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-02-01|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleHorsChampInitiativeEmployeur:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleHorsChampInitiativeEmployeur:
+  # Cas d'essai synthétique (Article L6222-19) : Rupture demandée par l'employeur : l'article ne la fonde pas, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à faux
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleDateDeRuptureInconnue:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleDateDeRuptureInconnue:
+  # Cas d'essai synthétique (Article L6222-19) : Date de rupture non encore fixée : la sortie reste indéterminée, on ne la suppose pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Absent
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreObtenu contenu |2026-01-10|
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleRefusCertainPrimeSurDateInconnue:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleRefusCertainPrimeSurDateInconnue:
+  # Cas d'essai synthétique (Article L6222-19) : Diplôme non obtenu et date de rupture absente : le refus certain l'emporte, non ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Absent
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à DiplômeOuTitreNonObtenu
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureNonOuverte))
+
+#[test]
+déclaration champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleObtentionNonRecue:
+  cas champ d'application TravailL6222_19RuptureAnticipéeApprenti
+
+champ d'application TestTravailL6222_19RuptureAnticipéeApprentiAveugleObtentionNonRecue:
+  # Cas d'essai synthétique (Article L6222-19) : Obtention du diplôme non reçue, le reste connu : la sortie reste indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.initiative_de_l_apprenti égal à vrai
+  définition cas.date_de_rupture égal à Présent contenu |2026-06-29|
+  définition cas.date_fin_initiale_du_contrat égal à Présent contenu |2026-06-30|
+  définition cas.obtention_du_diplôme_ou_du_titre_préparé égal à ObtentionNonReçue
+  définition cas.information_de_l_employeur égal à EmployeurInformé contenu |2026-02-02|
+  assertion (cas.issue_de_la_rupture = (RuptureDonnéeManquante))
+
+```
