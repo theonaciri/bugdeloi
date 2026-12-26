@@ -5,10 +5,10 @@ Aucune production nouvelle pendant ces mesures : le guichet reste fermé.
 
 ## Deux mesures séparées
 
-| Ensemble | Question | Contenu |
-| -------- | -------- | ------- |
+| Ensemble                                | Question                                                    | Contenu                                                                          |
+| --------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | **A. Échantillon** (`echantillon.json`) | Quelle part des traductions **déjà intégrées** est fausse ? | 100 traductions tirées par empreinte parmi 3 386, au commit noté dans le fichier |
-| **B. Campagne** (`campagne.json`) | Que coûte une règle fiable en vidant la file de relecture ? | les 571 traductions retenues ou en PR au moment du relevé, 1 115 résultats |
+| **B. Campagne** (`campagne.json`)       | Que coûte une règle fiable en vidant la file de relecture ? | les 571 traductions retenues ou en PR au moment du relevé, 1 115 résultats       |
 
 Aucune traduction n'est dans les deux. Leurs chiffres ne se mélangent jamais : A mesure le stock, B mesure un procédé.
 
