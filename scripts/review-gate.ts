@@ -78,7 +78,7 @@ export interface PullState {
   /** Qui a armé la fusion automatique, s'il y en a une. */
   autoMergeBy: string | null
   /** Fichiers de la PR ; « previousPath » est l'ancien chemin d'un fichier renommé. */
-  files: { path: string; previousPath?: string; status: string }[]
+  files: { path: string; previousPath?: string; status: string; mode?: string }[]
   changedFiles: number
   contribution?: { author: string; messages: string[] | null }
   reviews: {
@@ -179,27 +179,32 @@ export const VERIFICATION_PATHS = [
 const checks = VERIFICATION_PATHS.map((pattern) => new Bun.Glob(pattern))
 
 /**
- * Documentation et mesures (décision du mainteneur du 26/12/2026) : elles ne changent ni une preuve, ni un contrôle, ni ce que le site
- * publie. Les consignes des agents, la relecture et le protocole de l'épreuve n'en font pas partie. La CI reste exigée.
+ * Notes de travail que rien ne consomme (décision du mainteneur du 26/12/2026) : ni le site, ni un contrôle, ni une preuve, ni les
+ * consignes des agents. Liste nominative, car un dossier entier laisserait passer un test exécuté par la CI, un verdict publié par le
+ * site ou un critère de preuve. Un test refuse toute note que le code ou les consignes se mettent à citer. La CI reste exigée.
  */
-export const SANS_RISQUE = ['docs/**', 'replications/admission/**', 'replications/noyau/**']
-const AVEC_RELECTURE = [
-  'docs/agents/**',
-  'docs/review/**',
-  'docs/notes/review-gate.md',
-  'docs/GUICHET.md',
-  'docs/TRAVAIL-CONTINU.md',
+export const SANS_RISQUE: readonly string[] = [
+  'docs/notes/audit-antigravity-2026-12-26.md',
+  'docs/notes/ci.md',
+  'docs/notes/eclairage-croisement-et-colonnes.md',
+  'docs/notes/freins-production-taches.md',
+  'docs/notes/lecons-usine-locale.md',
+  'docs/notes/page-impact.md',
+  'docs/notes/parlement.md',
+  'docs/notes/web.md',
 ]
-const [sansRisque, avecRelecture] = [SANS_RISQUE, AVEC_RELECTURE].map((l) => l.map((p) => new Bun.Glob(p)))
 
+/** Seule passe la modification d'un fichier ordinaire de la liste : ni ajout, ni renommage, ni lien, ni fichier exécutable. */
 export function lowRisk(pull: PullState): boolean {
-  const permis = (path: string) =>
-    !path.includes('..') &&
-    !!sansRisque?.some((g) => g.match(path)) &&
-    !avecRelecture?.some((g) => g.match(path))
   return (
     pull.files.length > 0 &&
-    pull.files.every((f) => permis(f.path) && (f.previousPath === undefined || permis(f.previousPath)))
+    pull.files.every(
+      (f) =>
+        SANS_RISQUE.includes(f.path) &&
+        f.previousPath === undefined &&
+        f.status === 'modified' &&
+        f.mode === '100644',
+    )
   )
 }
 
@@ -906,6 +911,11 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
         previousPath: f.previous_filename,
         status: f.status,
       }))
+  // L'API de comparaison ne donne pas le mode d'un fichier : un lien symbolique passerait pour une note.
+  if (files.length > 0 && files.every((f) => SANS_RISQUE.includes(f.path))) {
+    const notes = await api<GitTree>(`/repos/${repository}/git/trees/${pr.headRefOid}?recursive=1`)
+    for (const f of files) f.mode = notes.tree.find((e) => e.path === f.path && e.type === 'blob')?.mode
+  }
   const reviews = await all<Written & { state: string; submittedAt: string; commit: { oid: string } | null }>(
     number,
     'reviews()',

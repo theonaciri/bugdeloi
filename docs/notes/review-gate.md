@@ -12,9 +12,9 @@ réactiver plus tard. Les règles actives sont la constante `POLICY` de [la gard
 - Toute autre PR exige la relecture indépendante décrite plus bas, y compris les garde-fous et
   les contrôles (décision du 26/12/2026). Aucune revue administrateur séparée n'est exigée ; la phrase
   « garde-fous approuvés » ne vaut pas avis indépendant. L'exemption des certificats engendrés et signés reste inchangée.
-- Une PR qui ne touche que la documentation ou des mesures (`SANS_RISQUE` dans la garde) n'attend aucune revue
-  (décision du 26/12/2026) : seule la CI est exigée. En sont exclus les consignes des agents, les règles de relecture, le guichet et le
-  protocole de l'épreuve. Un seul fichier hors de cette liste rétablit la revue.
+- Une PR qui ne modifie que des notes de travail nommées une à une (`SANS_RISQUE` dans la garde) n'attend aucune revue
+  (décision du 26/12/2026) : seule la CI est exigée. Rien ne les lit : ni le site, ni un contrôle, ni une preuve, ni les consignes.
+  Un ajout, un renommage, un lien symbolique ou un seul autre fichier rétablit la revue.
 - Les branches `reception/…` ne peuvent jamais être fusionnées : propositions publiques, même si le brouillon
   est marqué prêt. Seul le train distinct passe les contrôles d'intégration.
 - La garde ne demande plus aucune revue à CodeRabbit : la minuterie locale devient sans effet.

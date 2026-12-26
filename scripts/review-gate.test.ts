@@ -26,6 +26,7 @@ import {
   type PullState,
   pages,
   requiresCodeRabbit,
+  SANS_RISQUE,
   SELF_CORRECTION_FAMILIES,
   strictest,
   treeChanges,
@@ -1304,52 +1305,74 @@ describe('liste complète des fichiers par les arbres Git', () => {
   })
 })
 
-describe('documentation et mesures sans revue (décision du 26/12/2026)', () => {
+describe('notes de travail sans revue (décision du 26/12/2026)', () => {
   const de = (...files: PullState['files']) =>
     evaluateWith(pull({ files, changedFiles: files.length, reviews: [], localStatuses: [] }), POLICY)
   const f = (path: string, over: Partial<PullState['files'][number]> = {}) => ({
     path,
     status: 'modified',
+    mode: '100644',
     ...over,
   })
 
-  test('passent avec la seule CI', () => {
+  test('les notes de la liste passent avec la seule CI', () => {
+    for (const path of SANS_RISQUE) expect(de(f(path)).state).toBe('success')
+    expect(de(...SANS_RISQUE.map((path) => f(path))).state).toBe('success')
+  })
+
+  test('tout le reste attend une revue, même mélangé à une note de la liste', () => {
     for (const path of [
-      'docs/ARCHITECTURE.md',
+      // Relevés par Dot : code exécuté par la CI, verdicts publiés par le site, critères de preuve et décisions.
+      'docs/probe.test.ts',
+      'replications/noyau/package.json',
+      'docs/audits/verifications/2026-11-25-c0.3-probe-google.md',
+      'docs/COMPILATEUR-BASCULE.md',
+      'docs/COMPILATEUR.md',
+      'docs/STATUS.md',
+      'docs/notes/nouvelle.md',
       'docs/notes/sweep.md',
-      'replications/admission/RESULTATS.md',
-      'replications/noyau/conservation.ts',
-    ])
-      expect(de(f(path)).state).toBe('success')
-  })
-
-  test('tout le reste attend une revue, même mélangé à de la documentation', () => {
-    for (const path of [
-      'AGENTS.md',
-      'docs/agents/preuves.md',
-      'docs/review/README.md',
       'docs/notes/review-gate.md',
+      'docs/agents/preuves.md',
       'docs/GUICHET.md',
-      'packages/noyau/src/preuves.ts',
+      'AGENTS.md',
+      'replications/admission/RESULTATS.md',
       'packages/sweep/src/detectors/caduc.ts',
-      'packages/compilateur/src/essais.ts',
       'scripts/review-gate.ts',
-      '.github/workflows/verify.yml',
-      'replications/compilateur-pilote/EPREUVE.md',
-      'replications/n4/x.py',
-      'replications/c0.1/promote.ts',
       'docs/../scripts/review-gate.ts',
-    ])
-      expect(de(f('docs/ARCHITECTURE.md'), f(path)).state).toBe('pending')
+    ]) {
+      expect(de(f(path)).state).toBe('pending')
+      expect(de(f('docs/notes/ci.md'), f(path)).state).toBe('pending')
+    }
   })
 
-  test('un fichier de contrôle déplacé vers la documentation attend une revue', () => {
-    const files = f('docs/ancien.md', { status: 'renamed', previousPath: 'scripts/review-gate.ts' })
-    expect(de(files).state).toBe('pending')
+  test('un lien, un fichier exécutable, un ajout, un retrait ou un renommage attend une revue', () => {
+    for (const over of [
+      { mode: '120000' },
+      { mode: '100755' },
+      { mode: undefined },
+      { status: 'added' },
+      { status: 'removed' },
+      { status: 'changed' },
+      { status: 'renamed', previousPath: 'docs/notes/web.md' },
+    ])
+      expect(de(f('docs/notes/ci.md', over)).state).toBe('pending')
+  })
+
+  test('aucune note de la liste n’est citée par le code, les consignes ou un protocole', () => {
+    const racine = `${import.meta.dir}/..`
+    for (const path of SANS_RISQUE) {
+      const nom = path.split('/').at(-1) ?? path
+      const { stdout, exitCode } = Bun.spawnSync(
+        ['git', 'grep', '-lF', nom, '--', ':!docs/notes', ':!docs/STATUS.md', ':!scripts/review-gate*.ts'],
+        { cwd: racine },
+      )
+      // 1 : aucune citation. Tout autre code est une citation, ou une recherche qui n'a pas eu lieu.
+      expect({ path, exitCode, cite: stdout.toString() }).toEqual({ path, exitCode: 1, cite: '' })
+    }
   })
 
   test('les refus et le retour en arrière restent', () => {
-    const doc = { files: [f('docs/ARCHITECTURE.md')], changedFiles: 1, reviews: [] }
+    const doc = { files: [f('docs/notes/ci.md')], changedFiles: 1, reviews: [] }
     expect(evaluateWith(pull({ ...doc, isDraft: true }), POLICY).state).toBe('pending')
     expect(evaluateWith(pull({ ...doc, truncated: true }), POLICY).state).toBe('failure')
     expect(evaluateWith(pull(doc), { ...POLICY, lowRiskReview: true }).state).toBe('pending')
