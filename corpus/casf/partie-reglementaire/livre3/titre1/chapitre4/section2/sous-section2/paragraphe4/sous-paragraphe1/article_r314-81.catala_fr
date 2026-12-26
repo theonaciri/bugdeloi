@@ -1,0 +1,250 @@
+#### Article R314-81|LEGIARTI000006906897
+
+L'arrêté prévu à l'article R. 314-5 est établi par référence : 1° Au plan comptable des établissements publics sociaux et médico-sociaux, pour ce qui concerne les comptes d'immobilisation les comptes de charges et les comptes de charges à répartir, les comptes de produits et les comptes d'affectation des résultats excédentaires ; 2° Au plan comptable des associations et des fondations, pour ce qui concerne les comptes de capitaux, les comptes de stocks, les comptes de tiers, les comptes financiers, la prise en compte des frais de siège et le compte relatif à l'impôt sur les sociétés des personnes morales à but non lucratif. Il comporte en outre des comptes de provisions réglementées relatifs à la réserve de trésorerie, ainsi que des comptes de plus values nettes sur cessions d'éléments d'actifs immobilisés et d'éléments d'actifs circulants. L'organisme gestionnaire dont les produits de la tarification des établissements et services relevant de l'article R. 314-1 représentent plus de 50 % de ses produits d'exploitation applique au niveau consolidé ou combiné le plan comptable des établissements et services sociaux et médico-sociaux fixé par l'arrêté prévu à l'article R. 314-5.
+
+Interface `ChampDuPlanComptableR314_81@v1`. Version applicable à compter du 2007-03-24, sans date de fin connue.
+
+```catala
+déclaration énumération ApplicationPlanComptableConsolidé:
+  -- ApplicationRequise
+  -- ApplicationNonRequise
+  -- ApplicationÀQualifier
+
+déclaration champ d'application ChampDuPlanComptableR314_81:
+  entrée date_d_application contenu date
+  entrée produits_de_la_tarification contenu optionnel de argent
+  entrée produits_d_exploitation contenu optionnel de argent
+  résultat ratio_de_tarification contenu optionnel de décimal
+  résultat application_du_plan_comptable_consolidé contenu ApplicationPlanComptableConsolidé
+
+champ d'application ChampDuPlanComptableR314_81:
+  # Article R314-81, LEGIARTI000006906897 : début de validité de la version.
+  assertion date_d_application >= |2007-03-24|
+
+  # Article R314-81, A5 : Ratio des produits de la tarification aux produits d'exploitation ; absent si un montant manque ou si les produits d'exploitation sont nuls, quotient non défini.
+  définition ratio_de_tarification égal à
+    selon produits_de_la_tarification sous forme
+    -- Présent contenu t : (selon produits_d_exploitation sous forme
+      # Article R314-81, A5 : Ratio des produits de la tarification aux produits d'exploitation ; absent si un montant manque ou si les produits d'exploitation sont nuls, quotient non défini.
+      -- Présent contenu e : si e = 0 € alors Absent sinon Présent contenu (t / e)
+      -- Absent : Absent)
+    -- Absent : Absent
+
+  # Article R314-81, A5 : Application requise seulement si les produits de la tarification représentent plus de 50 % des produits d'exploitation, seuil strict ; 50 % exactement ne suffit pas ; ratio inconnu, à qualifier.
+  définition application_du_plan_comptable_consolidé égal à
+    selon ratio_de_tarification sous forme
+    -- Présent contenu r : si r > 0,5 alors ApplicationRequise sinon ApplicationNonRequise
+    -- Absent : ApplicationÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81ExactementCinquantePourCent:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81ExactementCinquantePourCent:
+  # Cas d'essai synthétique (Article R314-81) : 500 sur 1000 : pas plus de 50 %, non requise.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 500 €
+  définition cas.produits_d_exploitation égal à Présent contenu 1 000 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 0,5))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationNonRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81JusteAuDessus:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81JusteAuDessus:
+  # Cas d'essai synthétique (Article R314-81) : 501 sur 1000 : plus de 50 %, requise.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 501 €
+  définition cas.produits_d_exploitation égal à Présent contenu 1 000 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 0,501))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81JusteAuDessous:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81JusteAuDessous:
+  # Cas d'essai synthétique (Article R314-81) : 499 sur 1000 : moins de 50 %, non requise.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 499 €
+  définition cas.produits_d_exploitation égal à Présent contenu 1 000 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 0,499))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationNonRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81TarificationNulle:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81TarificationNulle:
+  # Cas d'essai synthétique (Article R314-81) : Ratio nul : non requise.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 0 €
+  définition cas.produits_d_exploitation égal à Présent contenu 1 000 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 0,0))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationNonRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81ToutEnTarification:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81ToutEnTarification:
+  # Cas d'essai synthétique (Article R314-81) : Ratio 1 : requise.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 1 000 €
+  définition cas.produits_d_exploitation égal à Présent contenu 1 000 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 1,0))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81ExploitationNulle:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81ExploitationNulle:
+  # Cas d'essai synthétique (Article R314-81) : Quotient non défini : ratio absent, à qualifier, jamais requise par défaut.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 100 €
+  définition cas.produits_d_exploitation égal à Présent contenu 0 €
+  assertion (cas.ratio_de_tarification = (Absent))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81TarificationInconnue:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81TarificationInconnue:
+  # Cas d'essai synthétique (Article R314-81) : Montant de tarification inconnu : à qualifier.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Absent
+  définition cas.produits_d_exploitation égal à Présent contenu 1 000 €
+  assertion (cas.ratio_de_tarification = (Absent))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81ExploitationInconnue:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81ExploitationInconnue:
+  # Cas d'essai synthétique (Article R314-81) : Produits d'exploitation inconnus : à qualifier.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 600 €
+  définition cas.produits_d_exploitation égal à Absent
+  assertion (cas.ratio_de_tarification = (Absent))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81ExploitationNégative:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81ExploitationNégative:
+  # Cas d'essai synthétique (Article R314-81) : Ratio négatif : pas plus de 50 %, non requise malgré le signe du dénominateur.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 100 €
+  définition cas.produits_d_exploitation égal à Présent contenu -1 000 €
+  assertion (cas.ratio_de_tarification = (Présent contenu -0,1))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationNonRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81TarificationNégative:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81TarificationNégative:
+  # Cas d'essai synthétique (Article R314-81) : Ratio négatif : non requise.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu -100 €
+  définition cas.produits_d_exploitation égal à Présent contenu 1 000 €
+  assertion (cas.ratio_de_tarification = (Présent contenu -0,1))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationNonRequise))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81AveugleRatio60PourCent:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81AveugleRatio60PourCent:
+  # Cas d'essai synthétique (Article R314-81) : Tarification 60 € sur 100 € d'exploitation : plus de 50 %, plan consolidé requis.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 60 €
+  définition cas.produits_d_exploitation égal à Présent contenu 100 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 0,6))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81AveugleRatioExactement50PourCent:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81AveugleRatioExactement50PourCent:
+  # Cas d'essai synthétique (Article R314-81) : Borne exclue : exactement 50 % n'est pas « plus de 50 % », plan non requis.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 50 €
+  définition cas.produits_d_exploitation égal à Présent contenu 100 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 0,5))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationNonRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81AveugleRatioJusteAuDessusDe50:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81AveugleRatioJusteAuDessusDe50:
+  # Cas d'essai synthétique (Article R314-81) : 50,01 € sur 100 € : juste au-dessus du seuil, requis.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 50,01 €
+  définition cas.produits_d_exploitation égal à Présent contenu 100 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 0,5001))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81AveugleRatioJusteEnDessousDe50:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81AveugleRatioJusteEnDessousDe50:
+  # Cas d'essai synthétique (Article R314-81) : 49,99 € sur 100 € : juste en dessous du seuil, non requis.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 49,99 €
+  définition cas.produits_d_exploitation égal à Présent contenu 100 €
+  assertion (cas.ratio_de_tarification = (Présent contenu 0,4999))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationNonRequise))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81AveugleExploitationNulle:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81AveugleExploitationNulle:
+  # Cas d'essai synthétique (Article R314-81) : Produits d'exploitation nuls : quotient non défini, à qualifier, ratio absent.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 0 €
+  définition cas.produits_d_exploitation égal à Présent contenu 0 €
+  assertion (cas.ratio_de_tarification = (Absent))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81AveugleTarificationInconnue:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81AveugleTarificationInconnue:
+  # Cas d'essai synthétique (Article R314-81) : Produits de la tarification non connus : ratio absent, à qualifier.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Absent
+  définition cas.produits_d_exploitation égal à Présent contenu 100 €
+  assertion (cas.ratio_de_tarification = (Absent))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationÀQualifier))
+
+#[test]
+déclaration champ d'application TestChampDuPlanComptableR314_81AveugleExploitationInconnue:
+  cas champ d'application ChampDuPlanComptableR314_81
+
+champ d'application TestChampDuPlanComptableR314_81AveugleExploitationInconnue:
+  # Cas d'essai synthétique (Article R314-81) : Produits d'exploitation non connus : ratio absent, à qualifier, même si la tarification est élevée.
+  définition cas.date_d_application égal à |2007-03-24|
+  définition cas.produits_de_la_tarification égal à Présent contenu 60 €
+  définition cas.produits_d_exploitation égal à Absent
+  assertion (cas.ratio_de_tarification = (Absent))
+  assertion (cas.application_du_plan_comptable_consolidé = (ApplicationÀQualifier))
+
+```

@@ -1,0 +1,271 @@
+#### Article D313-19|LEGIARTI000006906746
+
+Les dépenses relatives aux soins dispensés aux résidents prises en charge par l'assurance maladie sont couvertes par un forfait annuel global de soins, calculé en multipliant le montant du forfait journalier de soins par le nombre prévisionnel de journées. Ce nombre est au plus égal à 365 fois la capacité autorisée, sauf pour les établissements mentionnés à l'article D. 313-20, pour lesquels il est au plus égal à 300 fois la capacité autorisée. Le montant des forfaits annuels globaux de soins doit être compatible avec l'objectif national de dépenses d'assurance maladie mentionné au 4° de l'article LO 111-3 du code de la sécurité sociale et avec les dispositions prévues aux articles L. 314-3 et L. 314-5 du présent code.
+
+Interface `ForfaitSoinsD313_19@v1`. Version applicable à compter du 2005-02-13, sans date de fin connue.
+
+```catala
+déclaration énumération D313_19CatégorieDÉtablissement:
+  -- ÉtablissementMentionnéÀD313_20
+  -- AutreÉtablissement
+  -- CatégorieInconnue
+
+déclaration énumération D313_19Plafond:
+  -- PlafondDéfini contenu entier
+  -- PlafondIndéterminé
+
+déclaration énumération D313_19Forfait:
+  -- ForfaitCouvert contenu argent
+  -- ForfaitExcédantLePlafond contenu argent
+  -- ForfaitIndéterminé
+
+déclaration champ d'application ForfaitSoinsD313_19:
+  entrée date_d_application contenu date
+  entrée catégorie_de_l_établissement contenu D313_19CatégorieDÉtablissement
+  entrée capacité_autorisée contenu entier
+  entrée nombre_prévisionnel_de_journées contenu entier
+  entrée forfait_journalier_de_soins contenu argent
+  résultat plafond_du_nombre_de_journées contenu D313_19Plafond
+  résultat forfait_annuel_global contenu D313_19Forfait
+  interne produit contenu argent
+
+champ d'application ForfaitSoinsD313_19:
+  # Article D313-19, LEGIARTI000006906746 : début de validité de la version.
+  assertion date_d_application >= |2005-02-13|
+
+  # Article D313-19, A1.1 : Forfait annuel = forfait journalier multiplié par le nombre prévisionnel de journées.
+  définition produit égal à
+    forfait_journalier_de_soins * nombre_prévisionnel_de_journées
+
+  # Article D313-19, A1.2 : Plafond 365 fois la capacité, 300 fois pour les établissements de D. 313-20, indéterminé si catégorie inconnue.
+  définition plafond_du_nombre_de_journées égal à
+    selon catégorie_de_l_établissement sous forme
+    -- ÉtablissementMentionnéÀD313_20 : PlafondDéfini contenu (300 * capacité_autorisée)
+    # Article D313-19, A1.2 : Plafond 365 fois la capacité, 300 fois pour les établissements de D. 313-20, indéterminé si catégorie inconnue.
+    -- AutreÉtablissement : PlafondDéfini contenu (365 * capacité_autorisée)
+    -- CatégorieInconnue : PlafondIndéterminé
+
+  # Article D313-19, A1.1, A1.2 : « au plus égal » : borne incluse, couvert à égalité ; au-delà, produit indiqué mais excédant le plafond.
+  définition forfait_annuel_global égal à
+    selon plafond_du_nombre_de_journées sous forme
+    -- PlafondIndéterminé : ForfaitIndéterminé
+    -- PlafondDéfini contenu p : (si nombre_prévisionnel_de_journées <= p alors ForfaitCouvert contenu produit sinon ForfaitExcédantLePlafond contenu produit)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19Borne365Exacte:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19Borne365Exacte:
+  # Cas d'essai synthétique (Article D313-19) : Capacité 10, plafond 3650, journées 3650 : couvert, 50 € × 3650.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3650
+  définition cas.forfait_journalier_de_soins égal à 50 €
+  assertion (cas.forfait_annuel_global = (ForfaitCouvert contenu 182500 €))
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3650))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19Borne365DépasséeDeUn:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19Borne365DépasséeDeUn:
+  # Cas d'essai synthétique (Article D313-19) : 3651 journées : excédant.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3651
+  définition cas.forfait_journalier_de_soins égal à 50 €
+  assertion (cas.forfait_annuel_global = (ForfaitExcédantLePlafond contenu 182550 €))
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3650))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19Borne300ExacteD31320:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19Borne300ExacteD31320:
+  # Cas d'essai synthétique (Article D313-19) : Exception D. 313-20 : plafond 3000, égalité couverte.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéÀD313_20
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3000
+  définition cas.forfait_journalier_de_soins égal à 50 €
+  assertion (cas.forfait_annuel_global = (ForfaitCouvert contenu 150000 €))
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3000))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19Borne300DépasséeMaisSous365:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19Borne300DépasséeMaisSous365:
+  # Cas d'essai synthétique (Article D313-19) : 3001 journées : excédant pour D. 313-20 alors qu'un autre établissement serait couvert, l'exception décide.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéÀD313_20
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3001
+  définition cas.forfait_journalier_de_soins égal à 50 €
+  assertion (cas.forfait_annuel_global = (ForfaitExcédantLePlafond contenu 150050 €))
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3000))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19CatégorieInconnue:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19CatégorieInconnue:
+  # Cas d'essai synthétique (Article D313-19) : Plafond 300 ou 365 inconnu : indéterminé, pas d'hypothèse.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à CatégorieInconnue
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3200
+  définition cas.forfait_journalier_de_soins égal à 50 €
+  assertion (cas.forfait_annuel_global = (ForfaitIndéterminé))
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondIndéterminé))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19CapacitéUnitaire:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19CapacitéUnitaire:
+  # Cas d'essai synthétique (Article D313-19) : Plafond 365 pour une place.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.capacité_autorisée égal à 1
+  définition cas.nombre_prévisionnel_de_journées égal à 365
+  définition cas.forfait_journalier_de_soins égal à 10 €
+  assertion (cas.forfait_annuel_global = (ForfaitCouvert contenu 3650 €))
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 365))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19ZéroJournée:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19ZéroJournée:
+  # Cas d'essai synthétique (Article D313-19) : Produit nul, couvert.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 0
+  définition cas.forfait_journalier_de_soins égal à 50 €
+  assertion (cas.forfait_annuel_global = (ForfaitCouvert contenu 0 €))
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3650))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19AveugleCasCourantAutre:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19AveugleCasCourantAutre:
+  # Cas d'essai synthétique (Article D313-19) : Autre établissement, capacité 10 : plafond 365 x 10 = 3650. 3000 journées à 100 € : 300000 €, couvert.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3000
+  définition cas.forfait_journalier_de_soins égal à 100 €
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3650))
+  assertion (cas.forfait_annuel_global = (ForfaitCouvert contenu 300000 €))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19AveugleAutrePlafondExact:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19AveugleAutrePlafondExact:
+  # Cas d'essai synthétique (Article D313-19) : Borne incluse : 3650 journées = 365 x 10, « au plus égal » admet l'égalité : couvert, 3650 € à 1 € par journée.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3650
+  définition cas.forfait_journalier_de_soins égal à 1 €
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3650))
+  assertion (cas.forfait_annuel_global = (ForfaitCouvert contenu 3650 €))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19AveugleAutrePlafondDepasse:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19AveugleAutrePlafondDepasse:
+  # Cas d'essai synthétique (Article D313-19) : Juste au-dessus du plafond 3650 (3651 journées) : le produit est indiqué mais le forfait est en excès du plafond.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3651
+  définition cas.forfait_journalier_de_soins égal à 1 €
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3650))
+  assertion (cas.forfait_annuel_global = (ForfaitExcédantLePlafond contenu 3651 €))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19AveugleMentionnePlafondExact:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19AveugleMentionnePlafondExact:
+  # Cas d'essai synthétique (Article D313-19) : Établissement visé par D. 313-20, capacité 10 : plafond 300 x 10 = 3000, borne incluse : couvert, 3000 € à 1 €.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéÀD313_20
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3000
+  définition cas.forfait_journalier_de_soins égal à 1 €
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3000))
+  assertion (cas.forfait_annuel_global = (ForfaitCouvert contenu 3000 €))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19AveugleMentionnePlafondDepasse:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19AveugleMentionnePlafondDepasse:
+  # Cas d'essai synthétique (Article D313-19) : Établissement visé par D. 313-20 : 3001 journées, juste au-dessus de 3000 : excédant le plafond, même si 3001 reste sous 3650.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéÀD313_20
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3001
+  définition cas.forfait_journalier_de_soins égal à 1 €
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3000))
+  assertion (cas.forfait_annuel_global = (ForfaitExcédantLePlafond contenu 3001 €))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19AveugleMentionneEntre300Et365:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19AveugleMentionneEntre300Et365:
+  # Cas d'essai synthétique (Article D313-19) : Établissement visé par D. 313-20 : 3500 journées dépassent le plafond 3000 (300 x 10), alors qu'elles seraient sous 3650. Le plafond de 300 s'applique.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à ÉtablissementMentionnéÀD313_20
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 3500
+  définition cas.forfait_journalier_de_soins égal à 1 €
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3000))
+  assertion (cas.forfait_annuel_global = (ForfaitExcédantLePlafond contenu 3500 €))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19AveugleCategorieInconnue:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19AveugleCategorieInconnue:
+  # Cas d'essai synthétique (Article D313-19) : Catégorie de l'établissement inconnue : ni plafond ni forfait ne sont déterminés.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à CatégorieInconnue
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 100
+  définition cas.forfait_journalier_de_soins égal à 1 €
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondIndéterminé))
+  assertion (cas.forfait_annuel_global = (ForfaitIndéterminé))
+
+#[test]
+déclaration champ d'application TestForfaitSoinsD313_19AveugleJourneesNulles:
+  cas champ d'application ForfaitSoinsD313_19
+
+champ d'application TestForfaitSoinsD313_19AveugleJourneesNulles:
+  # Cas d'essai synthétique (Article D313-19) : Zéro journée : le nombre est au plus égal au plafond, le forfait est nul et couvert.
+  définition cas.date_d_application égal à |2005-02-13|
+  définition cas.catégorie_de_l_établissement égal à AutreÉtablissement
+  définition cas.capacité_autorisée égal à 10
+  définition cas.nombre_prévisionnel_de_journées égal à 0
+  définition cas.forfait_journalier_de_soins égal à 100 €
+  assertion (cas.plafond_du_nombre_de_journées = (PlafondDéfini contenu 3650))
+  assertion (cas.forfait_annuel_global = (ForfaitCouvert contenu 0 €))
+
+```
