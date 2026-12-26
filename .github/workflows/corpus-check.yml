@@ -42,13 +42,34 @@ env:
 # Trois sortes de parties tournent en même temps, puis `corpus-check`, seul contrôle exigé, réunit leurs verdicts. Le détail
 # est dans scripts/check-corpus-ci.sh. Changer le nombre de machines : la matrice, et la liste passée à « verdict ».
 jobs:
+  # Une seule base pour toutes les machines, relances comprises : avec deux bases, un fichier pourrait n'échoir à aucune.
+  base:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.base.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: base
+        # Sans dernier contrôle réussi connu, main est contrôlée en entier.
+        run: echo "sha=$(bash scripts/check-main-base.sh || git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   integrite:
     name: Fiches, textes et noyau
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      actions: read # dernier contrôle réussi de main (scripts/check-main-base.sh)
       packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,8 +83,7 @@ jobs:
       - name: Contrôler
         run: scripts/check-corpus-ci.sh integrite
         env:
-          # Seule une fusion sur main cherche sa base ; le code d'une PR ne reçoit rien.
-          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -76,6 +96,8 @@ jobs:
 
   traductions:
     name: Traductions ${{ matrix.rang }}
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -84,7 +106,6 @@ jobs:
         rang: [1, 2, 3, 4]
     permissions:
       contents: read
-      actions: read # dernier contrôle réussi de main (scripts/check-main-base.sh)
       packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,8 +119,7 @@ jobs:
       - name: Contrôler
         run: scripts/check-corpus-ci.sh traductions ${{ matrix.rang }} ${{ strategy.job-total }}
         env:
-          # Seule une fusion sur main cherche sa base ; le code d'une PR ne reçoit rien.
-          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -112,6 +132,8 @@ jobs:
 
   oracles:
     name: Oracles ${{ matrix.rang }}
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -120,7 +142,6 @@ jobs:
         rang: [1, 2]
     permissions:
       contents: read
-      actions: read # dernier contrôle réussi de main (scripts/check-main-base.sh)
       packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,8 +155,7 @@ jobs:
       - name: Contrôler
         run: scripts/check-corpus-ci.sh oracles ${{ matrix.rang }} ${{ strategy.job-total }}
         env:
-          # Seule une fusion sur main cherche sa base ; le code d'une PR ne reçoit rien.
-          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
       - name: Garder le verdict
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

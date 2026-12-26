@@ -212,11 +212,31 @@ test('sur main, la base est le dernier contrôle réussi de ce dépôt ; sans el
     rmSync(d, { recursive: true, force: true })
   }
   const lire = (f: string) => Bun.file(join(import.meta.dir, f)).text()
-  expect(await lire('check-corpus-ci.sh')).toContain(
-    'check-main-base.sh 2> "$log") || BASE_SHA=$(git rev-parse --verify HEAD)',
-  )
   // Une fusion en attente peut en remplacer une autre, jamais interrompre celle qui tourne ni le contrôle complet.
   const w = await lire('../.github/workflows/corpus-check.yml')
   expect(w).toContain('group: corpus-check-${{ github.event.pull_request.number || github.event_name }}')
   expect(w).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}")
+  // La base est calculée une fois : chaque machine reçoit la même, relances partielles comprises.
+  for (const partie of ['integrite', 'traductions', 'oracles']) {
+    const job = w.slice(w.indexOf(`\n  ${partie}:\n`)).split(/\n {2}\S/)[1] ?? ''
+    expect(job).toContain('needs: base')
+    expect(job).toContain('BASE_MAIN: ${{ needs.base.outputs.sha }}')
+  }
+  expect(await lire('check-corpus-ci.sh')).not.toContain('check-main-base.sh')
+})
+
+test('sur main, une machine sans la base commune est en panne, jamais sur une autre base', () => {
+  const d = mkdtempSync(join(tmpdir(), 'base-commune-'))
+  try {
+    for (const base of ['', 'main', 'f'.repeat(40)]) {
+      const p = Bun.spawnSync(['bash', 'scripts/check-corpus-ci.sh', 'traductions', '2', '4'], {
+        cwd: join(import.meta.dir, '..'),
+        env: { ...process.env, GITHUB_EVENT_NAME: 'push', BASE_MAIN: base, VERDICT_DIR: d, IMAGE: 'x' },
+      })
+      expect(p.exitCode).toBe(2)
+      expect(readFileSync(join(d, 'traductions-2'), 'utf8')).toStartWith('FAULT\nbase de main')
+    }
+  } finally {
+    rmSync(d, { recursive: true, force: true })
+  }
 })
