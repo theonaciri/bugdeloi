@@ -10,6 +10,18 @@
 # précédente. On garde les 5 dernières révisions.
 set -euo pipefail
 
+# Vrai si rien ne presse : la révision en service a moins de 30 minutes et le reste n'est que du corpus ou de la documentation.
+# Chaque fusion d'un train lançait un déploiement entier : 99 en 24 heures le 26/12/2026.
+peut_attendre() {
+  local repo="$1" service="$2" nouvelle="$3" age="$4" fichiers
+  [[ "$age" -ge 0 && "$age" -lt "${BUGDELOI_REGROUPER:-1800}" ]] || return 1
+  git -C "$repo" merge-base --is-ancestor "$service" "$nouvelle" 2>/dev/null || return 1
+  fichiers="$(git -C "$repo" diff --name-only "$service" "$nouvelle")" || return 1
+  [[ -n "$fichiers" ]] && ! grep -qvE '^(corpus|docs)/' <<< "$fichiers"
+}
+# Les tests chargent la fonction seule.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
+
 REF="${1:-HEAD}"
 ROOT="$(realpath -m -- "${BUGDELOI_HOME:-$HOME/.local/share/bugdeloi}")"
 RELEASES="$ROOT/releases"
@@ -209,6 +221,13 @@ if [[ "$FOLLOW_MAIN" == 1 && -f "$FAILED" && "$(<"$FAILED")" == "$SHA" ]]; then
   exit 0
 fi
 
+# Un corpus à recontrôler (LEGI modifiée, promotion interrompue) n'attend pas.
+if [[ "$FOLLOW_MAIN" == 1 && -f "$PROMOTED" && -f "$HEALTHY" && -f "$CURRENT_TARGET/REVISION" ]] &&
+  peut_attendre "$REPO" "$(<"$CURRENT_TARGET/REVISION")" "$SHA" "$(($(date +%s) - $(stat -c %Y "$HEALTHY")))" &&
+  healthy_release "$CURRENT_TARGET"; then
+  exit 0
+fi
+
 if [[ "$REF" == "HEAD" && -n "$(git -C "$REPO" status --porcelain)" ]]; then
   log "attention : la copie de travail a des modifications non commitées ; elles ne seront PAS déployées."
 fi
@@ -287,6 +306,14 @@ log "en ligne : $SHORT ($HEALTH_URL)"
 
 if [[ "$FOLLOW_MAIN" == 1 && (! -f "$PROMOTED" || "$(<"$PROMOTED")" != "$SHA") ]]; then
   publish_corpus
+fi
+
+# La copie installée suit le dépôt, une fois le site sain. Le renommage laisse finir le passage en cours sur l'ancien fichier.
+if [[ "$FOLLOW_MAIN" == 1 && -f "$ROOT/automation/deploy.sh" ]] &&
+  ! cmp -s "$DEST/scripts/deploy.sh" "$ROOT/automation/deploy.sh" && bash -n "$DEST/scripts/deploy.sh"; then
+  install -m 0755 "$DEST/scripts/deploy.sh" "$ROOT/automation/deploy.sh.next"
+  mv -f "$ROOT/automation/deploy.sh.next" "$ROOT/automation/deploy.sh"
+  log "script de déploiement mis à jour"
 fi
 
 # La synchronisation peut encore utiliser le code de la version qui était courante au démarrage.
