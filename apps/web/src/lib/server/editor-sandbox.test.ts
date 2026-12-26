@@ -12,6 +12,7 @@ import {
   createSemaphore,
   EDITOR_LIMITS,
   type EditorDeps,
+  execAsync,
   executePreparedEditorRun,
   formValueToLiteral,
   JOB_ID_PATTERN,
@@ -879,6 +880,13 @@ describe('service local bugdeloi-sandbox (HTTP réel en mémoire)', () => {
       else process.env.BUGDELOI_SANDBOX_URL = prev
     }
   })
+})
+
+test('une commande dont un enfant garde la sortie ouverte rend quand même sa réponse', async () => {
+  const debut = performance.now()
+  const r = await execAsync('sh', ['-c', 'echo ok; sleep 20 &'], 10_000)
+  expect(r).toMatchObject({ exitCode: 0, stdout: 'ok\n', timedOut: false })
+  expect(performance.now() - debut).toBeLessThan(5_000)
 })
 
 const podman = await podmanRunner(root).available()

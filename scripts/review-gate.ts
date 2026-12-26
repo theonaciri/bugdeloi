@@ -19,8 +19,6 @@
  */
 
 export const GATE_CONTEXT = 'coderabbit-gate'
-/** Ligne d'une revue (« Comment ») par laquelle un administrateur valide les garde-fous du commit relu. */
-export const GUARD_PHRASE = 'garde-fous approuvés'
 const REVIEWER = 'coderabbitai'
 const REVIEWER_APP_ID = 347564
 const ACTIONS_APP_ID = 15368
@@ -33,7 +31,7 @@ const RETRY_MS = 20 * 60_000
 
 /** Règles de la garde que le mainteneur peut suspendre sans retirer leur code ni la configuration de CodeRabbit. */
 export interface Policy {
-  /** CodeRabbit relit les PR de contrôle ; sinon elles attendent la revue « garde-fous approuvés ». */
+  /** CodeRabbit relit les PR de contrôle ; sinon elles exigent la revue indépendante. */
   coderabbit: boolean
   /** Une PR du corpus seul exige une revue consignée (statut `bugdeloi/local-review` ou approbation). */
   corpusReview: boolean
@@ -45,11 +43,11 @@ export interface Policy {
 export const PREVIOUS_POLICY: Policy = { coderabbit: true, corpusReview: true, autoMergeCorpus: true }
 
 /**
- * Règles en vigueur (décision du mainteneur du 14/12/2026) : CodeRabbit en pause, sa configuration gardée ; les PR
+ * Règles en vigueur (décisions du mainteneur des 14 et 26/12/2026) : CodeRabbit en pause, sa configuration gardée ; les PR
  * du corpus seul passent la garde sans revue et sont fusionnées à la main, après vérification et CI verte, sur le
  * commit vérifié ; le robot n'arme plus de fusion et retire celle qu'il avait armée. Les PR qui touchent aux
- * garde-fous ou aux contrôles attendent la revue « garde-fous approuvés » d'un administrateur sur leur commit.
- * Changer cette constante modifie un garde-fou : la PR attend la même revue.
+ * garde-fous ou aux contrôles exigent, comme les autres PR hors corpus, une revue indépendante sur leur commit.
+ * Changer cette constante modifie un garde-fou : la PR reste soumise à cette revue.
  */
 export const POLICY: Policy = { coderabbit: false, corpusReview: false, autoMergeCorpus: false }
 
@@ -96,8 +94,6 @@ export interface PullState {
   /** Commentaires et corps de revue, avec leurs versions antérieures. */
   comments: { author: string; bodies: string[]; createdAt: string }[]
   deletedComments: { author: string }[]
-  /** Revues portant la ligne de validation des garde-fous ; GitHub les lie à un commit. */
-  guardApprovals: { admin: boolean; commit: string | null; edited: boolean }[]
   /** Contrôle « CodeRabbit » du commit courant. */
   check: { status: string; title: string } | null
   /** Une liste n'a pas pu être lue en entier. */
@@ -128,6 +124,7 @@ export const VERIFICATION_PATHS = [
   '.github/**',
   'AGENTS.md',
   'docs/notes/review-gate.md',
+  'docs/agents/**',
   'docs/review/**',
   'apps/web/src/lib/join-text.ts',
   'apps/web/src/routes/join.txt/**',
@@ -148,6 +145,7 @@ export const VERIFICATION_PATHS = [
   'tools/stage-corpus.sh',
   'packages/core/**',
   'packages/noyau/**',
+  'packages/compilateur/**',
   'packages/runner/**',
   'packages/compare/**',
   'packages/sweep/**',
@@ -173,13 +171,13 @@ export function requiresCodeRabbit(pull: PullState): boolean {
   return pull.files.some((file) => matches(file.path) || (!!file.previousPath && matches(file.previousPath)))
 }
 
-// Ajouter un relecteur exige la revue des garde-fous sur main.
+// Ajouter un relecteur exige une revue indépendante du garde-fou sur main.
 const TRUSTED = new Set(['theonaciri'])
 const FAMILY = /^(anthropic|openai|google|mistral|meta|deepseek|qwen|local-autre|humain)$/
 /**
  * Familles qui peuvent consigner la revue locale d'une PR du corpus qu'elles ont seulement corrigée
  * (décision du mainteneur du 14/12/2026). La garde tourne depuis main : une PR ne peut pas étendre
- * cette liste pour elle-même, et la changer passe par la revue « garde-fous approuvés » et CodeRabbit.
+ * cette liste pour elle-même, et la changer passe par la revue requise d'une autre famille.
  */
 export const SELF_CORRECTION_FAMILIES: readonly string[] = ['anthropic']
 const CORRECTION_ROLE = /^BugDeLoi-Role:\s*correction\s*$/im
@@ -233,13 +231,11 @@ function declaredFamily(message: string): string | null {
 /**
  * Vrai si la famille du relecteur n'a fait que corriger une PR du corpus écrite par une autre famille :
  * chacun de ses commits porte « BugDeLoi-Role: correction », au moins un commit vient d'une autre famille
- * et tous les fichiers, anciens chemins compris, sont sous `corpus/`.
+ * et tous les fichiers relèvent du corpus seul, anciens chemins compris (hors contrôles).
  */
 function correctedOnly(pull: PullState, messages: string[], reviewer: string): boolean {
   if (!SELF_CORRECTION_FAMILIES.includes(reviewer)) return false
-  const inCorpus = (path: string) => path.startsWith('corpus/')
-  const moved = (f: PullState['files'][number]) => f.previousPath !== undefined && !inCorpus(f.previousPath)
-  if (!pull.files.every((f) => inCorpus(f.path) && !moved(f))) return false
+  if (!corpusOnly(pull)) return false
   let author = false
   for (const message of messages) {
     if (declaredFamily(message) !== reviewer) author = true
@@ -367,11 +363,6 @@ export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
     return fail('Un commentaire a été supprimé : son contenu ne peut plus être contrôlé.')
   if (pull.threads.some((t) => isReviewer(t.openedBy) && t.resolved && !isReviewer(t.resolvedBy)))
     return fail('Une remarque de CodeRabbit a été close par un autre : la rouvrir.')
-  const guarded = pull.files.some(
-    (f) => isGuardFile(f.path) || (f.previousPath !== undefined && isGuardFile(f.previousPath)),
-  )
-  if (guarded && !pull.guardApprovals.some((a) => a.admin && a.commit === pull.head && !a.edited))
-    return wait(`Garde-fous modifiés : revue « ${GUARD_PHRASE} » d'un administrateur sur ce commit.`)
   if (pull.branch?.startsWith('reception/'))
     return fail(
       'Proposition publique : seule une PR de train issue des contrôles du guichet peut partir vers main.',
@@ -388,19 +379,19 @@ export function evaluate(pull: PullState, policy: Policy = POLICY): Verdict {
       reason: 'Certificats engendrés et signés par le suivi automatique, recalculés par corpus-check.',
     }
   }
-  if (!requiresCodeRabbit(pull)) {
+  if (!policy.coderabbit || !requiresCodeRabbit(pull)) {
     if (pull.base !== PROTECTED_BRANCH) return wait('La revue indépendante vise main.')
     return peerApproved(pull)
       ? { state: 'success', reason: 'Revue indépendante consignée sur ce commit.' }
       : wait('Revue indépendante attendue sur ce commit. Voir docs/notes/review-gate.md.')
   }
-  if (!policy.coderabbit)
-    return guarded || pull.guardApprovals.some((a) => a.admin && a.commit === pull.head && !a.edited)
-      ? {
-          state: 'success',
-          reason: `CodeRabbit en pause : revue « ${GUARD_PHRASE} » consignée sur ce commit.`,
-        }
-      : wait(`CodeRabbit en pause : revue « ${GUARD_PHRASE} » d'un administrateur sur ce commit.`)
+  // CodeRabbit lit la configuration de la branche proposée : elle ne peut se substituer à une revue distincte
+  // de la garde elle-même, même lorsque CodeRabbit est réactivé.
+  const guarded = pull.files.some(
+    (f) => isGuardFile(f.path) || (f.previousPath !== undefined && isGuardFile(f.previousPath)),
+  )
+  if (guarded && !peerApproved(pull))
+    return wait('Garde-fous modifiés : revue indépendante attendue sur ce commit.')
   const decision = pull.reviews
     .filter((r) => r.bot && isReviewer(r.author))
     .filter((r) => ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
@@ -647,15 +638,6 @@ export async function apply(
       effects.report(error)
     }
   }
-}
-
-/** Revue de validation des garde-fous : un « Comment » d'une personne, ni retiré ni autre, portant la ligne. */
-export function isGuardReview(review: { author: Actor; state: string; body: string }): boolean {
-  return (
-    review.author?.__typename === 'User' &&
-    review.state === 'COMMENTED' &&
-    new RegExp(`^\\s*${GUARD_PHRASE}\\s*$`, 'im').test(review.body)
-  )
 }
 
 /** Vrai si des versions d'un texte échappent au contrôle (trop nombreuses, effacées ou expurgées). */
@@ -918,18 +900,6 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
     ...reviews.nodes,
     ...threads.nodes.flatMap((t) => t.comments.nodes),
   ]
-  const guardApprovals: PullState['guardApprovals'] = []
-  for (const review of reviews.nodes) {
-    if (!isGuardReview(review) || !review.author) continue
-    const access = await api<{ permission: string }>(
-      `/repos/${repository}/collaborators/${encodeURIComponent(review.author.login)}/permission`,
-    ).catch(() => ({ permission: 'none' }))
-    guardApprovals.push({
-      admin: access.permission === 'admin',
-      commit: review.commit?.oid ?? null,
-      edited: review.userContentEdits.nodes.length > 0,
-    })
-  }
   const latestRun = async (check: string, app: number) => {
     const { check_runs } = await api<{
       check_runs: {
@@ -1001,7 +971,6 @@ async function readPull(number: number, seen: (glimpse: Glimpse) => void): Promi
       createdAt: c.createdAt,
     })),
     deletedComments: events.nodes.map((e) => ({ author: e.deletedCommentAuthor?.login ?? '' })),
-    guardApprovals,
     check: run ? { status: run.status, title: run.output.title ?? '' } : null,
     truncated:
       reviews.truncated ||
@@ -1044,7 +1013,7 @@ export const LIGHT_SCHEDULE = '10,20,40,50 * * * *'
  *   en attente par groupe de concurrence et abandonne les autres. Un commentaire, un commit ou une revue met à
  *   jour la PR, donc un événement abandonné est rattrapé par le passage suivant, ou au plus tard par la minuterie.
  * - Le passage léger de la minuterie rejuge les PR dont le statut est réussi et celles dont le robot a armé la
- *   fusion (`succeeded`) : une revue modifiée ne lance aucun passage, et une validation des garde-fous modifiée ne
+ *   fusion (`succeeded`) : une revue modifiée ne lance aucun passage, et une revue indépendante modifiée ne
  *   doit pas garder un statut réussi plus de dix minutes. `succeeded` nul (recherche incomplète ou en erreur) :
  *   passage complet.
  */

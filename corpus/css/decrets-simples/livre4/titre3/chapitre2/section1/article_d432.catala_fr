@@ -1,0 +1,429 @@
+#### Article D432|LEGIARTI000006736973
+
+La durée d'interruption de travail ou de soins continus mentionnée à l'article L. 432-4-1 est fixée à six mois.
+
+Interface `CssD432@v2`. Version applicable à compter du 2006-07-02, sans date de fin connue.
+
+```catala
+déclaration énumération CssD432IssueDateDÉchéance:
+  -- DateDÉchéanceDéterminé contenu date
+  -- DateDÉchéanceHorsChamp
+  -- DateDÉchéanceDonnéeManquante
+  -- DateDÉchéanceÀQualifier
+
+déclaration énumération CssD432IssueSixMoisAtteints:
+  -- SixMoisAtteintsDéterminé contenu booléen
+  -- SixMoisAtteintsHorsChamp
+  -- SixMoisAtteintsDonnéeManquante
+  -- SixMoisAtteintsÀQualifier
+
+déclaration énumération CssD432Lecture1:
+  -- LectureFinDeMois
+  -- LectureMoisSuivant
+
+déclaration champ d'application CssD432:
+  entrée date_d_application contenu date
+  entrée début_interruption_ou_soins contenu optionnel de date
+  entrée fin_interruption_ou_soins contenu optionnel de date
+  entrée interruption_ou_soins_continus contenu optionnel de booléen
+  entrée appréciation_lecture_1 contenu optionnel de CssD432Lecture1
+  résultat date_d_échéance contenu CssD432IssueDateDÉchéance
+  résultat six_mois_atteints contenu CssD432IssueSixMoisAtteints
+  interne continu_vrai contenu booléen
+  interne continu_faux contenu booléen
+  interne debut_present contenu booléen
+  interne debut contenu date
+  interne fin_present contenu booléen
+  interne fin contenu date
+  interne lecture_fin_mois contenu booléen
+  interne lecture_mois_suivant contenu booléen
+  interne echeance_basse contenu date
+  interne echeance_haute contenu date
+  interne echeance_valeur contenu date
+  interne echeance_determinee contenu booléen
+
+champ d'application CssD432:
+  # Article D432, LEGIARTI000006736973 : début de validité de la version.
+  assertion date_d_application >= |2006-07-02|
+
+  # Article D432, A1 : Interruption ou soins continus établis.
+  définition continu_vrai égal à
+    selon interruption_ou_soins_continus sous forme -- Présent contenu v : v -- Absent : faux
+
+  # Article D432, A1 : Aucune interruption ni soins continus.
+  définition continu_faux égal à
+    selon interruption_ou_soins_continus sous forme -- Présent contenu v : non v -- Absent : faux
+
+  # Article D432, A1 : Date de début renseignée.
+  définition debut_present égal à
+    selon début_interruption_ou_soins sous forme -- Présent contenu v : vrai -- Absent : faux
+
+  # Article D432, A1 : Début de la période de six mois.
+  définition debut égal à
+    selon début_interruption_ou_soins sous forme -- Présent contenu v : v -- Absent : date_d_application
+
+  # Article D432, A1 : Date de fin renseignée.
+  définition fin_present égal à
+    selon fin_interruption_ou_soins sous forme -- Présent contenu v : vrai -- Absent : faux
+
+  # Article D432, A1 : Fin de la période observée.
+  définition fin égal à
+    selon fin_interruption_ou_soins sous forme -- Présent contenu v : v -- Absent : date_d_application
+
+  # Article D432, A1 : Lecture du dernier jour du mois choisie.
+  définition lecture_fin_mois égal à
+    selon appréciation_lecture_1 sous forme -- Présent contenu v : v = LectureFinDeMois -- Absent : faux
+
+  # Article D432, A1 : Lecture du premier jour du mois suivant choisie.
+  définition lecture_mois_suivant égal à
+    selon appréciation_lecture_1 sous forme -- Présent contenu v : v = LectureMoisSuivant -- Absent : faux
+
+  # Article D432, A1 : Six mois plus tard, ramenés au dernier jour du mois si besoin.
+  définition echeance_basse égal à
+    Date.ajout_arrondi_inférieur de debut, 6 mois
+
+  # Article D432, A1 : Premier jour du mois suivant si le quantième n’existe pas six mois plus tard.
+  définition echeance_haute égal à
+    si Date.accès_jour de debut > Date.accès_jour de echeance_basse alors Date.ajout_arrondi_inférieur de echeance_basse, 1 jour sinon echeance_basse
+
+  # Article D432, A1 : Échéance selon la lecture choisie.
+  définition echeance_valeur égal à
+    si lecture_mois_suivant alors echeance_haute sinon echeance_basse
+
+  # Article D432, A1 : Échéance déterminée.
+  définition echeance_determinee égal à
+    continu_vrai et debut_present et (echeance_basse = echeance_haute ou lecture_fin_mois ou lecture_mois_suivant)
+
+  # Article D432, A1 : Échéance six mois après le début, ambiguïté du quantième absent réservée.
+  définition date_d_échéance égal à
+    si continu_faux alors DateDÉchéanceHorsChamp sinon si echeance_determinee alors DateDÉchéanceDéterminé contenu echeance_valeur sinon si continu_vrai et debut_present alors DateDÉchéanceÀQualifier sinon DateDÉchéanceDonnéeManquante
+
+  # Article D432, A1 : Six mois atteints si la fin est au moins égale à l’échéance, selon les lectures possibles.
+  définition six_mois_atteints égal à
+    si continu_faux ou (continu_vrai et debut_present et fin_present et fin < debut) alors SixMoisAtteintsHorsChamp sinon si continu_vrai et debut_present et fin_present et fin >= echeance_haute alors SixMoisAtteintsDéterminé contenu vrai sinon si continu_vrai et debut_present et fin_present et fin < echeance_basse alors SixMoisAtteintsDéterminé contenu faux sinon si continu_vrai et debut_present et fin_present et lecture_fin_mois alors SixMoisAtteintsDéterminé contenu vrai sinon si continu_vrai et debut_present et fin_present et lecture_mois_suivant alors SixMoisAtteintsDéterminé contenu faux sinon si continu_vrai et debut_present et fin_present alors SixMoisAtteintsÀQualifier sinon SixMoisAtteintsDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssD432SixMoisDépassés:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432SixMoisDépassés:
+  # Cas d'essai synthétique (Article D432) : Début le 1er janvier, fin le 15 juillet, échéance le 1er juillet.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2026-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-07-15|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2026-07-01|))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD432JourDÉchéance:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432JourDÉchéance:
+  # Cas d'essai synthétique (Article D432) : Fin exactement six mois après le début.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2026-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-07-01|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2026-07-01|))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD432VeilleDÉchéance:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432VeilleDÉchéance:
+  # Cas d'essai synthétique (Article D432) : Fin la veille des six mois.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2026-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-06-30|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2026-07-01|))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD432N31AoûtFinDeMois:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432N31AoûtFinDeMois:
+  # Cas d'essai synthétique (Article D432) : Échéance ramenée au 28 février, atteinte ce jour-là.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-08-31|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-02-28|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu LectureFinDeMois
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2026-02-28|))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD432N31AoûtMoisSuivant:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432N31AoûtMoisSuivant:
+  # Cas d'essai synthétique (Article D432) : Échéance reportée au 1er mars, non atteinte le 28 février.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-08-31|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-02-28|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu LectureMoisSuivant
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2026-03-01|))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu faux))
+
+#[test]
+déclaration champ d'application TestCssD432N31AoûtSansLecture:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432N31AoûtSansLecture:
+  # Cas d'essai synthétique (Article D432) : Échéance et atteinte à qualifier entre le 28 février et le 1er mars.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-08-31|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-02-28|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceÀQualifier))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsÀQualifier))
+
+#[test]
+déclaration champ d'application TestCssD432N31AoûtFinAprèsLesDeux:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432N31AoûtFinAprèsLesDeux:
+  # Cas d'essai synthétique (Article D432) : Fin le 1er mars, atteinte sous les deux lectures, échéance à qualifier.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-08-31|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-03-01|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceÀQualifier))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD432FinInconnue:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432FinInconnue:
+  # Cas d'essai synthétique (Article D432) : Échéance connue, atteinte en donnée manquante.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2026-01-01|
+  définition cas.fin_interruption_ou_soins égal à Absent
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2026-07-01|))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD432AucuneInterruption:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AucuneInterruption:
+  # Cas d'essai synthétique (Article D432) : Hors champ sans interruption ni soins continus.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2026-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-07-15|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceHorsChamp))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD432N31Janvier:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432N31Janvier:
+  # Cas d'essai synthétique (Article D432) : Le 31 juillet existe, échéance ce jour-là.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2026-01-31|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-07-31|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2026-07-31|))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD432DébutInconnu:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432DébutInconnu:
+  # Cas d'essai synthétique (Article D432) : Sans début, échéance et atteinte en donnée manquante.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Absent
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-07-15|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceDonnéeManquante))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD432FinAvantDébut:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432FinAvantDébut:
+  # Cas d'essai synthétique (Article D432) : Échéance déterminée par le début, atteinte hors champ car fin antérieure.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2026-03-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-01-01|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2026-09-01|))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD432ContinuitéInconnue:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432ContinuitéInconnue:
+  # Cas d'essai synthétique (Article D432) : On ne sait pas si l’article s’applique.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2026-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-07-15|
+  définition cas.interruption_ou_soins_continus égal à Absent
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.date_d_échéance = (DateDÉchéanceDonnéeManquante))
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDonnéeManquante))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssD432AveugleAvant:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleAvant:
+  # Cas d'essai synthétique (Article D432) : Comparer la durée à six mois.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2025-06-30|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu faux))
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2025-07-01|))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleLimite:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleLimite:
+  # Cas d'essai synthétique (Article D432) : Comparer la durée à six mois.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2025-07-01|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu vrai))
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2025-07-01|))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleApres:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleApres:
+  # Cas d'essai synthétique (Article D432) : Comparer la durée à six mois.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2025-07-02|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu vrai))
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2025-07-01|))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleDebut:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleDebut:
+  # Cas d'essai synthétique (Article D432) : Comparer la durée à six mois.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2025-01-01|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu faux))
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2025-07-01|))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleLendemainDebut:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleLendemainDebut:
+  # Cas d'essai synthétique (Article D432) : Comparer la durée à six mois.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2025-01-02|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu faux))
+  assertion (cas.date_d_échéance = (DateDÉchéanceDéterminé contenu |2025-07-01|))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleVeilleDebut:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleVeilleDebut:
+  # Cas d'essai synthétique (Article D432) : Une fin antérieure au début est incohérente.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-01-01|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2024-12-31|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleFinInconnue:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleFinInconnue:
+  # Cas d'essai synthétique (Article D432) : Sans fin, la durée atteinte est inconnue.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-01-01|
+  définition cas.fin_interruption_ou_soins égal à Absent
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleHorsChamp:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleHorsChamp:
+  # Cas d'essai synthétique (Article D432) : Aucune interruption ou soins continus.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Absent
+  définition cas.fin_interruption_ou_soins égal à Absent
+  définition cas.interruption_ou_soins_continus égal à Présent contenu faux
+  définition cas.appréciation_lecture_1 égal à Absent
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleFinMois:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleFinMois:
+  # Cas d'essai synthétique (Article D432) : Lecture dernier jour du mois.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-08-31|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-02-28|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu LectureFinDeMois
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD432AveugleMoisSuivant:
+  cas champ d'application CssD432
+
+champ d'application TestCssD432AveugleMoisSuivant:
+  # Cas d'essai synthétique (Article D432) : Lecture premier jour du mois suivant.
+  définition cas.date_d_application égal à |2006-07-02|
+  définition cas.début_interruption_ou_soins égal à Présent contenu |2025-08-31|
+  définition cas.fin_interruption_ou_soins égal à Présent contenu |2026-02-28|
+  définition cas.interruption_ou_soins_continus égal à Présent contenu vrai
+  définition cas.appréciation_lecture_1 égal à Présent contenu LectureMoisSuivant
+  assertion (cas.six_mois_atteints = (SixMoisAtteintsDéterminé contenu faux))
+
+```

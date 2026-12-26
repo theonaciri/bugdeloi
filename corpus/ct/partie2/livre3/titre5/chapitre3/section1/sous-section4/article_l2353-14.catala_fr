@@ -1,0 +1,294 @@
+#### Article L2353-14|LEGIARTI000006902259
+
+Le comité de la société européenne prend ses décisions par un vote à la majorité de ses membres.
+
+Interface `AdoptionDécisionComitéSociétéEuropéenne@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LectureDeLaMajorité:
+  -- MajoritéDesMembres
+  -- MajoritéDesVotesExprimés
+  -- NonTranchée
+
+déclaration énumération RésultatAdoption:
+  -- Adoptée
+  -- Rejetée
+  -- ÀQualifier
+
+déclaration champ d'application AdoptionDécisionComitéSociétéEuropéenne:
+  entrée date_d_application contenu date
+  entrée nombre_de_membres contenu entier
+  entrée voix_pour contenu entier
+  entrée voix_contre contenu entier
+  entrée abstentions contenu entier
+  entrée appréciation_lecture_de_la_majorité contenu LectureDeLaMajorité
+  résultat majorité_des_membres_atteinte contenu booléen
+  résultat majorité_des_votes_exprimés_atteinte contenu booléen
+  résultat décision_adoptée contenu RésultatAdoption
+  interne maj_membres contenu booléen
+  interne maj_exprimes contenu booléen
+
+champ d'application AdoptionDécisionComitéSociétéEuropéenne:
+  # Article L2353-14, LEGIARTI000006902259 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2353-14, A1 : Majorité des membres : plus de la moitié de l'effectif, moitié pile insuffisante.
+  définition maj_membres égal à
+    2 * voix_pour > nombre_de_membres
+
+  # Article L2353-14, A1 : Majorité des votes exprimés : plus de voix pour que contre, sans effet : abstentions car elles ne comptent ni pour ni contre dans cette lecture et comptent contre l'adoption dans l'autre par l'effectif.
+  définition maj_exprimes égal à
+    voix_pour > voix_contre
+
+  # Article L2353-14, A1 : Résultat de la lecture des membres rendu tel quel pour comparaison des lectures.
+  définition majorité_des_membres_atteinte égal à
+    maj_membres
+
+  # Article L2353-14, A1 : Résultat de la lecture des votes exprimés rendu tel quel pour comparaison.
+  définition majorité_des_votes_exprimés_atteinte égal à
+    maj_exprimes
+
+  # Article L2353-14, A1 : Décision selon la lecture retenue, à qualifier si les lectures divergent sans choix.
+  définition décision_adoptée égal à
+    selon appréciation_lecture_de_la_majorité sous forme
+    -- MajoritéDesMembres : si maj_membres alors Adoptée sinon Rejetée
+    -- MajoritéDesVotesExprimés : si maj_exprimes alors Adoptée sinon Rejetée
+    -- NonTranchée : si maj_membres et maj_exprimes alors Adoptée sinon si non maj_membres et non maj_exprimes alors Rejetée sinon ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneLecturesDivergentes:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneLecturesDivergentes:
+  # Cas d'essai synthétique (Article L2353-14) : 6 membres, 3 pour, 2 contre, 1 abstention : moitié pile contre majorité exprimée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 2
+  définition cas.abstentions égal à 1
+  définition cas.appréciation_lecture_de_la_majorité égal à NonTranchée
+  assertion (cas.décision_adoptée = (ÀQualifier))
+  assertion (cas.majorité_des_membres_atteinte = (faux))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (vrai))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneLectureMembresRejette:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneLectureMembresRejette:
+  # Cas d'essai synthétique (Article L2353-14) : Même vote, lecture membres : rejetée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 2
+  définition cas.abstentions égal à 1
+  définition cas.appréciation_lecture_de_la_majorité égal à MajoritéDesMembres
+  assertion (cas.décision_adoptée = (Rejetée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneLectureExprimésAdopte:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneLectureExprimésAdopte:
+  # Cas d'essai synthétique (Article L2353-14) : Même vote, lecture exprimés : adoptée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 2
+  définition cas.abstentions égal à 1
+  définition cas.appréciation_lecture_de_la_majorité égal à MajoritéDesVotesExprimés
+  assertion (cas.décision_adoptée = (Adoptée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneConcordanceAdoption:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneConcordanceAdoption:
+  # Cas d'essai synthétique (Article L2353-14) : 5 membres, 4 pour, 1 contre : adoptée même sans lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 5
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 1
+  définition cas.abstentions égal à 0
+  définition cas.appréciation_lecture_de_la_majorité égal à NonTranchée
+  assertion (cas.décision_adoptée = (Adoptée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneConcordanceRejet:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneConcordanceRejet:
+  # Cas d'essai synthétique (Article L2353-14) : 5 membres, 1 pour, 4 contre : rejetée dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 5
+  définition cas.voix_pour égal à 1
+  définition cas.voix_contre égal à 4
+  définition cas.abstentions égal à 0
+  définition cas.appréciation_lecture_de_la_majorité égal à NonTranchée
+  assertion (cas.décision_adoptée = (Rejetée))
+  assertion (cas.majorité_des_membres_atteinte = (faux))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (faux))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneÉgalitéPourContre:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneÉgalitéPourContre:
+  # Cas d'essai synthétique (Article L2353-14) : Égalité n'est pas une majorité exprimée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 3
+  définition cas.abstentions égal à 0
+  définition cas.appréciation_lecture_de_la_majorité égal à MajoritéDesVotesExprimés
+  assertion (cas.décision_adoptée = (Rejetée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneJusteAuDessusMoitié:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneJusteAuDessusMoitié:
+  # Cas d'essai synthétique (Article L2353-14) : 7 membres, 4 pour : 8 > 7, majorité des membres.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 7
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 3
+  définition cas.abstentions égal à 0
+  définition cas.appréciation_lecture_de_la_majorité égal à MajoritéDesMembres
+  assertion (cas.décision_adoptée = (Adoptée))
+  assertion (cas.majorité_des_membres_atteinte = (vrai))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAucuneVoixPour:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAucuneVoixPour:
+  # Cas d'essai synthétique (Article L2353-14) : Sans voix pour, aucune majorité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 5
+  définition cas.voix_pour égal à 0
+  définition cas.voix_contre égal à 0
+  définition cas.abstentions égal à 5
+  définition cas.appréciation_lecture_de_la_majorité égal à NonTranchée
+  assertion (cas.décision_adoptée = (Rejetée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleMajoriteConcordante:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleMajoriteConcordante:
+  # Cas d'essai synthétique (Article L2353-14) : Avec 5 membres, 4 voix pour et 1 contre, la majorité est atteinte tant sur l'effectif que sur les votes exprimés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 5
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 1
+  définition cas.abstentions égal à 0
+  définition cas.appréciation_lecture_de_la_majorité égal à NonTranchée
+  assertion (cas.majorité_des_membres_atteinte = (vrai))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (vrai))
+  assertion (cas.décision_adoptée = (Adoptée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleMoitieExacte:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleMoitieExacte:
+  # Cas d'essai synthétique (Article L2353-14) : Avec 6 membres et 3 voix pour, la majorité des membres n'est pas dépassée; à 3 contre, la majorité des votes exprimés ne l'est pas non plus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 3
+  définition cas.abstentions égal à 0
+  définition cas.appréciation_lecture_de_la_majorité égal à NonTranchée
+  assertion (cas.majorité_des_membres_atteinte = (faux))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (faux))
+  assertion (cas.décision_adoptée = (Rejetée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleLecturesDivergent:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleLecturesDivergent:
+  # Cas d'essai synthétique (Article L2353-14) : Avec 6 membres, 3 pour, 2 contre et 1 abstention, les voix pour ne sont pas majoritaires parmi les membres, mais dépassent les voix contre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 2
+  définition cas.abstentions égal à 1
+  définition cas.appréciation_lecture_de_la_majorité égal à NonTranchée
+  assertion (cas.majorité_des_membres_atteinte = (faux))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (vrai))
+  assertion (cas.décision_adoptée = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleLectureMembresChoisie:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleLectureMembresChoisie:
+  # Cas d'essai synthétique (Article L2353-14) : Dans le même décompte, trois voix sur six n'atteignent pas la majorité de l'effectif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 2
+  définition cas.abstentions égal à 1
+  définition cas.appréciation_lecture_de_la_majorité égal à MajoritéDesMembres
+  assertion (cas.majorité_des_membres_atteinte = (faux))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (vrai))
+  assertion (cas.décision_adoptée = (Rejetée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleLectureVotesExprimesChoisie:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleLectureVotesExprimesChoisie:
+  # Cas d'essai synthétique (Article L2353-14) : Dans le même décompte, trois voix pour dépassent les deux voix contre; l'abstention n'est pas un vote contre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 3
+  définition cas.voix_contre égal à 2
+  définition cas.abstentions égal à 1
+  définition cas.appréciation_lecture_de_la_majorité égal à MajoritéDesVotesExprimés
+  assertion (cas.majorité_des_membres_atteinte = (faux))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (vrai))
+  assertion (cas.décision_adoptée = (Adoptée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleUnVotePourAuDessusDuSeuil:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleUnVotePourAuDessusDuSeuil:
+  # Cas d'essai synthétique (Article L2353-14) : Avec 6 membres, 4 voix pour dépassent la moitié de l'effectif et les 2 voix contre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 2
+  définition cas.abstentions égal à 0
+  définition cas.appréciation_lecture_de_la_majorité égal à NonTranchée
+  assertion (cas.majorité_des_membres_atteinte = (vrai))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (vrai))
+  assertion (cas.décision_adoptée = (Adoptée))
+
+#[test]
+déclaration champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleDateSeuilVersion:
+  cas champ d'application AdoptionDécisionComitéSociétéEuropéenne
+
+champ d'application TestAdoptionDécisionComitéSociétéEuropéenneAveugleDateSeuilVersion:
+  # Cas d'essai synthétique (Article L2353-14) : Au premier jour d'application de la version, les seuils de majorité s'appliquent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_membres égal à 6
+  définition cas.voix_pour égal à 4
+  définition cas.voix_contre égal à 2
+  définition cas.abstentions égal à 0
+  définition cas.appréciation_lecture_de_la_majorité égal à MajoritéDesMembres
+  assertion (cas.majorité_des_membres_atteinte = (vrai))
+  assertion (cas.majorité_des_votes_exprimés_atteinte = (vrai))
+  assertion (cas.décision_adoptée = (Adoptée))
+
+```

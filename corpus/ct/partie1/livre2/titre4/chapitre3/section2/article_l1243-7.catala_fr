@@ -1,0 +1,291 @@
+#### Article L1243-7|LEGIARTI000006901218
+
+Lorsque le contrat de travail à durée déterminée est conclu pour remplacer un salarié temporairement absent ou dont le contrat de travail est suspendu ou pour un remplacement effectué au titre des 4° et 5° de l'article L. 1242-2, le terme du contrat initialement fixé peut être reporté jusqu'au surlendemain du jour où la personne remplacée reprend son emploi.
+
+Interface `ReportTermeCDDRemplacement@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération MotifDuCDDReportL1243_7:
+  -- RemplacementSalariéTemporairementAbsent
+  -- RemplacementContratDeTravailSuspendu
+  -- RemplacementAuTitreDuL1242_2_4
+  -- RemplacementAuTitreDuL1242_2_5
+  -- AutreMotif
+
+déclaration énumération LectureDuSurlendemainL1243_7:
+  -- SurlendemainInclus
+  -- SurlendemainExclu
+
+déclaration énumération ÉtatDuTermeReportéL1243_7:
+  -- DernierJourPossible contenu date
+  -- NonApplicable
+  -- MotifInconnu
+  -- DateDeRepriseInconnue
+  -- LectureÀQualifier
+
+déclaration champ d'application ReportTermeCDDRemplacement:
+  entrée date_d_application contenu date
+  entrée motif_du_contrat contenu optionnel de MotifDuCDDReportL1243_7
+  entrée date_de_reprise_de_l_emploi_par_la_personne_remplacée contenu optionnel de date
+  entrée appréciation_lecture_du_surlendemain contenu optionnel de LectureDuSurlendemainL1243_7
+  résultat terme_reporté_au_plus_tard contenu ÉtatDuTermeReportéL1243_7
+
+champ d'application ReportTermeCDDRemplacement:
+  # Article L1243-7, LEGIARTI000006901218 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L1243-7, A1 : Terme du CDD de remplacement reportable au plus tard au surlendemain de la reprise, selon la lecture reçue ; motifs visés limitativement énumérés.
+  définition terme_reporté_au_plus_tard égal à
+    selon motif_du_contrat sous forme
+    -- Absent : MotifInconnu
+    -- Présent contenu motif :
+       (selon motif sous forme
+        -- AutreMotif : NonApplicable
+        -- n'importe quel :
+           selon date_de_reprise_de_l_emploi_par_la_personne_remplacée sous forme
+           -- Absent : DateDeRepriseInconnue
+           -- Présent contenu reprise :
+              selon appréciation_lecture_du_surlendemain sous forme
+              -- Absent : LectureÀQualifier
+              -- Présent contenu lecture :
+                 (selon lecture sous forme
+                  # Article L1243-7, A1 : Terme du CDD de remplacement reportable au plus tard au surlendemain de la reprise, selon la lecture reçue ; motifs visés limitativement énumérés.
+                  -- SurlendemainInclus : DernierJourPossible contenu (Date.ajout_arrondi_inférieur de reprise, 2 jour)
+                  -- SurlendemainExclu : DernierJourPossible contenu (Date.ajout_arrondi_inférieur de reprise, 1 jour)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementSurlendemainInclus:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementSurlendemainInclus:
+  # Cas d'essai synthétique (Article L1243-7) : Reprise le 10 mars, surlendemain inclus : dernier jour le 12 mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementSalariéTemporairementAbsent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-03-12|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementSurlendemainExclu:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementSurlendemainExclu:
+  # Cas d'essai synthétique (Article L1243-7) : Surlendemain exclu : dernier jour la veille, 11 mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementSalariéTemporairementAbsent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainExclu
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-03-11|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementLectureAbsente:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementLectureAbsente:
+  # Cas d'essai synthétique (Article L1243-7) : Lecture du surlendemain non tranchée : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementSalariéTemporairementAbsent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Absent
+  assertion (cas.terme_reporté_au_plus_tard = (LectureÀQualifier))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAutreMotif:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAutreMotif:
+  # Cas d'essai synthétique (Article L1243-7) : Motif hors remplacement visé : report non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu AutreMotif
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAutreMotifSansDate:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAutreMotifSansDate:
+  # Cas d'essai synthétique (Article L1243-7) : Non-applicabilité établie décide même sans date de reprise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu AutreMotif
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Absent
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementMotifInconnu:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementMotifInconnu:
+  # Cas d'essai synthétique (Article L1243-7) : Motif non reçu : inconnu, jamais non applicable par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Absent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (MotifInconnu))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementContratSuspendu:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementContratSuspendu:
+  # Cas d'essai synthétique (Article L1243-7) : Remplacement d'un salarié dont le contrat est suspendu : report ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementContratDeTravailSuspendu
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-03-12|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementRemplacement4L12422:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementRemplacement4L12422:
+  # Cas d'essai synthétique (Article L1243-7) : Remplacement au titre du 4° de L.1242-2 : report ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementAuTitreDuL1242_2_4
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-03-12|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementRemplacement5L12422:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementRemplacement5L12422:
+  # Cas d'essai synthétique (Article L1243-7) : Remplacement au titre du 5° de L.1242-2 : report ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementAuTitreDuL1242_2_5
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-03-12|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementRepriseInconnue:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementRepriseInconnue:
+  # Cas d'essai synthétique (Article L1243-7) : Date de reprise non reçue : impossible de fixer le dernier jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementSalariéTemporairementAbsent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Absent
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DateDeRepriseInconnue))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementRepriseFinDeMois:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementRepriseFinDeMois:
+  # Cas d'essai synthétique (Article L1243-7) : Reprise le 30 janvier : surlendemain le 1er février, aucune règle de fin de mois ajoutée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementSalariéTemporairementAbsent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-01-30|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-02-01|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementReprise28FevrierBissextile:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementReprise28FevrierBissextile:
+  # Cas d'essai synthétique (Article L1243-7) : Reprise le 28 février 2024 : surlendemain le 1er mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu RemplacementSalariéTemporairementAbsent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2024-02-28|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2024-03-01|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAveugleAbsentRepriseSurlendemainInclus:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAveugleAbsentRepriseSurlendemainInclus:
+  # Cas d'essai synthétique (Article L1243-7) : Pour un motif visé et une reprise le 10 mars, le surlendemain est le 12 mars; selon cette lecture, le report est possible jusqu'à ce jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu MotifDuCDDReportL1243_7.RemplacementSalariéTemporairementAbsent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu LectureDuSurlendemainL1243_7.SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-03-12|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAveugleSurlendemainExclu:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAveugleSurlendemainExclu:
+  # Cas d'essai synthétique (Article L1243-7) : Avec la lecture excluant le surlendemain, le dernier jour possible est la veille de celui-ci, le 11 mars.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu MotifDuCDDReportL1243_7.RemplacementContratDeTravailSuspendu
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu LectureDuSurlendemainL1243_7.SurlendemainExclu
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-03-11|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAveugleLectureNonChoisie:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAveugleLectureNonChoisie:
+  # Cas d'essai synthétique (Article L1243-7) : Le texte ne précise pas si le surlendemain lui-même est compris; sans lecture choisie la date limite reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu MotifDuCDDReportL1243_7.RemplacementAuTitreDuL1242_2_4
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Absent
+  assertion (cas.terme_reporté_au_plus_tard = (LectureÀQualifier))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAveugleRepriseAvantFinDeMois:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAveugleRepriseAvantFinDeMois:
+  # Cas d'essai synthétique (Article L1243-7) : Le surlendemain d'une reprise le 30 avril est le 2 mai; l'article ne prévoit pas un rabattement en fin de mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu MotifDuCDDReportL1243_7.RemplacementAuTitreDuL1242_2_5
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-04-30|
+  définition cas.appréciation_lecture_du_surlendemain égal à Présent contenu LectureDuSurlendemainL1243_7.SurlendemainInclus
+  assertion (cas.terme_reporté_au_plus_tard = (DernierJourPossible contenu |2026-05-02|))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAveugleMotifHorsListe:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAveugleMotifHorsListe:
+  # Cas d'essai synthétique (Article L1243-7) : L'article ne permet le report que pour les motifs de remplacement qu'il énumère; un autre motif est non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu MotifDuCDDReportL1243_7.AutreMotif
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Absent
+  assertion (cas.terme_reporté_au_plus_tard = (NonApplicable))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAveugleMotifInconnu:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAveugleMotifInconnu:
+  # Cas d'essai synthétique (Article L1243-7) : Sans connaître le motif du contrat, on ne peut savoir si le cas figure parmi ceux ouvrant le report.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Absent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Présent contenu |2026-03-10|
+  définition cas.appréciation_lecture_du_surlendemain égal à Absent
+  assertion (cas.terme_reporté_au_plus_tard = (MotifInconnu))
+
+#[test]
+déclaration champ d'application TestReportTermeCDDRemplacementAveugleDateDeRepriseInconnue:
+  cas champ d'application ReportTermeCDDRemplacement
+
+champ d'application TestReportTermeCDDRemplacementAveugleDateDeRepriseInconnue:
+  # Cas d'essai synthétique (Article L1243-7) : Pour un motif visé, sans date de reprise on ne peut calculer le surlendemain ni fixer la date limite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.motif_du_contrat égal à Présent contenu MotifDuCDDReportL1243_7.RemplacementSalariéTemporairementAbsent
+  définition cas.date_de_reprise_de_l_emploi_par_la_personne_remplacée égal à Absent
+  définition cas.appréciation_lecture_du_surlendemain égal à Absent
+  assertion (cas.terme_reporté_au_plus_tard = (DateDeRepriseInconnue))
+
+```

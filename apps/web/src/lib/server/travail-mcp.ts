@@ -80,6 +80,68 @@ const schemaAlerte = {
   additionalProperties: false,
 }
 
+const formulaire = {
+  type: 'object',
+  description: 'Le formulaire décrit dans la tâche.',
+  properties: {
+    genre: chaine('valeur_fixée, limite ou aucune'),
+    grandeur: chaine('Citation exacte'),
+    mesure: chaine('Citation exacte avec unité'),
+    sens: chaine('maximum ou minimum'),
+    conditions: { type: 'array', items: { type: 'string' } },
+    raison: chaine('Motif prévu par la tâche'),
+    segments: LISTE,
+    mesures: LISTE,
+    entrees: LISTE,
+    resultats: LISTE,
+    enumerations: LISTE,
+    structures: LISTE,
+    regles: LISTE,
+    assertions: {
+      type: 'array',
+      maxItems: 12,
+      items: {
+        type: 'object',
+        required: ['condition', 'citation'],
+        properties: {
+          condition: {
+            type: 'string',
+            maxLength: 1000,
+            description: 'Expression booléenne Catala sur les entrées, sans le mot assertion.',
+          },
+          citation: {
+            type: 'string',
+            minLength: 8,
+            maxLength: 1200,
+            description: 'Phrase exacte de la fiche ou de l’article.',
+          },
+        },
+      },
+    },
+    exemples: LISTE,
+    ambiguites: LISTE,
+    confirmations: { type: 'array', items: { type: 'string' } },
+    critiques: LISTE,
+    modifications: {
+      type: 'object',
+      description: 'Changements d’une fiche existante : remplacer, retirer, ajouter.',
+    },
+    lire_partie: {
+      type: 'integer',
+      description: 'Seul dans le formulaire : redemande une partie de la fiche que ton outil a coupée.',
+    },
+    codes_lus: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Codes écrits après chaque partie de la fiche, quand tu n’as trouvé aucun défaut.',
+    },
+    internes: LISTE,
+    tests: LISTE,
+    effets: LISTE,
+    alerte_fiche: schemaAlerte,
+  },
+}
+
 const tools = [
   {
     name: 'prendre_travail',
@@ -124,47 +186,7 @@ const tools = [
           description:
             'Facultatif : coût total en USD de ce bail, corrections et reprises comprises, fourni par ton client s’il connaît la facturation exacte. N’invente aucun montant ; ne donne jamais de secret.',
         },
-        formulaire: {
-          type: 'object',
-          description: 'Le formulaire décrit dans la tâche.',
-          properties: {
-            genre: chaine('valeur_fixée, limite ou aucune'),
-            grandeur: chaine('Citation exacte'),
-            mesure: chaine('Citation exacte avec unité'),
-            sens: chaine('maximum ou minimum'),
-            conditions: { type: 'array', items: { type: 'string' } },
-            raison: chaine('Motif prévu par la tâche'),
-            segments: LISTE,
-            mesures: LISTE,
-            entrees: LISTE,
-            resultats: LISTE,
-            enumerations: LISTE,
-            structures: LISTE,
-            regles: LISTE,
-            exemples: LISTE,
-            ambiguites: LISTE,
-            confirmations: { type: 'array', items: { type: 'string' } },
-            critiques: LISTE,
-            modifications: {
-              type: 'object',
-              description: 'Changements d’une fiche existante : remplacer, retirer, ajouter.',
-            },
-            lire_partie: {
-              type: 'integer',
-              description:
-                'Seul dans le formulaire : redemande une partie de la fiche que ton outil a coupée.',
-            },
-            codes_lus: {
-              type: 'array',
-              items: { type: 'string' },
-              description: 'Codes écrits après chaque partie de la fiche, quand tu n’as trouvé aucun défaut.',
-            },
-            internes: LISTE,
-            tests: LISTE,
-            effets: LISTE,
-            alerte_fiche: schemaAlerte,
-          },
-        },
+        formulaire,
       },
       required: ['bail', 'formulaire'],
     },
@@ -175,6 +197,7 @@ const tools = [
       'Vérifie à sec un formulaire complet pour une version LEGI, sans bail, sans dépôt, sans essai. Omettre formulaire pour recevoir la déclaration technique, un squelette si possible et les tests publiés de reprise (traducteur uniquement).',
     inputSchema: {
       type: 'object',
+      additionalProperties: false,
       properties: {
         legiarti: chaine('Identifiant exact LEGIARTI.'),
         role: { type: 'string', enum: ['classer', 'analyser', 'traduire', 'tester'] },
@@ -186,27 +209,7 @@ const tools = [
           },
           required: ['texte'],
         },
-        formulaire: {
-          type: 'object',
-          description:
-            'Mêmes champs que deposer_travail ; formulaire complet, sans critiques ni modifications.',
-          properties: {
-            segments: LISTE,
-            mesures: LISTE,
-            entrees: LISTE,
-            resultats: LISTE,
-            enumerations: LISTE,
-            structures: LISTE,
-            regles: LISTE,
-            exemples: LISTE,
-            ambiguites: LISTE,
-            confirmations: { type: 'array', items: { type: 'string' } },
-            internes: LISTE,
-            tests: LISTE,
-            effets: LISTE,
-            alerte_fiche: schemaAlerte,
-          },
-        },
+        formulaire,
         debut_tests: {
           type: 'integer',
           minimum: 0,

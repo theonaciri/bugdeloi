@@ -1,0 +1,329 @@
+#### Article L2353-29|LEGIARTI000006902276
+
+Si une seule forme de participation existe au sein des sociétés participantes, ce système est appliqué à la société européenne en retenant pour sa mise en place la proportion ou, selon le cas, le nombre le plus élevé de membres concernés par les droits à participation au sein de l'organe d'administration ou de surveillance. Si plusieurs formes de participation existent au sein des sociétés participantes, le groupe spécial de négociation détermine laquelle de ces formes est instaurée dans la société européenne.
+
+Interface `ParticipationL2353_29@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration structure ParticipationL2353_29ParticipationNationale:
+  donnée forme contenu entier
+  donnée nombre_de_membres_de_l_organe contenu entier
+  donnée nombre_de_membres_concernés contenu entier
+
+déclaration énumération ParticipationL2353_29FormesPrésentes:
+  -- AucuneForme
+  -- UneSeuleForme
+  -- PlusieursFormes
+
+déclaration énumération ParticipationL2353_29LectureDuNiveau:
+  -- ParProportion
+  -- ParNombre
+
+déclaration énumération ParticipationL2353_29FormeInstaurée:
+  -- AucuneFormeInstaurée
+  -- FormeUnique contenu entier
+  -- FormeDéterminée contenu entier
+  -- FormeÀDéterminerParLeGroupeSpécialDeNégociation
+
+déclaration énumération ParticipationL2353_29NiveauRetenu:
+  -- AucunNiveau
+  -- NiveauÀQualifier
+  -- NiveauParProportion contenu décimal
+  -- NiveauParNombre contenu entier
+
+déclaration champ d'application ParticipationL2353_29:
+  entrée date_d_application contenu date
+  entrée participations_nationales contenu liste de ParticipationL2353_29ParticipationNationale
+  entrée appréciation_lecture_du_selon_le_cas contenu ParticipationL2353_29LectureDuNiveau
+  entrée appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation contenu optionnel de entier
+  résultat formes_présentes contenu ParticipationL2353_29FormesPrésentes
+  résultat forme_instaurée contenu ParticipationL2353_29FormeInstaurée
+  résultat proportion_la_plus_élevée contenu optionnel de décimal
+  résultat nombre_le_plus_élevé contenu optionnel de entier
+  résultat niveau_retenu contenu ParticipationL2353_29NiveauRetenu
+  interne première_forme contenu optionnel de entier
+  interne plusieurs_formes contenu booléen
+  interne sociétés_au_nombre_maximal contenu liste de ParticipationL2353_29ParticipationNationale
+  interne sociétés_à_la_proportion_maximale contenu liste de ParticipationL2353_29ParticipationNationale
+
+champ d'application ParticipationL2353_29:
+  # Article L2353-29, LEGIARTI000006902276 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2353-29, fiche d’analyse, cohérence des entrées : au moins un membre par organe.
+  assertion pour tout participation parmi participations_nationales on a
+    participation.nombre_de_membres_de_l_organe >= 1
+
+  # Article L2353-29, fiche d’analyse, cohérence des entrées : les membres concernés forment un sous-ensemble.
+  assertion pour tout participation parmi participations_nationales on a
+    participation.nombre_de_membres_concernés >= 0
+
+  # Article L2353-29, fiche d’analyse, cohérence des entrées : effectif concerné limité à celui de l’organe.
+  assertion pour tout participation parmi participations_nationales on a
+    participation.nombre_de_membres_concernés <= participation.nombre_de_membres_de_l_organe
+
+  # Article L2353-29, A1 : Forme de la première société participante, référence pour savoir si une seule forme existe.
+  définition première_forme égal à
+    selon (Liste.premier_élément de participations_nationales) sous forme
+    -- Présent contenu société : Présent contenu société.forme
+    -- Absent : Absent
+
+  # Article L2353-29, A2 : Plusieurs formes existent si une société porte une forme différente de la première.
+  définition plusieurs_formes égal à
+    existe société parmi participations_nationales tel que
+      (selon première_forme sous forme
+       -- Présent contenu forme_référence : non (société.forme = forme_référence)
+       -- Absent : faux)
+
+  # Article L2353-29, A1, A2 : Aucune société : aucune forme ; formes différentes : plusieurs ; sinon une seule forme.
+  définition formes_présentes égal à
+    si nombre de participations_nationales = 0 alors AucuneForme
+    sinon si plusieurs_formes alors PlusieursFormes
+    sinon UneSeuleForme
+
+  # Article L2353-29, A1 : Sociétés dont le nombre de membres concernés est au moins celui de toutes les autres : ce sont les maxima en nombre.
+  définition sociétés_au_nombre_maximal égal à
+    liste de société parmi participations_nationales tel que
+      pour tout autre parmi participations_nationales on a société.nombre_de_membres_concernés >= autre.nombre_de_membres_concernés
+
+  # Article L2353-29, A1 : Sociétés dont la proportion de membres concernés est au moins celle de toutes les autres, comparée par produits croisés pour éviter tout arrondi.
+  définition sociétés_à_la_proportion_maximale égal à
+    liste de société parmi participations_nationales tel que
+      pour tout autre parmi participations_nationales on a société.nombre_de_membres_concernés * autre.nombre_de_membres_de_l_organe >= autre.nombre_de_membres_concernés * société.nombre_de_membres_de_l_organe
+
+  # Article L2353-29, A1 : Nombre le plus élevé de membres concernés ; absent si aucune société.
+  définition nombre_le_plus_élevé égal à
+    selon (Liste.premier_élément de sociétés_au_nombre_maximal) sous forme
+    -- Présent contenu société : Présent contenu société.nombre_de_membres_concernés
+    -- Absent : Absent
+
+  # Article L2353-29, A1 : Proportion la plus élevée de membres concernés ; absente si aucune société.
+  définition proportion_la_plus_élevée égal à
+    selon (Liste.premier_élément de sociétés_à_la_proportion_maximale) sous forme
+    -- Présent contenu société : Présent contenu (décimal de société.nombre_de_membres_concernés / décimal de société.nombre_de_membres_de_l_organe)
+    -- Absent : Absent
+
+  # Article L2353-29, A1, A2 : Une seule forme : elle est instaurée. Plusieurs formes : celle que détermine le groupe spécial de négociation, à déterminer tant qu'il n'a pas statué. Aucune forme : aucune instaurée.
+  définition forme_instaurée égal à
+    selon formes_présentes sous forme
+    -- AucuneForme : AucuneFormeInstaurée
+    -- UneSeuleForme :
+      (selon première_forme sous forme
+       -- Présent contenu forme_unique : FormeUnique contenu forme_unique
+       -- Absent : AucuneFormeInstaurée)
+    -- PlusieursFormes :
+      (selon appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation sous forme
+       -- Présent contenu forme_choisie : FormeDéterminée contenu forme_choisie
+       -- Absent : FormeÀDéterminerParLeGroupeSpécialDeNégociation)
+
+  # Article L2353-29, A1, A2 : Niveau retenu selon la lecture du « selon le cas » quand une seule forme existe ; à qualifier si plusieurs formes, aucun niveau si aucune.
+  définition niveau_retenu égal à
+    selon formes_présentes sous forme
+    -- AucuneForme : AucunNiveau
+    -- PlusieursFormes : NiveauÀQualifier
+    -- UneSeuleForme :
+      (selon appréciation_lecture_du_selon_le_cas sous forme
+       -- ParProportion :
+         (selon proportion_la_plus_élevée sous forme
+          -- Présent contenu proportion : NiveauParProportion contenu proportion
+          -- Absent : NiveauÀQualifier)
+       -- ParNombre :
+         (selon nombre_le_plus_élevé sous forme
+          -- Présent contenu nombre_retenu : NiveauParNombre contenu nombre_retenu
+          -- Absent : NiveauÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationL2353_29AucuneSociété:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29AucuneSociété:
+  # Cas d'essai synthétique (Article L2353-29) : Liste vide : cas non prévu par le texte, aucune forme ni niveau inventés, maxima absents.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à []
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParProportion
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.niveau_retenu = (AucunNiveau))
+  assertion (cas.forme_instaurée = (AucuneFormeInstaurée))
+  assertion (cas.formes_présentes = (AucuneForme))
+  assertion (cas.nombre_le_plus_élevé = (Absent))
+  assertion (cas.proportion_la_plus_élevée = (Absent))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29UneSociétéProportion:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29UneSociétéProportion:
+  # Cas d'essai synthétique (Article L2353-29) : Une forme, 2 concernés sur 10 : proportion 0,2 retenue en lecture par proportion.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParProportion
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.niveau_retenu = (NiveauParProportion contenu 0,2))
+  assertion (cas.forme_instaurée = (FormeUnique contenu 7))
+  assertion (cas.formes_présentes = (UneSeuleForme))
+  assertion (cas.nombre_le_plus_élevé = (Présent contenu 2))
+  assertion (cas.proportion_la_plus_élevée = (Présent contenu 0,2))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29MêmeFormeTroisSociétésNombre:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29MêmeFormeTroisSociétésNombre:
+  # Cas d'essai synthétique (Article L2353-29) : Forme 7 partout : proportion max 3/12=0,25 mais nombre max 4 ; lecture par nombre retient 4.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }; ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 12 -- nombre_de_membres_concernés: 3 }; ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 20 -- nombre_de_membres_concernés: 4 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParNombre
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.niveau_retenu = (NiveauParNombre contenu 4))
+  assertion (cas.forme_instaurée = (FormeUnique contenu 7))
+  assertion (cas.formes_présentes = (UneSeuleForme))
+  assertion (cas.nombre_le_plus_élevé = (Présent contenu 4))
+  assertion (cas.proportion_la_plus_élevée = (Présent contenu 0,25))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29MêmeFormeTroisSociétésProportion:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29MêmeFormeTroisSociétésProportion:
+  # Cas d'essai synthétique (Article L2353-29) : Mêmes sociétés, lecture par proportion : 0,25, pas le nombre 4.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }; ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 12 -- nombre_de_membres_concernés: 3 }; ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 20 -- nombre_de_membres_concernés: 4 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParProportion
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.niveau_retenu = (NiveauParProportion contenu 0,25))
+  assertion (cas.forme_instaurée = (FormeUnique contenu 7))
+  assertion (cas.formes_présentes = (UneSeuleForme))
+  assertion (cas.nombre_le_plus_élevé = (Présent contenu 4))
+  assertion (cas.proportion_la_plus_élevée = (Présent contenu 0,25))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29PlusieursFormesSansDétermination:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29PlusieursFormesSansDétermination:
+  # Cas d'essai synthétique (Article L2353-29) : Formes 7 et 9 : au groupe spécial de déterminer ; niveau à qualifier dans cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }; ParticipationL2353_29ParticipationNationale { -- forme: 9 -- nombre_de_membres_de_l_organe: 12 -- nombre_de_membres_concernés: 3 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParProportion
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.niveau_retenu = (NiveauÀQualifier))
+  assertion (cas.forme_instaurée = (FormeÀDéterminerParLeGroupeSpécialDeNégociation))
+  assertion (cas.formes_présentes = (PlusieursFormes))
+  assertion (cas.nombre_le_plus_élevé = (Présent contenu 3))
+  assertion (cas.proportion_la_plus_élevée = (Présent contenu 0,25))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29PlusieursFormesDéterminée:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29PlusieursFormesDéterminée:
+  # Cas d'essai synthétique (Article L2353-29) : Le groupe spécial a déterminé la forme 9 : elle est instaurée, niveau toujours à qualifier ici.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }; ParticipationL2353_29ParticipationNationale { -- forme: 9 -- nombre_de_membres_de_l_organe: 12 -- nombre_de_membres_concernés: 3 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParNombre
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Présent contenu 9
+  assertion (cas.niveau_retenu = (NiveauÀQualifier))
+  assertion (cas.forme_instaurée = (FormeDéterminée contenu 9))
+  assertion (cas.formes_présentes = (PlusieursFormes))
+  assertion (cas.nombre_le_plus_élevé = (Présent contenu 3))
+  assertion (cas.proportion_la_plus_élevée = (Présent contenu 0,25))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29ProportionsÉgalesNombresDifférents:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29ProportionsÉgalesNombresDifférents:
+  # Cas d'essai synthétique (Article L2353-29) : 1/2 et 2/4 : même proportion maximale 0,5, nombre maximal 2.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 3 -- nombre_de_membres_de_l_organe: 2 -- nombre_de_membres_concernés: 1 }; ParticipationL2353_29ParticipationNationale { -- forme: 3 -- nombre_de_membres_de_l_organe: 4 -- nombre_de_membres_concernés: 2 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParProportion
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.niveau_retenu = (NiveauParProportion contenu 0,5))
+  assertion (cas.forme_instaurée = (FormeUnique contenu 3))
+  assertion (cas.formes_présentes = (UneSeuleForme))
+  assertion (cas.nombre_le_plus_élevé = (Présent contenu 2))
+  assertion (cas.proportion_la_plus_élevée = (Présent contenu 0,5))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationL2353_29AveugleFormeUniqueProportion:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29AveugleFormeUniqueProportion:
+  # Cas d'essai synthétique (Article L2353-29) : Une forme unique est instaurée; la plus forte proportion de membres concernés est 3 sur 12, soit 0,25.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }; ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 12 -- nombre_de_membres_concernés: 3 }; ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 20 -- nombre_de_membres_concernés: 4 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParProportion
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.formes_présentes = (UneSeuleForme))
+  assertion (cas.forme_instaurée = (FormeUnique contenu 7))
+  assertion (cas.proportion_la_plus_élevée = (Présent contenu 0,25))
+  assertion (cas.nombre_le_plus_élevé = (Présent contenu 4))
+  assertion (cas.niveau_retenu = (NiveauParProportion contenu 0,25))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29AveugleFormeUniqueNombre:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29AveugleFormeUniqueNombre:
+  # Cas d'essai synthétique (Article L2353-29) : Avec la lecture par nombre, on retient le plus grand effectif concerné, quatre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }; ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 12 -- nombre_de_membres_concernés: 3 }; ParticipationL2353_29ParticipationNationale { -- forme: 7 -- nombre_de_membres_de_l_organe: 20 -- nombre_de_membres_concernés: 4 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParNombre
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.formes_présentes = (UneSeuleForme))
+  assertion (cas.forme_instaurée = (FormeUnique contenu 7))
+  assertion (cas.nombre_le_plus_élevé = (Présent contenu 4))
+  assertion (cas.niveau_retenu = (NiveauParNombre contenu 4))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29AveuglePlusieursFormeChoisie:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29AveuglePlusieursFormeChoisie:
+  # Cas d'essai synthétique (Article L2353-29) : Quand plusieurs formes de participation existent, le groupe spécial détermine laquelle est instaurée; ici il choisit la forme 2.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 1 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }; ParticipationL2353_29ParticipationNationale { -- forme: 2 -- nombre_de_membres_de_l_organe: 12 -- nombre_de_membres_concernés: 3 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParNombre
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Présent contenu 2
+  assertion (cas.formes_présentes = (PlusieursFormes))
+  assertion (cas.forme_instaurée = (FormeDéterminée contenu 2))
+  assertion (cas.niveau_retenu = (NiveauÀQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29AveugleFormeMultipleSansChoix:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29AveugleFormeMultipleSansChoix:
+  # Cas d'essai synthétique (Article L2353-29) : Avec plusieurs formes, l’article charge le groupe spécial de choisir; tant qu’il n’a pas déterminé la forme, la sortie indique ce rôle.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à [ParticipationL2353_29ParticipationNationale { -- forme: 1 -- nombre_de_membres_de_l_organe: 10 -- nombre_de_membres_concernés: 2 }; ParticipationL2353_29ParticipationNationale { -- forme: 2 -- nombre_de_membres_de_l_organe: 12 -- nombre_de_membres_concernés: 3 }]
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParProportion
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.formes_présentes = (PlusieursFormes))
+  assertion (cas.forme_instaurée = (FormeÀDéterminerParLeGroupeSpécialDeNégociation))
+  assertion (cas.niveau_retenu = (NiveauÀQualifier))
+
+#[test]
+déclaration champ d'application TestParticipationL2353_29AveugleAucuneParticipation:
+  cas champ d'application ParticipationL2353_29
+
+champ d'application TestParticipationL2353_29AveugleAucuneParticipation:
+  # Cas d'essai synthétique (Article L2353-29) : Avec une liste vide, aucune forme n’existe et aucune forme ni aucun niveau ne peut être instauré.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.participations_nationales égal à []
+  définition cas.appréciation_lecture_du_selon_le_cas égal à ParNombre
+  définition cas.appréciation_forme_déterminée_par_le_groupe_spécial_de_négociation égal à Absent
+  assertion (cas.formes_présentes = (AucuneForme))
+  assertion (cas.forme_instaurée = (AucuneFormeInstaurée))
+  assertion (cas.proportion_la_plus_élevée = (Absent))
+  assertion (cas.nombre_le_plus_élevé = (Absent))
+  assertion (cas.niveau_retenu = (AucunNiveau))
+
+```

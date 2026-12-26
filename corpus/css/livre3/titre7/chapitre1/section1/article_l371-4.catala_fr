@@ -1,0 +1,363 @@
+#### Article L371-4|LEGIARTI000006742718
+
+L'assuré titulaire d'une rente allouée en vertu de la législation sur les accidents du travail et les maladies professionnelles, dont l'état d'invalidité subit à la suite de maladie ou d'accident une aggravation non susceptible d'être indemnisée par application de ladite législation, peut prétendre au bénéfice de l'assurance invalidité si le degré total d'incapacité est au moins égal à un taux déterminé. Dans ce cas, la pension d'assurance est liquidée comme il est prévu au chapitre 1er du titre IV du présent livre, indépendamment de la rente d'accident. Toutefois, le montant minimum prévu à l'article L. 341-5 est applicable au total de la rente d'accident et de la pension d'assurance. Ce total ne peut, en aucun cas, excéder le salaire perçu par un travailleur valide de la même catégorie professionnelle.
+
+Interface `AggravationRenteAccidentInvalidite@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration énumération AggravationRenteAccidentInvaliditeIssue:
+  -- HorsChamp
+  -- DroitNonOuvert
+  -- DroitOuvert
+
+déclaration champ d'application AggravationRenteAccidentInvalidite:
+  entrée date_d_application contenu date
+  entrée titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle contenu booléen
+  entrée aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail contenu booléen
+  entrée taux_d_incapacité_total contenu décimal
+  entrée taux_déterminé_par_la_réglementation contenu décimal
+  entrée pension_d_assurance_invalidité_liquidée contenu argent
+  entrée rente_d_accident_du_travail contenu argent
+  entrée minimum_de_l_article_L_341_5 contenu argent
+  entrée salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle contenu argent
+  résultat issue contenu AggravationRenteAccidentInvaliditeIssue
+  résultat total_de_la_rente_et_de_la_pension contenu optionnel de argent
+  résultat total_après_application_du_minimum contenu optionnel de argent
+  résultat total_après_plafonnement contenu optionnel de argent
+  interne droit_ouvert contenu booléen
+  interne total_valeur contenu argent
+  interne total_minimum_valeur contenu argent
+
+champ d'application AggravationRenteAccidentInvalidite:
+  # Article L371-4, LEGIARTI000006742718 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article L371-4, A1.1 : Rente, aggravation non indemnisable et incapacité au moins au taux déterminé.
+  définition droit_ouvert égal à
+    titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle et aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail et taux_d_incapacité_total >= taux_déterminé_par_la_réglementation
+
+  # Article L371-4, A2.1 : Total de la rente d'accident et de la pension d'assurance.
+  définition total_valeur égal à
+    rente_d_accident_du_travail + pension_d_assurance_invalidité_liquidée
+
+  # Article L371-4, A2.1 : Total porté au minimum de l'article L. 341-5 si inférieur.
+  définition total_minimum_valeur égal à
+    si total_valeur >= minimum_de_l_article_L_341_5 alors total_valeur sinon minimum_de_l_article_L_341_5
+
+  # Article L371-4, A1.1 : Hors champ sans rente, droit ouvert ou non selon les conditions.
+  définition issue égal à
+    si non titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle alors HorsChamp sinon si droit_ouvert alors DroitOuvert sinon DroitNonOuvert
+
+  # Article L371-4, A2.1 : Total si droit ouvert, absent sinon.
+  définition total_de_la_rente_et_de_la_pension égal à
+    si droit_ouvert alors Présent contenu total_valeur sinon Absent
+
+  # Article L371-4, A2.1 : Total après minimum si droit ouvert, absent sinon.
+  définition total_après_application_du_minimum égal à
+    si droit_ouvert alors Présent contenu total_minimum_valeur sinon Absent
+
+  # Article L371-4, A2.2 : Total plafonné au salaire du travailleur valide, en aucun cas dépassé.
+  définition total_après_plafonnement égal à
+    si droit_ouvert alors Présent contenu (si total_minimum_valeur <= salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle alors total_minimum_valeur sinon salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle) sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeDroitOuvertMinimumApplicable:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeDroitOuvertMinimumApplicable:
+  # Cas d'essai synthétique (Article L371-4) : Total 800 porté au minimum 900, sous le plafond.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,7
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,66
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 500,00€
+  définition cas.rente_d_accident_du_travail égal à 300,00€
+  définition cas.minimum_de_l_article_L_341_5 égal à 900,00€
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 2000,00€
+  assertion (cas.issue = (DroitOuvert))
+  assertion (cas.total_après_plafonnement = (Présent contenu 900,00€))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Présent contenu 800,00€))
+  assertion (cas.total_après_application_du_minimum = (Présent contenu 900,00€))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeBorneDuTauxExactement:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeBorneDuTauxExactement:
+  # Cas d'essai synthétique (Article L371-4) : Incapacité égale au taux déterminé : droit ouvert.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,66
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,66
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 500,00€
+  définition cas.rente_d_accident_du_travail égal à 300,00€
+  définition cas.minimum_de_l_article_L_341_5 égal à 900,00€
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 2000,00€
+  assertion (cas.issue = (DroitOuvert))
+  assertion (cas.total_après_plafonnement = (Présent contenu 900,00€))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Présent contenu 800,00€))
+  assertion (cas.total_après_application_du_minimum = (Présent contenu 900,00€))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeIncapacitéSousLeTaux:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeIncapacitéSousLeTaux:
+  # Cas d'essai synthétique (Article L371-4) : Droit non ouvert, montants absents.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,6
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,66
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 500,00€
+  définition cas.rente_d_accident_du_travail égal à 300,00€
+  définition cas.minimum_de_l_article_L_341_5 égal à 900,00€
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 2000,00€
+  assertion (cas.issue = (DroitNonOuvert))
+  assertion (cas.total_après_plafonnement = (Absent))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Absent))
+  assertion (cas.total_après_application_du_minimum = (Absent))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeAggravationIndemnisable:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeAggravationIndemnisable:
+  # Cas d'essai synthétique (Article L371-4) : Condition d'aggravation non indemnisable absente : droit non ouvert.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à faux
+  définition cas.taux_d_incapacité_total égal à 0,7
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,66
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 500,00€
+  définition cas.rente_d_accident_du_travail égal à 300,00€
+  définition cas.minimum_de_l_article_L_341_5 égal à 900,00€
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 2000,00€
+  assertion (cas.issue = (DroitNonOuvert))
+  assertion (cas.total_après_plafonnement = (Absent))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Absent))
+  assertion (cas.total_après_application_du_minimum = (Absent))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeSansRenteDAccident:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeSansRenteDAccident:
+  # Cas d'essai synthétique (Article L371-4) : Hors champ.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à faux
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,7
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,66
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 500,00€
+  définition cas.rente_d_accident_du_travail égal à 300,00€
+  définition cas.minimum_de_l_article_L_341_5 égal à 900,00€
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 2000,00€
+  assertion (cas.issue = (HorsChamp))
+  assertion (cas.total_après_plafonnement = (Absent))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Absent))
+  assertion (cas.total_après_application_du_minimum = (Absent))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditePlafondAuSalaireValide:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditePlafondAuSalaireValide:
+  # Cas d'essai synthétique (Article L371-4) : Total 800, minimum 900, salaire 850 : plafond l'emporte.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,7
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,66
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 500,00€
+  définition cas.rente_d_accident_du_travail égal à 300,00€
+  définition cas.minimum_de_l_article_L_341_5 égal à 900,00€
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 850,00€
+  assertion (cas.issue = (DroitOuvert))
+  assertion (cas.total_après_plafonnement = (Présent contenu 850,00€))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Présent contenu 800,00€))
+  assertion (cas.total_après_application_du_minimum = (Présent contenu 900,00€))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeTotalAuDessusDuMinimum:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeTotalAuDessusDuMinimum:
+  # Cas d'essai synthétique (Article L371-4) : Total 1500 au-dessus du minimum 900, sous plafond 2000.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,7
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,66
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 1200,00€
+  définition cas.rente_d_accident_du_travail égal à 300,00€
+  définition cas.minimum_de_l_article_L_341_5 égal à 900,00€
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 2000,00€
+  assertion (cas.issue = (DroitOuvert))
+  assertion (cas.total_après_plafonnement = (Présent contenu 1500,00€))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Présent contenu 1500,00€))
+  assertion (cas.total_après_application_du_minimum = (Présent contenu 1500,00€))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeTotalAuDessusDuPlafond:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeTotalAuDessusDuPlafond:
+  # Cas d'essai synthétique (Article L371-4) : Total 2500 plafonné à 2000.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,7
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,66
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 2200,00€
+  définition cas.rente_d_accident_du_travail égal à 300,00€
+  définition cas.minimum_de_l_article_L_341_5 égal à 900,00€
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 2000,00€
+  assertion (cas.issue = (DroitOuvert))
+  assertion (cas.total_après_plafonnement = (Présent contenu 2000,00€))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Présent contenu 2500,00€))
+  assertion (cas.total_après_application_du_minimum = (Présent contenu 2500,00€))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeAveugleDroitOuvertTotal:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeAveugleDroitOuvertTotal:
+  # Cas d'essai synthétique (Article L371-4) : Avec rente, aggravation non indemnisable et incapacité au seuil, le droit est ouvert; la somme est 800 €, relevée au minimum de 900 € puis plafonnée à 850 €.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,50
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,50
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 300 €
+  définition cas.rente_d_accident_du_travail égal à 500 €
+  définition cas.minimum_de_l_article_L_341_5 égal à 900 €
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 850 €
+  assertion (cas.issue = (DroitOuvert))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Présent contenu 800 €))
+  assertion (cas.total_après_application_du_minimum = (Présent contenu 900 €))
+  assertion (cas.total_après_plafonnement = (Présent contenu 850 €))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeAveugleIncapacitéJusteSousTaux:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeAveugleIncapacitéJusteSousTaux:
+  # Cas d'essai synthétique (Article L371-4) : Un taux total inférieur au taux réglementaire n’atteint pas la condition minimale.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,49
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,50
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 300 €
+  définition cas.rente_d_accident_du_travail égal à 500 €
+  définition cas.minimum_de_l_article_L_341_5 égal à 700 €
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 1000 €
+  assertion (cas.issue = (DroitNonOuvert))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Absent))
+  assertion (cas.total_après_application_du_minimum = (Absent))
+  assertion (cas.total_après_plafonnement = (Absent))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeAveugleIncapacitéAuTaux:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeAveugleIncapacitéAuTaux:
+  # Cas d'essai synthétique (Article L371-4) : La condition est satisfaite lorsque le degré total est exactement égal au taux déterminé.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,50
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,50
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 300 €
+  définition cas.rente_d_accident_du_travail égal à 500 €
+  définition cas.minimum_de_l_article_L_341_5 égal à 700 €
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 1000 €
+  assertion (cas.issue = (DroitOuvert))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Présent contenu 800 €))
+  assertion (cas.total_après_application_du_minimum = (Présent contenu 800 €))
+  assertion (cas.total_après_plafonnement = (Présent contenu 800 €))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeAveugleIncapacitéAuDessusTaux:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeAveugleIncapacitéAuDessusTaux:
+  # Cas d'essai synthétique (Article L371-4) : Un degré total supérieur au taux déterminé satisfait la condition.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,51
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,50
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 300 €
+  définition cas.rente_d_accident_du_travail égal à 500 €
+  définition cas.minimum_de_l_article_L_341_5 égal à 700 €
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 1000 €
+  assertion (cas.issue = (DroitOuvert))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeAveugleAggravationIndemnisable:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeAveugleAggravationIndemnisable:
+  # Cas d'essai synthétique (Article L371-4) : Si l’aggravation peut être indemnisée par la législation AT/MP, le droit décrit par cet article n’est pas ouvert.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à faux
+  définition cas.taux_d_incapacité_total égal à 0,60
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,50
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 300 €
+  définition cas.rente_d_accident_du_travail égal à 500 €
+  définition cas.minimum_de_l_article_L_341_5 égal à 700 €
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 1000 €
+  assertion (cas.issue = (DroitNonOuvert))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Absent))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeAveugleSansRenteHorsChamp:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeAveugleSansRenteHorsChamp:
+  # Cas d'essai synthétique (Article L371-4) : L’article concerne l’assuré titulaire d’une rente; sans ce statut, la situation est hors champ.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à faux
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,60
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,50
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 300 €
+  définition cas.rente_d_accident_du_travail égal à 500 €
+  définition cas.minimum_de_l_article_L_341_5 égal à 700 €
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 1000 €
+  assertion (cas.issue = (HorsChamp))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Absent))
+
+#[test]
+déclaration champ d'application TestAggravationRenteAccidentInvaliditeAveugleSansMinimumSupérieur:
+  cas champ d'application AggravationRenteAccidentInvalidite
+
+champ d'application TestAggravationRenteAccidentInvaliditeAveugleSansMinimumSupérieur:
+  # Cas d'essai synthétique (Article L371-4) : Quand la somme est déjà supérieure au minimum, le minimum ne la réduit pas; le salaire plafonne ensuite.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.titulaire_d_une_rente_d_accident_du_travail_ou_de_maladie_professionnelle égal à vrai
+  définition cas.aggravation_non_indemnisable_par_la_législation_sur_les_accidents_du_travail égal à vrai
+  définition cas.taux_d_incapacité_total égal à 0,60
+  définition cas.taux_déterminé_par_la_réglementation égal à 0,50
+  définition cas.pension_d_assurance_invalidité_liquidée égal à 600 €
+  définition cas.rente_d_accident_du_travail égal à 500 €
+  définition cas.minimum_de_l_article_L_341_5 égal à 900 €
+  définition cas.salaire_d_un_travailleur_valide_de_la_même_catégorie_professionnelle égal à 1000 €
+  assertion (cas.issue = (DroitOuvert))
+  assertion (cas.total_de_la_rente_et_de_la_pension = (Présent contenu 1100 €))
+  assertion (cas.total_après_application_du_minimum = (Présent contenu 1100 €))
+  assertion (cas.total_après_plafonnement = (Présent contenu 1000 €))
+
+```

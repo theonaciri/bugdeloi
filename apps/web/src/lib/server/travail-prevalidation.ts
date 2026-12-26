@@ -2,13 +2,11 @@
 import {
   type ArticleSource,
   controler,
-  controlerClassement,
   decouper,
   type Erreur,
   lireAlerteContrat,
   lireFormulaire,
   relever,
-  sansInterface,
 } from '@bugdeloi/core/fiche'
 import { LEGIARTI_RE, sha256Hex } from '@bugdeloi/core/legi'
 import {
@@ -22,7 +20,7 @@ import {
 } from '@bugdeloi/core/traduction'
 import type { Db } from '@bugdeloi/db'
 import { compiledCorpusArticles, frozenInterfaces } from './interfaces.ts'
-import { lireArticle } from './travail.ts'
+import { controlerTri, lireArticle } from './travail.ts'
 import {
   type Contrat,
   compilerPrevalidation,
@@ -107,6 +105,13 @@ export async function prevaliderTravail(database: Db, args: Record<string, unkno
       'PREVALIDATION_PARAMETRES',
       'Indique le LEGIARTI exact et role : classer, analyser, traduire ou tester.',
     )
+  if (
+    Object.keys(args).some(
+      (k) =>
+        !['legiarti', 'role', 'formulaire', 'version', 'compiler', 'debut_tests', 'limite_tests'].includes(k),
+    )
+  )
+    return erreur('PREVALIDATION_PARAMETRES', 'Paramètre de prévalidation inconnu.')
   if (args.compiler !== undefined && typeof args.compiler !== 'boolean')
     return erreur('PREVALIDATION_PARAMETRES', 'compiler est un booléen facultatif.')
   if (args.compiler === true && role !== 'traduire')
@@ -281,31 +286,22 @@ async function verifier(
       }
     traduction = accorder(lireTraduction(form), contrat.declaration)
     erreurs = [
-      ...controlerTraduction(traduction, contrat.declaration, segments, mesures, role === 'tester', source),
+      ...controlerTraduction(
+        traduction,
+        contrat.declaration,
+        segments,
+        mesures,
+        role === 'tester',
+        source,
+        contrat.analyse,
+        source.text,
+      ),
       ...(role === 'traduire' ? testsPerdus(traduction, tests) : []),
     ]
   } else {
     const analyse = lireFormulaire(form)
-    if (role === 'classer') {
-      const tri = lireFormulaire({
-        segments: analyse.segments,
-        mesures: analyse.mesures,
-        confirmations: analyse.confirmations,
-        effets: analyse.effets,
-        exemples: analyse.exemples,
-      })
-      const doubles = [tri.segments, tri.mesures].flatMap((l) =>
-        l.map((e) => e.id).filter((id, i, tous) => tous.indexOf(id) !== i),
-      )
-      erreurs = doubles.length
-        ? [
-            {
-              code: 'ELEMENT_DOUBLE',
-              message: `Garde une seule ligne pour ${[...new Set(doubles)].join(', ')}.`,
-            },
-          ]
-        : (sansInterface(tri) ? controler : controlerClassement)(tri, segments, mesures)
-    } else erreurs = controler(analyse, segments, mesures)
+    if (role === 'classer') erreurs = controlerTri(source, form).erreurs
+    else erreurs = controler(analyse, segments, mesures)
   }
   if (erreurs.length)
     return {

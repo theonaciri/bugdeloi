@@ -436,6 +436,7 @@ export function texteTraduction(
       : [
           'RÉPONDS en appelant deposer_travail avec deux paramètres, "bail" et "formulaire" (un objet JSON). Le serveur assemble, compile et lance les tests, puis te rend les erreurs :',
           '- internes : tes variables de calcul, nom en minuscules et type Catala.',
+          '- assertions (facultatif, requis si la fiche le demande) : au plus 12 objets {"condition":"fin >= début","citation":"<phrase exacte de la fiche ou du texte>"}. Une ligne par valeur, condition booléenne Catala sur les entrées seules (1 000 caractères maximum), citation de 8 à 1 200 caractères. Le serveur ajoute le mot assertion et les bornes de version. N’invente aucune borne.',
           '- regles : segments, sens (ce que le texte impose) et code. Le code commence par « définition nom égal à » ; ni déclaration, ni « champ d’application », ni assertion.',
           '  Définis chaque résultat une seule fois, dans tous les cas. Une exception du texte s’écrit « exception définition nom sous condition … conséquence égal à … ».',
           '  Suis la « Lecture des règles » de l’analyse quand elle est écrite : hors champ établi, puis réponse certaine, puis « donnée manquante », puis « à qualifier ». Écris un test pour chaque témoin qui a un équivalent dans cet article :',

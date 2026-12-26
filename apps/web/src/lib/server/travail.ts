@@ -320,6 +320,16 @@ const EXEMPLE = `{
   "ambiguites": [], "confirmations": []
 }`
 
+/**
+ * Texte qui punit un comportement (#1463). Seul un verbe qui punit compte : la peine d'emprisonnement qu'un juge suspend, le
+ * tribunal compétent et la sanction administrative ne punissent rien par eux-mêmes. La consigne reste conditionnelle, car ce
+ * repérage n'est qu'un indice.
+ */
+const PENAL =
+  /(?<![\p{L}])(?:punie?s?|passibles?(?=\s+(?:de |des |d['’]))|encour(?:t|ent|ir|ues?)\s+(?:\p{L}+\s+)?peines?)(?![\p{L}])(?![^.;]{0,80}(?:administrative|disciplinaire|fiscale|contractuelle))/iu
+const CONSIGNE_PENALE =
+  '- PÉNAL : si ce texte punit lui-même un comportement, il en décrit souvent les seuls faits matériels ; l’intention et les causes d’irresponsabilité relèvent d’autres textes. Nomme les résultats par ce que l’article établit (« faits_décrits_réunis », « peine_prévue_par_le_texte »), jamais « infraction constituée » ni la peine d’une personne. Si le texte pose lui-même l’intention (« sciemment »), reçois-la comme entrée ; sinon ne l’ajoute pas, et dis dans « sens » que le résultat n’en dit rien.'
+
 export function texteTache(
   source: ArticleSource,
   consignes: Consigne[],
@@ -355,6 +365,7 @@ export function texteTache(
     '- entrees et resultats : nom, type, sens. Types : booléen, argent, entier, décimal, date, durée, fait_date, « liste TYPE », ou un type que tu déclares.',
     '  Une date est un jour civil, et une durée Catala ne représente que jour, mois, an. Pour les heures, minutes, secondes, reçois une quantité exacte (entier ou décimal) avec une unité fixe documentée ; ou des instants sur une échelle commune. Ne divise jamais silencieusement des heures par 24 et ne remplace pas un délai de 24 h par une date : distingue deux événements du même jour à des heures opposées et teste la borne exacte. S’il manque l’heure, rends donnée manquante ou à qualifier selon le texte.',
     '  fait_date = un événement daté : il gère seul quatre états, à traiter tous dans les règles : accompli à une date ; non accompli ; accompli, date inconnue ; on ignore s’il a eu lieu.',
+    '  Une entrée de type durée dit dans « sens » si elle se compte en jours, ou en mois et années : Catala ne compare pas les uns aux autres. Si le texte fait courir la durée d’un événement, reçois plutôt les dates.',
     '  Un taux ou un pourcentage est un décimal en fraction : 80 % s’écrit 0,8. Écris l’unité de chaque nombre dans « sens ».',
     '  « Inconnu », « hors champ » et « à qualifier » sont des états ajoutés par le serveur à chaque résultat : ne crée pas de champ pour eux. Tu peux les nommer dans une règle.',
     '  Pour chaque liste X, le serveur ajoute « X_est_complète ». Écris une règle pour le cas où ce n’est pas vrai : un total ou un maximum exact est alors une donnée manquante, mais ce qui est déjà certain le reste (120 € reçus suffisent à dépasser un plafond de 100 €).',
@@ -377,6 +388,7 @@ export function texteTache(
     ...TEMOINS.map((t) => `  - ${t}`),
     '  Écris donc une seule règle de hors champ par motif, sans la répéter ailleurs. Une entrée absente veut dire « inconnue », jamais « sans objet » : pour « sans objet », crée une variante.',
     '- confirmations : laisse []. Si le serveur te demande de confirmer un segment hors_perimetre, même une habilitation nue, c’est une seconde lecture voulue : relis-le, puis ajoute son identifiant ici. Pour un effet avec indice chiffré, ne confirme qu’après avoir expliqué pourquoi aucun calcul local n’est licite et donné deux exemples distincts (donnees commençant par [A1], avec le vrai segment).',
+    ...(PENAL.test(segments.map((s) => s.texte).join(' ')) ? [CONSIGNE_PENALE] : []),
     '',
     'RÈGLES : appuie-toi sur ce texte et, s’ils sont fournis, sur les articles liés, jamais sur ta mémoire. N’ajoute aucune condition absente du texte. Une donnée inconnue ne vaut jamais « non ».',
     '',
@@ -1797,16 +1809,7 @@ export async function deposerTravail(
     : deposerAnalyse(database, bail, formulaire, costMicros, req)
 }
 
-/** Classement demandé explicitement. Sans rien à calculer, un critique le contrôle ; sinon un autre agent rédige. */
-async function deposerTri(
-  tx: Tx,
-  row: Ligne,
-  identite: Identite,
-  source: ArticleSource,
-  bail: string,
-  formulaire: unknown,
-  costMicros?: number,
-): Promise<Verdict> {
+export function controlerTri(source: ArticleSource, formulaire: unknown) {
   const { segments, mesures, confirmations, effets, exemples } = lireFormulaire(formulaire)
   const form = lireFormulaire({ segments, mesures, confirmations, effets, exemples })
   const parts = decouper(source.html)
@@ -1814,9 +1817,16 @@ async function deposerTri(
     l.map((e) => e.id).filter((id, i, tous) => tous.indexOf(id) !== i),
   )
   if (doubles.length > 0)
-    return refuser(tx, row, identite, [
-      { code: 'ELEMENT_DOUBLE', message: `Garde une seule ligne pour ${[...new Set(doubles)].join(', ')}.` },
-    ])
+    return {
+      form,
+      seul: false,
+      erreurs: [
+        {
+          code: 'ELEMENT_DOUBLE',
+          message: `Garde une seule ligne pour ${[...new Set(doubles)].join(', ')}.`,
+        },
+      ],
+    }
   const seul = sansInterface(form)
   // Quand un autre agent écrit ensuite la fiche, les effets relevés ici ne sont qu'une aide.
   const erreurs = (seul ? controler : controlerClassement)(form, parts, relever(parts)).map((e) =>
@@ -1830,6 +1840,20 @@ async function deposerTri(
         }
       : e,
   )
+  return { form, seul, erreurs }
+}
+
+/** Classement demandé explicitement. Sans rien à calculer, un critique le contrôle ; sinon un autre agent rédige. */
+async function deposerTri(
+  tx: Tx,
+  row: Ligne,
+  identite: Identite,
+  source: ArticleSource,
+  bail: string,
+  formulaire: unknown,
+  costMicros?: number,
+): Promise<Verdict> {
+  const { form, seul, erreurs } = controlerTri(source, formulaire)
   if (erreurs.length > 0) return refuser(tx, row, identite, erreurs)
   if (seul) {
     const { revision } = row.payload
@@ -2164,7 +2188,16 @@ async function controlerEtDeposer(
         ? []
         : publies
   const erreurs = [
-    ...controlerTraduction(form, contrat.declaration, segments, relever(segments), aveugle, source),
+    ...controlerTraduction(
+      form,
+      contrat.declaration,
+      segments,
+      relever(segments),
+      aveugle,
+      source,
+      contrat.analyse,
+      source.text,
+    ),
     ...testsPerdus(form, attendus),
   ]
   if (erreurs.length > 0) return ecrire((tx, frais) => refuser(tx, frais, identite, erreurs))
@@ -2281,7 +2314,7 @@ type DemandeExterne = {
   legiarti: string
   auteur: string
   version: { fiche: string; texte: string }
-  traduction: { internes?: unknown[]; regles?: unknown[]; tests?: unknown[] }
+  traduction: { assertions?: unknown[]; internes?: unknown[]; regles?: unknown[]; tests?: unknown[] }
 }
 
 async function prendreEtDeposer(database: Db, demande: DemandeExterne): Promise<DepotExterne> {

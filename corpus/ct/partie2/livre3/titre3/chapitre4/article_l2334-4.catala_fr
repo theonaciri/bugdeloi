@@ -1,0 +1,250 @@
+#### Article L2334-4|LEGIARTI000006902149
+
+Pour l'exercice des missions prévues par l'article L. 2332-1, le comité de groupe peut se faire assister par un expert-comptable. Celui-ci est rémunéré par l'entreprise dominante. Pour opérer toute vérification ou tout contrôle entrant dans l'exercice de ces missions, l'expert-comptable a accès aux mêmes documents que les commissaires aux comptes des entreprises constitutives du groupe.
+
+Interface `AccesExpertComptableL2334_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération AccesExpertComptableL2334_4Fait:
+  -- FaitÉtabli
+  -- FaitNonÉtabli
+  -- FaitInconnu
+
+déclaration énumération AccesExpertComptableL2334_4Accès:
+  -- AccèsAutorisé
+  -- AccèsNonAutorisé
+  -- AccèsÀQualifier
+  -- AccèsHorsChamp
+
+déclaration champ d'application AccesExpertComptableL2334_4:
+  entrée date_d_application contenu date
+  entrée expert_comptable_assiste_le_comite contenu AccesExpertComptableL2334_4Fait
+  entrée appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 contenu booléen
+  entrée acces_du_commissaire_aux_comptes_au_document contenu AccesExpertComptableL2334_4Fait
+  résultat acces_de_l_expert_au_document contenu AccesExpertComptableL2334_4Accès
+  interne expert_etabli contenu booléen
+  interne expert_non_etabli contenu booléen
+  interne cac_etabli contenu booléen
+  interne cac_non_etabli contenu booléen
+
+champ d'application AccesExpertComptableL2334_4:
+  # Article L2334-4, LEGIARTI000006902149 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2334-4, A1.1, A2 : Déterminer si un expert-comptable assiste effectivement le comité de groupe.
+  définition expert_etabli égal à
+    (selon expert_comptable_assiste_le_comite sous forme
+    -- FaitÉtabli : vrai
+    -- n'importe quel : faux)
+
+  # Article L2334-4, A1.1, A2 : Déterminer s'il est établi qu'aucun expert-comptable n'assiste le comité de groupe.
+  définition expert_non_etabli égal à
+    (selon expert_comptable_assiste_le_comite sous forme
+    -- FaitNonÉtabli : vrai
+    -- n'importe quel : faux)
+
+  # Article L2334-4, A2 : Déterminer si le commissaire aux comptes a accès au document.
+  définition cac_etabli égal à
+    (selon acces_du_commissaire_aux_comptes_au_document sous forme
+    -- FaitÉtabli : vrai
+    -- n'importe quel : faux)
+
+  # Article L2334-4, A2 : Déterminer s'il est établi que le commissaire aux comptes n'a pas accès au document.
+  définition cac_non_etabli égal à
+    (selon acces_du_commissaire_aux_comptes_au_document sous forme
+    -- FaitNonÉtabli : vrai
+    -- n'importe quel : faux)
+
+  # Article L2334-4, A1.1, A2 : Dans la période de cette version, l'accès de l'expert qui assiste le comité est celui du commissaire aux comptes, pour une vérification ou un contrôle dans les missions visées.
+  définition acces_de_l_expert_au_document égal à
+    si expert_non_etabli alors AccèsHorsChamp
+    sinon si non expert_etabli alors AccèsÀQualifier
+    # Article L2334-4, A1.1, A2 : Dans la période de cette version, l'accès de l'expert qui assiste le comité est celui du commissaire aux comptes, pour une vérification ou un contrôle dans les missions visées.
+    sinon si non appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 alors AccèsHorsChamp
+    sinon si cac_etabli alors AccèsAutorisé
+    sinon si cac_non_etabli alors AccèsNonAutorisé
+    sinon AccèsÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4AccèsAutorisé:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4AccèsAutorisé:
+  # Cas d'essai synthétique (Article L2334-4) : Expert, mission et accès du commissaire établis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsAutorisé))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4AccèsNonAutorisé:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4AccèsNonAutorisé:
+  # Cas d'essai synthétique (Article L2334-4) : Mêmes documents que le commissaire : ni plus large.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitNonÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsNonAutorisé))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4AccèsCommissaireInconnu:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4AccèsCommissaireInconnu:
+  # Cas d'essai synthétique (Article L2334-4) : Inconnu ne vaut pas refus : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitInconnu
+  assertion (cas.acces_de_l_expert_au_document = (AccèsÀQualifier))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4HorsMissions:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4HorsMissions:
+  # Cas d'essai synthétique (Article L2334-4) : Contrôle hors des missions L2332-1 : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à faux
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsHorsChamp))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4PasDExpert:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4PasDExpert:
+  # Cas d'essai synthétique (Article L2334-4) : Sans expert assistant le comité : hors champ, même si le commissaire a accès.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitNonÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsHorsChamp))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4ExpertInconnu:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4ExpertInconnu:
+  # Cas d'essai synthétique (Article L2334-4) : Assistance inconnue : à qualifier, jamais autorisé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitInconnu
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsÀQualifier))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4ExpertInconnuHorsMissions:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4ExpertInconnuHorsMissions:
+  # Cas d'essai synthétique (Article L2334-4) : Table de la fiche : expert inconnu décide avant la mission.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitInconnu
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à faux
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsÀQualifier))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4AccesMemeQueCommissaire:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4AccesMemeQueCommissaire:
+  # Cas d'essai synthétique (Article L2334-4) : L'expert assiste le comité pour une mission L2332-1 et le commissaire a accès au document ; l'expert a le même accès.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsAutorisé))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4CommissaireSansAcces:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4CommissaireSansAcces:
+  # Cas d'essai synthétique (Article L2334-4) : Le contrôle relève des missions, mais le commissaire aux comptes n'a pas accès au document ; l'expert n'a pas un droit plus large.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitNonÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsNonAutorisé))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4AssistanceNonExercee:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4AssistanceNonExercee:
+  # Cas d'essai synthétique (Article L2334-4) : La faculté d'assistance n'a pas été exercée ; la règle d'accès de l'expert ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitNonÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsHorsChamp))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4ControleHorsMissions:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4ControleHorsMissions:
+  # Cas d'essai synthétique (Article L2334-4) : Le contrôle n'entre pas dans l'exercice des missions visées par A1 ; A2 n'accorde pas ici le droit d'accès.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à faux
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsHorsChamp))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4AccesCommissaireInconnu:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4AccesCommissaireInconnu:
+  # Cas d'essai synthétique (Article L2334-4) : L'accès dépend du fait inconnu de savoir si le commissaire peut accéder au document.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitInconnu
+  assertion (cas.acces_de_l_expert_au_document = (AccèsÀQualifier))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4DateAvantVersion:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4DateAvantVersion:
+  # Cas d'essai synthétique (Article L2334-4) : Le contrôleur impose le 1er mai 2008 comme date minimale de cette version ; à cette première date recevable, les conditions établies ouvrent l'accès.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsAutorisé))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4DateDeDebutVersion:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4DateDeDebutVersion:
+  # Cas d'essai synthétique (Article L2334-4) : Au premier jour d'application, les conditions d'accès de A2 produisent l'accès autorisé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsAutorisé))
+
+#[test]
+déclaration champ d'application TestAccesExpertComptableL2334_4LendemainDebutVersion:
+  cas champ d'application AccesExpertComptableL2334_4
+
+champ d'application TestAccesExpertComptableL2334_4LendemainDebutVersion:
+  # Cas d'essai synthétique (Article L2334-4) : Le lendemain du début de la version, les mêmes conditions produisent le même accès.
+  définition cas.date_d_application égal à |2008-05-02|
+  définition cas.expert_comptable_assiste_le_comite égal à FaitÉtabli
+  définition cas.appréciation_verification_ou_controle_dans_les_missions_de_L2332_1 égal à vrai
+  définition cas.acces_du_commissaire_aux_comptes_au_document égal à FaitÉtabli
+  assertion (cas.acces_de_l_expert_au_document = (AccèsAutorisé))
+
+```

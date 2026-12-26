@@ -1,0 +1,351 @@
+#### Article L2353-2|LEGIARTI000006902242
+
+Dans le cas prévu à l'article L. 2353-1, l'immatriculation de la société européenne ne peut intervenir que si les parties décident de mettre en oeuvre les dispositions du présent chapitre ainsi que du chapitre IV ou que si les dirigeants des sociétés participantes s'engagent à en faire application.
+
+Interface `ImmatriculationSE2353_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ImmatriculationSE2353_2ÉtatCasL2353_1:
+  -- CasÉtabli
+  -- CasNonÉtabli
+  -- CasInconnu
+
+déclaration énumération ImmatriculationSE2353_2ÉtatDécisionParties:
+  -- DécisionNonPrise
+  -- DécisionSurLesDeuxChapitres
+  -- DécisionIncomplète
+  -- DécisionDePortéeInconnue
+  -- DécisionInconnue
+
+déclaration énumération ImmatriculationSE2353_2ÉtatEngagementDirigeants:
+  -- EngagementNonPris
+  -- EngagementSurLesDeuxChapitres
+  -- EngagementIncomplet
+  -- EngagementDePortéeInconnue
+  -- EngagementInconnu
+
+déclaration énumération ImmatriculationSE2353_2IssueCondition:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- IssueIndéterminée
+  -- HorsChamp
+
+déclaration champ d'application ImmatriculationSE2353_2:
+  entrée date_d_application contenu date
+  entrée cas_article_L2353_1 contenu ImmatriculationSE2353_2ÉtatCasL2353_1
+  entrée décision_parties contenu ImmatriculationSE2353_2ÉtatDécisionParties
+  entrée engagement_dirigeants contenu ImmatriculationSE2353_2ÉtatEngagementDirigeants
+  résultat condition_immatriculation contenu ImmatriculationSE2353_2IssueCondition
+  interne décision_établie contenu booléen
+  interne décision_non_établie contenu booléen
+  interne engagement_établi contenu booléen
+  interne engagement_non_établi contenu booléen
+
+champ d'application ImmatriculationSE2353_2:
+  # Article L2353-2, LEGIARTI000006902242 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2353-2, A1 : Première voie établie seulement si la décision des parties couvre les deux chapitres.
+  définition décision_établie égal à décision_parties = DécisionSurLesDeuxChapitres
+
+  # Article L2353-2, A1 : Décision non prise ou ne couvrant pas les deux chapitres : première voie établie comme non suivie.
+  définition décision_non_établie égal à décision_parties = DécisionNonPrise ou décision_parties = DécisionIncomplète
+
+  # Article L2353-2, A1 : Seconde voie établie seulement si l'engagement des dirigeants couvre les deux chapitres (« en faire application »).
+  définition engagement_établi égal à engagement_dirigeants = EngagementSurLesDeuxChapitres
+
+  # Article L2353-2, A1 : Engagement non pris ou incomplet : seconde voie établie comme non suivie.
+  définition engagement_non_établi égal à engagement_dirigeants = EngagementNonPris ou engagement_dirigeants = EngagementIncomplet
+
+  # Article L2353-2, A1 : Hors du cas L.2353-1, l'article ne pose aucune condition ; cas inconnu, issue indéterminée même si une voie paraît établie. Dans le cas, disjonction à trois valeurs des deux voies.
+  définition condition_immatriculation égal à
+    si cas_article_L2353_1 = CasNonÉtabli alors HorsChamp
+    sinon si cas_article_L2353_1 = CasInconnu alors IssueIndéterminée
+    sinon si décision_établie ou engagement_établi alors ConditionRemplie
+    sinon si décision_non_établie et engagement_non_établi alors ConditionNonRemplie
+    sinon IssueIndéterminée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2HorsChampVoiesÉtablies:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2HorsChampVoiesÉtablies:
+  # Cas d'essai synthétique (Article L2353-2) : Cas L.2353-1 non établi : hors champ même si les deux voies sont établies.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasNonÉtabli
+  définition cas.décision_parties égal à DécisionSurLesDeuxChapitres
+  définition cas.engagement_dirigeants égal à EngagementSurLesDeuxChapitres
+  assertion (cas.condition_immatriculation = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2CasInconnuVoieÉtablie:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2CasInconnuVoieÉtablie:
+  # Cas d'essai synthétique (Article L2353-2) : Cas inconnu : indéterminé, une voie établie ne suffit pas car hors cas ce serait hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasInconnu
+  définition cas.décision_parties égal à DécisionSurLesDeuxChapitres
+  définition cas.engagement_dirigeants égal à EngagementNonPris
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2DécisionÉtablieEngagementInconnu:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2DécisionÉtablieEngagementInconnu:
+  # Cas d'essai synthétique (Article L2353-2) : A vrai, B inconnu : la disjonction est remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionSurLesDeuxChapitres
+  définition cas.engagement_dirigeants égal à EngagementInconnu
+  assertion (cas.condition_immatriculation = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2DécisionIncomplèteEngagementÉtabli:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2DécisionIncomplèteEngagementÉtabli:
+  # Cas d'essai synthétique (Article L2353-2) : Décision ne couvrant pas les deux chapitres mais engagement complet : condition remplie par la seconde voie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionIncomplète
+  définition cas.engagement_dirigeants égal à EngagementSurLesDeuxChapitres
+  assertion (cas.condition_immatriculation = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2DeuxVoiesNonSuivies:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2DeuxVoiesNonSuivies:
+  # Cas d'essai synthétique (Article L2353-2) : Décision non prise et engagement incomplet : condition non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionNonPrise
+  définition cas.engagement_dirigeants égal à EngagementIncomplet
+  assertion (cas.condition_immatriculation = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2DécisionNonPortéeInconnue:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2DécisionNonPortéeInconnue:
+  # Cas d'essai synthétique (Article L2353-2) : A faux, B de portée inconnue : indéterminé, jamais non remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionNonPrise
+  définition cas.engagement_dirigeants égal à EngagementDePortéeInconnue
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2DécisionInconnueEngagementNon:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2DécisionInconnueEngagementNon:
+  # Cas d'essai synthétique (Article L2353-2) : A inconnue, B faux : indéterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionInconnue
+  définition cas.engagement_dirigeants égal à EngagementNonPris
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2PortéesInconnues:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2PortéesInconnues:
+  # Cas d'essai synthétique (Article L2353-2) : Deux actes de portée inconnue : indéterminé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionDePortéeInconnue
+  définition cas.engagement_dirigeants égal à EngagementDePortéeInconnue
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleDécisionComplète:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleDécisionComplète:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : une décision des parties couvrant les deux chapitres remplit la condition de cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionSurLesDeuxChapitres
+  définition cas.engagement_dirigeants égal à EngagementNonPris
+  assertion (cas.condition_immatriculation = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleEngagementComplet:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleEngagementComplet:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : l’engagement sur les deux chapitres est une voie alternative.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionNonPrise
+  définition cas.engagement_dirigeants égal à EngagementSurLesDeuxChapitres
+  assertion (cas.condition_immatriculation = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleDeuxVoiesComplètes:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleDeuxVoiesComplètes:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : les deux voies peuvent être suivies ensemble.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionSurLesDeuxChapitres
+  définition cas.engagement_dirigeants égal à EngagementSurLesDeuxChapitres
+  assertion (cas.condition_immatriculation = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleDécisionEtEngagementInconnu:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleDécisionEtEngagementInconnu:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : une voie complète suffit malgré l’incertitude sur l’autre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionSurLesDeuxChapitres
+  définition cas.engagement_dirigeants égal à EngagementInconnu
+  assertion (cas.condition_immatriculation = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleEngagementEtDécisionInconnue:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleEngagementEtDécisionInconnue:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : l’engagement complet suffit malgré une décision inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionInconnue
+  définition cas.engagement_dirigeants égal à EngagementSurLesDeuxChapitres
+  assertion (cas.condition_immatriculation = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleAucuneVoieSuivie:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleAucuneVoieSuivie:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : sans décision ni engagement, la condition nécessaire n’est pas remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionNonPrise
+  définition cas.engagement_dirigeants égal à EngagementNonPris
+  assertion (cas.condition_immatriculation = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleDeuxActesIncomplets:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleDeuxActesIncomplets:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : aucun des deux actes ne porte sur les deux chapitres.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionIncomplète
+  définition cas.engagement_dirigeants égal à EngagementIncomplet
+  assertion (cas.condition_immatriculation = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleDécisionIncomplète:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleDécisionIncomplète:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : une décision incomplète et aucun engagement ne remplissent pas la condition.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionIncomplète
+  définition cas.engagement_dirigeants égal à EngagementNonPris
+  assertion (cas.condition_immatriculation = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleEngagementIncomplet:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleEngagementIncomplet:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : aucun des deux chapitres ne peut être omis dans l’engagement auquel renvoie le texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionNonPrise
+  définition cas.engagement_dirigeants égal à EngagementIncomplet
+  assertion (cas.condition_immatriculation = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleDécisionInconnue:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleDécisionInconnue:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : sans engagement et si l’existence de la décision est inconnue, l’issue reste indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionInconnue
+  définition cas.engagement_dirigeants égal à EngagementNonPris
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveuglePortéeDécisionInconnue:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveuglePortéeDécisionInconnue:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : une décision de portée inconnue sans engagement complet ne permet pas de conclure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionDePortéeInconnue
+  définition cas.engagement_dirigeants égal à EngagementNonPris
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveuglePortéeEngagementInconnue:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveuglePortéeEngagementInconnue:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : un engagement de portée inconnue sans décision complète ne permet pas de conclure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionNonPrise
+  définition cas.engagement_dirigeants égal à EngagementDePortéeInconnue
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleEngagementInconnu:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleEngagementInconnu:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : une décision incomplète n’exclut pas qu’un engagement inconnu remplisse la condition.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasÉtabli
+  définition cas.décision_parties égal à DécisionIncomplète
+  définition cas.engagement_dirigeants égal à EngagementInconnu
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleHorsCasRenvoyé:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleHorsCasRenvoyé:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : hors du cas prévu à L. 2353-1, cette condition n’est pas appliquée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasNonÉtabli
+  définition cas.décision_parties égal à DécisionInconnue
+  définition cas.engagement_dirigeants égal à EngagementInconnu
+  assertion (cas.condition_immatriculation = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestImmatriculationSE2353_2AveugleCasRenvoyéInconnu:
+  cas champ d'application ImmatriculationSE2353_2
+
+champ d'application TestImmatriculationSE2353_2AveugleCasRenvoyéInconnu:
+  # Cas d'essai synthétique (Article L2353-2) : A1 : sans savoir si le cas de L. 2353-1 est établi, on ne peut distinguer condition remplie et hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.cas_article_L2353_1 égal à CasInconnu
+  définition cas.décision_parties égal à DécisionSurLesDeuxChapitres
+  définition cas.engagement_dirigeants égal à EngagementNonPris
+  assertion (cas.condition_immatriculation = (IssueIndéterminée))
+
+```

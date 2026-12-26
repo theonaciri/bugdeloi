@@ -1,0 +1,415 @@
+#### Article Annexe II : Tableau n° 7|LEGIARTI000006746283
+
+TETANOS PROFESSIONNEL. Date de création : 18 juillet 1936. Dernière mise à jour : 1er janvier 1947. DÉSIGNATION DE LA MALADIE DÉLAI DE prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES DE provoquer cette maladie Tétanos en dehors des cas consécutifs à un accident du travail. 30 jours Travaux effectués dans les égouts.
+
+Interface `CssTableau7@v1`. Version applicable à compter du 1985-12-21, sans date de fin connue.
+
+```catala
+déclaration champ d'application CssTableau7:
+  entrée date_d_application contenu date
+  entrée origine_délai contenu optionnel de date
+  entrée constatation contenu optionnel de date
+  entrée consécutif_accident_travail contenu booléen
+  entrée travaux_égouts contenu booléen
+  entrée appréciation_tétanos contenu booléen
+  entrée appréciation_limite_incluse contenu booléen
+  résultat limite_tétanos contenu optionnel de date
+  résultat critère_tétanos contenu optionnel de booléen
+  résultat à_qualifier contenu booléen
+  interne limite_interne contenu optionnel de date
+  interne conditions_remplies contenu booléen
+
+champ d'application CssTableau7:
+  # Article Annexe II : Tableau n° 7, LEGIARTI000006746283 : début de validité de la version.
+  assertion date_d_application >= |1985-12-21|
+
+  # Article Annexe II : Tableau n° 7, A7, A8, A9 : La limite est l'origine augmentée de 30 jours, seulement si le tétanos est apprécié et l'origine connue ; sinon elle est absente.
+  définition limite_interne égal à
+    si appréciation_tétanos alors
+      (selon origine_délai sous forme
+      # Article Annexe II : Tableau n° 7, A7, A8, A9 : La limite est l'origine augmentée de 30 jours, seulement si le tétanos est apprécié et l'origine connue ; sinon elle est absente.
+      -- Présent contenu origine : Présent contenu (Date.ajout_arrondi_inférieur de origine, 30 jour)
+      -- Absent : Absent)
+    sinon Absent
+
+  # Article Annexe II : Tableau n° 7, A7, A9 : Les conditions professionnelles sont remplies si le tétanos n'est pas consécutif à un accident du travail, si les travaux sont effectués dans les égouts et si le tétanos est apprécié.
+  définition conditions_remplies égal à
+    appréciation_tétanos et non consécutif_accident_travail et travaux_égouts
+
+  # Article Annexe II : Tableau n° 7, A8 : Le résultat limite_tétanos reprend la limite calculée.
+  définition limite_tétanos égal à limite_interne
+
+  # Article Annexe II : Tableau n° 7, A7, A8, A9 : Une condition connue non remplie donne faux. Sinon, une date manquante donne un critère absent. Sinon, la constatation doit précéder la limite, ou l'égaler si la convention de limite incluse est vraie.
+  définition critère_tétanos égal à
+    si non conditions_remplies alors Présent contenu faux
+    sinon (selon limite_interne sous forme
+      -- Présent contenu limite : (selon constatation sous forme
+        -- Présent contenu jour_constaté : Présent contenu (jour_constaté < limite ou (appréciation_limite_incluse et jour_constaté = limite))
+        -- Absent : Absent)
+      -- Absent : Absent)
+
+  # Article Annexe II : Tableau n° 7, A8 : À qualifier vaut vrai seulement si les conditions sont remplies et la constatation tombe exactement sur la limite, car la lecture incluse et la lecture stricte donnent alors des résultats différents.
+  définition à_qualifier égal à
+    conditions_remplies et (selon limite_interne sous forme
+      -- Présent contenu limite : (selon constatation sous forme
+        -- Présent contenu jour_constaté : jour_constaté = limite
+        -- Absent : faux)
+      -- Absent : faux)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssTableau7CasCourantDansLeDélai:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7CasCourantDansLeDélai:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Origine 1er janvier, limite 31 janvier, constatation 15 janvier : critère vrai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-01-15|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssTableau7VeilleDeLaLimite:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7VeilleDeLaLimite:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Constatation 30 janvier, avant la limite du 31 : vrai dans les deux lectures.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-01-30|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssTableau7LimiteExacteIncluse:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7LimiteExacteIncluse:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Constatation 31 janvier, limite incluse : vrai, mais les deux lectures diffèrent donc à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-01-31|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (vrai))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssTableau7LimiteExacteStricte:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7LimiteExacteStricte:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Constatation 31 janvier, limite stricte : faux, et à qualifier car l'autre lecture donnerait vrai.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-01-31|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à faux
+  assertion (cas.à_qualifier = (vrai))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7LendemainDeLaLimite:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7LendemainDeLaLimite:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Constatation 1er février : faux dans les deux lectures, pas à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-02-01|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7LendemainLimiteStricte:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7LendemainLimiteStricte:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Constatation 1er février, convention stricte : faux également.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-02-01|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à faux
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7AccidentDuTravailExclu:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AccidentDuTravailExclu:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Tétanos consécutif à un accident du travail : hors tableau, faux malgré des dates dans le délai ; limite quand même calculée.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-01-15|
+  définition cas.consécutif_accident_travail égal à vrai
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7AccidentExcluLimiteExacte:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AccidentExcluLimiteExacte:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Exclusion établie et constatation sur la limite : faux certain, pas à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-01-31|
+  définition cas.consécutif_accident_travail égal à vrai
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7TravauxHorsÉgouts:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7TravauxHorsÉgouts:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Liste limitative : sans travaux dans les égouts, faux.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-01-15|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à faux
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7DiagnosticNonRetenu:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7DiagnosticNonRetenu:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Sans appréciation du tétanos, limite absente et critère faux.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2026-01-15|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à faux
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Absent))
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7OrigineInconnue:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7OrigineInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Origine absente : limite absente, critère absent, pas à qualifier.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Absent
+  définition cas.constatation égal à Présent contenu |2026-01-15|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Absent))
+  assertion (cas.critère_tétanos = (Absent))
+
+#[test]
+déclaration champ d'application TestCssTableau7ConstatationInconnue:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7ConstatationInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Constatation absente : limite calculée, critère absent.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Absent
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Absent))
+
+#[test]
+déclaration champ d'application TestCssTableau7DatesInconnuesExclusion:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7DatesInconnuesExclusion:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Accident du travail établi et dates inconnues : l'exclusion décide, faux.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Absent
+  définition cas.constatation égal à Absent
+  définition cas.consécutif_accident_travail égal à vrai
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Absent))
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7ConstatationAvantOrigine:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7ConstatationAvantOrigine:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Constatation antérieure à l'origine donc avant la limite : vrai selon la seule comparaison au délai maximal.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2026-01-01|
+  définition cas.constatation égal à Présent contenu |2025-12-20|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.à_qualifier = (faux))
+  assertion (cas.limite_tétanos = (Présent contenu |2026-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssTableau7AveugleAvantLimite:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AveugleAvantLimite:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Le 30 janvier est à 29 jours de l'origine ; les deux lectures concordent.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2020-01-01|
+  définition cas.constatation égal à Présent contenu |2020-01-30|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.limite_tétanos = (Présent contenu |2020-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu vrai))
+  assertion (cas.à_qualifier = (faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7AveugleLimiteIncluse:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AveugleLimiteIncluse:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Le 31 janvier est à 30 jours de l'origine ; les lectures inclusive et stricte divergent.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2020-01-01|
+  définition cas.constatation égal à Présent contenu |2020-01-31|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.limite_tétanos = (Présent contenu |2020-01-31|))
+  assertion (cas.critère_tétanos = (Présent contenu vrai))
+  assertion (cas.à_qualifier = (vrai))
+
+#[test]
+déclaration champ d'application TestCssTableau7AveugleLimiteExclue:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AveugleLimiteExclue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : À égalité, la lecture stricte exclut le dernier jour.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2020-01-01|
+  définition cas.constatation égal à Présent contenu |2020-01-31|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à faux
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+  assertion (cas.à_qualifier = (vrai))
+
+#[test]
+déclaration champ d'application TestCssTableau7AveugleApresLimite:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AveugleApresLimite:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Le 1er février dépasse 30 jours avec les deux lectures.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2020-01-01|
+  définition cas.constatation égal à Présent contenu |2020-02-01|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+  assertion (cas.à_qualifier = (faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7AveugleAccidentDuTravail:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AveugleAccidentDuTravail:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : La désignation exclut le tétanos consécutif à un accident du travail.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2020-01-01|
+  définition cas.constatation égal à Présent contenu |2020-01-15|
+  définition cas.consécutif_accident_travail égal à vrai
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7AveugleAutresTravaux:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AveugleAutresTravaux:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : La liste des travaux vise les travaux effectués dans les égouts.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2020-01-01|
+  définition cas.constatation égal à Présent contenu |2020-01-15|
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à faux
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.critère_tétanos = (Présent contenu faux))
+
+#[test]
+déclaration champ d'application TestCssTableau7AveugleDateInconnue:
+  cas champ d'application CssTableau7
+
+champ d'application TestCssTableau7AveugleDateInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 7) : Sans date de constatation, le respect du délai ne peut être déterminé.
+  définition cas.date_d_application égal à |1985-12-21|
+  définition cas.origine_délai égal à Présent contenu |2020-01-01|
+  définition cas.constatation égal à Absent
+  définition cas.consécutif_accident_travail égal à faux
+  définition cas.travaux_égouts égal à vrai
+  définition cas.appréciation_tétanos égal à vrai
+  définition cas.appréciation_limite_incluse égal à vrai
+  assertion (cas.critère_tétanos = (Absent))
+
+```

@@ -1,0 +1,442 @@
+#### Article L5134-70|LEGIARTI000006903608
+
+Par dérogation aux dispositions relatives à la rupture avant le terme du contrat de travail à durée déterminée prévues à l'article L. 1243-2, le contrat initiative emploi peut être rompu avant son terme, à l'initiative du salarié, lorsque la rupture a pour objet de lui permettre : 1° D'être embauché par un contrat à durée déterminée d'au moins six mois ; 2° D'être embauché par un contrat à durée indéterminée ; 3° De suivre une formation conduisant à une qualification telle que prévue à l'article L. 6314-1.
+
+Interface `TravailL5134_70@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL5134_70QualitéDuContrat:
+  -- ContratInitiativeEmploi
+  -- AutreContrat
+  -- QualitéNonQualifiée
+
+déclaration énumération TravailL5134_70TermeDuContrat:
+  -- ContratÀTerme
+  -- ContratSansTerme
+  -- TermeNonQualifié
+
+déclaration énumération TravailL5134_70InitiativeDeLaRupture:
+  -- Salarié
+  -- AutreAuteur
+  -- AuteurNonQualifié
+
+déclaration énumération TravailL5134_70DuréeDuNouveauCdd:
+  -- PasDeNouveauCdd
+  -- NouveauCddÀUneDurée contenu durée
+  -- DuréeDuNouveauCddNonQualifiée
+
+déclaration énumération TravailL5134_70Issue:
+  -- HorsChamp
+  -- RuptureOuverteParLArticle
+  -- RuptureHorsDérogation
+  -- IssueNonQualifiée
+
+déclaration champ d'application TravailL5134_70:
+  entrée date_d_application contenu date
+  entrée qualité_du_contrat contenu TravailL5134_70QualitéDuContrat
+  entrée terme_du_contrat contenu TravailL5134_70TermeDuContrat
+  entrée initiative_de_la_rupture contenu TravailL5134_70InitiativeDeLaRupture
+  entrée durée_du_nouveau_cdd contenu TravailL5134_70DuréeDuNouveauCdd
+  entrée embauche_en_cdi contenu optionnel de booléen
+  entrée appréciation_qualification_l6314_1 contenu optionnel de booléen
+  résultat issue_au_regard_de_l_article contenu TravailL5134_70Issue
+  interne cdi_vrai contenu booléen
+  interne cdd_suffisant contenu booléen
+  interne formation_vraie contenu booléen
+  interne objet_inconnu contenu booléen
+
+champ d'application TravailL5134_70:
+  # Article L5134-70, LEGIARTI000006903608 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5134-70, A3 : Embauche en CDI établie.
+  définition cdi_vrai égal à selon embauche_en_cdi sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article L5134-70, A2 : Nouveau CDD d'au moins six mois, borne incluse.
+  définition cdd_suffisant égal à selon durée_du_nouveau_cdd sous forme
+    -- NouveauCddÀUneDurée contenu d : d >= 6 mois
+    -- n'importe quel : faux
+
+  # Article L5134-70, A4 : Formation conduisant à une qualification L. 6314-1 établie.
+  définition formation_vraie égal à selon appréciation_qualification_l6314_1 sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article L5134-70, A2, A3, A4 : Une donnée de l'objet non qualifiée : durée du CDD, CDI ou formation.
+  définition objet_inconnu égal à
+    durée_du_nouveau_cdd = DuréeDuNouveauCddNonQualifiée
+    ou (selon embauche_en_cdi sous forme -- Présent contenu b : faux -- Absent : vrai)
+    # Article L5134-70, A2, A3, A4 : Une donnée de l'objet non qualifiée : durée du CDD, CDI ou formation.
+    ou (selon appréciation_qualification_l6314_1 sous forme -- Présent contenu b : faux -- Absent : vrai)
+
+  # Article L5134-70, A1, A2, A3, A4 : Champ d'abord : autre contrat, contrat sans terme ou autre auteur hors champ, qualité, terme ou auteur non qualifiés issue non qualifiée ; puis objet : une des trois branches satisfaite ouvre la rupture, sinon donnée manquante issue non qualifiée, sinon …
+  définition issue_au_regard_de_l_article égal à
+    selon qualité_du_contrat sous forme
+    -- AutreContrat : HorsChamp
+    -- QualitéNonQualifiée : IssueNonQualifiée
+    -- ContratInitiativeEmploi : (selon terme_du_contrat sous forme
+      -- ContratSansTerme : HorsChamp
+      -- TermeNonQualifié : IssueNonQualifiée
+      -- ContratÀTerme : (selon initiative_de_la_rupture sous forme
+        -- AutreAuteur : HorsChamp
+        -- AuteurNonQualifié : IssueNonQualifiée
+        -- Salarié :
+          si cdi_vrai ou cdd_suffisant ou formation_vraie alors RuptureOuverteParLArticle
+          sinon si objet_inconnu alors IssueNonQualifiée
+          sinon RuptureHorsDérogation))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL5134_70CDDSixMoisExactement:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70CDDSixMoisExactement:
+  # Cas d'essai synthétique (Article L5134-70) : Borne incluse « au moins six mois » : ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 6 mois
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (RuptureOuverteParLArticle))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70CDDSeptMoisCDIInconnu:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70CDDSeptMoisCDIInconnu:
+  # Cas d'essai synthétique (Article L5134-70) : Branche satisfaite prioritaire sur donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 7 mois
+  définition cas.embauche_en_cdi égal à Absent
+  définition cas.appréciation_qualification_l6314_1 égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (RuptureOuverteParLArticle))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70CDDCinqMois:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70CDDCinqMois:
+  # Cas d'essai synthétique (Article L5134-70) : Cinq mois, pas de CDI, formation non qualifiante : hors dérogation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 5 mois
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (RuptureHorsDérogation))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70CDI:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70CDI:
+  # Cas d'essai synthétique (Article L5134-70) : Embauche en CDI : ouverte sans durée minimale.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu vrai
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (RuptureOuverteParLArticle))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70FormationQualifiante:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70FormationQualifiante:
+  # Cas d'essai synthétique (Article L5134-70) : Formation L. 6314-1 : ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu vrai
+  assertion (cas.issue_au_regard_de_l_article = (RuptureOuverteParLArticle))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AucunObjet:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AucunObjet:
+  # Cas d'essai synthétique (Article L5134-70) : Pas de CDD, pas de CDI, pas de formation : hors dérogation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (RuptureHorsDérogation))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70DuréeCDDInconnue:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70DuréeCDDInconnue:
+  # Cas d'essai synthétique (Article L5134-70) : Aucune branche satisfaite, durée inconnue : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à DuréeDuNouveauCddNonQualifiée
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70CDIInconnuCDDCourt:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70CDIInconnuCDDCourt:
+  # Cas d'essai synthétique (Article L5134-70) : CDD de cinq mois mais CDI inconnu : non qualifiée, jamais hors dérogation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 5 mois
+  définition cas.embauche_en_cdi égal à Absent
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70FormationInconnue:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70FormationInconnue:
+  # Cas d'essai synthétique (Article L5134-70) : Formation non qualifiée en appréciation : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AutreContrat:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AutreContrat:
+  # Cas d'essai synthétique (Article L5134-70) : Hors champ même avec CDI.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à AutreContrat
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu vrai
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70QualitéNonQualifiée:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70QualitéNonQualifiée:
+  # Cas d'essai synthétique (Article L5134-70) : Qualité inconnue : issue non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à QualitéNonQualifiée
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu vrai
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70ContratSansTerme:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70ContratSansTerme:
+  # Cas d'essai synthétique (Article L5134-70) : Rupture avant terme sans objet : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratSansTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu vrai
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70TermeNonQualifié:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70TermeNonQualifié:
+  # Cas d'essai synthétique (Article L5134-70) : Terme inconnu : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à TermeNonQualifié
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu vrai
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AutreAuteur:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AutreAuteur:
+  # Cas d'essai synthétique (Article L5134-70) : Initiative de l'employeur : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à AutreAuteur
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu vrai
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AuteurNonQualifié:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AuteurNonQualifié:
+  # Cas d'essai synthétique (Article L5134-70) : Auteur inconnu : non qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à AuteurNonQualifié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu vrai
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70CDDUnAn:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70CDDUnAn:
+  # Cas d'essai synthétique (Article L5134-70) : Douze mois : ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 1 an
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (RuptureOuverteParLArticle))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL5134_70AveugleCddSixMoisExactementOuvreLaDerogation:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AveugleCddSixMoisExactementOuvreLaDerogation:
+  # Cas d'essai synthétique (Article L5134-70) : CIE avec terme, rupture à l'initiative du salarié, pour un CDD d'exactement six mois : la borne est incluse (« au moins six mois »), donc la rupture est ouverte par le 1°.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 6 mois
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (RuptureOuverteParLArticle))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AveugleCddCinqMoisHorsDerogation:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AveugleCddCinqMoisHorsDerogation:
+  # Cas d'essai synthétique (Article L5134-70) : CDD d'un mois en dessous du seuil, pas de CDI, formation non qualifiante : aucune branche n'est satisfaite et aucune donnée ne manque, donc hors dérogation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 5 mois
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Présent contenu faux
+  assertion (cas.issue_au_regard_de_l_article = (RuptureHorsDérogation))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AveugleCddSeptMoisCdiInconnuResteOuvert:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AveugleCddSeptMoisCdiInconnuResteOuvert:
+  # Cas d'essai synthétique (Article L5134-70) : CDD de sept mois, embauche en CDI inconnue et formation inconnue : la branche du CDD de six mois ou plus est satisfaite, elle l'emporte sur les données non qualifiées, donc ouverte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 7 mois
+  définition cas.embauche_en_cdi égal à Absent
+  définition cas.appréciation_qualification_l6314_1 égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (RuptureOuverteParLArticle))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AveugleCdiObtenuOuvreLaDerogation:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AveugleCdiObtenuOuvreLaDerogation:
+  # Cas d'essai synthétique (Article L5134-70) : Pas de nouveau CDD, mais embauche en CDI : le 2° ouvre la rupture, quelles que soient les autres données.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu vrai
+  définition cas.appréciation_qualification_l6314_1 égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (RuptureOuverteParLArticle))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AveugleFormationInconnueIssueNonQualifiee:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AveugleFormationInconnueIssueNonQualifiee:
+  # Cas d'essai synthétique (Article L5134-70) : Pas de CDD, pas de CDI, et la qualification de la formation est inconnue : aucune branche n'est satisfaite, une donnée manque, donc l'issue n'est pas qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à PasDeNouveauCdd
+  définition cas.embauche_en_cdi égal à Présent contenu faux
+  définition cas.appréciation_qualification_l6314_1 égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (IssueNonQualifiée))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AveugleContratSansTermeHorsChamp:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AveugleContratSansTermeHorsChamp:
+  # Cas d'essai synthétique (Article L5134-70) : Un contrat sans terme : l'article, qui règle la rupture avant terme d'un CDD, ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratSansTerme
+  définition cas.initiative_de_la_rupture égal à Salarié
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 6 mois
+  définition cas.embauche_en_cdi égal à Absent
+  définition cas.appréciation_qualification_l6314_1 égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL5134_70AveugleRuptureALInitiativeDeLEmployeurHorsChamp:
+  cas champ d'application TravailL5134_70
+
+champ d'application TestTravailL5134_70AveugleRuptureALInitiativeDeLEmployeurHorsChamp:
+  # Cas d'essai synthétique (Article L5134-70) : La rupture vient de l'employeur : hors du champ de la rupture à l'initiative du salarié, même avec un CDD de sept mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_contrat égal à ContratInitiativeEmploi
+  définition cas.terme_du_contrat égal à ContratÀTerme
+  définition cas.initiative_de_la_rupture égal à AutreAuteur
+  définition cas.durée_du_nouveau_cdd égal à NouveauCddÀUneDurée contenu 7 mois
+  définition cas.embauche_en_cdi égal à Absent
+  définition cas.appréciation_qualification_l6314_1 égal à Absent
+  assertion (cas.issue_au_regard_de_l_article = (HorsChamp))
+
+```

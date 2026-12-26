@@ -1,0 +1,370 @@
+#### Article L2431-1|LEGIARTI000006902364
+
+Le fait de rompre le contrat de travail d'un délégué syndical ou d'un ancien délégué syndical en méconnaissance des dispositions relatives à la procédure d'autorisation administrative prévues par le présent livre est puni d'un emprisonnement d'un an et d'une amende de 3 750 euros. Le fait de transférer le contrat de travail d'un salarié mentionné au premier alinéa compris dans un transfert partiel d'entreprise ou d'établissement, en méconnaissance des dispositions relatives à la procédure d'autorisation administrative, est puni des mêmes peines.
+
+Interface `PeinesL2431_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PeinesL2431_1QualitéDuSalarié:
+  -- DéléguéSyndical
+  -- AncienDéléguéSyndical
+  -- AutreSalarié
+
+déclaration énumération PeinesL2431_1ActeSurLeContrat:
+  -- RuptureDuContrat
+  -- TransfertDuContrat
+  -- AucunActe
+
+déclaration énumération PeinesL2431_1Décision:
+  -- PuniAuTitreDuPremierAlinéa
+  -- PuniAuTitreDuSecondAlinéa
+  -- NonPuniParCetArticle
+
+déclaration champ d'application PeinesL2431_1:
+  entrée date_d_application contenu date
+  entrée qualité_du_salarié contenu PeinesL2431_1QualitéDuSalarié
+  entrée appréciation_protection_liée_au_mandat_antérieur contenu booléen
+  entrée acte_sur_le_contrat contenu PeinesL2431_1ActeSurLeContrat
+  entrée transfert_partiel_d_entreprise_ou_d_établissement contenu booléen
+  entrée appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative contenu booléen
+  résultat décision contenu PeinesL2431_1Décision
+  résultat amende_encourue contenu optionnel de argent
+  résultat emprisonnement_encouru contenu optionnel de durée
+  interne salarié_visé contenu booléen
+
+champ d'application PeinesL2431_1:
+  # Article L2431-1, LEGIARTI000006902364 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2431-1, A1, A2 : Salarié visé : délégué syndical, ou ancien délégué dont la protection liée au mandat antérieur est encore applicable ; un autre salarié n'est pas visé.
+  définition salarié_visé égal à
+    qualité_du_salarié = DéléguéSyndical
+    ou (qualité_du_salarié = AncienDéléguéSyndical et appréciation_protection_liée_au_mandat_antérieur)
+
+  # Article L2431-1, A1, A2 : Rupture d'un salarié visé en méconnaissance de la procédure : premier alinéa. Transfert compris dans un transfert partiel, même méconnaissance : second alinéa, mêmes peines. Tout autre cas : non puni par cet article.
+  définition décision égal à
+    si non salarié_visé ou non appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative alors NonPuniParCetArticle
+    sinon si acte_sur_le_contrat = RuptureDuContrat alors PuniAuTitreDuPremierAlinéa
+    sinon si acte_sur_le_contrat = TransfertDuContrat et transfert_partiel_d_entreprise_ou_d_établissement alors PuniAuTitreDuSecondAlinéa
+    sinon NonPuniParCetArticle
+
+  # Article L2431-1, A1, A2 : Amende encourue de 3 750 euros quand un alinéa punit, absente sinon.
+  définition amende_encourue égal à
+    si décision = NonPuniParCetArticle alors Absent sinon Présent contenu 3 750 €
+
+  # Article L2431-1, A1, A2 : Emprisonnement encouru d'un an quand un alinéa punit, absent sinon.
+  définition emprisonnement_encouru égal à
+    si décision = NonPuniParCetArticle alors Absent sinon Présent contenu 1 an
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPeinesL2431_1RuptureDéléguéMéconnaissance:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1RuptureDéléguéMéconnaissance:
+  # Cas d'essai synthétique (Article L2431-1) : Rupture du contrat d'un délégué syndical en méconnaissance de la procédure : un an et 3 750 euros.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (PuniAuTitreDuPremierAlinéa))
+  assertion (cas.amende_encourue = (Présent contenu 3 750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 1 an))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1RuptureAncienProtégé:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1RuptureAncienProtégé:
+  # Cas d'essai synthétique (Article L2431-1) : Ancien délégué encore protégé, rupture en méconnaissance : premier alinéa.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à AncienDéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à vrai
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (PuniAuTitreDuPremierAlinéa))
+  assertion (cas.amende_encourue = (Présent contenu 3 750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 1 an))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1RuptureAncienNonProtégé:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1RuptureAncienNonProtégé:
+  # Cas d'essai synthétique (Article L2431-1) : Ancien délégué sans protection encore applicable : non visé, non puni par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à AncienDéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1RuptureAutreSalarié:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1RuptureAutreSalarié:
+  # Cas d'essai synthétique (Article L2431-1) : Autre salarié, même méconnaissance : hors du champ de l'article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à AutreSalarié
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à vrai
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1RuptureSansMéconnaissance:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1RuptureSansMéconnaissance:
+  # Cas d'essai synthétique (Article L2431-1) : Procédure respectée : pas d'incrimination.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à faux
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1TransfertPartielDélégué:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1TransfertPartielDélégué:
+  # Cas d'essai synthétique (Article L2431-1) : Transfert compris dans un transfert partiel, en méconnaissance : second alinéa, mêmes peines.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à TransfertDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à vrai
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (PuniAuTitreDuSecondAlinéa))
+  assertion (cas.amende_encourue = (Présent contenu 3 750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 1 an))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1TransfertPartielAncienProtégé:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1TransfertPartielAncienProtégé:
+  # Cas d'essai synthétique (Article L2431-1) : Ancien délégué protégé, transfert partiel en méconnaissance : second alinéa.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à AncienDéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à vrai
+  définition cas.acte_sur_le_contrat égal à TransfertDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à vrai
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (PuniAuTitreDuSecondAlinéa))
+  assertion (cas.amende_encourue = (Présent contenu 3 750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 1 an))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1TransfertNonPartiel:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1TransfertNonPartiel:
+  # Cas d'essai synthétique (Article L2431-1) : Transfert hors transfert partiel : le second alinéa ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à TransfertDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1TransfertPartielSansMéconnaissance:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1TransfertPartielSansMéconnaissance:
+  # Cas d'essai synthétique (Article L2431-1) : Transfert partiel mais procédure respectée : non puni.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à TransfertDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à vrai
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à faux
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1AucunActe:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AucunActe:
+  # Cas d'essai synthétique (Article L2431-1) : Aucun acte sur le contrat : non puni, quelles que soient les autres entrées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à AucunActe
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à vrai
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1RuptureTransfertPartielSansObjet:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1RuptureTransfertPartielSansObjet:
+  # Cas d'essai synthétique (Article L2431-1) : Rupture : l'entrée transfert partiel est sans objet, premier alinéa même si elle vaut vrai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à vrai
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (PuniAuTitreDuPremierAlinéa))
+  assertion (cas.amende_encourue = (Présent contenu 3 750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 1 an))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPeinesL2431_1AveugleRuptureDélégué:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AveugleRuptureDélégué:
+  # Cas d'essai synthétique (Article L2431-1) : La rupture du contrat d'un délégué syndical en méconnaissance de la procédure relève du premier alinéa et entraîne les deux peines indiquées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (PuniAuTitreDuPremierAlinéa))
+  assertion (cas.amende_encourue = (Présent contenu 3750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 1 an))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1AveugleRuptureSansMéconnaissance:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AveugleRuptureSansMéconnaissance:
+  # Cas d'essai synthétique (Article L2431-1) : Sans méconnaissance de la procédure d'autorisation, l'élément de l'incrimination du premier alinéa manque.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à faux
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1AveugleAncienProtégéRupture:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AveugleAncienProtégéRupture:
+  # Cas d'essai synthétique (Article L2431-1) : L'ancien délégué encore protégé entre dans le premier alinéa si la rupture méconnaît la procédure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à AncienDéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à vrai
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (PuniAuTitreDuPremierAlinéa))
+  assertion (cas.amende_encourue = (Présent contenu 3750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 1 an))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1AveugleAncienNonProtégé:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AveugleAncienNonProtégé:
+  # Cas d'essai synthétique (Article L2431-1) : L'ancien délégué dont la protection n'est plus applicable n'est pas visé par l'incrimination.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à AncienDéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à RuptureDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1AveugleTransfertPartiel:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AveugleTransfertPartiel:
+  # Cas d'essai synthétique (Article L2431-1) : Le transfert du contrat d'un délégué dans un transfert partiel, avec méconnaissance de la procédure, relève du second alinéa et des mêmes peines.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à TransfertDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à vrai
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (PuniAuTitreDuSecondAlinéa))
+  assertion (cas.amende_encourue = (Présent contenu 3750 €))
+  assertion (cas.emprisonnement_encouru = (Présent contenu 1 an))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1AveugleTransfertComplet:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AveugleTransfertComplet:
+  # Cas d'essai synthétique (Article L2431-1) : Le second alinéa vise un transfert partiel; hors de ce cas, cet article n'établit pas cette peine.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à TransfertDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1AveugleAutreSalarié:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AveugleAutreSalarié:
+  # Cas d'essai synthétique (Article L2431-1) : Le transfert d'un autre salarié n'entre pas dans la catégorie de salarié mentionnée au premier alinéa.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à AutreSalarié
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à TransfertDuContrat
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à vrai
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+#[test]
+déclaration champ d'application TestPeinesL2431_1AveugleSansActe:
+  cas champ d'application PeinesL2431_1
+
+champ d'application TestPeinesL2431_1AveugleSansActe:
+  # Cas d'essai synthétique (Article L2431-1) : Sans rupture ni transfert de contrat, aucune des deux incriminations de l'article n'est constituée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.qualité_du_salarié égal à DéléguéSyndical
+  définition cas.appréciation_protection_liée_au_mandat_antérieur égal à faux
+  définition cas.acte_sur_le_contrat égal à AucunActe
+  définition cas.transfert_partiel_d_entreprise_ou_d_établissement égal à faux
+  définition cas.appréciation_méconnaissance_de_la_procédure_d_autorisation_administrative égal à vrai
+  assertion (cas.décision = (NonPuniParCetArticle))
+  assertion (cas.amende_encourue = (Absent))
+  assertion (cas.emprisonnement_encouru = (Absent))
+
+```

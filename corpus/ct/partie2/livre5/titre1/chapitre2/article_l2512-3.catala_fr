@@ -1,0 +1,411 @@
+#### Article L2512-3|LEGIARTI000006902379
+
+En cas de cessation concertée de travail des personnels mentionnés à l'article L. 2512-1, l'heure de cessation et celle de reprise du travail ne peuvent être différentes pour les diverses catégories ou pour les divers membres du personnel intéressé. Sont interdits les arrêts de travail affectant par échelonnement successif ou par roulement concerté les divers secteurs ou catégories professionnelles d'un même établissement ou service ou les différents établissements ou services d'une même entreprise ou d'un même organisme.
+
+Interface `CessationConcertéeL2512_3@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration structure CessationConcertéeL2512_3Moment:
+  donnée date_du_moment contenu date
+  donnée heure_du_moment contenu optionnel de entier
+
+déclaration énumération CessationConcertéeL2512_3Reprise:
+  -- PasEncoreIntervenue
+  -- Inconnue
+  -- Intervenue contenu CessationConcertéeL2512_3Moment
+
+déclaration structure CessationConcertéeL2512_3Arrêt:
+  donnée identifiant_du_groupe contenu entier
+  donnée moment_de_cessation contenu CessationConcertéeL2512_3Moment
+  donnée reprise contenu CessationConcertéeL2512_3Reprise
+
+déclaration énumération CessationConcertéeL2512_3Motif:
+  -- CessationNonSimultanée
+  -- RepriseNonSimultanée
+
+déclaration énumération CessationConcertéeL2512_3Issue:
+  -- HorsChamp
+  -- SansObjet
+  -- Autorisée
+  -- Interdite
+  -- ÀQualifier
+
+déclaration champ d'application CessationConcertéeL2512_3:
+  entrée date_d_application contenu date
+  entrée personnels_relevant_de_l_article_L2512_1 contenu booléen
+  entrée arrêts contenu liste de CessationConcertéeL2512_3Arrêt
+  résultat issue contenu CessationConcertéeL2512_3Issue
+  résultat motifs contenu liste de CessationConcertéeL2512_3Motif
+  résultat groupes_aux_heures_divergentes contenu liste de entier
+  interne écart_cessation contenu booléen
+  interne écart_reprise contenu booléen
+  interne indétermination contenu booléen
+
+champ d'application CessationConcertéeL2512_3:
+  # Article L2512-3, LEGIARTI000006902379 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2512-3, fiche d’analyse, cohérence des entrées : heure de cessation entre 0 et 23.
+  assertion pour tout arrêt parmi arrêts on a
+    (selon arrêt.moment_de_cessation.heure_du_moment sous forme
+     -- Absent : vrai
+     # Article L2512-3, fiche d’analyse : heure pleine de 0 à 23.
+     -- Présent contenu h : h >= 0 et h <= 23)
+
+  # Article L2512-3, fiche d’analyse, cohérence des entrées : heure de reprise entre 0 et 23.
+  assertion pour tout arrêt parmi arrêts on a
+    (selon arrêt.reprise sous forme
+     -- Intervenue contenu fin :
+         (selon fin.heure_du_moment sous forme
+          -- Absent : vrai
+          # Article L2512-3, fiche d’analyse : heure pleine de 0 à 23.
+          -- Présent contenu h : h >= 0 et h <= 23)
+     -- n'importe quel : vrai)
+
+  # Article L2512-3, fiche d’analyse, cohérence des entrées : reprise au plus tôt à la cessation.
+  assertion pour tout arrêt parmi arrêts on a
+    (selon arrêt.reprise sous forme
+     -- Intervenue contenu fin :
+         fin.date_du_moment > arrêt.moment_de_cessation.date_du_moment ou
+         (fin.date_du_moment = arrêt.moment_de_cessation.date_du_moment et
+          (selon arrêt.moment_de_cessation.heure_du_moment sous forme
+           -- Absent : vrai
+           -- Présent contenu début :
+             (selon fin.heure_du_moment sous forme
+              -- Absent : vrai
+              -- Présent contenu h : h >= début)))
+     -- n'importe quel : vrai)
+
+  # Article L2512-3, A1, A2 : Écart de cessation établi si deux groupes cessent à des dates différentes, ou le même jour à des heures présentes différentes.
+  définition écart_cessation égal à existe a parmi arrêts tel que existe b parmi arrêts tel que a.identifiant_du_groupe != b.identifiant_du_groupe et (a.moment_de_cessation.date_du_moment != b.moment_de_cessation.date_du_moment ou (selon a.moment_de_cessation.heure_du_moment sous forme -- Présent contenu ha : (selon b.moment_de_cessation.heure_du_moment sous forme -- Présent contenu hb : ha != hb -- Absent : faux) -- Absent : faux))
+
+  # Article L2512-3, A1 : Écart de reprise établi si l'un a repris et l'autre non, ou si les deux reprises sont à des moments différents.
+  définition écart_reprise égal à existe a parmi arrêts tel que existe b parmi arrêts tel que a.identifiant_du_groupe != b.identifiant_du_groupe et (selon a.reprise sous forme
+        -- Intervenue contenu ma : (selon b.reprise sous forme -- Intervenue contenu mb : (ma.date_du_moment != mb.date_du_moment ou (selon ma.heure_du_moment sous forme -- Présent contenu ha : (selon mb.heure_du_moment sous forme -- Présent contenu hb : ha != hb -- Absent : faux) -- Absent : faux)) -- PasEncoreIntervenue : vrai -- Inconnue : faux)
+        -- PasEncoreIntervenue : (selon b.reprise sous forme -- Intervenue contenu mb : vrai -- n'importe quel : faux)
+        -- Inconnue : faux)
+
+  # Article L2512-3, A1 : Indétermination si une paire peut encore différer : même date de cessation avec une heure absente, ou reprise inconnue, ou reprises le même jour avec une heure absente.
+  définition indétermination égal à existe a parmi arrêts tel que existe b parmi arrêts tel que a.identifiant_du_groupe != b.identifiant_du_groupe et ((a.moment_de_cessation.date_du_moment = b.moment_de_cessation.date_du_moment et ((selon a.moment_de_cessation.heure_du_moment sous forme -- Absent : vrai -- Présent contenu h : faux) ou (selon b.moment_de_cessation.heure_du_moment sous forme -- Absent : vrai -- Présent contenu h : faux))) ou (selon a.reprise sous forme
+        -- Inconnue : vrai
+        -- Intervenue contenu ma : (selon b.reprise sous forme -- Inconnue : vrai -- Intervenue contenu mb : (ma.date_du_moment = mb.date_du_moment et ((selon ma.heure_du_moment sous forme -- Absent : vrai -- Présent contenu h : faux) ou (selon mb.heure_du_moment sous forme -- Absent : vrai -- Présent contenu h : faux))) -- PasEncoreIntervenue : faux)
+        -- PasEncoreIntervenue : (selon b.reprise sous forme -- Inconnue : vrai -- n'importe quel : faux)))
+
+  # Article L2512-3, A1, A2 : Hors champ si les personnels ne relèvent pas de L. 2512-1 ; sans objet sans arrêt ; interdite dès un écart établi ; à qualifier si une paire est indéterminée sans écart établi ; autorisée sinon.
+  définition issue égal à
+    si non personnels_relevant_de_l_article_L2512_1 alors HorsChamp
+    sinon si nombre de arrêts = 0 alors SansObjet
+    sinon si écart_cessation ou écart_reprise alors Interdite
+    sinon si indétermination alors ÀQualifier
+    sinon Autorisée
+
+  # Article L2512-3, A1, A2 : Motifs établis, dans l'ordre cessation puis reprise ; aucun hors champ ou sans arrêt.
+  définition motifs égal à
+    si non personnels_relevant_de_l_article_L2512_1 ou nombre de arrêts = 0 alors []
+    sinon si écart_cessation et écart_reprise alors [CessationNonSimultanée; RepriseNonSimultanée]
+    sinon si écart_cessation alors [CessationNonSimultanée]
+    sinon si écart_reprise alors [RepriseNonSimultanée]
+    sinon []
+
+  # Article L2512-3, A1, A2 : Groupes engagés dans au moins un écart établi, dans l'ordre d'apparition ; aucun hors champ.
+  définition groupes_aux_heures_divergentes égal à
+    si non personnels_relevant_de_l_article_L2512_1 alors []
+    sinon transforme chaque a parmi (liste de a parmi arrêts tel que existe b parmi arrêts tel que a.identifiant_du_groupe != b.identifiant_du_groupe et ((a.moment_de_cessation.date_du_moment != b.moment_de_cessation.date_du_moment ou (selon a.moment_de_cessation.heure_du_moment sous forme -- Présent contenu ha : (selon b.moment_de_cessation.heure_du_moment sous forme -- Présent contenu hb : ha != hb -- Absent : faux) -- Absent : faux)) ou (selon a.reprise sous forme
+        -- Intervenue contenu ma : (selon b.reprise sous forme -- Intervenue contenu mb : (ma.date_du_moment != mb.date_du_moment ou (selon ma.heure_du_moment sous forme -- Présent contenu ha : (selon mb.heure_du_moment sous forme -- Présent contenu hb : ha != hb -- Absent : faux) -- Absent : faux)) -- PasEncoreIntervenue : vrai -- Inconnue : faux)
+        -- PasEncoreIntervenue : (selon b.reprise sous forme -- Intervenue contenu mb : vrai -- n'importe quel : faux)
+        -- Inconnue : faux))) en a.identifiant_du_groupe
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3SimultanéeSansReprise:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3SimultanéeSansReprise:
+  # Cas d'essai synthétique (Article L2512-3) : Deux groupes cessent le même jour à 8 h, aucun n'a repris : autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (Autorisée))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3HeuresDeCessationDifférentes:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3HeuresDeCessationDifférentes:
+  # Cas d'essai synthétique (Article L2512-3) : Cessations à 8 h et 9 h le même jour : interdite, échelonnement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 9 } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([CessationNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3JoursDeCessationDifférents:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3JoursDeCessationDifférents:
+  # Cas d'essai synthétique (Article L2512-3) : Même heure mais jours différents : moments différents, interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-03| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([CessationNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3ReprisesDifférentes:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3ReprisesDifférentes:
+  # Cas d'essai synthétique (Article L2512-3) : Cessation simultanée, reprises à 14 h et 15 h : interdite pour la reprise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 14 } }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 15 } }]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([RepriseNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3UnSeulARepris:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3UnSeulARepris:
+  # Cas d'essai synthétique (Article L2512-3) : L'un a repris, l'autre non : heures de reprise différentes, interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 14 } }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([RepriseNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3DeuxMotifs:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3DeuxMotifs:
+  # Cas d'essai synthétique (Article L2512-3) : Cessations et reprises toutes différentes : les deux motifs, dans l'ordre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 14 } }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 9 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 15 } }]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([CessationNonSimultanée; RepriseNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3HeureDeCessationInconnue:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3HeureDeCessationInconnue:
+  # Cas d'essai synthétique (Article L2512-3) : Même jour, une heure de cessation absente : l'écart est possible mais non établi, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (ÀQualifier))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3RepriseInconnue:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3RepriseInconnue:
+  # Cas d'essai synthétique (Article L2512-3) : Une reprise inconnue, l'autre pas encore intervenue : à qualifier, jamais autorisée par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Inconnue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (ÀQualifier))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3ÉcartÉtabliMalgréInconnue:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3ÉcartÉtabliMalgréInconnue:
+  # Cas d'essai synthétique (Article L2512-3) : Cessations à des jours différents et reprise inconnue : l'écart établi suffit, interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Inconnue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-03| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([CessationNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3HorsChamp:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3HorsChamp:
+  # Cas d'essai synthétique (Article L2512-3) : Personnels ne relevant pas de L. 2512-1 : hors champ même avec des heures différentes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à faux
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 9 } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (HorsChamp))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3ListeVide:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3ListeVide:
+  # Cas d'essai synthétique (Article L2512-3) : Aucun arrêt : sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à []
+  assertion (cas.issue = (SansObjet))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3UnSeulGroupeHeureInconnue:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3UnSeulGroupeHeureInconnue:
+  # Cas d'essai synthétique (Article L2512-3) : Un seul groupe : aucune paire ne peut diverger, autorisée malgré l'heure inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Absent } -- reprise: Inconnue }]
+  assertion (cas.issue = (Autorisée))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3TroisGroupesUnDivergent:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3TroisGroupesUnDivergent:
+  # Cas d'essai synthétique (Article L2512-3) : Trois groupes, seul le troisième cesse plus tard : les trois sont engagés dans un écart établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 3 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 10 } -- reprise: PasEncoreIntervenue }]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([CessationNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2; 3]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3RepriseSimultanée:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3RepriseSimultanée:
+  # Cas d'essai synthétique (Article L2512-3) : Cessation et reprise simultanées pour les deux groupes : autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 14 } }; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2026-03-04| -- heure_du_moment: Présent contenu 14 } }]
+  assertion (cas.issue = (Autorisée))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3AveugleCessationIdentique:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3AveugleCessationIdentique:
+  # Cas d'essai synthétique (Article L2512-3) : Deux groupes cessent et reprennent à la même date et à la même heure : aucun écart, issue autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [ CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 17 } } ; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 17 } } ]
+  assertion (cas.issue = (Autorisée))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3AveugleHeureDeCessationDifferente:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3AveugleHeureDeCessationDifferente:
+  # Cas d'essai synthétique (Article L2512-3) : Même jour, heures de cessation 8 et 9 : les moments diffèrent, motif CessationNonSimultanée, les deux groupes sont engagés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [ CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue } ; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 9 } -- reprise: PasEncoreIntervenue } ]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([CessationNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3AveugleRepriseDifferente:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3AveugleRepriseDifferente:
+  # Cas d'essai synthétique (Article L2512-3) : Cessations égales à 8 h, une reprise à 17 h pour le groupe 1 et pas encore de reprise pour le groupe 2 : motif RepriseNonSimultanée seul.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [ CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 17 } } ; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue } ]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([RepriseNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3AveugleHeureInconnueSansEcart:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3AveugleHeureInconnueSansEcart:
+  # Cas d'essai synthétique (Article L2512-3) : Une heure de cessation inconnue, même date que l'autre arrêt : aucun écart établi, donc ÀQualifier et non Interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [ CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Absent } -- reprise: PasEncoreIntervenue } ; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue } ]
+  assertion (cas.issue = (ÀQualifier))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3AveugleJourDifferentMemeHeure:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3AveugleJourDifferentMemeHeure:
+  # Cas d'essai synthétique (Article L2512-3) : Même heure (23 h contre 0 h) mais dates différentes : les moments diffèrent, motif CessationNonSimultanée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [ CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 23 } -- reprise: PasEncoreIntervenue } ; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-03| -- heure_du_moment: Présent contenu 0 } -- reprise: PasEncoreIntervenue } ]
+  assertion (cas.issue = (Interdite))
+  assertion (cas.motifs = ([CessationNonSimultanée]))
+  assertion (cas.groupes_aux_heures_divergentes = ([1; 2]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3AveugleHorsChamp:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3AveugleHorsChamp:
+  # Cas d'essai synthétique (Article L2512-3) : Personnels non visés par L2512-1 : HorsChamp, même si les arrêts divergent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à faux
+  définition cas.arrêts égal à [ CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: PasEncoreIntervenue } ; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 9 } -- reprise: PasEncoreIntervenue } ]
+  assertion (cas.issue = (HorsChamp))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3AveugleListeVide:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3AveugleListeVide:
+  # Cas d'essai synthétique (Article L2512-3) : Aucun arrêt, personnels visés : SansObjet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à []
+  assertion (cas.issue = (SansObjet))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+#[test]
+déclaration champ d'application TestCessationConcertéeL2512_3AveugleRepriseInconnue:
+  cas champ d'application CessationConcertéeL2512_3
+
+champ d'application TestCessationConcertéeL2512_3AveugleRepriseInconnue:
+  # Cas d'essai synthétique (Article L2512-3) : Même cessation à 8 h ; reprise inconnue pour le groupe 1, reprise à 17 h pour le groupe 2 : indéterminée, donc ÀQualifier sans motif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.personnels_relevant_de_l_article_L2512_1 égal à vrai
+  définition cas.arrêts égal à [ CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 1 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Inconnue } ; CessationConcertéeL2512_3Arrêt { -- identifiant_du_groupe: 2 -- moment_de_cessation: CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 8 } -- reprise: Intervenue contenu CessationConcertéeL2512_3Moment { -- date_du_moment: |2008-05-02| -- heure_du_moment: Présent contenu 17 } } ]
+  assertion (cas.issue = (ÀQualifier))
+  assertion (cas.motifs = ([]))
+  assertion (cas.groupes_aux_heures_divergentes = ([]))
+
+```

@@ -1,0 +1,372 @@
+#### Article R152-6|LEGIARTI000006747349
+
+Par dérogation aux dispositions de l'article R. 152-3, les délais pour suspendre et annuler les délibérations des conseils d'administration des caisses de mutualité sociale agricole portant sur des opérations immobilières sont respectivement fixés à un mois et deux mois. Pour les délibérations mentionnées à l'article R. 152-4 et portant sur des opérations immobilières, le délai dans lequel le ministre chargé de l'agriculture doit se prononcer est fixé à deux mois.
+
+Interface `DelaisDeliberationsImmobilieresR152_6@v1`. Version applicable à compter du 2004-12-30, sans date de fin connue.
+
+```catala
+déclaration énumération DelaisR152_6Deliberation:
+  -- DélibérationImmobilièreOrdinaire
+  -- DélibérationImmobilièreR152_4
+  -- DélibérationHorsOpérationImmobilière
+
+déclaration énumération DelaisR152_6Depart:
+  -- DélaiNonEncoreCommencé
+  -- DélaiCommencéLe contenu date
+  -- DateDeDépartInconnue
+
+déclaration champ d'application DelaisDeliberationsImmobilieresR152_6:
+  entrée date_d_application contenu date
+  entrée caisse_de_mutualité_sociale_agricole contenu booléen
+  entrée nature contenu DelaisR152_6Deliberation
+  entrée point_de_départ_des_délais contenu DelaisR152_6Depart
+  entrée appréciation_fin_de_mois_ramenée_au_dernier_jour contenu optionnel de booléen
+  résultat date_limite_de_suspension contenu optionnel de date
+  résultat date_limite_d_annulation contenu optionnel de date
+  résultat date_limite_de_décision_du_ministre contenu optionnel de date
+  interne limite_un_mois contenu optionnel de date
+  interne limite_deux_mois contenu optionnel de date
+
+champ d'application DelaisDeliberationsImmobilieresR152_6:
+  # Article R152-6, LEGIARTI000006747349 : début de validité de la version.
+  assertion date_d_application >= |2004-12-30|
+
+  # Article R152-6, A1.1 : Un mois depuis le départ, fin de mois selon la lecture reçue; sans lecture, ferme seulement si les lectures concordent.
+  définition limite_un_mois égal à selon point_de_départ_des_délais sous forme
+    -- DélaiCommencéLe contenu départ : (selon appréciation_fin_de_mois_ramenée_au_dernier_jour sous forme
+        -- Présent contenu ramenée : si ramenée alors Présent contenu (Date.ajout_arrondi_inférieur de départ, 1 mois) sinon Présent contenu (Date.ajout_arrondi_supérieur de départ, 1 mois)
+        # Article R152-6, A1.1 : Un mois depuis le départ, fin de mois selon la lecture reçue; sans lecture, ferme seulement si les lectures concordent.
+        -- Absent : si Date.ajout_arrondi_inférieur de départ, 1 mois = Date.ajout_arrondi_supérieur de départ, 1 mois alors Présent contenu (Date.ajout_arrondi_inférieur de départ, 1 mois) sinon Absent)
+    -- n'importe quel : Absent
+
+  # Article R152-6, A1.1, A1.2 : Deux mois depuis le départ, même traitement de fin de mois.
+  définition limite_deux_mois égal à selon point_de_départ_des_délais sous forme
+    -- DélaiCommencéLe contenu départ : (selon appréciation_fin_de_mois_ramenée_au_dernier_jour sous forme
+        -- Présent contenu ramenée : si ramenée alors Présent contenu (Date.ajout_arrondi_inférieur de départ, 2 mois) sinon Présent contenu (Date.ajout_arrondi_supérieur de départ, 2 mois)
+        # Article R152-6, A1.1, A1.2 : Deux mois depuis le départ, même traitement de fin de mois.
+        -- Absent : si Date.ajout_arrondi_inférieur de départ, 2 mois = Date.ajout_arrondi_supérieur de départ, 2 mois alors Présent contenu (Date.ajout_arrondi_inférieur de départ, 2 mois) sinon Absent)
+    -- n'importe quel : Absent
+
+  # Article R152-6, A1.1 : Suspension à un mois pour la délibération immobilière ordinaire d'une caisse agricole, sinon absent.
+  définition date_limite_de_suspension égal à si caisse_de_mutualité_sociale_agricole et nature = DélibérationImmobilièreOrdinaire alors limite_un_mois sinon Absent
+
+  # Article R152-6, A1.1 : Annulation à deux mois dans le même cas, sinon absent.
+  définition date_limite_d_annulation égal à si caisse_de_mutualité_sociale_agricole et nature = DélibérationImmobilièreOrdinaire alors limite_deux_mois sinon Absent
+
+  # Article R152-6, A1.2 : Décision du ministre à deux mois pour les délibérations R.152-4 immobilières d'une caisse agricole, sinon absent.
+  définition date_limite_de_décision_du_ministre égal à si caisse_de_mutualité_sociale_agricole et nature = DélibérationImmobilièreR152_4 alors limite_deux_mois sinon Absent
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6OrdinaireMilieuDeMois:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6OrdinaireMilieuDeMois:
+  # Cas d'essai synthétique (Article R152-6) : 15 janv: suspension +1 mois, annulation +2, pas de délai ministre
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-15|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Présent contenu |2025-03-15|))
+  assertion (cas.date_limite_de_suspension = (Présent contenu |2025-02-15|))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire31JanvSansLecture:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire31JanvSansLecture:
+  # Cas d'essai synthétique (Article R152-6) : Suspension divergente 28 fév / 1er mars ⇒ Absent; annulation 31 mars certaine
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Présent contenu |2025-03-31|))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire31JanvRamené:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire31JanvRamené:
+  # Cas d'essai synthétique (Article R152-6) : Lecture ramenée: 28 février 2025
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Présent contenu vrai
+  assertion (cas.date_limite_d_annulation = (Présent contenu |2025-03-31|))
+  assertion (cas.date_limite_de_suspension = (Présent contenu |2025-02-28|))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire31JanvReporté:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire31JanvReporté:
+  # Cas d'essai synthétique (Article R152-6) : Lecture reportée: 1er mars 2025
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Présent contenu faux
+  assertion (cas.date_limite_d_annulation = (Présent contenu |2025-03-31|))
+  assertion (cas.date_limite_de_suspension = (Présent contenu |2025-03-01|))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire31DécSansLecture:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire31DécSansLecture:
+  # Cas d'essai synthétique (Article R152-6) : Suspension 31 janv certaine; annulation +2 divergente 28 fév/1er mars ⇒ Absent
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2024-12-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_suspension = (Présent contenu |2025-01-31|))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire30JanvSansLecture:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire30JanvSansLecture:
+  # Cas d'essai synthétique (Article R152-6) : 30 janv +1 mois diverge aussi
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-30|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Présent contenu |2025-03-30|))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire28JanvSansLecture:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6Ordinaire28JanvSansLecture:
+  # Cas d'essai synthétique (Article R152-6) : 28 janv +1 = 28 fév dans les deux lectures
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-28|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Présent contenu |2025-03-28|))
+  assertion (cas.date_limite_de_suspension = (Présent contenu |2025-02-28|))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6R1524MinistreDeuxMois:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6R1524MinistreDeuxMois:
+  # Cas d'essai synthétique (Article R152-6) : Seule la décision du ministre, +2 mois
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreR152_4
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-15|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Présent contenu |2025-03-15|))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6R152431DécSansLecture:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6R152431DécSansLecture:
+  # Cas d'essai synthétique (Article R152-6) : Ministre +2 mois divergent ⇒ Absent
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreR152_4
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2024-12-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6R152431DécRamené:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6R152431DécRamené:
+  # Cas d'essai synthétique (Article R152-6) : Ministre ramené au 28 fév
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreR152_4
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2024-12-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Présent contenu vrai
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Présent contenu |2025-02-28|))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6HorsOpérationImmobilière:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6HorsOpérationImmobilière:
+  # Cas d'essai synthétique (Article R152-6) : Dérogation inapplicable: aucune date
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationHorsOpérationImmobilière
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-15|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6PasCaisseAgricole:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6PasCaisseAgricole:
+  # Cas d'essai synthétique (Article R152-6) : Hors caisses de mutualité sociale agricole: aucune date
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à faux
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-15|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6DélaiNonCommencé:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6DélaiNonCommencé:
+  # Cas d'essai synthétique (Article R152-6) : Pas de point de départ: aucune date
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiNonEncoreCommencé
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6DépartInconnu:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6DépartInconnu:
+  # Cas d'essai synthétique (Article R152-6) : Date de départ inconnue: aucune date, pas de supposition
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreR152_4
+  définition cas.point_de_départ_des_délais égal à DateDeDépartInconnue
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleDélibérationOrdinaire:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleDélibérationOrdinaire:
+  # Cas d'essai synthétique (Article R152-6) : La suspension est à un mois et l'annulation à deux mois.
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-15|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_de_suspension = (Présent contenu |2025-02-15|))
+  assertion (cas.date_limite_d_annulation = (Présent contenu |2025-03-15|))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleDécisionDuMinistre:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleDécisionDuMinistre:
+  # Cas d'essai synthétique (Article R152-6) : La délibération relevant de R. 152-4 donne deux mois au ministre.
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreR152_4
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-15|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_de_décision_du_ministre = (Présent contenu |2025-03-15|))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleDépartInconnu:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleDépartInconnu:
+  # Cas d'essai synthétique (Article R152-6) : Sans date de départ on ne calcule pas de date limite.
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DateDeDépartInconnue
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_d_annulation = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleHorsImmobilier:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleHorsImmobilier:
+  # Cas d'essai synthétique (Article R152-6) : La disposition vise les opérations immobilières.
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationHorsOpérationImmobilière
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-15|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_de_suspension = (Absent))
+  assertion (cas.date_limite_d_annulation = (Absent))
+  assertion (cas.date_limite_de_décision_du_ministre = (Absent))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleFinDeMoisRamenée:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleFinDeMoisRamenée:
+  # Cas d'essai synthétique (Article R152-6) : Le 31 janvier plus un mois est ramené au 28 février selon cette lecture.
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Présent contenu vrai
+  assertion (cas.date_limite_de_suspension = (Présent contenu |2025-02-28|))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleFinDeMoisReportée:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleFinDeMoisReportée:
+  # Cas d'essai synthétique (Article R152-6) : Selon l'autre lecture le terme est reporté au premier mars.
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Présent contenu faux
+  assertion (cas.date_limite_de_suspension = (Présent contenu |2025-03-01|))
+
+#[test]
+déclaration champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleFinDeMoisIndécise:
+  cas champ d'application DelaisDeliberationsImmobilieresR152_6
+
+champ d'application TestDelaisDeliberationsImmobilieresR152_6AveugleFinDeMoisIndécise:
+  # Cas d'essai synthétique (Article R152-6) : Sans lecture choisie les deux dates différentes ne permettent pas de fixer la limite.
+  définition cas.date_d_application égal à |2004-12-30|
+  définition cas.caisse_de_mutualité_sociale_agricole égal à vrai
+  définition cas.nature égal à DélibérationImmobilièreOrdinaire
+  définition cas.point_de_départ_des_délais égal à DélaiCommencéLe contenu |2025-01-31|
+  définition cas.appréciation_fin_de_mois_ramenée_au_dernier_jour égal à Absent
+  assertion (cas.date_limite_de_suspension = (Absent))
+
+```

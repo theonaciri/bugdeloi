@@ -1,0 +1,622 @@
+#### Article L7121-5|LEGIARTI000006904530
+
+La présomption de salariat prévue à l'article L. 7121-3 ne s'applique pas aux artistes reconnus comme prestataires de services établis dans un Etat membre de la Communauté européenne ou dans un autre Etat partie à l'accord sur l'Espace économique européen où ils fournissent habituellement des services analogues et qui viennent exercer leur activité en France, par la voie de la prestation de services, à titre temporaire et indépendant.
+
+Interface `TravailL7121_5@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LectureConditionTemporaire:
+  -- ConditionAutonome
+  -- DescriptionDeLaPrestation
+
+déclaration énumération IssueL7121_5:
+  -- HorsChamp
+  -- ExceptionOpposable
+  -- ExceptionNonOpposable
+  -- ExceptionÀQualifier
+  -- ExceptionInconnue
+
+déclaration champ d'application TravailL7121_5:
+  entrée date_d_application contenu date
+  entrée est_artiste_du_spectacle contenu booléen
+  entrée établi_dans_état_membre_ue_ou_eee contenu optionnel de booléen
+  entrée appréciation_reconnu_prestataire_de_services contenu optionnel de booléen
+  entrée appréciation_services_analogues_habituels contenu optionnel de booléen
+  entrée exerce_activité_en_France contenu optionnel de booléen
+  entrée par_voie_prestation_de_services contenu optionnel de booléen
+  entrée activité_temporaire contenu optionnel de booléen
+  entrée appréciation_activité_indépendante contenu optionnel de booléen
+  entrée appréciation_lecture_condition_temporaire contenu optionnel de LectureConditionTemporaire
+  résultat issue contenu IssueL7121_5
+  interne condition_fausse_commune contenu booléen
+  interne fait_absent_commun contenu booléen
+  interne appréciation_absente contenu booléen
+  interne issue_lecture_a contenu IssueL7121_5
+  interne issue_lecture_b contenu IssueL7121_5
+
+champ d'application TravailL7121_5:
+  # Article L7121-5, LEGIARTI000006904530 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7121-5, A1 : Condition commune établie fausse.
+  définition condition_fausse_commune égal à
+    établi_dans_état_membre_ue_ou_eee = Présent contenu faux ou appréciation_reconnu_prestataire_de_services = Présent contenu faux ou appréciation_services_analogues_habituels = Présent contenu faux ou exerce_activité_en_France = Présent contenu faux ou par_voie_prestation_de_services = Présent contenu faux ou appréciation_activité_indépendante = Présent contenu faux
+
+  # Article L7121-5, A1 : Fait commun inconnu.
+  définition fait_absent_commun égal à
+    établi_dans_état_membre_ue_ou_eee = Absent ou exerce_activité_en_France = Absent ou par_voie_prestation_de_services = Absent
+
+  # Article L7121-5, A1 : Appréciation non tranchée.
+  définition appréciation_absente égal à
+    appréciation_reconnu_prestataire_de_services = Absent ou appréciation_services_analogues_habituels = Absent ou appréciation_activité_indépendante = Absent
+
+  # Article L7121-5, A1 : Lecture A : temporaire condition autonome.
+  définition issue_lecture_a égal à
+    si non est_artiste_du_spectacle alors HorsChamp
+    sinon si condition_fausse_commune ou activité_temporaire = Présent contenu faux alors ExceptionNonOpposable
+    sinon si fait_absent_commun ou activité_temporaire = Absent alors ExceptionInconnue
+    sinon si appréciation_absente alors ExceptionÀQualifier
+    sinon ExceptionOpposable
+
+  # Article L7121-5, A1 : Lecture B : temporaire réputée remplie.
+  définition issue_lecture_b égal à
+    si non est_artiste_du_spectacle alors HorsChamp
+    sinon si condition_fausse_commune alors ExceptionNonOpposable
+    sinon si fait_absent_commun alors ExceptionInconnue
+    sinon si appréciation_absente alors ExceptionÀQualifier
+    sinon ExceptionOpposable
+
+  # Article L7121-5, A1 : Lecture choisie retenue ; sans choix, issue commune ou à qualifier si divergence.
+  définition issue égal à
+    selon appréciation_lecture_condition_temporaire sous forme
+    -- Présent contenu l : (si l = ConditionAutonome alors issue_lecture_a sinon issue_lecture_b)
+    -- Absent : (si issue_lecture_a = issue_lecture_b alors issue_lecture_a sinon ExceptionÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL7121_5ToutRempliSansLecture:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5ToutRempliSansLecture:
+  # Cas d'essai synthétique (Article L7121-5) : Lectures concordent : opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5NonArtiste:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5NonArtiste:
+  # Cas d'essai synthétique (Article L7121-5) : Hors champ même tout le reste vrai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à faux
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5NonArtisteToutAbsent:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5NonArtisteToutAbsent:
+  # Cas d'essai synthétique (Article L7121-5) : Hors champ décide malgré inconnues.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à faux
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Absent
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Absent
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5NonÉtabliUEEEE:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5NonÉtabliUEEEE:
+  # Cas d'essai synthétique (Article L7121-5) : Condition fausse : non opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu faux
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5NonReconnuPrestataire:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5NonReconnuPrestataire:
+  # Cas d'essai synthétique (Article L7121-5) : Appréciation fausse : non opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu faux
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5ServicesNonAnalogues:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5ServicesNonAnalogues:
+  # Cas d'essai synthétique (Article L7121-5) : Non opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu faux
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5PasEnFrance:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5PasEnFrance:
+  # Cas d'essai synthétique (Article L7121-5) : Non opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu faux
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5PasPrestationServices:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5PasPrestationServices:
+  # Cas d'essai synthétique (Article L7121-5) : Non opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu faux
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5NonIndépendant:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5NonIndépendant:
+  # Cas d'essai synthétique (Article L7121-5) : Non opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu faux
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5TemporaireFauxSansLecture:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5TemporaireFauxSansLecture:
+  # Cas d'essai synthétique (Article L7121-5) : Divergence A/B : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu faux
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5TemporaireFauxLectureA:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5TemporaireFauxLectureA:
+  # Cas d'essai synthétique (Article L7121-5) : Condition autonome fausse : non opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu faux
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Présent contenu ConditionAutonome
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5TemporaireFauxLectureB:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5TemporaireFauxLectureB:
+  # Cas d'essai synthétique (Article L7121-5) : Description : temporaire sans effet, opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu faux
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Présent contenu DescriptionDeLaPrestation
+  assertion (cas.issue = (ExceptionOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5TemporaireAbsentSansLecture:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5TemporaireAbsentSansLecture:
+  # Cas d'essai synthétique (Article L7121-5) : A inconnue, B opposable : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Absent
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5TemporaireAbsentLectureB:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5TemporaireAbsentLectureB:
+  # Cas d'essai synthétique (Article L7121-5) : B réputée remplie : opposable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Absent
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Présent contenu DescriptionDeLaPrestation
+  assertion (cas.issue = (ExceptionOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5TemporaireAbsentLectureA:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5TemporaireAbsentLectureA:
+  # Cas d'essai synthétique (Article L7121-5) : Fait manquant : inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Absent
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Présent contenu ConditionAutonome
+  assertion (cas.issue = (ExceptionInconnue))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5ÉtablissementInconnu:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5ÉtablissementInconnu:
+  # Cas d'essai synthétique (Article L7121-5) : Fait absent : inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Absent
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionInconnue))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5ReconnaissanceAbsente:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5ReconnaissanceAbsente:
+  # Cas d'essai synthétique (Article L7121-5) : Appréciation absente, faits connus : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Absent
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5FaitAbsentEtAppréciationAbsente:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5FaitAbsentEtAppréciationAbsente:
+  # Cas d'essai synthétique (Article L7121-5) : Inconnue prime sur à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Absent
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Absent
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionInconnue))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5FauxEtAbsent:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5FauxEtAbsent:
+  # Cas d'essai synthétique (Article L7121-5) : Fausse établie prime sur inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu faux
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Absent
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5TemporaireFauxAutreFauxSansLecture:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5TemporaireFauxAutreFauxSansLecture:
+  # Cas d'essai synthétique (Article L7121-5) : Autre condition fausse : les deux lectures non opposables, concordent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu faux
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu faux
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleCasCourantToutesConditions:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleCasCourantToutesConditions:
+  # Cas d'essai synthétique (Article L7121-5) : Toutes les conditions de l'exception sont remplies et les deux lectures de à titre temporaire concordent : exception opposée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleHorsChampNonArtiste:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleHorsChampNonArtiste:
+  # Cas d'essai synthétique (Article L7121-5) : Personne qui n'est pas artiste du spectacle : hors champ, quelles que soient les autres conditions.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à faux
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleTemporaireFauxLectureAutonome:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleTemporaireFauxLectureAutonome:
+  # Cas d'essai synthétique (Article L7121-5) : Activité non temporaire, lecture où le caractère temporaire est une condition autonome : condition établie fausse, exception non opposée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu faux
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Présent contenu ConditionAutonome
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleTemporaireFauxLectureDescription:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleTemporaireFauxLectureDescription:
+  # Cas d'essai synthétique (Article L7121-5) : Même activité non temporaire, lecture où la condition est réputée remplie : exception opposée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu faux
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Présent contenu DescriptionDeLaPrestation
+  assertion (cas.issue = (ExceptionOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleTemporaireFauxLectureNonChoisie:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleTemporaireFauxLectureNonChoisie:
+  # Cas d'essai synthétique (Article L7121-5) : Activité non temporaire sans lecture choisie : les deux lectures divergent, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu faux
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleTemporaireInconnuLectureAutonome:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleTemporaireInconnuLectureAutonome:
+  # Cas d'essai synthétique (Article L7121-5) : Caractère temporaire inconnu, lecture autonome : donnée manquante, exception inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Absent
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Présent contenu ConditionAutonome
+  assertion (cas.issue = (ExceptionInconnue))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleTemporaireInconnuLectureDescription:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleTemporaireInconnuLectureDescription:
+  # Cas d'essai synthétique (Article L7121-5) : Caractère temporaire inconnu, lecture description : la condition est réputée remplie, exception opposée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Absent
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Présent contenu DescriptionDeLaPrestation
+  assertion (cas.issue = (ExceptionOpposable))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleAppreciationReconnuNonQualifiee:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleAppreciationReconnuNonQualifiee:
+  # Cas d'essai synthétique (Article L7121-5) : Reconnaissance comme prestataire non tranchée, faits connus : exception à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu vrai
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Absent
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleFaitInconnuLEmporteSurAppreciation:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleFaitInconnuLEmporteSurAppreciation:
+  # Cas d'essai synthétique (Article L7121-5) : Fait d'établissement inconnu et appréciation non tranchée : le fait inconnu l'emporte, exception inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Absent
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Absent
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionInconnue))
+
+#[test]
+déclaration champ d'application TestTravailL7121_5AveugleEtablissementHorsUeEee:
+  cas champ d'application TravailL7121_5
+
+champ d'application TestTravailL7121_5AveugleEtablissementHorsUeEee:
+  # Cas d'essai synthétique (Article L7121-5) : Artiste non établi dans l'UE ou l'EEE : condition établie fausse, exception non opposée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_artiste_du_spectacle égal à vrai
+  définition cas.établi_dans_état_membre_ue_ou_eee égal à Présent contenu faux
+  définition cas.appréciation_reconnu_prestataire_de_services égal à Présent contenu vrai
+  définition cas.appréciation_services_analogues_habituels égal à Présent contenu vrai
+  définition cas.exerce_activité_en_France égal à Présent contenu vrai
+  définition cas.par_voie_prestation_de_services égal à Présent contenu vrai
+  définition cas.activité_temporaire égal à Présent contenu vrai
+  définition cas.appréciation_activité_indépendante égal à Présent contenu vrai
+  définition cas.appréciation_lecture_condition_temporaire égal à Absent
+  assertion (cas.issue = (ExceptionNonOpposable))
+
+```

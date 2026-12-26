@@ -1,6 +1,6 @@
 # Garde de relecture
 
-## Règles en vigueur depuis le 14/12/2026
+## Règles en vigueur depuis les décisions des 14 et 26/12/2026
 
 Décision du mainteneur : CodeRabbit est en pause. Sa configuration reste dans le dépôt pour le
 réactiver plus tard. Les règles actives sont la constante `POLICY` de [la garde](../../scripts/review-gate.ts).
@@ -9,9 +9,9 @@ réactiver plus tard. Les règles actives sont la constante `POLICY` de [la gard
   réussit `coderabbit-gate` sans revue. L'agent orchestrateur la vérifie, la corrige si besoin, puis la
   fusionne lui-même après la CI verte, en imposant le SHA vérifié (`--match-head-commit`). Le robot
   n'arme plus de fusion automatique et retire celle qu'il trouve armée.
-- Une PR hors corpus garde la relecture indépendante décrite plus bas.
-- Une PR qui modifie les garde-fous attend toujours la revue administrateur « garde-fous approuvés »
-  sur son SHA de tête, qui remplace l'approbation de CodeRabbit.
+- Toute PR hors corpus seul exige la relecture indépendante décrite plus bas, y compris les garde-fous et
+  les contrôles (décision du 26/12/2026). Aucune revue administrateur séparée n'est exigée ; la phrase
+  « garde-fous approuvés » ne vaut pas avis indépendant. L'exemption des certificats engendrés et signés reste inchangée.
 - Les branches `reception/…` ne peuvent jamais être fusionnées : propositions publiques, même si le brouillon
   est marqué prêt. Seul le train distinct passe les contrôles d'intégration.
 - La garde ne demande plus aucune revue à CodeRabbit : la minuterie locale devient sans effet.
@@ -21,11 +21,11 @@ réactiver plus tard. Les règles actives sont la constante `POLICY` de [la gard
   autre compte, commentaire supprimé.
 
 Pour réactiver CodeRabbit, remettre `POLICY` à `PREVIOUS_POLICY` par une PR système. Les sections
-suivantes décrivent ces règles antérieures.
+suivantes décrivent le circuit CodeRabbit ; la suppression de la validation administrateur séparée s'applique aussi à ce circuit.
 
 ## Périmètre de CodeRabbit
 
-CodeRabbit intervient uniquement sur le système de vérification. La liste exhaustive est
+Lorsqu'il est actif, CodeRabbit intervient uniquement sur le système de vérification. La liste exhaustive est
 `VERIFICATION_PATHS` dans [la garde](../../scripts/review-gate.ts). Un test impose la même liste
 dans [la configuration CodeRabbit](../../.coderabbit.yaml). Le classement porte sur le diff GitHub,
 ancien et nouveau chemins compris. Le titre, la description et les étiquettes ne décident rien.
@@ -41,8 +41,9 @@ Les revues automatiques et incrémentales de l’application sont désactivées.
 demande la revue des seules PR concernées. Pour anticiper la minuterie, une demande manuelle
 est possible uniquement sur ces PR. Ajouter les nouveaux contrôles aux deux listes dans la même PR.
 
-## Relecture indépendante hors vérification
+## Relecture indépendante
 
+Lorsque CodeRabbit est en pause, ce circuit couvre aussi les PR du système de vérification.
 Chaque commit porte une ligne `BugDeLoi-Family: openai` (adapter la famille au §2 d’AGENTS.md).
 La garde lit au plus 100 commits. Une famille inconnue, une déclaration absente ou ambiguë, une
 liste incomplète ou un fil ouvert empêche la validation. Le relecteur ne participe pas à la rédaction.
@@ -64,10 +65,10 @@ liste incomplète ou un fil ouvert empêche la validation. Le relecteur ne parti
   l’auteur ne suffit pas.
 - La famille du modèle de revue doit être absente de tous les commits. Les déclarations sont
   auditables mais la garde ne peut pas établir l’identité réelle du modèle. Seul le compte du
-  mainteneur est initialement habilité. Toute extension de `TRUSTED` passe par les garde-fous.
+  mainteneur est initialement habilité. Toute extension de `TRUSTED` exige la revue requise, lue depuis main.
 - Exception du corpus (décision du 14/12/2026) : une famille de `SELF_CORRECTION_FAMILIES` (dans
   [la garde](../../scripts/review-gate.ts), aujourd’hui `anthropic` seule) peut consigner la revue locale d’une
-  PR qu’elle a seulement corrigée. Conditions : tous les fichiers sont sous `corpus/`, au moins un commit vient
+  PR qu’elle a seulement corrigée. Conditions : corpus seul (aucun fichier de vérification, anciens chemins compris), au moins un commit vient
   d’une autre famille et chacun de ses propres commits porte `BugDeLoi-Role: correction`. Les lignes de ces
   commits ne sont alors relues que par la famille qui les a écrites ; la CI du corpus reste exigée.
 - Ne pas modifier une revue. Après correction, relire et déposer un nouveau verdict sur le nouveau SHA.
@@ -133,11 +134,10 @@ La garde échoue si :
 - un commentaire a été supprimé, ou une ancienne version d'un texte a été effacée ;
 - une remarque de CodeRabbit a été close par un autre que lui.
 
-Une PR qui modifie les garde-fous (`.coderabbit.yaml`, `.github/**`, `scripts/review-gate*`, renommages
-compris) attend en plus la validation d'un administrateur : dans « Files changed », « Review changes », type
-« Comment », avec la ligne `garde-fous approuvés`. GitHub lie cette revue au commit vu ; un nouveau commit en
-demande une autre, et une revue modifiée ne compte pas. L'auteur d'une PR peut la poser s'il est administrateur.
-CodeRabbit lit en effet la configuration de la branche relue quand son auteur a un droit d'écriture.
+Les PR de garde-fous (`.coderabbit.yaml`, `.github/**`, `scripts/review-gate*`, renommages compris)
+exigent une revue indépendante sur le SHA courant ; lorsque CodeRabbit est actif, son approbation est
+aussi exigée, car il lit la configuration de la branche proposée. Aucun commentaire administratif ne remplace ces revues.
+La garde s'exécute depuis main : les modifications proposées ne changent pas leur propre contrôle.
 
 ## Pourquoi le contrôle « CodeRabbit » ne suffit pas
 
@@ -220,7 +220,7 @@ peut pas être lue. Si le retrait échoue, le statut passe en échec.
   pour relire toutes les PR toutes les 30 minutes, et entre-temps, toutes les 10 minutes, les PR dont le statut est réussi ou
   provisoire (liste incomplète, PR illisible) et celles dont le robot a armé la fusion. Si cette recherche est
   incomplète ou échoue, le passage relit tout.
-  Une revue modifiée ne lance aucun passage : une validation des garde-fous modifiée peut donc garder un statut
+  Une revue modifiée ne lance aucun passage : une revue indépendante modifiée peut donc garder un statut
   réussi jusqu'au passage planifié suivant (dix minutes en temps normal), comme avant ce changement. Le
   jeton Actions est limité à 1 000 appels par heure, et un passage complet coûte plusieurs appels par PR ouverte.
   Le 06/12, 17 PR ouvertes en une heure ont épuisé ce quota. La résolution des conversations reste exigée directement par GitHub.

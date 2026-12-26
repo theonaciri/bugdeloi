@@ -1,0 +1,324 @@
+#### Article L3134-11|LEGIARTI000006902633
+
+Lorsqu'il est interdit, en application des articles L. 3134-4 à L. 3134-9, d'employer des salariés dans les exploitations commerciales, il est également interdit durant ces jours de procéder à une exploitation industrielle, commerciale ou artisanale dans les lieux de vente au public. Cette disposition s'applique également aux activités commerciales des coopératives de consommation ou associations.
+
+Interface `ExploitationJoursInterditsL3134_11@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération LectureExtensionCoopérativeL3134_11:
+  -- LieuDeVenteRequis
+  -- LieuDeVenteIndifférent
+
+déclaration énumération InterdictionExploitationL3134_11:
+  -- ExploitationInterdite
+  -- ExploitationAutorisée
+  -- InterdictionÀQualifier
+
+déclaration champ d'application ExploitationJoursInterditsL3134_11:
+  entrée date_d_application contenu date
+  entrée emploi_des_salariés_interdit contenu booléen
+  entrée lieu_de_vente_au_public contenu booléen
+  entrée exploitation_industrielle_commerciale_ou_artisanale contenu booléen
+  entrée activité_commerciale_de_coopérative_ou_association contenu booléen
+  entrée appréciation_lieu_de_vente_pour_coopérative contenu optionnel de LectureExtensionCoopérativeL3134_11
+  résultat exploitation_interdite contenu InterdictionExploitationL3134_11
+
+champ d'application ExploitationJoursInterditsL3134_11:
+  # Article L3134-11, LEGIARTI000006902633 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3134-11, A1.1, A1.2 : Sans interdiction d'emploi : autorisée. Interdite si exploitation ICA ou coopérative en lieu de vente, ou coopérative avec lecture lieu indifférent. Coopérative hors lieu sans lecture : à qualifier. Sinon autorisée.
+  définition exploitation_interdite égal à
+    si non emploi_des_salariés_interdit alors ExploitationAutorisée
+    sinon si (exploitation_industrielle_commerciale_ou_artisanale et lieu_de_vente_au_public) ou (activité_commerciale_de_coopérative_ou_association et lieu_de_vente_au_public) ou (activité_commerciale_de_coopérative_ou_association et appréciation_lieu_de_vente_pour_coopérative = Présent contenu LieuDeVenteIndifférent) alors ExploitationInterdite
+    sinon si activité_commerciale_de_coopérative_ou_association et non lieu_de_vente_au_public et appréciation_lieu_de_vente_pour_coopérative = Absent alors InterdictionÀQualifier
+    sinon ExploitationAutorisée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11EmploiNonInterdit:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11EmploiNonInterdit:
+  # Cas d'essai synthétique (Article L3134-11) : Déclencheur absent : autorisée même en lieu de vente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à faux
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à faux
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11IcaLieuDeVente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11IcaLieuDeVente:
+  # Cas d'essai synthétique (Article L3134-11) : Exploitation ICA en lieu de vente, emploi interdit : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à faux
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationInterdite))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11IcaHorsLieuDeVente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11IcaHorsLieuDeVente:
+  # Cas d'essai synthétique (Article L3134-11) : ICA hors lieu de vente : autorisée par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à faux
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11CoopLieuDeVente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11CoopLieuDeVente:
+  # Cas d'essai synthétique (Article L3134-11) : Coopérative en lieu de vente : interdite dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Présent contenu LieuDeVenteRequis
+  assertion (cas.exploitation_interdite = (ExploitationInterdite))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11CoopHorsLieuLectureRequise:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11CoopHorsLieuLectureRequise:
+  # Cas d'essai synthétique (Article L3134-11) : Coopérative hors lieu, lecture lieu requis : autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Présent contenu LieuDeVenteRequis
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11CoopHorsLieuLectureIndifferente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11CoopHorsLieuLectureIndifferente:
+  # Cas d'essai synthétique (Article L3134-11) : Coopérative hors lieu, lecture indifférente : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Présent contenu LieuDeVenteIndifférent
+  assertion (cas.exploitation_interdite = (ExploitationInterdite))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11CoopHorsLieuSansLecture:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11CoopHorsLieuSansLecture:
+  # Cas d'essai synthétique (Article L3134-11) : Coopérative hors lieu sans appréciation : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (InterdictionÀQualifier))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AucuneQualite:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AucuneQualite:
+  # Cas d'essai synthétique (Article L3134-11) : Ni ICA ni coopérative : article n'interdit rien.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à faux
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11DeuxQualitesHorsLieuSansLecture:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11DeuxQualitesHorsLieuSansLecture:
+  # Cas d'essai synthétique (Article L3134-11) : ICA hors lieu autorisée mais branche coopérative à qualifier : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (InterdictionÀQualifier))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11DeuxQualitesLieuDeVente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11DeuxQualitesLieuDeVente:
+  # Cas d'essai synthétique (Article L3134-11) : Les deux qualités en lieu de vente : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationInterdite))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11EmploiNonInterditCoop:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11EmploiNonInterditCoop:
+  # Cas d'essai synthétique (Article L3134-11) : Sans interdiction d'emploi, coopérative hors lieu lecture indifférente : autorisée, déclencheur d'abord.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à faux
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Présent contenu LieuDeVenteIndifférent
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleEmploiNonInterdit:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleEmploiNonInterdit:
+  # Cas d'essai synthétique (Article L3134-11) : Si l'emploi de salariés n'est pas interdit ce jour-là, l'article n'interdit rien : exploitation autorisée, même dans un lieu de vente au public.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à faux
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à faux
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleIndustrielleDansLieuDeVente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleIndustrielleDansLieuDeVente:
+  # Cas d'essai synthétique (Article L3134-11) : Emploi interdit, exploitation industrielle dans un lieu de vente au public : première phrase, interdiction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à faux
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationInterdite))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleIndustrielleHorsLieuDeVente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleIndustrielleHorsLieuDeVente:
+  # Cas d'essai synthétique (Article L3134-11) : Emploi interdit, exploitation industrielle hors lieu de vente au public : la condition de lieu n'est pas remplie, donc autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à faux
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleCooperativeHorsLieuSansAppreciation:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleCooperativeHorsLieuSansAppreciation:
+  # Cas d'essai synthétique (Article L3134-11) : Coopérative hors lieu de vente, lecture de l'extension non tranchée : la sortie reste à qualifier, jamais tranchée en autorisée ou interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (InterdictionÀQualifier))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleCooperativeHorsLieuLectureIndifferente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleCooperativeHorsLieuLectureIndifferente:
+  # Cas d'essai synthétique (Article L3134-11) : Coopérative hors lieu de vente, lecture 'indifférent au lieu' choisie : interdiction, la seconde phrase vise l'activité elle-même.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Présent contenu LieuDeVenteIndifférent
+  assertion (cas.exploitation_interdite = (ExploitationInterdite))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleCooperativeHorsLieuLectureRequise:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleCooperativeHorsLieuLectureRequise:
+  # Cas d'essai synthétique (Article L3134-11) : Coopérative hors lieu de vente, lecture 'lieu requis' choisie : la condition de lieu n'est pas remplie, donc autorisée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Présent contenu LieuDeVenteRequis
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleCooperativeDansLieuDeVente:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleCooperativeDansLieuDeVente:
+  # Cas d'essai synthétique (Article L3134-11) : Coopérative dans un lieu de vente au public : interdite quelle que soit la lecture de l'extension.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Présent contenu LieuDeVenteRequis
+  assertion (cas.exploitation_interdite = (ExploitationInterdite))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleNiIndustrieNiCooperative:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleNiIndustrieNiCooperative:
+  # Cas d'essai synthétique (Article L3134-11) : Emploi interdit, lieu de vente public mais ni exploitation industrielle ni activité de coopérative : l'article n'interdit rien.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à vrai
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à faux
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à faux
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Absent
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+#[test]
+déclaration champ d'application TestExploitationJoursInterditsL3134_11AveugleIndustrielleEtCooperativeHorsLieuLectureRequise:
+  cas champ d'application ExploitationJoursInterditsL3134_11
+
+champ d'application TestExploitationJoursInterditsL3134_11AveugleIndustrielleEtCooperativeHorsLieuLectureRequise:
+  # Cas d'essai synthétique (Article L3134-11) : Exploitation industrielle hors lieu et coopérative hors lieu, lecture 'lieu requis' : aucune branche n'interdit et la lecture est tranchée, donc autorisée (pas à qualifier).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.emploi_des_salariés_interdit égal à vrai
+  définition cas.lieu_de_vente_au_public égal à faux
+  définition cas.exploitation_industrielle_commerciale_ou_artisanale égal à vrai
+  définition cas.activité_commerciale_de_coopérative_ou_association égal à vrai
+  définition cas.appréciation_lieu_de_vente_pour_coopérative égal à Présent contenu LieuDeVenteRequis
+  assertion (cas.exploitation_interdite = (ExploitationAutorisée))
+
+```

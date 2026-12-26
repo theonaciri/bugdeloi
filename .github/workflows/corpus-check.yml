@@ -6,7 +6,11 @@ on:
     branches: [main]
     paths:
       - "corpus/**"
-      - "scripts/check-corpus*.ts"
+      - "scripts/check-corpus*"
+      - "scripts/check-additions.sh"
+      - "scripts/check-oracles.ts"
+      - "scripts/check-sheets.ts"
+      - "tools/stage-corpus.sh"
       - "scripts/corpus-interface-migration.ts"
       - "scripts/corpus-oracle-rebinding.ts"
       - "certificats/**"
@@ -14,6 +18,9 @@ on:
       - "packages/core/src/legi.ts"
       - "scripts/noyau.ts"
       - ".github/workflows/corpus-check.yml"
+  # Contrôle complet de main : une fusion de simples ajouts ne contrôle que ces ajouts.
+  schedule:
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,17 +29,150 @@ permissions:
   pull-requests: write
 
 concurrency:
-  # Sur main, chaque fusion est comparée à celle qui la précède : aucune ne peut remplacer une autre dans la file.
-  group: corpus-check-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  # Un nouvel envoi remplace le contrôle de la même PR. Sur main, un contrôle à la fois : le plus récent en attente remplace les
+  # précédents et se compare au dernier contrôle réussi, donc aucune fusion n'échappe. Le contrôle complet a sa propre file.
+  group: corpus-check-${{ github.event.pull_request.number || github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  IMAGE: ghcr.io/theonaciri/bugdeloi-catala@sha256:5f3f6572d073596f3f2b4b3b3ac6205f3743a7bf9cf81720c4d46744f7e48328
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  VERDICT_DIR: verdict
+
+# Trois sortes de parties tournent en même temps, puis `corpus-check`, seul contrôle exigé, réunit leurs verdicts. Le détail
+# est dans scripts/check-corpus-ci.sh. Changer le nombre de machines : la matrice, et la liste passée à « verdict ».
 jobs:
-  corpus-check:
+  # Une seule base pour toutes les machines, relances comprises : avec deux bases, un fichier pourrait n'échoir à aucune.
+  base:
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.base.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: base
+        # Sans dernier contrôle réussi connu, main est contrôlée en entier.
+        run: echo "sha=$(bash scripts/check-main-base.sh || git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  integrite:
+    name: Fiches, textes et noyau
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Sur une PR, récupérer aussi les deux parents du commit de fusion testé.
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Contrôler
+        run: scripts/check-corpus-ci.sh integrite
+        env:
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
+      - name: Garder le verdict
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verdict-integrite-1
+          path: verdict/
+          retention-days: 3
+          if-no-files-found: ignore
+          overwrite: true
+
+  traductions:
+    name: Traductions ${{ matrix.rang }}
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        rang: [1, 2, 3, 4]
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Sur une PR, récupérer aussi les deux parents du commit de fusion testé.
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Contrôler
+        run: scripts/check-corpus-ci.sh traductions ${{ matrix.rang }} ${{ strategy.job-total }}
+        env:
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
+      - name: Garder le verdict
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verdict-traductions-${{ matrix.rang }}
+          path: verdict/
+          retention-days: 3
+          if-no-files-found: ignore
+          overwrite: true
+
+  oracles:
+    name: Oracles ${{ matrix.rang }}
+    needs: base
+    if: ${{ !cancelled() && (needs.base.result == 'success' || needs.base.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        rang: [1, 2]
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Sur une PR, récupérer aussi les deux parents du commit de fusion testé.
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Contrôler
+        run: scripts/check-corpus-ci.sh oracles ${{ matrix.rang }} ${{ strategy.job-total }}
+        env:
+          BASE_MAIN: ${{ needs.base.outputs.sha }}
+      - name: Garder le verdict
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verdict-oracles-${{ matrix.rang }}
+          path: verdict/
+          retention-days: 3
+          if-no-files-found: ignore
+          overwrite: true
+
+  corpus-check:
+    needs: [integrite, traductions, oracles]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       verdict: ${{ steps.check.outputs.verdict }}
       step: ${{ steps.check.outputs.step }}
@@ -42,182 +182,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Sur une PR, récupérer aussi les deux parents du commit de fusion testé.
-          fetch-depth: 2
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+          sparse-checkout: scripts/check-corpus-ci.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          bun-version: "1.4.5"
-
-      - name: Contrôler le corpus (N1 et N2)
+          pattern: verdict-*
+          path: verdicts
+          merge-multiple: true
+      - name: Réunir les verdicts
         id: check
-        shell: bash
         env:
-          REPOSITORY_OWNER: ${{ github.repository_owner }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RESULTATS: ${{ needs.integrite.result }} ${{ needs.traductions.result }} ${{ needs.oracles.result }}
         run: |
-          log=$(mktemp)
-          trap 'rm -f "$log"' EXIT
-
-          finish() {
-            local verdict=$1 step=$2 status=$3 excerpt
-            excerpt=$(tail -n 30 "$log" | tail -c 4000 | tr -d '\r' | base64 -w 0)
-            printf '%s (%s, code %s)\n' "$verdict" "$step" "$status"
-            printf '%s' "$excerpt" | base64 -d | sed 's/^/| /'
-            printf 'verdict=%s\nstep=%s\nstatus=%s\nexcerpt=%s\n' \
-              "$verdict" "$step" "$status" "$excerpt" >> "$GITHUB_OUTPUT"
-            exit "$status"
-          }
-
-          # La base est une donnée de la porte, pas le HEAD de la branche du contributeur.
-          case "$GITHUB_EVENT_NAME" in
-            pull_request)
-              BASE_SHA=$(bash scripts/check-pr-base.sh "$PR_HEAD_SHA" 2> "$log") || finish FAULT 'base de la PR' "$?"
-              ;;
-            push)
-              BASE_SHA=$(git rev-parse --verify HEAD^1 2> "$log") || finish FAULT 'premier parent de main' "$?"
-              ;;
-            *)
-              BASE_SHA=$(git rev-parse --verify HEAD 2> "$log") || finish FAULT 'instantané de corpus' "$?"
-              ;;
-          esac
-          bun scripts/check-corpus-pr.ts --base "$BASE_SHA" > "$log" 2>&1 || {
-            status=$?
-            # Le commentaire reste court. Le journal donne aussi le début du lot en cas de troncature.
-            if (( $(wc -l < "$log") > 30 || $(wc -c < "$log") > 4000 )); then
-              head -c 65536 "$log" | tr -d '\r' | sed 's/^/| /'
-              printf '\nFin du relevé ci-dessous. Pour tout relire, lancer bun scripts/check-corpus-pr.ts.\n'
-            fi
-            finish REJECTED 'Corpus · intégrité N1/N2/N3' "$status"
-          }
-
-          IMAGE="ghcr.io/${REPOSITORY_OWNER,,}/bugdeloi-catala@sha256:5f3f6572d073596f3f2b4b3b3ac6205f3743a7bf9cf81720c4d46744f7e48328"
-          docker pull "$IMAGE" > "$log" 2>&1 || finish FAULT 'Catala 1.3.2 · docker pull' "$?"
-
-          # Fiches ajoutées ou modifiées par la PR : comparées à LEGI, interface vérifiée par Catala.
-          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-            printf 'N1 · comparaison de %s à %s (fusion)\n' "$BASE_SHA" "$GITHUB_SHA"
-            SHEET_DIR=$(mktemp -d)
-            status=0
-            bun scripts/check-sheets.ts --base "$BASE_SHA" --emit-dir "$SHEET_DIR" > "$log" 2>&1 || status=$?
-            case "$status" in
-              0) ;;
-              2) finish FAULT 'N1 · texte LEGI injoignable' "$status" ;;
-              *) finish REJECTED 'N1 · fiches et texte LEGI' "$status" ;;
-            esac
-            tail -n 1 "$log"
-            mapfile -d '' -t SHEETS < <(cd "$SHEET_DIR" && find . -name '*.catala_fr' -print0 | sort -z)
-            if (( ${#SHEETS[@]} )); then
-              chmod -R a+rX "$SHEET_DIR"
-              docker run --rm --pull=never --network=none --read-only \
-                --cpus=2 --memory=1g --memory-swap=1g --pids-limit=128 \
-                --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-                --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-                -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-                -v "$SHEET_DIR:/work:ro" \
-                -w /work \
-                "$IMAGE" \
-                sh -c 'for f; do clerk typecheck --color=never "$f" || exit 1; done' sh "${SHEETS[@]}" \
-                > "$log" 2>&1 || status=$?
-              case "$status" in
-                0) ;;
-                125|126|127) finish FAULT 'Catala 1.3.2 · docker run (fiches)' "$status" ;;
-                *) finish REJECTED 'N1 · interface des fiches' "$status" ;;
-              esac
-            fi
-          fi
-
-          # Une PR qui n'ajoute que des fiches ne change ni traduction ni oracle : ceux de main sont déjà contrôlés à
-          # chaque fusion. Leur interface vient d'être vérifiée ci-dessus.
-          if [[ $GITHUB_EVENT_NAME == pull_request ]] && bash scripts/check-only-sheets.sh "$BASE_SHA"; then
-            finish 'ACCEPTED (N1 Analysé)' 'N1 · fiches' 0
-          fi
-
-          # Noyau : chaque certificat est recalculé depuis les textes épinglés, puis Catala exécute les programmes engendrés.
-          bun scripts/noyau.ts verifier > "$log" 2>&1 || finish REJECTED 'Noyau · certificats' "$?"
-          tail -n 1 "$log"
-          # Le rejeu ne lit que les fichiers de la PR : leurs textes sont comparés à LEGI, que la PR ne peut pas changer.
-          status=0
-          BDL_ORIGIN=https://bugdeloi.theonaciri.fr CI=true bun --no-env-file scripts/noyau.ts confronter --base "$BASE_SHA" > "$log" 2>&1 || status=$?
-          case "$status" in
-            0) ;;
-            2) finish FAULT 'Noyau · LEGI injoignable' "$status" ;;
-            *) finish REJECTED 'Noyau · textes LEGI' "$status" ;;
-          esac
-          tail -n 1 "$log"
-          status=0
-          docker run --rm --pull=never --network=none --read-only \
-            --cpus=2 --memory=1g --memory-swap=1g --pids-limit=128 \
-            --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-            --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-            -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-            -v "$PWD/certificats:/work:ro" \
-            -w /work \
-            "$IMAGE" \
-            sh -c 'clerk test --color=never */programme.catala_fr' > "$log" 2>&1 || status=$?
-          case "$status" in
-            0) ;;
-            125|126|127) finish FAULT 'Catala 1.3.2 · docker run (noyau)' "$status" ;;
-            *) finish REJECTED 'Noyau · clerk test' "$status" ;;
-          esac
-
-          # Copie sans tirets dans les noms de dossiers : voir tools/stage-corpus.sh (défaut de clerk 1.3.2).
-          STAGE=$(mktemp -d)
-          trap 'rm -rf "$log" "$STAGE"' EXIT
-          tools/stage-corpus.sh corpus "$STAGE" > "$log" 2>&1 || finish REJECTED 'N2 · copie du corpus' "$?"
-          mapfile -d '' -t FILES < <(cd "$STAGE" && find . -name '*.catala_fr' -print0 | sort -z)
-          status=0
-          # La compilation de tous les tests du corpus dépasse 1 Go (signal 137 vers 2 700 fichiers) ; 2 Go suffisent.
-          docker run --rm --pull=never --network=none --read-only \
-            --cpus=2 --memory=2g --memory-swap=2g --pids-limit=128 \
-            --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-            --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-            -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-            -v "$STAGE:/work:ro" \
-            -w /work \
-            "$IMAGE" \
-            clerk test --color=never "${FILES[@]}" > "$log" 2>&1 || status=$?
-
-          case "$status" in
-            0) ;;
-            125|126|127) finish FAULT 'Catala 1.3.2 · docker run' "$status" ;;
-            *) finish REJECTED 'N2 · clerk test' "$status" ;;
-          esac
-
-          ORACLE_TMP=$(mktemp -d)
-          trap 'rm -rf "$log" "$STAGE" "$ORACLE_TMP"' EXIT
-          ORACLE_DIR="$ORACLE_TMP/corpus"
-          ORACLE_LIST="$ORACLE_TMP/oracles.files"
-          mkdir -m 755 "$ORACLE_DIR"
-          # Garder la liste hors du corpus copié. La redirection directe préserve l'échec du générateur.
-          bun scripts/check-oracles.ts --emit-dir "$ORACLE_DIR" > "$ORACLE_LIST" 2> "$log" || finish REJECTED 'N3 · génération oracles' "$?"
-          mapfile -t ORACLE_FILES < "$ORACLE_LIST"
-          if (( ${#ORACLE_FILES[@]} )); then
-            # Même défaut de clerk pour les oracles : copie renommée, inclusions et chemins ajustés.
-            ORACLE_STAGE=$(mktemp -d)
-            trap 'rm -rf "$log" "$STAGE" "$ORACLE_TMP" "$ORACLE_STAGE"' EXIT
-            tools/stage-corpus.sh "$ORACLE_DIR" "$ORACLE_STAGE" > "$log" 2>&1 || finish REJECTED 'N3 · copie des oracles' "$?"
-            for i in "${!ORACLE_FILES[@]}"; do
-              file=${ORACLE_FILES[$i]}
-              if [[ $file == */* ]]; then dir=${file%/*}; ORACLE_FILES[$i]=${dir//-/_}/${file##*/}; fi
-            done
-            status=0
-            docker run --rm --pull=never --network=none --read-only \
-              --cpus=2 --memory=1536m --memory-swap=1536m --pids-limit=128 \
-              --tmpfs /tmp:rw,nodev,nosuid,size=128m,mode=1777 \
-              --tmpfs /build:rw,nodev,nosuid,exec,size=1g,mode=1777 \
-              -e CLERK_BUILD_DIR=/build -e CLERK_TARGET_DIR=/build/targets \
-              -v "$ORACLE_STAGE:/work:ro" \
-              -w /work \
-              "$IMAGE" \
-              clerk test -I . --color=never "${ORACLE_FILES[@]}" > "$log" 2>&1 || status=$?
-            case "$status" in
-              0) finish 'ACCEPTED (N2 Compilé + N3 Oracles)' 'N3 · oracles' "$status" ;;
-              125|126|127) finish FAULT 'Catala 1.3.2 · docker run (oracles)' "$status" ;;
-              *) finish REJECTED 'N3 · oracles' "$status" ;;
-            esac
-          fi
-          finish 'ACCEPTED (N2 Compilé)' 'N2 · clerk test' 0
+          echo "Résultats des machines : $RESULTATS"
+          scripts/check-corpus-ci.sh verdict verdicts integrite-1 \
+            traductions-1 traductions-2 traductions-3 traductions-4 oracles-1 oracles-2
+          # Un verdict favorable ne suffit pas si une machine a échoué après l'avoir écrit.
+          [[ $RESULTATS == 'success success success' ]]
 
   # Un commentaire, jamais une revue : le contrôle obligatoire « corpus-check » porte le verdict, et GitHub Actions
   # ne peut plus approuver, donc ne pourrait pas lever un « changements demandés » qu'il aurait posé.

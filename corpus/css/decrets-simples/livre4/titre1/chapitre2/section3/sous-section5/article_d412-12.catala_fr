@@ -1,0 +1,183 @@
+#### Article D412-12|LEGIARTI000006736885
+
+Le service des prestations et indemnités autres que celles résultant de l'application de l'article précédent incombe à l'établissement ou à l'institution auquel a été confié le pupille.
+
+Interface `CssD412_12@v2`. Version applicable à compter du 1990-02-22, sans date de fin connue.
+
+```catala
+déclaration énumération CssD412_12IssueServiceIncombeÀLÉtablissement:
+  -- ServiceIncombeÀLÉtablissementDéterminé contenu booléen
+  -- ServiceIncombeÀLÉtablissementHorsChamp
+  -- ServiceIncombeÀLÉtablissementDonnéeManquante
+  -- ServiceIncombeÀLÉtablissementÀQualifier
+
+déclaration champ d'application CssD412_12:
+  entrée date_d_application contenu date
+  entrée pupille_confié_à_un_établissement contenu optionnel de booléen
+  entrée prestation_ou_indemnité_du_régime contenu optionnel de booléen
+  entrée prestation_relève_de_l_article_d412_11 contenu optionnel de booléen
+  résultat service_incombe_à_l_établissement contenu CssD412_12IssueServiceIncombeÀLÉtablissement
+  interne pupille_etat contenu entier
+  interne regime_etat contenu entier
+  interne article_precedent_etat contenu entier
+
+champ d'application CssD412_12:
+  # Article D412-12, LEGIARTI000006736885 : début de validité de la version.
+  assertion date_d_application >= |1990-02-22|
+
+  # Article D412-12, A1 : État de pupille_confié_à_un_établissement.
+  définition pupille_etat égal à
+    selon pupille_confié_à_un_établissement sous forme -- Présent contenu v : (si v alors 1 sinon 0) -- Absent : 2
+
+  # Article D412-12, A1 : État de prestation_ou_indemnité_du_régime.
+  définition regime_etat égal à
+    selon prestation_ou_indemnité_du_régime sous forme -- Présent contenu v : (si v alors 1 sinon 0) -- Absent : 2
+
+  # Article D412-12, A1 : État de prestation_relève_de_l_article_d412_11.
+  définition article_precedent_etat égal à
+    selon prestation_relève_de_l_article_d412_11 sous forme -- Présent contenu v : (si v alors 1 sinon 0) -- Absent : 2
+
+  # Article D412-12, A1 : Service à l’établissement pour un pupille confié, une prestation du régime ne relevant pas de D412-11.
+  définition service_incombe_à_l_établissement égal à
+    si pupille_etat = 0 ou regime_etat = 0 ou article_precedent_etat = 1 alors ServiceIncombeÀLÉtablissementHorsChamp sinon si pupille_etat = 1 et regime_etat = 1 et article_precedent_etat = 0 alors ServiceIncombeÀLÉtablissementDéterminé contenu vrai sinon ServiceIncombeÀLÉtablissementDonnéeManquante
+```
+
+```catala
+#[test]
+déclaration champ d'application TestCssD412_12CasCourant:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12CasCourant:
+  # Cas d'essai synthétique (Article D412-12) : Pupille confié, prestation du régime hors D412-11.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu vrai
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu vrai
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Présent contenu faux
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD412_12NonConfié:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12NonConfié:
+  # Cas d'essai synthétique (Article D412-12) : Assuré jamais confié à un établissement.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu faux
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu vrai
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Présent contenu faux
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD412_12PrestationD41211:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12PrestationD41211:
+  # Cas d'essai synthétique (Article D412-12) : Prestation relevant de l’article précédent.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu vrai
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu vrai
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Présent contenu vrai
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD412_12HorsRégime:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12HorsRégime:
+  # Cas d'essai synthétique (Article D412-12) : Prestation hors du régime visé.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu vrai
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu faux
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Présent contenu faux
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD412_12ArticlePrécédentInconnu:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12ArticlePrécédentInconnu:
+  # Cas d'essai synthétique (Article D412-12) : On ignore si la prestation relève de D412-11.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu vrai
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu vrai
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Absent
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestCssD412_12ExclusionÉtablieMalgréInconnu:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12ExclusionÉtablieMalgréInconnu:
+  # Cas d'essai synthétique (Article D412-12) : Non confié, autres faits inconnus : hors champ établi.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu faux
+  définition cas.prestation_ou_indemnité_du_régime égal à Absent
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Absent
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementHorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestCssD412_12AveugleAutrePrestationDuRegime:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12AveugleAutrePrestationDuRegime:
+  # Cas d'essai synthétique (Article D412-12) : Le pupille est confié et la prestation du régime ne résulte pas de D412-11; A1 attribue son service à l'établissement.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu vrai
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu vrai
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Présent contenu faux
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementDéterminé contenu vrai))
+
+#[test]
+déclaration champ d'application TestCssD412_12AveugleExceptionD41211:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12AveugleExceptionD41211:
+  # Cas d'essai synthétique (Article D412-12) : Les prestations résultant de l'article précédent sont expressément exclues de la règle de A1.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu vrai
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu vrai
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Présent contenu vrai
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD412_12AveuglePrestationHorsRegime:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12AveuglePrestationHorsRegime:
+  # Cas d'essai synthétique (Article D412-12) : Une prestation qui ne relève pas du régime visé n'est pas réglée par cette phrase.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu vrai
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu faux
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Présent contenu faux
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD412_12AveuglePersonneNonConfiee:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12AveuglePersonneNonConfiee:
+  # Cas d'essai synthétique (Article D412-12) : Le bénéficiaire n'est pas un pupille confié à l'établissement ou à l'institution mentionné par A1.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu faux
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu vrai
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Présent contenu faux
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementHorsChamp))
+
+#[test]
+déclaration champ d'application TestCssD412_12AveugleReferenceD41211Inconnue:
+  cas champ d'application CssD412_12
+
+champ d'application TestCssD412_12AveugleReferenceD41211Inconnue:
+  # Cas d'essai synthétique (Article D412-12) : On ignore si la prestation relève de l'exception; le résultat dépend de cette donnée.
+  définition cas.date_d_application égal à |1990-02-22|
+  définition cas.pupille_confié_à_un_établissement égal à Présent contenu vrai
+  définition cas.prestation_ou_indemnité_du_régime égal à Présent contenu vrai
+  définition cas.prestation_relève_de_l_article_d412_11 égal à Absent
+  assertion (cas.service_incombe_à_l_établissement = (ServiceIncombeÀLÉtablissementDonnéeManquante))
+
+```

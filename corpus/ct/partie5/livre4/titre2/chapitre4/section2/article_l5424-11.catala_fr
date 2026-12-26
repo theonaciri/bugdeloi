@@ -1,0 +1,254 @@
+#### Article L5424-11|LEGIARTI000006903890
+
+Le salarié a droit à l'indemnisation pour intempéries s'il justifie avoir accompli avant l'arrêt du travail un nombre minimum d'heures de travail durant une période déterminée dans l'une des entreprises définies à l'article L. 5424-6.
+
+Interface `DroitIndemnisationIntempériesL5424_11@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération IntempériesL5424_11Droit:
+  -- IntempériesL5424_11DroitOuvert
+  -- IntempériesL5424_11DroitNonOuvert
+  -- IntempériesL5424_11DroitDonnéeManquante
+
+déclaration champ d'application DroitIndemnisationIntempériesL5424_11:
+  entrée date_d_application contenu date
+  entrée heures_de_travail_accomplies_pendant_la_période_de_référence contenu optionnel de entier
+  entrée nombre_minimum_d_heures_exigé contenu entier
+  entrée dans_une_entreprise_définie_à_l_article_L_5424_6 contenu optionnel de booléen
+  résultat droit_à_l_indemnisation_pour_intempéries contenu IntempériesL5424_11Droit
+
+champ d'application DroitIndemnisationIntempériesL5424_11:
+  # Article L5424-11, LEGIARTI000006903890 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5424-11, A1 : Droit ouvert si entreprise définie à L. 5424-6 et heures accomplies au moins égales au minimum reçu ; non ouvert si entreprise exclue ou heures sous le minimum, même si l'autre donnée manque ; sinon donnée manquante.
+  définition droit_à_l_indemnisation_pour_intempéries égal à
+    selon dans_une_entreprise_définie_à_l_article_L_5424_6 sous forme
+    -- Présent contenu dans_entreprise : si non dans_entreprise alors IntempériesL5424_11DroitNonOuvert sinon (selon heures_de_travail_accomplies_pendant_la_période_de_référence sous forme -- Présent contenu heures : si heures >= nombre_minimum_d_heures_exigé alors IntempériesL5424_11DroitOuvert sinon IntempériesL5424_11DroitNonOuvert -- Absent : IntempériesL5424_11DroitDonnéeManquante)
+    # Article L5424-11, A1 : Droit ouvert si entreprise définie à L. 5424-6 et heures accomplies au moins égales au minimum reçu ; non ouvert si entreprise exclue ou heures sous le minimum, même si l'autre donnée manque ; sinon donnée manquante.
+    -- Absent : (selon heures_de_travail_accomplies_pendant_la_période_de_référence sous forme -- Présent contenu heures : si heures < nombre_minimum_d_heures_exigé alors IntempériesL5424_11DroitNonOuvert sinon IntempériesL5424_11DroitDonnéeManquante -- Absent : IntempériesL5424_11DroitDonnéeManquante)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11SeuilExactementAtteint:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11SeuilExactementAtteint:
+  # Cas d'essai synthétique (Article L5424-11) : 100 heures pour un minimum de 100 dans une entreprise visée : droit ouvert, seuil inclusif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 100
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11JusteSousLeSeuil:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11JusteSousLeSeuil:
+  # Cas d'essai synthétique (Article L5424-11) : 99 heures pour 100 exigées : droit non ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 99
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11AuDessusDuSeuil:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11AuDessusDuSeuil:
+  # Cas d'essai synthétique (Article L5424-11) : 150 heures pour 100 : droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 150
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11EntrepriseHorsChamp:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11EntrepriseHorsChamp:
+  # Cas d'essai synthétique (Article L5424-11) : Hors entreprises L5424-6 : droit non ouvert même heures suffisantes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 500
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu faux
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11EntrepriseHorsChampHeuresInconnues:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11EntrepriseHorsChampHeuresInconnues:
+  # Cas d'essai synthétique (Article L5424-11) : Exclusion établie, heures inconnues : non ouvert, l'exclusion décide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Absent
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu faux
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11HeuresInconnuesEntrepriseVisée:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11HeuresInconnuesEntrepriseVisée:
+  # Cas d'essai synthétique (Article L5424-11) : Entreprise visée, heures absentes : donnée manquante, jamais non ouvert par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Absent
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11EntrepriseInconnueHeuresInsuffisantes:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11EntrepriseInconnueHeuresInsuffisantes:
+  # Cas d'essai synthétique (Article L5424-11) : Entreprise inconnue mais 99 heures sous le minimum : non ouvert à coup sûr.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 99
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Absent
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11EntrepriseInconnueHeuresSuffisantes:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11EntrepriseInconnueHeuresSuffisantes:
+  # Cas d'essai synthétique (Article L5424-11) : Entreprise inconnue, heures au seuil : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 100
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Absent
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11DeuxInconnues:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11DeuxInconnues:
+  # Cas d'essai synthétique (Article L5424-11) : Entreprise et heures inconnues : donnée manquante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Absent
+  définition cas.nombre_minimum_d_heures_exigé égal à 100
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Absent
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11MinimumZéro:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11MinimumZéro:
+  # Cas d'essai synthétique (Article L5424-11) : Minimum reçu de 0, 0 heure, entreprise visée : seuil atteint.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 0
+  définition cas.nombre_minimum_d_heures_exigé égal à 0
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11ZéroHeureMinimumPositif:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11ZéroHeureMinimumPositif:
+  # Cas d'essai synthétique (Article L5424-11) : 0 heure pour 1 exigée : non ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 0
+  définition cas.nombre_minimum_d_heures_exigé égal à 1
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitNonOuvert))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleSeuilExactOuvreLeDroit:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleSeuilExactOuvreLeDroit:
+  # Cas d'essai synthétique (Article L5424-11) : Autant d'heures que le minimum exigé (150) ouvrent le droit : seuil inclusif, employeur dans le champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 150
+  définition cas.nombre_minimum_d_heures_exigé égal à 150
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleJusteSousLeSeuil:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleJusteSousLeSeuil:
+  # Cas d'essai synthétique (Article L5424-11) : 149 heures, uné sous le minimum de 150 : droit non ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 149
+  définition cas.nombre_minimum_d_heures_exigé égal à 150
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleJusteAuDessusDuSeuil:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleJusteAuDessusDuSeuil:
+  # Cas d'essai synthétique (Article L5424-11) : 151 heures, uné au-dessus du minimum : droit ouvert.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 151
+  définition cas.nombre_minimum_d_heures_exigé égal à 150
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleEmployeurHorsChampHeuresSuffisantes:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleEmployeurHorsChampHeuresSuffisantes:
+  # Cas d'essai synthétique (Article L5424-11) : Employeur hors des entreprises de L. 5424-6 : pas de droit, même avec 200 heures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 200
+  définition cas.nombre_minimum_d_heures_exigé égal à 150
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu faux
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleChampInconnuHeuresInsuffisantes:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleChampInconnuHeuresInsuffisantes:
+  # Cas d'essai synthétique (Article L5424-11) : Appartenance inconnue et 100 heures sous le minimum : droit non ouvert quelle que soit l'appartenance.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 100
+  définition cas.nombre_minimum_d_heures_exigé égal à 150
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Absent
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitNonOuvert))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleChampInconnuHeuresSuffisantes:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleChampInconnuHeuresSuffisantes:
+  # Cas d'essai synthétique (Article L5424-11) : Appartenance inconnue, 150 heures atteintes : le droit dépend encore de l'appartenance, donnée manquante et non ouverture conclue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Présent contenu 150
+  définition cas.nombre_minimum_d_heures_exigé égal à 150
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Absent
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitDonnéeManquante))
+
+#[test]
+déclaration champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleHeuresInconnuesEmployeurDansLeChamp:
+  cas champ d'application DroitIndemnisationIntempériesL5424_11
+
+champ d'application TestDroitIndemnisationIntempériesL5424_11AveugleHeuresInconnuesEmployeurDansLeChamp:
+  # Cas d'essai synthétique (Article L5424-11) : Employeur dans le champ mais heures non connues : donnée manquante, pas de droit conclu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.heures_de_travail_accomplies_pendant_la_période_de_référence égal à Absent
+  définition cas.nombre_minimum_d_heures_exigé égal à 150
+  définition cas.dans_une_entreprise_définie_à_l_article_L_5424_6 égal à Présent contenu vrai
+  assertion (cas.droit_à_l_indemnisation_pour_intempéries = (IntempériesL5424_11DroitDonnéeManquante))
+
+```

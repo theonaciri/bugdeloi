@@ -1,0 +1,331 @@
+#### Article L2143-20|LEGIARTI000006901644
+
+Pour l'exercice de leurs fonctions, les délégués syndicaux peuvent, durant les heures de délégation, se déplacer hors de l'entreprise. Ils peuvent également, tant durant les heures de délégation qu'en dehors de leurs heures habituelles de travail, circuler librement dans l'entreprise et y prendre tous contacts nécessaires à l'accomplissement de leur mission, notamment auprès d'un salarié à son poste de travail, sous réserve de ne pas apporter de gêne importante à l'accomplissement du travail des salariés.
+
+Interface `DéplacementsL2143_20@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L2143_20Circulation:
+  -- CirculationPermise
+  -- CirculationNonPermiseHorsDesHeuresVisées
+  -- CirculationNonPermisePourGêneImportante
+  -- CirculationÀQualifier
+
+déclaration énumération L2143_20Contacts:
+  -- ContactsPermis
+  -- ContactsNonPermisHorsDesHeuresVisées
+  -- ContactsNonPermisPourGêneImportante
+  -- ContactsNonPermisCarNonNécessaires
+  -- ContactsÀQualifier
+
+déclaration champ d'application DéplacementsL2143_20:
+  entrée date_d_application contenu date
+  entrée pendant_heures_de_délégation contenu booléen
+  entrée hors_heures_habituelles_de_travail contenu booléen
+  entrée appréciation_gêne_importante_au_travail_des_salariés contenu optionnel de booléen
+  entrée appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission contenu optionnel de booléen
+  résultat déplacement_hors_entreprise_permis contenu booléen
+  résultat circulation_dans_entreprise_permise contenu L2143_20Circulation
+  résultat contacts_dans_entreprise_permis contenu L2143_20Contacts
+
+champ d'application DéplacementsL2143_20:
+  # Article L2143-20, LEGIARTI000006901644 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2143-20, A1 : Déplacement hors entreprise permis durant les heures de délégation.
+  définition déplacement_hors_entreprise_permis égal à pendant_heures_de_délégation
+
+  # Article L2143-20, A2 : Circulation permise durant délégation ou hors heures habituelles, sous réserve de gêne importante.
+  définition circulation_dans_entreprise_permise égal à
+    si non pendant_heures_de_délégation et non hors_heures_habituelles_de_travail alors CirculationNonPermiseHorsDesHeuresVisées
+    sinon (selon appréciation_gêne_importante_au_travail_des_salariés sous forme
+      -- Présent contenu gêne : si gêne alors CirculationNonPermisePourGêneImportante sinon CirculationPermise
+      -- Absent : CirculationÀQualifier)
+
+  # Article L2143-20, A2 : Contacts nécessaires permis aux mêmes heures, sous même réserve.
+  définition contacts_dans_entreprise_permis égal à
+    si non pendant_heures_de_délégation et non hors_heures_habituelles_de_travail alors ContactsNonPermisHorsDesHeuresVisées
+    sinon (selon appréciation_gêne_importante_au_travail_des_salariés sous forme
+      -- Absent : ContactsÀQualifier
+      -- Présent contenu gêne : si gêne alors ContactsNonPermisPourGêneImportante sinon (selon appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission sous forme
+        -- Présent contenu nécessaire : si nécessaire alors ContactsPermis sinon ContactsNonPermisCarNonNécessaires
+        -- Absent : ContactsÀQualifier))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20DélégationSansGêne:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20DélégationSansGêne:
+  # Cas d'essai synthétique (Article L2143-20) : Heures de délégation, pas de gêne, contact nécessaire : tout permis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsPermis))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20HorsHeuresHabituelles:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20HorsHeuresHabituelles:
+  # Cas d'essai synthétique (Article L2143-20) : Hors délégation mais hors heures habituelles : circulation/contacts permis, sortie non.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à faux
+  définition cas.hors_heures_habituelles_de_travail égal à vrai
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsPermis))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.déplacement_hors_entreprise_permis = (faux))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20HeuresHabituellesHorsDélégation:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20HeuresHabituellesHorsDélégation:
+  # Cas d'essai synthétique (Article L2143-20) : Ni délégation ni hors heures : circulation et contacts non permis.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à faux
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsNonPermisHorsDesHeuresVisées))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationNonPermiseHorsDesHeuresVisées))
+  assertion (cas.déplacement_hors_entreprise_permis = (faux))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20GêneImportante:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20GêneImportante:
+  # Cas d'essai synthétique (Article L2143-20) : Gêne qualifiée : circulation et contacts non permis, sortie reste permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu vrai
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsNonPermisPourGêneImportante))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationNonPermisePourGêneImportante))
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20GêneNonQualifiée:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20GêneNonQualifiée:
+  # Cas d'essai synthétique (Article L2143-20) : Gêne absente aux heures visées : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Absent
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsÀQualifier))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationÀQualifier))
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20ContactNonNécessaire:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20ContactNonNécessaire:
+  # Cas d'essai synthétique (Article L2143-20) : Sans gêne mais contact non nécessaire : circulation permise, contacts non.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu faux
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsNonPermisCarNonNécessaires))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20NécessitéNonQualifiée:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20NécessitéNonQualifiée:
+  # Cas d'essai synthétique (Article L2143-20) : Sans gêne, nécessité absente : contacts à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Absent
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsÀQualifier))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20ExclusionHeuresInconnus:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20ExclusionHeuresInconnus:
+  # Cas d'essai synthétique (Article L2143-20) : Hors heures visées, appréciations absentes : refus ferme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à faux
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Absent
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Absent
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsNonPermisHorsDesHeuresVisées))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationNonPermiseHorsDesHeuresVisées))
+  assertion (cas.déplacement_hors_entreprise_permis = (faux))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20GêneInconnueContactInutile:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20GêneInconnueContactInutile:
+  # Cas d'essai synthétique (Article L2143-20) : Gêne absente, contact non nécessaire : contacts à qualifier selon priorité gêne.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Absent
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu faux
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsÀQualifier))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationÀQualifier))
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleHeuresDélégation:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleHeuresDélégation:
+  # Cas d'essai synthétique (Article L2143-20) : Déplacement, circulation et contact nécessaire sont permis sans gêne importante.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsPermis))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleHorsHeuresHabituelles:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleHorsHeuresHabituelles:
+  # Cas d'essai synthétique (Article L2143-20) : La circulation et les contacts nécessaires sont prévus aussi hors des heures habituelles de travail.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à faux
+  définition cas.hors_heures_habituelles_de_travail égal à vrai
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.déplacement_hors_entreprise_permis = (faux))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsPermis))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleDeuxPériodes:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleDeuxPériodes:
+  # Cas d'essai synthétique (Article L2143-20) : Les deux conditions temporelles peuvent être vraies simultanément.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à vrai
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsPermis))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleHorsPériodesVisées:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleHorsPériodesVisées:
+  # Cas d'essai synthétique (Article L2143-20) : Aucune des deux périodes n'est établie ; les facultés de la seconde phrase ne sont pas ouvertes au titre du texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à faux
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.déplacement_hors_entreprise_permis = (faux))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationNonPermiseHorsDesHeuresVisées))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsNonPermisHorsDesHeuresVisées))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleGêneImportante:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleGêneImportante:
+  # Cas d'essai synthétique (Article L2143-20) : La réserve de gêne s'applique à la circulation et aux contacts.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu vrai
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationNonPermisePourGêneImportante))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsNonPermisPourGêneImportante))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleContactNonNécessaire:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleContactNonNécessaire:
+  # Cas d'essai synthétique (Article L2143-20) : Le texte vise les contacts nécessaires à la mission.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu faux
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsNonPermisCarNonNécessaires))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleGêneNonQualifiée:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleGêneNonQualifiée:
+  # Cas d'essai synthétique (Article L2143-20) : La réserve ne peut être appréciée avec les données reçues.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Absent
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Présent contenu vrai
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationÀQualifier))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsÀQualifier))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleNécessitéInconnue:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleNécessitéInconnue:
+  # Cas d'essai synthétique (Article L2143-20) : La circulation est possible mais la nécessité du contact n'est pas qualifiée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à vrai
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Présent contenu faux
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Absent
+  assertion (cas.déplacement_hors_entreprise_permis = (vrai))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationPermise))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsÀQualifier))
+
+#[test]
+déclaration champ d'application TestDéplacementsL2143_20AveugleHorsPériodesInconnus:
+  cas champ d'application DéplacementsL2143_20
+
+champ d'application TestDéplacementsL2143_20AveugleHorsPériodesInconnus:
+  # Cas d'essai synthétique (Article L2143-20) : L'absence de période visée suffit à écarter ces facultés même si les appréciations manquent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.pendant_heures_de_délégation égal à faux
+  définition cas.hors_heures_habituelles_de_travail égal à faux
+  définition cas.appréciation_gêne_importante_au_travail_des_salariés égal à Absent
+  définition cas.appréciation_contact_nécessaire_à_l_accomplissement_de_la_mission égal à Absent
+  assertion (cas.déplacement_hors_entreprise_permis = (faux))
+  assertion (cas.circulation_dans_entreprise_permise = (CirculationNonPermiseHorsDesHeuresVisées))
+  assertion (cas.contacts_dans_entreprise_permis = (ContactsNonPermisHorsDesHeuresVisées))
+
+```

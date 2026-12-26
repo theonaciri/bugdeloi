@@ -1,0 +1,350 @@
+#### Article L3134-13|LEGIARTI000006902635
+
+Les jours fériés ci-après désignés sont des jours chômés : 1° Le 1er Janvier ; 2° Le Vendredi Saint dans les communes ayant un temple protestant ou une église mixte ; 3° Le lundi de Pâques ; 4° Le 1er Mai ; 5° Le 8 Mai ; 6° L'Ascension ; 7° Le lundi de Pentecôte ; 8° Le 14 Juillet ; 9° L'Assomption ; 10° La Toussaint ; 11° Le 11 Novembre ; 12° Le premier et le second jour de Noël. Un décret peut compléter la liste de ces jours fériés compte tenu des situations locales et confessionnelles.
+
+Interface `TravailL3134_13JoursFériés@v2`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL3134_13Qualification:
+  -- JourChômé
+  -- JourNonChômé
+  -- QualificationIndéterminée
+
+déclaration énumération TravailL3134_13VendrediSaint:
+  -- VendrediSaintConnu contenu date
+  -- DateDuVendrediSaintInconnue
+
+déclaration champ d'application TravailL3134_13JoursFériés:
+  entrée date_d_application contenu date
+  entrée date_à_qualifier contenu date
+  entrée calendrier_des_fêtes_nommées_sans_date contenu liste de date
+  entrée vendredi_saint contenu TravailL3134_13VendrediSaint
+  entrée commune_avec_temple_protestant_ou_église_mixte contenu optionnel de booléen
+  entrée jours_ajoutés_par_décret contenu liste de date
+  résultat jour_chômé contenu TravailL3134_13Qualification
+  interne date_écrite_dans_le_texte contenu booléen
+  interne dans_le_calendrier contenu booléen
+  interne dans_le_décret contenu booléen
+  interne est_le_vendredi_saint contenu booléen
+
+champ d'application TravailL3134_13JoursFériés:
+  # Article L3134-13, LEGIARTI000006902635 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3134-13, A2, A5, A6, A9, A12 : Dates écrites dans le texte : 1er janvier, 1er mai, 8 mai, 14 juillet, 11 novembre, quelle que soit l'année.
+  définition date_écrite_dans_le_texte égal à (Date.accès_mois de date_à_qualifier = 1 et Date.accès_jour de date_à_qualifier = 1) ou (Date.accès_mois de date_à_qualifier = 5 et Date.accès_jour de date_à_qualifier = 1) ou (Date.accès_mois de date_à_qualifier = 5 et Date.accès_jour de date_à_qualifier = 8) ou (Date.accès_mois de date_à_qualifier = 7 et Date.accès_jour de date_à_qualifier = 14) ou (Date.accès_mois de date_à_qualifier = 11 et Date.accès_jour de date_à_qualifier = 11)
+
+  # Article L3134-13, A4, A7, A8, A10, A11, A13 : Fêtes nommées sans date reçues du calendrier fourni.
+  définition dans_le_calendrier égal à existe jour_du_calendrier parmi calendrier_des_fêtes_nommées_sans_date tel que jour_du_calendrier = date_à_qualifier
+
+  # Article L3134-13, A14 : Jours ajoutés par décret, reçus en entrée.
+  définition dans_le_décret égal à existe jour_du_décret parmi jours_ajoutés_par_décret tel que jour_du_décret = date_à_qualifier
+
+  # Article L3134-13, A3 : La date est le Vendredi Saint connu ; faux si sa date est inconnue, ce cas étant traité séparément.
+  définition est_le_vendredi_saint égal à
+    selon vendredi_saint sous forme
+    -- VendrediSaintConnu contenu date_du_vendredi_saint : date_du_vendredi_saint = date_à_qualifier
+    -- DateDuVendrediSaintInconnue : faux
+
+  # Article L3134-13, A1, A3 : Chômé si une source certaine correspond, ou si c'est le Vendredi Saint dans une commune avec temple protestant ou église mixte. Indéterminée si le Vendredi Saint peut seul décider : date inconnue hors commune sans temple ni église mixte, ou condition …
+  définition jour_chômé égal à
+    si date_écrite_dans_le_texte ou dans_le_calendrier ou dans_le_décret alors JourChômé
+    sinon si est_le_vendredi_saint alors
+      (selon commune_avec_temple_protestant_ou_église_mixte sous forme
+       -- Présent contenu condition_communale : (si condition_communale alors JourChômé sinon JourNonChômé)
+       -- Absent : QualificationIndéterminée)
+    sinon selon vendredi_saint sous forme
+    -- DateDuVendrediSaintInconnue :
+      (selon commune_avec_temple_protestant_ou_église_mixte sous forme
+       -- Présent contenu condition_communale : (si condition_communale alors QualificationIndéterminée sinon JourNonChômé)
+       -- Absent : QualificationIndéterminée)
+    -- VendrediSaintConnu contenu date_du_vendredi_saint : JourNonChômé
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésPremierJanvier:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésPremierJanvier:
+  # Cas d'essai synthétique (Article L3134-13) : 1er janvier écrit dans le texte : chômé même si le Vendredi Saint est inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-01-01|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à DateDuVendrediSaintInconnue
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Absent
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésPremierMai:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésPremierMai:
+  # Cas d'essai synthétique (Article L3134-13) : 1er mai : chômé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-05-01|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésHuitMai:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésHuitMai:
+  # Cas d'essai synthétique (Article L3134-13) : 8 mai : chômé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-05-08|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésQuatorzeJuillet:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésQuatorzeJuillet:
+  # Cas d'essai synthétique (Article L3134-13) : 14 juillet : chômé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-07-14|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésOnzeNovembre:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésOnzeNovembre:
+  # Cas d'essai synthétique (Article L3134-13) : 11 novembre : chômé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-11-11|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésJourOrdinaireCommuneSansTemple:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésJourOrdinaireCommuneSansTemple:
+  # Cas d'essai synthétique (Article L3134-13) : Jour ordinaire, commune sans temple ni église mixte, Vendredi Saint inconnu : non chômé, il ne peut pas être source.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-06-15|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à DateDuVendrediSaintInconnue
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourNonChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésJourOrdinaireCommuneAvecTempleVsInconnu:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésJourOrdinaireCommuneAvecTempleVsInconnu:
+  # Cas d'essai synthétique (Article L3134-13) : Commune avec temple et date du Vendredi Saint inconnue : indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-06-15|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à DateDuVendrediSaintInconnue
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu vrai
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (QualificationIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésVendrediSaintCommuneAvecTemple:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésVendrediSaintCommuneAvecTemple:
+  # Cas d'essai synthétique (Article L3134-13) : Vendredi Saint dans une commune avec temple protestant ou église mixte : chômé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-04-03|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu vrai
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésVendrediSaintCommuneSansTemple:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésVendrediSaintCommuneSansTemple:
+  # Cas d'essai synthétique (Article L3134-13) : Vendredi Saint hors commune visée au 2° : non chômé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-04-03|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourNonChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésVendrediSaintConditionInconnue:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésVendrediSaintConditionInconnue:
+  # Cas d'essai synthétique (Article L3134-13) : Vendredi Saint, condition communale inconnue : indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-04-03|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Absent
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (QualificationIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésFêteDuCalendrier:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésFêteDuCalendrier:
+  # Cas d'essai synthétique (Article L3134-13) : Date reçue du calendrier des fêtes nommées sans date : chômée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-08-15|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à [|2026-08-15|]
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésJourAjoutéParDécret:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésJourAjoutéParDécret:
+  # Cas d'essai synthétique (Article L3134-13) : Date ajoutée par décret : chômée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-12-26|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à [|2026-12-26|]
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésJourOrdinaireVsConnu:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésJourOrdinaireVsConnu:
+  # Cas d'essai synthétique (Article L3134-13) : Vendredi Saint connu un autre jour, aucune source : non chômé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-06-15|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à []
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu vrai
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourNonChômé))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésAveuglePremierJanvierFixe:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésAveuglePremierJanvierFixe:
+  # Cas d'essai synthétique (Article L3134-13) : Le 1er janvier est nommé par le texte (1°) : chomé, quelle que soit la commune. Calendrier d'essai synthétique pour 2026 (Pâques le 5 avril).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-01-01|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à [|2026-04-06|; |2026-05-14|; |2026-05-25|; |2026-08-15|; |2026-11-01|; |2026-12-25|; |2026-12-26|]
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu vrai
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésAveugleVeilleEtJourDu1erMai:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésAveugleVeilleEtJourDu1erMai:
+  # Cas d'essai synthétique (Article L3134-13) : Le 30 avril n'est ni un jour du texte ni une fête du calendrier : non chômé. Le 1er mai (5°) est chômé le lendemain.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-04-30|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à [|2026-04-06|; |2026-05-14|; |2026-05-25|; |2026-08-15|; |2026-11-01|; |2026-12-25|; |2026-12-26|]
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu vrai
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourNonChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésAveugleVendrediSaintCommuneAvecTemple:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésAveugleVendrediSaintCommuneAvecTemple:
+  # Cas d'essai synthétique (Article L3134-13) : Le Vendredi Saint (3 avril 2026) est chômé dans une commune ayant un temple protestant (2°).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-04-03|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à [|2026-04-06|; |2026-05-14|; |2026-05-25|; |2026-08-15|; |2026-11-01|; |2026-12-25|; |2026-12-26|]
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu vrai
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésAveugleVendrediSaintCommuneSansTemple:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésAveugleVendrediSaintCommuneSansTemple:
+  # Cas d'essai synthétique (Article L3134-13) : Le même Vendredi Saint n'est pas chômé dans une commune sans temple ni église mixte : le 2° ne vise que les communes avec temple.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-04-03|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à [|2026-04-06|; |2026-05-14|; |2026-05-25|; |2026-08-15|; |2026-11-01|; |2026-12-25|; |2026-12-26|]
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourNonChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésAveugleVendrediSaintInconnuCommuneInconnue:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésAveugleVendrediSaintInconnuCommuneInconnue:
+  # Cas d'essai synthétique (Article L3134-13) : La date du Vendredi Saint est inconnue et l'on ne sait pas si la commune a un temple : la date 3 avril peut être chômée ou non. Le texte ne tranche pas : qualification indéterminée, pas un faux.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-04-03|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à [|2026-04-06|; |2026-05-14|; |2026-05-25|; |2026-08-15|; |2026-11-01|; |2026-12-25|; |2026-12-26|]
+  définition cas.vendredi_saint égal à DateDuVendrediSaintInconnue
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Absent
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (QualificationIndéterminée))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésAveugleDecretAjouteUneDate:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésAveugleDecretAjouteUneDate:
+  # Cas d'essai synthétique (Article L3134-13) : Une date ajoutée par décret et en vigueur est chômée, même sans fait nommé par le texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-03-20|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à [|2026-04-06|; |2026-05-14|; |2026-05-25|; |2026-08-15|; |2026-11-01|; |2026-12-25|; |2026-12-26|]
+  définition cas.vendredi_saint égal à VendrediSaintConnu contenu |2026-04-03|
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à [|2026-03-20|]
+  assertion (cas.jour_chômé = (JourChômé))
+
+#[test]
+déclaration champ d'application TestTravailL3134_13JoursFériésAveugleDateOrdinaireVendrediInconnuCommuneSansTemple:
+  cas champ d'application TravailL3134_13JoursFériés
+
+champ d'application TestTravailL3134_13JoursFériésAveugleDateOrdinaireVendrediInconnuCommuneSansTemple:
+  # Cas d'essai synthétique (Article L3134-13) : Une date sans rapport avec les listes, dans une commune sans temple, dont le Vendredi Saint est inconnu : le Vendredi Saint ne peut pas la rendre chômée, donc non chômée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_à_qualifier égal à |2026-03-15|
+  définition cas.calendrier_des_fêtes_nommées_sans_date égal à [|2026-04-06|; |2026-05-14|; |2026-05-25|; |2026-08-15|; |2026-11-01|; |2026-12-25|; |2026-12-26|]
+  définition cas.vendredi_saint égal à DateDuVendrediSaintInconnue
+  définition cas.commune_avec_temple_protestant_ou_église_mixte égal à Présent contenu faux
+  définition cas.jours_ajoutés_par_décret égal à []
+  assertion (cas.jour_chômé = (JourNonChômé))
+
+```

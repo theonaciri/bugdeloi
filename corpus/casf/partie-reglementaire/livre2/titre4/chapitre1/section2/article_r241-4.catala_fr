@@ -1,0 +1,366 @@
+#### Article R241-4|LEGIARTI000006905692
+
+L'allocation différentielle prévue à l'article L. 241-2 est accordée aux personnes qui remplissent les deux conditions suivantes : 1° Avoir eu droit, à la date d'entrée en vigueur des articles 9,35 (1) et 39 (2) de la loi n° 75-534 du 30 juin 1975 d'orientation en faveur des personnes handicapées, à une ou plusieurs des allocations mentionnées à l'article L. 241-2 ou à l'allocation d'éducation spécialisée des mineurs infirmes ou à l'allocation des mineurs handicapés ou à l'allocation des handicapés adultes ; 2° Bénéficier ou pouvoir bénéficier de ce fait d'avantages dont le montant total est supérieur à celui de l'avantage ou du total des avantages actuels, mentionnés aux articles L. 242-14, L. 244-1 et L. 245-1.
+
+Interface `AllocationDifferentielR241_4@v1`. Version applicable à compter du 2004-10-26, sans date de fin connue.
+
+```catala
+déclaration énumération ÉtatConditionR241_4:
+  -- ConditionRemplie
+  -- ConditionNonRemplie
+  -- ConditionInconnue
+
+déclaration champ d'application AllocationDifferentielR241_4:
+  entrée date_d_application contenu date
+  entrée droit_allocations_l241_2_à_date_de_référence contenu optionnel de booléen
+  entrée droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence contenu optionnel de booléen
+  entrée droit_allocation_mineurs_handicapés_à_date_de_référence contenu optionnel de booléen
+  entrée droit_allocation_handicapés_adultes_à_date_de_référence contenu optionnel de booléen
+  entrée montant_total_avantages_antérieurs contenu optionnel de argent
+  entrée montant_avantage_ou_total_avantages_actuels contenu optionnel de argent
+  résultat première_condition_réunie contenu ÉtatConditionR241_4
+  résultat deuxième_condition_réunie contenu ÉtatConditionR241_4
+  résultat allocation_accordée contenu ÉtatConditionR241_4
+
+champ d'application AllocationDifferentielR241_4:
+  # Article R241-4, LEGIARTI000006905692 : début de validité de la version.
+  assertion date_d_application >= |2004-10-26|
+
+  # Article R241-4, A2 : Première condition : au moins un des quatre droits vrai à la date de référence la remplit ; quatre faux la ferment ; sinon inconnue.
+  définition première_condition_réunie égal à
+    si (selon droit_allocations_l241_2_à_date_de_référence sous forme
+     -- Présent contenu v1 : v1
+     -- Absent : faux) ou (selon droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence sous forme
+     # Article R241-4, A2 : Première condition : au moins un des quatre droits vrai à la date de référence la remplit ; quatre faux la ferment ; sinon inconnue.
+     -- Présent contenu v1 : v1
+     -- Absent : faux) ou (selon droit_allocation_mineurs_handicapés_à_date_de_référence sous forme
+     -- Présent contenu v1 : v1
+     -- Absent : faux) ou (selon droit_allocation_handicapés_adultes_à_date_de_référence sous forme
+     # Article R241-4, A2 : Première condition : au moins un des quatre droits vrai à la date de référence la remplit ; quatre faux la ferment ; sinon inconnue.
+     -- Présent contenu v1 : v1
+     -- Absent : faux) alors ConditionRemplie
+    sinon si (selon droit_allocations_l241_2_à_date_de_référence sous forme
+     # Article R241-4, A2 : Première condition : au moins un des quatre droits vrai à la date de référence la remplit ; quatre faux la ferment ; sinon inconnue.
+     -- Présent contenu v1 : non v1
+     -- Absent : faux) et (selon droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence sous forme
+     -- Présent contenu v1 : non v1
+     -- Absent : faux) et (selon droit_allocation_mineurs_handicapés_à_date_de_référence sous forme
+     # Article R241-4, A2 : Première condition : au moins un des quatre droits vrai à la date de référence la remplit ; quatre faux la ferment ; sinon inconnue.
+     -- Présent contenu v1 : non v1
+     -- Absent : faux) et (selon droit_allocation_handicapés_adultes_à_date_de_référence sous forme
+     -- Présent contenu v1 : non v1
+     -- Absent : faux) alors ConditionNonRemplie
+    sinon ConditionInconnue
+
+  # Article R241-4, A3 : Deuxième condition : montant total antérieur strictement supérieur au montant actuel ; égalité insuffisante ; montant absent, inconnue.
+  définition deuxième_condition_réunie égal à
+    selon montant_total_avantages_antérieurs sous forme
+    -- Absent : ConditionInconnue
+    # Article R241-4, A3 : Deuxième condition : montant total antérieur strictement supérieur au montant actuel ; égalité insuffisante ; montant absent, inconnue.
+    -- Présent contenu m1 : selon montant_avantage_ou_total_avantages_actuels sous forme
+        -- Absent : ConditionInconnue
+        -- Présent contenu m2 : si m1 > m2 alors ConditionRemplie sinon ConditionNonRemplie
+
+  # Article R241-4, A1 : Allocation accordée si les deux conditions sont remplies ; une condition non remplie la ferme même si l'autre est inconnue ; sinon inconnue.
+  définition allocation_accordée égal à
+    si première_condition_réunie = ConditionNonRemplie ou deuxième_condition_réunie = ConditionNonRemplie alors ConditionNonRemplie
+    sinon si première_condition_réunie = ConditionRemplie et deuxième_condition_réunie = ConditionRemplie alors ConditionRemplie
+    sinon ConditionInconnue
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AucunDroitAnterieur:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AucunDroitAnterieur:
+  # Cas d'essai synthétique (Article R241-4) : Quatre droits faux : première condition non remplie malgré avantages supérieurs.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 500 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 400 €
+  assertion (cas.allocation_accordée = (ConditionNonRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionRemplie))
+  assertion (cas.première_condition_réunie = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4UnDroitAnterieurSuffit:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4UnDroitAnterieurSuffit:
+  # Cas d'essai synthétique (Article R241-4) : Un seul des quatre droits vrai : première condition remplie, allocation accordée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 500 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 400 €
+  assertion (cas.allocation_accordée = (ConditionRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionRemplie))
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4DroitVraiAutresInconnus:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4DroitVraiAutresInconnus:
+  # Cas d'essai synthétique (Article R241-4) : A ou B : un droit vrai, autres absents, condition remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 500 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 400 €
+  assertion (cas.allocation_accordée = (ConditionRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionRemplie))
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4DroitsFauxEtInconnu:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4DroitsFauxEtInconnu:
+  # Cas d'essai synthétique (Article R241-4) : Aucun vrai, trois faux et un absent : première condition inconnue, allocation inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Absent
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 500 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 400 €
+  assertion (cas.allocation_accordée = (ConditionInconnue))
+  assertion (cas.deuxième_condition_réunie = (ConditionRemplie))
+  assertion (cas.première_condition_réunie = (ConditionInconnue))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4MontantsEgaux:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4MontantsEgaux:
+  # Cas d'essai synthétique (Article R241-4) : Supérieur strict : égalité des montants, deuxième condition non remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 400 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 400 €
+  assertion (cas.allocation_accordée = (ConditionNonRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionNonRemplie))
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AvantagesAnterieursInferieurs:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AvantagesAnterieursInferieurs:
+  # Cas d'essai synthétique (Article R241-4) : Antérieurs inférieurs aux actuels : deuxième condition non remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 399,99 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 400 €
+  assertion (cas.allocation_accordée = (ConditionNonRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionNonRemplie))
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AvantagesSuperieursDUnCentime:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AvantagesSuperieursDUnCentime:
+  # Cas d'essai synthétique (Article R241-4) : 500,01 contre 500 : strictement supérieur, condition remplie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu vrai
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 500,01 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 500 €
+  assertion (cas.allocation_accordée = (ConditionRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionRemplie))
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4MontantAnterieurInconnu:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4MontantAnterieurInconnu:
+  # Cas d'essai synthétique (Article R241-4) : Montant antérieur absent : deuxième condition inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Absent
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 400 €
+  assertion (cas.allocation_accordée = (ConditionInconnue))
+  assertion (cas.deuxième_condition_réunie = (ConditionInconnue))
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4MontantActuelInconnu:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4MontantActuelInconnu:
+  # Cas d'essai synthétique (Article R241-4) : Montant actuel absent : deuxième condition inconnue.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 500 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Absent
+  assertion (cas.allocation_accordée = (ConditionInconnue))
+  assertion (cas.deuxième_condition_réunie = (ConditionInconnue))
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4PremiereNonRemplieDeuxiemeInconnue:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4PremiereNonRemplieDeuxiemeInconnue:
+  # Cas d'essai synthétique (Article R241-4) : Une condition non remplie décide même si l'autre est inconnue : allocation non accordée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Absent
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 400 €
+  assertion (cas.allocation_accordée = (ConditionNonRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionInconnue))
+  assertion (cas.première_condition_réunie = (ConditionNonRemplie))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AveugleUnDroitEtAvantagesSupérieurs:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AveugleUnDroitEtAvantagesSupérieurs:
+  # Cas d'essai synthétique (Article R241-4) : Un droit de l'article L. 241-2 reçu vrai et des avantages antérieurs (2 000 €) supérieurs aux actuels (1 500 €) : les deux conditions sont réunies, donc l'allocation est accordée au regard de l'article.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Absent
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 2 000 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 1 500 €
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionRemplie))
+  assertion (cas.allocation_accordée = (ConditionRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AveugleMontantsÉgaux:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AveugleMontantsÉgaux:
+  # Cas d'essai synthétique (Article R241-4) : Avantages antérieurs égaux aux actuels (1 500 €) : le texte exige un total « supérieur », donc la deuxième condition n'est pas réunie et l'allocation ne l'est pas non plus.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Absent
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 1 500 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 1 500 €
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionNonRemplie))
+  assertion (cas.allocation_accordée = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AveugleMontantAntérieurJusteEnDessous:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AveugleMontantAntérieurJusteEnDessous:
+  # Cas d'essai synthétique (Article R241-4) : Avantages antérieurs de 1 499 € contre 1 500 € actuels : pas supérieur, donc la deuxième condition n'est pas réunie.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Absent
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 1 499 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 1 500 €
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionNonRemplie))
+  assertion (cas.allocation_accordée = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AveugleAucunDroitVrai:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AveugleAucunDroitVrai:
+  # Cas d'essai synthétique (Article R241-4) : Les quatre droits reçus valent faux : la première condition n'est pas réunie, même si le montant de la seconde l'est.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 2 000 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 1 500 €
+  assertion (cas.première_condition_réunie = (ConditionNonRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionRemplie))
+  assertion (cas.allocation_accordée = (ConditionNonRemplie))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AveugleDroitInconnuSansDroitVrai:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AveugleDroitInconnuSansDroitVrai:
+  # Cas d'essai synthétique (Article R241-4) : Aucun droit vrai et un droit absent : la première condition est inconnue ; la seconde est remplie, donc le sort de l'allocation est inconnu.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 2 000 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 1 500 €
+  assertion (cas.première_condition_réunie = (ConditionInconnue))
+  assertion (cas.deuxième_condition_réunie = (ConditionRemplie))
+  assertion (cas.allocation_accordée = (ConditionInconnue))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AveugleMontantAntérieurInconnu:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AveugleMontantAntérieurInconnu:
+  # Cas d'essai synthétique (Article R241-4) : Un droit vrai mais le montant antérieur est absent : la seconde condition est inconnue, donc le sort de l'allocation aussi.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Présent contenu vrai
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Absent
+  définition cas.montant_total_avantages_antérieurs égal à Absent
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 1 500 €
+  assertion (cas.première_condition_réunie = (ConditionRemplie))
+  assertion (cas.deuxième_condition_réunie = (ConditionInconnue))
+  assertion (cas.allocation_accordée = (ConditionInconnue))
+
+#[test]
+déclaration champ d'application TestAllocationDifferentielR241_4AveugleInconnueEtNonRemplie:
+  cas champ d'application AllocationDifferentielR241_4
+
+champ d'application TestAllocationDifferentielR241_4AveugleInconnueEtNonRemplie:
+  # Cas d'essai synthétique (Article R241-4) : Première condition inconnue (aucun droit vrai, un absent) et seconde non remplie (2 000 € contre 1 500 €, inverse) : une condition non remplie l'emporte, l'allocation n'est pas accordée.
+  définition cas.date_d_application égal à |2004-10-26|
+  définition cas.droit_allocations_l241_2_à_date_de_référence égal à Absent
+  définition cas.droit_allocation_éducation_spécialisée_mineurs_infirmes_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_mineurs_handicapés_à_date_de_référence égal à Présent contenu faux
+  définition cas.droit_allocation_handicapés_adultes_à_date_de_référence égal à Présent contenu faux
+  définition cas.montant_total_avantages_antérieurs égal à Présent contenu 1 500 €
+  définition cas.montant_avantage_ou_total_avantages_actuels égal à Présent contenu 2 000 €
+  assertion (cas.première_condition_réunie = (ConditionInconnue))
+  assertion (cas.deuxième_condition_réunie = (ConditionNonRemplie))
+  assertion (cas.allocation_accordée = (ConditionNonRemplie))
+
+```

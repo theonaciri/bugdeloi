@@ -2,16 +2,52 @@ name: Vérification
 on:
   pull_request:
   push:
-    # Un train du guichet est contrôlé par sa PR : le relancer sur sa branche occupait une machine pour rien.
-    branches-ignore: ["train/**"]
+    # Une branche est contrôlée par sa PR : la relancer à chaque envoi occupait une machine pour rien.
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  # Un nouvel envoi remplace le contrôle de la même PR. Sur main, un contrôle à la fois : il finit, puis le plus récent en
+  # attente remplace les précédents. Une rafale de fusions occupait sinon toutes les machines et bloquait les PR.
+  group: verify-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Trois sortes de contrôles tournent en même temps, puis `verify`, seul contrôle exigé, réunit leurs résultats.
+# En local, `bun run verify` et `bun run impeccable:pages --build` font la même chose à la suite.
 jobs:
-  verify:
+  statique:
+    name: Types, format et banc
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - name: Contrôler
+        run: |
+          scripts/check-parallel.sh \
+            'Types' 'bun run check' \
+            'Biome' 'bun run lint' \
+            'Impeccable, sources' 'bun run impeccable' \
+            'Banc hors ligne du corpus' '
+              git fetch --no-tags --depth=1 origin 0b1de8507e9b8fb3e2b0bf1bd6d7a9044d92bb82
+              python3 replications/audit-corpus/bench.py verify-sources
+              python3 -m unittest discover -s replications/audit-corpus'
+
+  tests:
+    name: Tests ${{ matrix.partie }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:18
@@ -22,9 +58,9 @@ jobs:
           - "127.0.0.1:55432:5432"
         options: >-
           --health-cmd "pg_isready -h localhost -U postgres -d bugdeloi_test"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 60
     env:
       TEST_DATABASE_URL: postgres://postgres@127.0.0.1:55432/bugdeloi_test
     steps:
@@ -42,11 +78,78 @@ jobs:
           docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d bugdeloi_test \
             -c 'CREATE EXTENSION ltree' -c 'CREATE EXTENSION pg_trgm' -c 'CREATE EXTENSION unaccent'
           DATABASE_URL="$TEST_DATABASE_URL" bun run db:migrate
-      - run: bun run verify
-      - name: Banc hors ligne du corpus
+      # Fichiers répartis selon leur durée relevée. Un fichier absent du relevé est réparti quand même.
+      - run: bun test --shard=${{ matrix.partie }}/${{ strategy.job-total }} --timings=.github/test-timings.json
+
+  pages:
+    name: Pages rendues ${{ matrix.partie }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: bugdeloi_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - "127.0.0.1:55432:5432"
+        options: >-
+          --health-cmd "pg_isready -h localhost -U postgres -d bugdeloi_test"
+          --health-interval 1s
+          --health-timeout 5s
+          --health-retries 60
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:55432/bugdeloi_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Sur une PR, les deux parents du commit de fusion testé.
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      # Des fiches et des traductions nouvelles ne changent aucune page de la base d'exemple. main contrôle toujours tout :
+      # son passage peut couvrir plusieurs fusions.
+      - name: Portée
+        id: portee
+        env:
+          TETE: ${{ github.event.pull_request.head.sha }}
         run: |
-          git fetch --no-tags --depth=1 origin 0b1de8507e9b8fb3e2b0bf1bd6d7a9044d92bb82
-          python3 replications/audit-corpus/bench.py verify-sources
-          python3 -m unittest discover -s replications/audit-corpus
-      - name: Build, smoke test et vérification Impeccable des pages rendues
-        run: bun run impeccable:pages --build --fixtures
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && base=$(bash scripts/check-pr-base.sh "$TETE") &&
+            bash scripts/check-additions.sh "$base" > /dev/null; then
+            echo 'Ajouts au corpus seulement : pages non reconstruites.'
+          else
+            echo 'pages=oui' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.portee.outputs.pages == 'oui'
+        run: bun install --frozen-lockfile
+      - name: Préparer la base de test
+        if: steps.portee.outputs.pages == 'oui'
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d bugdeloi_test \
+            -c 'CREATE EXTENSION ltree' -c 'CREATE EXTENSION pg_trgm' -c 'CREATE EXTENSION unaccent'
+          DATABASE_URL="$TEST_DATABASE_URL" bun run db:migrate
+      - name: Build, routes publiques et vérification Impeccable des pages rendues
+        if: steps.portee.outputs.pages == 'oui'
+        run: bun run impeccable:pages --build --fixtures --shard=${{ matrix.partie }}/${{ strategy.job-total }}
+
+  verify:
+    needs: [statique, tests, pages]
+    # `always()` : un contrôle exigé qui serait sauté passerait pour réussi.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Exiger la réussite de chaque machine
+        env:
+          RESULTATS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key) : \(.value.result)"' <<< "$RESULTATS"
+          jq -e 'length == 3 and all(.[]; .result == "success")' <<< "$RESULTATS" > /dev/null

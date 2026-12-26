@@ -73,12 +73,16 @@ import { explorer } from './work-routing.ts'
 // Un client MCP peut retirer les champs que le schéma ne déclare pas : ceux que les consignes demandent y figurent.
 test('le schéma de dépôt déclare les champs demandés par les consignes', async () => {
   const tools = travailSurface(() => null as never).tools as { name: string; inputSchema: object }[]
-  const depot = tools.find((t) => t.name === 'deposer_travail')
-  const champs = Object.keys(
-    (depot!.inputSchema as { properties: { formulaire: { properties: object } } }).properties.formulaire
-      .properties,
-  )
-  expect(champs).toEqual(expect.arrayContaining(['alerte_fiche', 'effets']))
+  for (const name of ['deposer_travail', 'prevalider_travail']) {
+    const outil = tools.find((t) => t.name === name)
+    if (!outil) throw new Error(name)
+    const champs = Object.keys(
+      (outil.inputSchema as { properties: { formulaire: { properties: object } } }).properties.formulaire
+        .properties,
+    )
+    expect(champs).toEqual(expect.arrayContaining(['effets', 'assertions']))
+    if (name === 'deposer_travail') expect(champs).toContain('alerte_fiche')
+  }
 })
 
 // La première lecture du corpus prend plusieurs secondes sur une machine chargée.
@@ -123,6 +127,47 @@ test('tri et rédaction distinguent le renvoi conditionnel (L7233-5) du calcul',
     expect(prompt).toContain('CT L7233-5 étend L7233-4')
     expect(prompt).not.toContain('calculable = fixe une condition')
   }
+})
+
+test('un article pénal rappelle que ses faits matériels ne font pas une culpabilité (#1463)', () => {
+  const consigne = (text: string) =>
+    texteTache(
+      {
+        legiarti: 'LEGIARTI000006904632',
+        num: 'L7123-32',
+        textId: CODES.CT.id,
+        text,
+        html: `<p>${text}</p>`,
+        dateDebut: '2008-05-01',
+        dateFin: null,
+        sha256: sha256Hex(text),
+        sections: [],
+        nota: null,
+      },
+      [],
+    ).includes('- PÉNAL :')
+  for (const t of [
+    'Le fait de fabriquer une carte est puni de six mois d’emprisonnement.',
+    'Est puni de l’amende prévue pour les contraventions de la cinquième classe le fait de ne pas remettre l’attestation.',
+    'Sera puni de 3 750 euros d’amende quiconque refuse.',
+    'Le fait de refuser est passible de 3 750 euros d’amende.',
+    'Le fait de refuser est également puni d’une amende de 3 750 euros.',
+    "L'auteur des faits, passible d'une amende, est entendu.",
+    'Les personnes physiques encourent une peine d’amende.',
+  ])
+    expect(consigne(t)).toBe(true)
+  for (const t of [
+    'L’employeur verse une prime de 100 euros.',
+    'Une amende administrative peut être prononcée.',
+    'Le tribunal correctionnel connaît des délits.',
+    'Les inspecteurs constatent les contraventions par procès-verbal.',
+    'Le tribunal de police connaît des contraventions de la cinquième classe.',
+    'Le contrevenant est passible d’une amende administrative.',
+    'La durée de la détention provisoire est déduite de la peine d’emprisonnement prononcée.',
+    'Le juge peut suspendre l’exécution de la peine d’emprisonnement.',
+    'Le manquement est puni d’une amende administrative.',
+  ])
+    expect(consigne(t)).toBe(false)
 })
 
 test('identité tolérante : une valeur fausse ne bloque pas l’agent', () => {
@@ -448,6 +493,20 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
     const t = body.result.content[0]?.text ?? ''
     return { t, bail: /^BAIL : (\S+)$/m.exec(t)?.[1] ?? '', session: /^SESSION : (\S+)$/m.exec(t)?.[1] ?? '' }
   }
+
+  test('prévalidation sans tâche ni dépôt, simultanée puis corrigée', async () => {
+    await vider()
+    const verifier = async (formulaire: unknown) =>
+      (await appeler('prevalider_travail', { legiarti: id, role: 'analyser', formulaire })).t
+    const [a, b, c] = await Promise.all([verifier(form()), verifier(form()), verifier(form())])
+    expect(a).toContain('valide_statique')
+    expect(b).toBe(a)
+    expect(c).toContain('PREVALIDATION_OCCUPEE')
+    expect(await verifier({})).toContain('a_corriger')
+    expect(await verifier(form())).toBe(a)
+    expect(await statuts()).toEqual([])
+    expect(await db.select().from(deskTask).where(eq(deskTask.id, taskId))).toEqual([])
+  })
 
   test('routage du profil déclaré via MCP, sans affamer une critique ancienne', async () => {
     const autre = 'LEGIARTI999100000010'
@@ -1230,6 +1289,48 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
           tx.update(legalLink).set({ targetNum: 'L9-99' }).where(eq(legalLink.targetId, absent)),
         )
         expect(lire(await ecrire((tx) => ciblesDe(tx, src)))?.legiarti).toBe(cite)
+
+        // Issue #1509 : le lien donne le code et le numéro ; la seule version en vigueur couvre toute la version lue.
+        const viser = (targetNum: string, targetCid: string | null) =>
+          ecrire((tx) =>
+            tx.update(legalLink).set({ targetNum, targetCid }).where(eq(legalLink.targetId, absent)),
+          )
+        await ecrire((tx) =>
+          tx
+            .update(legalLink)
+            .set({ targetId: 'LEGITEXT000000000001', targetNum: null })
+            .where(and(eq(legalLink.articleId, id), eq(legalLink.targetId, cite))),
+        )
+        await viser('L1-2', src.textId)
+        const recent = { ...src, dateDebut: '2022-01-01' }
+        const retrouvees = await ecrire((tx) => ciblesDe(tx, recent))
+        expect(retrouvees.map((c) => [c.legiarti, c.cibleNonChargee])).toEqual([[cite, undefined]])
+        expect(lire(retrouvees)?.legiarti).toBe(cite)
+        const montre = texteLies(await ecrire((tx) => articlesLies(tx, recent)))
+        expect(montre).toContain(`identifié par le code et le numéro du lien LEGI (${absent}, non chargé)`)
+        expect(montre).not.toContain('CIBLE EXACTE NON CHARGÉE')
+        // Une fin déjà programmée ne couvre qu'une version lue qui finit au plus tard ce jour-là.
+        const finir = (dateFin: string) =>
+          ecrire((tx) => tx.update(legalArticle).set({ dateFin }).where(eq(legalArticle.id, cite)))
+        await finir('2100-01-01')
+        expect(lire(await ecrire((tx) => ciblesDe(tx, recent)))).toBeNull()
+        const borne = { ...recent, dateFin: '2100-01-01' }
+        expect(lire(await ecrire((tx) => ciblesDe(tx, borne)))?.legiarti).toBe(cite)
+        await finir('2999-01-01')
+        // Version en vigueur plus récente que le texte lu, même numéro dans un autre code, code absent : rien n'est deviné.
+        expect(lire(await ecrire((tx) => ciblesDe(tx, src)))).toBeNull()
+        for (const cid of ['LEGITEXT000000000002', null]) {
+          await viser('L1-2', cid)
+          const cibles = await ecrire((tx) => ciblesDe(tx, recent))
+          expect(cibles[0]).toMatchObject({ legiarti: absent, cibleNonChargee: true })
+          expect(lire(cibles)).toBeNull()
+        }
+        await ecrire((tx) =>
+          tx
+            .update(legalLink)
+            .set({ targetId: cite, targetNum: 'L1-2' })
+            .where(and(eq(legalLink.articleId, id), eq(legalLink.targetId, 'LEGITEXT000000000001'))),
+        )
       } finally {
         await ecrire(async (tx) => {
           await tx.delete(legalLink).where(eq(legalLink.targetId, absent))
@@ -2639,6 +2740,24 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
         await tx.delete(workSubmission).where(eq(workSubmission.taskId, tache))
         await tx.update(deskTask).set({ priority: 0, releaseReason: null }).where(eq(deskTask.id, tache))
       })
+      // Rattacher la fiche réelle au texte synthétique uniquement le temps de l'appel.
+      const verifier = async (role: string, formulaire: unknown) => {
+        const hash = spec.hash
+        try {
+          spec.hash = sha256Hex(texteLoi)
+          return (await appeler('prevalider_travail', { legiarti: spec.legiarti, role, formulaire })).t
+        } finally {
+          spec.hash = hash
+        }
+      }
+      const avantDepot = await verifier('tester', { tests })
+      expect(avantDepot).toContain('valide_statique')
+      expect(
+        await verifier('traduire', {
+          ...code,
+          assertions: [{ condition: 'vrai', citation: 'citation inventée' }],
+        }),
+      ).toContain('ASSERTION_CITATION')
       const role = 'traduire'
       const un = await appeler('prendre_travail', { modele: 'muse', role })
       expect(un.t).toContain('INTERFACE FIGÉE')
@@ -2676,6 +2795,8 @@ describe.skipIf(!reachable)('guichet MCP sur Postgres', () => {
       })
 
       const trois = await appeler('prendre_travail', { modele: 'c', role })
+      expect(await verifier('tester', { tests })).toBe(avantDepot)
+      expect(await verifier('traduire', code)).toContain('valide_statique')
       expect(trois.t).toContain('Assertion failed: désaccord')
       echec = ''
       // L'arbitre ne peut pas faire disparaître un test du second agent.

@@ -1,0 +1,453 @@
+#### Article Annexe II : Tableau n° 70 ter|LEGIARTI000006746386
+
+AFFECTIONS CANCEREUSES BRONCHO-PULMONAIRES PRIMITIVES CAUSEES PAR L'INHALATION DE POUSSIERES DE COBALT ASSOCIEES AU CARBURE DE TUNGSTENE AVANT FRITTAGE DÉSIGNATION DES MALADIES DÉLAI de prise en charge LISTE LIMITATIVE DES TRAVAUX SUSCEPTIBLES de provoquer ces maladies Cancer broncho-pulmonaire primitif. 35 ans (sous réserve d'une exposition de 5 ans minimum) Travaux exposant à l'inhalation associée de poussières de cobalt et de carbure de tungstène dans la fabrication des carbures métalliques à un stade avant le frittage (mélange de poudres, compression, rectification et usinage du préfritté).
+
+Interface `MaladieProfessionnelleTableau70Ter@v1`. Version applicable à compter du 2000-03-09, sans date de fin connue.
+
+```catala
+déclaration énumération MaladieProfessionnelleTableau70TerRésultatDuDélai:
+  -- Respecté
+  -- Expiré
+  -- ÀQualifier
+  -- Inconnu
+  -- ExpositionNonÉtablie
+  -- SansObjet
+
+déclaration énumération MaladieProfessionnelleTableau70TerRésultatDeLaCondition:
+  -- Satisfaite
+  -- NonSatisfaite
+  -- ÀQualifierCondition
+  -- InconnuCondition
+
+déclaration champ d'application MaladieProfessionnelleTableau70Ter:
+  entrée date_d_application contenu date
+  entrée appréciation_maladie_conforme_à_la_désignation contenu booléen
+  entrée date_de_première_constatation_médicale contenu date
+  entrée début_d_exposition contenu optionnel de date
+  entrée exposition_encore_en_cours contenu booléen
+  entrée fin_d_exposition contenu optionnel de date
+  entrée appréciation_exposition_à_l_agent contenu booléen
+  résultat délai_de_prise_en_charge contenu durée
+  résultat délai_respecté contenu MaladieProfessionnelleTableau70TerRésultatDuDélai
+  résultat exposition_minimale_atteinte contenu MaladieProfessionnelleTableau70TerRésultatDeLaCondition
+  interne fin_effective contenu optionnel de date
+
+champ d'application MaladieProfessionnelleTableau70Ter:
+  # Article Annexe II : Tableau n° 70 ter, LEGIARTI000006746386 : début de validité de la version.
+  assertion date_d_application >= |2000-03-09|
+
+  # Article Annexe II : Tableau n° 70 ter, A6 : Délai de prise en charge: 35 ans.
+  définition délai_de_prise_en_charge égal à 35 an
+
+  # Article Annexe II : Tableau n° 70 ter, A6 : Fin effective pour la durée d'exposition: date d'application si en cours, sinon fin reçue.
+  définition fin_effective égal à si exposition_encore_en_cours alors Présent contenu date_d_application sinon fin_d_exposition
+
+  # Article Annexe II : Tableau n° 70 ter, A5, A6, A7 : Hors désignation: sans objet. Exposition non établie. En cours: à qualifier. Fin inconnue: inconnu. Sinon double décompte 35 ans anniversaire / 12775 jours: accord ou à qualifier entre les termes.
+  définition délai_respecté égal à
+    si non appréciation_maladie_conforme_à_la_désignation alors SansObjet
+    sinon si non appréciation_exposition_à_l_agent alors ExpositionNonÉtablie
+    sinon si exposition_encore_en_cours alors ÀQualifier
+    sinon selon fin_d_exposition sous forme
+    -- Absent : Inconnu
+    # Article Annexe II : Tableau n° 70 ter, A5, A6, A7 : Hors désignation: sans objet. Exposition non établie. En cours: à qualifier. Fin inconnue: inconnu. Sinon double décompte 35 ans anniversaire / 12775 jours: accord ou à qualifier entre les termes.
+    -- Présent contenu fin : si date_de_première_constatation_médicale <= Date.ajout_arrondi_inférieur de fin, 12775 jour alors Respecté
+        sinon si date_de_première_constatation_médicale > Date.ajout_arrondi_supérieur de fin, 35 an alors Expiré
+        sinon ÀQualifier
+
+  # Article Annexe II : Tableau n° 70 ter, A6 : Exposition de 5 ans minimum, double décompte anniversaire / 1825 jours; date manquante: inconnu; désaccord: à qualifier.
+  définition exposition_minimale_atteinte égal à
+    selon début_d_exposition sous forme
+    -- Absent : InconnuCondition
+    -- Présent contenu début : (selon fin_effective sous forme
+        -- Absent : InconnuCondition
+        # Article Annexe II : Tableau n° 70 ter, A6 : Exposition de 5 ans minimum, double décompte anniversaire / 1825 jours; date manquante: inconnu; désaccord: à qualifier.
+        -- Présent contenu fin : si Date.ajout_arrondi_supérieur de début, 5 an <= fin alors Satisfaite
+            sinon si Date.ajout_arrondi_inférieur de début, 1825 jour > fin alors NonSatisfaite
+            sinon ÀQualifierCondition)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerDélaiLimiteJoursExacte:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerDélaiLimiteJoursExacte:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Fin 1990-01-01 +12775 jours = 2024-12-23: respecté dans les deux décomptes; exposition 1980-1990 > 5 ans
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2024-12-23|
+  définition cas.début_d_exposition égal à Présent contenu |1980-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |1990-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerDélaiEntreLesDeuxDécomptes:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerDélaiEntreLesDeuxDécomptes:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : 2024-12-24: expiré en jours, respecté en anniversaire ⇒ à qualifier
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2024-12-24|
+  définition cas.début_d_exposition égal à Présent contenu |1980-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |1990-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerDélaiAnniversaireExact:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerDélaiAnniversaireExact:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : 2025-01-01 = fin+35 ans mais après terme en jours ⇒ à qualifier, pas respecté certain
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2025-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |1980-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |1990-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerDélaiExpiréDeuxLectures:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerDélaiExpiréDeuxLectures:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : 2025-01-02 après les deux termes
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2025-01-02|
+  définition cas.début_d_exposition égal à Présent contenu |1980-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |1990-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Expiré))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerExempleAnalyseDélai:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerExempleAnalyseDélai:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Fin 2020-03-01, certificat 2055-02-27: entre terme jours 2055-02-21 et anniversaire 2055-03-01 ⇒ à qualifier
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2055-02-27|
+  définition cas.début_d_exposition égal à Présent contenu |2010-03-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2020-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerMinimum5AnsExact:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerMinimum5AnsExact:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : 2000-01-01 à 2005-01-01: 5 ans dans les deux lectures
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2005-06-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2005-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerMinimumEntreDécomptes:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerMinimumEntreDécomptes:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Fin 2004-12-31: ≥ 1825 jours mais < 5 ans anniversaire ⇒ à qualifier
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2005-06-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2004-12-31|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (ÀQualifierCondition))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerMinimumNonAtteint:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerMinimumNonAtteint:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Fin 2004-12-29: moins de 1825 jours et moins de 5 ans
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2005-06-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2004-12-29|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (NonSatisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerMinimumBissextileAnalyse:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerMinimumBissextileAnalyse:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : 2000-02-29 au 2005-02-28: 1826 jours mais pas 5 ans anniversaire ⇒ à qualifier
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2005-06-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-02-29|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2005-02-28|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (ÀQualifierCondition))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerMinimumBissextileAtteint:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerMinimumBissextileAtteint:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Jusqu'au 2005-03-01: 5 ans dans les deux lectures
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2005-06-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-02-29|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2005-03-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerMaladieHorsDésignation:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerMaladieHorsDésignation:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Sans objet pour le délai, minimum toujours calculé
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |1991-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |1980-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |1990-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (SansObjet))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerExpositionNonÉtablie:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerExpositionNonÉtablie:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Travaux hors liste limitative: exposition non établie
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |1991-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |1980-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |1990-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion (cas.délai_respecté = (ExpositionNonÉtablie))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Délai à qualifier (point de départ discuté); minimum atteint depuis 1990
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |1990-01-01|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerFinInconnueTerminée:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerFinInconnueTerminée:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Fin non reçue, exposition terminée: délai inconnu et minimum inconnu
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |1980-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Inconnu))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (InconnuCondition))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerDébutInconnu:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerDébutInconnu:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Début non reçu: minimum inconnu, délai calculable depuis la fin
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |1991-01-01|
+  définition cas.début_d_exposition égal à Absent
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |1990-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.exposition_minimale_atteinte = (InconnuCondition))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerAveugleCasCourant:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerAveugleCasCourant:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Dix ans d'exposition et une constatation dix ans après la fin remplissent les deux durées.
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_de_prise_en_charge = (35 an))
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerAveugleMoinsDeCinqAns:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerAveugleMoinsDeCinqAns:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Quatre ans d'exposition restent sous le minimum.
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |2006-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.exposition_minimale_atteinte = (NonSatisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerAveugleCinqAnsEtUnJour:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerAveugleCinqAnsEtUnJour:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : L'exposition dépasse cinq années selon les deux décomptes envisagés.
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |2004-12-31|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.exposition_minimale_atteinte = (Satisfaite))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerAveugleDébutInconnu:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerAveugleDébutInconnu:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : La durée d'exposition ne peut être calculée sans date de début.
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Absent
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.exposition_minimale_atteinte = (InconnuCondition))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerAveugleFinInconnue:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerAveugleFinInconnue:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : L'exposition est terminée mais sa date de fin n'est pas fournie.
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (Inconnu))
+  assertion (cas.exposition_minimale_atteinte = (InconnuCondition))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerAveugleAutreMaladie:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerAveugleAutreMaladie:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Une maladie hors de la désignation ne relève pas du tableau.
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à faux
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (SansObjet))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerAveuglePasDExpositionVisée:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerAveuglePasDExpositionVisée:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : Sans exposition par les travaux visés, le délai n'est pas établi.
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-01-01|
+  définition cas.exposition_encore_en_cours égal à faux
+  définition cas.fin_d_exposition égal à Présent contenu |2010-01-01|
+  définition cas.appréciation_exposition_à_l_agent égal à faux
+  assertion (cas.délai_respecté = (ExpositionNonÉtablie))
+
+#[test]
+déclaration champ d'application TestMaladieProfessionnelleTableau70TerAveugleExpositionEnCours:
+  cas champ d'application MaladieProfessionnelleTableau70Ter
+
+champ d'application TestMaladieProfessionnelleTableau70TerAveugleExpositionEnCours:
+  # Cas d'essai synthétique (Article Annexe II : Tableau n° 70 ter) : La fiche laisse à qualifier le point de départ quand l'exposition continue.
+  définition cas.date_d_application égal à |2000-03-09|
+  définition cas.appréciation_maladie_conforme_à_la_désignation égal à vrai
+  définition cas.date_de_première_constatation_médicale égal à |2020-01-01|
+  définition cas.début_d_exposition égal à Présent contenu |2000-01-01|
+  définition cas.exposition_encore_en_cours égal à vrai
+  définition cas.fin_d_exposition égal à Absent
+  définition cas.appréciation_exposition_à_l_agent égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+```

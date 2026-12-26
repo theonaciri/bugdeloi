@@ -1,0 +1,389 @@
+#### Article L4532-1|LEGIARTI000006903262
+
+Lorsque la durée ou le volume prévus des travaux d'une opération de bâtiment ou de génie civil excède certains seuils, le maître d'ouvrage adresse avant le début des travaux une déclaration préalable : 1° A l'autorité administrative ; 2° A l'organisme professionnel de santé, de sécurité et des conditions de travail prévu par l'article L. 4111-6 dans la branche d'activité du bâtiment et des travaux publics ; 3° Aux organismes de sécurité sociale compétents en matière de prévention des risques professionnels. Le texte de cette déclaration, dont le contenu est précisé par arrêté ministériel, est affiché sur le chantier.
+
+Interface `DéclarationPréalableBtpL4532_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération EnvoiDéclarationL4532_1:
+  -- DéclarationNonEnvoyée
+  -- DéclarationEnvoyée contenu date
+  -- EnvoiInconnu
+
+déclaration énumération DestinataireDéclarationL4532_1:
+  -- DéclarationAdressée
+  -- DéclarationNonAdressée
+  -- AdresseInconnue
+
+déclaration énumération ContrôleDéclarationL4532_1:
+  -- HorsChamp
+  -- Respecté
+  -- NonRespecté
+  -- ÀQualifier
+
+déclaration champ d'application DéclarationPréalableBtpL4532_1:
+  entrée date_d_application contenu date
+  entrée appréciation_seuils_excédés contenu booléen
+  entrée envoi_de_la_déclaration contenu EnvoiDéclarationL4532_1
+  entrée date_de_début_des_travaux contenu date
+  entrée destinataire_autorité_administrative contenu DestinataireDéclarationL4532_1
+  entrée destinataire_organisme_professionnel_sst_btp contenu DestinataireDéclarationL4532_1
+  entrée destinataire_organismes_sécurité_sociale contenu DestinataireDéclarationL4532_1
+  entrée affichage_sur_le_chantier contenu booléen
+  résultat délai_respecté contenu ContrôleDéclarationL4532_1
+  résultat destinataires_complets contenu ContrôleDéclarationL4532_1
+  résultat affichage_respecté contenu ContrôleDéclarationL4532_1
+
+champ d'application DéclarationPréalableBtpL4532_1:
+  # Article L4532-1, LEGIARTI000006903262 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L4532-1, A1 : Déclaration adressée avant le début des travaux, seulement si les seuils sont excédés ; le jour même est trop tard.
+  définition délai_respecté égal à
+    si non appréciation_seuils_excédés alors HorsChamp sinon (selon envoi_de_la_déclaration sous forme
+      -- DéclarationNonEnvoyée : NonRespecté
+      -- EnvoiInconnu : ÀQualifier
+      -- DéclarationEnvoyée contenu d : (si d < date_de_début_des_travaux alors Respecté sinon NonRespecté))
+
+  # Article L4532-1, A2, A3, A4 : Déclaration adressée aux trois destinataires : autorité administrative, organisme professionnel SST du BTP, organismes de sécurité sociale compétents.
+  définition destinataires_complets égal à
+    si non appréciation_seuils_excédés alors HorsChamp sinon (si destinataire_autorité_administrative = DéclarationNonAdressée ou destinataire_organisme_professionnel_sst_btp = DéclarationNonAdressée ou destinataire_organismes_sécurité_sociale = DéclarationNonAdressée alors NonRespecté sinon (si destinataire_autorité_administrative = AdresseInconnue ou destinataire_organisme_professionnel_sst_btp = AdresseInconnue ou destinataire_organismes_sécurité_sociale = AdresseInconnue alors ÀQualifier sinon Respecté))
+
+  # Article L4532-1, A5 : Le texte de la déclaration est affiché sur le chantier.
+  définition affichage_respecté égal à
+    si non appréciation_seuils_excédés alors HorsChamp sinon (si affichage_sur_le_chantier alors Respecté sinon NonRespecté)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1VeilleDuDebutToutRespecte:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1VeilleDuDebutToutRespecte:
+  # Cas d'essai synthétique (Article L4532-1) : Envoi la veille du début, trois destinataires adressés, affichage fait : tout respecté.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-09|
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.affichage_respecté = (Respecté))
+  assertion (cas.destinataires_complets = (Respecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1EnvoiJourMemeDebut:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1EnvoiJourMemeDebut:
+  # Cas d'essai synthétique (Article L4532-1) : Envoi le jour même du début : avant exclut le jour même, non respecté.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-10|
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (NonRespecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1EnvoiApresDebut:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1EnvoiApresDebut:
+  # Cas d'essai synthétique (Article L4532-1) : Envoi le lendemain du début : non respecté.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-11|
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (NonRespecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1DeclarationNonEnvoyee:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1DeclarationNonEnvoyee:
+  # Cas d'essai synthétique (Article L4532-1) : Seuils excédés et déclaration non envoyée : délai non respecté.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationNonEnvoyée
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (NonRespecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1EnvoiInconnu:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1EnvoiInconnu:
+  # Cas d'essai synthétique (Article L4532-1) : Envoi inconnu : à qualifier, jamais non respecté par défaut.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à EnvoiInconnu
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1SeuilsNonExcedésHorsChamp:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1SeuilsNonExcedésHorsChamp:
+  # Cas d'essai synthétique (Article L4532-1) : Seuils non excédés : hors champ partout, même sans envoi ni affichage.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à faux
+  définition cas.envoi_de_la_déclaration égal à DéclarationNonEnvoyée
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationNonAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à faux
+  assertion (cas.délai_respecté = (HorsChamp))
+  assertion (cas.affichage_respecté = (HorsChamp))
+  assertion (cas.destinataires_complets = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1UnDestinataireNonAdresse:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1UnDestinataireNonAdresse:
+  # Cas d'essai synthétique (Article L4532-1) : Organisme SST non adressé : destinataires non respectés, même les deux autres adressés.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-09|
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationNonAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.destinataires_complets = (NonRespecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1UnDestinataireInconnu:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1UnDestinataireInconnu:
+  # Cas d'essai synthétique (Article L4532-1) : Un destinataire d'adresse inconnue, aucun non adressé : à qualifier.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-09|
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à AdresseInconnue
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.destinataires_complets = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1NonAdresseEtInconnu:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1NonAdresseEtInconnu:
+  # Cas d'essai synthétique (Article L4532-1) : Un non adressé et un inconnu : non respecté certain, l'inconnu ne le sauve pas.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-09|
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationNonAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à AdresseInconnue
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.destinataires_complets = (NonRespecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AffichageAbsent:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AffichageAbsent:
+  # Cas d'essai synthétique (Article L4532-1) : Seuils excédés et pas d'affichage sur le chantier : non respecté.
+  définition cas.date_d_application égal à |2026-03-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-09|
+  définition cas.date_de_début_des_travaux égal à |2026-03-10|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à faux
+  assertion (cas.affichage_respecté = (NonRespecté))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleEnvoiLaVeilleDuDebut:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleEnvoiLaVeilleDuDebut:
+  # Cas d'essai synthétique (Article L4532-1) : Déclaration envoyée le 10 mars, travaux commençant le 11 : envoi avant le début, délai respecté. Tous les destinataires sont adressés et le texte est affiché.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-10|
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.destinataires_complets = (Respecté))
+  assertion (cas.affichage_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleEnvoiLeJourDuDebut:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleEnvoiLeJourDuDebut:
+  # Cas d'essai synthétique (Article L4532-1) : Envoi le jour même du début : la loi exige un envoi avant le début, le jour même ne suffit pas. Délai non respecté ; les autres sorties ne changent pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-11|
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (NonRespecté))
+  assertion (cas.destinataires_complets = (Respecté))
+  assertion (cas.affichage_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleEnvoiLeLendemainDuDebut:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleEnvoiLeLendemainDuDebut:
+  # Cas d'essai synthétique (Article L4532-1) : Envoi le 12 mars, travaux commençant le 11 : déclaration tardive, délai non respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-12|
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (NonRespecté))
+  assertion (cas.destinataires_complets = (Respecté))
+  assertion (cas.affichage_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleEnvoiInconnu:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleEnvoiInconnu:
+  # Cas d'essai synthétique (Article L4532-1) : Envoi dont la date est ignorée : la fiche ne le tient ni pour fait ni pour non fait, le délai reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à EnvoiInconnu
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (ÀQualifier))
+  assertion (cas.destinataires_complets = (Respecté))
+  assertion (cas.affichage_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleDeclarationNonEnvoyee:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleDeclarationNonEnvoyee:
+  # Cas d'essai synthétique (Article L4532-1) : Aucun envoi : le délai n'est pas respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationNonEnvoyée
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (NonRespecté))
+  assertion (cas.destinataires_complets = (Respecté))
+  assertion (cas.affichage_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleSeuilsNonExcedesHorsChamp:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleSeuilsNonExcedesHorsChamp:
+  # Cas d'essai synthétique (Article L4532-1) : Seuils non dépassés : l'article ne s'applique pas, quelles que soient les autres entrées, même si l'envoi manque et des destinataires manquent (HorsChamp l'emporte).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à faux
+  définition cas.envoi_de_la_déclaration égal à DéclarationNonEnvoyée
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationNonAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationNonAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationNonAdressée
+  définition cas.affichage_sur_le_chantier égal à faux
+  assertion (cas.délai_respecté = (HorsChamp))
+  assertion (cas.destinataires_complets = (HorsChamp))
+  assertion (cas.affichage_respecté = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleOrganismeSstAdresseInconnue:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleOrganismeSstAdresseInconnue:
+  # Cas d'essai synthétique (Article L4532-1) : Organisme SST dont l'envoi est inconnu, les deux autres adressés : pas de destinataire non adressé, donc destinataires à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-10|
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à AdresseInconnue
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.destinataires_complets = (ÀQualifier))
+  assertion (cas.affichage_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleAutoriteNonAdressee:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleAutoriteNonAdressee:
+  # Cas d'essai synthétique (Article L4532-1) : Autorité administrative non destinataire : destinataires non complets, la sortie devient NonRespecté quel que soit le reste.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-10|
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationNonAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à vrai
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.destinataires_complets = (NonRespecté))
+  assertion (cas.affichage_respecté = (Respecté))
+
+#[test]
+déclaration champ d'application TestDéclarationPréalableBtpL4532_1AveugleAffichageAbsent:
+  cas champ d'application DéclarationPréalableBtpL4532_1
+
+champ d'application TestDéclarationPréalableBtpL4532_1AveugleAffichageAbsent:
+  # Cas d'essai synthétique (Article L4532-1) : Texte non affiché sur le chantier : l'affichage est un fait constatable, donc NonRespecté sans variante à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.appréciation_seuils_excédés égal à vrai
+  définition cas.envoi_de_la_déclaration égal à DéclarationEnvoyée contenu |2026-03-10|
+  définition cas.date_de_début_des_travaux égal à |2026-03-11|
+  définition cas.destinataire_autorité_administrative égal à DéclarationAdressée
+  définition cas.destinataire_organisme_professionnel_sst_btp égal à DéclarationAdressée
+  définition cas.destinataire_organismes_sécurité_sociale égal à DéclarationAdressée
+  définition cas.affichage_sur_le_chantier égal à faux
+  assertion (cas.délai_respecté = (Respecté))
+  assertion (cas.destinataires_complets = (Respecté))
+  assertion (cas.affichage_respecté = (NonRespecté))
+
+```

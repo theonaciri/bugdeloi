@@ -166,7 +166,8 @@ PR dédiée, qui :
    ensemble : créer une branche distincte et rouvrir la PR dessus ; aujourd'hui, aucune des deux portes ne le fait :
    la porte indépendante laisse en attente une PR sans verdict, quel que soit son mode ;
 4. met à jour AGENTS.md (§1.3, §4.2, §7 bis.12, §10) et `docs/notes/review-gate.md`, qui nomment CodeRabbit ;
-5. garde la revue administrateur pour les fichiers privilégiés, sans exception.
+5. garde l'exigence d'une revue indépendante pour les fichiers de garde-fous, de sécurité, de preuve et de licences,
+   sans validation administrateur séparée (décision du 26/12/2026).
 
 Après la bascule :
 

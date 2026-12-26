@@ -1,0 +1,535 @@
+#### Article L4532-8|LEGIARTI000006903270
+
+Lorsque plusieurs entreprises sont appelées à intervenir sur un chantier qui, soit fait l'objet de la déclaration préalable prévue à l'article L. 4532-1, soit nécessite l'exécution d'un ou de plusieurs des travaux inscrits sur une liste de travaux comportant des risques particuliers déterminée par arrêté des ministres chargés du travail et de l'agriculture, le maître d'ouvrage fait établir par le coordonnateur un plan général de coordination en matière de sécurité et de protection de la santé. Ce plan est rédigé dès la phase de conception, d'étude et d'élaboration du projet et tenu à jour pendant toute la durée des travaux.
+
+Interface `PlanGénéralDeCoordination4532_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération PlanGénéralDeCoordination4532_8ÉtatConstat:
+  -- ConstatÉtabli
+  -- ConstatNonÉtabli
+  -- ConstatInconnu
+
+déclaration énumération PlanGénéralDeCoordination4532_8Obligation:
+  -- PlanObligatoire
+  -- PlanNonObligatoire
+  -- ObligationIndéterminée
+
+déclaration énumération PlanGénéralDeCoordination4532_8AuteurDuPlan:
+  -- AucunPlan
+  -- PlanÉtabliParLeCoordonnateur
+  -- PlanÉtabliParUnAutreAuteur
+  -- AuteurDuPlanInconnu
+
+déclaration énumération PlanGénéralDeCoordination4532_8Conformité:
+  -- Conforme
+  -- NonConforme
+  -- ConformitéIndéterminée
+  -- SansObjet
+
+déclaration champ d'application PlanGénéralDeCoordination4532_8:
+  entrée date_d_application contenu date
+  entrée entreprises_intervenantes contenu optionnel de liste de entier
+  entrée chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 contenu PlanGénéralDeCoordination4532_8ÉtatConstat
+  entrée chantier_nécessite_des_travaux_à_risques_particuliers contenu PlanGénéralDeCoordination4532_8ÉtatConstat
+  entrée auteur_du_plan contenu PlanGénéralDeCoordination4532_8AuteurDuPlan
+  entrée plan_rédigé_dès_la_phase_de_conception contenu PlanGénéralDeCoordination4532_8ÉtatConstat
+  entrée plan_tenu_à_jour_pendant_les_travaux contenu PlanGénéralDeCoordination4532_8ÉtatConstat
+  résultat plan_général_obligatoire contenu PlanGénéralDeCoordination4532_8Obligation
+  résultat établissement_du_plan contenu PlanGénéralDeCoordination4532_8Conformité
+  résultat rédaction_du_plan contenu PlanGénéralDeCoordination4532_8Conformité
+  résultat tenue_à_jour_du_plan contenu PlanGénéralDeCoordination4532_8Conformité
+  interne plusieurs_entreprises contenu PlanGénéralDeCoordination4532_8ÉtatConstat
+  interne condition_du_chantier contenu PlanGénéralDeCoordination4532_8ÉtatConstat
+  interne exigence_établissement contenu PlanGénéralDeCoordination4532_8ÉtatConstat
+
+champ d'application PlanGénéralDeCoordination4532_8:
+  # Article L4532-8, LEGIARTI000006903270 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L4532-8, A1 : Plusieurs entreprises : au moins deux dans la liste reçue ; liste absente, branche inconnue, jamais aucune entreprise.
+  définition plusieurs_entreprises égal à
+    selon entreprises_intervenantes sous forme
+    -- Présent contenu liste : (si nombre de liste >= 2 alors ConstatÉtabli sinon ConstatNonÉtabli)
+    -- Absent : ConstatInconnu
+
+  # Article L4532-8, A1 : Condition du chantier : déclaration préalable ou travaux à risques particuliers ; une branche établie suffit, deux non établies écartent, une inconnue laisse indéterminé.
+  définition condition_du_chantier égal à
+    si chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 = ConstatÉtabli ou chantier_nécessite_des_travaux_à_risques_particuliers = ConstatÉtabli alors ConstatÉtabli
+    sinon si chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 = ConstatNonÉtabli et chantier_nécessite_des_travaux_à_risques_particuliers = ConstatNonÉtabli alors ConstatNonÉtabli
+    sinon ConstatInconnu
+
+  # Article L4532-8, A1 : Obligation : plusieurs entreprises et condition du chantier, en logique à trois valeurs ; une branche non établie écarte l'obligation en tout état de cause.
+  définition plan_général_obligatoire égal à
+    si plusieurs_entreprises = ConstatNonÉtabli ou condition_du_chantier = ConstatNonÉtabli alors PlanNonObligatoire
+    sinon si plusieurs_entreprises = ConstatÉtabli et condition_du_chantier = ConstatÉtabli alors PlanObligatoire
+    sinon ObligationIndéterminée
+
+  # Article L4532-8, A1 : Exigence d'établissement par le coordonnateur : établie pour lui seul, non établie pour un autre auteur ou aucun plan, inconnue si l'auteur est inconnu.
+  définition exigence_établissement égal à
+    selon auteur_du_plan sous forme
+    -- PlanÉtabliParLeCoordonnateur : ConstatÉtabli
+    -- AuteurDuPlanInconnu : ConstatInconnu
+    -- n'importe quel : ConstatNonÉtabli
+
+  # Article L4532-8, A1 : Conformité de l'établissement : sans objet si le plan n'est pas obligatoire ; conforme si l'exigence est établie ; non conforme seulement si l'obligation est établie et l'exigence non établie ; indéterminée sinon.
+  définition établissement_du_plan égal à
+    si plan_général_obligatoire = PlanNonObligatoire alors SansObjet
+    sinon si exigence_établissement = ConstatÉtabli alors Conforme
+    sinon si plan_général_obligatoire = PlanObligatoire et exigence_établissement = ConstatNonÉtabli alors NonConforme
+    sinon ConformitéIndéterminée
+
+  # Article L4532-8, A2 : Conformité de la rédaction dès la phase de conception, même règle à trois valeurs.
+  définition rédaction_du_plan égal à
+    si plan_général_obligatoire = PlanNonObligatoire alors SansObjet
+    sinon si plan_rédigé_dès_la_phase_de_conception = ConstatÉtabli alors Conforme
+    sinon si plan_général_obligatoire = PlanObligatoire et plan_rédigé_dès_la_phase_de_conception = ConstatNonÉtabli alors NonConforme
+    sinon ConformitéIndéterminée
+
+  # Article L4532-8, A2 : Conformité de la tenue à jour pendant toute la durée des travaux, même règle à trois valeurs.
+  définition tenue_à_jour_du_plan égal à
+    si plan_général_obligatoire = PlanNonObligatoire alors SansObjet
+    sinon si plan_tenu_à_jour_pendant_les_travaux = ConstatÉtabli alors Conforme
+    sinon si plan_général_obligatoire = PlanObligatoire et plan_tenu_à_jour_pendant_les_travaux = ConstatNonÉtabli alors NonConforme
+    sinon ConformitéIndéterminée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8CasCourantConforme:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8CasCourantConforme:
+  # Cas d'essai synthétique (Article L4532-8) : Deux entreprises, déclaration préalable, plan du coordonnateur rédigé dès la conception et tenu à jour.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8TravauxÀRisquesSeuls:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8TravauxÀRisquesSeuls:
+  # Cas d'essai synthétique (Article L4532-8) : Seconde branche établie seule : obligation aussi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatNonÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8UneSeuleEntreprise:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8UneSeuleEntreprise:
+  # Cas d'essai synthétique (Article L4532-8) : Une entreprise : pas plusieurs, plan non obligatoire, conformités sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (SansObjet))
+  assertion (cas.tenue_à_jour_du_plan = (SansObjet))
+  assertion (cas.établissement_du_plan = (SansObjet))
+  assertion (cas.plan_général_obligatoire = (PlanNonObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AucuneEntreprise:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AucuneEntreprise:
+  # Cas d'essai synthétique (Article L4532-8) : Liste vide : aucune entreprise, non obligatoire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu []
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (SansObjet))
+  assertion (cas.tenue_à_jour_du_plan = (SansObjet))
+  assertion (cas.établissement_du_plan = (SansObjet))
+  assertion (cas.plan_général_obligatoire = (PlanNonObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8ListeInconnueConditionÉtablie:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8ListeInconnueConditionÉtablie:
+  # Cas d'essai synthétique (Article L4532-8) : Liste inconnue, condition établie : obligation indéterminée ; exigences établies donnent conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Absent
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.plan_général_obligatoire = (ObligationIndéterminée))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8ListeInconnueConditionsÉcartées:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8ListeInconnueConditionsÉcartées:
+  # Cas d'essai synthétique (Article L4532-8) : Liste inconnue mais deux conditions non établies : l'exclusion décide, non obligatoire.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Absent
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatNonÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (SansObjet))
+  assertion (cas.tenue_à_jour_du_plan = (SansObjet))
+  assertion (cas.établissement_du_plan = (SansObjet))
+  assertion (cas.plan_général_obligatoire = (PlanNonObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8ConditionInconnue:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8ConditionInconnue:
+  # Cas d'essai synthétique (Article L4532-8) : Deux entreprises, une condition inconnue et l'autre non établie : obligation indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatInconnu
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.plan_général_obligatoire = (ObligationIndéterminée))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8ConditionÉtablieMalgréInconnue:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8ConditionÉtablieMalgréInconnue:
+  # Cas d'essai synthétique (Article L4532-8) : Une branche établie, l'autre inconnue : la disjonction est remplie, obligation établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatInconnu
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8PlanParUnAutreAuteur:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8PlanParUnAutreAuteur:
+  # Cas d'essai synthétique (Article L4532-8) : Plan obligatoire établi par un autre que le coordonnateur : établissement non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParUnAutreAuteur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (NonConforme))
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AucunPlan:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AucunPlan:
+  # Cas d'essai synthétique (Article L4532-8) : Aucun plan, ni rédaction ni tenue à jour : trois non-conformités.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à AucunPlan
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatNonÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatNonÉtabli
+  assertion (cas.rédaction_du_plan = (NonConforme))
+  assertion (cas.tenue_à_jour_du_plan = (NonConforme))
+  assertion (cas.établissement_du_plan = (NonConforme))
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AuteurInconnu:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AuteurInconnu:
+  # Cas d'essai synthétique (Article L4532-8) : Auteur inconnu : établissement indéterminé, jamais non conforme par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à AuteurDuPlanInconnu
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (ConformitéIndéterminée))
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8RédactionTardive:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8RédactionTardive:
+  # Cas d'essai synthétique (Article L4532-8) : Plan non rédigé dès la phase de conception : rédaction non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatNonÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (NonConforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8TenueÀJourInconnue:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8TenueÀJourInconnue:
+  # Cas d'essai synthétique (Article L4532-8) : Tenue à jour inconnue : conformité indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatInconnu
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (ConformitéIndéterminée))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8ObligationIndéterminéeExigenceNonÉtablie:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8ObligationIndéterminéeExigenceNonÉtablie:
+  # Cas d'essai synthétique (Article L4532-8) : Obligation indéterminée et plan par un autre auteur : établissement indéterminé, pas non conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Absent
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParUnAutreAuteur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+  assertion (cas.établissement_du_plan = (ConformitéIndéterminée))
+  assertion (cas.plan_général_obligatoire = (ObligationIndéterminée))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleCasCourantConforme:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleCasCourantConforme:
+  # Cas d'essai synthétique (Article L4532-8) : Deux entreprises, chantier soumis à la déclaration, plan établi par le coordonnateur, rédigé et tenu à jour : obligation établie, toutes exigences conformes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleUneSeuleEntrepriseMalgreConditions:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleUneSeuleEntrepriseMalgreConditions:
+  # Cas d'essai synthétique (Article L4532-8) : Une seule entreprise : pas de pluralité, donc pas d'obligation, même si les deux conditions sont établies. Aucune conformité à évaluer.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.plan_général_obligatoire = (PlanNonObligatoire))
+  assertion (cas.établissement_du_plan = (SansObjet))
+  assertion (cas.rédaction_du_plan = (SansObjet))
+  assertion (cas.tenue_à_jour_du_plan = (SansObjet))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleDeuxEntreprisesAucuneCondition:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleDeuxEntreprisesAucuneCondition:
+  # Cas d'essai synthétique (Article L4532-8) : Deux entreprises mais chantier ni déclaré ni à travaux à risques : pas d'obligation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatNonÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à AucunPlan
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatNonÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatNonÉtabli
+  assertion (cas.plan_général_obligatoire = (PlanNonObligatoire))
+  assertion (cas.établissement_du_plan = (SansObjet))
+  assertion (cas.rédaction_du_plan = (SansObjet))
+  assertion (cas.tenue_à_jour_du_plan = (SansObjet))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleSeuleConditionTravauxSuffit:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleSeuleConditionTravauxSuffit:
+  # Cas d'essai synthétique (Article L4532-8) : Deux entreprises, travaux à risques particuliers seuls : une condition suffit, l'obligation est établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatNonÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleSeuleConditionDeclarationSuffit:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleSeuleConditionDeclarationSuffit:
+  # Cas d'essai synthétique (Article L4532-8) : Deux entreprises, chantier soumis à la déclaration seul : une condition suffit, l'obligation est établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleConditionsInconnuesExigenceEtablie:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleConditionsInconnuesExigenceEtablie:
+  # Cas d'essai synthétique (Article L4532-8) : Obligation indéterminée (une condition inconnue, l'autre non établie) : chaque exigence établie donne Conforme.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatInconnu
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.plan_général_obligatoire = (ObligationIndéterminée))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleConditionsInconnuesRedactionInconnue:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleConditionsInconnuesRedactionInconnue:
+  # Cas d'essai synthétique (Article L4532-8) : Obligation indéterminée : sans exigence établie pour la rédaction, la conformité de la rédaction reste indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatInconnu
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParLeCoordonnateur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatInconnu
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.plan_général_obligatoire = (ObligationIndéterminée))
+  assertion (cas.établissement_du_plan = (Conforme))
+  assertion (cas.rédaction_du_plan = (ConformitéIndéterminée))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleAuteurAutreNonConforme:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleAuteurAutreNonConforme:
+  # Cas d'essai synthétique (Article L4532-8) : Obligation établie, plan établi par un autre auteur que le coordonnateur : l'exigence d'établissement n'est pas remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à PlanÉtabliParUnAutreAuteur
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+  assertion (cas.établissement_du_plan = (NonConforme))
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleAucunPlanObligatoire:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleAucunPlanObligatoire:
+  # Cas d'essai synthétique (Article L4532-8) : Obligation établie et aucun plan : établissement, rédaction et tenue sont non conformes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à AucunPlan
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatNonÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatNonÉtabli
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+  assertion (cas.établissement_du_plan = (NonConforme))
+  assertion (cas.rédaction_du_plan = (NonConforme))
+  assertion (cas.tenue_à_jour_du_plan = (NonConforme))
+
+#[test]
+déclaration champ d'application TestPlanGénéralDeCoordination4532_8AveugleAuteurInconnuObligatoire:
+  cas champ d'application PlanGénéralDeCoordination4532_8
+
+champ d'application TestPlanGénéralDeCoordination4532_8AveugleAuteurInconnuObligatoire:
+  # Cas d'essai synthétique (Article L4532-8) : Obligation établie et auteur inconnu : l'établissement reste indéterminé, les deux autres exigences sont conformes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.entreprises_intervenantes égal à Présent contenu [1; 2]
+  définition cas.chantier_fait_l_objet_de_la_déclaration_préalable_L4532_1 égal à ConstatÉtabli
+  définition cas.chantier_nécessite_des_travaux_à_risques_particuliers égal à ConstatNonÉtabli
+  définition cas.auteur_du_plan égal à AuteurDuPlanInconnu
+  définition cas.plan_rédigé_dès_la_phase_de_conception égal à ConstatÉtabli
+  définition cas.plan_tenu_à_jour_pendant_les_travaux égal à ConstatÉtabli
+  assertion (cas.plan_général_obligatoire = (PlanObligatoire))
+  assertion (cas.établissement_du_plan = (ConformitéIndéterminée))
+  assertion (cas.rédaction_du_plan = (Conforme))
+  assertion (cas.tenue_à_jour_du_plan = (Conforme))
+
+```

@@ -1,0 +1,462 @@
+#### Article L4154-4|LEGIARTI000006903193
+
+Lorsqu'il est fait appel, en vue de l'exécution de travaux urgents nécessités par des mesures de sécurité, à des salariés temporaires déjà dotés de la qualification nécessaire à cette intervention, le chef de l'entreprise utilisatrice leur donne toutes les informations nécessaires sur les particularités de l'entreprise et de son environnement susceptibles d'avoir une incidence sur leur sécurité.
+
+Interface `TravailL4154_4@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération TravailL4154_4Diffusion:
+  -- DiffuséeÀTousLesSalariés
+  -- DiffuséeÀCertainsSalariés
+  -- NonDiffusée
+  -- DiffusionInconnue
+
+déclaration structure TravailL4154_4Information:
+  donnée identifiant contenu entier
+  donnée appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité contenu optionnel de booléen
+  donnée diffusion_aux_salariés contenu TravailL4154_4Diffusion
+
+déclaration énumération TravailL4154_4Applicabilité:
+  -- ObligationApplicable
+  -- ObligationNonApplicable
+  -- ApplicabilitéÀQualifier
+
+déclaration énumération TravailL4154_4SortDeLInformation:
+  -- InformationExigibleEtDiffusée
+  -- InformationExigibleEtNonDiffusée
+  -- InformationExigibleEtDiffusionInconnue
+  -- InformationNonExigible
+  -- ExigibilitéÀQualifier
+
+déclaration structure TravailL4154_4SortDInformation:
+  donnée identifiant contenu entier
+  donnée sort contenu TravailL4154_4SortDeLInformation
+
+déclaration énumération TravailL4154_4Respect:
+  -- ObligationRespectée
+  -- ObligationNonRespectée
+  -- ObligationSansObjet
+  -- RespectÀQualifier
+
+déclaration champ d'application TravailL4154_4:
+  entrée date_d_application contenu date
+  entrée salariés_temporaires_appelés contenu liste de entier
+  entrée appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité contenu optionnel de booléen
+  entrée qualification_nécessaire_détenue contenu optionnel de booléen
+  entrée informations_sur_l_entreprise_et_son_environnement contenu liste de TravailL4154_4Information
+  résultat obligation_applicable contenu TravailL4154_4Applicabilité
+  résultat sorts_des_informations contenu liste de TravailL4154_4SortDInformation
+  résultat obligation_respectée contenu TravailL4154_4Respect
+  interne condition_fausse contenu booléen
+  interne condition_absente contenu booléen
+
+champ d'application TravailL4154_4:
+  # Article L4154-4, LEGIARTI000006903193 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L4154-4, A1 : Une condition d'application est établie fausse : travaux non urgents ou qualification non détenue.
+  définition condition_fausse égal à
+    (selon appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité sous forme
+      -- Présent contenu b : non b
+      -- Absent : faux)
+    ou (selon qualification_nécessaire_détenue sous forme
+      -- Présent contenu b : non b
+      -- Absent : faux)
+
+  # Article L4154-4, A1 : Une condition d'application n'est pas établie.
+  définition condition_absente égal à
+    (selon appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité sous forme
+      -- Présent contenu b : faux
+      -- Absent : vrai)
+    ou (selon qualification_nécessaire_détenue sous forme
+      -- Présent contenu b : faux
+      -- Absent : vrai)
+
+  # Article L4154-4, A1 : Applicabilité : non applicable si aucun salarié appelé ou condition fausse ; à qualifier si une condition manque sans être fausse ; applicable sinon.
+  définition obligation_applicable égal à
+    si nombre de salariés_temporaires_appelés = 0 ou condition_fausse alors ObligationNonApplicable
+    sinon si condition_absente alors ApplicabilitéÀQualifier
+    sinon ObligationApplicable
+
+  # Article L4154-4, A1 : Sort par information : exigible si susceptible d'avoir une incidence sur la sécurité, diffusée seulement si donnée à tous les salariés ; appréciation absente, exigibilité à qualifier.
+  définition sorts_des_informations égal à
+    transforme chaque info parmi informations_sur_l_entreprise_et_son_environnement en TravailL4154_4SortDInformation {
+      -- identifiant: info.identifiant
+      -- sort: (selon info.appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité sous forme
+        -- Présent contenu b : si b alors (selon info.diffusion_aux_salariés sous forme
+            -- DiffuséeÀTousLesSalariés : InformationExigibleEtDiffusée
+            -- DiffusionInconnue : InformationExigibleEtDiffusionInconnue
+            -- n'importe quel : InformationExigibleEtNonDiffusée)
+          sinon InformationNonExigible
+        -- Absent : ExigibilitéÀQualifier)
+    }
+
+  # Article L4154-4, A1 : Respect : sans objet si non applicable, à qualifier si applicabilité à qualifier ; manquement établi non respectée ; exigibilité ou diffusion inconnue à qualifier ; sinon respectée.
+  définition obligation_respectée égal à
+    si obligation_applicable = ObligationNonApplicable alors ObligationSansObjet
+    sinon si obligation_applicable = ApplicabilitéÀQualifier alors RespectÀQualifier
+    sinon si existe info parmi informations_sur_l_entreprise_et_son_environnement tel que (selon info.appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité sous forme -- Présent contenu b : b -- Absent : faux) et (info.diffusion_aux_salariés = DiffuséeÀCertainsSalariés ou info.diffusion_aux_salariés = NonDiffusée) alors ObligationNonRespectée
+    sinon si existe info parmi informations_sur_l_entreprise_et_son_environnement tel que (((selon info.appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité sous forme -- Présent contenu b : b -- Absent : faux) et info.diffusion_aux_salariés = DiffusionInconnue) ou (selon info.appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité sous forme -- Présent contenu b : faux -- Absent : vrai)) alors RespectÀQualifier
+    sinon ObligationRespectée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL4154_4ObligationRespectée:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4ObligationRespectée:
+  # Cas d'essai synthétique (Article L4154-4) : Information exigible diffusée à tous.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (ObligationRespectée))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4DiffusionPartielle:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4DiffusionPartielle:
+  # Cas d'essai synthétique (Article L4154-4) : Diffusée à certains seulement : manquement, « leur donne » est distributif.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀCertainsSalariés }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (ObligationNonRespectée))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtNonDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4NonDiffusée:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4NonDiffusée:
+  # Cas d'essai synthétique (Article L4154-4) : Information exigible non diffusée : non respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: NonDiffusée }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (ObligationNonRespectée))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtNonDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4DiffusionInconnue:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4DiffusionInconnue:
+  # Cas d'essai synthétique (Article L4154-4) : Diffusion inconnue : respect à qualifier, jamais respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffusionInconnue }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (RespectÀQualifier))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusionInconnue }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4InformationNonExigible:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4InformationNonExigible:
+  # Cas d'essai synthétique (Article L4154-4) : Non susceptible d'incidence : non exigible même non diffusée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu faux -- diffusion_aux_salariés: NonDiffusée }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (ObligationRespectée))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationNonExigible }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4SusceptibilitéInconnue:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4SusceptibilitéInconnue:
+  # Cas d'essai synthétique (Article L4154-4) : Appréciation absente : exigibilité à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Absent -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (RespectÀQualifier))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: ExigibilitéÀQualifier }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4ManquementPrioritaire:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4ManquementPrioritaire:
+  # Cas d'essai synthétique (Article L4154-4) : Manquement établi et diffusion inconnue : non respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: NonDiffusée }; TravailL4154_4Information { -- identifiant: 2 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffusionInconnue }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (ObligationNonRespectée))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtNonDiffusée }; TravailL4154_4SortDInformation { -- identifiant: 2 -- sort: InformationExigibleEtDiffusionInconnue }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AucunSalariéAppelé:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AucunSalariéAppelé:
+  # Cas d'essai synthétique (Article L4154-4) : Liste vide : non applicable, sans objet, sort de l'information inchangé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à []
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: NonDiffusée }]
+  assertion (cas.obligation_applicable = (ObligationNonApplicable))
+  assertion (cas.obligation_respectée = (ObligationSansObjet))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtNonDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4TravauxNonUrgents:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4TravauxNonUrgents:
+  # Cas d'essai synthétique (Article L4154-4) : Condition fausse : non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu faux
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ObligationNonApplicable))
+  assertion (cas.obligation_respectée = (ObligationSansObjet))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4QualificationNonDétenue:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4QualificationNonDétenue:
+  # Cas d'essai synthétique (Article L4154-4) : Qualification absente au sens faux : non applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu faux
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ObligationNonApplicable))
+  assertion (cas.obligation_respectée = (ObligationSansObjet))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4UrgenceNonÉtablie:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4UrgenceNonÉtablie:
+  # Cas d'essai synthétique (Article L4154-4) : Appréciation absente : applicabilité à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Absent
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ApplicabilitéÀQualifier))
+  assertion (cas.obligation_respectée = (RespectÀQualifier))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4QualificationNonÉtablie:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4QualificationNonÉtablie:
+  # Cas d'essai synthétique (Article L4154-4) : Qualification non établie : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Absent
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ApplicabilitéÀQualifier))
+  assertion (cas.obligation_respectée = (RespectÀQualifier))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4ConditionFausseEtAbsente:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4ConditionFausseEtAbsente:
+  # Cas d'essai synthétique (Article L4154-4) : Une condition fausse décide malgré l'autre absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu faux
+  définition cas.qualification_nécessaire_détenue égal à Absent
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ObligationNonApplicable))
+  assertion (cas.obligation_respectée = (ObligationSansObjet))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusée }]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AucuneInformation:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AucuneInformation:
+  # Cas d'essai synthétique (Article L4154-4) : Applicable sans information connue : respectée, liste vide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à []
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (ObligationRespectée))
+  assertion (cas.sorts_des_informations = ([]))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4PlusieursInformationsOrdreConservé:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4PlusieursInformationsOrdreConservé:
+  # Cas d'essai synthétique (Article L4154-4) : Ordre reçu conservé, une non exigible parmi les exigibles diffusées.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 7 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }; TravailL4154_4Information { -- identifiant: 3 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu faux -- diffusion_aux_salariés: NonDiffusée }; TravailL4154_4Information { -- identifiant: 9 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.obligation_respectée = (ObligationRespectée))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 7 -- sort: InformationExigibleEtDiffusée }; TravailL4154_4SortDInformation { -- identifiant: 3 -- sort: InformationNonExigible }; TravailL4154_4SortDInformation { -- identifiant: 9 -- sort: InformationExigibleEtDiffusée }]))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleCasCourantDiffuseeATous:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleCasCourantDiffuseeATous:
+  # Cas d'essai synthétique (Article L4154-4) : Deux salariés appelés, travaux urgents, qualification détenue, une information exigible diffusée à tous : obligation applicable et respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1 ; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusée }]))
+  assertion (cas.obligation_respectée = (ObligationRespectée))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleListeDeSalariésVide:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleListeDeSalariésVide:
+  # Cas d'essai synthétique (Article L4154-4) : Aucun salarié temporaire appelé : l'article ne s'applique pas, l'obligation est sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à []
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à []
+  assertion (cas.obligation_applicable = (ObligationNonApplicable))
+  assertion (cas.obligation_respectée = (ObligationSansObjet))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleQualificationAbsenteEcarte:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleQualificationAbsenteEcarte:
+  # Cas d'essai synthétique (Article L4154-4) : Qualification non détenue : l'une des deux conditions est fausse, l'article ne s'applique pas. Borne : faux, pas inconnu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu faux
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à []
+  assertion (cas.obligation_applicable = (ObligationNonApplicable))
+  assertion (cas.obligation_respectée = (ObligationSansObjet))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleUrgenceInconnue:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleUrgenceInconnue:
+  # Cas d'essai synthétique (Article L4154-4) : Urgence non établie, aucune condition fausse : applicabilité à qualifier, respect à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1 ; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Absent
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à []
+  assertion (cas.obligation_applicable = (ApplicabilitéÀQualifier))
+  assertion (cas.obligation_respectée = (RespectÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleDiffusionACertainsSeulement:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleDiffusionACertainsSeulement:
+  # Cas d'essai synthétique (Article L4154-4) : Information exigée diffusée seulement à certains salariés : manquement, l'obligation n'est pas respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1 ; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffuséeÀCertainsSalariés }]
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtNonDiffusée }]))
+  assertion (cas.obligation_respectée = (ObligationNonRespectée))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleInformationNonExigible:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleInformationNonExigible:
+  # Cas d'essai synthétique (Article L4154-4) : Information jugée non susceptible d'incidence : elle n'est pas exigée, même non diffusée ; aucune information exigible, donc l'obligation est respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1 ; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu faux -- diffusion_aux_salariés: NonDiffusée }]
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationNonExigible }]))
+  assertion (cas.obligation_respectée = (ObligationRespectée))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleAppreciationAbsente:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleAppreciationAbsente:
+  # Cas d'essai synthétique (Article L4154-4) : Susceptibilité non renseignée : exigibilité à qualifier, et l'obligation reste à qualifier, sans conclure.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1 ; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Absent -- diffusion_aux_salariés: DiffuséeÀTousLesSalariés }]
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: ExigibilitéÀQualifier }]))
+  assertion (cas.obligation_respectée = (RespectÀQualifier))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleListeDInformationsVide:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleListeDInformationsVide:
+  # Cas d'essai synthétique (Article L4154-4) : Obligation applicable mais aucune information connue : aucune information exigible non diffusée, donc respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1 ; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à []
+  assertion (cas.obligation_applicable = (ObligationApplicable))
+  assertion (cas.sorts_des_informations = ([]))
+  assertion (cas.obligation_respectée = (ObligationRespectée))
+
+#[test]
+déclaration champ d'application TestTravailL4154_4AveugleDiffusionInconnue:
+  cas champ d'application TravailL4154_4
+
+champ d'application TestTravailL4154_4AveugleDiffusionInconnue:
+  # Cas d'essai synthétique (Article L4154-4) : Information exigée dont la diffusion n'est pas connue : le sort est exigé avec diffusion inconnue, respect à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salariés_temporaires_appelés égal à [1 ; 2]
+  définition cas.appréciation_travaux_urgents_nécessités_par_des_mesures_de_sécurité égal à Présent contenu vrai
+  définition cas.qualification_nécessaire_détenue égal à Présent contenu vrai
+  définition cas.informations_sur_l_entreprise_et_son_environnement égal à [TravailL4154_4Information { -- identifiant: 1 -- appréciation_susceptible_d_avoir_une_incidence_sur_la_sécurité: Présent contenu vrai -- diffusion_aux_salariés: DiffusionInconnue }]
+  assertion (cas.sorts_des_informations = ([TravailL4154_4SortDInformation { -- identifiant: 1 -- sort: InformationExigibleEtDiffusionInconnue }]))
+  assertion (cas.obligation_respectée = (RespectÀQualifier))
+
+```

@@ -1,0 +1,327 @@
+#### Article L3221-2|LEGIARTI000006902818
+
+Tout employeur assure, pour un même travail ou pour un travail de valeur égale, l'égalité de rémunération entre les femmes et les hommes.
+
+Interface `ÉgalitéRémunérationL3221_2@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ÉgalitéRémunérationL3221_2Résultat:
+  -- Respectée
+  -- NonRespectée
+  -- DonnéeInconnue
+  -- HorsChamp
+
+déclaration champ d'application ÉgalitéRémunérationL3221_2:
+  entrée date_d_application contenu date
+  entrée même_travail contenu booléen
+  entrée appréciation_travail_de_valeur_égale contenu booléen
+  entrée rémunération_de_la_femme contenu optionnel de argent
+  entrée rémunération_de_l_homme contenu optionnel de argent
+  résultat travaux_comparables contenu booléen
+  résultat écart_de_rémunération contenu optionnel de argent
+  résultat résultat_de_la_comparaison contenu ÉgalitéRémunérationL3221_2Résultat
+  interne rémunérations_connues contenu booléen
+  interne écart_valeur contenu argent
+
+champ d'application ÉgalitéRémunérationL3221_2:
+  # Article L3221-2, LEGIARTI000006902818 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3221-2, A1 : Travaux comparables : même travail ou travail de valeur égale, deux cas alternatifs du texte.
+  définition travaux_comparables égal à
+    (même_travail ou appréciation_travail_de_valeur_égale)
+
+  # Article L3221-2, A1 : Les deux rémunérations sont reçues ; absent signifie non reçue, jamais nulle.
+  définition rémunérations_connues égal à
+    selon rémunération_de_la_femme sous forme
+    -- Présent contenu rf :
+       (selon rémunération_de_l_homme sous forme
+        -- Présent contenu rh : vrai
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article L3221-2, A1 : Écart signé : rémunération de la femme moins rémunération de l'homme.
+  définition écart_valeur égal à
+    selon rémunération_de_la_femme sous forme
+    -- Présent contenu rf :
+       (selon rémunération_de_l_homme sous forme
+        -- Présent contenu rh : rf - rh
+        # Article L3221-2, A1 : Écart signé : rémunération de la femme moins rémunération de l'homme.
+        -- Absent : 0 €)
+    -- Absent : 0 €
+
+  # Article L3221-2, A1 : Écart de rémunération si les deux rémunérations sont reçues, absent sinon.
+  définition écart_de_rémunération égal à
+    si rémunérations_connues alors Présent contenu écart_valeur sinon Absent
+
+  # Article L3221-2, A1 : Égalité de rémunération : hors champ si les travaux ne sont ni le même ni de valeur égale ; donnée inconnue si une rémunération manque ; respectée si l'écart est exactement nul, sans tolérance ; non respectée sinon, dans un sens comme dans l'autre.
+  définition résultat_de_la_comparaison égal à
+    si non travaux_comparables alors HorsChamp
+    sinon si non rémunérations_connues alors DonnéeInconnue
+    # Article L3221-2, A1 : Égalité de rémunération : hors champ si les travaux ne sont ni le même ni de valeur égale ; donnée inconnue si une rémunération manque ; respectée si l'écart est exactement nul, sans tolérance ; non respectée sinon, dans un sens comme dans l'autre.
+    sinon si écart_valeur = 0 € alors Respectée
+    sinon NonRespectée
+```
+
+```catala
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2MêmeTravailÉgalitéExacte:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2MêmeTravailÉgalitéExacte:
+  # Cas d'essai synthétique (Article L3221-2) : Même travail, rémunérations égales : écart nul, égalité respectée.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 2 000 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 2 000 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu 0 €))
+  assertion (cas.résultat_de_la_comparaison = (Respectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2ValeurÉgaleÉcartNégatif:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2ValeurÉgaleÉcartNégatif:
+  # Cas d'essai synthétique (Article L3221-2) : Travail de valeur égale, femme moins rémunérée : écart négatif, égalité non respectée.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à faux
+  définition cas.appréciation_travail_de_valeur_égale égal à vrai
+  définition cas.rémunération_de_la_femme égal à Présent contenu 1 900 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 2 000 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu -100 €))
+  assertion (cas.résultat_de_la_comparaison = (NonRespectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2ÉcartPositifNonRespectée:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2ÉcartPositifNonRespectée:
+  # Cas d'essai synthétique (Article L3221-2) : Femme mieux rémunérée pour un même travail : l'égalité exacte n'est pas respectée non plus.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 2 100 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 2 000 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu 100 €))
+  assertion (cas.résultat_de_la_comparaison = (NonRespectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2UnCentimeDÉcart:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2UnCentimeDÉcart:
+  # Cas d'essai synthétique (Article L3221-2) : Un centime d'écart suffit : le texte ne fixe aucune tolérance.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 2 000,01 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 2 000 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu 0,01 €))
+  assertion (cas.résultat_de_la_comparaison = (NonRespectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2TravauxNonComparables:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2TravauxNonComparables:
+  # Cas d'essai synthétique (Article L3221-2) : Ni même travail ni valeur égale : hors champ malgré un écart.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à faux
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 1 900 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 2 000 €
+  assertion (cas.travaux_comparables = (faux))
+  assertion (cas.écart_de_rémunération = (Présent contenu -100 €))
+  assertion (cas.résultat_de_la_comparaison = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2RémunérationFemmeAbsente:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2RémunérationFemmeAbsente:
+  # Cas d'essai synthétique (Article L3221-2) : Rémunération de la femme non reçue : écart absent et donnée inconnue, jamais zéro.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Absent
+  définition cas.rémunération_de_l_homme égal à Présent contenu 2 000 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Absent))
+  assertion (cas.résultat_de_la_comparaison = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2RémunérationHommeAbsente:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2RémunérationHommeAbsente:
+  # Cas d'essai synthétique (Article L3221-2) : Rémunération de l'homme non reçue : donnée inconnue.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à faux
+  définition cas.appréciation_travail_de_valeur_égale égal à vrai
+  définition cas.rémunération_de_la_femme égal à Présent contenu 2 000 €
+  définition cas.rémunération_de_l_homme égal à Absent
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Absent))
+  assertion (cas.résultat_de_la_comparaison = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2ZéroReçuÉgalité:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2ZéroReçuÉgalité:
+  # Cas d'essai synthétique (Article L3221-2) : Zéro euro reçu des deux côtés est une donnée, pas une absence : écart nul, respectée.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 0 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 0 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu 0 €))
+  assertion (cas.résultat_de_la_comparaison = (Respectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2HorsChampRémunérationsAbsentes:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2HorsChampRémunérationsAbsentes:
+  # Cas d'essai synthétique (Article L3221-2) : Travaux non comparables et rémunérations absentes : hors champ décide avant l'inconnu.
+  définition cas.date_d_application égal à |2027-01-15|
+  définition cas.même_travail égal à faux
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Absent
+  définition cas.rémunération_de_l_homme égal à Absent
+  assertion (cas.travaux_comparables = (faux))
+  assertion (cas.écart_de_rémunération = (Absent))
+  assertion (cas.résultat_de_la_comparaison = (HorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2AveugleEgaliteExacteMemeTravail:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2AveugleEgaliteExacteMemeTravail:
+  # Cas d'essai synthétique (Article L3221-2) : Même travail, même rémunération (1 500 €) : écart nul, égalité respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 1 500 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 1 500 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu 0 €))
+  assertion (cas.résultat_de_la_comparaison = (Respectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2AveugleEcartUnCentimePositif:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2AveugleEcartUnCentimePositif:
+  # Cas d'essai synthétique (Article L3221-2) : La femme gagne 1 cent de plus : l'égalité exacte n'est pas atteinte, pas de tolérance dans le texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 1 500,01 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 1 500 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu 0,01 €))
+  assertion (cas.résultat_de_la_comparaison = (NonRespectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2AveugleEcartNegatifFemmeMoinsPayee:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2AveugleEcartNegatifFemmeMoinsPayee:
+  # Cas d'essai synthétique (Article L3221-2) : La femme gagne 300 € de moins : écart négatif, inégalité constatée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 1 200 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 1 500 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu -300 €))
+  assertion (cas.résultat_de_la_comparaison = (NonRespectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2AveugleValeurEgaleParAppreciation:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2AveugleValeurEgaleParAppreciation:
+  # Cas d'essai synthétique (Article L3221-2) : Pas le même travail mais travail de valeur égale reçu en appréciation : travaux comparables, égalité exigée, respectée à 1 500 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.même_travail égal à faux
+  définition cas.appréciation_travail_de_valeur_égale égal à vrai
+  définition cas.rémunération_de_la_femme égal à Présent contenu 1 500 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 1 500 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu 0 €))
+  assertion (cas.résultat_de_la_comparaison = (Respectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2AveugleTravauxNonComparablesHorsChamp:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2AveugleTravauxNonComparablesHorsChamp:
+  # Cas d'essai synthétique (Article L3221-2) : Ni même travail ni valeur égale : l'égalité n'est pas exigée, résultat hors champ même avec un écart de 300 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.même_travail égal à faux
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 1 500 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 1 200 €
+  assertion (cas.travaux_comparables = (faux))
+  assertion (cas.écart_de_rémunération = (Présent contenu 300 €))
+  assertion (cas.résultat_de_la_comparaison = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2AveugleRemunerationHommeInconnueTravauxComparables:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2AveugleRemunerationHommeInconnueTravauxComparables:
+  # Cas d'essai synthétique (Article L3221-2) : Travaux comparables mais rémunération de l'homme non reçue : écart absent, donnée inconnue, pas d'égalité supposée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 1 500 €
+  définition cas.rémunération_de_l_homme égal à Absent
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Absent))
+  assertion (cas.résultat_de_la_comparaison = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2AveugleZeroRecuDiffereDeAbsent:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2AveugleZeroRecuDiffereDeAbsent:
+  # Cas d'essai synthétique (Article L3221-2) : Zéro euro est une rémunération reçue : deux zéros sont égaux, donc respectée et non inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.même_travail égal à vrai
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Présent contenu 0 €
+  définition cas.rémunération_de_l_homme égal à Présent contenu 0 €
+  assertion (cas.travaux_comparables = (vrai))
+  assertion (cas.écart_de_rémunération = (Présent contenu 0 €))
+  assertion (cas.résultat_de_la_comparaison = (Respectée))
+
+#[test]
+déclaration champ d'application TestÉgalitéRémunérationL3221_2AveugleHorsChampPrimeSurDonneesAbsentes:
+  cas champ d'application ÉgalitéRémunérationL3221_2
+
+champ d'application TestÉgalitéRémunérationL3221_2AveugleHorsChampPrimeSurDonneesAbsentes:
+  # Cas d'essai synthétique (Article L3221-2) : Travaux non comparables avec rémunérations absentes : hors champ l'emporte, la donnée manquante n'est pas exigée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.même_travail égal à faux
+  définition cas.appréciation_travail_de_valeur_égale égal à faux
+  définition cas.rémunération_de_la_femme égal à Absent
+  définition cas.rémunération_de_l_homme égal à Absent
+  assertion (cas.travaux_comparables = (faux))
+  assertion (cas.écart_de_rémunération = (Absent))
+  assertion (cas.résultat_de_la_comparaison = (HorsChamp))
+
+```

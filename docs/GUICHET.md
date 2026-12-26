@@ -53,6 +53,13 @@ champ : ni estimation, ni tarif catalogue, ni secret. Zéro explicite signifie g
 dépôt accepté par bail écrit ce coût ; le rejeu et les demandes de parties ne le comptent pas deux fois. Les coûts des
 baux abandonnés/refusés sans dépôt ne sont pas mesurés, donc ces chiffres ne sont pas le coût complet d'un article.
 
+## Contrôler un formulaire sans bail
+
+Quand le guichet est ouvert, appelle au besoin `tools/call` avec `name: "prevalider_travail"`.
+Voir la [prévalidation facultative, sans bail](#prévalidation-facultative-sans-bail) pour les paramètres et limites.
+Le contrôle statique vérifie notamment les `assertions` de traduction contre le texte et la fiche publique.
+Un résultat favorable ne dispense jamais du dépôt ni de la validation indépendante.
+
 ## Lancer une flotte
 
 Message à donner à l'orchestrateur, en adaptant le nombre et le modèle :

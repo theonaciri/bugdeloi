@@ -1,0 +1,498 @@
+#### Article L2252-1|LEGIARTI000006901773
+
+Une convention de branche ou un accord professionnel ou interprofessionnel peut comporter des stipulations moins favorables aux salariés que celles qui leur sont applicables en vertu d'une convention ou d'un accord couvrant un champ territorial ou professionnel plus large, sauf si cette convention ou cet accord stipule expressément qu'on ne peut y déroger en tout ou partie. Lorsqu'une convention ou un accord de niveau supérieur à la convention ou à l'accord intervenu est conclu, les parties adaptent les stipulations de la convention ou accord antérieur moins favorables aux salariés si une stipulation de la convention ou de l'accord de niveau supérieur le prévoit expressément.
+
+Interface `ArticulationConventions2252_1@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération EtendueClauseNonDerogation:
+  -- AucuneClauseDeNonDerogation
+  -- NonDerogationTotale
+  -- NonDerogationPartielle
+
+déclaration énumération EtatApplicationStipulation2252_1:
+  -- ApplicationPermise
+  -- ApplicationInterdite
+  -- ApplicationAQualifier
+  -- ApplicationSansObjet
+
+déclaration énumération EtatAdaptation2252_1:
+  -- AdaptationRequise
+  -- AdaptationNonRequise
+  -- AdaptationAQualifier
+  -- AdaptationSansObjet
+
+déclaration champ d'application ArticulationConventions2252_1:
+  entrée date_d_application contenu date
+  entrée accord_anterieur_conclu_au_niveau_branche_ou_professionnel contenu booléen
+  entrée accord_de_champ_plus_large_applicable contenu booléen
+  entrée appréciation_stipulation_moins_favorable_que_l_accord_plus_large contenu optionnel de booléen
+  entrée etendue_clause_non_derogation contenu EtendueClauseNonDerogation
+  entrée clause_partielle_couvre_la_stipulation contenu booléen
+  entrée appréciation_clause_interdit_aussi_les_stipulations_plus_favorables contenu optionnel de booléen
+  entrée accord_de_niveau_superieur_conclu contenu booléen
+  entrée appréciation_stipulation_moins_favorable_que_l_accord_superieur contenu optionnel de booléen
+  entrée accord_superieur_prevoit_adaptation contenu booléen
+  résultat etat_de_l_application contenu EtatApplicationStipulation2252_1
+  résultat etat_de_l_adaptation contenu EtatAdaptation2252_1
+  interne clause_opposable contenu booléen
+  interne lecture_large contenu booléen
+  interne lecture_restreinte contenu booléen
+  interne moins_favorable_b contenu booléen
+  interne plus_favorable_b contenu booléen
+  interne moins_favorable_c contenu booléen
+  interne plus_favorable_c contenu booléen
+
+champ d'application ArticulationConventions2252_1:
+  # Article L2252-1, LEGIARTI000006901773 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2252-1, A1 : Clause expresse de non-dérogation opposable : totale toujours, partielle si elle couvre la stipulation, aucune jamais.
+  définition clause_opposable égal à
+    selon etendue_clause_non_derogation sous forme
+    -- AucuneClauseDeNonDerogation : faux
+    -- NonDerogationTotale : vrai
+    -- NonDerogationPartielle : clause_partielle_couvre_la_stipulation
+
+  # Article L2252-1, A1 : lecture_large selon l'appréciation reçue.
+  définition lecture_large égal à
+    selon appréciation_clause_interdit_aussi_les_stipulations_plus_favorables sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article L2252-1, A1 : lecture_restreinte selon l'appréciation reçue.
+  définition lecture_restreinte égal à
+    selon appréciation_clause_interdit_aussi_les_stipulations_plus_favorables sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  # Article L2252-1, A1 : moins_favorable_b selon l'appréciation reçue.
+  définition moins_favorable_b égal à
+    selon appréciation_stipulation_moins_favorable_que_l_accord_plus_large sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article L2252-1, A1 : plus_favorable_b selon l'appréciation reçue.
+  définition plus_favorable_b égal à
+    selon appréciation_stipulation_moins_favorable_que_l_accord_plus_large sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  # Article L2252-1, A1 : moins_favorable_c selon l'appréciation reçue.
+  définition moins_favorable_c égal à
+    selon appréciation_stipulation_moins_favorable_que_l_accord_superieur sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article L2252-1, A1 : plus_favorable_c selon l'appréciation reçue.
+  définition plus_favorable_c égal à
+    selon appréciation_stipulation_moins_favorable_que_l_accord_superieur sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  # Article L2252-1, A1 : Stipulation moins favorable permise sauf clause expresse opposable ; clause interdisant toute dérogation interdite ; lectures divergentes ou comparaison non qualifiée à qualifier.
+  définition etat_de_l_application égal à
+    si non accord_anterieur_conclu_au_niveau_branche_ou_professionnel alors ApplicationSansObjet
+    sinon si non accord_de_champ_plus_large_applicable alors ApplicationSansObjet
+    sinon si non clause_opposable alors ApplicationPermise
+    sinon si lecture_large alors ApplicationInterdite
+    sinon si moins_favorable_b alors ApplicationInterdite
+    sinon si plus_favorable_b et lecture_restreinte alors ApplicationPermise
+    sinon ApplicationAQualifier
+
+  # Article L2252-1, A2 : Adaptation requise si accord supérieur conclu, prévoyant expressément l'adaptation, et stipulation moins favorable ; comparaison non qualifiée à qualifier.
+  définition etat_de_l_adaptation égal à
+    si non accord_de_niveau_superieur_conclu alors AdaptationSansObjet
+    sinon si non accord_superieur_prevoit_adaptation alors AdaptationNonRequise
+    sinon si moins_favorable_c alors AdaptationRequise
+    sinon si plus_favorable_c alors AdaptationNonRequise
+    sinon AdaptationAQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1MoinsFavorableSansClause:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1MoinsFavorableSansClause:
+  # Cas d'essai synthétique (Article L2252-1) : Stipulation moins favorable sans clause de non-dérogation : application permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à AucuneClauseDeNonDerogation
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1ClauseTotaleMoinsFavorable:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1ClauseTotaleMoinsFavorable:
+  # Cas d'essai synthétique (Article L2252-1) : Clause totale opposable et stipulation moins favorable : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationInterdite))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1ClausePartielleCouvre:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1ClausePartielleCouvre:
+  # Cas d'essai synthétique (Article L2252-1) : Clause partielle couvrant la stipulation moins favorable : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à NonDerogationPartielle
+  définition cas.clause_partielle_couvre_la_stipulation égal à vrai
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationInterdite))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1ClausePartielleNeCouvrePas:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1ClausePartielleNeCouvrePas:
+  # Cas d'essai synthétique (Article L2252-1) : Clause partielle ne couvrant pas la stipulation : permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à NonDerogationPartielle
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1PlusFavorableLectureRestreinte:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1PlusFavorableLectureRestreinte:
+  # Cas d'essai synthétique (Article L2252-1) : Stipulation plus favorable, clause lue restreinte aux moins favorables : permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu faux
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Présent contenu faux
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1PlusFavorableLectureLarge:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1PlusFavorableLectureLarge:
+  # Cas d'essai synthétique (Article L2252-1) : Stipulation plus favorable, clause interdisant toute dérogation : interdite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu faux
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Présent contenu vrai
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationInterdite))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1PlusFavorableSansLecture:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1PlusFavorableSansLecture:
+  # Cas d'essai synthétique (Article L2252-1) : Stipulation plus favorable, portée de la clause non tranchée : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu faux
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationAQualifier))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1ComparaisonNonQualifiee:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1ComparaisonNonQualifiee:
+  # Cas d'essai synthétique (Article L2252-1) : Clause opposable, faveur non qualifiée : à qualifier, jamais permise par défaut.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Absent
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationAQualifier))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AccordAnterieurAutreNiveau:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AccordAnterieurAutreNiveau:
+  # Cas d'essai synthétique (Article L2252-1) : Accord antérieur hors branche/professionnel : première phrase sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à faux
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationSansObjet))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1PasAccordPlusLarge:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1PasAccordPlusLarge:
+  # Cas d'essai synthétique (Article L2252-1) : Aucun accord de champ plus large applicable : sans objet.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+  assertion (cas.etat_de_l_application = (ApplicationSansObjet))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AdaptationRequise:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AdaptationRequise:
+  # Cas d'essai synthétique (Article L2252-1) : Accord supérieur conclu prévoyant expressément l'adaptation, stipulation moins favorable : requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à AucuneClauseDeNonDerogation
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Présent contenu vrai
+  définition cas.accord_superieur_prevoit_adaptation égal à vrai
+  assertion (cas.etat_de_l_adaptation = (AdaptationRequise))
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AdaptationNonPrevue:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AdaptationNonPrevue:
+  # Cas d'essai synthétique (Article L2252-1) : Accord supérieur ne prévoyant pas expressément l'adaptation : non requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à AucuneClauseDeNonDerogation
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Présent contenu vrai
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_adaptation = (AdaptationNonRequise))
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AdaptationStipulationFavorable:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AdaptationStipulationFavorable:
+  # Cas d'essai synthétique (Article L2252-1) : Stipulation non moins favorable que l'accord supérieur : adaptation non requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à AucuneClauseDeNonDerogation
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Présent contenu faux
+  définition cas.accord_superieur_prevoit_adaptation égal à vrai
+  assertion (cas.etat_de_l_adaptation = (AdaptationNonRequise))
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AdaptationComparaisonInconnue:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AdaptationComparaisonInconnue:
+  # Cas d'essai synthétique (Article L2252-1) : Comparaison à l'accord supérieur non qualifiée : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à AucuneClauseDeNonDerogation
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à vrai
+  assertion (cas.etat_de_l_adaptation = (AdaptationAQualifier))
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AveugleDérogationEtAdaptation:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AveugleDérogationEtAdaptation:
+  # Cas d'essai synthétique (Article L2252-1) : Sans interdiction expresse la dérogation moins favorable est permise ; l'accord supérieur prévoit l'adaptation.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à AucuneClauseDeNonDerogation
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Présent contenu vrai
+  définition cas.accord_superieur_prevoit_adaptation égal à vrai
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+  assertion (cas.etat_de_l_adaptation = (AdaptationRequise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AveugleClauseTotale:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AveugleClauseTotale:
+  # Cas d'essai synthétique (Article L2252-1) : La clause expresse interdit la dérogation moins favorable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Présent contenu vrai
+  définition cas.accord_superieur_prevoit_adaptation égal à vrai
+  assertion (cas.etat_de_l_application = (ApplicationInterdite))
+  assertion (cas.etat_de_l_adaptation = (AdaptationRequise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AveugleClausePartielleVisée:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AveugleClausePartielleVisée:
+  # Cas d'essai synthétique (Article L2252-1) : La clause partielle vise la stipulation ; sans prévision expresse aucune adaptation n'est requise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à NonDerogationPartielle
+  définition cas.clause_partielle_couvre_la_stipulation égal à vrai
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Présent contenu vrai
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_application = (ApplicationInterdite))
+  assertion (cas.etat_de_l_adaptation = (AdaptationNonRequise))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AveugleClausePartielleAutre:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AveugleClausePartielleAutre:
+  # Cas d'essai synthétique (Article L2252-1) : La clause partielle ne vise pas la stipulation et aucun accord supérieur n'est conclu.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à NonDerogationPartielle
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à faux
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Présent contenu vrai
+  définition cas.accord_superieur_prevoit_adaptation égal à vrai
+  assertion (cas.etat_de_l_application = (ApplicationPermise))
+  assertion (cas.etat_de_l_adaptation = (AdaptationSansObjet))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AveugleComparaisonInconnue:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AveugleComparaisonInconnue:
+  # Cas d'essai synthétique (Article L2252-1) : Les appréciations inconnues peuvent changer les résultats.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à vrai
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Absent
+  définition cas.etendue_clause_non_derogation égal à NonDerogationTotale
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Absent
+  définition cas.accord_superieur_prevoit_adaptation égal à vrai
+  assertion (cas.etat_de_l_application = (ApplicationAQualifier))
+  assertion (cas.etat_de_l_adaptation = (AdaptationAQualifier))
+
+#[test]
+déclaration champ d'application TestArticulationConventions2252_1AveuglePremierAlinéaHorsChamp:
+  cas champ d'application ArticulationConventions2252_1
+
+champ d'application TestArticulationConventions2252_1AveuglePremierAlinéaHorsChamp:
+  # Cas d'essai synthétique (Article L2252-1) : La première phrase ne vise pas cet accord ; la deuxième n'impose pas l'adaptation sans stipulation expresse.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accord_anterieur_conclu_au_niveau_branche_ou_professionnel égal à faux
+  définition cas.accord_de_champ_plus_large_applicable égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_plus_large égal à Présent contenu vrai
+  définition cas.etendue_clause_non_derogation égal à AucuneClauseDeNonDerogation
+  définition cas.clause_partielle_couvre_la_stipulation égal à faux
+  définition cas.appréciation_clause_interdit_aussi_les_stipulations_plus_favorables égal à Absent
+  définition cas.accord_de_niveau_superieur_conclu égal à vrai
+  définition cas.appréciation_stipulation_moins_favorable_que_l_accord_superieur égal à Présent contenu vrai
+  définition cas.accord_superieur_prevoit_adaptation égal à faux
+  assertion (cas.etat_de_l_application = (ApplicationSansObjet))
+  assertion (cas.etat_de_l_adaptation = (AdaptationNonRequise))
+
+```

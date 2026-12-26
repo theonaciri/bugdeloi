@@ -1,0 +1,371 @@
+#### Article L7123-7|LEGIARTI000006904603
+
+Le salaire perçu par un mannequin pour une prestation donnée ne peut être inférieur à un pourcentage minimum des sommes versées à cette occasion par l'utilisateur à l'agence de mannequins. Ce pourcentage est établi, pour les différents types de prestation, par convention ou accord collectif de travail.
+
+Interface `SalaireMannequinL7123_7@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+# Le pourcentage est une fraction de 1 : 30 % = 0,30.
+déclaration énumération SalaireMannequinL7123_7Pourcentage:
+  -- PourcentageFixe contenu décimal
+  -- PourcentageNonÉtabli
+  -- PourcentageInconnu
+
+déclaration énumération SalaireMannequinL7123_7LectureAbsence:
+  -- AucunMinimum
+  -- MinimumIndéterminé
+  -- NonChoisie
+
+déclaration énumération SalaireMannequinL7123_7Contrôle:
+  -- MinimumRespecté
+  -- MinimumMéconnu contenu argent
+  -- AucunMinimumApplicable
+  -- ContrôleImpossiblePourcentageNonÉtabli
+  -- ContrôleImpossiblePourcentageInconnu
+  -- ContrôleÀQualifier
+
+déclaration champ d'application SalaireMannequinL7123_7:
+  entrée date_d_application contenu date
+  entrée salaire_perçu_par_le_mannequin contenu argent
+  entrée sommes_versées_par_l_utilisateur_à_l_agence contenu argent
+  entrée pourcentage_minimum_applicable contenu SalaireMannequinL7123_7Pourcentage
+  entrée appréciation_lecture_absence_de_pourcentage contenu SalaireMannequinL7123_7LectureAbsence
+  résultat minimum_dû_pour_la_prestation contenu optionnel de argent
+  résultat contrôle_du_minimum contenu SalaireMannequinL7123_7Contrôle
+
+champ d'application SalaireMannequinL7123_7:
+  # Article L7123-7, LEGIARTI000006904603 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7123-7, A1, A2 : Minimum dû : pourcentage minimum conventionnel des sommes versées par l'utilisateur à l'agence ; absent si pourcentage non établi ou inconnu, jamais zéro.
+  définition minimum_dû_pour_la_prestation égal à
+    selon pourcentage_minimum_applicable sous forme
+    -- PourcentageFixe contenu p : Présent contenu (sommes_versées_par_l_utilisateur_à_l_agence * p)
+    -- n'importe quel : Absent
+
+  # Article L7123-7, A1, A2 : Le salaire ne peut être inférieur au minimum : égalité respectée, écart positif si méconnu ; absence de pourcentage selon la lecture reçue, à qualifier si non choisie.
+  définition contrôle_du_minimum égal à
+    selon pourcentage_minimum_applicable sous forme
+    -- PourcentageFixe contenu p : (si salaire_perçu_par_le_mannequin >= sommes_versées_par_l_utilisateur_à_l_agence * p alors MinimumRespecté sinon MinimumMéconnu contenu (sommes_versées_par_l_utilisateur_à_l_agence * p - salaire_perçu_par_le_mannequin))
+    -- PourcentageInconnu : ContrôleImpossiblePourcentageInconnu
+    -- PourcentageNonÉtabli : (selon appréciation_lecture_absence_de_pourcentage sous forme
+        -- AucunMinimum : AucunMinimumApplicable
+        -- MinimumIndéterminé : ContrôleImpossiblePourcentageNonÉtabli
+        -- NonChoisie : ContrôleÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7EgaliteExacteRespectee:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7EgaliteExacteRespectee:
+  # Cas d'essai synthétique (Article L7123-7) : 30% de 1000 = 300 ; salaire 300, égalité admise (« ne peut être inférieur »).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 300 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 300 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7UnCentimeSousLeMinimum:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7UnCentimeSousLeMinimum:
+  # Cas d'essai synthétique (Article L7123-7) : 299,99 < 300 : méconnu, écart 0,01.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 299,99 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (MinimumMéconnu contenu 0,01 €))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 300 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7UnCentimeAuDessus:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7UnCentimeAuDessus:
+  # Cas d'essai synthétique (Article L7123-7) : 300,01 ≥ 300 : respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 300,01 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 300 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7SalaireNulSommesPositives:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7SalaireNulSommesPositives:
+  # Cas d'essai synthétique (Article L7123-7) : 0 < 300 : écart entier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 0 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à AucunMinimum
+  assertion (cas.contrôle_du_minimum = (MinimumMéconnu contenu 300 €))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 300 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7SommesNulles:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7SommesNulles:
+  # Cas d'essai synthétique (Article L7123-7) : 30% de 0 = 0 ; salaire 0 respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 0 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 0 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7PourcentageZero:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7PourcentageZero:
+  # Cas d'essai synthétique (Article L7123-7) : Minimum 0, présent et non absent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 0 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,0
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 0 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7PourcentageCentPourCentEgalite:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7PourcentageCentPourCentEgalite:
+  # Cas d'essai synthétique (Article L7123-7) : 100% de 500 = 500, égalité respectée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 500 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 500 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 1,0
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à MinimumIndéterminé
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 500 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7ArrondiCentimeSalaireEgal:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7ArrondiCentimeSalaireEgal:
+  # Cas d'essai synthétique (Article L7123-7) : 30% de 33,33 = 9,999 arrondi 10,00 ; salaire 10 respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 10 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 33,33 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 10 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7ArrondiCentimeSalaireSous:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7ArrondiCentimeSalaireSous:
+  # Cas d'essai synthétique (Article L7123-7) : Salaire 9,99 sous minimum arrondi 10,00 : écart 0,01.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 9,99 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 33,33 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (MinimumMéconnu contenu 0,01 €))
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 10 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7PourcentageInconnuSalaireEleve:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7PourcentageInconnuSalaireEleve:
+  # Cas d'essai synthétique (Article L7123-7) : Inconnu ne vaut pas respecté, même salaire élevé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 10 000 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageInconnu
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à AucunMinimum
+  assertion (cas.contrôle_du_minimum = (ContrôleImpossiblePourcentageInconnu))
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7PourcentageInconnuSalaireNul:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7PourcentageInconnuSalaireNul:
+  # Cas d'essai synthétique (Article L7123-7) : Inconnu ne vaut pas méconnu non plus.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 0 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageInconnu
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (ContrôleImpossiblePourcentageInconnu))
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7NonEtabliLectureAucunMinimum:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7NonEtabliLectureAucunMinimum:
+  # Cas d'essai synthétique (Article L7123-7) : Lecture aucun minimum : aucun minimum applicable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 100 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageNonÉtabli
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à AucunMinimum
+  assertion (cas.contrôle_du_minimum = (AucunMinimumApplicable))
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7NonEtabliLectureIndetermine:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7NonEtabliLectureIndetermine:
+  # Cas d'essai synthétique (Article L7123-7) : Lecture minimum indéterminé : contrôle impossible.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 100 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageNonÉtabli
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à MinimumIndéterminé
+  assertion (cas.contrôle_du_minimum = (ContrôleImpossiblePourcentageNonÉtabli))
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7NonEtabliLectureNonChoisie:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7NonEtabliLectureNonChoisie:
+  # Cas d'essai synthétique (Article L7123-7) : Divergence des lectures : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 100 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageNonÉtabli
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (ContrôleÀQualifier))
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7NonEtabliSommesNullesSansLecture:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7NonEtabliSommesNullesSansLecture:
+  # Cas d'essai synthétique (Article L7123-7) : Même sommes nulles, la fiche porte la divergence de lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 0 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 0 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageNonÉtabli
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.contrôle_du_minimum = (ContrôleÀQualifier))
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7AveugleMinimumEgalRespecte:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7AveugleMinimumEgalRespecte:
+  # Cas d'essai synthétique (Article L7123-7) : Pourcentage de 30 % sur 1 000 € : minimum 300 €. Un salaire égal au minimum est respecté : le texte ne prohibe que le strictement inférieur.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 300 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 300 €))
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7AveugleMinimumJusteEnDessous:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7AveugleMinimumJusteEnDessous:
+  # Cas d'essai synthétique (Article L7123-7) : Même prestation, salaire de 0,01 € sous le minimum : minimum méconnu, écart de 0,01 €.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 299,99 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 300 €))
+  assertion (cas.contrôle_du_minimum = (MinimumMéconnu contenu 0,01 €))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7AveugleMinimumJusteAuDessus:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7AveugleMinimumJusteAuDessus:
+  # Cas d'essai synthétique (Article L7123-7) : Salaire de 0,01 € au-dessus du minimum : respecté.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 300,01 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 300 €))
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7AveugleSommesNullesMinimumNul:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7AveugleSommesNullesMinimumNul:
+  # Cas d'essai synthétique (Article L7123-7) : Aucune somme versée à l'agence : 30 % de 0 € donnent un minimum de 0 €, présent et non absent ; un salaire nul le respecte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 0 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 0 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageFixe contenu 0,30
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.minimum_dû_pour_la_prestation = (Présent contenu 0 €))
+  assertion (cas.contrôle_du_minimum = (MinimumRespecté))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7AveuglePourcentageNonEtabliAucunMinimum:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7AveuglePourcentageNonEtabliAucunMinimum:
+  # Cas d'essai synthétique (Article L7123-7) : Aucune convention ne fixe de pourcentage ; lecture « aucun minimum » : aucun manquement ne peut être établi, et aucun minimum n'est calculé (pas 0 €).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 100 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageNonÉtabli
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à AucunMinimum
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+  assertion (cas.contrôle_du_minimum = (AucunMinimumApplicable))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7AveuglePourcentageNonEtabliLectureNonChoisie:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7AveuglePourcentageNonEtabliLectureNonChoisie:
+  # Cas d'essai synthétique (Article L7123-7) : Pourcentage non établi et lecture non choisie : le contrôle est à qualifier, sans minimum calculé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 100 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageNonÉtabli
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+  assertion (cas.contrôle_du_minimum = (ContrôleÀQualifier))
+
+#[test]
+déclaration champ d'application TestSalaireMannequinL7123_7AveuglePourcentageInconnu:
+  cas champ d'application SalaireMannequinL7123_7
+
+champ d'application TestSalaireMannequinL7123_7AveuglePourcentageInconnu:
+  # Cas d'essai synthétique (Article L7123-7) : La convention existe peut-être mais son taux n'est pas reçu : le contrôle est impossible, sans minimum calculé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.salaire_perçu_par_le_mannequin égal à 100 €
+  définition cas.sommes_versées_par_l_utilisateur_à_l_agence égal à 1 000 €
+  définition cas.pourcentage_minimum_applicable égal à PourcentageInconnu
+  définition cas.appréciation_lecture_absence_de_pourcentage égal à NonChoisie
+  assertion (cas.minimum_dû_pour_la_prestation = (Absent))
+  assertion (cas.contrôle_du_minimum = (ContrôleImpossiblePourcentageInconnu))
+
+```

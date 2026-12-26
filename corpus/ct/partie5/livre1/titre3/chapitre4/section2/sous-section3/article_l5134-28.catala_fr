@@ -1,0 +1,467 @@
+#### Article L5134-28|LEGIARTI000006903556
+
+Par dérogation aux dispositions relatives à la rupture avant terme du contrat de travail à durée déterminée prévues à l'article L. 1243-2, le contrat d'accompagnement dans l'emploi peut être rompu avant son terme, à l'initiative du salarié, lorsque la rupture a pour objet de lui permettre : 1° D'être embauché par un contrat de travail à durée indéterminée ; 2° D'être embauché par un contrat de travail à durée déterminée d'au moins six mois ; 3° De suivre une formation conduisant à une qualification prévue à l'article L. 6314-1.
+
+Interface `RuptureAnticipéeContratAccompagnementEmploi@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L5134_28ObjetDeLaRupture:
+  -- EmbaucheCDI
+  -- EmbaucheCDD
+  -- FormationQualificationL6314_1
+  -- ObjetAutre
+  -- ObjetÀQualifier
+
+déclaration énumération L5134_28Sort:
+  -- HorsChamp
+  -- RupturePermiseParCetArticle
+  -- RuptureNonPermiseParCetArticle
+  -- ÀQualifier
+  -- DonnéeInconnue
+
+déclaration champ d'application RuptureAnticipéeContratAccompagnementEmploi:
+  entrée date_d_application contenu date
+  entrée contrat_d_accompagnement_dans_l_emploi contenu optionnel de booléen
+  entrée rupture_à_l_initiative_du_salarié contenu optionnel de booléen
+  entrée rupture_avant_le_terme contenu optionnel de booléen
+  entrée objet_de_la_rupture contenu L5134_28ObjetDeLaRupture
+  entrée durée_du_contrat_d_embauche_proposé contenu optionnel de durée
+  entrée appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 contenu optionnel de booléen
+  résultat issue contenu L5134_28Sort
+
+champ d'application RuptureAnticipéeContratAccompagnementEmploi:
+  # Article L5134-28, LEGIARTI000006903556 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L5134-28, A1, A2, A3, A4 : Hors champ si un des trois faits est faux ; donnée inconnue si l'un manque ; sinon CDI permis, CDD permis si d'au moins six mois (égalité comprise), formation permise si l'appréciation de qualification L6314-1 est vraie, à qualifier si elle manque ou si …
+  définition issue égal à
+    si contrat_d_accompagnement_dans_l_emploi = Présent contenu faux ou rupture_à_l_initiative_du_salarié = Présent contenu faux ou rupture_avant_le_terme = Présent contenu faux alors HorsChamp
+    sinon si contrat_d_accompagnement_dans_l_emploi = Absent ou rupture_à_l_initiative_du_salarié = Absent ou rupture_avant_le_terme = Absent alors DonnéeInconnue
+    sinon selon objet_de_la_rupture sous forme
+    -- EmbaucheCDI : RupturePermiseParCetArticle
+    -- EmbaucheCDD :
+      (selon durée_du_contrat_d_embauche_proposé sous forme
+       -- Absent : DonnéeInconnue
+       # Article L5134-28, A1, A2, A3, A4 : Hors champ si un des trois faits est faux ; donnée inconnue si l'un manque ; sinon CDI permis, CDD permis si d'au moins six mois (égalité comprise), formation permise si l'appréciation de qualification L6314-1 est vraie, à qualifier si elle manque ou si …
+       -- Présent contenu durée_proposée : si durée_proposée >= 6 mois alors RupturePermiseParCetArticle sinon RuptureNonPermiseParCetArticle)
+    -- FormationQualificationL6314_1 :
+      (si appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 = Présent contenu vrai alors RupturePermiseParCetArticle
+       # Article L5134-28, A1, A2, A3, A4 : Hors champ si un des trois faits est faux ; donnée inconnue si l'un manque ; sinon CDI permis, CDD permis si d'au moins six mois (égalité comprise), formation permise si l'appréciation de qualification L6314-1 est vraie, à qualifier si elle manque ou si …
+       sinon si appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 = Présent contenu faux alors RuptureNonPermiseParCetArticle
+       sinon ÀQualifier)
+    -- ObjetAutre : RuptureNonPermiseParCetArticle
+    -- ObjetÀQualifier : ÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiEmbaucheCDI:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiEmbaucheCDI:
+  # Cas d'essai synthétique (Article L5134-28) : Rupture avant terme, à l'initiative du salarié, pour être embauché en CDI : permise par le 1°.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RupturePermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiCDDSixMoisPile:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiCDDSixMoisPile:
+  # Cas d'essai synthétique (Article L5134-28) : CDD d'au moins six mois : six mois pile inclus, permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDD
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Présent contenu 6 mois
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RupturePermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiCDDCinqMois:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiCDDCinqMois:
+  # Cas d'essai synthétique (Article L5134-28) : CDD de cinq mois, sous le seuil : non permise par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDD
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Présent contenu 5 mois
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RuptureNonPermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiCDDSeptMois:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiCDDSeptMois:
+  # Cas d'essai synthétique (Article L5134-28) : CDD de sept mois, au-dessus du seuil : permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDD
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Présent contenu 7 mois
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RupturePermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiCDDDuréeInconnue:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiCDDDuréeInconnue:
+  # Cas d'essai synthétique (Article L5134-28) : Objet CDD sans durée reçue : donnée inconnue, jamais présumée d'au moins six mois.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDD
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiFormationQualifiante:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiFormationQualifiante:
+  # Cas d'essai synthétique (Article L5134-28) : Formation conduisant à une qualification L6314-1 selon l'appréciation reçue : permise par le 3°.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à FormationQualificationL6314_1
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Présent contenu vrai
+  assertion (cas.issue = (RupturePermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiFormationNonQualifiante:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiFormationNonQualifiante:
+  # Cas d'essai synthétique (Article L5134-28) : Appréciation négative sur la qualification : non permise par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à FormationQualificationL6314_1
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Présent contenu faux
+  assertion (cas.issue = (RuptureNonPermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiFormationAppréciationAbsente:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiFormationAppréciationAbsente:
+  # Cas d'essai synthétique (Article L5134-28) : Appréciation de qualification non reçue : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à FormationQualificationL6314_1
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAutreObjet:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAutreObjet:
+  # Cas d'essai synthétique (Article L5134-28) : Objet hors des trois cas énumérés : non permise par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à ObjetAutre
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RuptureNonPermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiObjetÀQualifier:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiObjetÀQualifier:
+  # Cas d'essai synthétique (Article L5134-28) : Objet non qualifié : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à ObjetÀQualifier
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiPasUnCAE:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiPasUnCAE:
+  # Cas d'essai synthétique (Article L5134-28) : Contrat qui n'est pas un contrat d'accompagnement dans l'emploi : hors champ, même pour un CDI.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu faux
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiInitiativeDeLEmployeur:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiInitiativeDeLEmployeur:
+  # Cas d'essai synthétique (Article L5134-28) : Rupture non à l'initiative du salarié : hors champ de cette permission.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu faux
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiRuptureAuTerme:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiRuptureAuTerme:
+  # Cas d'essai synthétique (Article L5134-28) : Rupture non avant le terme : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu faux
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiNatureDuContratInconnue:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiNatureDuContratInconnue:
+  # Cas d'essai synthétique (Article L5134-28) : Contrat d'accompagnement non établi : donnée inconnue, jamais hors champ présumé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Absent
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiHorsChampMalgréInconnue:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiHorsChampMalgréInconnue:
+  # Cas d'essai synthétique (Article L5134-28) : Initiative du salarié exclue et nature du contrat inconnue : le fait faux décide, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Absent
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu faux
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCdiCasCourant:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCdiCasCourant:
+  # Cas d'essai synthétique (Article L5134-28) : Contrat d'accompagnement, rupture avant terme à l'initiative du salarié, pour un CDI : l'article permet la rupture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RupturePermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCddSixMoisExact:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCddSixMoisExact:
+  # Cas d'essai synthétique (Article L5134-28) : CDD d'au moins six mois : six mois pile compris, la rupture est permise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDD
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Présent contenu 6 mois
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RupturePermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCddCinqMoisJusteEnDessous:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCddCinqMoisJusteEnDessous:
+  # Cas d'essai synthétique (Article L5134-28) : CDD de cinq mois, juste en dessous du seuil : la permission n'est pas acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDD
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Présent contenu 5 mois
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RuptureNonPermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCddSeptMoisJusteAuDessus:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCddSeptMoisJusteAuDessus:
+  # Cas d'essai synthétique (Article L5134-28) : CDD de sept mois, juste au-dessus du seuil : la permission est acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDD
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Présent contenu 7 mois
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RupturePermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCddDureeInconnue:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleCddDureeInconnue:
+  # Cas d'essai synthétique (Article L5134-28) : CDD dont la durée n'est pas reçue : la donnée manque, l'issue est inconnue et non pas refusée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDD
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleFormationQualificationAppreciationVraie:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleFormationQualificationAppreciationVraie:
+  # Cas d'essai synthétique (Article L5134-28) : Formation conduisant à une qualification de L. 6314-1, appréciation reçue vraie : permission acquise.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à FormationQualificationL6314_1
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Présent contenu vrai
+  assertion (cas.issue = (RupturePermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleFormationQualificationAppreciationAbsente:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleFormationQualificationAppreciationAbsente:
+  # Cas d'essai synthétique (Article L5134-28) : Formation sans appréciation reçue : la fiche la laisse à qualifier, elle ne tranche pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à FormationQualificationL6314_1
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleObjetAutreRefuse:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleObjetAutreRefuse:
+  # Cas d'essai synthétique (Article L5134-28) : Rupture pour un objet qui n'est ni embauche ni formation visée : non permise par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à ObjetAutre
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (RuptureNonPermiseParCetArticle))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleInitiativeEmployeurHorsChamp:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleInitiativeEmployeurHorsChamp:
+  # Cas d'essai synthétique (Article L5134-28) : Rupture à l'initiative de l'employeur : l'article ne s'applique pas, même pour un CDI.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu faux
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleFaitFauxLEmporteSurInconnu:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleFaitFauxLEmporteSurInconnu:
+  # Cas d'essai synthétique (Article L5134-28) : Contrat non d'accompagnement (faux) et initiative inconnue : le fait faux l'emporte, hors champ et non donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu faux
+  définition cas.rupture_à_l_initiative_du_salarié égal à Absent
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleFaitInconnuSansFaux:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleFaitInconnuSansFaux:
+  # Cas d'essai synthétique (Article L5134-28) : Contrat d'accompagnement non reçu, aucun autre fait faux : donnée inconnue, pas hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Absent
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à EmbaucheCDI
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleObjetAQualifier:
+  cas champ d'application RuptureAnticipéeContratAccompagnementEmploi
+
+champ d'application TestRuptureAnticipéeContratAccompagnementEmploiAveugleObjetAQualifier:
+  # Cas d'essai synthétique (Article L5134-28) : Objet de la rupture non déterminé par le texte : l'issue reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.contrat_d_accompagnement_dans_l_emploi égal à Présent contenu vrai
+  définition cas.rupture_à_l_initiative_du_salarié égal à Présent contenu vrai
+  définition cas.rupture_avant_le_terme égal à Présent contenu vrai
+  définition cas.objet_de_la_rupture égal à ObjetÀQualifier
+  définition cas.durée_du_contrat_d_embauche_proposé égal à Absent
+  définition cas.appréciation_formation_conduit_à_une_qualification_prévue_à_L6314_1 égal à Absent
+  assertion (cas.issue = (ÀQualifier))
+
+```

@@ -1,0 +1,832 @@
+#### Article L4311-5|LEGIARTI000006903202
+
+L'acheteur ou le locataire d'un équipement de travail ou d'un moyen de protection qui a été livré dans des conditions contraires aux dispositions des articles L. 4311-1 et L. 4311-3 peut, nonobstant toute clause contraire, demander la résolution de la vente ou du bail dans le délai d'une année à compter du jour de la livraison. Le tribunal qui prononce cette résolution peut accorder des dommages et intérêts à l'acheteur ou au locataire.
+
+Interface `ResolutionVenteÉquipementTravail@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ResolutionVenteÉquipementTravailDemande:
+  -- DemandeFaite contenu date
+  -- DemandeNonFaite
+  -- DemandeInconnue
+
+déclaration énumération ResolutionVenteÉquipementTravailCumulDesManquements:
+  -- LesDeuxManquementsRequis
+  -- UnSeulManquementSuffit
+
+déclaration énumération ResolutionVenteÉquipementTravailBorneDuJourAnniversaire:
+  -- JourAnniversaireInclus
+  -- JourAnniversaireExclu
+
+déclaration énumération ResolutionVenteÉquipementTravailDélai:
+  -- DemandeDansLeDélai
+  -- DemandeHorsDélai
+  -- DélaiEncoreOuvert
+  -- DélaiExpiré
+  -- DélaiÀQualifier
+  -- DélaiInconnu
+  -- DélaiNonApplicable
+
+déclaration énumération ResolutionVenteÉquipementTravailFond:
+  -- FondRéuni
+  -- FondNonRéuni
+  -- FondÀQualifier
+  -- FondNonApplicable
+
+déclaration champ d'application ResolutionVenteÉquipementTravail:
+  entrée date_d_application contenu date
+  entrée est_acheteur_ou_locataire contenu booléen
+  entrée date_de_livraison contenu optionnel de date
+  entrée date_d_évaluation contenu date
+  entrée demande_en_résolution contenu ResolutionVenteÉquipementTravailDemande
+  entrée appréciation_livraison_contraire_à_L4311_1 contenu optionnel de booléen
+  entrée appréciation_livraison_contraire_à_L4311_3 contenu optionnel de booléen
+  entrée appréciation_cumul_des_manquements contenu optionnel de ResolutionVenteÉquipementTravailCumulDesManquements
+  entrée appréciation_borne_du_jour_anniversaire contenu optionnel de ResolutionVenteÉquipementTravailBorneDuJourAnniversaire
+  entrée appréciation_anniversaire_du_29_février contenu optionnel de date
+  résultat date_anniversaire_de_la_livraison contenu optionnel de date
+  résultat état_du_délai contenu ResolutionVenteÉquipementTravailDélai
+  résultat conditions_de_fond contenu ResolutionVenteÉquipementTravailFond
+  interne livraison_29_février contenu booléen
+  interne date_action contenu optionnel de date
+  interne demande_faite contenu booléen
+  interne incohérent contenu booléen
+  interne action_avant contenu booléen
+  interne action_au_terme contenu booléen
+  interne action_après contenu booléen
+  interne borne_inclus contenu booléen
+  interne borne_exclu contenu booléen
+  interne m1_vrai contenu booléen
+  interne m1_faux contenu booléen
+  interne m2_vrai contenu booléen
+  interne m2_faux contenu booléen
+  interne cumul_deux contenu booléen
+  interne cumul_un contenu booléen
+
+champ d'application ResolutionVenteÉquipementTravail:
+  # Article L4311-5, LEGIARTI000006903202 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L4311-5, fiche d’analyse, cohérence des entrées : demande au plus tôt à la livraison.
+  assertion selon demande_en_résolution sous forme
+    -- DemandeFaite contenu jour_connu :
+      (selon date_de_livraison sous forme
+       -- Absent : vrai
+       -- Présent contenu livraison : jour_connu >= livraison)
+    -- n'importe quel : vrai
+
+  # Article L4311-5, fiche d’analyse, cohérence des entrées : anniversaire particulier réservé aux livraisons du 29 février.
+  assertion appréciation_anniversaire_du_29_février = Absent
+    ou date_de_livraison = Absent ou livraison_29_février
+
+  # Article L4311-5, A1 : Livraison un 29 février : seul cas où l'anniversaire apprécié peut remplacer l'ajout arrondi inférieur.
+  définition livraison_29_février égal à
+    selon date_de_livraison sous forme
+    -- Présent contenu d : Date.accès_mois de d = 2 et Date.accès_jour de d = 29
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Date anniversaire : livraison plus un an, remplacée par l'appréciation pour une livraison un 29 février ; absente si livraison inconnue.
+  définition date_anniversaire_de_la_livraison égal à
+    selon date_de_livraison sous forme
+    -- Absent : Absent
+    -- Présent contenu d :
+       # Article L4311-5, A1 : Date anniversaire : livraison plus un an, remplacée par l'appréciation pour une livraison un 29 février ; absente si livraison inconnue.
+       si livraison_29_février alors
+         (selon appréciation_anniversaire_du_29_février sous forme
+          -- Présent contenu e : Présent contenu e
+          # Article L4311-5, A1 : Date anniversaire : livraison plus un an, remplacée par l'appréciation pour une livraison un 29 février ; absente si livraison inconnue.
+          -- Absent : Présent contenu (Date.ajout_arrondi_inférieur de d, 1 an))
+       sinon Présent contenu (Date.ajout_arrondi_inférieur de d, 1 an)
+
+  # Article L4311-5, A1 : Date d'action : date de la demande si faite, sinon date d'évaluation.
+  définition date_action égal à
+    selon demande_en_résolution sous forme
+    -- DemandeFaite contenu t : Présent contenu t
+    -- DemandeNonFaite : Présent contenu date_d_évaluation
+    -- DemandeInconnue : Absent
+
+  # Article L4311-5, A1 : Demande effectivement faite.
+  définition demande_faite égal à
+    selon demande_en_résolution sous forme
+    -- DemandeFaite contenu t : vrai
+    -- DemandeNonFaite : faux
+    -- DemandeInconnue : faux
+
+  # Article L4311-5, A1 : Incohérences : livraison future à l'évaluation, demande avant livraison ou après évaluation.
+  définition incohérent égal à
+    (selon date_de_livraison sous forme
+     -- Présent contenu d : d > date_d_évaluation
+     -- Absent : faux)
+    ou (selon demande_en_résolution sous forme
+     -- DemandeFaite contenu t :
+        t > date_d_évaluation ou
+        (selon date_de_livraison sous forme
+         -- Présent contenu d : t < d
+         -- Absent : faux)
+     -- DemandeNonFaite : faux
+     -- DemandeInconnue : faux)
+
+  # Article L4311-5, A1 : Action strictement avant l'anniversaire : dans le délai dans les deux lectures.
+  définition action_avant égal à
+    selon date_action sous forme
+    -- Présent contenu a :
+       (selon date_anniversaire_de_la_livraison sous forme
+        -- Présent contenu e : a < e
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Action le jour anniversaire : borne litigieuse.
+  définition action_au_terme égal à
+    selon date_action sous forme
+    -- Présent contenu a :
+       (selon date_anniversaire_de_la_livraison sous forme
+        -- Présent contenu e : a = e
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Action après l'anniversaire : hors délai dans les deux lectures.
+  définition action_après égal à
+    selon date_action sous forme
+    -- Présent contenu a :
+       (selon date_anniversaire_de_la_livraison sous forme
+        -- Présent contenu e : a > e
+        -- Absent : faux)
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Lecture jour anniversaire inclus choisie.
+  définition borne_inclus égal à
+    selon appréciation_borne_du_jour_anniversaire sous forme
+    -- Présent contenu b : b = JourAnniversaireInclus
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Lecture jour anniversaire exclu choisie.
+  définition borne_exclu égal à
+    selon appréciation_borne_du_jour_anniversaire sous forme
+    -- Présent contenu b : b = JourAnniversaireExclu
+    -- Absent : faux
+
+  # Article L4311-5, A1 : État du délai : non applicable hors qualité, inconnu sans livraison ou demande inconnue ou incohérent, sinon comparaison à l'anniversaire selon la borne.
+  définition état_du_délai égal à
+    si non est_acheteur_ou_locataire alors DélaiNonApplicable
+    sinon selon date_de_livraison sous forme
+    -- Absent : DélaiInconnu
+    -- Présent contenu d :
+       si demande_en_résolution = DemandeInconnue ou incohérent alors DélaiInconnu
+       sinon si action_avant ou (action_au_terme et borne_inclus) alors
+         si demande_faite alors DemandeDansLeDélai sinon DélaiEncoreOuvert
+       sinon si action_après ou (action_au_terme et borne_exclu) alors
+         si demande_faite alors DemandeHorsDélai sinon DélaiExpiré
+       sinon DélaiÀQualifier
+
+  # Article L4311-5, A1 : Manquement à L. 4311-1 qualifié.
+  définition m1_vrai égal à
+    selon appréciation_livraison_contraire_à_L4311_1 sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Absence de manquement à L. 4311-1 qualifiée.
+  définition m1_faux égal à
+    selon appréciation_livraison_contraire_à_L4311_1 sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Manquement à L. 4311-3 qualifié.
+  définition m2_vrai égal à
+    selon appréciation_livraison_contraire_à_L4311_3 sous forme
+    -- Présent contenu b : b
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Absence de manquement à L. 4311-3 qualifiée.
+  définition m2_faux égal à
+    selon appréciation_livraison_contraire_à_L4311_3 sous forme
+    -- Présent contenu b : non b
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Lecture les deux manquements requis choisie.
+  définition cumul_deux égal à
+    selon appréciation_cumul_des_manquements sous forme
+    -- Présent contenu c : c = LesDeuxManquementsRequis
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Lecture un seul manquement suffit choisie.
+  définition cumul_un égal à
+    selon appréciation_cumul_des_manquements sous forme
+    -- Présent contenu c : c = UnSeulManquementSuffit
+    -- Absent : faux
+
+  # Article L4311-5, A1 : Fond : réuni si les deux manquements, ou un seul sous cette lecture ; non réuni si aucun, ou un absent sous lecture cumulative ; sinon à qualifier ; non applicable hors qualité.
+  définition conditions_de_fond égal à
+    si non est_acheteur_ou_locataire alors FondNonApplicable
+    sinon si (m1_vrai et m2_vrai) ou (cumul_un et (m1_vrai ou m2_vrai)) alors FondRéuni
+    # Article L4311-5, A1 : Fond : réuni si les deux manquements, ou un seul sous cette lecture ; non réuni si aucun, ou un absent sous lecture cumulative ; sinon à qualifier ; non applicable hors qualité.
+    sinon si (m1_faux et m2_faux) ou (cumul_deux et (m1_faux ou m2_faux)) alors FondNonRéuni
+    sinon FondÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailDemandeVeilleAnniversaire:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailDemandeVeilleAnniversaire:
+  # Cas d'essai synthétique (Article L4311-5) : Livraison 2020-03-15, demande 2021-03-14 : dans le délai, fond réuni.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailDemandeJourAnniversaireSansBorne:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailDemandeJourAnniversaireSansBorne:
+  # Cas d'essai synthétique (Article L4311-5) : Borne non choisie : délai à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-15|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DélaiÀQualifier))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailJourAnniversaireInclus:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailJourAnniversaireInclus:
+  # Cas d'essai synthétique (Article L4311-5) : Borne incluse : dans le délai.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-15|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailJourAnniversaireExclu:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailJourAnniversaireExclu:
+  # Cas d'essai synthétique (Article L4311-5) : Borne exclue : hors délai.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-15|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireExclu
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeHorsDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailDemandeLendemainAnniversaire:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailDemandeLendemainAnniversaire:
+  # Cas d'essai synthétique (Article L4311-5) : Hors délai dans les deux lectures.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-16|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeHorsDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailPasDeDemandeAvantTerme:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailPasDeDemandeAvantTerme:
+  # Cas d'essai synthétique (Article L4311-5) : Évaluation 2021-03-14 sans demande : délai encore ouvert.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-14|
+  définition cas.demande_en_résolution égal à DemandeNonFaite
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DélaiEncoreOuvert))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailPasDeDemandeAprèsTerme:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailPasDeDemandeAprèsTerme:
+  # Cas d'essai synthétique (Article L4311-5) : Évaluation après anniversaire sans demande : expiré.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeNonFaite
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DélaiExpiré))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailPasDeDemandeJourAnniversaireInclus:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailPasDeDemandeJourAnniversaireInclus:
+  # Cas d'essai synthétique (Article L4311-5) : Encore ouvert le jour anniversaire si inclus.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-15|
+  définition cas.demande_en_résolution égal à DemandeNonFaite
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DélaiEncoreOuvert))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailNonAcheteurNiLocataire:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailNonAcheteurNiLocataire:
+  # Cas d'essai synthétique (Article L4311-5) : Hors qualité : délai et fond non applicables, anniversaire calculé.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à faux
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DélaiNonApplicable))
+  assertion (cas.conditions_de_fond = (FondNonApplicable))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailLivraisonInconnue:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailLivraisonInconnue:
+  # Cas d'essai synthétique (Article L4311-5) : Date de livraison absente : anniversaire absent, délai inconnu, fond selon manquements.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Absent
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DélaiInconnu))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Absent))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailDemandeInconnue:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailDemandeInconnue:
+  # Cas d'essai synthétique (Article L4311-5) : État de la demande inconnu : délai inconnu.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeInconnue
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DélaiInconnu))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailDemandeLeJourDeLaLivraison:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailDemandeLeJourDeLaLivraison:
+  # Cas d'essai synthétique (Article L4311-5) : Demande le jour de la livraison.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2020-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2020-03-15|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAucunManquement:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAucunManquement:
+  # Cas d'essai synthétique (Article L4311-5) : Deux manquements écartés : fond non réuni.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu faux
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu faux
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondNonRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailUnManquementCumulRequis:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailUnManquementCumulRequis:
+  # Cas d'essai synthétique (Article L4311-5) : Un seul manquement, deux requis : fond non réuni.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu faux
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu LesDeuxManquementsRequis
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondNonRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailUnManquementSuffit:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailUnManquementSuffit:
+  # Cas d'essai synthétique (Article L4311-5) : Un seul manquement suffit sous cette lecture : fond réuni.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu faux
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu UnSeulManquementSuffit
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailUnManquementCumulAbsent:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailUnManquementCumulAbsent:
+  # Cas d'essai synthétique (Article L4311-5) : Cumul non tranché : fond à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu faux
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondÀQualifier))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailUnVraiUnAbsentSuffit:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailUnVraiUnAbsentSuffit:
+  # Cas d'essai synthétique (Article L4311-5) : Un manquement établi suffit sous cette lecture malgré l'autre inconnu.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Absent
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu UnSeulManquementSuffit
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailUnFauxUnAbsentDeuxRequis:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailUnFauxUnAbsentDeuxRequis:
+  # Cas d'essai synthétique (Article L4311-5) : Un manquement écarté suffit à écarter sous lecture cumulative.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu faux
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Absent
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu LesDeuxManquementsRequis
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondNonRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailUnVraiUnAbsentCumulAbsent:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailUnVraiUnAbsentCumulAbsent:
+  # Cas d'essai synthétique (Article L4311-5) : Lectures divergentes : fond à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Absent
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondÀQualifier))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailLivraison29FévrierSansAppréciation:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailLivraison29FévrierSansAppréciation:
+  # Cas d'essai synthétique (Article L4311-5) : Anniversaire arrondi au 28 février 2021, demande ce jour-là borne à qualifier.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à |2021-03-05|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-02-28|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DélaiÀQualifier))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-02-28|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailLivraison29FévrierAnniversaire1erMars:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailLivraison29FévrierAnniversaire1erMars:
+  # Cas d'essai synthétique (Article L4311-5) : Anniversaire apprécié au 1er mars : demande du 28 février dans le délai.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à |2021-03-05|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-02-28|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Présent contenu |2021-03-01|
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-01|))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailLivraisonOrdinaireSansAppréciation:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailLivraisonOrdinaireSansAppréciation:
+  # Cas d'essai synthétique (Article L4311-5) : Livraison ordinaire : anniversaire sans appréciation particulière.
+  définition cas.date_d_application égal à |2026-01-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-20|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAveugleBorneIncluseDemandeLeJourAnniversaire:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAveugleBorneIncluseDemandeLeJourAnniversaire:
+  # Cas d'essai synthétique (Article L4311-5) : Livraison le 15 mars 2020, demande le 15 mars 2021, borne incluse : le jour anniversaire compte, demande dans le délai, fond réuni (deux manquements vrais).
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-15|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-15|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu LesDeuxManquementsRequis
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAveugleBorneExclueDemandeLeJourAnniversaire:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAveugleBorneExclueDemandeLeJourAnniversaire:
+  # Cas d'essai synthétique (Article L4311-5) : Même dates, borne exclue : le jour anniversaire ne compte pas, la demande est hors délai ; le fond reste réuni.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-15|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-15|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu LesDeuxManquementsRequis
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireExclu
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+  assertion (cas.état_du_délai = (DemandeHorsDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAveugleDemandeLaVeilleDuJourAnniversaire:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAveugleDemandeLaVeilleDuJourAnniversaire:
+  # Cas d'essai synthétique (Article L4311-5) : Demande le 14 mars 2021, veille de l'anniversaire, borne exclue : dans le délai dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-14|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-14|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu LesDeuxManquementsRequis
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireExclu
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAveugleDemandeLeLendemainDuJourAnniversaire:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAveugleDemandeLeLendemainDuJourAnniversaire:
+  # Cas d'essai synthétique (Article L4311-5) : Demande le 16 mars 2021, lendemain de l'anniversaire : hors délai dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-16|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-16|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu LesDeuxManquementsRequis
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+  assertion (cas.état_du_délai = (DemandeHorsDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAveugleLivraison29FevrierSansAppreciation:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAveugleLivraison29FevrierSansAppreciation:
+  # Cas d'essai synthétique (Article L4311-5) : Livraison le 29 février 2020 : sans appréciation, l'anniversaire tombe le 28 février 2021 ; demande ce jour-là, dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-02-29|
+  définition cas.date_d_évaluation égal à |2021-02-28|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-02-28|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu LesDeuxManquementsRequis
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-02-28|))
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAveugleDateDeLivraisonInconnue:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAveugleDateDeLivraisonInconnue:
+  # Cas d'essai synthétique (Article L4311-5) : Livraison inconnue : le délai est inconnu et l'anniversaire absent, sans conclure à une demande hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Absent
+  définition cas.date_d_évaluation égal à |2021-03-15|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-15|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu vrai
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu LesDeuxManquementsRequis
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.date_anniversaire_de_la_livraison = (Absent))
+  assertion (cas.état_du_délai = (DélaiInconnu))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAveugleHorsChampAcheteurNiLocataire:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAveugleHorsChampAcheteurNiLocataire:
+  # Cas d'essai synthétique (Article L4311-5) : Ni acheteur ni locataire : le délai et les conditions ne s'appliquent pas, même avec une demande datée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_acheteur_ou_locataire égal à faux
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2021-03-15|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2021-03-15|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Absent
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Absent
+  définition cas.appréciation_cumul_des_manquements égal à Absent
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Absent
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+  assertion (cas.état_du_délai = (DélaiNonApplicable))
+  assertion (cas.conditions_de_fond = (FondNonApplicable))
+
+#[test]
+déclaration champ d'application TestResolutionVenteÉquipementTravailAveugleUnSeulManquementSuffit:
+  cas champ d'application ResolutionVenteÉquipementTravail
+
+champ d'application TestResolutionVenteÉquipementTravailAveugleUnSeulManquementSuffit:
+  # Cas d'essai synthétique (Article L4311-5) : Un seul manquement établi avec la lecture « un seul suffit » : fond réuni ; demande faite le 1er juin 2020, dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.est_acheteur_ou_locataire égal à vrai
+  définition cas.date_de_livraison égal à Présent contenu |2020-03-15|
+  définition cas.date_d_évaluation égal à |2020-06-01|
+  définition cas.demande_en_résolution égal à DemandeFaite contenu |2020-06-01|
+  définition cas.appréciation_livraison_contraire_à_L4311_1 égal à Présent contenu vrai
+  définition cas.appréciation_livraison_contraire_à_L4311_3 égal à Présent contenu faux
+  définition cas.appréciation_cumul_des_manquements égal à Présent contenu UnSeulManquementSuffit
+  définition cas.appréciation_borne_du_jour_anniversaire égal à Présent contenu JourAnniversaireInclus
+  définition cas.appréciation_anniversaire_du_29_février égal à Absent
+  assertion (cas.date_anniversaire_de_la_livraison = (Présent contenu |2021-03-15|))
+  assertion (cas.état_du_délai = (DemandeDansLeDélai))
+  assertion (cas.conditions_de_fond = (FondRéuni))
+
+```

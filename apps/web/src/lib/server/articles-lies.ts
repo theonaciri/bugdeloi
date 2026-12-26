@@ -52,7 +52,7 @@ function cibleExacte(tx: Tx, source: ArticleSource) {
  */
 async function ciblesNonChargees(tx: Tx, source: ArticleSource) {
   const liens = await tx
-    .selectDistinct({ id: legalLink.targetId, num: legalLink.targetNum })
+    .selectDistinct({ id: legalLink.targetId, num: legalLink.targetNum, cid: legalLink.targetCid })
     .from(legalLink)
     .leftJoin(legalArticle, eq(legalArticle.id, legalLink.targetId))
     .leftJoin(legalText, eq(legalText.id, legalArticle.textId))
@@ -65,8 +65,49 @@ async function ciblesNonChargees(tx: Tx, source: ArticleSource) {
         sql`(${legalArticle.id} is null or ${legalText.id} is null or nullif(trim(${legalArticle.num}), '') is null)`,
       ),
     )
-    .orderBy(legalLink.targetId, legalLink.targetNum)
-  return liens.flatMap((l) => (l.id ? [{ id: l.id, num: l.num ?? '' }] : []))
+    .orderBy(legalLink.targetId, legalLink.targetNum, legalLink.targetCid)
+  return liens.flatMap((l) => (l.id ? [{ id: l.id, num: l.num ?? '', cid: l.cid }] : []))
+}
+type Manquante = Awaited<ReturnType<typeof ciblesNonChargees>>[number]
+
+/**
+ * L'identifiant du lien n'est pas chargé, mais le lien donne aussi le code et le numéro. L'article est identifié s'il n'a qu'une
+ * version en vigueur et qu'elle couvre toute la version lue. Un autre code, une version plus récente ou deux versions laissent le
+ * renvoi non résolu.
+ */
+async function parCodeEtNumero(tx: Tx, source: ArticleSource) {
+  const manquantes = await ciblesNonChargees(tx, source)
+  const cherchees = manquantes.filter((m) => m.cid && m.num.trim())
+  const lues =
+    source.dateDebut && cherchees.length
+      ? await tx
+          .selectDistinct(champs)
+          .from(legalArticle)
+          .innerJoin(legalText, eq(legalText.id, legalArticle.textId))
+          .where(
+            and(
+              inArray(legalArticle.textId, [...new Set(cherchees.map((m) => m.cid ?? ''))]),
+              inArray(legalArticle.num, [...new Set(cherchees.map((m) => m.num.trim()))]),
+              sql`${articleInForce()} is not false`,
+              ne(legalArticle.id, source.legiarti),
+            ),
+          )
+      : []
+  const trouvees: { lien: Manquante; ligne: Lie }[] = []
+  const restantes: Manquante[] = []
+  for (const lien of manquantes) {
+    const [ligne, autre] = lues.filter((a) => a.textId === lien.cid && a.num === lien.num.trim())
+    const couvre =
+      ligne?.enVigueur &&
+      ligne.dateDebut &&
+      source.dateDebut &&
+      ligne.dateDebut <= source.dateDebut &&
+      // Une fin déjà programmée avant celle de la version lue laisse une période où un autre texte s'appliquera.
+      (source.dateFin ?? LEGI_OPEN_END) <= (ligne.dateFin ?? LEGI_OPEN_END)
+    if (ligne && !autre && couvre && intact(ligne)) trouvees.push({ lien, ligne })
+    else restantes.push(lien)
+  }
+  return { trouvees, restantes }
 }
 
 /** Contexte supplémentaire : un homonyme actuel n'est jamais une résolution. */
@@ -136,7 +177,7 @@ function extrait(a: Lie, lien: ArticleLie['lien'], extra: Partial<ArticleLie> = 
 export async function articlesLies(tx: Tx, source: ArticleSource): Promise<ArticleLie[]> {
   if (!source.num) return []
   const cites = await cibleExacte(tx, source).limit(CITES)
-  const manquantes = await ciblesNonChargees(tx, source)
+  const { trouvees, restantes } = await parCodeEtNumero(tx, source)
   const courants = await projections(tx, cites)
   const vise = alias(legalArticle, 'vise')
   const [origine] = await tx
@@ -165,7 +206,7 @@ export async function articlesLies(tx: Tx, source: ArticleSource): Promise<Artic
     .limit(VOISINS)
   const vus = new Set<string>()
   return [
-    ...manquantes.slice(0, CITES).map(
+    ...restantes.slice(0, CITES).map(
       (a): ArticleLie => ({
         legiarti: a.id,
         num: a.num,
@@ -189,6 +230,10 @@ export async function articlesLies(tx: Tx, source: ArticleSource): Promise<Artic
           : []),
       ]
     }),
+    ...trouvees
+      .filter((t) => !cites.some((a) => a.id === t.ligne.id))
+      .slice(0, CITES)
+      .flatMap((t) => extrait(t.ligne, 'cite', { parCodeEtNumero: t.lien.id })),
     ...voisins.flatMap((a) =>
       extrait(a, 'voisin', a.vise && a.vise !== source.legiarti ? { vise: a.vise } : {}),
     ),
@@ -220,7 +265,9 @@ export function texteLies(lies: ArticleLie[]): string {
           ? `renvoie à l’article${a.vise ? ` dans une autre version (${a.vise})` : ''}`
           : a.vise
             ? `ANCIEN CONTEXTE : le lien officiel vise ${a.vise}, pas cet extrait ; ne pas substituer`
-            : `CIBLE EXACTE du lien LEGI${a.enVigueur === false ? ', non en vigueur à la projection' : a.enVigueur === true ? ', en vigueur à la projection' : ', validité à la projection inconnue'}`
+            : a.parCodeEtNumero
+              ? `ARTICLE CITÉ, identifié par le code et le numéro du lien LEGI (${a.parCodeEtNumero}, non chargé) : seule version en vigueur, elle couvre toute la version lue`
+              : `CIBLE EXACTE du lien LEGI${a.enVigueur === false ? ', non en vigueur à la projection' : a.enVigueur === true ? ', en vigueur à la projection' : ', validité à la projection inconnue'}`
       return `- ${a.num}, ${a.code} (${version}), ${lien}. Source : ${legifranceArticleUrl(a.legiarti)} ; SHA-256 du texte normalisé complet${a.integriteIncertaine ? ' (non confirmé)' : ''} : ${a.sha256}. Extrait : ${a.texte}`
     }),
     'Le lien LEGI identifie une version de données, pas l’interprétation juridique du renvoi. Ne substitue jamais au texte visé un autre texte de même numéro, même lié par VERSIONS : une disposition ou un alinéa peut avoir été déplacé, modifié ou abrogé. Si le renvoi vise une ancienne version, dis quelle lecture reste à qualifier ; ne prétends pas qu’il est résolu. Ces extraits ne sont pas exhaustifs et servent à comprendre l’article, pas à écrire les règles d’un autre à sa place. Ce que l’un d’eux décide se reçoit en entrée, avec son numéro dans « sens » et l’unité exacte qu’il vise ; s’il change un décompte ou une exception, reçois le résultat correspondant ou qualifie la portée du résultat.',
@@ -233,9 +280,11 @@ export function texteLies(lies: ArticleLie[]): string {
 export async function ciblesDe(tx: Tx, source: ArticleSource): Promise<Cible[]> {
   const lues = await cibleExacte(tx, source)
   const courants = await projections(tx, lues)
-  const manquantes = await ciblesNonChargees(tx, source)
+  const { trouvees, restantes } = await parCodeEtNumero(tx, source)
+  const connues = new Map(trouvees.map((t) => [t.ligne.id, t.ligne]))
+  for (const a of lues) connues.delete(a.id)
   return [
-    ...manquantes.map(
+    ...restantes.map(
       (a): Cible => ({
         legiarti: a.id,
         num: a.num,
@@ -245,7 +294,7 @@ export async function ciblesDe(tx: Tx, source: ArticleSource): Promise<Cible[]> 
         cibleNonChargee: true,
       }),
     ),
-    ...lues.flatMap((a) => {
+    ...[...lues, ...connues.values()].flatMap((a) => {
       if (!a.num) return []
       const autre = courants.get(a.id)
       return [

@@ -1,0 +1,838 @@
+#### Article L2343-18|LEGIARTI000006902190
+
+Quatre ans après l'institution du comité d'entreprise européen dans les cas prévus par l'article L. 2343-1, celui-ci examine s'il convient de le renouveler ou d'engager des négociations en vue de la conclusion de l'accord mentionné aux articles L. 2342-2 et L. 2342-9. Dans cette dernière hypothèse, les membres du comité forment le groupe spécial de négociation habilité à conclure l'accord mentionné au premier alinéa. L'employeur convoque une réunion à cet effet dans un délai de six mois à compter du terme de quatre ans. Le comité demeure en fonction tant qu'il n'a pas été renouvelé ou remplacé.
+
+Interface `RenouvellementComiteEntrepriseEuropeen@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération ChoixDuComite:
+  -- ChoixRenouvellement
+  -- ChoixNegociation
+  -- ChoixNonTranche
+
+déclaration énumération ModeAjoutDeMois:
+  -- ClampageFinDeMois
+  -- ReportDuJourExcedent
+
+déclaration énumération BorneDuDelai:
+  -- BorneAuJourAnniversaire
+  -- BorneLaVeilleDuJourAnniversaire
+
+déclaration énumération IssueConvocation:
+  -- ConvocationDansLeDelai
+  -- ConvocationHorsDelai
+  -- ConvocationNonFaite
+  -- ConvocationDateInconnue
+  -- ConvocationAQualifier
+
+déclaration énumération FormationGroupeSpecial:
+  -- GroupeSpecialForme
+  -- GroupeSpecialNonForme
+  -- FormationGroupeSpecialAQualifier
+
+déclaration champ d'application RenouvellementComiteEntrepriseEuropeen:
+  entrée date_d_application contenu date
+  entrée date_institution_comite contenu date
+  entrée appréciation_choix_du_comite contenu ChoixDuComite
+  entrée convocation_reunion contenu booléen
+  entrée date_convocation_reunion contenu optionnel de date
+  entrée comite_renouvele_ou_remplace contenu booléen
+  entrée appréciation_mode_ajout_de_mois contenu optionnel de ModeAjoutDeMois
+  entrée appréciation_borne_du_delai contenu optionnel de BorneDuDelai
+  résultat terme_de_quatre_ans contenu optionnel de date
+  résultat date_limite_de_convocation contenu optionnel de date
+  résultat convocation_dans_le_delai contenu IssueConvocation
+  résultat groupe_special_de_negociation_forme contenu FormationGroupeSpecial
+  résultat comite_demeure_en_fonction contenu booléen
+  interne terme_clamp contenu date
+  interne premier_mois_institution contenu date
+  interne jour_institution contenu entier
+  interne premier_mois_terme_clamp contenu date
+  interne jour_terme_clamp contenu entier
+  interne excédent_terme contenu entier
+  interne terme_report contenu date
+  interne limite_clamp contenu date
+  interne limite_base_report contenu date
+  interne premier_mois_terme_report contenu date
+  interne jour_terme_report contenu entier
+  interne premier_mois_limite_base_report contenu date
+  interne jour_limite_base_report contenu entier
+  interne excédent_limite contenu entier
+  interne limite_report contenu date
+  interne limite_min contenu date
+  interne limite_max contenu date
+
+champ d'application RenouvellementComiteEntrepriseEuropeen:
+  # Article L2343-18, LEGIARTI000006902190 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2343-18, fiche d’analyse, cohérence des entrées : une date de convocation suppose une convocation.
+  assertion date_convocation_reunion = Absent ou convocation_reunion
+
+  # Article L2343-18, A1, A3 : En lecture de clampage en fin de mois, le terme de quatre ans est la date d'institution augmentée de quatre ans arrondie au dernier jour du mois visé si le quantième n'existe pas.
+  définition terme_clamp égal à
+    Date.ajout_arrondi_inférieur de date_institution_comite, 4 an
+
+  # Article L2343-18, A1, A3 : Le premier jour du mois de l'institution sert à compter le quantième de la date d'institution.
+  définition premier_mois_institution égal à
+    Date.ajout_arrondi_inférieur de (Date.dernier_jour_du_mois de (Date.soustraction_arrondi_inférieur de date_institution_comite, 1 mois)), 1 jour
+
+  # Article L2343-18, A1, A3 : Le quantième de l'institution est le nombre de jours écoulés depuis le premier de son mois, plus un.
+  définition jour_institution égal à
+    entier de ((date_institution_comite - premier_mois_institution) / 1 jour) + 1
+
+  # Article L2343-18, A1, A3 : Le premier jour du mois du terme clampé sert à compter son quantième.
+  définition premier_mois_terme_clamp égal à
+    Date.ajout_arrondi_inférieur de (Date.dernier_jour_du_mois de (Date.soustraction_arrondi_inférieur de terme_clamp, 1 mois)), 1 jour
+
+  # Article L2343-18, A1, A3 : Le quantième du terme clampé est le nombre de jours écoulés depuis le premier de son mois, plus un.
+  définition jour_terme_clamp égal à
+    entier de ((terme_clamp - premier_mois_terme_clamp) / 1 jour) + 1
+
+  # Article L2343-18, A1, A3 : L'excédent du terme est l'écart entre le quantième d'institution et celui du terme clampé, nul ou positif quand le quantième existe quatre ans plus tard.
+  définition excédent_terme égal à
+    si jour_institution > jour_terme_clamp alors jour_institution - jour_terme_clamp sinon 0
+
+  # Article L2343-18, A1, A3 : En lecture de report du jour excédent, le terme de quatre ans est le terme clampé augmenté des jours excédentaires quand le quantième n'existe pas quatre ans plus tard.
+  définition terme_report égal à
+    terme_clamp + (excédent_terme * 1 jour)
+
+  # Article L2343-18, A3 : En lecture de clampage, la borne anniversaire du délai de six mois à compter du terme clampé est ce terme augmenté de six mois arrondi en fin de mois.
+  définition limite_clamp égal à
+    Date.ajout_arrondi_inférieur de terme_clamp, 6 mois
+
+  # Article L2343-18, A3 : La borne clampée depuis le terme reporté sert de base au report des jours excédentaires du délai de six mois.
+  définition limite_base_report égal à
+    Date.ajout_arrondi_inférieur de terme_report, 6 mois
+
+  # Article L2343-18, A3 : Le premier jour du mois du terme reporté sert à compter son quantième.
+  définition premier_mois_terme_report égal à
+    Date.ajout_arrondi_inférieur de (Date.dernier_jour_du_mois de (Date.soustraction_arrondi_inférieur de terme_report, 1 mois)), 1 jour
+
+  # Article L2343-18, A3 : Le quantième du terme reporté est le nombre de jours écoulés depuis le premier de son mois, plus un.
+  définition jour_terme_report égal à
+    entier de ((terme_report - premier_mois_terme_report) / 1 jour) + 1
+
+  # Article L2343-18, A3 : Le premier jour du mois de la borne clampée depuis le terme reporté sert à compter son quantième.
+  définition premier_mois_limite_base_report égal à
+    Date.ajout_arrondi_inférieur de (Date.dernier_jour_du_mois de (Date.soustraction_arrondi_inférieur de limite_base_report, 1 mois)), 1 jour
+
+  # Article L2343-18, A3 : Le quantième de la borne clampée depuis le terme reporté est le nombre de jours écoulés depuis le premier de son mois, plus un.
+  définition jour_limite_base_report égal à
+    entier de ((limite_base_report - premier_mois_limite_base_report) / 1 jour) + 1
+
+  # Article L2343-18, A3 : L'excédent de la borne est l'écart entre le quantième du terme reporté et celui de la borne clampée, nul ou positif quand le quantième existe six mois plus tard.
+  définition excédent_limite égal à
+    si jour_terme_report > jour_limite_base_report alors jour_terme_report - jour_limite_base_report sinon 0
+
+  # Article L2343-18, A3 : En lecture de report, la borne anniversaire est la borne clampée depuis le terme reporté, augmentée des jours excédentaires quand le quantième du terme n'existe pas six mois plus tard.
+  définition limite_report égal à
+    limite_base_report + (excédent_limite * 1 jour)
+
+  # Article L2343-18, A3 : La plus petite date limite possible selon les lectures choisies ou non : borne la veille retranche un jour à la borne anniversaire, lecture de clampage donne la borne la plus basse, et sans lecture choisie toutes les combinaisons restent possibles.
+  définition limite_min égal à
+    si appréciation_mode_ajout_de_mois = Présent contenu ReportDuJourExcedent et appréciation_borne_du_delai = Présent contenu BorneAuJourAnniversaire alors limite_report
+    sinon si appréciation_mode_ajout_de_mois = Présent contenu ReportDuJourExcedent alors Date.soustraction_arrondi_inférieur de limite_report, 1 jour
+    sinon si appréciation_borne_du_delai = Présent contenu BorneAuJourAnniversaire alors limite_clamp
+    # Article L2343-18, A3 : La plus petite date limite possible selon les lectures choisies ou non : borne la veille retranche un jour à la borne anniversaire, lecture de clampage donne la borne la plus basse, et sans lecture choisie toutes les combinaisons restent possibles.
+    sinon Date.soustraction_arrondi_inférieur de limite_clamp, 1 jour
+
+  # Article L2343-18, A3 : La plus grande date limite possible selon les lectures choisies ou non : borne anniversaire sans retrait d'un jour, lecture de report donne la borne la plus haute, et sans lecture choisie toutes les combinaisons restent possibles.
+  définition limite_max égal à
+    si appréciation_mode_ajout_de_mois = Présent contenu ClampageFinDeMois et appréciation_borne_du_delai = Présent contenu BorneLaVeilleDuJourAnniversaire alors Date.soustraction_arrondi_inférieur de limite_clamp, 1 jour
+    sinon si appréciation_mode_ajout_de_mois = Présent contenu ClampageFinDeMois alors limite_clamp
+    # Article L2343-18, A3 : La plus grande date limite possible selon les lectures choisies ou non : borne anniversaire sans retrait d'un jour, lecture de report donne la borne la plus haute, et sans lecture choisie toutes les combinaisons restent possibles.
+    sinon si appréciation_borne_du_delai = Présent contenu BorneLaVeilleDuJourAnniversaire alors Date.soustraction_arrondi_inférieur de limite_report, 1 jour
+    sinon limite_report
+
+  # Article L2343-18, A1 : Le terme de quatre ans suit la lecture d'ajout choisie ; sans lecture, il est ferme si clampage et report concordent et absent s'ils divergent sur un quantième inexistant.
+  définition terme_de_quatre_ans égal à
+    selon appréciation_mode_ajout_de_mois sous forme
+    -- Présent contenu lecture_mode : (si lecture_mode = ClampageFinDeMois alors Présent contenu terme_clamp sinon Présent contenu terme_report)
+    -- Absent : (si terme_clamp = terme_report alors Présent contenu terme_clamp sinon Absent)
+
+  # Article L2343-18, A3 : La date limite de convocation est ferme seulement si toutes les lectures possibles donnent la même date, auquel cas elle vaut cette date ; sinon elle est absente.
+  définition date_limite_de_convocation égal à
+    si limite_min = limite_max alors Présent contenu limite_min sinon Absent
+
+  # Article L2343-18, A3 : Aucune convocation, convocation non faite ; convocation sans date connue, date inconnue ; date au plus égale à la plus petite limite possible, dans le délai ; date postérieure à la plus grande limite possible, hors délai ; entre les deux, à qualifier …
+  définition convocation_dans_le_delai égal à
+    si non convocation_reunion alors ConvocationNonFaite
+    sinon (selon date_convocation_reunion sous forme
+      -- Présent contenu date_convoc : (si date_convoc <= limite_min alors ConvocationDansLeDelai sinon si date_convoc > limite_max alors ConvocationHorsDelai sinon ConvocationAQualifier)
+      -- Absent : ConvocationDateInconnue)
+
+  # Article L2343-18, A2 : Si la négociation est choisie, les membres du comité forment le groupe spécial de négociation ; si le renouvellement est choisi, il n'est pas formé ; choix non tranché, formation à qualifier.
+  définition groupe_special_de_negociation_forme égal à
+    selon appréciation_choix_du_comite sous forme
+    -- ChoixNegociation : GroupeSpecialForme
+    -- ChoixRenouvellement : GroupeSpecialNonForme
+    -- ChoixNonTranche : FormationGroupeSpecialAQualifier
+
+  # Article L2343-18, A4 : Le comité demeure en fonction tant qu'il n'a pas été renouvelé ou remplacé.
+  définition comite_demeure_en_fonction égal à
+    non comite_renouvele_ou_remplace
+```
+
+```catala
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenVeilleDeLaBorneSansLecture:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenVeilleDeLaBorneSansLecture:
+  # Cas d'essai synthétique (Article L2343-18) : Institution le 10 janvier 2028, terme le 10 janvier 2032 ; convocation le 9 juillet 2032, au plus tard la veille de l'anniversaire des six mois, dans le délai même sans lecture de borne, limite absente car les lectures de borne divergent.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-09|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenJourAnniversaireSansLecture:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenJourAnniversaireSansLecture:
+  # Cas d'essai synthétique (Article L2343-18) : Convocation le 10 juillet 2032, jour anniversaire des six mois : dans le délai selon la borne anniversaire, hors délai selon la veille, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-10|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationAQualifier))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenLendemainAnniversaireHorsDélai:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenLendemainAnniversaireHorsDélai:
+  # Cas d'essai synthétique (Article L2343-18) : Convocation le 11 juillet 2032, après toutes les limites possibles : hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-11|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationHorsDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneAnniversaireChoisie:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneAnniversaireChoisie:
+  # Cas d'essai synthétique (Article L2343-18) : Borne au jour anniversaire choisie : limite le 10 juillet 2032 et convocation ce jour-là dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-10|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2032-07-10|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneVeilleChoisie:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneVeilleChoisie:
+  # Cas d'essai synthétique (Article L2343-18) : Borne la veille choisie : limite le 9 juillet 2032 et convocation le 10 juillet hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-10|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneLaVeilleDuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2032-07-09|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationHorsDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenFinDeMoisClampage:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenFinDeMoisClampage:
+  # Cas d'essai synthétique (Article L2343-18) : Institution le 31 août 2028, terme le 31 août 2032 ; clampage et borne anniversaire : limite le 28 février 2033, convocation ce jour-là dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-02-28|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu ClampageFinDeMois
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2033-02-28|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenFinDeMoisReport:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenFinDeMoisReport:
+  # Cas d'essai synthétique (Article L2343-18) : Même institution, report du jour excédent et borne anniversaire : limite le 3 mars 2033, convocation le premier mars dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-03-01|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu ReportDuJourExcedent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2033-03-03|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenFinDeMoisDivergence:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenFinDeMoisDivergence:
+  # Cas d'essai synthétique (Article L2343-18) : Même institution, borne anniversaire mais mode non choisi, convocation le premier mars 2033 : hors délai en clampage, dans le délai en report, à qualifier et limite absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-03-01|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationAQualifier))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenVingtNeufFévrierSiècleNonBissextile:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenVingtNeufFévrierSiècleNonBissextile:
+  # Cas d'essai synthétique (Article L2343-18) : Institution le 29 février 2096, quatre ans plus tard le quantième n'existe pas en 2100 et le mode n'est pas choisi : terme absent, et convocation le 28 août 2100 entre la plus petite limite possible du 27 août et la plus grande du premier septembre, donc à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2096-02-29|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2100-08-28|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Absent))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationAQualifier))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenVingtNeufFévrierClampage:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenVingtNeufFévrierClampage:
+  # Cas d'essai synthétique (Article L2343-18) : Même institution avec clampage : terme le 28 février 2100.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2096-02-29|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2100-08-27|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu ClampageFinDeMois
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2100-02-28|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2100-08-28|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenChoixRenouvellement:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenChoixRenouvellement:
+  # Cas d'essai synthétique (Article L2343-18) : Renouvellement choisi : groupe spécial non formé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixRenouvellement
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-09|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialNonForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenChoixNonTranché:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenChoixNonTranché:
+  # Cas d'essai synthétique (Article L2343-18) : Choix non tranché : formation du groupe spécial à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNonTranche
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-09|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (FormationGroupeSpecialAQualifier))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenConvocationNonFaite:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenConvocationNonFaite:
+  # Cas d'essai synthétique (Article L2343-18) : Aucune convocation : convocation non faite.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à faux
+  définition cas.date_convocation_reunion égal à Absent
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationNonFaite))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenConvocationDateInconnue:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenConvocationDateInconnue:
+  # Cas d'essai synthétique (Article L2343-18) : Convocation faite sans date connue : date inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Absent
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDateInconnue))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenComitéRenouvelé:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenComitéRenouvelé:
+  # Cas d'essai synthétique (Article L2343-18) : Comité renouvelé ou remplacé : il ne demeure plus en fonction à ce titre.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-09|
+  définition cas.comite_renouvele_ou_remplace égal à vrai
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (faux))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneAnniversaireIncluse:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneAnniversaireIncluse:
+  # Cas d'essai synthétique (Article L2343-18) : Institution 10 janvier 2028, terme 10 janvier 2032, limite 10 juillet 2032, convocation ce jour : dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-10|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2032-07-10|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneVeilleExclue:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneVeilleExclue:
+  # Cas d'essai synthétique (Article L2343-18) : Borne veille : limite 9 juillet, convocation 10 juillet hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-10|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneLaVeilleDuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2032-07-09|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationHorsDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneNonChoisieJourAnniversaire:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneNonChoisieJourAnniversaire:
+  # Cas d'essai synthétique (Article L2343-18) : Sans borne choisie, convocation le jour anniversaire : à qualifier, limite absente.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-10|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationAQualifier))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneNonChoisieVeille:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneNonChoisieVeille:
+  # Cas d'essai synthétique (Article L2343-18) : Sans borne choisie, convocation 9 juillet : dans le délai dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-09|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneNonChoisieLendemain:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneNonChoisieLendemain:
+  # Cas d'essai synthétique (Article L2343-18) : Sans borne choisie, convocation 11 juillet : hors délai dans les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-11|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationHorsDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenClampageFinDeMois:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenClampageFinDeMois:
+  # Cas d'essai synthétique (Article L2343-18) : Institution 31 août 2028, terme 31 août 2032, six mois clampés au 28 février 2033, convocation 1er mars hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-03-01|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu ClampageFinDeMois
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2033-02-28|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationHorsDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenReportJourExcédent:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenReportJourExcédent:
+  # Cas d'essai synthétique (Article L2343-18) : Même cas en report : limite 3 mars 2033, convocation 1er mars dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-03-01|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu ReportDuJourExcedent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2033-03-03|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenModeNonChoisiDivergent:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenModeNonChoisiDivergent:
+  # Cas d'essai synthétique (Article L2343-18) : Mode non choisi, convocation 1er mars entre clampage et report : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-03-01|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationAQualifier))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenModeNonChoisiConcordant:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenModeNonChoisiConcordant:
+  # Cas d'essai synthétique (Article L2343-18) : Mode non choisi, convocation 20 février avant toutes les limites : dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-02-20|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenN29FévrierQuatreAns:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenN29FévrierQuatreAns:
+  # Cas d'essai synthétique (Article L2343-18) : Institution 29 février 2028, terme 29 février 2032, limite 29 août 2032.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-02-29|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-08-29|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-02-29|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2032-08-29|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenComitéRemplacé:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenComitéRemplacé:
+  # Cas d'essai synthétique (Article L2343-18) : Comité renouvelé ou remplacé : ne demeure plus en fonction.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-09|
+  définition cas.comite_renouvele_ou_remplace égal à vrai
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (faux))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenConvocationAvantTerme:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenConvocationAvantTerme:
+  # Cas d'essai synthétique (Article L2343-18) : Convocation avant même le terme de quatre ans : dans le délai de six mois qui suit.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2031-01-01|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenNégociationConvoquéeDansLeDélai:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenNégociationConvoquéeDansLeDélai:
+  # Cas d'essai synthétique (Article L2343-18) : Quatre ans après le 10 janvier 2020 sont le 10 janvier 2024 ; six mois mènent au 10 juillet, et une convocation le 9 juillet est dans le délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2020-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2024-07-09|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2024-01-10|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2024-07-10|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenRenouvellementEtBorneIncluse:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenRenouvellementEtBorneIncluse:
+  # Cas d'essai synthétique (Article L2343-18) : Au terme du délai de six mois, la convocation respecte la borne quand le jour anniversaire est inclus ; le groupe spécial n'est pas formé si le comité choisit le renouvellement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixRenouvellement
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-10|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2032-07-10|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialNonForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneVeilleAnniversaire:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenBorneVeilleAnniversaire:
+  # Cas d'essai synthétique (Article L2343-18) : Avec la borne fixée à la veille, la date limite est le 9 juillet et une convocation le 10 juillet est hors délai.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2032-07-10|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneLaVeilleDuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2032-07-09|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationHorsDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenConvocationAbsenteChoixIndécis:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenConvocationAbsenteChoixIndécis:
+  # Cas d'essai synthétique (Article L2343-18) : Sans convocation, l'issue indique qu'elle n'a pas été faite ; le choix du comité non tranché laisse la formation du groupe spécial à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-01-10|
+  définition cas.appréciation_choix_du_comite égal à ChoixNonTranche
+  définition cas.convocation_reunion égal à faux
+  définition cas.date_convocation_reunion égal à Absent
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Absent
+  définition cas.appréciation_borne_du_delai égal à Absent
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-01-10|))
+  assertion (cas.date_limite_de_convocation = (Absent))
+  assertion (cas.convocation_dans_le_delai = (ConvocationNonFaite))
+  assertion (cas.groupe_special_de_negociation_forme = (FormationGroupeSpecialAQualifier))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenMoisSansQuantièmeClampé:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenMoisSansQuantièmeClampé:
+  # Cas d'essai synthétique (Article L2343-18) : L'institution le 31 août 2028 donne le terme du 31 août 2032 ; six mois plus tard le clampage donne le 28 février 2033.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-02-28|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu ClampageFinDeMois
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2033-02-28|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+#[test]
+déclaration champ d'application TestRenouvellementComiteEntrepriseEuropeenMoisSansQuantièmeReporté:
+  cas champ d'application RenouvellementComiteEntrepriseEuropeen
+
+champ d'application TestRenouvellementComiteEntrepriseEuropeenMoisSansQuantièmeReporté:
+  # Cas d'essai synthétique (Article L2343-18) : Avec le report du jour excédentaire, les trois jours manquant à février conduisent au 3 mars 2033.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.date_institution_comite égal à |2028-08-31|
+  définition cas.appréciation_choix_du_comite égal à ChoixNegociation
+  définition cas.convocation_reunion égal à vrai
+  définition cas.date_convocation_reunion égal à Présent contenu |2033-03-03|
+  définition cas.comite_renouvele_ou_remplace égal à faux
+  définition cas.appréciation_mode_ajout_de_mois égal à Présent contenu ReportDuJourExcedent
+  définition cas.appréciation_borne_du_delai égal à Présent contenu BorneAuJourAnniversaire
+  assertion (cas.terme_de_quatre_ans = (Présent contenu |2032-08-31|))
+  assertion (cas.date_limite_de_convocation = (Présent contenu |2033-03-03|))
+  assertion (cas.convocation_dans_le_delai = (ConvocationDansLeDelai))
+  assertion (cas.groupe_special_de_negociation_forme = (GroupeSpecialForme))
+  assertion (cas.comite_demeure_en_fonction = (vrai))
+
+```

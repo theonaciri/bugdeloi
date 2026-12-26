@@ -1,0 +1,426 @@
+#### Article L7124-8|LEGIARTI000006904642
+
+Durant les périodes scolaires, l'emploi d'un enfant scolarisé exerçant l'activité de mannequin et la sélection préalable en vue de cette activité ne peuvent être autorisés que les jours de repos hebdomadaire autres que le dimanche.
+
+Interface `JoursDAutorisationMannequinEnfantL7124_8@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération JoursDAutorisationMannequinEnfantL7124_8Activité:
+  -- EmploiMannequin
+  -- SélectionPréalable
+  -- AutreActivité
+
+déclaration énumération JoursDAutorisationMannequinEnfantL7124_8Jour:
+  -- Lundi
+  -- Mardi
+  -- Mercredi
+  -- Jeudi
+  -- Vendredi
+  -- Samedi
+  -- Dimanche
+
+déclaration énumération JoursDAutorisationMannequinEnfantL7124_8Décision:
+  -- JourAutorisable
+  -- JourNonAutorisable
+  -- HorsChamp
+  -- DécisionÀQualifier
+
+déclaration champ d'application JoursDAutorisationMannequinEnfantL7124_8:
+  entrée date_d_application contenu date
+  entrée activité contenu JoursDAutorisationMannequinEnfantL7124_8Activité
+  entrée enfant_scolarisé contenu booléen
+  entrée jour_en_période_scolaire contenu booléen
+  entrée jour_de_l_activité contenu JoursDAutorisationMannequinEnfantL7124_8Jour
+  entrée jours_sans_école contenu optionnel de liste de JoursDAutorisationMannequinEnfantL7124_8Jour
+  entrée jours_de_repos_hebdomadaire contenu optionnel de liste de JoursDAutorisationMannequinEnfantL7124_8Jour
+  entrée appréciation_repos_hebdomadaire_est_scolaire contenu optionnel de booléen
+  résultat décision_d_autorisation contenu JoursDAutorisationMannequinEnfantL7124_8Décision
+  interne valeur_lecture_scolaire contenu JoursDAutorisationMannequinEnfantL7124_8Décision
+  interne valeur_lecture_salarié contenu JoursDAutorisationMannequinEnfantL7124_8Décision
+
+champ d'application JoursDAutorisationMannequinEnfantL7124_8:
+  # Article L7124-8, LEGIARTI000006904642 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L7124-8, A1 : Lecture scolaire : jour sans école autre que le dimanche.
+  définition valeur_lecture_scolaire égal à
+    si jour_de_l_activité = Dimanche alors JourNonAutorisable
+    sinon selon jours_sans_école sous forme
+    -- Présent contenu jours : (si existe j parmi jours tel que j = jour_de_l_activité alors JourAutorisable sinon JourNonAutorisable)
+    -- Absent : DécisionÀQualifier
+
+  # Article L7124-8, A1 : Lecture repos du salarié : jour de repos hebdomadaire autre que le dimanche.
+  définition valeur_lecture_salarié égal à
+    si jour_de_l_activité = Dimanche alors JourNonAutorisable
+    sinon selon jours_de_repos_hebdomadaire sous forme
+    -- Présent contenu jours : (si existe j parmi jours tel que j = jour_de_l_activité alors JourAutorisable sinon JourNonAutorisable)
+    -- Absent : DécisionÀQualifier
+
+  # Article L7124-8, A1 : Durant les périodes scolaires, emploi et sélection préalable d'un enfant scolarisé mannequin autorisables seulement les jours de repos hebdomadaire autres que le dimanche ; hors champ sinon, lectures concordantes ou choisie décident, divergence ou inconnu …
+  définition décision_d_autorisation égal à
+    si activité = AutreActivité ou non enfant_scolarisé ou non jour_en_période_scolaire alors HorsChamp
+    sinon si appréciation_repos_hebdomadaire_est_scolaire = Présent contenu vrai alors valeur_lecture_scolaire
+    sinon si appréciation_repos_hebdomadaire_est_scolaire = Présent contenu faux alors valeur_lecture_salarié
+    sinon si valeur_lecture_scolaire = valeur_lecture_salarié alors valeur_lecture_scolaire
+    sinon DécisionÀQualifier
+```
+
+```catala
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8MercrediLectureScolaire:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8MercrediLectureScolaire:
+  # Cas d'essai synthétique (Article L7124-8) : Mercredi sans école, lecture scolaire retenue : autorisable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi; Samedi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu vrai
+  assertion (cas.décision_d_autorisation = (JourAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8MercrediLectureSalarié:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8MercrediLectureSalarié:
+  # Cas d'essai synthétique (Article L7124-8) : Mercredi non repos du salarié : non autorisable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi; Samedi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu faux
+  assertion (cas.décision_d_autorisation = (JourNonAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8MercrediSansChoix:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8MercrediSansChoix:
+  # Cas d'essai synthétique (Article L7124-8) : Lectures divergentes sans appréciation : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi; Samedi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (DécisionÀQualifier))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8DimancheConcordance:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8DimancheConcordance:
+  # Cas d'essai synthétique (Article L7124-8) : Dimanche exclu sous les deux lectures, même listé : non autorisable sans choix.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Dimanche
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi; Samedi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (JourNonAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8SamediConcordanceAutorisable:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8SamediConcordanceAutorisable:
+  # Cas d'essai synthétique (Article L7124-8) : Samedi repos dans les deux listes : autorisable sans choix.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à SélectionPréalable
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Samedi
+  définition cas.jours_sans_école égal à Présent contenu [Samedi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Samedi; Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (JourAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8LundiConcordanceNon:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8LundiConcordanceNon:
+  # Cas d'essai synthétique (Article L7124-8) : Lundi dans aucune liste : non autorisable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Lundi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (JourNonAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AutreActivitéHorsChamp:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AutreActivitéHorsChamp:
+  # Cas d'essai synthétique (Article L7124-8) : Autre activité : hors champ, jamais autorisable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à AutreActivité
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Samedi
+  définition cas.jours_sans_école égal à Présent contenu [Samedi]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Samedi]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8EnfantNonScolarisé:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8EnfantNonScolarisé:
+  # Cas d'essai synthétique (Article L7124-8) : Enfant non scolarisé : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à faux
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Samedi
+  définition cas.jours_sans_école égal à Présent contenu [Samedi]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Samedi]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8HorsPériodeScolaire:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8HorsPériodeScolaire:
+  # Cas d'essai synthétique (Article L7124-8) : Hors période scolaire : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à faux
+  définition cas.jour_de_l_activité égal à Samedi
+  définition cas.jours_sans_école égal à Présent contenu [Samedi]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Samedi]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8ListeScolaireInconnueLectureScolaire:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8ListeScolaireInconnueLectureScolaire:
+  # Cas d'essai synthétique (Article L7124-8) : Liste inconnue et lecture scolaire retenue : à qualifier, inconnu ne vaut pas vide.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Samedi
+  définition cas.jours_sans_école égal à Absent
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Samedi]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu vrai
+  assertion (cas.décision_d_autorisation = (DécisionÀQualifier))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8ListeVideLectureScolaire:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8ListeVideLectureScolaire:
+  # Cas d'essai synthétique (Article L7124-8) : Liste vide connue : aucun jour de repos, non autorisable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Samedi
+  définition cas.jours_sans_école égal à Présent contenu []
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Samedi]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu vrai
+  assertion (cas.décision_d_autorisation = (JourNonAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8DimancheListeInconnue:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8DimancheListeInconnue:
+  # Cas d'essai synthétique (Article L7124-8) : Dimanche exclu même si la liste est inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Dimanche
+  définition cas.jours_sans_école égal à Absent
+  définition cas.jours_de_repos_hebdomadaire égal à Absent
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (JourNonAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8UneLectureInconnueAutreAutorisable:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8UneLectureInconnueAutreAutorisable:
+  # Cas d'essai synthétique (Article L7124-8) : Scolaire inconnue, salarié autorisable, sans choix : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Samedi
+  définition cas.jours_sans_école égal à Absent
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Samedi]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (DécisionÀQualifier))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8SélectionPréalableMercrediScolaire:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8SélectionPréalableMercrediScolaire:
+  # Cas d'essai synthétique (Article L7124-8) : Sélection préalable visée comme l'emploi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à SélectionPréalable
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu vrai
+  assertion (cas.décision_d_autorisation = (JourAutorisable))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleLectureScolaireMercrediAutorisable:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleLectureScolaireMercrediAutorisable:
+  # Cas d'essai synthétique (Article L7124-8) : Mercredi, jour sans école mais pas repos du salarié ; lecture scolaire retenue : le jour est autorisable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi; Samedi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu vrai
+  assertion (cas.décision_d_autorisation = (JourAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleLectureSalarieMercrediNonAutorisable:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleLectureSalarieMercrediNonAutorisable:
+  # Cas d'essai synthétique (Article L7124-8) : Même jour, lecture du repos du salarié retenue : le mercredi n'est pas un jour de repos, donc non autorisable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi; Samedi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu faux
+  assertion (cas.décision_d_autorisation = (JourNonAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleMercrediSansAppreciationAQualifier:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleMercrediSansAppreciationAQualifier:
+  # Cas d'essai synthétique (Article L7124-8) : Sans appréciation, les deux lectures divergent sur le mercredi : la décision reste à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi; Samedi; Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (DécisionÀQualifier))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleDimancheToujoursExclu:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleDimancheToujoursExclu:
+  # Cas d'essai synthétique (Article L7124-8) : Dimanche, même listé comme jour sans école et repos : toujours non autorisable, quelle que soit la lecture.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Dimanche
+  définition cas.jours_sans_école égal à Présent contenu [Dimanche]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (JourNonAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleListeVideNonAutorisable:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleListeVideNonAutorisable:
+  # Cas d'essai synthétique (Article L7124-8) : Une liste vide signifie aucun jour de repos identifié (et non inconnu) : le mercredi n'est pas autorisé par les deux lectures.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu []
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu []
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Absent
+  assertion (cas.décision_d_autorisation = (JourNonAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleListeInconnueLectureConnue:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleListeInconnueLectureConnue:
+  # Cas d'essai synthétique (Article L7124-8) : Liste scolaire inconnue, lecture du salarié retenue et connue : seule la lecture connue compte, le mercredi repos du salarié est autorisé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Absent
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Mercredi]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu faux
+  assertion (cas.décision_d_autorisation = (JourAutorisable))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleHorsPeriodeScolaire:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleHorsPeriodeScolaire:
+  # Cas d'essai synthétique (Article L7124-8) : Hors période scolaire : l'article ne s'applique pas, même pour un mercredi non repos.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à EmploiMannequin
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à faux
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Dimanche]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu vrai
+  assertion (cas.décision_d_autorisation = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleAutreActiviteHorsChamp:
+  cas champ d'application JoursDAutorisationMannequinEnfantL7124_8
+
+champ d'application TestJoursDAutorisationMannequinEnfantL7124_8AveugleAutreActiviteHorsChamp:
+  # Cas d'essai synthétique (Article L7124-8) : Activité autre que l'emploi mannequin ou la sélection préalable : l'article ne s'applique pas.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.activité égal à AutreActivité
+  définition cas.enfant_scolarisé égal à vrai
+  définition cas.jour_en_période_scolaire égal à vrai
+  définition cas.jour_de_l_activité égal à Mercredi
+  définition cas.jours_sans_école égal à Présent contenu [Mercredi]
+  définition cas.jours_de_repos_hebdomadaire égal à Présent contenu [Mercredi]
+  définition cas.appréciation_repos_hebdomadaire_est_scolaire égal à Présent contenu vrai
+  assertion (cas.décision_d_autorisation = (HorsChamp))
+
+```

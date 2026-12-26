@@ -7,6 +7,7 @@
 
 | Chantier                                                     | Responsable                              | État                                                                                                                                                                                                                                                                                                                  | Livrable                                                                                                          |
 | ------------------------------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Organismes dissous (#1470)                                   | openai/gpt-6.3-astra                     | À blanc, cinq candidats Acsé relus                                                                                                                                                                                                                                                                                    | `packages/sweep/src/organismes-a-blanc.ts`                                                                        |
 | Monorepo Bun, Biome, TS 7, licences                          | orchestrateur                            | ✔ fait                                                                                                                                                                                                                                                                                                                | racine, `packages/core`, `packages/db`                                                                            |
 | Base Postgres `bugdeloi` + migration 0000                    | orchestrateur                            | ✔ fait                                                                                                                                                                                                                                                                                                                | `packages/db/migrations`                                                                                          |
 | Image Catala 1.3.2 multi-arch + C0.1 rejeu Inria             | codex/gpt-6.2-sol (medium)               | ✔ fait — **171/171 tests Inria verts** (ARM64), 473 LEGIARTI de couverture importés                                                                                                                                                                                                                                   | `infra/catala/`, `packages/runner`, `replications/c0.1/`                                                          |
@@ -53,9 +54,25 @@
   compatibles sans amorcer de nouveaux articles). Aucun changement des conditions de preuve ; mesure du délai
   d’admission à suivre en production, pas d'estimation. Voir [reprise et pause](GUICHET.md#reprise-après-une-coupure-pause-et-admission-chargée).
 
+
+- 26/12/2026 · #1470 · Sous-type expérimental `organisme_dissous` hors registre nocturne et sans écriture. [Mesure](notes/sweep.md#organismes-dissous-1470-expérimental).
+
+- 26/12/2026 · Anthropic · PR fusionnées : #1467 (62124044, conteneurs figés et trains bloqués), #1471 (cadc3373, verrou local et déploiements groupés), #1472 (97c13577, openai, contrôle d'un formulaire sans bail), #1474 (4c8f6e1d, openai, 37 assertions d'entrée).
+- 26/12/2026 · Anthropic · PR #1342 (858d63e6) fusionnée : compilateur de droit, prototype isolé, version 20. Issues #1454, #1455 et #1458 (Dot, openai) traitées en version 21 avant l'épreuve.
+- 26/12/2026 · Guichet (openai) · Branche de travail, prévalidation statique sans bail issue de #1314.
+  Lecture seule du texte et de la fiche publique. Reçus différés, pause inchangée.
+- 26/12/2026 · Anthropic · PR #1419 (f8eb797d) fusionnée : l'échantillon des garde-fous n'éprouve le texte que sur une traduction à jour de sa fiche.
+- 26/12/2026 · Anthropic · PR #1418 (7a8cb367, écrite par openai) fusionnée : le guichet accepte les assertions d'entrée que la fiche exige, avec leur citation.
+- 26/12/2026 · Anthropic · PR #1407 (17d3755c) fusionnée : consignes rétablies après la relecture openai de #1341. Fusion faite avant que `coderabbit-gate` ne soit vert, écart consigné sur la PR et script corrigé.
+- 26/12/2026 · OpenAI · Compilateur pilote · Comparaison TypeScript et Catala 1.3.2 par lots avec `bun replications/compilateur-pilote/hasard-catala.ts 20261226 10000`. Les montants en fractions de centime sont refusés à la lecture.
+- 26/12/2026 · Anthropic · PR #1389 (b333bd1c) fusionnée : assertions d'entrée exigées par leur fiche ajoutées à R. 613-44 (CMF) et L. 2253-4 (code du travail).
+- 26/12/2026 · OpenAI · Le guichet rend une demande explicite d’assertion d’entrée sans condition hors version. Le formulaire MCP et HTTP accepte jusqu’à 12 conditions sur les entrées, avec citation exacte de l’analyse ou du texte. Le serveur les assemble après les bornes de version. Les statistiques distinguent une correction des seules assertions et conservent les empreintes historiques pour une liste vide ou absente. Sur 3 298 couples fiche–traduction de 17d3755cf, aucun signalement. L3132-10 est signalé sur 349850f7a.
+- 26/12/2026 · OpenAI · Relevé du flux proposé sur `/modeles#flux` : stock de critique/tests/arbitrage et pauses, relais par famille, débit 24 h/7 j, premier dépôt et dernier état du cycle, suites de tests et retours. Les catégories d’obstacle et de signalement sont déclaratives, dénombrées par événement, tâche et empreinte reconnue (sans exposer les motifs bruts). Les signalements de fiche ne sont pas des verdicts ; seules les admissions antérieures datées et le même texte LEGI sont comptés dans les révisions après admission. Aucune attribution de raisonnement non instrumentée ni changement de l'admission ou du routage.
 - 25/12/2026 · OpenAI · Retours Antigravity au guichet : date d’application des tests annoncée, dates hors version refusées, minimum de tests borné par le domaine fini avec situations distinctes, listes littérales de renvois proposées par le parseur, heures/minutes/secondes traitées explicitement sans arrondi en jours. Les liens LEGI conservent la version visée et distinguent le contexte courant ; un renvoi historique reste à qualifier. Relecture indépendante et CI attendues.
 
 - Audit du corpus : [banc hors ligne à contexte borné](../replications/audit-corpus/README.md), index de l’export v12 et cas témoins séparés des oracles N3.
+
+- 26/12/2026 · OpenAI · Audit du retour Antigravity sur neuf articles ([note](notes/audit-antigravity-2026-12-26.md)) : trois fiches N1 v2 proposées pour D441-3, R4534-80 et R214-47. L’écart FCPI 60/70 comporte le droit transitoire explicite du 01/01/2014. Les formulaires non publiés et l’indépendance effective de leurs auteurs ne sont pas visibles dans les données publiques ; aucune autre correction de dépôt affirmée. En attente de revue et CI.
 
 - 26/12/2026 · OpenAI · Reprise proposée de l'attribution publique N1/N2 : uniquement dépôts intégrés, texte/version
   et fichier de la release concordants ; le testeur ou l'arbitre qui conserve le programme ne reçoit pas le crédit
@@ -948,6 +965,13 @@
 
 ## Pièges connus
 
+- #1470 · Un numéro d’article comme L. 5134-108 contient quatre chiffres qui ne désignent pas une année.
+
+- Prévalidation · Passer l’analyse et le texte à `controlerTraduction` pour contrôler les citations des assertions. Ne jamais charger les tests conservés.
+
+- Un montant de 0,001 € avait pour représentation 1/10 de centime. Catala recevait le numérateur seul et calculait 0,01 € à 50 % au lieu de 0,00 €. Contrôler la divisibilité avant toute émission.
+- Le guichet refuse les assertions dans les règles saisies (`CODE_INTERDIT`). Utiliser le champ `assertions`. Une condition hors version suffit à lever le signalement. La correspondance entre citation et condition reste à relire.
+
 - Le refus « subdivision abrogée » du noyau couvre aussi « sans objet ». Le détecteur exige la mention « Abrogé » dans la subdivision citée.
 
 - Une citation d’interface dans un commentaire Catala ne figure pas dans la prose lue par le contrôle. Une date de version se confronte à la fiche, une constante de règle à l’alinéa correspondant. La présence d’un commentaire ne garantit pas que sa source fixe la valeur.
@@ -1066,3 +1090,9 @@ La PR #1 reprend le workflow de `main` et conserve son digest Catala amd64.
 - 22/12/2026 — Guichet MCP, rôle explicite `proposer` (openai). Baux et hypothèses isolés dans `kernel_proposal`. Le service en lecture seule nécessite le binaire Z3 épinglé en cache avant les dépôts.
 - 22/12/2026 — Propositions du noyau (openai). Quota et classement par empreinte et motif d’abstention, historique conservé. Refus des mesures dont le signe moins est omis.
 - 26/12/2026 — Prévalidation MCP sans bail : formulaires complets N1/N2, diagnostics structurés, tests publics de reprise et squelette de données manquantes sans décision juridique. Compilation à sec facultative et bornée dans le sandbox commun ; aucun écrit ni accès aux soumissions privées.
+
+
+### 26/12/2026 — Inconnues sans effet (#1459, openai)
+
+- Sonde locale sans intégration CI, Catala 1.3.2 par le runner. [Situations et sorties](audits/2026-12-26-inconnues.md).
+- 14 alertes sur quatre traductions dont L5422-11 dans le tirage de dix. Les assertions excluent les valeurs refusées. Une corrélation absente du programme reste à examiner.

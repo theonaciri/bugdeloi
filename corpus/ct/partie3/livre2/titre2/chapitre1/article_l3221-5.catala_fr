@@ -1,0 +1,411 @@
+#### Article L3221-5|LEGIARTI000006902821
+
+Les disparités de rémunération entre les établissements d'une même entreprise ne peuvent pas, pour un même travail ou pour un travail de valeur égale, être fondées sur l'appartenance des salariés de ces établissements à l'un ou l'autre sexe.
+
+Interface `EgaliteRemunerationEntreEtablissements@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération L3221_5ComparabilitéDesEmplois:
+  -- ComparabilitéÉtablie
+  -- ComparabilitéÉcartée
+  -- ComparabilitéÀQualifier
+
+déclaration énumération L3221_5FondementSexuel:
+  -- FondementSexuelÉtabli
+  -- FondementSexuelÉcarté
+  -- FondementSexuelÀQualifier
+
+déclaration énumération L3221_5Sort:
+  -- HorsChamp
+  -- DisparitéProhibée
+  -- DisparitéNonProhibéeParCetArticle
+  -- ÀQualifier
+  -- DonnéeInconnue
+
+déclaration champ d'application EgaliteRemunerationEntreEtablissements:
+  entrée date_d_application contenu date
+  entrée les_établissements_comparés_relèvent_de_la_même_entreprise contenu optionnel de booléen
+  entrée disparité_de_rémunération_entre_les_établissements_comparés contenu optionnel de booléen
+  entrée appréciation_même_travail_ou_travail_de_valeur_égale contenu L3221_5ComparabilitéDesEmplois
+  entrée appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe contenu L3221_5FondementSexuel
+  résultat qualification_de_la_disparité contenu L3221_5Sort
+  interne meme_entreprise_vrai contenu booléen
+  interne meme_entreprise_faux contenu booléen
+  interne disparite_vrai contenu booléen
+  interne disparite_faux contenu booléen
+  interne fait_absent contenu booléen
+
+champ d'application EgaliteRemunerationEntreEtablissements:
+  # Article L3221-5, LEGIARTI000006902821 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L3221-5, A1 : Même entreprise établie.
+  définition meme_entreprise_vrai égal à
+    (selon les_établissements_comparés_relèvent_de_la_même_entreprise sous forme -- Présent contenu b : b -- Absent : faux)
+
+  # Article L3221-5, A1 : Établissements d'entreprises différentes établis : hors champ.
+  définition meme_entreprise_faux égal à
+    (selon les_établissements_comparés_relèvent_de_la_même_entreprise sous forme -- Présent contenu b : non b -- Absent : faux)
+
+  # Article L3221-5, A1 : Disparité de rémunération constatée.
+  définition disparite_vrai égal à
+    (selon disparité_de_rémunération_entre_les_établissements_comparés sous forme -- Présent contenu b : b -- Absent : faux)
+
+  # Article L3221-5, A1 : Absence de disparité établie : hors champ.
+  définition disparite_faux égal à
+    (selon disparité_de_rémunération_entre_les_établissements_comparés sous forme -- Présent contenu b : non b -- Absent : faux)
+
+  # Article L3221-5, A1 : Un fait matériel absent est inconnu, jamais faux.
+  définition fait_absent égal à
+    ((selon les_établissements_comparés_relèvent_de_la_même_entreprise sous forme -- Présent contenu b : faux -- Absent : vrai) ou (selon disparité_de_rémunération_entre_les_établissements_comparés sous forme -- Présent contenu b : faux -- Absent : vrai))
+
+  # Article L3221-5, A1 : Ordre : hors champ si un fait est faux ou comparabilité écartée ; non prohibée par cet article si fondement sexuel écarté ; prohibée si faits vrais et appréciations établies ; donnée inconnue si un fait manque ; sinon à qualifier.
+  définition qualification_de_la_disparité égal à
+    (si (meme_entreprise_faux ou disparite_faux ou appréciation_même_travail_ou_travail_de_valeur_égale = L3221_5ComparabilitéDesEmplois.ComparabilitéÉcartée) alors L3221_5Sort.HorsChamp sinon si appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe = L3221_5FondementSexuel.FondementSexuelÉcarté alors L3221_5Sort.DisparitéNonProhibéeParCetArticle sinon si (meme_entreprise_vrai et disparite_vrai et appréciation_même_travail_ou_travail_de_valeur_égale = L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie et appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe = L3221_5FondementSexuel.FondementSexuelÉtabli) alors L3221_5Sort.DisparitéProhibée sinon si fait_absent alors L3221_5Sort.DonnéeInconnue sinon L3221_5Sort.ÀQualifier)
+```
+
+```catala
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsProhibée:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsProhibée:
+  # Cas d'essai synthétique (Article L3221-5) : Même entreprise, disparité, travail comparable, fondement sexuel établi : prohibée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.DisparitéProhibée))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsFondementÉcarté:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsFondementÉcarté:
+  # Cas d'essai synthétique (Article L3221-5) : Fondement sexuel écarté : non prohibée par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉcarté
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.DisparitéNonProhibéeParCetArticle))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsFondementÀQualifier:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsFondementÀQualifier:
+  # Cas d'essai synthétique (Article L3221-5) : Fondement à qualifier : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÀQualifier
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.ÀQualifier))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÉcartée:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÉcartée:
+  # Cas d'essai synthétique (Article L3221-5) : Emplois non comparables : hors champ même fondement établi.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉcartée
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÉcartéeFondementÉcarté:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÉcartéeFondementÉcarté:
+  # Cas d'essai synthétique (Article L3221-5) : Comparabilité écartée prime : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉcartée
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉcarté
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÀQualifierFondementÉtabli:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÀQualifierFondementÉtabli:
+  # Cas d'essai synthétique (Article L3221-5) : Comparabilité à qualifier : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÀQualifier
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.ÀQualifier))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÀQualifierFondementÉcarté:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÀQualifierFondementÉcarté:
+  # Cas d'essai synthétique (Article L3221-5) : Fondement écarté décide malgré comparabilité à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÀQualifier
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉcarté
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.DisparitéNonProhibéeParCetArticle))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsDeuxÀQualifier:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsDeuxÀQualifier:
+  # Cas d'essai synthétique (Article L3221-5) : Deux appréciations à qualifier : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÀQualifier
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÀQualifier
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.ÀQualifier))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsEntreprisesDifférentes:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsEntreprisesDifférentes:
+  # Cas d'essai synthétique (Article L3221-5) : Établissements d'entreprises différentes : hors champ quelles que soient les appréciations.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu faux
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsPasDeDisparité:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsPasDeDisparité:
+  # Cas d'essai synthétique (Article L3221-5) : Aucune disparité : hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu faux
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsFaitFauxEtAppréciationsInconnues:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsFaitFauxEtAppréciationsInconnues:
+  # Cas d'essai synthétique (Article L3221-5) : Un fait faux décide même appréciations à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu faux
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Absent
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÀQualifier
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÀQualifier
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsMêmeEntrepriseInconnue:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsMêmeEntrepriseInconnue:
+  # Cas d'essai synthétique (Article L3221-5) : Fait absent : donnée inconnue, jamais hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Absent
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsDisparitéInconnue:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsDisparitéInconnue:
+  # Cas d'essai synthétique (Article L3221-5) : Disparité absente : donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Absent
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsFaitInconnuEtÀQualifier:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsFaitInconnuEtÀQualifier:
+  # Cas d'essai synthétique (Article L3221-5) : Donnée inconnue prime sur appréciation à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Absent
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÀQualifier
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÀQualifier
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsFondementÉcartéFaitInconnu:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsFondementÉcartéFaitInconnu:
+  # Cas d'essai synthétique (Article L3221-5) : Fondement écarté prime sur donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Absent
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉcarté
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.DisparitéNonProhibéeParCetArticle))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÉcartéeFaitInconnu:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsComparabilitéÉcartéeFaitInconnu:
+  # Cas d'essai synthétique (Article L3221-5) : Comparabilité écartée prime sur donnée inconnue.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Absent
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Absent
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à L3221_5ComparabilitéDesEmplois.ComparabilitéÉcartée
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à L3221_5FondementSexuel.FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (L3221_5Sort.HorsChamp))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleDispariteProhibeeCasCourant:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleDispariteProhibeeCasCourant:
+  # Cas d'essai synthétique (Article L3221-5) : Deux établissements d'une même entreprise, travail de valeur égale, disparité fondée sur le sexe : la prohibition s'applique.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (DisparitéProhibée))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleFondementSexuelEcarte:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleFondementSexuelEcarte:
+  # Cas d'essai synthétique (Article L3221-5) : Les mêmes faits, mais le lien avec le sexe est écarté : la prohibition de cet article n'est pas établie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉcarté
+  assertion (cas.qualification_de_la_disparité = (DisparitéNonProhibéeParCetArticle))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleComparabiliteEcarteeHorsChamp:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleComparabiliteEcarteeHorsChamp:
+  # Cas d'essai synthétique (Article L3221-5) : Un travail de valeur différente n'est pas couvert par l'égalité de l'article : hors champ, quel que soit le fondement.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÉcartée
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleEtablissementsDeEntreprisesDifferentes:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleEtablissementsDeEntreprisesDifferentes:
+  # Cas d'essai synthétique (Article L3221-5) : Le texte ne vise que les établissements d'une même entreprise : entreprises différentes, hors champ, même si tout le reste est réuni.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu faux
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveuglePasDeDispariteConstatee:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveuglePasDeDispariteConstatee:
+  # Cas d'essai synthétique (Article L3221-5) : Aucune disparité constatée : rien à prohiber, hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu faux
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleMemeEntrepriseInconnue:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleMemeEntrepriseInconnue:
+  # Cas d'essai synthétique (Article L3221-5) : Le lien d'entreprise n'est pas connu : la donnée manque, la qualification n'est pas tranchée à tort en prohibition ni en hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Absent
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleDispariteInconnueComparabiliteAQualifier:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleDispariteInconnueComparabiliteAQualifier:
+  # Cas d'essai synthétique (Article L3221-5) : Une disparité inconnue l'emporte sur une comparabilité à qualifier : donnée manquante, pas à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Absent
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÀQualifier
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (DonnéeInconnue))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleComparabiliteAQualifierFondementEtabli:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleComparabiliteAQualifierFondementEtabli:
+  # Cas d'essai synthétique (Article L3221-5) : Comparabilité non tranchée, fondement établi, faits connus : la qualification reste à qualifier, ni prohibée ni hors champ.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu vrai
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÀQualifier
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (ÀQualifier))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleFaitFauxLEmporteSurInconnu:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleFaitFauxLEmporteSurInconnu:
+  # Cas d'essai synthétique (Article L3221-5) : Un fait faux l'emporte sur une donnée inconnue : hors champ, sans attendre la disparité.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Présent contenu faux
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Absent
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉtabli
+  assertion (cas.qualification_de_la_disparité = (HorsChamp))
+
+#[test]
+déclaration champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleFondementEcarteLEmporteSurInconnu:
+  cas champ d'application EgaliteRemunerationEntreEtablissements
+
+champ d'application TestEgaliteRemunerationEntreEtablissementsAveugleFondementEcarteLEmporteSurInconnu:
+  # Cas d'essai synthétique (Article L3221-5) : Un fondement sexuel écarté l'emporte sur une entreprise inconnue : la prohibition n'est pas établie par cet article.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.les_établissements_comparés_relèvent_de_la_même_entreprise égal à Absent
+  définition cas.disparité_de_rémunération_entre_les_établissements_comparés égal à Présent contenu vrai
+  définition cas.appréciation_même_travail_ou_travail_de_valeur_égale égal à ComparabilitéÉtablie
+  définition cas.appréciation_disparité_fondée_sur_l_appartenance_à_un_sexe égal à FondementSexuelÉcarté
+  assertion (cas.qualification_de_la_disparité = (DisparitéNonProhibéeParCetArticle))
+
+```
