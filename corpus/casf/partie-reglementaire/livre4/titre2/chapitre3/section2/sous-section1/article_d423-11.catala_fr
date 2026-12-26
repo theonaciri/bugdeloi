@@ -1,0 +1,199 @@
+#### Article D423-11|LEGIARTI000018261005
+
+Il peut être dérogé aux dispositions de l'article L. 423-21 afin d'assurer l'accueil d'un mineur sans interruption pendant deux ou plusieurs jours consécutifs, pour des motifs liés à l'indisponibilité du ou des parents du fait de leur travail ou de leur état de santé.
+
+Interface `AccueilContinuMineurD423_11@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration énumération MotifIndisponibilitéParents:
+  -- Travail
+  -- ÉtatDeSanté
+  -- AutreMotif
+
+déclaration champ d'application AccueilContinuMineurD423_11:
+  entrée date_d_application contenu date
+  entrée accueil_sans_interruption contenu booléen
+  entrée nombre_de_jours_consécutifs_d_accueil contenu entier
+  entrée motif_de_l_indisponibilité contenu MotifIndisponibilitéParents
+  résultat dérogation_envisageable contenu booléen
+  interne motif_admis contenu booléen
+
+champ d'application AccueilContinuMineurD423_11:
+  # Article D423-11, LEGIARTI000018261005 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article D423-11, A1 : Le motif admis est l'indisponibilité des parents du fait de leur travail ou de leur état de santé ; tout autre motif est exclu.
+  définition motif_admis égal à
+    selon motif_de_l_indisponibilité sous forme
+    -- Travail : vrai
+    -- ÉtatDeSanté : vrai
+    -- AutreMotif : faux
+
+  # Article D423-11, A1 : La dérogation à L. 423-21 est envisageable seulement si l'accueil du mineur est sans interruption pendant deux ou plusieurs jours consécutifs, pour un motif admis ; le texte dit « il peut être dérogé », il n'accorde pas la dérogation.
+  définition dérogation_envisageable égal à
+    accueil_sans_interruption et nombre_de_jours_consécutifs_d_accueil >= 2 et motif_admis
+```
+
+```catala
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11DeuxJoursTravail:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11DeuxJoursTravail:
+  # Cas d'essai synthétique (Article D423-11) : Borne incluse : deux jours consécutifs sans interruption, parents indisponibles du fait de leur travail, la dérogation est envisageable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 2
+  définition cas.motif_de_l_indisponibilité égal à Travail
+  assertion (cas.dérogation_envisageable = (vrai))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11TroisJoursSante:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11TroisJoursSante:
+  # Cas d'essai synthétique (Article D423-11) : Plusieurs jours consécutifs sans interruption pour état de santé des parents : dérogation envisageable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 3
+  définition cas.motif_de_l_indisponibilité égal à ÉtatDeSanté
+  assertion (cas.dérogation_envisageable = (vrai))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11UnSeulJour:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11UnSeulJour:
+  # Cas d'essai synthétique (Article D423-11) : Juste avant la borne : un seul jour, même sans interruption et pour le travail, ne remplit pas « deux ou plusieurs jours consécutifs ».
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 1
+  définition cas.motif_de_l_indisponibilité égal à Travail
+  assertion (cas.dérogation_envisageable = (faux))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11ZeroJour:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11ZeroJour:
+  # Cas d'essai synthétique (Article D423-11) : Aucun jour d'accueil : la condition de durée n'est pas remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 0
+  définition cas.motif_de_l_indisponibilité égal à ÉtatDeSanté
+  assertion (cas.dérogation_envisageable = (faux))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11AccueilInterrompu:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11AccueilInterrompu:
+  # Cas d'essai synthétique (Article D423-11) : Cas négatif : cinq jours mais avec interruption, l'accueil n'est pas « sans interruption », dérogation non envisageable malgré le motif travail.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à faux
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 5
+  définition cas.motif_de_l_indisponibilité égal à Travail
+  assertion (cas.dérogation_envisageable = (faux))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11AutreMotif:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11AutreMotif:
+  # Cas d'essai synthétique (Article D423-11) : Cas négatif : quatre jours sans interruption mais motif autre que travail ou état de santé, exclu par le texte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 4
+  définition cas.motif_de_l_indisponibilité égal à AutreMotif
+  assertion (cas.dérogation_envisageable = (faux))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11ToutesConditionsFausses:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11ToutesConditionsFausses:
+  # Cas d'essai synthétique (Article D423-11) : Accueil interrompu, un jour, autre motif : aucune condition n'est remplie.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à faux
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 1
+  définition cas.motif_de_l_indisponibilité égal à AutreMotif
+  assertion (cas.dérogation_envisageable = (faux))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11AveugleDeuxJoursTravailBorneBasse:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11AveugleDeuxJoursTravailBorneBasse:
+  # Cas d'essai synthétique (Article D423-11) : Accueil sans interruption sur deux jours, motif travail : seuil inclus, dérogation envisageable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 2
+  définition cas.motif_de_l_indisponibilité égal à Travail
+  assertion (cas.dérogation_envisageable = (vrai))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11AveugleUnJourJusteSousLeSeuil:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11AveugleUnJourJusteSousLeSeuil:
+  # Cas d'essai synthétique (Article D423-11) : Un seul jour, motif travail : en dessous du seuil de deux jours, pas de dérogation envisageable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 1
+  définition cas.motif_de_l_indisponibilité égal à Travail
+  assertion (cas.dérogation_envisageable = (faux))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11AveugleZéroJour:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11AveugleZéroJour:
+  # Cas d'essai synthétique (Article D423-11) : Aucun jour d'accueil : sous le seuil, pas de dérogation envisageable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 0
+  définition cas.motif_de_l_indisponibilité égal à Travail
+  assertion (cas.dérogation_envisageable = (faux))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11AveugleEtatDeSantePlusieursJours:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11AveugleEtatDeSantePlusieursJours:
+  # Cas d'essai synthétique (Article D423-11) : Accueil sans interruption sur cinq jours, motif état de santé : dérogation envisageable.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 5
+  définition cas.motif_de_l_indisponibilité égal à ÉtatDeSanté
+  assertion (cas.dérogation_envisageable = (vrai))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11AveugleAutreMotifExclu:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11AveugleAutreMotifExclu:
+  # Cas d'essai synthétique (Article D423-11) : Motif autre que le travail ou l'état de santé : exclu, même sur plusieurs jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à vrai
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 3
+  définition cas.motif_de_l_indisponibilité égal à AutreMotif
+  assertion (cas.dérogation_envisageable = (faux))
+
+#[test]
+déclaration champ d'application TestAccueilContinuMineurD423_11AveugleAccueilInterrompu:
+  cas champ d'application AccueilContinuMineurD423_11
+
+champ d'application TestAccueilContinuMineurD423_11AveugleAccueilInterrompu:
+  # Cas d'essai synthétique (Article D423-11) : Accueil interrompu : la condition d'accueil sans interruption n'est pas réunie, même avec un motif admis et plusieurs jours.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.accueil_sans_interruption égal à faux
+  définition cas.nombre_de_jours_consécutifs_d_accueil égal à 3
+  définition cas.motif_de_l_indisponibilité égal à Travail
+  assertion (cas.dérogation_envisageable = (faux))
+
+```
