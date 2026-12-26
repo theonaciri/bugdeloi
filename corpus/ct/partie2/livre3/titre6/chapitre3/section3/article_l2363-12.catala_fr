@@ -1,0 +1,198 @@
+#### Article L2363-12|LEGIARTI000018050413
+
+Dans le cas de la société coopérative européenne mentionnée à l'article L. 2363-11, les modalités de l'implication mentionnées au chapitre Ier du présent titre sont déterminées dans les conditions suivantes : 1° Au sein de la société coopérative européenne, l'information et la consultation sont régies par les titres Ier et II du présent livre et la participation est organisée, le cas échéant, selon les articles L. 225-27 à L. 225-34, L. 225-79 et L. 225-80 du code de commerce, à l'exception de la condition de territorialité mentionnée au premier alinéa de l'article L. 225-28. La répartition des sièges au conseil d'administration ou au conseil de surveillance est effectuée proportionnellement au nombre de salariés employés dans chaque Etat membre ; 2° Au sein des filiales et établissements de la société coopérative européenne, l'information et la consultation sont régies par les dispositions applicables dans l'Etat membre dans lequel ces filiales et établissements sont situés.
+
+Interface `ParticipationSCEL2363_12@v1`. Version applicable à compter du 2008-05-01, sans date de fin connue.
+
+```catala
+déclaration structure EffectifDansUnÉtatMembreL2363_12:
+  donnée nombre_de_salariés contenu entier
+
+déclaration énumération RépartitionDesSiègesL2363_12:
+  -- RépartitionExacte contenu liste de entier
+  -- RépartitionÀQualifier contenu liste de décimal
+  -- RépartitionIndéterminée
+
+déclaration champ d'application ParticipationSCEL2363_12:
+  entrée date_d_application contenu date
+  entrée nombre_de_sièges_au_conseil contenu entier
+  entrée effectifs_par_État_membre contenu liste de EffectifDansUnÉtatMembreL2363_12
+  résultat répartition_des_sièges contenu RépartitionDesSiègesL2363_12
+  interne total_des_effectifs contenu entier
+  interne parts_exactes contenu liste de décimal
+  interne toutes_parts_entières contenu booléen
+
+champ d'application ParticipationSCEL2363_12:
+  # Article L2363-12, LEGIARTI000018050413 : début de validité de la version.
+  assertion date_d_application >= |2008-05-01|
+
+  # Article L2363-12, A2.2 : Total des salariés employés dans l'ensemble des États membres.
+  définition total_des_effectifs égal à
+    somme entier de (transforme chaque e parmi effectifs_par_État_membre en e.nombre_de_salariés)
+
+  # Article L2363-12, A2.2 : Part proportionnelle exacte de chaque État membre : sièges multipliés par son effectif, divisés par le total, sans arrondi.
+  définition parts_exactes égal à
+    si total_des_effectifs = 0 alors []
+    sinon transforme chaque e parmi effectifs_par_État_membre en (décimal de nombre_de_sièges_au_conseil * décimal de e.nombre_de_salariés / décimal de total_des_effectifs)
+
+  # Article L2363-12, A2.2 : La répartition en sièges entiers n'est exacte que si chaque part proportionnelle est déjà entière.
+  définition toutes_parts_entières égal à
+    pour tout p parmi parts_exactes on a p = décimal de (entier de p)
+
+  # Article L2363-12, A2.2 : Total nul : proportion indéterminée. Parts entières : répartition exacte. Sinon parts exactes à qualifier, le texte ne fixant aucun arrondi.
+  définition répartition_des_sièges égal à
+    si total_des_effectifs = 0 alors RépartitionIndéterminée
+    sinon si toutes_parts_entières alors RépartitionExacte contenu (transforme chaque p parmi parts_exactes en entier de p)
+    sinon RépartitionÀQualifier contenu parts_exactes
+```
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12PartsEntières:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12PartsEntières:
+  # Cas d'essai synthétique (Article L2363-12) : 10 sièges, effectifs 50, 30, 20 sur 100 : parts 5, 3, 2 entières.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 10
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 50 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 30 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 20 }]
+  assertion (cas.répartition_des_sièges = (RépartitionExacte contenu [5; 3; 2]))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12ArrondiNonFixé:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12ArrondiNonFixé:
+  # Cas d'essai synthétique (Article L2363-12) : 5 sièges, effectifs 13, 8, 4 sur 25 : parts exactes 2,6, 1,6, 0,8 ; aucun arrondi n'est fixé par le texte, à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 5
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 13 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 8 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 4 }]
+  assertion (cas.répartition_des_sièges = (RépartitionÀQualifier contenu [2,6; 1,6; 0,8]))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12ListeVide:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12ListeVide:
+  # Cas d'essai synthétique (Article L2363-12) : Aucun effectif : total nul, proportion indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 5
+  définition cas.effectifs_par_État_membre égal à []
+  assertion (cas.répartition_des_sièges = (RépartitionIndéterminée))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12EffectifsTousNuls:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12EffectifsTousNuls:
+  # Cas d'essai synthétique (Article L2363-12) : Effectifs 0 et 0 : total nul, indéterminée malgré des États listés.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 5
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 0 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 0 }]
+  assertion (cas.répartition_des_sièges = (RépartitionIndéterminée))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12UnSeulÉtat:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12UnSeulÉtat:
+  # Cas d'essai synthétique (Article L2363-12) : 7 sièges, un seul État de 42 salariés : les 7 sièges.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 7
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 42 }]
+  assertion (cas.répartition_des_sièges = (RépartitionExacte contenu [7]))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12ÉtatSansSalarié:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12ÉtatSansSalarié:
+  # Cas d'essai synthétique (Article L2363-12) : 4 sièges, effectifs 10, 0, 10 : parts 2, 0, 2, l'État sans salarié n'a aucun siège.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 4
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 10 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 0 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 10 }]
+  assertion (cas.répartition_des_sièges = (RépartitionExacte contenu [2; 0; 2]))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12QuartsNonEntiers:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12QuartsNonEntiers:
+  # Cas d'essai synthétique (Article L2363-12) : 1 siège, effectifs 1 et 3 sur 4 : parts exactes 0,25 et 0,75, à qualifier sans arrondi inventé.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 1
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 1 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 3 }]
+  assertion (cas.répartition_des_sièges = (RépartitionÀQualifier contenu [0,25; 0,75]))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12AveuglePartsExactesEntières:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12AveuglePartsExactesEntières:
+  # Cas d'essai synthétique (Article L2363-12) : 6 sièges, effectifs 30, 20 et 10 (total 60) : parts exactes 3, 2 et 1, toutes entières : répartition exacte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 6
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 30 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 20 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 10 }]
+  assertion (cas.répartition_des_sièges = (RépartitionExacte contenu [3; 2; 1]))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12AveuglePartsNonEntières:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12AveuglePartsNonEntières:
+  # Cas d'essai synthétique (Article L2363-12) : 5 sièges, effectifs 13, 8 et 4 (total 25) : parts exactes 2,6 ; 1,6 ; 0,8. Le texte ne fixe pas d'arrondi : à qualifier, avec les parts exactes.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 5
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 13 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 8 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 4 }]
+  assertion (cas.répartition_des_sièges = (RépartitionÀQualifier contenu [2,6; 1,6; 0,8]))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12AveugleUnSeulÉtatMembre:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12AveugleUnSeulÉtatMembre:
+  # Cas d'essai synthétique (Article L2363-12) : 7 sièges, un seul État avec 12 salariés : la part est 7, entière : répartition exacte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 7
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 12 }]
+  assertion (cas.répartition_des_sièges = (RépartitionExacte contenu [7]))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12AveugleEffectifNulDansUnÉtat:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12AveugleEffectifNulDansUnÉtat:
+  # Cas d'essai synthétique (Article L2363-12) : 6 sièges, effectifs 30, 0 et 30 (total 60) : parts 3, 0 et 3, entières, zéro compris : répartition exacte.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 6
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 30 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 0 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 30 }]
+  assertion (cas.répartition_des_sièges = (RépartitionExacte contenu [3; 0; 3]))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12AveugleTotalDesEffectifsNul:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12AveugleTotalDesEffectifsNul:
+  # Cas d'essai synthétique (Article L2363-12) : Tous les effectifs sont nuls : la proportion n'est pas définie, répartition indéterminée.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 6
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 0 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 0 }]
+  assertion (cas.répartition_des_sièges = (RépartitionIndéterminée))
+
+#[test]
+déclaration champ d'application TestParticipationSCEL2363_12AveugleUnSiègeDeuxÉtatsÀPartMoitié:
+  cas champ d'application ParticipationSCEL2363_12
+
+champ d'application TestParticipationSCEL2363_12AveugleUnSiègeDeuxÉtatsÀPartMoitié:
+  # Cas d'essai synthétique (Article L2363-12) : 1 siège, deux États de 1 salarié chacun : parts 0,5 et 0,5, non entières : à qualifier.
+  définition cas.date_d_application égal à |2008-05-01|
+  définition cas.nombre_de_sièges_au_conseil égal à 1
+  définition cas.effectifs_par_État_membre égal à [EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 1 }; EffectifDansUnÉtatMembreL2363_12 { -- nombre_de_salariés: 1 }]
+  assertion (cas.répartition_des_sièges = (RépartitionÀQualifier contenu [0,5; 0,5]))
+
+```

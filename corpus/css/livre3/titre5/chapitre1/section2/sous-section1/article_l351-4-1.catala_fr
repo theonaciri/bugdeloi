@@ -1,0 +1,393 @@
+#### Article L351-4-1|LEGIARTI000017845585
+
+Les assurés sociaux élevant un enfant ouvrant droit, en vertu des premier et deuxième alinéas de l'article L. 541-1, à l'allocation d'éducation de l'enfant handicapé et à son complément ou, en lieu et place de ce dernier, de la prestation de compensation prévue par l'article L. 245-1 du code de l'action sociale et des familles bénéficient, sans préjudice, le cas échéant, de l'article L. 351-4, d'une majoration de leur durée d'assurance d'un trimestre par période d'éducation de trente mois dans la limite de huit trimestres.
+
+Interface `MajorationDuréeAssuranceEnfantHandicapé@v2`. Version applicable à compter du 2008-04-01, sans date de fin connue.
+
+```catala
+déclaration énumération DécomptePériodesMajoration:
+  -- PériodesComplètesSeulement
+  -- PériodeEnCoursComptée
+  -- LectureNonChoisie
+
+déclaration énumération MajorationTrimestres:
+  -- AucuneMajoration
+  -- Majoration contenu entier
+  -- MajorationÀQualifier
+
+déclaration champ d'application MajorationDuréeAssuranceEnfantHandicapé:
+  entrée date_d_application contenu date
+  entrée enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation contenu booléen
+  entrée durée_d_éducation contenu durée
+  entrée appréciation_décompte_des_périodes contenu DécomptePériodesMajoration
+  résultat majoration_en_trimestres contenu MajorationTrimestres
+  interne périodes_complètes contenu entier
+  interne tranche_incomplète contenu booléen
+
+champ d'application MajorationDuréeAssuranceEnfantHandicapé:
+  # Article L351-4-1, LEGIARTI000017845585 : début de validité de la version.
+  assertion date_d_application >= |2008-04-01|
+
+  # Article L351-4-1, A1 : Un trimestre de majoration par période d'éducation de trente mois, dans la limite de huit trimestres : on compte les tranches complètes de trente mois jusqu'à huit.
+  définition périodes_complètes égal à
+    (si durée_d_éducation >= 240 mois alors 8 sinon (si durée_d_éducation >= 210 mois alors 7 sinon (si durée_d_éducation >= 180 mois alors 6 sinon (si durée_d_éducation >= 150 mois alors 5 sinon (si durée_d_éducation >= 120 mois alors 4 sinon (si durée_d_éducation >= 90 mois alors 3 sinon (si durée_d_éducation >= 60 mois alors 2 sinon (si durée_d_éducation >= 30 mois alors 1 sinon 0))))))))
+
+  # Article L351-4-1, A1 : Une tranche incomplète reste quand la durée dépasse les périodes complètes de trente mois.
+  définition tranche_incomplète égal à
+    durée_d_éducation > (périodes_complètes * 30 mois)
+
+  # Article L351-4-1, A1 : Sans enfant ouvrant droit, aucune majoration ; sinon un trimestre par période de trente mois dans la limite de huit trimestres, le plafond s'appliquant avant la lecture de la tranche incomplète, qui reste à qualifier sans lecture choisie.
+  définition majoration_en_trimestres égal à
+    si non enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation alors AucuneMajoration
+    sinon (si périodes_complètes >= 8 alors Majoration contenu 8
+    sinon (si non tranche_incomplète alors Majoration contenu périodes_complètes
+    sinon (selon appréciation_décompte_des_périodes sous forme
+      -- PériodesComplètesSeulement : Majoration contenu périodes_complètes
+      # Article L351-4-1, A1 : Sans enfant ouvrant droit, aucune majoration ; sinon un trimestre par période de trente mois dans la limite de huit trimestres, le plafond s'appliquant avant la lecture de la tranche incomplète, qui reste à qualifier sans lecture choisie.
+      -- PériodeEnCoursComptée : Majoration contenu (périodes_complètes + 1)
+      -- LectureNonChoisie : MajorationÀQualifier)))
+```
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéPasDeDroit:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéPasDeDroit:
+  # Cas d'essai synthétique (Article L351-4-1) : Enfant n'ouvrant pas droit : aucune majoration même après dix ans d'éducation.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à faux
+  définition cas.durée_d_éducation égal à 120 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodesComplètesSeulement
+  assertion (cas.majoration_en_trimestres = (AucuneMajoration))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéDuréeNulle:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéDuréeNulle:
+  # Cas d'essai synthétique (Article L351-4-1) : Droit ouvert, durée nulle : majoration de zéro trimestre.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 0 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 0))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéTrenteMoisExacts:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéTrenteMoisExacts:
+  # Cas d'essai synthétique (Article L351-4-1) : Une période complète de trente mois : un trimestre, sans lecture nécessaire.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 30 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 1))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéSoixanteMois:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéSoixanteMois:
+  # Cas d'essai synthétique (Article L351-4-1) : Deux périodes complètes : deux trimestres.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 60 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodesComplètesSeulement
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 2))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéVingtNeufMoisComplètesSeulement:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéVingtNeufMoisComplètesSeulement:
+  # Cas d'essai synthétique (Article L351-4-1) : Vingt-neuf mois, lecture périodes complètes seulement : zéro trimestre.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 29 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodesComplètesSeulement
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 0))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéVingtNeufMoisEnCoursComptée:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéVingtNeufMoisEnCoursComptée:
+  # Cas d'essai synthétique (Article L351-4-1) : Vingt-neuf mois, période en cours comptée : un trimestre.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 29 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodeEnCoursComptée
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 1))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéVingtNeufMoisSansLecture:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéVingtNeufMoisSansLecture:
+  # Cas d'essai synthétique (Article L351-4-1) : Vingt-neuf mois sans lecture choisie : à qualifier.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 29 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (MajorationÀQualifier))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéQuaranteCinqMoisComplètes:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéQuaranteCinqMoisComplètes:
+  # Cas d'essai synthétique (Article L351-4-1) : Quarante-cinq mois, périodes complètes seulement : un trimestre.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 45 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodesComplètesSeulement
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 1))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéQuaranteCinqMoisEnCours:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéQuaranteCinqMoisEnCours:
+  # Cas d'essai synthétique (Article L351-4-1) : Quarante-cinq mois, période en cours comptée : deux trimestres.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 45 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodeEnCoursComptée
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 2))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéQuaranteCinqMoisSansLecture:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéQuaranteCinqMoisSansLecture:
+  # Cas d'essai synthétique (Article L351-4-1) : Quarante-cinq mois sans lecture : à qualifier.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 45 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (MajorationÀQualifier))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéHuitPériodesExactes:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéHuitPériodesExactes:
+  # Cas d'essai synthétique (Article L351-4-1) : Deux cent quarante mois, huit périodes : limite de huit trimestres atteinte.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 240 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 8))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéPlafondAvecResteSansLecture:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéPlafondAvecResteSansLecture:
+  # Cas d'essai synthétique (Article L351-4-1) : Deux cent cinquante mois : huit périodes complètes et un reste, plafond de huit dans les deux lectures, ferme sans choix.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 250 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 8))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAuDelàDuPlafond:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAuDelàDuPlafond:
+  # Cas d'essai synthétique (Article L351-4-1) : Trois cents mois, dix périodes : majoration limitée à huit trimestres.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 300 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodeEnCoursComptée
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 8))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéSeptPériodesEtResteEnCours:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéSeptPériodesEtResteEnCours:
+  # Cas d'essai synthétique (Article L351-4-1) : Deux cent dix mois plus un reste, période en cours comptée : huit trimestres, au plafond.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 239 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodeEnCoursComptée
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 8))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéSeptPériodesEtResteComplètes:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéSeptPériodesEtResteComplètes:
+  # Cas d'essai synthétique (Article L351-4-1) : Deux cent trente-neuf mois, périodes complètes seulement : sept trimestres.
+  définition cas.date_d_application égal à |2026-06-15|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 239 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodesComplètesSeulement
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 7))
+
+```
+
+Les tests suivants viennent d'un second agent, qui n'avait que le texte et l'interface.
+
+```catala
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleDroitNonOuvertAucuneMajoration:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleDroitNonOuvertAucuneMajoration:
+  # Cas d'essai synthétique (Article L351-4-1) : Enfant n'ouvrant pas droit : aucune majoration, quelle que soit la durée et la lecture.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à faux
+  définition cas.durée_d_éducation égal à 45 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (AucuneMajoration))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleDureeNulleMajorationZero:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleDureeNulleMajorationZero:
+  # Cas d'essai synthétique (Article L351-4-1) : Droit ouvert, durée nulle : aucune période, majoration de 0 trimestre.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 0 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodesComplètesSeulement
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 0))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleTrenteMoisExactsUnTrimestre:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleTrenteMoisExactsUnTrimestre:
+  # Cas d'essai synthétique (Article L351-4-1) : Exactement une période de trente mois : un trimestre, sans tranche incomplète.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 30 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 1))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleVingtNeufMoisLectureCompleteZero:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleVingtNeufMoisLectureCompleteZero:
+  # Cas d'essai synthétique (Article L351-4-1) : 29 mois (juste sous une période), lecture des seules périodes complètes : aucune période comptée.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 29 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodesComplètesSeulement
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 0))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleVingtNeufMoisLectureEnCoursUn:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleVingtNeufMoisLectureEnCoursUn:
+  # Cas d'essai synthétique (Article L351-4-1) : 29 mois, lecture de la période en cours comptée : un trimestre.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 29 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodeEnCoursComptée
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 1))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleVingtNeufMoisLectureNonChoisieAQualifier:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleVingtNeufMoisLectureNonChoisieAQualifier:
+  # Cas d'essai synthétique (Article L351-4-1) : 29 mois sans lecture choisie : à qualifier, et non zéro.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 29 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (MajorationÀQualifier))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleQuaranteCinqMoisLectureCompleteUn:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleQuaranteCinqMoisLectureCompleteUn:
+  # Cas d'essai synthétique (Article L351-4-1) : 45 mois, une période complète et une incomplète non comptée : un trimestre.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 45 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodesComplètesSeulement
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 1))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleQuaranteCinqMoisLectureEnCoursDeux:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleQuaranteCinqMoisLectureEnCoursDeux:
+  # Cas d'essai synthétique (Article L351-4-1) : 45 mois, période en cours comptée : deux trimestres.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 45 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodeEnCoursComptée
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 2))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleQuaranteCinqMoisNonChoisieAQualifier:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleQuaranteCinqMoisNonChoisieAQualifier:
+  # Cas d'essai synthétique (Article L351-4-1) : 45 mois sans lecture choisie : à qualifier.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 45 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (MajorationÀQualifier))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleSeptPeriodesExactesSeptTrimestres:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleSeptPeriodesExactesSeptTrimestres:
+  # Cas d'essai synthétique (Article L351-4-1) : 210 mois = 7 périodes exactes, sans tranche incomplète : 7 trimestres quelle que soit la lecture.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 210 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodeEnCoursComptée
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 7))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleSeptPeriodesEtUnMoisEnCoursHuit:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleSeptPeriodesEtUnMoisEnCoursHuit:
+  # Cas d'essai synthétique (Article L351-4-1) : 211 mois = 7 périodes complètes et 1 mois : la période en cours comptée donne 8 trimestres, le plafond.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 211 mois
+  définition cas.appréciation_décompte_des_périodes égal à PériodeEnCoursComptée
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 8))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleHuitPeriodesExactesHuitTrimestres:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveugleHuitPeriodesExactesHuitTrimestres:
+  # Cas d'essai synthétique (Article L351-4-1) : 240 mois = 8 périodes exactes : borne du plafond, 8 trimestres quelle que soit la lecture.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 240 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 8))
+
+#[test]
+déclaration champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveuglePlafondHuitSansLecture:
+  cas champ d'application MajorationDuréeAssuranceEnfantHandicapé
+
+champ d'application TestMajorationDuréeAssuranceEnfantHandicapéAveuglePlafondHuitSansLecture:
+  # Cas d'essai synthétique (Article L351-4-1) : 250 mois = 8 périodes complètes et 10 mois : le plafond de huit trimestres s'applique sans lecture choisie.
+  définition cas.date_d_application égal à |2008-04-01|
+  définition cas.enfant_ouvre_droit_à_l_aeeh_et_à_son_complément_ou_à_la_prestation_de_compensation égal à vrai
+  définition cas.durée_d_éducation égal à 250 mois
+  définition cas.appréciation_décompte_des_périodes égal à LectureNonChoisie
+  assertion (cas.majoration_en_trimestres = (Majoration contenu 8))
+
+```
