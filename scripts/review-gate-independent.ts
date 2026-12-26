@@ -314,6 +314,7 @@ const PRIVILEGED: [string, (path: string) => boolean][] = [
     (p) =>
       isGuardFile(p) ||
       p === 'AGENTS.md' ||
+      p.startsWith('docs/agents/') ||
       p.startsWith('docs/review/') ||
       p === 'docs/notes/review-gate.md' ||
       p.startsWith('infra/systemd/bugdeloi-review'),

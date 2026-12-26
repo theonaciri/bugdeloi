@@ -128,6 +128,7 @@ export const VERIFICATION_PATHS = [
   '.github/**',
   'AGENTS.md',
   'docs/notes/review-gate.md',
+  'docs/agents/**',
   'docs/review/**',
   'apps/web/src/lib/join-text.ts',
   'apps/web/src/routes/join.txt/**',
